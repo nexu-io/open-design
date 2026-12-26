@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, net, powerMonitor, utilityProcess } from "electron";
 import { registerHooks } from "node:module";
 import { createServer } from "node:http";
+import { snapshot } from "./children.mjs";
 import { once } from "node:events";
 import { join } from "node:path";
 import { readFileSync, existsSync, writeFileSync } from "node:fs";
@@ -251,6 +252,7 @@ async function run() {
       case "slow": {
         // Enter through ordinary quit, with clean editors and an outstanding WAL checkpoint.
         assert.ok(live().every(editor => !windows.get(editor).draft));
+        for (const editor of live()) editor.show();
         const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
         let attempts = 0;
         runtime.shellStore.checkpointWal = () => {
@@ -266,7 +268,12 @@ async function run() {
         // AppKit may finish re-enabling sibling windows on its next event loop.
         // Record the immediate state as well as the bounded user-visible outcome.
         if (!live().every(editor => editor.isEnabled())) console.log("OBSERVED deferred-enable");
-        await until(() => live().every(editor => editor.isEnabled()));
+        try { await until(() => live().every(editor => editor.isEnabled())); }
+        catch (error) {
+          const states = live().map(editor => editor.isEnabled() ? "enabled" : "disabled");
+          console.log("FAIL " + op + "." + states.join("."));
+          throw error;
+        }
         assert.equal(attempts, 1);
         assert.equal(prompts, before + 1);
         break;
@@ -300,6 +307,7 @@ async function run() {
     for (const path of files) assert.equal(readFileSync(path, "utf8"), "local payload");
   }
   action = "exit";
+  snapshot(app, root);
   for (const w of live()) await clear(w);
   server.close();
   app.on("will-quit", () => {

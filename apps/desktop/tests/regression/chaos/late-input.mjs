@@ -21,6 +21,10 @@ async function watch(win) {
     if (!win.isEnabled()) return false;
     win.focus();
     view.focus();
+    // A committed duplicate replaces the document that watch() focused.
+    // Click the visible textarea in the current document before typing.
+    for (const type of ["mouseDown", "mouseUp"])
+      view.sendInputEvent({ type, x: 20, y: 18, button: "left", clickCount: 1 });
     view.sendInputEvent({ type: "char", keyCode: "x" });
     assert.ok(await Promise.race([typed.promise, delay(1200, false)]), "trusted input not witnessed");
     console.log("WITNESS trusted edit");

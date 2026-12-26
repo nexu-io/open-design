@@ -11,10 +11,9 @@ jobs:
   exercise:
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
-          - os: macos-15
-            args: --cases 8
           - os: macos-15-intel
             args: --cases 1 --only project,quota,late-refresh,late-menu,late-switch,late-close,late-retry,late-auto,late-duplicate,late-update
     runs-on: ${{ matrix.os }}

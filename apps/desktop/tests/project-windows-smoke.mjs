@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
   const prompts = [];
   let choice = 0;
   dialog.showMessageBoxSync = win => { prompts.push(win.id); return choice; };
-  dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
+  dialog.showMessageBox = async () => { console.log("FAIL project.notice"); console.error("Unexpected notice"); exit(1); };
   const destination = studio + "editor/two?temporary=1#selection";
   let popupSeen;
   const server = createServer((req, res) => {
@@ -277,4 +277,9 @@ app.whenReady().then(async () => {
   console.log(mode === "slow" ? "PASS slow discard in first editor did not prompt the clean sibling"
     : "PASS quit checked both drafts and retired both windows");
   exit(0);
-}).catch(error => { console.error(error); exit(1); });
+}).catch(error => {
+  const line = error.stack?.match(/project-windows-smoke[.]mjs:(\d+)/)?.[1] ?? "unknown";
+  console.log("FAIL project." + error.name + "." + line);
+  console.error(error);
+  exit(1);
+});

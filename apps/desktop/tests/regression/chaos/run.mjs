@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import electron from "electron";
+import { checkChildren } from "./children.mjs";
 import { operations, generation, verifyGeneration, shrink } from "./model.mjs";
 
 const { values } = parseArgs({ options: Object.fromEntries(
@@ -53,7 +54,8 @@ function launch(root, script, args = [], extra = {}, timeout = 45000) {
         stderr.includes("AssertionError") ? "assertion" : "exit");
       const observed = stdout.includes("WITNESS trusted edit") && /late draft lost|editor destroyed with late input/.test(stderr);
       const stages = [...stdout.matchAll(/^PASS (worker|native) (partial|ignored|changed)/gm)].map(m => m[1] + "." + m[2]);
-      const failure = observed ? "trusted-edit-lost" : stdout.match(/^FAIL ([\w.-]+)/m)?.[1];
+      const failure = observed ? "trusted-edit-lost" :
+        stderr.includes("trusted input not witnessed") ? "input-not-witnessed" : stdout.match(/^FAIL ([\w.-]+)/m)?.[1];
       resolve({ code, signal, stdout, reason: expired ? "timeout" + (stages.length ? "-after-" + stages.at(-1) : "") : failure ??
         (code === 0 && /^PASS /m.test(stdout) ? "" : "exit-" + (signal ?? code) + "-" + location) });
     });
@@ -67,6 +69,7 @@ async function isolated(fn) {
 async function check(...args) {
   const result = await launch(...args);
   if (result.reason) throw Error(result.reason);
+  if ([sequenceTest, processTest].includes(args[1])) await checkChildren(args[0]);
 }
 for (const [name, flow, script, mode, assertion] of [
   ["switch", "account", "account-switch", "switch", "Account B cannot see A's storage and switching back restores A"],
@@ -108,6 +111,7 @@ add("main", "recover", "SIGKILL after durable commit permits relaunch with the s
     const crash = await launch(root, processTest, ["main"], jitter);
     assert.ok(existsSync(join(root, "chaos-committed")));
     assert.ok(crash.signal === "SIGKILL" || process.platform === "win32" && crash.code !== 0 && crash.reason !== "timeout");
+    await checkChildren(root);
     await check(root, processTest, ["restart"]);
   }));
 add("dual", "native", "Second launch forwards to the sole editor without changing its draft; the lock is reusable after exit",
@@ -118,6 +122,7 @@ add("dual", "native", "Second launch forwards to the sole editor without changin
     const second = existsSync(join(root, "chaos-ready")) ? await launch(root, processTest, ["secondary"], {}, 15000) : undefined;
     const owner = await first;
     if (owner.reason || second?.reason !== "") throw Error(owner.reason || second?.reason || "missing owner");
+    await checkChildren(root);
     await check(root, processTest, ["restart"]);
   }));
 
@@ -125,7 +130,11 @@ for (let i = 0; i < cases; i++) {
   const index = seed + i;
   add("sequence", "project", "Every action preserves expected owner, DOM text, window count, downloaded bytes and idle quit state before a clean exit", async () => {
     const trace = values.replay ? JSON.parse(readFileSync(values.replay, "utf8")) : operations(index);
-    const replay = steps => isolated(root => launch(root, sequenceTest, [], { CHAOS_TRACE: JSON.stringify(steps) }));
+    const replay = steps => isolated(async root => {
+      const result = await launch(root, sequenceTest, [], { CHAOS_TRACE: JSON.stringify(steps) });
+      if (!result.reason) await checkChildren(root);
+      return result;
+    });
     const first = await replay(trace);
     if (!first.reason) return;
     const path = join(out, "sequence-" + index + ".json");

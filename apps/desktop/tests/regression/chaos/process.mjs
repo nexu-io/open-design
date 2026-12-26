@@ -2,6 +2,7 @@
 import { app, dialog, BrowserWindow, net } from "electron";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
+import { snapshot } from "./children.mjs";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
@@ -46,6 +47,7 @@ async function exercise(win) {
     }))`);
     await delay(Number(process.env.CHAOS_JITTER));
     if (mode === "main") {
+      snapshot(app, root);
       writeFileSync(join(root, "chaos-committed"), "done");
       process.kill(process.pid, "SIGKILL");
       return;
@@ -82,6 +84,7 @@ async function exercise(win) {
     }
     assert.equal(await read(), "retained");
   }
+  snapshot(app, root);
   assert.ok(win.isEnabled());
   app.once("quit", () => console.log("PASS process " + mode));
   app.quit();

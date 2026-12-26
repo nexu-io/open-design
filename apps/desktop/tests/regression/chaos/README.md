@@ -33,3 +33,34 @@ node "$C/run.mjs" --out targeted --only late-refresh,late-switch,late-menu,late-
 - Use `--only late-duplicate` to exercise the committed duplicate fallback. A programmatic navigation reaches this fallback, while normal open requests focus the existing owner. The fallback scenario explicitly discards the earlier document, then observes a **new** edit during the return navigation. The switch and close scenarios delay delivery of a real clean IPC result without changing its value. The refresh and settings scenarios only hold the replacement document response. The retry and resume scenarios type in the live sibling because the recovery page has no editor.
 - Login verification and Studio responses are local fixtures. Native dialogs are controlled. Network failures use loopback HTTP, an injected online state and resume events. Sleep is an event simulation. Disk exhaustion and slow storage are injected at the WAL checkpoint. Generations count accepted outbox transitions, without contacting a model. The crash fixtures use real Electron children and a strictly committed IndexedDB draft in the local editor. A renderer crash cannot demonstrate recovery of edits never durably saved.
 - The soak samples main-process RSS and JS heap, active libuv resources (not OS-wide handles), Timeout resources, listener counts on the app, power monitor and persistent editor, live windows and Chromium process count. Timing and memory depend on the host. Samples are taken after each 30-second interval once a sibling has closed. The final sample precedes owner shutdown.
+
+## Shared report contract
+
+At regress-base `85ca18b96a30d7ed963a9966f345f0a0e1756c20` the registry matches
+`chaos-<platform>-<scenario>-<seed>` in suite `smoke` to `chaos:<scenario>`.
+Both timed presets map to `chaos:soak`. Each completed row records a nonempty
+`steps[].assertion` and its own status. Use the product SHA for `--commit` when
+overlaying these fixtures on a separate build. Keep runner revisions in the run notes.
+
+| Registered families | Checks |
+| --- | --- |
+| refresh, switch, download-switch, handoff | Account ownership and retained drafts |
+| project, sequence, soak | Editor ownership, repeated actions and resource growth |
+| late-refresh, late-menu, late-switch, late-close, late-retry, late-auto, late-duplicate, late-update | Edits during transitions |
+| generate, resume, offline | Outbox, transfer and reconnect |
+| dual, gpu, network, renderer, main | Single instance and process recovery |
+| update, feed, flush, quota | Install exclusion, update failures and quit recovery |
+
+Run all eight transition probes against the same build with
+`--only late-refresh,late-switch,late-menu,late-retry,late-auto,late-duplicate,late-update,late-close`.
+The navigation probes click the current textarea before typing because a committed
+duplicate replaces the original document. Only a witnessed trusted edit followed
+by loss receives `trusted-edit-lost`. Missing input evidence fails separately.
+The quota probe shows both editors before quit and waits up to seven seconds
+after cancellation for both windows to become enabled.
+
+Sequence and process probes sample Electron child PIDs before exit. The parent
+allows five seconds for those processes to stop, including after a main-process
+crash, before reopening the profile. This detects surviving sampled processes
+only. The check never terminates them and cannot detect a child absent from the
+snapshot. Linux zombie entries are already exited.
