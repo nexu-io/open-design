@@ -191,7 +191,7 @@ export async function exercise(a, packages, row) {
       }
       if (a.check === 'receipt') {
         await verifyRecovery({ a, watch, programs, root, id, pending, current, scratch,
-          stage: label => stageCopy(packages.current,join(source,label),id),
+          stage: (label,older=false) => stageCopy(older ? packages.previous : packages.current,join(source,label),id),
           transaction, installed, removed, pass });
         if (warnings.length) throw warnings[0];
         watch.verify();

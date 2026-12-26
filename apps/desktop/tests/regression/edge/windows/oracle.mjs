@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { renameSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export class Finding extends Error {}
@@ -74,7 +74,23 @@ export function sentinels(root) {
       check(same,'sentinel-'+label);
     }
   }
-  return { put, remember, expectPreservation, verify, forget: path => files.delete(path) };
+  function moveSaved(from,to) {
+    verify();
+    within(root,from);
+    within(root,to);
+    const identity = lstatSync(from,{bigint:true});
+    check(identity.isDirectory() && !existsSync(to),'invalid-user-move');
+    renameSync(from,to);
+    const moved = lstatSync(to,{bigint:true});
+    check(moved.dev === identity.dev && moved.ino === identity.ino,'changed-user-directory');
+    for (const [file,value] of [...files]) {
+      if (dirname(file) !== from) continue;
+      files.delete(file);
+      files.set(within(root,join(to,relative(from,file))),value);
+    }
+    verify();
+  }
+  return { put, remember, expectPreservation, moveSaved, verify, forget: path => files.delete(path) };
 }
 export function diagnostics(result) {
   const output = (result.stdout ?? '') + (result.stderr ?? '');

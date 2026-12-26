@@ -7,7 +7,7 @@ import { exercise } from './exercise.mjs';
 import { check, Finding } from './oracle.mjs';
 
 if (!hosted()) throw Error('Requires disposable GitHub Windows x64');
-const [out,part] = process.argv.slice(2);
+const [out,part,selection] = process.argv.slice(2);
 const commit = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const cases = [];
 function add(name,axes) {
@@ -31,6 +31,21 @@ for (const {phase,action} of phases()) {
 }
 for (const phase of ['prepared','preserved']) add('lost-'+phase,{...base,phase,loss:'yes'});
 add('three-installs',{...base,rounds:'3'});
+if (selection === 'moves') {
+  cases.length = 0;
+  for (const {phase,action} of phases()) {
+    if (action !== 'install' && phase !== 'preserved') continue;
+    // Before the new folder exists, move a saved folder from the preceding
+    // successful install. Later stops move the current transaction's folder.
+    const early = ['target-path','source-open','preflight','extract','extracting','prepared'].includes(phase);
+    for (const move of ['move','rename']) {
+      for (const resume of early ? ['install'] : ['install','upgrade','uninstall','interrupt']) {
+        add([move,phase,resume].join('-'),{...base,phase,move,resume,
+          ...(early ? {historical:'yes',rounds:'2'} : {})});
+      }
+    }
+  }
+} else if (selection) throw Error('Unknown follow-up selection');
 const [i,n]=part.split('/').map(Number);
 if (!(i>=1 && i<=n && Number.isInteger(i) && Number.isInteger(n))) throw Error('Invalid shard');
 const rows=cases.filter((_,k)=>k%n===i-1);
