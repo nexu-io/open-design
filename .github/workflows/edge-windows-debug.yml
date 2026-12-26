@@ -1,4 +1,4 @@
-name: Windows 10197 e2916339 replay and release sample
+name: Windows 10197 e2916339 preserved directories and policy
 on:
   push:
     branches: [heggria/regress-edge-windows]
@@ -67,32 +67,6 @@ jobs:
             build(stage,{},()=>{});
           }
           NODE
-      - name: Probe ANSI code pages with a private zh-CN process manifest
-        if: matrix.shard == 1
-        shell: powershell
-        run: |
-          Set-Location $env:RUNNER_TEMP
-          @'
-          <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-            <assemblyIdentity name="EdgeACP" version="1.0.0.0" type="win32" />
-            <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>
-            <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">zh-CN</activeCodePage>
-            </windowsSettings></application>
-          </assembly>
-          '@ | Set-Content edge.manifest -Encoding UTF8
-          @'
-          using System;
-          using System.Runtime.InteropServices;
-          class Check {
-            [DllImport("kernel32.dll")] static extern uint GetACP();
-            static void Main() { Console.WriteLine("zh-CN manifest GetACP=" + GetACP()); }
-          }
-          '@ | Set-Content edge.cs -Encoding ASCII
-          & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /win32manifest:edge.manifest edge.cs
-          "Windows PowerShell ACP=$([Text.Encoding]::Default.CodePage)"
-          "System locale=$((Get-WinSystemLocale).Name)"
-          "AppLocale installed=$(Test-Path "$env:WINDIR/AppPatch/AppLoc.exe")"
-          if (Test-Path edge.exe) { ./edge.exe }
       - name: Replay fixed cases, beta4 seed, historical minima and all current phases
         id: replay
         working-directory: candidate
@@ -106,207 +80,13 @@ jobs:
           path: replay/
           retention-days: 3
           if-no-files-found: error
-      - name: Exercise release samples
-        if: "!cancelled() && steps.replay.outcome != 'skipped'"
-        working-directory: candidate
-        shell: bash
-        run: |
-          node apps/desktop/tests/regression/edge/windows/run.mjs --out ../samples --commit "$(git rev-parse HEAD)" --seed 8590ee6d3ea4 --cases 1000 --samples-only --shard "${{ matrix.shard }}/8"
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: samples-${{ matrix.shard }}
-          path: samples/
-          retention-days: 3
-          if-no-files-found: error
-  locale:
-    runs-on: windows-2025
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        probe: [zh-CN, UTF-8]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: e74412ec20a3fbb25a8a977a7db8c592166d0c68
-          path: helper
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: e2916339e5990913c2bb129e76ce7602f813ea3e
-          path: candidate
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - id: nsis
-        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
-      - env:
-          COMPILER: ${{ steps.nsis.outputs.compiler }}
-        shell: bash
-        run: |
-          mkdir -p candidate/apps/desktop/tests/regression
-          cp -r helper/apps/desktop/tests/regression/journey apps/desktop/tests/regression/edge candidate/apps/desktop/tests/regression/
-          cd candidate
-          sha=$(git rev-parse HEAD)
-          test "$sha" = e2916339e5990913c2bb129e76ce7602f813ea3e
-          test=apps/desktop/tests/regression/edge/windows/run.mjs
-          node --input-type=module - <<'NODE'
-          import { execFileSync } from 'node:child_process';
-          import { mkdirSync, writeFileSync } from 'node:fs';
-          import { join, resolve } from 'node:path';
-          import { inventory } from './packaging/internal/inventory.mjs';
-          import { main, prepare, build } from './packaging/rehearsal/windows.mjs';
-          import { internalName, packageName } from './apps/desktop/src/next-identity.ts';
-          for (const [dir,version] of [['previous','1.0.0-beta.3'],['installer','1.0.0-beta.4']]) {
-            const stage = resolve('out/rehearsal',dir);
-            const payload = join(stage,'payload');
-            mkdirSync(join(payload,'resources/app'),{recursive:true});
-            const cs = join(stage,'client.cs');
-            writeFileSync(cs,'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
-            execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
-              ['/nologo','/platform:x64','/out:'+join(payload,main),cs]);
-            writeFileSync(join(payload,'resources/app/package.json'),JSON.stringify({
-              name:packageName,productName:internalName,version,main:'internal.mjs'
-            }));
-            writeFileSync(join(payload,'测试.txt'),'test');
-            writeFileSync(join(stage,'files.json'),JSON.stringify(inventory(payload)));
-            prepare(stage,process.env.COMPILER,undefined,{fixture:true});
-            build(stage,{},()=>{});
-          }
-          NODE
-      - name: Probe ANSI code pages with a private zh-CN process manifest
-        shell: powershell
-        run: |
-          Set-Location $env:RUNNER_TEMP
-          @'
-          <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-            <assemblyIdentity name="EdgeACP" version="1.0.0.0" type="win32" />
-            <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>
-            <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">${{ matrix.probe }}</activeCodePage>
-            </windowsSettings></application>
-          </assembly>
-          '@ | Set-Content edge.manifest -Encoding UTF8
-          @'
-          using System;
-          using System.Runtime.InteropServices;
-          class Check {
-            [DllImport("kernel32.dll")] static extern uint GetACP();
-            static void Main() { Console.WriteLine("${{ matrix.probe }} manifest GetACP=" + GetACP()); }
-          }
-          '@ | Set-Content edge.cs -Encoding ASCII
-          & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /win32manifest:edge.manifest edge.cs
-          "Windows PowerShell ACP=$([Text.Encoding]::Default.CodePage)"
-          "System locale=$((Get-WinSystemLocale).Name)"
-          "AppLocale installed=$(Test-Path "$env:WINDIR/AppPatch/AppLoc.exe")"
-          if (Test-Path edge.exe) { ./edge.exe }
-          $source = @'
-          using System;
-          using System.Runtime.InteropServices;
-          using System.Linq;
-          using System.Reflection;
-          class LocalConsole {
-            [DllImport("kernel32.dll")] static extern uint GetACP();
-            [STAThread]
-            static int Main(string[] args) {
-              int expected = Environment.GetEnvironmentVariable("DESIRED_ACP") == "zh-CN" ? 936 : 65001;
-              if (GetACP() != expected || System.Text.Encoding.Default.CodePage != expected) return 94;
-              var console = typeof(Microsoft.PowerShell.ConsoleShell);
-              var start = console.GetMethods().First(m => m.Name == "Start" && m.GetParameters().Length == 4 &&
-                m.GetParameters()[0].ParameterType.Name == "RunspaceConfiguration");
-              return (int)start.Invoke(null, new object[]{System.Management.Automation.Runspaces.RunspaceConfiguration.Create(), "", "", args});
-            }
-          }
-          '@
-          $source | Set-Content locale.cs -Encoding ASCII
-          $hostLib = [Microsoft.PowerShell.ConsoleShell].Assembly.Location
-          $psLib = [System.Management.Automation.PowerShell].Assembly.Location
-          & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /win32manifest:edge.manifest /reference:$hostLib /reference:$psLib locale.cs
-          if ($LASTEXITCODE) { throw 'Host build failed' }
-          $env:DESIRED_ACP = '${{ matrix.probe }}'
-          ./locale.exe -NoProfile -NonInteractive -Command '[Text.Encoding]::Default.CodePage'
-          "Console result=$LASTEXITCODE"
-          if ($LASTEXITCODE -eq 94) { exit 0 }
-      - name: Verify launcher and packaged controls
-        if: always()
-        shell: bash
-        working-directory: candidate
-        env:
-          DESIRED_ACP: ${{ matrix.probe }}
-        run: |
-          mkdir -p evidence
-          node --input-type=module - <<'NODE'
-          import {spawnSync} from 'node:child_process';
-          import {realpathSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, existsSync} from 'node:fs';
-          import {resolve,join} from 'node:path';
-          import {pathToFileURL} from 'node:url';
-          import {internalName,appId} from './apps/desktop/src/next-identity.ts';
-          const dir=resolve('apps/desktop/tests/regression/edge/windows');
-          const {names,journey,defaults}=await import(pathToFileURL(join(dir,'plan.mjs')));
-          const {hosted,setup,uninstall,main}=await import(pathToFileURL(join(dir,'fixtures.mjs')));
-          const {within,sentinels,digest}=await import(pathToFileURL(join(dir,'oracle.mjs')));
-          const {clean,installed}=await import(pathToFileURL(join(journey,'checks.mjs')));
-          if (!hosted()) throw Error('host');
-          const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,'controls-'));
-          const watch=sentinels(scratch);
-          const probe=process.env.DESIRED_ACP;
-          const outcome={probe};
-          function save(){writeFileSync('evidence/probe.json',JSON.stringify(outcome,null,2))}
-          save();
-          const stage=resolve('out/rehearsal/installer');
-          const root=join(process.env.LOCALAPPDATA,'Programs',internalName);
-          const safe={...process.env,OD_ID:appId,OD_NAME:internalName};
-          const ps=['-NoProfile','-NonInteractive'];
-          function call(file,args,env=safe,timeout=30000){
-            const result=spawnSync(file,args,{env,timeout,encoding:'utf8',windowsVerbatimArguments:file.endsWith('remove.exe')});
-            watch.verify();
-            return result;
-          }
-          function state(){return JSON.parse(call('powershell.exe',[...ps,'-File',join(journey,'observe.ps1'),'state']).stdout)}
-          const code=r=>r.status??r.error?.code??'no-status';
-          {
-            const acp=probe==='zh-CN'?'936':'65001';
-            const host=join(process.env.RUNNER_TEMP,'locale.exe');
-            if (existsSync(host)) {
-              const check=call(host,[...ps,'-Command','[Text.Encoding]::Default.CodePage']);
-              outcome.host=code(check);
-              if(check.status===0 && check.stdout.trim()===acp){
-                outcome.acp=acp;
-                const file=join(dir,'exercise.mjs');
-                const copy=join(dir,'localized.mjs');
-                writeFileSync(copy,readFileSync(file,'utf8').replace("call('powershell.exe',['-NoProfile','-NonInteractive','-File',file,action]", "call("+JSON.stringify(host)+",['-NoProfile','-NonInteractive','-File',file,action]"));
-                const {exercise}=await import(pathToFileURL(copy));
-                outcome.steps=[];
-                try {
-                  await exercise({...defaults,temp:'zh',tmp:'zh',acp},
-                    {current:stage,previous:resolve('out/rehearsal/previous')},outcome);
-                  outcome.result='simulated-pass';
-                }catch(e){outcome.result='simulated-fail';outcome.error=e.name; if(e.name==='Error' && /^[a-z0-9 -]+$/i.test(e.message)) outcome.detail=e.message;}
-              }
-            }
-            save();
-            process.exit();
-          }
-          NODE
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: locale-${{ matrix.probe }}
-          path: candidate/evidence/
-          retention-days: 3
-          if-no-files-found: error
-  temporary:
+  additional:
     runs-on: windows-2025
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2]
+        shard: [1,2,3,4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -362,81 +142,14 @@ jobs:
             build(stage,{},()=>{});
           }
           NODE
-      - name: Verify launcher and packaged controls
-        if: always() && matrix.shard <= 2
+      - name: Exercise policy ordering, DLL receipt, interruptions and repeated saved files
         shell: bash
         working-directory: candidate
-        env:
-          PROBE: ${{ matrix.shard == 1 && 'tmp-long' || 'tmp-max' }}
-        run: |
-          mkdir -p evidence
-          node --input-type=module - <<'NODE'
-          import {spawnSync} from 'node:child_process';
-          import {realpathSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, existsSync} from 'node:fs';
-          import {resolve,join} from 'node:path';
-          import {pathToFileURL} from 'node:url';
-          import {internalName,appId} from './apps/desktop/src/next-identity.ts';
-          const dir=resolve('apps/desktop/tests/regression/edge/windows');
-          const {names,journey,defaults}=await import(pathToFileURL(join(dir,'plan.mjs')));
-          const {hosted,setup,uninstall,main}=await import(pathToFileURL(join(dir,'fixtures.mjs')));
-          const {within,sentinels,digest}=await import(pathToFileURL(join(dir,'oracle.mjs')));
-          const {clean,installed}=await import(pathToFileURL(join(journey,'checks.mjs')));
-          if (!hosted()) throw Error('host');
-          const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,'controls-'));
-          const watch=sentinels(scratch);
-          const probe=process.env.PROBE;
-          const outcome={probe};
-          function save(){writeFileSync('evidence/probe.json',JSON.stringify(outcome,null,2))}
-          save();
-          const stage=resolve('out/rehearsal/installer');
-          const root=join(process.env.LOCALAPPDATA,'Programs',internalName);
-          const safe={...process.env,OD_ID:appId,OD_NAME:internalName};
-          const ps=['-NoProfile','-NonInteractive'];
-          function call(file,args,env=safe,timeout=30000){
-            const result=spawnSync(file,args,{env,timeout,encoding:'utf8',windowsVerbatimArguments:file.endsWith('remove.exe')});
-            watch.verify();
-            return result;
-          }
-          function state(){return JSON.parse(call('powershell.exe',[...ps,'-File',join(journey,'observe.ps1'),'state']).stdout)}
-          const code=r=>r.status??r.error?.code??'no-status';
-          clean(state());
-          const [axis,size]=probe.split('-');
-          const source=within(scratch,join(scratch,'Downloads',axis==='source'?names[size]:'plain'));
-          const tmp=within(scratch,join(scratch,'tmp',axis==='tmp'?names[size]:'plain'));
-          const temp=within(scratch,join(scratch,'temp'));
-          for(const folder of [source,tmp,temp,join(scratch,'data'),join(scratch,'legacy'),scratch]) watch.put(folder,'outside');
-          const file=within(scratch,join(source,setup));
-          copyFileSync(join(stage,setup),file);
-          watch.remember(file,'installer');
-          const env={...safe,TEMP:temp,TMP:tmp};
-          const standalone=call('powershell.exe',[...ps,'-Command','[Console]::WriteLine(42)'],env,15000);
-          outcome.ps=code(standalone);
-          outcome.psReady=standalone.stdout?.trim()==='42';
-          outcome.setupLength=file.length; outcome.tmpLength=tmp.length;
-          save();
-          const result=call(file,['/S'],env,60000);
-          outcome.nsis=code(result);
-          outcome.state=state();
-          const {readdirSync}=await import('node:fs');
-          const logs=readdirSync(process.env.LOCALAPPDATA).filter(f=>f.endsWith('.OpenDesign-Setup.log'));
-          outcome.advice=logs.some(f=>/Win32=206.*retry/i.test(readFileSync(join(process.env.LOCALAPPDATA,f),'utf16le')));
-          save();
-          if(result.status===0){
-            installed(outcome.state,false);
-            outcome.manifest=Object.entries(JSON.parse(readFileSync(join(stage,'files.json')))).every(([rel,hash])=>digest(within(root,join(root,rel)))===hash.toLowerCase());
-            if(!outcome.manifest)throw Error('manifest mismatch');
-            const remove=within(scratch,join(scratch,'remove.exe'));
-            copyFileSync(within(root,join(root,uninstall)),remove);
-            outcome.remove=code(call(remove,['/S','_?='+root]));
-            clean(state());
-            outcome.cleaned=true;
-          }
-          save();
-          NODE
-      - if: always() && matrix.shard <= 2
+        run: node apps/desktop/tests/regression/edge/windows/followup.mjs ../extra "${{ matrix.shard }}/4"
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: control-${{ matrix.shard }}
-          path: candidate/evidence/
+          name: extra-${{ matrix.shard }}
+          path: extra/
           retention-days: 3
           if-no-files-found: error

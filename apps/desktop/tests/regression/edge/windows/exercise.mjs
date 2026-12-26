@@ -1,3 +1,4 @@
+import { verifyRecovery } from './recovery.mjs';
 import { spawnSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -170,10 +171,11 @@ export async function exercise(a, packages, row) {
           check(false,r.boundary+' '+action+'-exit-'+r.status+'-expected-'+expected+(detail ? ' '+detail[0] : ''));
         }
         if (phase) pass('interrupt-'+phase,'Installer stopped at requested phase with code 23');
+        return r;
       }
       function installed(stage) {
         const version = read(join(stage,'identity.json')).version;
-        const hash = digest(join(stage === current ? packages.current : packages.previous,receipt));
+        const hash = digest(join(stage === previous ? packages.previous : packages.current,receipt));
         verifyPayload(root,version,hash);
         const s = state();
         check(s.version === version && s.digest?.toLowerCase() === hash && s.location,'registration-mismatch');
@@ -186,6 +188,28 @@ export async function exercise(a, packages, row) {
         check(!s.registered && !s.targets && !existsSync(pending) && !existsSync(join(root,receipt)) &&
           !existsSync(join(root,main)) && !existsSync(join(root,uninstall)),'residue');
         pass('removed','Registration, links, executable, receipt and transaction are absent');
+      }
+      if (a.check === 'receipt') {
+        await verifyRecovery({ a, watch, programs, root, id, pending, current, scratch,
+          stage: label => stageCopy(packages.current,join(source,label),id),
+          transaction, installed, removed, pass });
+        if (warnings.length) throw warnings[0];
+        watch.verify();
+        pass('preservation','All saved originals and unrelated files retained their identity and contents');
+        return;
+      }
+      if (a.check === 'helper') {
+        const altered = stageCopy(packages.current,join(source,'altered'),id);
+        const identity = join(altered,'identity.json');
+        const meta = read(identity);
+        check(meta.helper?.output === 'link.dll' && meta.helper.source === 'link.cs' &&
+          digest(join(altered,'link.dll')) === meta.helper.sha256.toLowerCase(),'unexpected-helper');
+        meta.helper.sha256 = '0'.repeat(64);
+        writeFileSync(identity,JSON.stringify(meta));
+        const result = transaction(altered,'install',1);
+        check(result.boundary === 'setup-entry','helper-loaded-despite-mismatch');
+        removed();
+        pass('reject-helper','A mismatched DLL digest stopped setup before Add-Type and left no install');
       }
       if (a.condition === 'collision' || a.condition === 'coexist') {
         for (const dir of [env.EDGE_Programs,env.EDGE_DesktopDirectory]) watch.put(dir,'legacy-link','OpenDesign.lnk');

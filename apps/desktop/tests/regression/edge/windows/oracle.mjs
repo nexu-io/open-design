@@ -52,7 +52,7 @@ export function sentinels(root) {
     if (relocation) {
       const {dir,parent,identity,prior} = relocation;
       const candidates = readdirSync(parent).filter(n => !prior.has(n) &&
-        /^OpenDesign Next Test - Saved files [a-f0-9-]{36}$/i.test(n));
+        /^OpenDesign Next Test - Saved files (?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(n));
       if (candidates.length) {
         check(candidates.length === 1,'ambiguous-preservation');
         const saved = within(parent,join(parent,candidates[0]));
