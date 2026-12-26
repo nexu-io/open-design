@@ -55,12 +55,12 @@ function setup(t: TestContext) {
   dialog.showErrorBox = () => calls.push("error");
   const downloads = attachDownloads(win as unknown as Electron.BrowserWindow, ["https://assets.open-design.ai"]);
   t.after(() => downloads.disposeFeedback());
-  function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai") {
+  function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai", name = "export.txt") {
     const item = Object.assign(new EventEmitter(), {
       setSaveDialogOptions(options) { this.dialogOptions = options; },
       getInitiatorOrigin: () => origin, isPaused: () => false, prevented: false, cancelled: false,
       cancel() { this.cancelled = true; },
-      getURL: () => url, getFilename: () => "export.txt", getSavePath: () => path,
+      getURL: () => url, getFilename: () => name, getSavePath: () => path,
       getTotalBytes: () => total, getReceivedBytes: () => received,
     });
     view.session.emit("will-download", { preventDefault() { item.prevented = true; } }, item, view);
@@ -901,4 +901,18 @@ for (const replacement of ["file", "directory"]) it("preserves a replaced downlo
   begin(1, 0, "https://assets.open-design.ai/file");
   await downloads.pending;
   assert.equal(readFileSync(part!, "utf8"), replacement === "file" ? "replacement" : "original");
+});
+
+it("truncates download names at grapheme boundaries and trims the new Windows tail", t => {
+  const { begin } = setup(t);
+  for (const name of ["x".repeat(55) + "." + "y".repeat(185), "x".repeat(239) + ".  xxx",
+    "x".repeat(235) + "👩‍💻.png", "x".repeat(235) + "é.pdf", "👩‍💻".repeat(60) + ".zip"]) {
+    const leaf = begin(1, 0, undefined, undefined, name).dialogOptions.defaultPath.split(/[\\/]/).at(-1);
+    assert.ok(Buffer.byteLength(leaf) <= 240 && leaf.length <= 240);
+    assert.doesNotMatch(leaf, /[. ]$/);
+    if (/\.[a-z]{3}$/.test(name)) {
+      assert.ok(leaf.endsWith(name.slice(-4)));
+      assert.match(leaf.slice(0, -4), /^(?:x|👩‍💻|é)+$/u);
+    }
+  }
 });

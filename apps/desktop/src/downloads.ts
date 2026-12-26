@@ -1,3 +1,4 @@
+import { downloadName as suggestion } from "@open-design/desktop-core";
 import storageCopy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
 import { probeFolder } from "./download-folder.js";
@@ -45,13 +46,6 @@ export interface Downloads {
   disposeFeedback(): void;
 }
 
-function suggestion(raw: string): string {
-  const name = raw.replace(/[\\/:*?"<>|\p{Bidi_Control}\p{Cc}]/gu, "_").replace(/[. ]+$/, "");
-  if (!name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "download";
-  if (Buffer.byteLength(name) <= 240) return name;
-  const suffix = /\.[a-z0-9]{1,12}$/i.exec(name)?.[0] ?? "";
-  return Array.from(name).slice(0, 56).join("") + suffix;
-}
 
 type DownloadHandler = (event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents) => void;
 const sources = new WeakMap<Electron.Session, { handlers: Map<Electron.WebContents, DownloadHandler>; route: DownloadHandler }>();
