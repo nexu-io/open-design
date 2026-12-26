@@ -24,12 +24,12 @@ export function saveError(dir, error) {
 export function capture(dir, result, home, start) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "launch.log"), redact(result.stderr) + "\n" + redact(result.stdout));
-  if (!result.pid || !result.signal) return;
-  for (let n = 0; n < 8; n++) {
+  if (!result.pid || !result.signal || result.signal === "SIGKILL") return;
+  for (let n = 0; n < 24; n++) {
     for (const base of new Set([home, homedir()])) {
       const reports = join(base, "Library/Logs/DiagnosticReports");
       if (!existsSync(reports)) continue;
-      for (const name of readdirSync(reports).filter(s => /^OpenDesign.*\.ips$/.test(s))) {
+      for (const name of readdirSync(reports).filter(s => /^(OpenDesign|Electron).*\.ips$/.test(s))) {
         try {
           const path = join(reports, name);
           if (statSync(path).mtimeMs < start) continue;

@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import electron from "electron";
@@ -52,6 +52,7 @@ function launch(root, script, args = [], extra = {}, timeout = 45000) {
       if (stdout.includes("OBSERVED deferred-enable")) console.log("Deferred editor re-enable after checkpoint failure");
       if (code && script === "project-windows-smoke") console.log("Project check stopped after", checkpoint, location,
         stderr.includes("AssertionError") ? "assertion" : "exit");
+      if (stdout.includes("WITNESS retained")) console.log("Trusted edit retained after leave check");
       const observed = stdout.includes("WITNESS trusted edit") && /late draft lost|editor destroyed with late input/.test(stderr);
       const stages = [...stdout.matchAll(/^PASS (worker|native) (partial|ignored|changed)/gm)].map(m => m[1] + "." + m[2]);
       const failure = observed ? "trusted-edit-lost" :
@@ -84,11 +85,25 @@ for (const [name, flow, script, mode, assertion] of [
 
 const sequenceTest = "regression/chaos/sequence";
 for (const [name, flow, actions, assertion] of [
-  ["quota", "quit", ["open", "full", "slow", "input", "quit"], "ENOSPC and slow busy checkpoint preserve two enabled editors through cancellation and retry"],
+  ...["quit", "update", "switch"].filter(k => values.only?.split(",").includes("cancel-" + k)).map(k =>
+    ["cancel-" + k, k === "switch" ? "account" : k, ["open", "cancel-" + k],
+      "Cancelling " + k + " releases editor locks, preserves drafts and accepts typing in both windows within 7s"]),
+  ["quota", "quit", ["open", "full", "slow", "input", "quit"], "After ENOSPC both visible editors accept typing without residual sheets at 7s and survive a busy checkpoint"],
   ["feed", "update", ["open", "input", "update", "update", "update", "update", "quit"], "Two windows plus double clicks issue one request per failure; 5xx, oversized, malformed and stalled feeds never reach installation"],
   ["handoff", "account", ["open", "switch", "open", "input", "refresh", "switch", "quit", "ipc", "reload"], "Concurrent login, refresh, reversed IPC and duplicate quit keep the new owner's draft"],
-]) add(name, flow, assertion, () => isolated(root => check(root, sequenceTest, [],
-  { CHAOS_TRACE: JSON.stringify(actions.map((op, i) => [op, i, 0])) })));
+]) add(name, flow, assertion, () => isolated(root => {
+  const extra = { CHAOS_TRACE: JSON.stringify(actions.map((op, i) => [op, i, 0])) };
+  if (name === "quota" || name.startsWith("cancel-")) {
+    extra.CHAOS_QUOTA = join(out, name + ".jsonl");
+    if (process.platform === "darwin") {
+      extra.CHAOS_SHEETS = join(root, "sheets.node");
+      const headers = resolve(dirname(process.execPath), "../include/node");
+      execFileSync("clang", ["-bundle", "-undefined", "dynamic_lookup", "-fobjc-arc", "-fblocks", "-framework", "Cocoa",
+        "-I" + headers, fileURLToPath(new URL("./sheets.m", import.meta.url)), "-o", extra.CHAOS_SHEETS]);
+    }
+  }
+  return check(root, sequenceTest, [], extra);
+}));
 
 for (const [entry, flow, sibling] of [
   ["refresh", "login"], ["menu", "project"], ["switch", "account"], ["close", "quit", true],

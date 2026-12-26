@@ -1,0 +1,58 @@
+name: Linux fixture verification
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-regression-probe.yml]
+permissions:
+  contents: read
+concurrency:
+  group: regression-linux-fixture
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      PRODUCT: dd5662f59e278c3aa6a89c3b4137954553e78e27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PRODUCT }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: harness
+          persist-credentials: false
+          sparse-checkout: apps/desktop/tests/regression
+      - run: |
+          cp -R harness/apps/desktop/tests/regression apps/desktop/tests/
+          cp harness/apps/desktop/tests/account-switch-smoke.mjs apps/desktop/tests/
+          mv harness "$RUNNER_TEMP/harness"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth openbox libgtk-3-0 libnss3 libasound2
+      - run: |
+          root=apps/desktop/tests/regression
+          probe() {
+            xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash "$root/ci/linux.sh" "$root/$1/run.mjs" --out "evidence/$2" --commit "$PRODUCT" --shard "$3" "${@:4}"
+          }
+          rc=0
+          shard=$(node --input-type=module -e 'import {discover} from "./apps/desktop/tests/regression/smoke/registry.mjs";const a=discover(); console.log((1+a.findIndex(t=>t.name==="account-switch" && t.mode==="resume"))+"/"+a.length)')
+          probe smoke login "$shard" || rc=1
+          for n in 84 85 86 87; do probe input "transfer-$n" "$n/135" || rc=1; done
+          probe chaos chaos 1/1 --only quota,late-retry,late-close || rc=1
+          exit "$rc"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-fixtures
+          path: evidence/**/results.jsonl
+          if-no-files-found: error
+          retention-days: 5

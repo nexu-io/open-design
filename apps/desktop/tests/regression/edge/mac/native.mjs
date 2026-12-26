@@ -1,14 +1,14 @@
-import { capture } from "./evidence.mjs";
+import { capture, redact } from "./evidence.mjs";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync, spawn } from "node:child_process";
-import { mkdtempSync, rmdirSync, openSync, closeSync, fstatSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { writeFileSync, mkdtempSync, rmdirSync, openSync, closeSync, fstatSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { checkUpdateLocation, stageUpdate, UpdateLocationError, updateFailureKind } from "@open-design/desktop-adapters";
 import { loopback } from "../../../update-source.mjs";
-import { signed, locations } from "./plan.mjs";
+import { signed, locations, isolated } from "./plan.mjs";
 import { inside } from "./sandbox.mjs";
 import { next, target, copyCheck } from "./staging.mjs";
 
@@ -142,6 +142,43 @@ export async function native(action, box) {
     checkIdentity(exec("plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", join(path, "Contents/Info.plist")]));
     exec("codesign", ["--verify", "--deep", "--strict", path]);
   }
+  async function probeLaunch(path) {
+    reviewedEntry(path);
+    const start = Date.now();
+    const child = spawn(executable(path), ["--internal-install-smoke", ...(guest ? ["--smoke-restart"] : [])], {
+      cwd: box.cwd, env: { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+      timeout: 35000, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stderr = "", stdout = "";
+    child.stderr.on("data", b => { stderr = (stderr + b).slice(-16384); });
+    child.stdout.on("data", b => { stdout = (stdout + b).slice(-16384); });
+    const sample = setTimeout(() => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      const file = join(root, "sample.txt");
+      const probe = spawnSync("/usr/bin/sample", [String(child.pid), "1", "10", "-file", file],
+        { timeout: 5000, stdio: "pipe" });
+      mkdirSync(box.diagnostics, { recursive: true });
+      const stack = existsSync(file) ? read(file).split("Call graph:").at(-1).split("Binary Images:")[0]
+        .split("\n").slice(0, 80).map(redact).join("\n") : redact(probe.stderr);
+      writeFileSync(join(box.diagnostics, "sample.log"), stack);
+    }, 12000);
+    const [status, signal] = await once(child, "close").finally(() => clearTimeout(sample));
+    const profile = join(data, "studio-profiles.json");
+    const frame = join(box.cwd, guest ? "restart.png" : "installed.png");
+    box.observe([guest ? "restart" : "launch", existsSync(profile) ? "profile" : "no-profile",
+      existsSync(frame) ? "frame" : "no-frame"].join("-"));
+    try {
+      assert.equal(status, 0);
+      assert(![stdout, stderr].some(line => line.includes(root)));
+      assert(readFileSync(frame).length > 1024);
+      guest = checkProfile(JSON.parse(read(profile)).data, guest);
+      verify();
+    } catch (error) {
+      capture(box.diagnostics, { pid: child.pid, signal, stderr, stdout }, home, start);
+      if (status !== 0) throw Object.assign(Error("Launch failed"), { code: "launch-" + (signal === "SIGKILL" ? "timeout" : signal ?? status) });
+      throw error;
+    }
+  }
   function launch(path, interrupt = false) {
     reviewedEntry(path);
     const png = join(box.cwd, guest ? "restart.png" : "installed.png");
@@ -261,6 +298,12 @@ export async function native(action, box) {
         if (!path?.includes("/AppTranslocation/")) blocked("Verified com.apple.quarantine=0081 and offline launch, ps did not report AppTranslocation.");
         await assert.rejects(checkUpdateLocation(target, path, () => downloads, AbortSignal.timeout(15000)), UpdateLocationError);
         return "签名应用隔离启动，系统转移路径拒绝原地更新。";
+      }
+      if (isolated.includes(action)) {
+        await probeLaunch(app);
+        await location(app);
+        await probeLaunch(app);
+        return "首次启动和重启都有有效画面，访客分区一致，安装位置可更新，哨兵未变。";
       }
       launch(app);
       if (pair) {

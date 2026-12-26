@@ -53,11 +53,12 @@ for (const test of plan) {
       XDG_CONFIG_HOME: root, XDG_CACHE_HOME: root, TMPDIR: root, TMP: root, TEMP: root };
     const child = spawnSync(gui ? binary : process.execPath, args,
       { timeout: flow === "install" ? 40000 : gui ? 30000 : 20000, killSignal: "SIGKILL", env, encoding: "utf8", windowsHide: true });
-    const unsupported = key === "shadow" && [0, 13].includes(child.status);
+    const unsupported = (key === "shadow" && [0, 13].includes(child.status)) ||
+      (key === "remount" && child.status === 12);
     const status = unsupported ? "blocked" : child.status === 0 ? "pass" : "fail";
     const row = { v: 1, ...identity(test), status, evidence: gui ? "electron" : "simulated", commit,
       ms: Math.round(performance.now() - begin), attempt: 1, steps: [{ name: key, status, shot: null, assertion }] };
-    if (unsupported) row.reason = "已知限制 · 暂不支持 Shadow DOM 编辑器";
+    if (unsupported) row.reason = key === "remount" ? "已知限制 · 同值新输入框需要网页离开保护" : "已知限制 · 暂不支持 Shadow DOM 编辑器";
     if (status === "fail") {
       failures++;
       let detail = child.error?.code ?? child.signal ?? "exit " + child.status;

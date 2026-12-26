@@ -248,15 +248,51 @@ async function run() {
         view.executeJavaScriptInIsolatedWorld = execute;
         break;
       }
+      case "cancel-quit":
+      case "cancel-update":
+      case "cancel-switch": {
+        const editors = live();
+        assert.equal(editors.length, 2);
+        for (const editor of editors) editor.show();
+        const probe = (await import("./quota.mjs")).observeQuota(runtime, editors);
+        await delay(250);
+        probe.record("before");
+        if (op === "cancel-update") {
+          const { prepareRestart, cancelUpdateRestart } = await import("../../../dist/update-restart.js");
+          let rechecked = false;
+          const installed = await prepareRestart(runtime, editors[0], async () => {
+            rechecked = true;
+            assert.ok(probe.record("cancel-update").every(s => !s.enabled));
+            cancelUpdateRestart(runtime);
+            return () => assert.fail("unexpected install");
+          }, () => assert.fail("unexpected commit"));
+          assert.ok(rechecked && !installed);
+        } else {
+          await type(editors[1]);
+          const calls = logins;
+          if (op === "cancel-quit") app.quit();
+          else { target = "B"; windows.get(editors[0]).login(true); }
+          await until(() => prompts > before && settled() && runtime.getState().quit.phase === "Idle");
+          assert.equal(prompts, before + 1);
+          if (op === "cancel-switch") assert.equal(logins, calls + 1);
+          assert.equal(await read(editors[1]), "x");
+        }
+        await probe.verify(editors.map(editor => windows.get(editor).draft));
+        for (const editor of editors) windows.get(editor).draft = "";
+        break;
+      }
       case "full":
       case "slow": {
         // Enter through ordinary quit, with clean editors and an outstanding WAL checkpoint.
         assert.ok(live().every(editor => !windows.get(editor).draft));
         for (const editor of live()) editor.show();
+        const probe = op === "full" ? (await import("./quota.mjs")).observeQuota(runtime, live()) : undefined;
+        if (probe) { await delay(250); probe.record("before"); }
         const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
         let attempts = 0;
         runtime.shellStore.checkpointWal = () => {
           attempts++;
+          probe?.record("ENOSPC");
           if (op === "full") throw Object.assign(Error("disk full"), { code: "ENOSPC" });
           Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 125);
           return { busy: 1 };
@@ -265,6 +301,7 @@ async function run() {
         app.quit();
         await until(() => prompts > before && runtime.getState().quit.phase === "Idle");
         runtime.shellStore.checkpointWal = checkpoint;
+        await probe?.verify();
         // AppKit may finish re-enabling sibling windows on its next event loop.
         // Record the immediate state as well as the bounded user-visible outcome.
         if (!live().every(editor => editor.isEnabled())) console.log("OBSERVED deferred-enable");
@@ -307,6 +344,8 @@ async function run() {
     for (const path of files) assert.equal(readFileSync(path, "utf8"), "local payload");
   }
   action = "exit";
+  // A vetoed close can prompt again after the retention assertions and cleanup.
+  if (trace.some(([op]) => op === "late-close")) discard = true;
   snapshot(app, root);
   for (const w of live()) await clear(w);
   server.close();

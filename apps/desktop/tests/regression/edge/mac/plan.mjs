@@ -9,6 +9,8 @@ export const pool = {
   con: "CON", nul: "NUL", com: "COM1", punctuation: ":*?<>|\\", upper: "Case", lower: "case",
   max: "x".repeat(255), long: ["x".repeat(144), "y".repeat(130)].join("/"),
 };
+// Extra minimal repro components are kept outside the random pool so old seeds replay unchanged.
+export const components = { ...pool, backslash: "\\", caret: "^" };
 const portable = ["stage", "download", "verify", "collision", "link", "missing", "file", "denied"];
 export const signed = ["pre-swap", "signed-download", "signed-verify", "upgrade", "unpack", "replace", "restart", "rollback", "two-copies"];
 export const locations = ["path-home", "path-rename", "path-image", "path-case-sensitive", "path-no-write", "path-downloads", "path-translocation-path", "full"];
@@ -26,7 +28,7 @@ export function generate(seed, count, history = []) {
   const all = new Map();
   function add(action, parts) {
     assert([...portable, ...native, ...Object.keys(unavailable)].includes(action));
-    assert(Array.isArray(parts) && parts.length <= 4 && parts.every(k => Object.hasOwn(pool, k)));
+    assert(Array.isArray(parts) && parts.length <= 4 && parts.every(k => Object.hasOwn(components, k)));
     const family = portable.includes(action) ? "risk" : "journey";
     const key = action + "." + hash(JSON.stringify(parts)).slice(0, 16);
     all.set(key, { action, parts, family, key });
@@ -34,7 +36,11 @@ export function generate(seed, count, history = []) {
   for (const action of [...portable, ...native, ...Object.keys(unavailable)]) if (!isolated.includes(action)) add(action, ["zh", "emoji"]);
   add("plain-control", []);
   for (const key of isolated) {
-    if (key !== "plain-control") for (const parts of [["symbols"], ["punctuation"], ["long", "long"]]) add(key, parts);
+    if (key !== "plain-control") {
+      // The internal smoke profile lives under cwd. Keep the cwd probe above 260 bytes
+      // without exceeding SQLite's separate database filename limit.
+      for (const parts of [["symbols"], ["punctuation"], key === "only-cwd" ? ["long"] : ["long", "long"]]) add(key, parts);
+    }
   }
   for (const n of ["nfc", "nfd", "zh", "emoji", "spaces", "max", "long"]) {
     add("path-home", [n]);

@@ -1,3 +1,4 @@
+import { knownLimit } from "./limitations.mjs";
 import { advisory } from "./advisory.mjs";
 import { release } from "node:os";
 import assert from "node:assert/strict";
@@ -19,7 +20,7 @@ assert(/^\d+\/\d+$/.test(shard) && index > 0 && index <= total);
 const failures = join(out, "failures");
 mkdirSync(failures, { recursive: true });
 const history = [join(import.meta.dirname, "failures"), failures, process.env.OD_EDGE_HISTORY].filter(Boolean).filter(existsSync);
-if (index === 1) writeFileSync(join(out, "advisory.json"), JSON.stringify(await advisory()));
+if (index === 1 && !process.env.OD_EDGE_ONLY) writeFileSync(join(out, "advisory.json"), JSON.stringify(await advisory()));
 const platform = process.platform + "-" + process.arch;
 const hosted = process.platform === "darwin" && process.env.GITHUB_ACTIONS === "true" &&
   process.env.RUNNER_ENVIRONMENT === "github-hosted" && release().startsWith("24.");
@@ -52,7 +53,7 @@ const filtered = selected ? all.filter(row => (selected.includes(row.axes.action
   (process.env.OD_EDGE_MINIMAL !== "1" || !row.axes.pathParts)) : all;
 assert(filtered.length, "Empty edge selection");
 const plan = distribute(filtered, total, timings)[index - 1];
-if (index === 1) writeFileSync(join(out, "policy.json"), JSON.stringify(policy(seed, Number(cases) >= 1000 ? 100000 : 500)));
+if (index === 1 && !process.env.OD_EDGE_ONLY) writeFileSync(join(out, "policy.json"), JSON.stringify(policy(seed, Number(cases) >= 1000 ? 100000 : 500)));
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2));
 writeFileSync(join(out, "seeds.json"), JSON.stringify({ seed, cases, shard }));
 const file = join(out, "results.jsonl");
@@ -69,7 +70,9 @@ async function run(row, parts) {
   const start = Date.now();
   let status = "pass", reason, assertion, evidence = "simulated", phase = "fixture";
   const diagnostics = join(out, "diagnostics", row.id, String(Date.now()));
+  const phases = [];
   const observe = name => {
+    phases.push(name);
     phase = name;
     console.log("EDGE_PHASE", row.id, phase);
   };
@@ -88,11 +91,20 @@ async function run(row, parts) {
     }
   } catch (error) {
     const tool = error.blocked ? undefined : saveError(diagnostics, error);
+    if (phases.length && row.suite === "journey") evidence = signed.includes(action) ? "signed" : "packaged";
     status = error.blocked ? "blocked" : "fail";
     reason = error.blocked ? error.message : error.message === "sentinel changed" ? error.message :
       (tool ? tool + "-" : "") + (error.code ?? error.name) + " during " + phase + " at " + (error.stack?.match(/(sandbox|native|staging|signed)\.mjs:\d+/)?.[0] ?? phase);
   }
-  return { v: 1, ...row, commit, status, evidence, ms: Date.now() - start, reason,
+  const log = ["launch.log", "sample.log"].map(name => join(diagnostics, name))
+    .filter(existsSync).map(file => readFileSync(file, "utf8")).join("\n");
+  const limitation = status === "fail" && knownLimit(action, parts, reason, log);
+  if (limitation) reason = "Known limitation — " + limitation + " (" + reason + ")";
+  if (status === "pass" && ((action === "only-install" && ["punctuation", "backslash"].includes(parts.join(","))) ||
+      (action === "only-home" && ["symbols", "caret"].includes(parts.join(","))))) {
+    console.log("::notice::Previously limited Mac path now passes " + row.id);
+  }
+  return { v: 1, ...row, commit, status, evidence, ms: Date.now() - start, reason, phases, knownLimitation: limitation || undefined,
     steps: [{ name: action, status, assertion, shot: null }] };
 }
 const until = Date.now() + Number(process.env.OD_EDGE_BUDGET ?? 86400) * 1000;
@@ -125,6 +137,10 @@ for (const row of [...firstOfKind, ...rest.reverse()]) {
   const failureFile = join(failures, row.id + ".json");
   writeFileSync(failureFile, JSON.stringify({ seed, action, parts, reason: first.reason, commit, minimization: "pending" }));
   process.exitCode = 1;
+  if (process.env.OD_EDGE_ONCE === "1") {
+    writeFileSync(failureFile, JSON.stringify({ seed, action, parts, reason: first.reason, commit, minimization: "fixed probe" }));
+    continue;
+  }
   const retry = await run(row, parts);
   save(retry);
   const minimal = retry.reason === first.reason ? await minimize(parts, async p => {

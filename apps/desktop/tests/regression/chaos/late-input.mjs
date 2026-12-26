@@ -71,7 +71,7 @@ export async function duringConsent(win, start, settled) {
   start();
   const accepted = await measured.promise;
   await settled();
-  if (accepted) await retained(view);
+  if (accepted) { await retained(view); console.log("WITNESS retained"); }
   if (!view.isDestroyed()) view.executeJavaScriptInIsolatedWorld = execute;
   return accepted;
 }

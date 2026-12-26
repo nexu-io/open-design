@@ -117,7 +117,7 @@ app.on("browser-window-created", (_, win) => {
 });
 const committing = Promise.withResolvers(), release = Promise.withResolvers();
 const launched = Promise.withResolvers();
-const commits = [], notices = [];
+const commits = [], notices = [], resumeSteps = [];
 const rejectedSwitch = ["cancel", "decline-switch", "download"].includes(mode);
 const completion = Promise.withResolvers();
 let confirmations = 0;
@@ -148,7 +148,8 @@ app.on("session-created", profile => {
         process.kill(process.pid, "SIGKILL");
       }
       if (pending) { committing.resolve(); await release.promise; }
-      return set(cookie);
+      await set(cookie);
+      if (mode === "resume") resumeSteps.push("cookie committed");
     };
   }
   profile.fetch = async url => {
@@ -221,6 +222,7 @@ dialog.showMessageBox = async (_, options) => {
 };
 dialog.showMessageBoxSync = (_, options) => {
   prompts++;
+  if (mode === "resume") resumeSteps.push(options.buttons[0]);
   decision.resolve(options);
   return Number(discard);
 };
@@ -509,6 +511,9 @@ async function check() {
   if (mode === "callback" || pending) {
     const target = await launched.promise;
     if (pending) await committing.promise;
+    // Commit starts at did-navigate. Quitting while the interim document
+    // is loading would cancel at the leave prompt, before the disk fault.
+    if (mode === "resume" && first.webContents.isLoadingMainFrame()) await once(first.webContents, "did-stop-loading");
     const quit = Promise.withResolvers();
     app.exit = code => quit.resolve(code);
     app.on("quit", () => quit.resolve(0));
@@ -541,6 +546,9 @@ async function check() {
       assert.equal(prompts, 1);
       assert.equal(await first.webContents.executeJavaScript("document.querySelector('a')?.href"), studio,
         "keeping the editor after a failed quit should resume the committed sign-in");
+      assert.deepEqual(resumeSteps, ["cookie committed", "Keep editing"]);
+      assert.equal(JSON.parse(readFileSync(join(data, "studio-profiles.json"), "utf8")).data.active, "A");
+      console.log("PASS committed login, cancelled failed quit and restored Studio recovery page");
     } else {
       assert.equal(await quit.promise, 0);
       if (mode === "callback") assert.deepEqual(commits, []);
