@@ -1,0 +1,63 @@
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+export const tests = fileURLToPath(new URL("../../", import.meta.url));
+const registry = [];
+function add(flow, name, modes = "default", options = {}) {
+  for (const mode of modes.split(" ")) {
+    registry.push({ name, flow, mode, file: name + "-smoke.mjs",
+      stages: [mode === "default" ? [] : [mode]], timeout: 45000, ...options });
+  }
+}
+
+add("account", "account-switch", "switch", { stages: [["switch"], ["restart"]] });
+add("account", "account-switch", "window-close pending resume callback cancel decline-switch download failure timeout blank unsent empty window-state");
+add("account", "account-switch", "embedded", { stages: [["--embedded", "switch"]] });
+add("account", "account-switch", "recovery", { node: true, file: "account-restart.mjs", timeout: 180000 });
+add("native", "agent-intent", "default", { node: true });
+add("quit", "agent-quit", "rollback timeout", { linux: "Uses Linux agent discovery and a POSIX shell fixture" });
+add("login", "browser-login");
+add("native", "clipboard", "default", { node: true });
+add("quit", "close");
+add("quit", "close-consent", "clean crashed dirty-frame empty frame human loading prevent slow1400 slow600 trusted", { file: "close-consent.mjs" });
+add("native", "context-menu", "default", { stages: [[], []] });
+add("download", "download-feedback");
+add("download", "download-resume");
+add("recover", "electron", "default", { stages: [[], ["--restart"]], helpers: {
+  login: "PASS login success", download: "PASS download during",
+} });
+add("recover", "electron", "draft", { node: true, file: "draft-restart.mjs", posix: "Requires POSIX SIGKILL exit signal" });
+add("native", "health");
+add("generate", "jobs");
+add("native", "local-agents", "default", { linux: "Exercises Linux musl Codex and Claude CLI layout", timeout: 90000 });
+add("native", "menu");
+add("native", "native-options");
+add("recover", "offline-label");
+add("native", "payment");
+add("native", "preferences", "default restart");
+add("project", "project-windows", "default slow update");
+add("project", "project-windows", "continue", { stages: [["continue"], ["reopen"]] });
+add("quit", "quit-flush", "cancel discard retry throw");
+add("quit", "quit", "default busy checkpoint-failure power stall throw upgrade-drain upgrade-stop windows");
+add("download", "storage", "default selected", { posix: "Needs chmod denial of directory writes" });
+add("login", "studio-expiry", "default", { marker: "live editor API 401 passed" });
+add("native", "studio-footer", "default", { marker: "204 1" });
+add("recover", "studio-recovery");
+add("recover", "support", "default --safe-test --quit-before-paint");
+for (const mode of ["--gpu-crash", "--renderer-crash", "--recovery-paint"]) {
+  add("recover", "support", mode, { stages: [["--quit-before-paint", mode]] });
+}
+add("quit", "unsent", "beforeinput early filters frame-controls frame-cross-origin frame-early frame-nested frame-open frame-sandbox paste quit-both close-clean close-rich close-frame");
+add("update", "update", "default", { node: true, file: "update-restart.mjs", timeout: 240000, marker: "PASS --safe-mode" });
+add("native", "window-state", "default", { marker: "quit before debounce" });
+add("native", "window-theme");
+
+export function discover(files = readdirSync(tests)) {
+  const names = new Set(registry.flatMap(c => [c.name + "-smoke.mjs", c.file,
+    ...Object.keys(c.helpers ?? {}).map(n => n + "-smoke.mjs")]));
+  names.delete("close-consent-smoke.mjs");
+  const missing = [...names].filter(f => !files.includes(f));
+  const unknown = files.filter(f => f.endsWith("-smoke.mjs") && !names.has(f));
+  if (missing.length || unknown.length) throw Error(JSON.stringify({ missing, unknown }));
+  return registry;
+}
