@@ -60,10 +60,51 @@ export function buildPlan(definitions: Registry) {
 }
 
 export type Identity = {
-  id: string; suite?: string | undefined; axes?: Record<string,string> | undefined; features?: string[] | undefined;
+  id: string; flow?: string | undefined; suite?: string | undefined; axes?: Record<string,string> | undefined; features?: string[] | undefined;
 };
+// Remove only the producer-specific variant (seed, locale, host, path hash).
+// Case-to-feature assignments stay in features.json. Never trust a result tag
+// or a broad flow name as a substitute for a registered case.
+function producerSelector({ id, suite, flow }: Identity): string | undefined {
+  if (id.startsWith("studio.") && (!suite || suite === "journey")) {
+    // Studio identifies each journey by platform, locale, theme and step.
+    const step = /^studio\.(?:linux-x64|win32-x64|darwin-(?:arm64|x64))\.(?:en|zh-CN)-(?:light|dark)\.([a-z]+(?:-[a-z]+)*|pair-\d+)$/.exec(id)?.[1];
+    if (step) return "studio." + (/^pair-\d+$/.test(step) ? "pair" : step);
+  }
+  if (id.startsWith("edge.")) {
+    const key = id.replace(/\.(?:linux-x64|win32-x64|darwin-arm64|darwin-x64)$/, "");
+    if (suite === "risk" && key.startsWith("edge.files.")) {
+      if (/^edge\.files\.disk@\d+\.\d+$/.test(key)) return "edge.files.disk:" + flow;
+      if (/^edge\.files\.recursive\.[\w-]+\.\d+$/.test(key)) return "edge.files.recursive";
+      if (/^edge\.files\.history\.[\w.-]+$/.test(key)) return "edge.files.history";
+    }
+    if (suite === "risk" || suite === "journey") {
+      const action = /^edge\.mac\.([\w-]+)\.[a-f0-9]{16}$/.exec(key)?.[1];
+      if (action) return "edge.mac." + action;
+    }
+    if (suite === "journey") {
+      const action = /^edge\.windows\.([a-z]+)\.[\w-]+\.[a-f0-9]{16}$/.exec(key)?.[1];
+      if (action) return "edge.windows." + action;
+    }
+  }
+  if (suite !== "smoke") return;
+  const env = /^env:([\w-]+)@[\w.-]+$/.exec(id)?.[1];
+  if (env) return "env:" + env.replace(/^seed-\d+-\d+$/, "seed");
+  const chaos = /^chaos-(?:linux-x64|win32-x64|darwin-arm64|darwin-x64)-([\w-]+)-\d+$/.exec(id)?.[1];
+  if (chaos) return "chaos:" + chaos.replace(/^soak-\d+$/, "soak");
+  const upgrade = /^smoke:upgrade:([\w-]+):(?:linux-x64|win32-x64|darwin-arm64|darwin-x64)$/.exec(id)?.[1];
+  if (upgrade) return "upgrade:" + upgrade.replace(/^seed-\d+-\d+$/, "seed")
+    .replace(/-(?:truncate|empty|garbage|future|readonly)$/, "");
+  const probe = /^smoke:audit@([\w-]+)-(?:linux-x64|win32-x64|darwin-arm64|darwin-x64)$/.exec(id)?.[1];
+  if (probe) return "audit:" + probe.replace(/^sequence-\d+-\d+$/, "sequence");
+  const group = /^smoke:input@(config-agent|config-settings|[a-z]+)-[\w-]+-(?:linux-x64|win32-x64|darwin-arm64|darwin-x64)$/.exec(id)?.[1];
+  if (group) return "input:" + group;
+}
+
 export function selectors(c: Identity) {
   const ids = new Set([c.id, c.id.replace(/\.(?:linux-x64|win32-x64|darwin-x64|darwin-arm64)$/, "")]);
+  const producer = producerSelector(c);
+  if (producer) ids.add(producer);
   if (c.suite === "journey") {
     const mode = /^mac\.(?:replace|feed)\.(\w+)\.darwin-(?:arm64|x64)$/.exec(c.id);
     if (mode) ids.add("mac." + mode[1]);

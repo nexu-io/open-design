@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { audit, inspect } from "../model/audit.ts";
 import { compare } from "../model/changes.ts";
-import { buildPlan, parseRegistry, product } from "../model/features.ts";
+import { buildPlan, featureKeys, parseRegistry, product } from "../model/features.ts";
 import { discover, catalogPath, type Snapshot } from "../model/surfaces.ts";
 import { merge, result, verifyFeatures } from "./results.ts";
+import { featureMap } from "./view.ts";
 
 const commit = "a".repeat(40);
 const source = "apps/desktop/src/preferences.ts";
@@ -131,4 +132,47 @@ it("reports additions, handler edits, removals, and uncertain impact without nar
   assert.equal(delta.changes[0]?.kind,"changed");
   assert.deepEqual(delta.changes[0]?.cases, ["grid"]);
   assert.equal(delta.uncertain.length,1);
+});
+
+it("maps generated case families without relying on producer feature tags", () => {
+  for (const [suite, id, feature, flow] of [
+    ["journey", "native.image.win32-x64", "clipboard"],
+    ["journey", "native.image.darwin-arm64", "context"],
+    ["journey", "native.image.darwin-x64", "context"],
+    [undefined, "studio.linux-x64.zh-CN-light.pair-3", "draft"],
+    ["risk", "edge.mac.stage.d9329f3c52bf56e0.linux-x64", "update"],
+    ["journey", "edge.windows.reinstall.silent.d93f45f77a4b1f8d.win32-x64", "install"],
+    ["risk", "edge.files.disk@20261226.0.linux-x64", "storage", "recover"],
+    ["risk", "edge.files.disk@20261226.0.linux-x64", "download", "download"],
+    ["smoke", "env:seed-20261226-3@windows-2025", "browser"],
+    ["smoke", "smoke:upgrade:preferences-truncate:linux-x64", "storage"],
+    ["smoke", "chaos-linux-x64-late-switch-20261226", "draft"],
+    ["smoke", "smoke:input@config-agent-bom-linux-x64", "agent"],
+    ["smoke", "smoke:audit@sequence-20261226-4-linux-x64", "storage"],
+  ] as const) assert.deepEqual([...featureKeys({ id, suite, flow })], [feature], id);
+  assert.equal(featureKeys({ id: "env:unknown@windows-2025", suite: "smoke" }).size, 0);
+});
+
+it("links native probes without crediting weak evidence or an unregistered tag", () => {
+  const probe = result.parse({ ...row, id: "native.jobProbe.win32-x64", suite: "journey",
+    platform: "win32-x64", evidence: "simulated" });
+  const unknown = result.parse({ ...probe, id: "native.unknown.win32-x64",
+    features: ["dock-taskbar"], evidence: "packaged" });
+  const rows = [probe, unknown];
+  const report = merge(rows, rows, [], commit);
+  const taskbar = featureMap(report.cases, commit).find(f => f.key === "dock-taskbar")!;
+  assert.equal(taskbar.linked.length, 2);
+  assert.equal(taskbar.executed.length, 0);
+  assert.ok(verifyFeatures(report).missing.some(r => r.feature === "dock-taskbar"));
+});
+
+it("attributes real Studio journeys without trusting feature tags or matching unrelated IDs", () => {
+  const keys = (id: string, suite = "journey") => [...featureKeys({ id, suite })];
+  assert.deepEqual(keys("studio.linux-x64.zh-CN-dark.offline"), ["offline"]);
+  assert.deepEqual(keys("studio.darwin-arm64.en-light.pair-21"), ["draft"]);
+  assert.deepEqual(keys("studio.win32-x64.zh-CN-light.cinema-image-to-video"), ["generate"]);
+  assert.deepEqual(keys("studio.darwin-x64.en-dark.reopened"), ["quit"]);
+  assert.deepEqual(keys("studio.linux-x64.en-dark.pair-unknown"), []);
+  assert.deepEqual(keys("studio.linux-x64.en-dark.unknown"), []);
+  assert.deepEqual(keys("studio.linux-x64.en-dark.offline", "smoke"), []);
 });
