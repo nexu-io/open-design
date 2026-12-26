@@ -101,7 +101,7 @@ app.once("browser-window-created", (_, win) => {
       dialog.showMessageBoxSync = (_, options) => {
         assert.equal(options.cancelId, 0);
         canceled.resolve();
-        return prompts++;
+        return prompts++ === 0 ? 0 : 1;
       };
       app.quit();
       win.close();
