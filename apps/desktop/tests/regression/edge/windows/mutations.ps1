@@ -16,7 +16,7 @@ foreach ($script in 'setup-files.ps1','registration.ps1') {
         switch ($Mutation) {
             owner { $code = $code.Replace('if (!(Test-BetaLink $path)) { return }','') }
             encoding { $code = $code.Replace('$path = Join-Path $target $relative',
-                '$path = Join-Path $target ([Text.Encoding]::ASCII.GetString([Text.Encoding]::ASCII.GetBytes($relative)))') }
+                '$path = Join-Path $target ([Text.Encoding]::ASCII.GetString([Text.Encoding]::ASCII.GetBytes($relative)).Replace(''?'',''_''))') }
             collision { $code = $code.Replace('while ($occupied -or','while ($false -or') }
         }
         . ([scriptblock]::Create($code))
