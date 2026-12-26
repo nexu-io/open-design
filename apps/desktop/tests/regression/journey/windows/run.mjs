@@ -19,7 +19,7 @@ const receipt = 'next-beta-files.json';
 
 const { values: options } = parseArgs({ options: {
   out: { type: 'string' }, commit: { type: 'string' }, shard: { type: 'string', default: '1/1' },
-  exe: { type: 'string' }, releases: { type: 'boolean' }, electron: { type: 'string' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
+  tempOnly: { type: 'boolean' }, exe: { type: 'string' }, releases: { type: 'boolean' }, electron: { type: 'string' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
 } });
 const { commit, shard } = options;
 assert.match(commit, /^[0-9a-f]{40}$/);
@@ -32,7 +32,9 @@ const results = join(out, 'results.jsonl');
 writeFileSync(results, '', { flag: 'wx' });
 // All transitions share one Windows profile. Never split them between hosts.
 if (index !== 1) process.exit(0);
-const plan = expected(options);
+if (options.tempOnly) assert(!options.releases && !options.exe && !options.fixture && !options.smoke);
+const plan = expected(options).filter(row => !options.tempOnly ||
+  ['windows.install-cjk', 'windows.final-remove', 'windows.cjk-temp'].includes(row.id));
 writeFileSync(join(out, 'expected.json'), JSON.stringify(plan, null, 2));
 const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
 const stage = resolve('out/rehearsal/installer');
@@ -216,6 +218,10 @@ function internalJourney() {
     run(installer, ['/S']);
     verify();
   });
+  if (options.tempOnly) {
+    available = step('final-remove', 'uninstall', () => { uninstallApp(); clean(state()); });
+    return tempInstall();
+  }
   const opened = step('first-launch', 'native', () => launch('launch'));
   const editor = options.electron && {
     electron: options.electron, root, work: hosted ? mkdtempSync(join(process.env.RUNNER_TEMP, 'od-editor-')) : '',
@@ -268,6 +274,10 @@ function internalJourney() {
   if (options.fixture) fixtureCases();
   // The NSIS ownership test intentionally leaves an empty foreign registry key.
   // Verify the real CJK temp install on the clean host before that test.
+  tempInstall();
+  if (options.smoke) step('nsis-retry', 'install', () => smoke(out), 'simulated', hosted);
+}
+function tempInstall() {
   step('cjk-temp', 'install', () => {
     clean(state());
     const result = spawnSync(installer, ['/S'], { timeout: 180000, stdio: 'ignore',
@@ -281,7 +291,6 @@ function internalJourney() {
     uninstallApp();
     clean(state());
   });
-  if (options.smoke) step('nsis-retry', 'install', () => smoke(out), 'simulated', hosted);
 }
 
 // Independent of the real installer journey. The unsigned NSIS stub forbids
