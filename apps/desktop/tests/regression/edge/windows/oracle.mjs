@@ -79,5 +79,6 @@ export function sentinels(root) {
 export function diagnostics(result) {
   const output = (result.stdout ?? '') + (result.stderr ?? '');
   check(!/[a-z]:[\\/]|\\\\[^\\\s]+\\/i.test(output),'absolute-path-in-log');
-  if (result.status === 1) check(/retry|try again|quit|重试|退出/i.test(output),'missing-recovery-advice');
+  if (result.status === 17) check(/restored/i.test(output),'missing-restoration-confirmation');
+  if ([1,17].includes(result.status)) check(/retry|try again|quit|重试|退出/i.test(output),'missing-recovery-advice');
 }

@@ -225,7 +225,8 @@ export async function exercise(a, packages, row) {
         }
         if (a.phase) {
           transaction(current,'install',23,a.phase);
-          transaction(current,'install',1);
+          const restoredCode = readFileSync(join(current,'setup-files.ps1'),'utf8').includes('exit 17') ? 17 : 1;
+          transaction(current,'install',restoredCode);
           installed(previous);
         }
       } else if (a.phase && a.action === 'install') transaction(current,'install',23,a.phase);
