@@ -672,6 +672,28 @@ async function pair(t: TestContext) {
   return { ...f, first, second, popup };
 }
 
+it("opens a trusted Studio preview in a sibling without navigating the editor", budget, async t => {
+  const { first, second, window } = await pair(t);
+  const view = first.webContents;
+  const url = studio + "api/projects/one/raw?path=preview.html#section";
+  const request = { url, referrer: { url: view.getURL() } };
+  view.executeJavaScriptInIsolatedWorld = async () => undefined;
+  view.popup(request);
+  await tick();
+  assert.equal(window(), second);
+  view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
+  view.popup({ ...request, postBody: {} });
+  await tick();
+  assert.equal(window(), second);
+  view.popup(request);
+  await tick();
+  const preview = window();
+  assert.notEqual(preview, second);
+  assert.equal(preview.webContents.getURL(), url);
+  assert.equal(preview.webContents.session, view.session);
+  assert.equal(view.getURL(), studio + "editor/one");
+});
+
 it("focuses duplicate project requests including pending loads and closes only one sibling", budget, async t => {
   const { first, second, popup, events, runtime } = await pair(t);
   const focused = [];

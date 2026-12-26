@@ -4,25 +4,13 @@ import { displayName } from "./next-identity.js";
 import { isCloseProbe } from "./close.js";
 import { attachProfileScript } from "./profile-scripts.js";
 import { projectsFor } from "./project-windows.js";
-import { projectId, studio } from "./project-route.js";
+import { isStudioSite, projectId, studio } from "./project-route.js";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
 
-export { studio };
+export { isStudioSite, studio };
 const trustedViews = new WeakSet<WebContents>();
-
-export function isStudioSite(raw: string): boolean {
-  const url = URL.parse(raw);
-  if (!url || url.username || url.password || /%2f|%5c/i.test(url.pathname)) return false;
-  let path = url.pathname;
-  if (url.origin === new URL(studio).origin && path.startsWith("/studio/")) {
-    path = path.slice("/studio".length);
-  } else if (url.origin !== "https://apps.open-design.ai") return false;
-  try {
-    return !/^\/+auth(?:\/|$)/i.test(decodeURIComponent(path));
-  } catch { return false; }
-}
 
 export function installStudioPermissions(view: WebContents): void {
   trustedViews.add(view);
@@ -196,8 +184,8 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
     const popupAt = popupReferrer === undefined ? undefined : Date.now();
-    const project = popupReferrer !== undefined && projectId(raw) ? projectsFor(win) : undefined;
-    const target = project ? { url: raw, billing: false } : browserTarget(raw);
+    const sibling = popupReferrer !== undefined && isStudioSite(raw) ? projectsFor(win) : undefined;
+    const target = sibling ? { url: raw, billing: false } : browserTarget(raw);
     const source = view.getURL();
     if (!target || !isStudioSite(source) || (target.billing && !source.startsWith(studio))) return;
     // Cross-origin links normally send only the origin. Billing keeps the
@@ -211,15 +199,15 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const clicked: LinkClick | undefined = await view.executeJavaScriptInIsolatedWorld(999, [
       { code: "window.takeLinkClick?.()" },
     ]).catch(() => undefined);
-    // Bind project anchors to their exact destination. Button popups must
+    // Bind Studio anchors to their exact destination. Button popups must
     // arrive synchronously during a trusted main-document click.
-    if (project && clicked?.href !== undefined) {
+    if (sibling && clicked?.href !== undefined) {
       if (clicked.href !== raw) return;
     } else if (!matchesClick(target, clicked, popupAt, popupReferrer === "", ambiguousAt)) return;
     if (view.isDestroyed() || view.mainFrame !== main || view.getURL() !== source) return;
-    if (project) {
+    if (sibling) {
       const url = new URL(raw);
-      return project.open(url.origin + url.pathname);
+      return sibling.open(projectId(raw) ? url.origin + url.pathname : url.href);
     }
     await openInBrowser(view, raw, zh);
   }
@@ -244,9 +232,6 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   view.setWindowOpenHandler(({ url, postBody, referrer }) => {
     if (isLogin(url)) login();
-    else if (projectId(url) && projectsFor(win)) {
-      if (!postBody) void openClicked(url, referrer.url);
-    } else if (isStudioSite(url)) load(url);
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
