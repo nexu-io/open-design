@@ -4,20 +4,21 @@ on:
     branches: [heggria/regress-edge-mac]
 permissions:
   contents: read
+concurrency:
+  group: edge-mac-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   edge:
     if: github.ref == 'refs/heads/heggria/regress-edge-mac'
     strategy:
       fail-fast: false
-      max-parallel: 3
       matrix:
-        shard: [1, 2, 3]
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 25
     env:
-      SUBJECT: b9664643c72dbc84a15f3ce42f19b44a132aad2c
-      SHARD: ${{ matrix.shard }}/3
+      SUBJECT: 96937d7433a8691ef228cff9ab2ee613bc3643c2
+      SHARD: 1/1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -91,10 +92,11 @@ jobs:
           export OD_MAC_ELECTRON="$RUNNER_TEMP/runtime/Electron.app/Contents/MacOS/Electron"
           mkdir -p results
           printf '%s\n' "$arch" "$SUBJECT" "${digest[2]}" "${digest[3]}" "$OD_MAC_NEW_SHA256" > results/inputs.txt
+          export OD_EDGE_BUDGET=1150
           node "$r/edge/mac/run.mjs" --commit "$SUBJECT" --out results --cases 1000 --seed 20261227 --shard "$SHARD"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: edge-${{ matrix.os }}-${{ matrix.shard }}
+          name: edge-${{ matrix.os }}
           path: subject/results
           retention-days: 2

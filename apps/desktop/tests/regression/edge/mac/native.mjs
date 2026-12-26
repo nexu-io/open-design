@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync, spawn } from "node:child_process";
-import { openSync, closeSync, fstatSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { mkdtempSync, rmdirSync, openSync, closeSync, fstatSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { checkUpdateLocation, stageUpdate, UpdateLocationError, updateFailureKind } from "@open-design/desktop-adapters";
 import { loopback } from "../../../update-source.mjs";
@@ -21,9 +21,26 @@ const read = file => readFileSync(file, "utf8");
 export const version = path => JSON.parse(read(join(pkg(path), "package.json"))).version;
 const name = "OpenDesign.app";
 
+// Reuse immutable source images. All writable volumes and destinations stay per case.
+const sources = new Map();
+function source(image) {
+  if (sources.has(image)) return sources.get(image);
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "od-edge-src-"));
+  const mount = join(root, "source");
+  exec("hdiutil", ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, realpathSync(image)]);
+  process.once("exit", () => {
+    exec("hdiutil", ["detach", mount]);
+    if (existsSync(mount)) rmdirSync(mount);
+    rmdirSync(root);
+  });
+  const bundle = inside(root, join(mount, name));
+  assert.equal(realpathSync(bundle), bundle);
+  sources.set(image, bundle);
+  return bundle;
+}
 async function mounted(box, image, ro, fn) {
   const path = join(box.root, ro ? "source" : "volume");
-  assert(!existsSync(path));
+  if (existsSync(path)) rmdirSync(inside(box.root, path));
   exec("hdiutil", ["attach", ...(ro ? ["-readonly"] : []), "-nobrowse", "-noautoopen", "-mountpoint", path, realpathSync(image)]);
   box.mounts.add(path);
   try { return await fn(inside(box.root, path)); }
@@ -128,7 +145,9 @@ export async function native(action, box) {
       if (result.signal !== "SIGKILL") blocked("Restart did not reach the interruption point.");
       return;
     }
-    assert.equal(result.status, 0);
+    if (result.status !== 0) throw Object.assign(Error("Launch failed"), {
+      code: "launch-" + (result.error?.code ?? result.signal ?? result.status) + (result.stderr?.includes("profile check") ? "-profile" : ""),
+    });
     assert(![result.stdout, result.stderr].some(line => line.includes(root)));
     assert(readFileSync(png).length > 1024);
     guest = checkProfile(JSON.parse(read(join(data, "studio-profiles.json"))).data, guest);
@@ -140,9 +159,7 @@ export async function native(action, box) {
     exec("hdiutil", ["create", "-size", "3g", "-fs", "APFS", "-volname", "Removable", image]);
     const dir = join(root, "volume");
     await mounted(box, image, false, async mount => {
-      await mounted(box, dmg, true, async path => {
-        exec("ditto", [inside(root, join(path, name)), join(mount, name)]);
-      });
+      exec("ditto", [source(dmg), join(mount, name)]);
       launch(join(mount, name));
     });
     assert(!existsSync(join(dir, name)));
@@ -178,14 +195,13 @@ export async function native(action, box) {
       verify();
     }
     try {
-      await mounted(box, dmg, true, async path => {
-        const src = inside(root, join(path, name));
-        assert.equal(realpathSync(src), src);
+      {
+        const src = source(dmg);
         if (["dmg", "read-only"].includes(action)) {
           launch(src);
           await rejected(src);
           launch(src);
-          return;
+          return "只读映像两次启动成功，拒绝原地更新，访客分区和哨兵保持不变。";
         }
         if (action !== "system") inside(root, folder);
         else if (realpathSync(folder) !== folder || existsSync(app)) blocked("Default installation occupied or redirected.");
@@ -214,8 +230,7 @@ export async function native(action, box) {
           copy();
         }
         if (action === "two-copies") exec("ditto", [src, join(temp, name)]);
-      });
-      if (["dmg", "read-only"].includes(action)) return "只读映像两次启动成功，拒绝原地更新，访客分区和哨兵保持不变。";
+      }
       if (action === "quarantine") {
         reviewedEntry(app);
         exec("spctl", ["--assess", "--type", "execute", app]);

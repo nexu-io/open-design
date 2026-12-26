@@ -87,7 +87,15 @@ async function run(row, parts) {
   return { v: 1, ...row, commit, status, evidence, ms: Date.now() - start, reason,
     steps: [{ name: action, status, assertion, shot: null }] };
 }
+const until = Date.now() + Number(process.env.OD_EDGE_BUDGET ?? 86400) * 1000;
+const shrunk = new Map();
+const seen = new Set();
+const firstOfKind = [], rest = [];
 for (const row of plan) {
+  (seen.has(row.axes.action) ? rest : firstOfKind).push(row);
+  seen.add(row.axes.action);
+}
+for (const row of [...firstOfKind, ...rest.reverse()]) {
   const { action, pathParts } = row.axes;
   const parts = pathParts ? pathParts.split(",") : [];
   function save(result) {
@@ -95,6 +103,11 @@ for (const row of plan) {
     attempts.set(row.id, attempt);
     console.log(row.id, result.status, result.reason ?? "", result.ms);
     appendFileSync(file, JSON.stringify({ ...result, attempt }) + "\n");
+  }
+  if (Date.now() > until) {
+    save({ v: 1, ...row, commit, status: "not-run", reason: "Runner time budget reached", evidence: "simulated", ms: 0, steps: [] });
+    process.exitCode = 1;
+    continue;
   }
   const first = await run(row, parts);
   save(first);
@@ -104,8 +117,12 @@ for (const row of plan) {
   const retry = await run(row, parts);
   save(retry);
   const minimal = retry.reason === first.reason ? await minimize(parts, async p => {
-    const result = await run(row, p);
-    return result.status === "fail" && result.reason === first.reason;
+    const key = JSON.stringify([action, p, first.reason]);
+    if (!shrunk.has(key)) {
+      const result = await run(row, p);
+      shrunk.set(key, result.status === "fail" && result.reason === first.reason);
+    }
+    return shrunk.get(key);
   }) : parts;
   writeFileSync(join(failures, row.id + ".json"), JSON.stringify({ seed, action, parts: minimal, original: parts,
     flaky: retry.status === "pass", reason: first.reason, commit }, null, 2));
