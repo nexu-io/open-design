@@ -37,6 +37,7 @@ export function phases() {
   }
   return result;
 }
+const phasePlan = phases();
 const conditions = ['normal','document','collision','redirect','junction','symlink','hardlink','readonly',
   'running','locked','stale','file','absent','coexist'];
 const actions = ['install','upgrade','downgrade','uninstall','reinstall'];
@@ -44,7 +45,7 @@ const dimensions = ['folder','temp','tmp','profile','source'];
 const hash = x => createHash('sha256').update(x).digest('hex');
 function canonical(input) {
   const axes = { ...defaults, ...input };
-  const allowed = { action: actions, phase: ['', ...phases().map(p => p.phase)],
+  const allowed = { action: actions, phase: ['', ...phasePlan.map(p => p.phase)],
     condition: [...conditions,'empty','bits','interrupted', ...Object.keys(limitations)], mode: ['script','silent','ui','public'],
     acp: ['host','1252','936','65001'] };
   for (const [k,v] of Object.entries(axes)) {
@@ -71,18 +72,19 @@ export function plan(seed, count, releases, history = []) {
   add({ mode: 'ui', source: 'spaces' });
   for (const condition of ['empty','document','bits','interrupted'])
     for (const action of ['reinstall','upgrade']) add({condition,action});
-  for (const p of phases()) add(p);
+  for (const p of phasePlan) add(p);
   for (const action of actions) add({ action });
   for (const condition of [...conditions,...Object.keys(limitations)])
     add({ condition, action: condition === 'running' ? 'upgrade' : 'uninstall' });
   for (const acp of ['1252','936','65001']) add({ acp, temp: 'zh', tmp: 'zh' });
   for (const [i,value] of Object.keys(names).entries()) add({ [dimensions[i % dimensions.length]]: value });
   for (const profile of ['zh','spaces']) add({ profile, condition: 'redirect' });
-  for (const s of new Set(['20261226', seed])) {
+  for (const [s,size] of new Map([['20261226', Math.min(count,8)], [seed,count]])) {
     let n = 0;
     const pick = xs => xs[parseInt(hash(s + '/' + n++).slice(0,8),16) % xs.length];
     const paths = Object.keys(names).filter(x => !Object.hasOwn(limitations,x));
-    for (let i = 0; i < count; ++i) {
+    const target = rows.size + size;
+    while (rows.size < target) {
       const action = pick(actions);
       const condition = pick(['normal','redirect','collision','coexist']);
       add({ action, condition, ...Object.fromEntries(dimensions.map(k => [k,pick(paths)])) });
@@ -93,11 +95,35 @@ export function plan(seed, count, releases, history = []) {
 export function blocked(a) {
   for (const k of ['condition', ...dimensions]) if (Object.hasOwn(limitations,a[k])) return limitations[a[k]];
 }
-export function shard(rows, spec) {
+export function estimated(row, times = {}) {
+  const { mode, action, phase } = row.axes;
+  if (blocked(row.axes)) return 1;
+  const measured = times[row.id] ?? times[mode + '.' + action];
+  if (Number.isFinite(measured) && measured > 0) return measured;
+  return (mode === 'script' ? 6000 : 20000) * (action === 'install' ? 1 : 2) + (phase ? 4000 : 0);
+}
+export function split(rows, n, times = {}) {
+  if (!Number.isSafeInteger(n) || n < 1 || n > 256) throw Error('Invalid shard count');
+  const groups = Array.from({length:n},() => ({ ms:0, rows:[] }));
+  const work = rows.map(row => ({row,ms:estimated(row,times)})).sort((a,b) => b.ms-a.ms);
+  for (const {row,ms} of work) {
+    const next = groups.reduce((a,b) => a.ms <= b.ms ? a : b);
+    next.rows.push(row);
+    next.ms += ms;
+  }
+  // Cases which can leave a real installation behind run last on each runner.
+  for (const group of groups) group.rows.sort((a,b) => priority(a.axes)-priority(b.axes));
+  return groups;
+}
+function priority(a) {
+  if (a.mode === 'script') return 0;
+  return a.condition === 'document' ? 3 : a.temp === 'zh' ? 2 : 1;
+}
+export function shard(rows, spec, times) {
   if (!/^[1-9]\d*\/[1-9]\d*$/.test(spec)) throw Error('Expected --shard i/n');
   const [i,n] = spec.split('/').map(Number);
   if (i > n) throw Error('Shard out of bounds');
-  return rows.filter((_,index) => index % n === i - 1);
+  return split(rows,n,times)[i-1].rows;
 }
 
 // Enumerate subsets in increasing cardinality. Preserve execution mode so a
@@ -110,7 +136,7 @@ export async function minimize(axes, reproduces) {
     if (keep.length === keys.length) break;
     const trial = { ...defaults, mode:axes.mode };
     for (const k of keep) trial[k] = axes[k];
-    if (trial.phase && !phases().some(p => p.phase === trial.phase && p.action === trial.action)) continue;
+    if (trial.phase && !phasePlan.some(p => p.phase === trial.phase && p.action === trial.action)) continue;
     if (await reproduces(trial)) return trial;
   }
   return axes;

@@ -19,9 +19,6 @@ jobs:
           - {lane: exe, shard: 1, total: 3}
           - {lane: exe, shard: 2, total: 3}
           - {lane: exe, shard: 3, total: 3}
-          - {lane: public, shard: 1, total: 3}
-          - {lane: public, shard: 2, total: 3}
-          - {lane: public, shard: 3, total: 3}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

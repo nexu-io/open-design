@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { internalName } from '../../../../src/next-identity.ts';
@@ -33,7 +33,7 @@ function replace(text, from, to) {
 // copy. Leave the original EXE, its publisher checks and its payload intact.
 export function stageCopy(from, to, id) {
   mkdirSync(to,{recursive:true});
-  for (const file of [setup,uninstall,'link.cs','transaction.ps1']) copyFileSync(join(from,file),join(to,file));
+  for (const file of [setup,uninstall,receipt,existsSync(join(from,'link.dll')) ? 'link.dll' : 'link.cs','transaction.ps1']) copyFileSync(join(from,file),join(to,file));
   const read = file => readFileSync(join(from,file),'utf8');
   const identity = JSON.parse(read('identity.json'));
   if (identity.fixture !== true || identity.internalName !== internalName) throw Error('Unexpected fixture');

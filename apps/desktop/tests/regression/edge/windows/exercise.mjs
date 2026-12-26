@@ -79,7 +79,7 @@ export async function exercise(a, packages, row) {
         pass('release','Pinned SHA256SUMS, timestamp and publisher match beta.3');
       }
       for (let i=0;i<(a.action === 'reinstall' ? 2 : 1);i++) {
-        const result = call(exe,a.mode === 'ui' ? [] : ['/S']);
+        const result = a.mode === 'ui' ? ps(join(import.meta.dirname,'ui.ps1'),'install') : call(exe,['/S']);
         const log = join(env.TEMP,'od-nsis-fixture.log');
         if (existsSync(log)) result.stderr += readFileSync(log,'utf16le');
         if (result.status !== 0) {
@@ -133,7 +133,7 @@ export async function exercise(a, packages, row) {
       }
       function installed(stage) {
         const version = read(join(stage,'identity.json')).version;
-        const hash = digest(join(stage,receipt));
+        const hash = digest(join(stage === current ? packages.current : packages.previous,receipt));
         verifyPayload(root,version,hash);
         const s = state();
         check(s.version === version && s.digest?.toLowerCase() === hash && s.location &&
@@ -182,10 +182,17 @@ export async function exercise(a, packages, row) {
         transaction(previous);
         installed(previous);
         if (a.condition === 'running') {
-          const client = spawn(join(root,main),[],{stdio:'ignore',env});
+          const firewall = { OD_RULE:'od-'+randomUUID(), LOCALAPPDATA:local };
+          const observer = join(journey,'observe.ps1');
+          if (ps(observer,'isolate',firewall).status !== 0) throw new Blocked('Unable to isolate application network');
+          const client = spawn(join(root,main),[],{stdio:'ignore',env:{...env,LOCALAPPDATA:local,
+            USERPROFILE:profile, APPDATA:join(profile,'Roaming')}});
           await once(client,'spawn');
           try { transaction(current,'install',13); installed(previous); }
-          finally { if (client.exitCode === null) { const done = once(client,'exit'); client.kill(); await done; } }
+          finally {
+            if (client.exitCode === null) { const done = once(client,'exit'); client.kill(); await done; }
+            check(ps(observer,'release',firewall).status === 0,'firewall-cleanup');
+          }
         }
         if (a.phase) {
           transaction(current,'install',23,a.phase);

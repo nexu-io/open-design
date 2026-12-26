@@ -61,13 +61,13 @@ test('watches actual disk bytes and rejects redirected parents, raw paths and si
 });
 
 import { copyFileSync } from 'node:fs';
-import { stageCopy, setup, uninstall } from './fixtures.mjs';
+import { stageCopy, setup, receipt, uninstall } from './fixtures.mjs';
 test('fixture copies bind the script to the test root and keep the packaged inputs unchanged', () => {
   const dir = mkdtempSync(join(tmpdir(),'edge-bind-'));
   try {
     for (const f of ['registration.ps1','setup-files.ps1','transaction.ps1','link.cs'])
       copyFileSync(join(packaging,f),join(dir,f));
-    for (const file of [setup,uninstall]) writeFileSync(join(dir,file),'fixture');
+    for (const file of [setup,receipt,uninstall]) writeFileSync(join(dir,file),'fixture');
     writeFileSync(join(dir,'identity.json'),JSON.stringify({fixture:true,internalName:'OpenDesign Next Test'}));
     const copy = stageCopy(dir,join(dir,'copy'),'edge-example');
     const registration = readFileSync(join(copy,'registration.ps1'),'utf8');

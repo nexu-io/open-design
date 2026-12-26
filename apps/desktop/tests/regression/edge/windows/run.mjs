@@ -2,17 +2,18 @@ import { parseArgs } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join,resolve } from 'node:path';
-import { blocked, journey, minimize, plan, shard } from './plan.mjs';
+import { blocked, journey, minimize, plan, shard, split, estimated } from './plan.mjs';
 import { Blocked, Finding } from './oracle.mjs';
 import { fixtures, hosted } from './fixtures.mjs';
 import { exercise } from './exercise.mjs';
 
 const text = { type:'string' };
-const { values } = parseArgs({options:{lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
+const { values } = parseArgs({options:{timings:text,minutes:text,lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
   releases:{type:'boolean',default:false},history:text}});
 const out = resolve(values.out ?? 'edge-windows-results');
-const seed = values.seed ?? '20261226';
-const count = Number(values.cases ?? 8);
+const quick = process.env.GITHUB_EVENT_NAME === 'pull_request';
+const seed = values.seed ?? (quick ? '20261226' : values.commit?.slice(0,12) ?? '20261226');
+const count = Number(values.cases ?? (quick ? 5 : 1000));
 const release = '4044cb239262a4f4537b43b46c7cd9bc20534c19';
 const commit = values.commit ?? (values.releases ? release : execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
 if (!/^[a-f0-9]{40}$/.test(commit) || (values.releases && commit !== release)) throw Error('Unexpected commit');
@@ -22,8 +23,20 @@ if (values.history) histories.add(resolve(values.history));
 const history = [...histories].filter(existsSync).flatMap(dir => readdirSync(dir).sort()
   .filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir,f),'utf8')).axes));
 const all = plan(seed,count,values.releases,history);
-const rows = shard(all.filter(r => !values.lane || (values.lane === 'script' ? r.axes.mode === 'script' :
-  ['ui','silent'].includes(r.axes.mode))),values.shard ?? '1/1');
+const times = values.timings ? JSON.parse(readFileSync(resolve(values.timings),'utf8')) : {};
+if (values.lane && !['script','exe'].includes(values.lane)) throw Error('Unknown Windows lane');
+const selectedRows = all.filter(r => !values.lane || (values.lane === 'script' ? r.axes.mode === 'script' :
+  ['ui','silent'].includes(r.axes.mode)));
+if (values.shard === 'auto') {
+  const budget = Number(values.minutes ?? 25)*60000;
+  if (!(budget >= 60000)) throw Error('Expected positive minutes');
+  const sum = selectedRows.reduce((n,r) => n+estimated(r,times),0);
+  let n = Math.min(256,Math.max(1,Math.ceil(sum/budget)));
+  while (n < Math.min(256,selectedRows.length) && split(selectedRows,n,times).some(g => g.ms > budget)) n++;
+  console.log(JSON.stringify(Array.from({length:n},(_,i) => (i+1)+'/'+n)));
+  process.exit(0);
+}
+const rows = shard(selectedRows,values.shard ?? '1/1',times);
 if (values.leftover) {
   const selected = rows.filter(r => r.axes.condition === 'document' && r.axes.mode === 'silent');
   if (!selected.length) throw Error('No document case');
@@ -89,4 +102,14 @@ try {
 } finally {
   if (work) rmSync(work,{recursive:true,force:true});
 }
+const samples = {};
+for (const line of readFileSync(results,'utf8').split('\n').filter(Boolean)) {
+  const r = JSON.parse(line);
+  if (r.status !== 'pass') continue;
+  const group = r.axes.mode + '.' + r.axes.action;
+  (samples[group] ??= []).push(r.ms);
+  times[r.id] = r.ms;
+}
+for (const [key,ms] of Object.entries(samples)) times[key] = Math.round(ms.reduce((a,b)=>a+b,0)/ms.length);
+writeFileSync(join(out,'timings.json'),JSON.stringify(times));
 console.log(JSON.stringify({seed,total:rows.length,...counts}));
