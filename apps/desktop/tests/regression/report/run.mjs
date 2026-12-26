@@ -1,3 +1,4 @@
+import { inspect } from "../model/audit.ts";
 import { parseArgs } from "node:util";
 import { mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, relative, isAbsolute } from "node:path";
@@ -29,8 +30,20 @@ function main() {
   const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: {
     results: { type: "string", multiple: true }, expected: { type: "string", multiple: true },
     commit: { type: "string" }, exceptions: { type: "string" }, out: { type: "string" },
+    previous: { type: "string" },
     shard: { type: "string", default: "1/1" },
   } });
+  if (mode === "features" && v.out) {
+    const plan = inspect(v.commit);
+    mkdirSync(v.out, { recursive: true });
+    writeFileSync(join(v.out, "feature-plan.json"), JSON.stringify(plan, null, 2) + "\n");
+    console.log(plan.surfaces, "surfaces,", plan.rows.length, "requirements");
+    if (plan.errors.length) {
+      console.error(plan.errors.join("\n"));
+      process.exitCode = 1;
+    }
+    return;
+  }
   if (!["report", "gate"].includes(mode) || !sha.safeParse(v.commit).success || !v.out ||
       v.shard !== "1/1" || (mode === "gate" && !v.expected))
     throw Error("report|gate --out DIR --commit SHA --expected plan.json --results DIR|results.jsonl (aggregate all shards using 1/1)");

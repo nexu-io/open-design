@@ -1,71 +1,83 @@
+import { z } from "zod";
 import catalog from "./features.json" with { type: "json" };
-export const features: Record<string, string[]> = catalog;
-// docs/qa/desktop-parity.md in row order
-export const parity = ["os", "prior", "priorBytes", "candidate", "signature", "provenance", "first",
-  "retained", "isolation", "interrupted", "upgrade", "reinstall", "bridge", "feed"];
+import checklist from "./parity.json" with { type: "json" };
+import { combinations, desktop, flows, pairwise, type Model } from "./index.ts";
 
-export const journeyCases: Record<string, string[]> = {
-  install: ["mac.mount", "mac.copy", "windows.install-cjk", "windows.running-install", "windows.reinstall"],
-  launch: ["mac.launch", "windows.first-launch"], browser: ["mac.login", "windows.browser-login"],
-  draft: ["mac.type", "windows.draft"], generate: ["mac.generate", "windows.generate"],
-  download: ["mac.download", "mac.save", "windows.download", "windows.save-as"],
-  windows: ["mac.windows", "windows.second-window"], offline: ["mac.offline", "mac.online", "windows.reconnect"],
-  expiry: ["mac.expired", "mac.relogin", "windows.reauth"], restart: ["mac.upgrade"],
-  quit: ["windows.quit", "windows.close"], resume: ["mac.continue", "windows.resume"],
-  uninstall: ["mac.uninstall", "windows.uninstall", "windows.file-lock", "windows.final-remove", "windows.cleanup"],
-  links: ["windows.wake", "windows.shell-wake"], save: ["windows.save-as", "mac.save"],
-  transactions: ["windows.rollback", "windows.upgrade"],
-  protocol: ["windows.remove-handler", "windows.register-again"],
+const nonempty = z.string().trim().min(1);
+export const levels = ["simulated","electron","packaged","signed"] as const;
+const definition = z.strictObject({
+  name: nonempty, flow: z.enum(Object.keys(flows) as (keyof typeof flows)[]),
+  axes: z.array(nonempty.refine(k => Object.hasOwn(desktop.axes, k))).refine(a => new Set(a).size === a.length),
+  risk: z.enum(["high","normal"]), evidence: z.enum(levels), cases: z.array(nonempty).min(1),
+  surfaces: z.array(nonempty), sources: z.array(nonempty).optional(),
+});
+export const registry = z.record(z.string().regex(/^[\w-]+$/), definition);
+export type Registry = z.infer<typeof registry>;
+export function parseRegistry(raw: unknown) {
+  const parsed = registry.safeParse(raw);
+  if (!parsed.success) throw Error("Edit model/features.json: supply name, flow, axes, risk, evidence, surfaces and nonempty cases: " +
+    parsed.error.issues.map(i => i.path.join(".") + " " + i.message).join(", "));
+  return parsed.data;
+}
+export const product = parseRegistry(catalog);
+export const parity = Object.keys(checklist);
+export const features: Record<string, string[]> = {
+  ...Object.fromEntries(Object.entries(product).map(([k,v]) => [k, [v.name, v.cases.join(", ")]])),
+  ...Object.fromEntries(Object.entries(checklist).map(([k,name]) => [k, [name]])),
 };
 
-// Only map fixtures with a known user-visible assertion. No flow-wide inference.
-const smoke: Record<string, string[]> = {
-  "account-switch": ["switch"], "agent-intent": ["intent"], "agent-quit": ["quit"],
-  "browser-login": ["browser"], clipboard: ["clipboard"], close: ["close"],
-  "close-consent": ["close"], "context-menu": ["context"], "download-feedback": ["feedback"],
-  "download-resume": ["resumeDownload"], health: ["health"], jobs: ["generate", "notify", "return"],
-  "local-agents": ["agent"], menu: ["menu", "navigate"], "native-options": ["folder", "language", "quit"],
-  "offline-label": ["offline"], payment: ["payment"], preferences: ["acceleration"],
-  "project-windows": ["windows"], "quit-flush": ["quit"], quit: ["quit"], storage: ["storage"],
-  "studio-expiry": ["expiry"], "studio-footer": ["launch"], "studio-recovery": ["offline"],
-  unsent: ["draft"], update: ["restart"], "window-state": ["bounds"], "window-theme": ["theme"],
-};
-
-export function smokeFeatures(fixture: string, mode: string) {
-  if (fixture === "electron") return mode === "draft" ? ["draft"] : ["session", "download"];
-  if (fixture === "support") return mode === "default" ? ["diagnostics", "legacy"] : ["health"];
-  if (fixture === "project-windows" && mode === "continue") return ["resume"];
-  return Object.hasOwn(smoke, fixture) ? smoke[fixture]! : [];
+export function project(axes: string[]): Model {
+  return {
+    axes: Object.fromEntries(axes.map(k => [k, desktop.axes[k]!])),
+    exclusions: desktop.exclusions.filter(e => Object.keys(e.when).every(k => axes.includes(k))),
+  };
 }
 
-const pairSteps: Record<string, string[]> = {
-  login: ["browser", "theme", "accessibility"], project: ["draft"], generate: ["generate"],
-  link: ["links"], menu: ["context"], settings: ["feedback"], download: ["download", "folder"],
-  update: ["update"], network: ["offline"], crash: ["health"], restart: ["safe"],
-};
-
-export function featureKeys(c: {
-  id: string; suite?: string | undefined; axes?: Record<string, string> | undefined; features?: string[] | undefined;
-}) {
-  const keys = new Set(c.features);
-  const axes = c.axes ?? {};
-  if (axes.feature) keys.add(axes.feature);
-  if (c.suite === "journey") {
-    for (const [key, ids] of Object.entries(journeyCases)) if (ids.includes(c.id)) keys.add(key);
+export function buildPlan(definitions: Registry) {
+  const rows = [];
+  const exclusions = [];
+  for (const [feature, spec] of Object.entries(definitions)) {
+    const model = project(spec.axes);
+    const size = Object.values(model.axes).reduce((n, values) => n * values.length, 1);
+    const limit = spec.risk === "high" ? 512 : 256;
+    if (spec.risk === "high" && size > limit)
+      throw Error(feature + ": " + size + " combinations exceed " + limit + ". Review axes in model/features.json");
+    const generated = spec.risk === "high" ? [...combinations(model)] : pairwise(model);
+    if (!generated.length || generated.length > limit || generated.length + rows.length > 4096)
+      throw Error(feature + ": invalid plan size " + generated.length + " (feature limit " + limit +
+        ", total limit 4096). Review axes in model/features.json");
+    for (const rule of model.exclusions) exclusions.push({ feature, ...rule });
+    for (const axes of generated) rows.push({ feature, flow: spec.flow, risk: spec.risk, axes,
+      cases: spec.cases, evidence: spec.evidence });
   }
-  if (c.suite === "smoke") for (const key of smokeFeatures(axes.fixture ?? "", axes.mode ?? "")) keys.add(key);
-  if (c.suite === "risk") {
-    if (Number(axes.windows) > 1) keys.add("windows");
-    if (axes.draft === "unsent") keys.add("draft");
-    if (axes.login === "expired" || axes.login === "reauth") keys.add("expiry");
-    if (axes.login === "switched" || axes.activity === "switch") keys.add("switch");
-    if (axes.activity === "jobs") keys.add("generate");
-    if (["quit", "update", "download"].includes(axes.activity ?? "")) keys.add(axes.activity!);
+  return { rows, exclusions };
+}
+
+export type Identity = {
+  id: string; suite?: string | undefined; axes?: Record<string,string> | undefined; features?: string[] | undefined;
+};
+export function selectors(c: Identity) {
+  const ids = new Set([c.id, c.id.replace(/\.(?:linux-x64|win32-x64|darwin-x64|darwin-arm64)$/, "")]);
+  const a = c.axes ?? {};
+  if (c.suite === "smoke" && a.fixture) {
+    ids.add("smoke:" + a.fixture);
+    ids.add("smoke:" + a.fixture + ":" + a.mode);
   }
   if (c.suite === "pairs") {
-    const step = /^pairs-\d+-([a-z]+)$/.exec(c.id)?.[1];
-    if (step && Object.hasOwn(pairSteps, step)) for (const key of pairSteps[step]!) keys.add(key);
-    if (step === "project" && axes.entry === "resume") keys.add("resume");
+    const step = /^pairs-\d+-([a-z]+)(?:\.|$)/.exec(c.id)?.[1];
+    if (step) ids.add("pairs:" + step);
+    if (step === "project" && a.entry === "resume") ids.add("pairs:resume");
   }
+  if (c.suite === "risk") {
+    if (Number(a.windows) > 1) ids.add("risk:windows");
+    for (const key of ["activity", "login", "draft"]) if (a[key]) ids.add("risk:" + a[key]);
+  }
+  return ids;
+}
+export function featureKeys(c: Identity) {
+  const keys = new Set(c.features);
+  const ids = selectors(c);
+  if (c.axes?.feature) keys.add(c.axes.feature);
+  for (const [key, spec] of Object.entries(product)) if (spec.cases.some(id => ids.has(id))) keys.add(key);
   return keys;
 }
