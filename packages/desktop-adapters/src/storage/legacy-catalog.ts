@@ -1,3 +1,4 @@
+import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -59,9 +60,6 @@ export interface LegacyCatalogResult {
   readonly projects: readonly LegacyProject[];
   readonly skipped: readonly SkippedLegacyProject[];
 }
-
-export const WINDOWS_RESERVED_DEVICE_RE: RegExp =
-  /^(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(\.|$)/i;
 
 export const UNSAFE_TEXT_CHARS_RE: RegExp =
   /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffd]/;

@@ -57,7 +57,9 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
   }
 
   function diagnosticError(error: unknown): string {
-    return (error as NodeJS.ErrnoException | null)?.code === "EEXIST"
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === "INVALID_FILENAME") return t("此文件名不可用，请更换文件名后重试。", "Choose a different file name and try again.");
+    return code === "EEXIST"
       ? t("文件已存在，未覆盖。请使用新的文件名。", "File already exists. Choose a new name. The original file was preserved.")
       : t("诊断信息导出失败。请检查目标目录的写入权限和可用空间。", "Could not export diagnostics. Check folder permissions and free space.");
   }

@@ -1,3 +1,4 @@
+import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
 import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -27,7 +28,6 @@ import {
   readLegacyCatalog,
   UNSAFE_TEXT_CHARS_RE,
   validProjectId,
-  WINDOWS_RESERVED_DEVICE_RE,
   type LegacyProject,
   type SkippedLegacyProject,
 } from "../storage/legacy-catalog.js";

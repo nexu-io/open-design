@@ -1,3 +1,6 @@
+export const WINDOWS_RESERVED_DEVICE_RE: RegExp =
+  /^(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(\.|$)/i;
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 // Leave space for the copy number on both UTF-8 and UTF-16 volumes.
@@ -14,5 +17,5 @@ export function downloadName(raw: string): string {
     name = (stem || "download") + suffix;
   }
   name = name.replace(/[. ]+$/, "");
-  return !name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) ? "download" : name;
+  return !name || WINDOWS_RESERVED_DEVICE_RE.test(name) ? "download" : name;
 }
