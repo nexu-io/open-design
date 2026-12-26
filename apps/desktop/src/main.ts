@@ -38,7 +38,7 @@ export function bootstrapDesktopShell(
 ): DesktopShellRuntime {
   const manifest = loadDistributionManifest();
   const appScope = new DisposableScope("app", manifest.distributionId);
-  const { paths } = initializeDesktopDataLayout(dataRootDir, 1, 1);
+  const { paths } = initializeDesktopDataLayout(dataRootDir, 1, 1, true);
   const shellStore = HardenedSqliteStore.open(paths.shellStateDbPath);
   appScope.addCleanup(() => shellStore.close());
 

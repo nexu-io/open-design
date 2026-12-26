@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { accessSync, closeSync, constants, fstatSync, openSync, lstatSync, readFileSync, renameSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { accessSync, constants, lstatSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { z } from "zod";
-import { assertNoSymlinkPath, resolveSafeFilePath } from "../os-security/handle-guard.js";
+import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 import { SafeJsonFile } from "./safe-json-file.js";
 
 const schema = z.looseObject({
@@ -11,33 +10,6 @@ const schema = z.looseObject({
   automaticUpdates: z.boolean().default(true),
   confirmQuit: z.boolean().default(false),
 });
-
-export function quarantineCorruptFile(path: string, schema: z.ZodType): void {
-  // The GUI lock owner repairs only on explicit save. Recheck the raw header
-  // even if validation failed before SafeJsonFile could return a version.
-  const target = resolveSafeFilePath(path, dirname(path));
-  const fd = openSync(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile()) throw Error("Invalid preferences file");
-    const text = readFileSync(fd, "utf8");
-    let raw: unknown;
-    try { raw = JSON.parse(text); }
-    catch (error) { if (!(error instanceof SyntaxError)) throw error; }
-    if (raw && typeof raw === "object") {
-      const { minReaderVersion, writerVersion, data } = raw as Record<string, unknown>;
-      if ((typeof minReaderVersion === "number" && minReaderVersion > 1) ||
-          (typeof writerVersion === "number" && writerVersion > 1) ||
-          (minReaderVersion === 1 && writerVersion === 1 && schema.safeParse(data).success)) {
-        throw Error("Preserve valid or newer preferences");
-      }
-    }
-    const current = lstatSync(resolveSafeFilePath(path, dirname(path)));
-    if (stat.dev !== current.dev || stat.ino !== current.ino || stat.mtimeMs !== current.mtimeMs ||
-        stat.size !== current.size) throw Error("Preferences changed");
-    renameSync(target, target + ".corrupt-" + randomUUID());
-  } finally { closeSync(fd); }
-}
 
 export interface DesktopOptions {
   language: "system" | "zh" | "en";
@@ -64,7 +36,7 @@ export function desktopOptions(root: string): {
   function save(change: Partial<DesktopOptions>) {
     let current;
     try { current = load(); }
-    catch { quarantineCorruptFile(filePath, schema); }
+    catch { file.quarantineCorrupt(); }
     return file.write(schema.parse({ ...current, ...change })).data;
   }
   return { read, save };

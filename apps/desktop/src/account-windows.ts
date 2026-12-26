@@ -3,10 +3,7 @@ import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
 import { EventEmitter, once } from "node:events";
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
-import { z } from "zod";
-import { deriveAccountKey, fireAndLog, SafeJsonFile } from "@open-design/desktop-adapters";
+import { deriveAccountKey, fireAndLog, studioProfiles, studioPartition } from "@open-design/desktop-adapters";
 import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachProjectWindows } from "./project-windows.js";
@@ -23,11 +20,6 @@ import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
 
-const schema = z.strictObject({
-  guest: z.string().uuid(),
-  owner: z.string().regex(/^[0-9a-f]{24}$/).nullable(),
-  active: z.string().min(1).nullable(), // Last successfully hydrated account, for startup only.
-});
 const now = (): number => Math.round(performance.now());
 const localPage = (message: string): string => "data:text/html;charset=utf-8," + encodeURIComponent(
   `<meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>${message}</p>`);
@@ -36,13 +28,11 @@ export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
   createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean) => { win: BrowserWindow; open: (url?: string) => void },
 ): Promise<void> {
-  const file = new SafeJsonFile({
-    filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
-  });
+  const file = studioProfiles(root);
   let initial;
   for (;;) {
     try {
-      initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
+      initial = file.load();
       break;
     } catch (error) {
       if (!await retryStartup(error, root)) throw error;
@@ -79,9 +69,7 @@ export async function openAccountWindows(
   }
 
   function profileFor(key: string | null): Session {
-    const { guest, owner } = file.read()!.data;
-    const partition = !key || !owner || key === owner ? "guest-" + guest : key;
-    return session.fromPartition("persist:studio-v2-" + partition);
+    return session.fromPartition(studioPartition(root, file.read()!.data, key));
   }
 
   async function hydrate(effects: readonly KernelEffect[], id: string, win: BrowserWindow): Promise<boolean> {
@@ -255,7 +243,7 @@ export async function openAccountWindows(
         if (destination !== profile && !downloads.directCount && !downloads.pending) replace();
         if (!await hydrate(effects, candidate.accountId, next.win)) return;
         const mapping = file.read()!.data;
-        file.write({ ...mapping, owner: mapping.owner ?? target, active: candidate.accountId });
+        file.write({ ...mapping, owner: mapping.owner ?? (destination === profileFor(null) ? target : null), active: candidate.accountId });
         if (returning) {
           downloads.restore();
           for (const editor of editors.keys()) if (editor !== win) {

@@ -1,5 +1,6 @@
 import copy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
+import { JsonStorageError, startupRepair } from "@open-design/desktop-adapters";
 import { dirname } from "node:path";
 import { app, dialog } from "electron";
 import { useChinese as chinese } from "./native-options.js";
@@ -11,6 +12,25 @@ function cannotOpen(error: unknown): boolean {
 }
 
 export async function retryStartup(error: unknown, root: string): Promise<boolean> {
+  if (error instanceof JsonStorageError) {
+    const text = chinese() ? copy.zh : copy.en;
+    const repairable = startupRepair(root, error);
+    const choice = dialog.showMessageBoxSync({
+      type: "error", message: text.startup,
+      detail: repairable ? text[repairable.reason] : text[error.kind],
+      buttons: repairable ? [text.repairButtons[repairable.reason], text.startupButtons[1]!] : [text.startupButtons[1]!],
+      defaultId: 0, cancelId: repairable ? 1 : 0, noLink: true,
+    });
+    if (!repairable || choice !== 0) return false;
+    try { repairable.repair(); return true; }
+    catch (failure) {
+      if (failure instanceof JsonStorageError && failure.kind === "future" || storageFailure(failure)) {
+        return retryStartup(failure, root);
+      }
+      dialog.showMessageBoxSync({ type: "error", message: text.startup, detail: text.startupReason.open });
+      return false;
+    }
+  }
   const reason = storageFailure(error) ?? (cannotOpen(error) ? await checkDestination(root, 1) : undefined);
   if (!reason && !cannotOpen(error)) return false;
   const text = chinese() ? copy.zh : copy.en;
@@ -26,7 +46,7 @@ export async function retryStartup(error: unknown, root: string): Promise<boolea
 export function startDesktop(start: () => void): void {
   try { start(); }
   catch (error) {
-    if (!storageFailure(error) && !cannotOpen(error)) throw error;
+    if (!(error instanceof JsonStorageError) && !storageFailure(error) && !cannotOpen(error)) throw error;
     void app.whenReady().then(async () => {
       try {
         if (await retryStartup(error, dirname(app.getPath("userData")))) {

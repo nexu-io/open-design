@@ -1,3 +1,4 @@
+export { studioProfiles, studioPartition, startupRepair } from "./storage/studio-profiles.js";
 export { createDownloadPart, openDownloadPart, publishDownload, removePart, type DownloadPart } from "./transfer/download-part.js";
 export { AsyncSecretStore } from "./os-security/safe-storage.js";
 export type {
@@ -28,8 +29,8 @@ export type {
 
 export { fireAndLog, redactError, redactSensitiveText } from "./redaction/redact.js";
 
-export { type DesktopOptions, desktopOptions, quarantineCorruptFile, usableDownloadFolder } from "./storage/desktop-options.js";
-export { SafeJsonFile } from "./storage/safe-json-file.js";
+export { type DesktopOptions, desktopOptions, usableDownloadFolder } from "./storage/desktop-options.js";
+export { SafeJsonFile, JsonStorageError } from "./storage/safe-json-file.js";
 export type { SafeJsonFileOptions, VersionedJsonEnvelope } from "./storage/safe-json-file.js";
 
 export {

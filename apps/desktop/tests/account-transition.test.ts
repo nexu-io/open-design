@@ -32,7 +32,7 @@ const { openAccountWindows } = await import("../dist/account-windows.js");
 const { attachStudio, studio } = await import("../dist/studio.js");
 hooks.deregister();
 
-async function setup(t: TestContext, withStudio = false) {
+async function setup(t: TestContext, withStudio = false, prepare?: (root: string) => void) {
   net.isOnline = () => true;
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "account-switch-")));
   const runtime = bootstrapDesktopShell(root);
@@ -65,6 +65,7 @@ async function setup(t: TestContext, withStudio = false) {
     rmSync(root, { recursive: true, force: true });
   });
 
+  prepare?.(root);
   let login: () => void;
   let current;
   await openAccountWindows(root, runtime, (profile, signIn, ready) => {
@@ -957,4 +958,73 @@ for (const account of ["A", "B"]) it("after manual expiry-page reload restores t
   if (account === "A") await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   else await f.attempt("B");
   assert.equal(f.window().webContents.getURL(), account === "A" ? studio + "project/p_1-2" : studio);
+});
+
+for (const mode of ["truncated", "schema", "reader", "writer", "layout"]) it("handles startup layout " + mode + " without changing user data", async t => {
+  const { retryStartup } = await import("../dist/startup-storage.js");
+  const { initializeDesktopDataLayout } = await import("@open-design/desktop-adapters");
+  const { writeFileSync, readdirSync } = await import("node:fs");
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "layout-retry-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  app.getPath = () => join(root, "profile");
+  app.getLocale = () => "en";
+  const { paths, manifest } = initializeDesktopDataLayout(root);
+  const files = [join(paths.profileDir, "session"), join(paths.draftsRootDir, "draft"), paths.shellStateDbPath];
+  for (const file of files) writeFileSync(file, "untouched");
+  const bytes = mode === "truncated" ? "{" : JSON.stringify({
+    minReaderVersion: mode === "reader" ? 2 : 1, writerVersion: mode === "writer" ? 2 : 1,
+    data: mode === "schema" ? null : { ...manifest, layoutVersion: mode === "layout" ? 2 : 1 },
+  });
+  writeFileSync(paths.dataLayoutFile, bytes);
+  let error: unknown;
+  try { bootstrapDesktopShell(root).appScope.dispose(); } catch (cause) { error = cause; }
+  const damaged = mode === "schema" || mode === "truncated";
+  let prompts = 0;
+  dialog.showMessageBoxSync = options => {
+    prompts++;
+    assert.match(options.detail, damaged ? /damaged|损坏/ : /update|更新/i);
+    assert.equal(options.buttons.length, damaged ? 2 : 1);
+    return 0;
+  };
+  assert.equal(await retryStartup(error, root), damaged);
+  assert.equal(prompts, 1);
+  const backups = readdirSync(root).filter(name => name.startsWith("data-layout.json.corrupt-"));
+  assert.equal(backups.length, damaged ? 1 : 0);
+  assert.equal(readFileSync(damaged ? join(root, backups[0]) : paths.dataLayoutFile, "utf8"), bytes);
+  if (damaged) assert.deepEqual(JSON.parse(readFileSync(paths.dataLayoutFile, "utf8")).data, manifest);
+  for (const file of files) assert.equal(readFileSync(file, "utf8"), "untouched");
+});
+
+it("repairs a truncated profile index without assigning an unknown guest or guessing the active account", budget, async t => {
+  const { mkdirSync, writeFileSync, readdirSync } = await import("node:fs");
+  const key = deriveAccountKey("B");
+  const oldGuest = "guest-00000000-0000-4000-8000-000000000001";
+  let prompts = 0;
+  const f = await setup(t, false, root => {
+    for (const id of [key, oldGuest]) {
+      const dir = join(root, "profile", "Partitions", "studio-v2-" + id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "marker"), id);
+    }
+    writeFileSync(join(root, "studio-profiles.json"), "{");
+    dialog.showMessageBoxSync = options => {
+      assert.match(options.detail, /sign in again|重新登录/i);
+      prompts++;
+      return 0;
+    };
+  });
+  assert.equal(prompts, 1);
+  assert.equal(f.disk().active, null);
+  assert.equal(f.disk().owner, null);
+  assert.notEqual("guest-" + f.disk().guest, oldGuest);
+  const root = f.runtime.dataRootDir;
+  const backup = readdirSync(root).find(name => name.startsWith("studio-profiles.json.corrupt-"));
+  dialog.showMessageBoxSync = () => 1;
+  assert.equal(readFileSync(join(root, backup!), "utf8"), "{");
+  assert.equal((await f.attempt("B")).name, "persist:studio-v2-" + key);
+  assert.equal((await f.attempt("A")).name, "persist:studio-v2-guest-" + f.disk().guest);
+  assert.equal((await f.attempt("B")).name, "persist:studio-v2-" + key);
+  for (const id of [key, oldGuest]) {
+    assert.equal(readFileSync(join(root, "profile", "Partitions", "studio-v2-" + id, "marker"), "utf8"), id);
+  }
 });

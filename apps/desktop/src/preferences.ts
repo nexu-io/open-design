@@ -3,7 +3,7 @@ import { nativeOptions } from "./native-options.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { type HealthReports, quarantineCorruptFile, SafeJsonFile } from "@open-design/desktop-adapters";
+import { type HealthReports, SafeJsonFile } from "@open-design/desktop-adapters";
 import { loginItem } from "./login-item.js";
 import { requestRestart } from "./quit.js";
 
@@ -73,7 +73,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       const file = storage();
       let current;
       try { current = file.read(); }
-      catch { quarantineCorruptFile(preferencePath(), schema); }
+      catch { file.quarantineCorrupt(); }
       if (current && current.writerVersion !== 1) throw Error("Unknown preferences version");
       file.write({ ...(current?.data ?? schema.parse({})), [key]: item.checked });
     } catch {

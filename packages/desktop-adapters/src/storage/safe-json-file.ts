@@ -32,6 +32,8 @@ export interface SafeJsonFileOptions<T> {
   readonly lockTimeoutMs?: number | undefined;
   /** Only for replaceable preferences. Unreadable files and future readers still fail closed. */
   readonly replaceMalformedHeader?: boolean | undefined;
+  /** Read-only compatibility for an older layout reader. Writes still reject future writers. */
+  readonly allowCompatibleWriter?: boolean;
   readonly maxRenameAttempts?: number | undefined;
 }
 
@@ -39,6 +41,16 @@ const DEFAULT_JSON_LOCK_TIMEOUT_MS = 5_000;
 
 function resolveJsonLockPath(filePath: string): string {
   return join(dirname(filePath), `.${basename(filePath)}.od-lock`);
+}
+
+export class JsonStorageError extends Error {
+  readonly kind: "corrupt" | "future";
+  readonly filePath: string;
+  constructor(kind: "corrupt" | "future", filePath: string) {
+    super(kind === "future" ? "Incompatible storage schema version" : "Malformed Pre-Ready JSON file");
+    this.kind = kind;
+    this.filePath = filePath;
+  }
 }
 
 /**
@@ -54,7 +66,7 @@ export class SafeJsonFile<T> {
     this.opts = opts;
   }
 
-  public read(): VersionedJsonEnvelope<T> | null {
+  private decode(): VersionedJsonEnvelope<unknown> | null {
     // Always reject symlinked target (including dangling symlinks) or symlinked ancestors BEFORE opening.
     assertNoSymlinkPath(this.opts.filePath);
 
@@ -85,111 +97,83 @@ export class SafeJsonFile<T> {
       closeSync(fd);
     }
 
-    const raw = JSON.parse(content) as {
-      minReaderVersion?: unknown;
-      writerVersion?: unknown;
-      data?: unknown;
-    };
-
-    if (
-      typeof raw.minReaderVersion !== "number" ||
-      !Number.isSafeInteger(raw.minReaderVersion) ||
-      raw.minReaderVersion < 1 ||
-      typeof raw.writerVersion !== "number" ||
-      !Number.isSafeInteger(raw.writerVersion) ||
-      raw.writerVersion < 1
-    ) {
-      throw new Error("Missing or invalid (minReaderVersion, writerVersion) header");
+    let raw: Partial<VersionedJsonEnvelope<unknown>> | null;
+    try { raw = JSON.parse(content); }
+    catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      throw new JsonStorageError("corrupt", this.opts.filePath);
     }
-
-    if (this.opts.currentReaderVersion < raw.minReaderVersion) {
-      throw new Error(
-        `Incompatible storage schema: reader=${String(this.opts.currentReaderVersion)} < minReaderVersion=${String(raw.minReaderVersion)}`,
-      );
+    const { minReaderVersion, writerVersion, data } = raw ?? {};
+    if (typeof minReaderVersion === "number" && minReaderVersion > this.opts.currentReaderVersion) {
+      throw new JsonStorageError("future", this.opts.filePath);
     }
-
-    const data = this.opts.schema.parse(raw.data);
-    return {
-      minReaderVersion: raw.minReaderVersion,
-      writerVersion: raw.writerVersion,
-      data,
-    };
+    if (typeof minReaderVersion !== "number" || !Number.isSafeInteger(minReaderVersion) || minReaderVersion < 1 ||
+        typeof writerVersion !== "number" || !Number.isSafeInteger(writerVersion) || writerVersion < 1) {
+      throw new JsonStorageError(typeof writerVersion === "number" && writerVersion > this.opts.currentWriterVersion
+        ? "future" : "corrupt", this.opts.filePath);
+    }
+    return { minReaderVersion, writerVersion, data };
   }
 
-  private readExistingHeader(): {
-    readonly minReaderVersion: number;
-    readonly writerVersion: number;
-  } | null {
-    assertNoSymlinkPath(this.opts.filePath);
-
-    let stat: ReturnType<typeof lstatSync>;
-    try {
-      stat = lstatSync(this.opts.filePath);
-    } catch (err: unknown) {
-      if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") {
-        return null;
-      }
-      throw err;
+  public read(): VersionedJsonEnvelope<T> | null {
+    const raw = this.decode();
+    if (!raw) return null;
+    if (!this.opts.allowCompatibleWriter && raw.writerVersion > this.opts.currentWriterVersion) {
+      throw new JsonStorageError("future", this.opts.filePath);
     }
+    const parsed = this.opts.schema.safeParse(raw.data);
+    if (!parsed.success) throw new JsonStorageError(
+      raw.writerVersion > this.opts.currentWriterVersion ? "future" : "corrupt", this.opts.filePath);
+    return { ...raw, data: parsed.data };
+  }
 
-    if (stat.isSymbolicLink() || !stat.isFile()) {
-      throw new Error(`Refusing symlinked or non-regular Pre-Ready JSON file: ${this.opts.filePath}`);
-    }
-
-    const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
-    const fd = openSync(this.opts.filePath, flags);
-    let content: string;
-    try {
-      const fdStat = fstatSync(fd);
-      if (!fdStat.isFile()) {
-        throw new Error(`Pre-Ready JSON target is not a regular file: ${this.opts.filePath}`);
+  // Recheck under the same lock used by writers. A changed, valid, newer or
+  // unreadable file is never moved, even after an earlier read failed.
+  public quarantineCorrupt(): void {
+    const { filePath } = this.opts;
+    assertNoSymlinkPath(filePath);
+    withFileLock(resolveJsonLockPath(filePath), this.opts.lockTimeoutMs ?? DEFAULT_JSON_LOCK_TIMEOUT_MS, () => {
+      const before = lstatSync(filePath, { bigint: true });
+      try { this.read(); }
+      catch (error) {
+        if (!(error instanceof JsonStorageError) || error.kind !== "corrupt") throw error;
+        assertNoSymlinkPath(filePath);
+        const current = lstatSync(filePath, { bigint: true });
+        if (!current.isFile() || before.dev !== current.dev || before.ino !== current.ino ||
+            before.mtimeNs !== current.mtimeNs || before.size !== current.size) throw Error("JSON file changed");
+        renameSync(filePath, filePath + ".corrupt-" + randomBytes(16).toString("hex"));
+        return;
       }
-      content = readFileSync(fd, "utf8");
+      throw Error("Preserve valid or newer file");
+    });
+  }
+
+  private readExistingHeader(): VersionedJsonEnvelope<unknown> | null {
+    try {
+      const raw = this.decode();
+      if (raw && raw.writerVersion > this.opts.currentWriterVersion) throw new JsonStorageError("future", this.opts.filePath);
+      return raw;
+    } catch (error) {
+      if (this.opts.replaceMalformedHeader && error instanceof JsonStorageError && error.kind === "corrupt") return null;
+      throw error;
+    }
+  }
+
+  private stage(envelope: VersionedJsonEnvelope<T>): string {
+    const tempPath = `${this.opts.filePath}.${String(process.pid)}.${randomBytes(8).toString("hex")}.tmp`;
+    const tempFlags =
+      fsConstants.O_WRONLY |
+      fsConstants.O_CREAT |
+      fsConstants.O_EXCL |
+      (fsConstants.O_NOFOLLOW ?? 0);
+    const fd = openSync(tempPath, tempFlags, 0o600);
+    try {
+      writeFileSync(fd, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
+      fsyncSync(fd);
     } finally {
       closeSync(fd);
     }
-
-    let raw: {
-      minReaderVersion?: unknown;
-      writerVersion?: unknown;
-    };
-    try {
-      raw = JSON.parse(content) as {
-        minReaderVersion?: unknown;
-        writerVersion?: unknown;
-      };
-    } catch {
-      if (this.opts.replaceMalformedHeader) return null;
-      throw new Error("Malformed Pre-Ready JSON file: unable to validate version header");
-    }
-
-    if (
-      raw === null ||
-      typeof raw !== "object" ||
-      typeof raw.minReaderVersion !== "number" ||
-      !Number.isSafeInteger(raw.minReaderVersion) ||
-      raw.minReaderVersion < 1 ||
-      typeof raw.writerVersion !== "number" ||
-      !Number.isSafeInteger(raw.writerVersion) ||
-      raw.writerVersion < 1
-    ) {
-      if (this.opts.replaceMalformedHeader &&
-          !(typeof raw?.minReaderVersion === "number" && raw.minReaderVersion > this.opts.currentReaderVersion)) {
-        return null;
-      }
-      throw new Error("Missing or invalid (minReaderVersion, writerVersion) header");
-    }
-
-    if (this.opts.currentReaderVersion < raw.minReaderVersion) {
-      throw new Error(
-        `Incompatible storage schema: reader=${String(this.opts.currentReaderVersion)} < minReaderVersion=${String(raw.minReaderVersion)}`,
-      );
-    }
-
-    return {
-      minReaderVersion: raw.minReaderVersion,
-      writerVersion: raw.writerVersion,
-    };
+    return tempPath;
   }
 
   public write(data: T, minReaderVersion = 1): VersionedJsonEnvelope<T> {
@@ -223,19 +207,7 @@ export class SafeJsonFile<T> {
           data: validated,
         };
 
-        const tempPath = `${this.opts.filePath}.${String(process.pid)}.${randomBytes(8).toString("hex")}.tmp`;
-        const tempFlags =
-          fsConstants.O_WRONLY |
-          fsConstants.O_CREAT |
-          fsConstants.O_EXCL |
-          (fsConstants.O_NOFOLLOW ?? 0);
-        const fd = openSync(tempPath, tempFlags, 0o600);
-        try {
-          writeFileSync(fd, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
-          fsyncSync(fd);
-        } finally {
-          closeSync(fd);
-        }
+        const tempPath = this.stage(envelope);
 
         const attempts = Math.max(1, this.opts.maxRenameAttempts ?? 25);
         let lastError: unknown;
@@ -304,19 +276,7 @@ export class SafeJsonFile<T> {
           data: validated,
         };
 
-        const tempPath = `${this.opts.filePath}.${String(process.pid)}.${randomBytes(8).toString("hex")}.tmp`;
-        const tempFlags =
-          fsConstants.O_WRONLY |
-          fsConstants.O_CREAT |
-          fsConstants.O_EXCL |
-          (fsConstants.O_NOFOLLOW ?? 0);
-        const fd = openSync(tempPath, tempFlags, 0o600);
-        try {
-          writeFileSync(fd, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
-          fsyncSync(fd);
-        } finally {
-          closeSync(fd);
-        }
+        const tempPath = this.stage(envelope);
 
         try {
           try {
