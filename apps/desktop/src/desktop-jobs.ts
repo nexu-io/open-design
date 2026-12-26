@@ -61,6 +61,7 @@ async function workspace(profile: Session, page: string, account: string): Promi
 }
 
 interface Jobs {
+  clearAll(): void;
   attach(win: BrowserWindow, progress: ReturnType<typeof windowProgress>): () => void;
 }
 
@@ -103,6 +104,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
     policy.dispose();
   });
   return {
+    clearAll() { for (const reset of resets) reset(); },
     attach(win, progress) {
       const view = win.webContents, profile = view.session, partition = randomUUID();
       let generation = 0, route = 0, workspaceId: string | null = null;

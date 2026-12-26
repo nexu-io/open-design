@@ -11,16 +11,17 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 // Stub only native dialogs and app events. Exercise the kernel and on-disk exports.
 const electron = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
-  export const app = new EventEmitter(), dialog = {}, shell = {}, net = {}, BrowserWindow = {}, session = {};
+  export const powerMonitor = new EventEmitter(), app = new EventEmitter(), dialog = {}, shell = {}, net = {}, BrowserWindow = {}, session = {};
 `);
 const hooks = registerHooks({
   resolve(name, context, next) {
     return name === "electron" ? { url: electron, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog } = await import(electron);
+const { app, dialog, powerMonitor, net } = await import(electron);
 const { supportMenu } = await import("../dist/support-menu.js");
 // Isolate the process-wide startup flag for the two launch scenarios.
+const { attachUpdater: attachScheduledUpdater } = await import("../dist/updater.js?schedule");
 const { attachUpdater: attachDetachedUpdater } = await import("../dist/updater.js?detached");
 hooks.deregister();
 
@@ -106,6 +107,7 @@ it("skips the startup check when disabled while a manual click still reaches pol
   const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
   let checks = 0, notices = 0;
   dialog.showMessageBox = async () => { notices++; };
+  t.after(() => win.emit("closed"));
   attachUpdater(win, { dataRootDir: root, getState() { checks++; return { boot: { safeModeActive: true } }; } }, assert.fail);
   win.emit("ready-to-show");
   await tick();
@@ -144,6 +146,7 @@ it("explains a detached install failure on the next launch even when checks are 
     notices.push(options.message, ...options.buttons, options.buttons[options.cancelId]);
     return { response: 1 };
   };
+  t.after(() => win.emit("closed"));
   attachDetachedUpdater(win, { ...runtime, policy: { ...runtime.policy, disableAutoUpdates: true } }, assert.fail);
   win.emit("ready-to-show");
   await tick();
@@ -267,4 +270,48 @@ it("keeps an unfinished update in safe mode until a normal launch can retry", as
   await startupUpdate(win, root, previous, check);
   assert.deepEqual(prompts[1].buttons, ["Retry", "Later"]);
   assert.deepEqual(checks, [true]);
+});
+
+it("defers offline startup, coalesces wake events and retires the window timer", async t => {
+  const { EventEmitter } = await import("node:events");
+  const { root } = fixture(t);
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  t.after(() => {
+    win.emit("closed");
+    Object.defineProperty(process, "platform", platform);
+    for (const name of ["isPackaged", "getVersion", "getPath"]) delete app[name];
+  });
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  Object.assign(app, { isPackaged: true, getVersion: () => "1.0.0-beta.4", getPath: () => join(root, "profile") });
+  let online = false, checks = 0;
+  net.isOnline = () => online;
+  // Count real check entry, stopping at the safe-mode gate before network I/O.
+  attachScheduledUpdater(win, { dataRootDir: root, getState() {
+    checks++;
+    return { boot: { safeModeActive: true } };
+  } }, assert.fail);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  win.emit("ready-to-show");
+  await tick();
+  assert.equal(checks, 0);
+  online = true;
+  t.mock.timers.tick(30000);
+  await tick();
+  assert.equal(checks, 1);
+  powerMonitor.emit("suspend");
+  t.mock.timers.tick(300 * 60000);
+  powerMonitor.emit("resume");
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(29999);
+  assert.equal(checks, 1);
+  t.mock.timers.tick(1);
+  await tick();
+  assert.equal(checks, 2);
+  t.mock.timers.tick(256 * 60000);
+  assert.equal(checks, 3);
+  win.emit("closed");
+  assert.equal(powerMonitor.listenerCount("resume"), 0);
+  t.mock.timers.tick(300 * 60000);
+  assert.equal(checks, 3);
 });

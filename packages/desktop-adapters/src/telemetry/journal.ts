@@ -43,7 +43,7 @@ export interface Packet {
   session: { sid: string; version: string; arch: Arch; chip: Arch; started: number; errors: number };
   kind: HealthFault | "init" | StabilityOutcome;
 }
-export type Instance = Pick<Packet["session"], "version" | "arch" | "chip"> & { root: string; target: string };
+export type Instance = Pick<Packet["session"], "version" | "arch" | "chip"> & { root: string; target: string; channel: "test" | "beta" };
 export type Command = WindowFact | "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
   { id: string; status: number; retryAfterMs: number };
 export type Result = "on" | "off" | "failed" | "saved" | "partial" | { send: Packet } | { wait: number };
@@ -56,13 +56,16 @@ function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs
 // Synchronous storage runs exclusively in the journal worker. The independent
 // marker must agree with the journal; neither file alone can authorize replay.
 export function createJournal(instance: Instance): (command: Command, now: number) => Result {
-  const { root, target, ...build } = instance;
-  const marker = file(root, "health-consent.json", z.uuidv4().nullable());
-  const journal = file(root, "health.json", record);
+  const { root, target, channel, ...build } = instance;
+  // Never inherit the old shared grant. Keep locks, replay and budgets local
+  // to the channel, even when test and beta share a profile and destination.
+  const name = channel === "test" ? "health-test" : "health-beta";
+  const marker = file(root, name + "-consent.json", z.uuidv4().nullable());
+  const journal = file(root, name + ".json", record);
   // One worker serializes routine writes. Try the lock once so descheduling
   // cannot turn successful acquisition into a timeout. Keep the bounded wait
   // for consent changes, including withdrawal and receiver rotation.
-  const updates = file(root, "health.json", record, 0);
+  const updates = file(root, name + ".json", record, 0);
   let state: z.infer<typeof record>;
   let enabled = false;
   // A grant created mid-run can report subsequent faults, but cannot

@@ -1,4 +1,6 @@
+import { projectsFor } from "./project-windows.js";
 import { app, BrowserWindow, net } from "electron";
+import { retryTarget, clearStudioRecovery } from "./studio-recovery.js";
 import { confirmLeave } from "./close.js";
 import type { Action } from "./desktop-menu.js";
 import { isStudioSite, recoveryPage, studio } from "./studio.js";
@@ -6,13 +8,14 @@ import { isStudioSite, recoveryPage, studio } from "./studio.js";
 // Match Studio's WorkspaceFrame desktop actions and workspacePageRouting paths.
 const pages = { new: "explore", settings: "settings/general", help: "settings/help" };
 
+type Destination = Action | { id: string };
 const pending = new WeakMap<BrowserWindow, AbortController>();
 
 export function cancelMenuNavigation(win: BrowserWindow): void {
   pending.get(win)?.abort();
 }
 
-export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () => boolean): (action: Action) => void {
+export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () => boolean): (action: Destination) => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   const cancel = (): void => cancelMenuNavigation(win);
@@ -20,10 +23,15 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
   win.on("close", cancel);
   win.once("closed", () => { cancel(); app.off("before-quit", cancel); });
 
-  function target(action: Action): string | undefined {
+  function target(action: Destination): string | undefined {
     const url = view.getURL();
-    if (url === recovery && action === "reload") return studio;
-    if (!isStudioSite(url)) return;
+    if (!isStudioSite(url)) {
+      if (action === "reload") return retryTarget(view) ?? (url === recovery ? studio : undefined);
+      if (typeof action === "object" && (url === recovery || retryTarget(view))) return studio + "editor/" + action.id;
+      return;
+    }
+    if (action === "new-window") return;
+    if (typeof action === "object") return studio + "editor/" + action.id;
     if (action === "reload") return url;
     if (action !== "back" && action !== "forward") {
       const base = new URL(url).origin === new URL(studio).origin ? studio : new URL("/", url);
@@ -38,13 +46,13 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     if (entry && isStudioSite(entry.url)) return entry.url;
   }
 
-  async function leave(action: Action, signal: AbortSignal): Promise<void> {
+  async function leave(action: Destination, signal: AbortSignal): Promise<void> {
     const from = view.getURL();
     const destination = target(action);
-    if (!destination) return;
+    if (!destination || projectsFor(win)?.duplicate(destination)) return;
     const decision = await confirmLeave(win, undefined, signal);
     if (decision === "cancel" || signal.aborted || win.isDestroyed() || !ready() ||
-        view.getURL() !== from || target(action) !== destination) return;
+        view.getURL() !== from || target(action) !== destination || projectsFor(win)?.duplicate(destination)) return;
 
     const settled = Promise.withResolvers<void>();
     const allow = (event: Electron.Event): void => event.preventDefault();
@@ -67,13 +75,16 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     view.once("did-navigate-in-page", cleanup);
     try {
       if (action === "back" || action === "forward") view.navigationHistory.goToOffset(action === "back" ? -1 : 1);
-      else if (action === "reload" && from !== recovery) view.reload();
-      else void view.loadURL(destination).catch(cleanup);
+      else if (action === "reload" && isStudioSite(from)) view.reload();
+      else {
+        if (action === "reload") clearStudioRecovery(view);
+        void view.loadURL(destination).catch(cleanup);
+      }
       await settled.promise;
     } catch { cleanup(); } // attachStudio handles failed loads.
   }
 
-  function navigate(action: Action): void {
+  function navigate(action: Destination): void {
     if (pending.has(win) || win.isDestroyed() || !ready()) return;
     const focused = BrowserWindow.getFocusedWindow();
     if (!focused && win.isVisible()) return;
@@ -84,6 +95,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
           focused.webContents.getURL() === recovery && net.isOnline()) focused.close();
       return;
     }
+    if (action === "new-window") return projectsFor(win)?.open();
     if (action === "reload" && win.getChildWindows().some(child => child.webContents.getURL() === recovery)) return;
     const request = new AbortController();
     pending.set(win, request);

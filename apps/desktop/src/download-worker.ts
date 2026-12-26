@@ -1,3 +1,4 @@
+import { storageFailure } from "./storage-errors.js";
 import { net } from "electron";
 import { createWriteStream } from "node:fs";
 import { lstat, statfs } from "node:fs/promises";
@@ -51,7 +52,7 @@ process.parentPort.once("message", async ({ data }) => {
     const volume = dirname(path);
     async function checkSpace(bytes: number): Promise<void> {
       const stats = await statfs(volume);
-      if (stats.bavail * stats.bsize < bytes) throw Error("Insufficient disk space");
+      if (stats.bavail * stats.bsize < bytes) throw Object.assign(Error("Insufficient disk space"), { code: "ENOSPC" });
     }
     if (length > 0) await checkSpace(length);
     let received = offset, lastReport = -Infinity;
@@ -82,6 +83,11 @@ process.parentPort.once("message", async ({ data }) => {
     if (total && received !== total) throw Error("Incomplete body");
     finish("completed");
   } catch (error) {
+    const reason = storageFailure(error);
+    if (reason) {
+      process.parentPort.postMessage({ result: "failed", reason });
+      return process.exit(0);
+    }
     if (!network || (error as NodeJS.ErrnoException).syscall) return finish("failed");
     const file = await lstat(path).catch(() => undefined);
     if (validator && file?.isFile() && file.size > 0 && file.size < total) {
