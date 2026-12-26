@@ -279,3 +279,54 @@ for (const mode of ["lost", "edited", "other page", "not committed", "read faile
     }
   });
 }
+
+for (const change of ["edit before confirmation", "edit during flush", "navigation during flush"]) {
+  it("scopes force close to the unresponsive document: " + change, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view, true);
+    const watch = Promise.withResolvers<boolean>();
+    const run = view.executeJavaScriptInIsolatedWorld;
+    const prompts = [], notices = [];
+    const cancelled = Promise.withResolvers<void>();
+    let reads = 0, watches = 0, writes = 0;
+    view.executeJavaScriptInIsolatedWorld = (world, scripts) => {
+      const code = scripts[0].code;
+      if (code.includes("watchLeave")) { watches++; return watch.promise; }
+      if (code.includes("editRevision") && ++reads === 2) return new Promise(() => {});
+      return run(world, scripts);
+    };
+    dialog.showMessageBoxSync = (_, options) => { prompts.push(options.buttons[1]); return 1; };
+    dialog.showMessageBox = async (_, options) => {
+      notices.push(options.message);
+      cancelled.resolve();
+      return { response: 0 };
+    };
+    view.session.cookies.flushStore = async () => {
+      writes++;
+      if (change === "edit during flush") watch.resolve(true);
+      if (change === "navigation during flush") view.emit("did-navigate", {}, studio + "editor/other", 200);
+      await tick();
+    };
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    f.quit();
+    await tick();
+    assert.deepEqual([reads, watches], [2, 1]);
+    if (change === "edit before confirmation") watch.resolve(true);
+    await tick();
+    assert.deepEqual(prompts, ["Discard and leave"]);
+    t.mock.timers.tick(5000);
+    await Promise.race([f.exited, cancelled.promise]);
+    assert.deepEqual(prompts, ["Discard and leave", "Force close"]);
+    const exit = change !== "navigation during flush";
+    assert.equal(win.isDestroyed(), exit);
+    assert.equal(writes, 1);
+    assert.equal(notices.length, exit ? 0 : 1);
+    if (exit) assert.equal(await f.exited, 0);
+    else {
+      assert.match(notices[0], /cancelled/i);
+      assert.ok(win.isEnabled());
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+    }
+  });
+}

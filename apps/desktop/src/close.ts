@@ -116,7 +116,7 @@ export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snaps
       if (!sameDocument()) return false;
       // The old context can disappear before did-navigate. Only a committed
       // recovery page can explain a lost watch, never an observed edit.
-      if (!edited && (!watchLost || recovered() || this.forced)) return true;
+      if (this.forced || (!edited && (!watchLost || recovered()))) return true;
       document.retry = true;
       return false;
     },
