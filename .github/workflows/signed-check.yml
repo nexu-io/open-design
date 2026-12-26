@@ -35,6 +35,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile > "$RUNNER_TEMP/install.log" 2>&1
           pnpm typecheck
+          node -e 'require("node:module").createRequire(process.cwd()+"/apps/desktop/package.json")("electron")' >> "$RUNNER_TEMP/install.log" 2>&1
           swiftc scripts/intel/ui.swift -o "$RUNNER_TEMP/intel-ui"
           swiftc scripts/signed/ocr.swift -o "$RUNNER_TEMP/ocr"
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
@@ -58,6 +59,11 @@ jobs:
         timeout-minutes: 5
         run: |
           rm -rf -- "${RUNNER_TEMP:?}/intel-private"
+          if [[ ! -e "$RUNNER_TEMP/intel-results/result.json" ]]; then
+            mkdir -p "$RUNNER_TEMP/signed-results"
+            printf '%s\n' '{"status":"fail","login":"没测：云端不放账号","checks":{"cleanup":{"status":"pass","evidence":"已清理"}}}' > "$RUNNER_TEMP/signed-results/result.json"
+            exit 1
+          fi
           node scripts/signed/run.mjs cleanup "$RUNNER_TEMP" "$GITHUB_EVENT_PATH" "$GITHUB_RUN_ATTEMPT" "$CHIP" "$GITHUB_SHA" "$GITHUB_RUN_ID"
       - if: always()
         timeout-minutes: 3

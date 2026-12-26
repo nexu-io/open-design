@@ -8,8 +8,8 @@ import { command } from '../intel/launch.mjs';
 import { temp } from '../intel/ui.mjs';
 
 export const dir = join(temp, 'intel-private');
-const message = JSON.parse(readFileSync(process.argv[4])).head_commit.message;
-export const signed = message.includes('[run-signed-check]');
+const { head_commit: { message: commitText } } = JSON.parse(readFileSync(process.argv[4]));
+export const signed = commitText.includes('[run-signed-check]');
 export const arch = process.arch;
 export const target = signed ? '1.0.0-beta.4' : '1.0.0-beta.3';
 export const baseline = '1.0.0-beta.3';
@@ -24,7 +24,7 @@ export function init() {
   assert.equal(process.argv[6], arch);
   assert.equal(command('uname', ['-m']), arch === 'x64' ? 'x86_64' : 'arm64');
   assert.match(pin, /^(?!0{64})[a-f0-9]{64}$/);
-  prepare(dir);
+  prepare(dir, arch);
   return { arch, target };
 }
 export function download() {

@@ -49,7 +49,7 @@ export async function install(source, folder = 'finder-copy') {
   assert.match(flag, /^[0-9a-f]+;/i);
   return { method: 'Finder duplicate and Move Item Here', path: app, quarantineFlags: flag.split(';')[0] };
 }
-function desktop(name) {
+export function desktop(name) {
   assert.ok(!existsSync(key));
   command('screencapture', ['-x', '-m', join(out, name)], 5000);
 }

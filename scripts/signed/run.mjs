@@ -7,8 +7,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { command, diagnose, install, launch, quarantine, stop } from '../intel/launch.mjs';
-import { app, temp, out, about, toggle, check, setting, shot, ui, has, wait } from '../intel/ui.mjs';
+import { command, desktop, diagnose, install, launch, quarantine, stop } from '../intel/launch.mjs';
+import { app, temp, out, about, toggle, check, setting, ui, has, wait } from '../intel/ui.mjs';
 import { arch, baseline, delivery, dir, download, init, signed, target } from './delivery.mjs';
 import { reset, route } from './proxy.mjs';
 
@@ -128,17 +128,21 @@ async function type() {
   ui('input', marker);
   await value(marker);
 }
+async function snapshot(name) {
+  await sleep(500);
+  desktop(name + '.png');
+}
 async function create() {
   ui('escape');
   await sleep(800);
   await type();
   ui('quit');
   await has(leave, 12);
-  shot('cancel');
+  await snapshot('cancel');
   ui('button', 'Cancel');
   await sleep(700);
   await value(marker);
-  shot('retained');
+  await snapshot('retained');
   ui('clear', marker);
   await value('');
   return { questions: 1, cancel: true, exact: true };
@@ -149,6 +153,7 @@ function network() {
     command(electron, ['scripts/signed/network.mjs', 'probe', temp, signed ? 'signed' : 'public'], 180000);
   } finally {
     reset();
+    if (existsSync(join(temp, 'probe-stage'))) result.probeStage = readFileSync(join(temp, 'probe-stage'), 'utf8');
     if (existsSync(probe)) {
       for (const row of read(probe)) result.checks[row.key] = { ...row, status: row.status ?? 'fail' };
     }
@@ -165,7 +170,7 @@ async function manual() {
   try {
     check();
     await has('No updates available.', 45);
-    shot('no-updates');
+    await snapshot('no-updates');
     ui('button', 'OK');
     await sleep(750);
     assert.equal(ui('pid'), pid);
@@ -208,7 +213,7 @@ async function offline(kind, key) {
       else await wait(() => seen > 0, 15);
     }
     assert.ok(pac.hits());
-    if (key === kind + '1') shot(kind);
+    if (key === kind + '1') await snapshot(kind);
     const exit = await quit(true);
     return { ...exit, pacHits: pac.hits(), connections: seen, refusedPage: kind === 'refused',
       reloadQuestions: kind === 'refresh' ? 1 : 0 };
@@ -244,13 +249,23 @@ async function exercise() {
     assert.equal(automatic(), false);
     return 'off in menu and storage';
   });
-  await step('createCancel', create);
   await step('network', network).catch(() => console.error('Probe failed, continuing independent checks'));
   await step('manual', manual);
+  await step('createCancel', create);
   await step('targetQuit', quit);
   await step('draftRetained', () => draft('read'));
   for (const kind of ['loading', 'refused', 'refresh']) {
-    for (const key of series(kind)) await step(key, () => offline(kind, key));
+    for (const key of series(kind)) {
+      try { await step(key, () => offline(kind, key)); }
+      catch (error) {
+        if (error.status === 1 && /Gatekeeper|Translocation|bundle/.test(String(error.stderr))) throw error;
+        await snapshot(key.replace(/\d+$/, '') + '-failure');
+        stop();
+        reset();
+        await wait(() => !processes().length, 12);
+        break;
+      }
+    }
   }
   assert.ok(keys.every(key => key === 'cleanup' || result.checks[key].status === 'pass'));
 }

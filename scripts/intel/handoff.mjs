@@ -24,11 +24,11 @@ export function expected() {
   if (!/^[a-f0-9]{64}$/.test(hash) || /^0+$/.test(hash)) throw Error('Missing verified digest');
   return hash;
 }
-export function prepare(dir) {
+export function prepare(dir, label = 'Intel') {
   mkdirSync(dir, { mode: 0o700 });
   mkdirSync(join(dir, 'public'), { mode: 0o700 });
   execFileSync('openssl', ['req', '-newkey', 'rsa:3072', '-x509', '-sha256', '-noenc',
-    '-days', '1', '-subj', '/CN=Ephemeral Intel receiver', '-addext', 'subjectKeyIdentifier=hash',
+    '-days', '1', '-subj', '/CN=Ephemeral ' + label + ' receiver', '-addext', 'subjectKeyIdentifier=hash',
     '-keyout', 'receiver.key', '-out', 'public/receiver.pem'], { cwd: dir, stdio: 'ignore', timeout: 30000, killSignal: 'SIGKILL' });
   writeFileSync(join(dir, 'public/filename'), randomBytes(16).toString('hex') + '\n');
 }
