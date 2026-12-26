@@ -36,3 +36,5 @@ OD_EDGE_ONLY=pre-swap,unpack,replace OD_EDGE_MINIMAL=1 OD_EDGE_BUDGET=480 node "
 ```
 
 The path group keeps OpenDesign.app unchanged and varies a single parent, HOME or cwd against an ASCII control. The smoke entry derives its profile from cwd. Only process-matched, sanitized crash frames and the redacted tail of output are retained. EDGE_PHASE reports whether the beta.2 restart removed the original staging file. A new retry downloads and verifies a new archive.
+
+The isolated set also includes the single-character backslash and caret repros. Matching upstream signatures retain their failure status and receive a knownLimitation annotation. A passing result emits an Actions notice for review. The long cwd variant uses one 275-byte suffix because the smoke entry also places its SQLite profile there. The install and HOME probes still use two long suffixes. Set OD_EDGE_ONCE=1 for fixed one-attempt triage. OD_EDGE_ONLY suppresses unrelated policy and advisory runs.

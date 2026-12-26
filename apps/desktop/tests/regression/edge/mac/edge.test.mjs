@@ -92,3 +92,23 @@ test("native evidence removes local paths, remote addresses and identities", asy
   assert.equal(redact("ditto: /Users/example/folder/file.zip: missing"), "ditto: [path]: missing");
   assert.equal(redact("https://example.invalid/path?q=1 a@example.invalid"), "[url] [account]");
 });
+
+test("known upstream failures require both the isolated variable and captured signature", async () => {
+  const { knownLimit } = await import("./limitations.mjs");
+  const node = "node::LoadEnvironment -[NSAlert runModal]";
+  const timeout = "launch-timeout during launch-no-profile-no-frame";
+  assert.match(knownLimit("only-install", ["backslash"], timeout, node), /Node ESM/);
+  assert.equal(knownLimit("only-cwd", ["backslash"], timeout, node), undefined);
+  assert.equal(knownLimit("only-install", ["backslash"], timeout, ""), undefined);
+  const gpu = "sandbox initialization failed: unexpected ^ operator\nGPU process isn't usable";
+  assert.match(knownLimit("only-home", ["caret"], "launch-SIGTRAP", gpu), /Chromium/);
+  assert.equal(knownLimit("only-home", ["caret"], "launch-SIGTRAP", ""), undefined);
+});
+
+test("long cwd crosses 260 bytes without exceeding the smoke database path budget", async () => {
+  const row = generate("release", 5).find(r => r.action === "only-cwd" && r.parts.includes("long"));
+  await sandbox(row.parts, async box => {
+    assert(Buffer.byteLength(box.cwd) > 260);
+    assert(Buffer.byteLength(join(box.data, "desktop.sqlite-wal")) < 512);
+  }, row.action);
+});

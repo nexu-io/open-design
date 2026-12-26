@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, linkSync, symlinkSync, lstatSync, realpathSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join, dirname, sep } from "node:path";
 import { tmpdir } from "node:os";
-import { pool, isolated } from "./plan.mjs";
+import { components, isolated } from "./plan.mjs";
 
 export function inside(root, path) {
   assert(path.startsWith(root + sep) && realpathSync(path).startsWith(root + sep), "outside sandbox");
@@ -21,7 +21,7 @@ export async function sandbox(parts, execute, action = "") {
   const mounts = new Set();
   try {
     const separate = isolated.includes(action);
-    const path = (...args) => join(root, ...args, ...parts.map(k => pool[k]));
+    const path = (...args) => join(root, ...args, ...parts.map(k => components[k]));
     const home = separate ? (action === "only-home" ? path("home") : join(root, "home")) : path("用户 目录");
     const cwd = separate ? (action === "only-cwd" ? path("work") : join(root, "work")) : home;
     const apps = separate ? (action === "only-install" ? path("apps") : join(root, "apps")) : join(home, "Applications");

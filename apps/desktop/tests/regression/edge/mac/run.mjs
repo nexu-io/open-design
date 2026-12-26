@@ -1,3 +1,4 @@
+import { knownLimit } from "./limitations.mjs";
 import { advisory } from "./advisory.mjs";
 import { release } from "node:os";
 import assert from "node:assert/strict";
@@ -95,7 +96,15 @@ async function run(row, parts) {
     reason = error.blocked ? error.message : error.message === "sentinel changed" ? error.message :
       (tool ? tool + "-" : "") + (error.code ?? error.name) + " during " + phase + " at " + (error.stack?.match(/(sandbox|native|staging|signed)\.mjs:\d+/)?.[0] ?? phase);
   }
-  return { v: 1, ...row, commit, status, evidence, ms: Date.now() - start, reason, phases,
+  const log = ["launch.log", "sample.log"].map(name => join(diagnostics, name))
+    .filter(existsSync).map(file => readFileSync(file, "utf8")).join("\n");
+  const limitation = status === "fail" && knownLimit(action, parts, reason, log);
+  if (limitation) reason = "Known limitation — " + limitation + " (" + reason + ")";
+  if (status === "pass" && ((action === "only-install" && ["punctuation", "backslash"].includes(parts.join(","))) ||
+      (action === "only-home" && ["symbols", "caret"].includes(parts.join(","))))) {
+    console.log("::notice::Previously limited Mac path now passes " + row.id);
+  }
+  return { v: 1, ...row, commit, status, evidence, ms: Date.now() - start, reason, phases, knownLimitation: limitation || undefined,
     steps: [{ name: action, status, assertion, shot: null }] };
 }
 const until = Date.now() + Number(process.env.OD_EDGE_BUDGET ?? 86400) * 1000;
