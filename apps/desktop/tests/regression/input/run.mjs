@@ -22,6 +22,18 @@ for (const flow of ["quit", "account", "update"]) {
       ? "Empty editor permits departure" : "Departure stops and the unsubmitted content remains in the editor", "electron", { kind });
   }
 }
+for (const variant of ["valid", "slash", "malformed", "long", "duplicate", "encoded", "newline", "chinese", "file", "web", "callback"])
+  add("link", "native", variant, "Only the defined open action is accepted", "simulated");
+for (const kind of ["agent", "settings"]) {
+  for (const mode of ["normal", "readonly", "comment", "bom", "link", "hardlink", ...(kind === "agent" ? ["interrupted"] : [])])
+    add("config", "native", kind + "-" + mode, "User configuration survives save or refusal", "simulated", { kind });
+}
+for (const variant of ["large", "transparent", "animated", "svg", "cross-origin"])
+  add("drag", "native", variant, "Bridge sends the chosen asset handle exactly once", "simulated");
+for (const variant of ["traversal", "control", "rtl", "empty", "bare", "long", "reserved", "blob", "data", "burst"])
+  add("filename", "download", variant, "Save stays in the requested directory with overwrite confirmation or rejects data", "simulated");
+for (const variant of ["rfc5987", "copies", "sparse", "short", "redirect", "zero"])
+  add("transfer", "download", variant, "Local transfer preserves bytes and existing files, incomplete responses never complete");
 const rows = plan.filter((_, i) => i % count === index - 1);
 if (!rows.length) throw Error("Empty shard");
 mkdirSync(out, { recursive: true });

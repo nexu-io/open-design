@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog } from "electron";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -36,6 +36,8 @@ async function draft({ kind }, flow) {
       expected = composition[kind];
       await run('window.composing=false; field.oncompositionupdate=()=>window.composing=true; field.oncompositionend=()=>window.composing=false; true');
       view.debugger.attach();
+      await view.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
+      await run("field.focus()");
       await view.debugger.sendCommand("Input.imeSetComposition", { text: expected, selectionStart: 1, selectionEnd: 1 });
       if (!await run("window.composing")) throw Error("fixture");
     } else if (kind === "file") {
@@ -48,7 +50,7 @@ async function draft({ kind }, flow) {
         await clipboard.writeText(expected);
       } else {
         const image = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">';
-        await clipboard.writeHTML(kind === "image" ? image : "<b>草稿</b>");
+        await clipboard.write([new ClipboardItem({ "text/html": kind === "image" ? image : "<b>草稿</b>" })]);
         read = kind === "image" ? 'field.querySelector("img")?.tagName' : 'field.querySelector("b")?.textContent';
         if (kind === "image") expected = "IMG";
       }
@@ -73,7 +75,9 @@ async function draft({ kind }, flow) {
   } finally { win.destroy(); }
 }
 
-const handlers = { draft };
+import { config, link, drag } from "./local.mjs";
+import { filename, transfer } from "./download.mjs";
+const handlers = { draft, config, link, drag, filename, transfer };
 app.whenReady().then(async () => {
   for (const { assertion, ...row } of rows) {
     const start = performance.now();
@@ -83,10 +87,10 @@ app.whenReady().then(async () => {
     }
     const timer = setTimeout(() => { record("blocked", "case timeout"); app.exit(2); }, 20000);
     try {
-      const reason = await handlers[row.axes.group](row.axes, row.flow);
+      const reason = await handlers[row.axes.group](row.axes, row.flow, root);
       record(reason ? "fail" : "pass", reason);
     } catch (error) {
-      record("blocked", error.message === "fixture" ? "fixture input missing" : "fixture error " + error.name);
+      record("blocked", error.message === "fixture" ? "fixture input missing" : "fixture error " + error.name + " " + (error.stack?.match(/[\w-]+\.mjs:\d+/)?.[0] ?? ""));
     } finally { clearTimeout(timer); }
   }
   app.exit(0);
