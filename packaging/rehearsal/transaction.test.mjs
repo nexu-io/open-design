@@ -182,10 +182,14 @@ test('Setup restores a launchable previous app and draft with missing or retarge
 
 test('uninstall preserves a shortcut swapped after the ownership check', { skip: !ps }, () => {
   const registration = script('registration.ps1');
+  const setup = script('setup-files.ps1');
   const root = mkdtempSync(join(tmpdir(), 'od-link-swap-'));
   const file = join(root, 'race.ps1');
   writeFileSync(file, `
     $ErrorActionPreference = 'Stop'
+    function Set-Phase($phase) { $script:phase = $phase }
+    ${setup.slice(setup.indexOf('function Get-SetupErrorCode'), setup.indexOf('trap {'))}
+    ${setup.slice(setup.indexOf('function Invoke-SetupIO'), setup.indexOf('function Remove-Payload'))}
     $values = @{}
     $links = @(Join-Path $PSScriptRoot 'OpenDesign.lnk')
     $key = $runKey = Join-Path $PSScriptRoot 'missing'
@@ -205,8 +209,10 @@ test('uninstall preserves a shortcut swapped after the ownership check', { skip:
     ${process.platform === 'win32' ? "Add-Type -Path ./packaging/rehearsal/link.cs" : `
     # Unix allows rename while the read handle is held. Model the native
     # stamp comparison at the second open, using the actual file bytes.
-    function Get-LinkStamp($stream) { return (Get-FileHash -InputStream $stream).Hash }
-    function Remove-StampedLink($path, $stamp) {
+    class SetupDirectory {
+        static [string] LinkStamp([IO.Stream]$stream) { return (Get-FileHash -InputStream $stream).Hash }
+    }
+    function Remove-VerifiedFile($path, $stamp, $parent) {
         if ((Get-FileHash -LiteralPath $path).Hash -eq $stamp) { [IO.File]::Delete($path) }
     }`}
     [IO.File]::WriteAllText($links[0], 'owned')
@@ -221,16 +227,16 @@ test('uninstall preserves a shortcut swapped after the ownership check', { skip:
     # Force the second race too. Even a byte-identical replacement has a
     # different file ID while the original is still present under another name.
     if ($IsWindows) {
-        $originalRemove = (Get-Command Remove-StampedLink).ScriptBlock
-        function Remove-StampedLink($path, $stamp) {
+        $originalRemove = (Get-Command Remove-VerifiedFile).ScriptBlock
+        function Remove-VerifiedFile($path, $stamp, $parent) {
             [IO.File]::Move($path, "$path.previous")
             [IO.File]::WriteAllText($path, 'owned')
-            & $originalRemove $path $stamp
+            & $originalRemove $path $stamp $parent
         }
         [IO.File]::WriteAllText($links[0], 'owned')
         Unregister-Beta
         if (!(Test-Path $links[0]) -or !(Test-Path "$($links[0]).previous")) { throw 'File ID ignored' }
-        Set-Item Function:Remove-StampedLink $originalRemove
+        Set-Item Function:Remove-VerifiedFile $originalRemove
     }
     [IO.File]::WriteAllText($links[0], 'owned')
     Unregister-Beta

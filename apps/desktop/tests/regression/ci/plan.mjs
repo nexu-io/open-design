@@ -7,7 +7,8 @@ export const runners = {
 };
 export const extensions = ["env", "upgrade", "chaos", "input", "audit"];
 export const edge = suite => suite.startsWith("edge-");
-export const sampled = suite => edge(suite) || extensions.includes(suite);
+export const extraWindows = suite => ["windows-recovery", "windows-moves"].includes(suite);
+export const sampled = suite => edge(suite) || extensions.includes(suite) || extraWindows(suite);
 export const batch = quick => quick ? 5 : 1000;
 const file = "timing-profile.json";
 const read = path => JSON.parse(readFileSync(path, "utf8"));
@@ -24,11 +25,12 @@ export function matrix(quick, rates = {}) {
     if (!linux && !quick) suites.push("journey", "native");
     if (!linux && !(quick && os === "macos-15-intel"))
       suites.push(os === "windows-2025" ? "edge-windows" : "edge-mac");
+    if (!quick && os === "windows-2025") suites.push("windows-recovery", "windows-moves");
     for (const suite of suites) {
       const key = os + "-" + suite;
       const estimate = rates[key] ?? (suite === "edge-windows" ? 18000 : suite === "edge-mac" ? 9000 : 200);
       if (!Number.isFinite(estimate) || estimate <= 0) throw Error("Invalid timing for " + key);
-      const parts = !quick && edge(suite) ? Math.min(24, Math.ceil(estimate * batch(false) / 1800000)) : 1;
+      const parts = extraWindows(suite) ? (suite === "windows-moves" ? 8 : 4) : !quick && edge(suite) ? Math.min(24, Math.ceil(estimate * batch(false) / 1800000)) : 1;
       for (let i = 1; i <= parts; i++) jobs.push({
         os, platform, suite, key, shard: quick && suite === "risk" ? "1/5" : i + "/" + parts,
         artifact: "regression-data-" + key + (parts === 1 ? "" : "-" + i + "-of-" + parts),

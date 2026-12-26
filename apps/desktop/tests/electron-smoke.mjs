@@ -1,7 +1,8 @@
+import { createDownloadPart, publishDownload, removePart } from "@open-design/desktop-adapters";
 // Run with Electron after building. No account or external requests.
 import { app, session, utilityProcess, dialog } from "electron";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -66,10 +67,13 @@ app.once("browser-window-created", (_, win) => {
       const url = "http://127.0.0.1:" + server.address().port + "/";
       await options.session.cookies.set({ url, name: "fixture", value: "private" });
       const path = join(root, "fixture-download");
-      rmSync(path, { force: true });
-      const transfer = fork("../dist/download-worker.js");
-      transfer.once("spawn", () => transfer.postMessage({ url, path }));
-      assert.deepEqual(await once(transfer, "exit"), [0]);
+      const part = await createDownloadPart(path);
+      try {
+        const transfer = fork("../dist/download-worker.js");
+        transfer.once("spawn", () => transfer.postMessage({ url, ...part }));
+        assert.deepEqual(await once(transfer, "exit"), [0]);
+        await publishDownload(part, path);
+      } finally { await removePart(part); }
       const { overwriteSmoke } = await import("./download-smoke.mjs");
       await overwriteSmoke(root, url);
       server.close();
@@ -101,7 +105,7 @@ app.once("browser-window-created", (_, win) => {
       dialog.showMessageBoxSync = (_, options) => {
         assert.equal(options.cancelId, 0);
         canceled.resolve();
-        return prompts++;
+        return prompts++ === 0 ? 0 : 1;
       };
       app.quit();
       win.close();
@@ -109,15 +113,29 @@ app.once("browser-window-created", (_, win) => {
       assert.ok(!win.isDestroyed());
       assert.equal(prompts, 1);
       await view.executeJavaScript("window.onbeforeunload = () => false; true", true);
+      if (process.platform === "darwin") {
+        for (const event of ["activate", "open-url"]) {
+          const hidden = once(win, "hide");
+          win.close();
+          await hidden;
+          assert.ok(!win.isDestroyed() && !win.isVisible());
+          const shown = once(win, "show");
+          app.emit(event, { preventDefault() {} }, "opendesign-next://open");
+          await shown;
+          assert.equal(view.session, profile);
+          assert.equal(await view.executeJavaScript('document.querySelector("textarea").value'), "test download");
+        }
+        console.log("PASS last window retained session and draft across Dock and link activation");
+      }
       const closed = once(win, "closed");
-      win.close();
+      app.quit();
       await closed;
-      assert.equal(prompts, 2);
+      assert.equal(prompts, process.platform === "darwin" ? 4 : 2);
       console.log("PASS cancel then discard unsaved changes");
       return;
     }
     dialog.showMessageBoxSync = () => 1;
-    win.close();
+    app.quit();
   })().catch(error => { console.error(error); app.exit(1); });
 });
 app.on("quit", () => console.log("quit"));

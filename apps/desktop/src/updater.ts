@@ -1,3 +1,4 @@
+import { ensureEditorVisible } from "./editor-visibility.js";
 import hints from "./i18n/recovery.json" with { type: "json" };
 import copy from "./update-messages.json" with { type: "json" };
 import { updateOutcome } from "@open-design/desktop-core";
@@ -18,6 +19,8 @@ import { hasPreviewRisk, quitBudgetMs, type QuitForUpdate } from "./update-resta
 import { scheduleUpdates } from "./update-schedule.js";
 
 const messages = { ...copy, date: { zh: hints.updateDate[0]!, en: hints.updateDate[1]! } };
+
+class UpdateWithdrawn extends Error {}
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
@@ -48,7 +51,7 @@ export function updateTarget(): UpdateTarget | undefined {
 export async function confirmRevealBackup(
   win: BrowserWindow, previous: string, zh: boolean, signal: AbortSignal,
 ): Promise<boolean> {
-  const choice = await dialog.showMessageBox(win, {
+  const choice = await dialog.showMessageBox(ensureEditorVisible(win), {
     signal, defaultId: 0, cancelId: 0,
     message: (zh ? "已找到更新前的版本 " : "Previous version found: ") + previous,
     detail: zh ? "请先备份本机数据并联系支持。旧版可能无法读取新版草稿，请勿直接打开。" :
@@ -109,7 +112,7 @@ export async function startupUpdate(
   if (win.isDestroyed()) return;
   const zh = useChinese();
   if (safeMode()) {
-    await dialog.showMessageBox(win, {
+    await dialog.showMessageBox(ensureEditorVisible(win), {
       type: "warning", buttons: [zh ? "好" : "OK"],
       message: zh ? "更新未完成。请退出安全模式，正常启动后再试。" :
         "The update did not finish. Exit safe mode and restart normally to retry.",
@@ -117,7 +120,7 @@ export async function startupUpdate(
     return;
   }
   const unchanged = outcome === "unchanged";
-  const choice = await dialog.showMessageBox(win, {
+  const choice = await dialog.showMessageBox(ensureEditorVisible(win), {
     type: "warning", defaultId: 1, cancelId: 1,
     message: zh
       ? unchanged ? "更新没有装上，当前仍是旧版本，你的内容没有受影响" : "当前运行的版本与更新目标不同，你的内容没有受影响"
@@ -146,7 +149,7 @@ export async function checkForUpdate(
   }
   const notice = async (cn: string, en: string) => {
     if (manual && !abort.signal.aborted && !win.isDestroyed() && win.isEnabled()) {
-      await dialog.showMessageBox(win, { signal: abort.signal, message: useChinese() ? cn : en });
+      await dialog.showMessageBox(ensureEditorVisible(win), { signal: abort.signal, message: useChinese() ? cn : en });
     }
   };
   const unavailable = () => console.warn("Desktop update notice unavailable");
@@ -202,9 +205,9 @@ export async function checkForUpdate(
     if (!available()) return;
     phase = undefined;
     const zh = useChinese();
-    const preview = await hasPreviewRisk(runtime);
+    const preview = await hasPreviewRisk(runtime, abort.signal);
     if (!available()) return;
-    const choice = await dialog.showMessageBox(win, {
+    const choice = await dialog.showMessageBox(ensureEditorVisible(win), {
       signal: abort.signal, type: preview ? "warning" : "info", defaultId: 0, cancelId: 0,
       ...(preview ? messages.preview[zh ? "zh" : "en"] : {
         message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
@@ -221,8 +224,9 @@ export async function checkForUpdate(
       requireUpdateTime(expires, reserve);
       checkReleaseTime({ ...item, notBeforeMs: validFrom, notAfterMs: expires });
       if (runtime.getState().boot.safeModeActive || runtime.policy.primaryRootRevoked || runtime.policy.disableAutoUpdates ||
-          runtime.policy.revokedShellVersions.includes(item.version)) throw Error("Update withdrawn");
+          runtime.policy.revokedShellVersions.includes(item.version)) throw new UpdateWithdrawn();
     };
+    let busyNotice = false;
     installed = await quit(async () => {
       stillFresh();
       await candidate.install(expires);
@@ -231,19 +235,22 @@ export async function checkForUpdate(
       const fresh = client ? await checkUpdateV2(client, deadline, item)
         : await checkUpdateManifest(feed, target, deadline, readUpdate);
       if (!fresh || fresh.version !== item.version || fresh.sha256 !== item.sha256 || fresh.size !== item.size) {
-        throw Error("Update withdrawn");
+        throw new UpdateWithdrawn();
       }
       expires = Math.min(expires, fresh.notAfterMs);
       validFrom = Math.max(validFrom, fresh.notBeforeMs);
       await candidate.recheck(deadline);
       deadline.throwIfAborted();
       return () => stillFresh(quitBudgetMs + installBudgetMs);
-    }, preview);
-    if (!installed && available()) {
+    }, preview, () => { busyNotice = true; });
+    if (!installed && !busyNotice && available()) {
       await notice(messages.paused.zh, messages.paused.en);
     }
   } catch (error) {
     if (phase && !abort.signal.aborted && !(error instanceof UpdateLocationError)) runtime.reports?.record(phase);
+    if (error instanceof UpdateWithdrawn) {
+      return await notice(messages.withdrawn.zh, messages.withdrawn.en).catch(unavailable);
+    }
     if (error instanceof UpdateExpiredError) {
       return await notice(messages.expired.zh, messages.expired.en).catch(unavailable);
     }
@@ -259,7 +266,7 @@ export async function checkForUpdate(
       const message = useChinese()
         ? "当前位置无法更新。请退出应用，把这版 OpenDesign 移到「应用程序」后重新打开。若有同名应用，请放进单独的文件夹，不要覆盖。"
         : "Cannot update here. Quit and move this copy of OpenDesign to Applications, then reopen it. Use a separate folder if another app has the same name.";
-      await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(unavailable);
+      await dialog.showMessageBox(ensureEditorVisible(win), { signal: abort.signal, message }).catch(unavailable);
       return;
     }
     if (!available()) return;

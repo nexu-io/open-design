@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,24 +36,28 @@ function fixture(t: TestContext) {
   return { root, runtime, win };
 }
 
-for (const exists of [true, false]) {
-  it(`diagnostics explain ${exists ? "refused overwrite" : "write failure"} without legacy instructions`, async t => {
+for (const [name, hint, zh] of [
+  ["diagnostics.zip", /already exists/i, false], ["missing/diagnostics.zip", /diagnostics/i, false],
+  ["CON.zip", /different file name/i, false], ["aux.zip", /更换文件名/, true],
+] as const) {
+  it("explains refused diagnostic exports for " + name, async t => {
     const f = fixture(t);
-    const path = join(f.root, exists ? "diagnostics.zip" : "missing/diagnostics.zip");
+    const path = join(f.root, name);
+    const exists = name === "diagnostics.zip";
     if (exists) writeFileSync(path, "preserve");
-    let title = "";
+    const result = Promise.withResolvers<string>();
     dialog.showSaveDialog = async (_win, options) => {
-      title = options.title;
+      assert.match(options.title, zh ? /新文件/ : /new file/i);
       return { canceled: false, filePath: path };
     };
-    const failure = Promise.withResolvers<string>();
-    dialog.showErrorBox = (_title, message) => failure.resolve(message);
-    supportMenu(f.win, false, f.runtime).find(item => item.label === "Export diagnostics").click();
-    const message = await failure.promise;
-    assert.match(title, /new file/i);
+    dialog.showErrorBox = (_title, message) => result.resolve(message);
+    dialog.showMessageBox = () => result.resolve("unexpected success");
+    supportMenu(f.win, zh, f.runtime).find(item => item.label === (zh ? "导出诊断信息" : "Export diagnostics")).click();
+    const message = await result.promise;
     assert.doesNotMatch(message, /legacy/i);
-    assert.match(message, exists ? /already exists/i : /diagnostics/i);
+    assert.match(message, hint);
     if (exists) assert.equal(readFileSync(path, "utf8"), "preserve");
+    else assert.equal(existsSync(path), false);
   });
 }
 
@@ -104,9 +108,13 @@ it("skips the startup check when disabled while a manual click still reaches pol
   Object.assign(app, { isPackaged: true, getVersion: () => "1.0.0-beta.3",
     getPath: () => join(root, "profile"), getLocale: () => "en" });
   desktopOptions(root).save({ automaticUpdates: false });
-  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  let visible = false;
+  const win = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false, isEnabled: () => true, isMinimized: () => false, isVisible: () => visible,
+    show() { visible = true; }, focus() {},
+  });
   let checks = 0, notices = 0;
-  dialog.showMessageBox = async () => { notices++; };
+  dialog.showMessageBox = async () => { assert.ok(visible); notices++; };
   t.after(() => win.emit("closed"));
   attachUpdater(win, { dataRootDir: root, getState() { checks++; return { boot: { safeModeActive: true } }; } }, assert.fail);
   win.emit("ready-to-show");
@@ -141,7 +149,7 @@ it("explains a detached install failure on the next launch even when checks are 
   app.getPath = () => join(root, "profile");
   desktopOptions(root).save({ automaticUpdates: false });
   Object.assign(app, { isPackaged: true, getVersion: () => previous, getLocale: () => "zh-CN" });
-  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true, isVisible: () => true });
   dialog.showMessageBox = async (_, options) => {
     notices.push(options.message, ...options.buttons, options.buttons[options.cancelId]);
     return { response: 1 };
@@ -183,7 +191,7 @@ it("retry requests one manual check, later suppresses the startup check and succ
   }
 });
 
-for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog rejected", "closed during dialog"]) {
+for (const mode of ["blocked cleanup", "busy receipt", "temporary lock", "destroyed", "dialog rejected", "closed during dialog"]) {
   it("keeps the update notice until shown and acknowledges once under " + mode, async t => {
     const { startupUpdate } = await import("../dist/updater.js");
     const { chmodSync, existsSync, mkdirSync } = await import("node:fs");
@@ -207,11 +215,40 @@ for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog re
       return { response: 1 };
     };
     const launch = () => startupUpdate(win, root, previous, async () => { checks++; });
-    const blocked = mode === "blocked cleanup" || mode === "temporary lock";
-    if (blocked && (process.platform === "win32" || process.getuid?.() === 0)) return t.skip("requires POSIX permissions");
-    if (blocked) chmodSync(root, 0o500);
+    const blocked = mode === "blocked cleanup" || mode === "temporary lock" || mode === "busy receipt";
+    if (mode === "busy receipt") {
+      const { SafeJsonFile } = await import("@open-design/desktop-adapters");
+      const write = SafeJsonFile.prototype.write;
+      let busy = true;
+      t.mock.method(SafeJsonFile.prototype, "write", function (data) {
+        if (busy && typeof data === "string") {
+          busy = false;
+          throw Object.assign(Error("Storage lock busy"), { code: "EBUSY" });
+        }
+        return write.call(this, data);
+      });
+    }
+    const denied = blocked && mode !== "temporary lock";
+    if (mode === "temporary lock") {
+      // chmod produces a permanent EACCES on POSIX. Model a single sharing
+      // violation, then let the retry remove the real handoff.
+      const { default: fs } = await import("node:fs");
+      const { syncBuiltinESMExports } = await import("node:module");
+      const unlink = fs.unlinkSync;
+      let busy = true;
+      t.mock.method(fs, "unlinkSync", file => {
+        if (busy && file === path) {
+          busy = false;
+          throw Object.assign(Error("Sharing violation"), { code: "EBUSY" });
+        }
+        return unlink(file);
+      });
+      syncBuiltinESMExports();
+      t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+    }
+    if (denied && (process.platform === "win32" || process.getuid?.() === 0)) return t.skip("requires POSIX permissions");
+    if (denied) chmodSync(root, 0o500);
     try {
-      if (mode === "temporary lock") setTimeout(() => chmodSync(root, 0o700), 10);
       await launch().catch(error => assert.match(error.message, /no dialog/));
       assert.equal(shown, Number(blocked));
       assert.equal(checks, 0);
@@ -222,7 +259,7 @@ for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog re
       await launch();
       assert.equal(shown, 1);
       assert.equal(checks, blocked ? 2 : 1);
-    } finally { chmodSync(root, 0o700); }
+    } finally { if (denied) chmodSync(root, 0o700); }
     save();
     await launch();
     assert.equal(shown, 2, "another attempt at the same version has its own notice");
@@ -275,7 +312,7 @@ it("keeps an unfinished update in safe mode until a normal launch can retry", as
 it("defers offline startup, coalesces wake events and retires the window timer", async t => {
   const { EventEmitter } = await import("node:events");
   const { root } = fixture(t);
-  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true, isVisible: () => true });
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
   t.after(() => {
     win.emit("closed");

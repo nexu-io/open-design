@@ -21,11 +21,8 @@
     }
   },
   "apps/desktop/src/close.ts": {
-    "od/no-cjk-literal": {
-      "count": 6
-    },
     "od/no-swallowed-catch": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/rules-of-hooks": {
       "count": 2
@@ -68,9 +65,6 @@
     },
     "od/no-swallowed-catch": {
       "count": 1
-    },
-    "react-hooks/rules-of-hooks": {
-      "count": 4
     }
   },
   "apps/desktop/src/electron.ts": {
@@ -170,10 +164,7 @@
   },
   "apps/desktop/src/updater.ts": {
     "od/no-cjk-literal": {
-      "count": 21
-    },
-    "od/no-swallowed-catch": {
-      "count": 4
+      "count": 18
     },
     "react-hooks/rules-of-hooks": {
       "count": 5
@@ -196,9 +187,6 @@
   },
   "apps/desktop/tests/account-switch-smoke.mjs": {
     "od/no-process-env": {
-      "count": 1
-    },
-    "od/no-swallowed-catch": {
       "count": 1
     }
   },
@@ -410,7 +398,7 @@
       "count": 23
     },
     "od/no-swallowed-catch": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/desktop-adapters/src/os-security/agent-cli.ts": {
@@ -515,7 +503,7 @@
       "count": 1
     },
     "od/no-swallowed-catch": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/desktop-adapters/src/updater/windows.ts": {
@@ -653,11 +641,8 @@
     }
   },
   "packaging/rehearsal/nsis-smoke.mjs": {
-    "od/no-cjk-literal": {
-      "count": 1
-    },
     "od/no-process-env": {
-      "count": 15
+      "count": 10
     }
   },
   "packaging/rehearsal/signing.test.mjs": {

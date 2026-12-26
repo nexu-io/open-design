@@ -1,16 +1,16 @@
 import { needsPreviewWarning } from "@open-design/desktop-core";
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
-import { confirmLeave, isCloseProbe } from "./close.js";
+import { allValid, confirmLeave, isCloseProbe, editorSnapshot, lockEditor } from "./close.js";
 import { flushStore } from "./shutdown.js";
 
 export const quitBudgetMs = 9000;
 type Recheck = (signal: AbortSignal) => Promise<() => void>;
-export type QuitForUpdate = (install: () => Promise<void>, recheck: Recheck, previewConfirmed: boolean) => Promise<boolean>;
+export type QuitForUpdate = (install: () => Promise<void>, recheck: Recheck, previewConfirmed: boolean, onBusy?: () => void) => Promise<boolean>;
 interface Editor {
   win: BrowserWindow;
   switching(): boolean;
-  idle(): boolean;
+  idle(onBusy?: () => void): boolean;
   retire(): void;
 }
 const editors = new WeakMap<DesktopShellRuntime, Set<Editor>>();
@@ -33,22 +33,27 @@ export function cancelUpdateRestart(runtime: DesktopShellRuntime): void {
 
 // Chromium exposes the effective origin even when a sandboxed preview
 // does not respond. No script has to run inside the preview.
-export async function hasPreviewRisk(runtime: DesktopShellRuntime): Promise<boolean> {
+export async function hasPreviewRisk(runtime: DesktopShellRuntime, signal?: AbortSignal): Promise<boolean> {
+  const deadline = performance.now() + 5000;
   for (const { win } of editors.get(runtime) ?? []) {
     const main = win.webContents.mainFrame;
     const origins = main.framesInSubtree.filter(frame => frame !== main).map(frame => frame.origin);
     if (!origins.length) continue;
-    const hasText: unknown = await win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: "window.hasPreviewText?.()" }]);
-    if (needsPreviewWarning(main.origin, origins, hasText !== false)) return true;
+    if (signal?.aborted) return true;
+    const stalled = Promise.withResolvers<true>();
+    const warn = () => stalled.resolve(true);
+    const timer = setTimeout(warn, Math.max(0, deadline - performance.now()));
+    signal?.addEventListener("abort", warn, { once: true });
+    try {
+      const hasText = await Promise.race([stalled.promise,
+        win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: "window.hasPreviewText?.()" }])]);
+      if (needsPreviewWarning(main.origin, origins, hasText !== false)) return true;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", warn);
+    }
   }
   return false;
-}
-
-async function revision(win: BrowserWindow): Promise<number | null> {
-  const value: unknown = await win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: "window.editRevision?.()" }]);
-  if (value === null) return null;
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw Error("Unknown editor revision");
-  return value;
 }
 
 // No production editor save acknowledgement exists yet. A clean unload
@@ -56,7 +61,7 @@ async function revision(win: BrowserWindow): Promise<number | null> {
 export async function prepareRestart(
   runtime: DesktopShellRuntime, owner: BrowserWindow, recheck: Recheck,
   commit: (others: readonly Editor[]) => void,
-  { budgetMs = 30000, previewConfirmed = false }: { budgetMs?: number; previewConfirmed?: boolean } = {},
+  { budgetMs = 30000, previewConfirmed = false, onBusy }: { budgetMs?: number; previewConfirmed?: boolean; onBusy?: (() => void) | undefined } = {},
 ): Promise<boolean> {
   const group = editors.get(runtime);
   if (!group || locks.has(runtime) || ![...group].some(e => e.win === owner)) return false;
@@ -84,7 +89,7 @@ export async function prepareRestart(
   async function probeAndFlush(): Promise<boolean> {
     for (const { win } of windows) {
       if (!stable()) return false;
-      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, true);
+      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, "update");
       if (decision !== "allow" || !stable()) return false;
       const profile = win.webContents.session;
       profile.flushStorageData();
@@ -94,17 +99,17 @@ export async function prepareRestart(
   }
   async function verify(): Promise<boolean> {
     // If risk appears after an ordinary confirmation, stop without asking twice.
-    if (!previewConfirmed && await hasPreviewRisk(runtime)) return false;
-    const revisions = await Promise.all(windows.map(e => revision(e.win)));
-    if (revisions.includes(null) || !await probeAndFlush()) return false;
+    if (!previewConfirmed && await hasPreviewRisk(runtime, signal)) return false;
+    const snapshots = windows.map(e => editorSnapshot(e.win));
+    await Promise.all(snapshots.map(snapshot => snapshot.capture(false)));
+    if (snapshots.some(snapshot => snapshot.revision === null) || !await probeAndFlush()) return false;
     const fresh = await recheck(signal);
     // The second beforeunload can veto or write more state after the
     // network and native checks. Flush those writes before committing.
     if (!await probeAndFlush()) return false;
-    if (!previewConfirmed && await hasPreviewRisk(runtime)) return false;
-    const unchanged = await Promise.all(windows.map(async ({ win }, index) => await revision(win) === revisions[index]));
-    if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
-    if (!windows.every(e => e.idle())) return false;
+    if (!previewConfirmed && await hasPreviewRisk(runtime, signal)) return false;
+    if (!await allValid(snapshots, false) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
+    if (!windows.every(e => e.idle(onBusy))) return false;
     fresh();
     if (!stable()) return false;
     // Window destruction inside commit must not settle the cancellation
@@ -122,7 +127,7 @@ export async function prepareRestart(
       win.webContents.once("render-process-gone", cancel);
       win.webContents.on("did-start-navigation", navigation);
       win.webContents.on("did-navigate", cancel);
-      win.setEnabled(false);
+      lockEditor(win);
     }
     return await Promise.race([verify(), cancelled]);
   } finally {

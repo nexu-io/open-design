@@ -127,6 +127,22 @@ function createFixture(t: TestContext, namespace = "release-stable-win") {
 }
 
 describe("@open-design/desktop-adapters legacy 0.27.x offline recovery (real disk + node:sqlite)", () => {
+  it("accepts Windows directory aliases but rejects ancestor junctions", { skip: process.platform !== "win32" }, t => {
+    const f = createFixture(t);
+    const before = f.hash();
+    const inspect = (path: string) => openLegacy027(path, "release-stable-win", "0.27.4");
+    const alias = join(f.base, "OPEN DESIGN");
+    const view = inspect(alias);
+    assert.equal(view.projects.length, 2);
+    const output = join(f.base.toUpperCase(), "export.json");
+    writeOfflinePackageAtomic(output, view.exportProject("p.1"));
+    assert.ok(existsSync(output));
+    const link = join(f.base, "redirect");
+    symlinkSync(f.base, link, "junction");
+    assert.throws(() => inspect(join(link, "Open Design")), /Unsafe legacy directory/);
+    assert.equal(f.hash(), before);
+  });
+
   for (const ns of ["release-stable", "release-stable-intel", "release-stable-win"]) {
     it(`${ns} preserves the synthetic tree across a program replacement and atomic export`, (t) => {
       const f = createFixture(t, ns);
@@ -962,7 +978,7 @@ describe("@open-design/desktop-adapters legacy 0.27.x offline recovery (real dis
       );
       assert.equal(existsSync(targetOnTinyDisk), false, "must not leave target file on ENOSPC");
       const leftovers = readdirSync(mountDir).filter(
-        (n) => n.startsWith(".od-offline-") || n === "export-enospc.json",
+        (n) => n.endsWith(".tmp") || n === "export-enospc.json",
       );
       assert.deepEqual(leftovers, [], "must clean up temporary partial files on ENOSPC");
 

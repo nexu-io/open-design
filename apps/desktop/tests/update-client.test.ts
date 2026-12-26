@@ -95,6 +95,9 @@ it("coalesces wakes, defers while offline and respects a persisted opt-out on ev
   net.isOnline = () => true;
   scheduleUpdates(win, async () => { count++; }, true);
   assert.equal(count, 1);
+  const sibling = new EventEmitter();
+  scheduleUpdates(sibling, async () => { count += 10; }, false);
+  assert.equal(powerMonitor.listenerCount("resume"), 1);
   await Promise.resolve();
   await Promise.resolve();
   powerMonitor.emit("suspend");
@@ -121,6 +124,11 @@ it("coalesces wakes, defers while offline and respects a persisted opt-out on ev
   t.mock.timers.tick(30000);
   assert.equal(count, 3);
   win.emit("closed");
+  toggle.save({ automaticUpdates: true });
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.equal(count, 13);
+  sibling.emit("closed");
   assert.equal(powerMonitor.listenerCount("resume"), 0);
 });
 
@@ -205,3 +213,20 @@ for (const version of ["1.0.0-beta.3", "1.0.0-beta.999"]) {
     assert.equal(requests, 2);
   });
 }
+
+it("runs a delayed startup check once when another editor registered the timer first", async t => {
+  const root = mkdtempSync(join(tmpdir(), "update-delayed-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  app.getPath = () => join(root, "profile");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  net.isOnline = () => true;
+  const first = new EventEmitter(), sibling = new EventEmitter();
+  let count = 0;
+  const check = async () => { count++; };
+  scheduleUpdates(sibling, check, false);
+  scheduleUpdates(first, check, true);
+  assert.equal(powerMonitor.listenerCount("resume"), 1);
+  first.emit("closed");
+  sibling.emit("closed");
+  assert.equal(count, 1);
+});

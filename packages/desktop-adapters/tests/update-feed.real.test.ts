@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, readdir, rm, writeFile, symlink } from "node:fs/promises";
@@ -90,11 +91,19 @@ it("requires a fresh signed newer beta and verifies every byte before handing of
 it("cleans interrupted updater downloads without touching unrelated data or linked directories", async t => {
   const root = await mkdtemp(join(tmpdir(), "update-sweep-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const partial = await mkdtemp(join(root, "od-update-"));
+  const url = new URL("../dist/updater/feed.js", import.meta.url).href;
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { downloadRelease } from ${JSON.stringify(url)};
+    await downloadRelease({ platform: "darwin", sha256: "a".repeat(64), size: 256 },
+      new URL("https://example.invalid/"), process.argv[1], new AbortController().signal,
+      async (_, __, write) => { await write(Buffer.from("partial")); process.exit(23); });
+  `, root], { encoding: "utf8", timeout: 10000 });
+  assert.equal(child.status, 23, child.stderr);
+  const partial = join(root, (await readdir(root))[0]!);
   const other = await mkdtemp(join(root, "od-update-"));
   const previous = await mkdtemp(join(root, ".od-rollback-"));
   const blob = "a".repeat(64) + ".zip";
-  await writeFile(join(partial, blob), "partial");
+  assert.equal(await readFile(join(partial, blob), "utf8"), "partial");
   await writeFile(join(other, "draft"), "saved");
   await writeFile(join(previous, blob), "previous");
   await symlink(previous, join(root, "od-update-LINK01"), "junction");

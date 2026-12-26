@@ -1,6 +1,7 @@
 // Use an isolated Electron profile. No network, installer or login-item writes.
 import { app, BrowserWindow, dialog } from "electron";
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -47,9 +48,9 @@ app.whenReady().then(async () => {
   console.log("PASS download quit prompt uses desktop language, language deferred, automatic check disabled, folder selection and reset");
 
   let approvals = 0;
-  let restarting = false, updating = false;
+  let restarting = false;
   guardClose(win, runtime, () => approvals++, undefined, {
-    restarting: () => restarting, requested: () => updating, idle: () => true,
+    restarting: () => restarting,
   });
   await win.loadURL("data:text/html,<textarea autofocus></textarea>");
   await win.webContents.executeJavaScript("document.querySelector('textarea').focus()");
@@ -68,6 +69,7 @@ app.whenReady().then(async () => {
     assert.deepEqual(prompts.splice(0), expected);
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.equal(approvals, 0);
+    assert.ok(win.isEnabled(), "cancelled quit must restore input");
     assert.equal(await win.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
   }
   win.close();
@@ -81,23 +83,23 @@ app.whenReady().then(async () => {
   win.close();
   await retained(["draft", "ordinary"]);
   draft = 0;
-  for ([restarting, updating] of [[true, false], [false, true]]) {
-    app.quit();
-    await retained(["draft"]);
-  }
-  restarting = updating = false;
+  restarting = true;
+  app.quit();
+  await retained(["draft"]);
+  restarting = false;
   draft = quit = 1;
   app.quit();
   await delay(200);
   assert.deepEqual(prompts.splice(0), ["draft", "ordinary"]);
   assert.equal(approvals, 1);
   assert.equal(runtime.getState().quit.phase, "FlushDrafts");
-  console.log("PASS draft first, cancellation and errors retain text, restart/update skip ordinary consent, both accept");
+  console.log("PASS draft first, cancellation and errors retain text, restart skips ordinary consent, both accept");
   // A failed flush returns the same window to the user. Simulate a slow
   // answer on a clean page and require fresh renderer consent, once.
   const attempt = runtime.getState().quit.attempt;
   runtime.dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: Math.round(performance.now()) });
   await win.loadURL("data:text/html,<p>clean</p>");
+  if (win.webContents.isLoadingMainFrame()) await once(win.webContents, "did-stop-loading");
   const approved = Promise.withResolvers();
   dialog.showMessageBoxSync = (_, { message }) => {
     prompts.push(message.includes("OpenDesign") ? "ordinary" : "draft");

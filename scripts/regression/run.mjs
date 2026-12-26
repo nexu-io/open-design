@@ -1,4 +1,4 @@
-import { batch, sampled, edge as isEdge } from "../../apps/desktop/tests/regression/ci/plan.mjs";
+import { batch, sampled, extraWindows, edge as isEdge } from "../../apps/desktop/tests/regression/ci/plan.mjs";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,8 +12,9 @@ const edge = isEdge(suite);
 const quick = process.env.GITHUB_EVENT_NAME === "pull_request";
 const seed = quick ? 20261226 : parseInt(commit.slice(0, 7), 16) + 1;
 const cases = batch(quick);
-const folder = edge ? suite.replace("-", "/") : journey || suite === "native" ? suite + "/" + (process.platform === "darwin" ? "mac" : "windows") : suite;
-const runner = resolve("apps/desktop/tests/regression", folder, "run.mjs");
+const extra = extraWindows(suite);
+const folder = extra ? "edge/windows" : edge ? suite.replace("-", "/") : journey || suite === "native" ? suite + "/" + (process.platform === "darwin" ? "mac" : "windows") : suite;
+const runner = resolve("apps/desktop/tests/regression", folder, extra ? "followup.mjs" : "run.mjs");
 const file = join(out, "results.jsonl");
 mkdirSync(out, { recursive: true });
 
@@ -40,8 +41,10 @@ function summarize(id, reason) {
 async function main() {
   if (!existsSync(runner)) return blocked("Missing " + folder + "/run.mjs");
   const args = [runner, "--out", out, "--shard", shard, "--commit", commit];
-  if (sampled(suite)) args.push("--seed", String(seed));
+  if (extra) args.splice(1, args.length, out, shard, ...(suite === "windows-moves" ? ["moves"] : []));
+  else if (sampled(suite)) args.push("--seed", String(seed));
   if (edge) args.push("--cases", String(cases));
+  if (suite === "chaos" && !quick) args.push("--soak", "release");
   const history = process.env.HISTORY;
   if (edge && history && existsSync(history + ".json")) {
     const timings = resolve(history + ".json");
@@ -58,13 +61,13 @@ async function main() {
         copyFileSync(join(history, name), join(corpus, "cached-" + name));
     }
   }
-  if (journey || suite === "native" || suite === "edge-windows" || suite === "edge-mac") {
+  if (extra || journey || suite === "native" || suite === "edge-windows" || suite === "edge-mac") {
     try {
       if (process.platform === "darwin" && process.env.OD_MAC_BATCH === "1" && !process.env.OD_PACKAGE_PATH) {
         if (journey && !process.env.OD_MAC_DMG) return blocked("Missing shared internal Mac image");
         if (journey) args.push("--dmg", process.env.OD_MAC_DMG);
       } else {
-        args.push(...await installer(platform, suite === "native", edge));
+        args.push(...await installer(platform, suite === "native", edge || extra));
       }
       if (journey && process.platform === "darwin" && !process.env.OD_PACKAGE_PATH) args.push("--electron", createRequire(runner)("electron"));
     } catch (error) {
@@ -73,7 +76,8 @@ async function main() {
     }
   }
   const start = Date.now();
-  const result = spawnSync(process.execPath, args, { stdio: "inherit" });
+  const result = spawnSync(process.execPath, args, { stdio: "inherit",
+    env: extra ? { ...process.env, OD_TEST_COMMIT: commit } : process.env });
   if (!existsSync(file) || !readFileSync(file, "utf8").trim()) {
     // Keep the independently generated plan when a child dies before its
     // first row. The aggregator will mark every planned case not-run.

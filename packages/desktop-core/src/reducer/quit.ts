@@ -2,6 +2,13 @@ import type { KernelEffect, KernelInput, QuitState, SliceResult } from "./types.
 
 const CONSENT_TIMEOUT_MS = 5_000;
 
+// Only a local close chooses a window disposition. Explicit quit, restart
+// and session end always go through the process shutdown state machine.
+export function windowCloseAction(platform: string, editors: number): "close" | "hide" | "quit" {
+  if (editors > 1) return "close";
+  return platform === "darwin" ? "hide" : "quit";
+}
+
 export function reduceQuitSlice(
   state: QuitState,
   input: KernelInput,

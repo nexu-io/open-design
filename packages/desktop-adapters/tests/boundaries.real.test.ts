@@ -4,11 +4,11 @@ import { once } from "node:events";
 import { it } from "node:test";
 import { existsSync, mkdtempDisposableSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { DisposableScope, HANDLE_OPS } from "@open-design/desktop-core";
-import { SafeJsonFile, HardenedSqliteStore, IncompatibleSqliteSchemaError, initializeDesktopDataLayout, loadLegacyHandoffContract, resolveSafeFilePath, issueScopedFileHandle,
+import { SafeJsonFile, HardenedSqliteStore, IncompatibleSqliteSchemaError, initializeDesktopDataLayout, resolveAccountDbPath, loadLegacyHandoffContract, resolveSafeFilePath, issueScopedFileHandle,
   readPinnedHandleBytes, parseExternalDeepLink, sanitizeProcessArgv, redactSensitiveText, redactError, parsePacProxyDirective,
   executeStorageEffects } from "@open-design/desktop-adapters";
 
@@ -742,7 +742,8 @@ it("reclaims orphaned probe dirs after SIGKILL and leaves zero probe leftovers o
         import { fileURLToPath } from "node:url";
         import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
         const url = ${JSON.stringify(distSqliteUrl)};
-        const lineNumber = readFileSync(fileURLToPath(url), "utf8").split("\\n").findIndex((s) => s.includes("readAndValidateExistingSchemaMeta(roDb"));
+        const lineNumber = readFileSync(fileURLToPath(url), "utf8").split("\\n").findIndex((s) => s.includes("readAndValidateExistingSchemaMeta(probeDb"));
+        if (lineNumber < 0) throw Error("Missing probe breakpoint");
         const s = new Session();
         s.connect();
         s.post("Debugger.enable");
@@ -886,4 +887,76 @@ it("prevents concurrent cross-account outbox field mixing on first insert (O1)",
   } finally {
     for (const w of workers) w.disconnect();
   }
+});
+
+it("preserves unknown contents and links in orphaned SQLite probes", async () => {
+  using dir = temp();
+  const { createHash } = await import("node:crypto");
+  const db = join(dir.path, "db");
+  const tag = createHash("sha256").update(db).digest("hex").slice(0, 12);
+  const dead = spawnSync(process.execPath, ["-e", "process.exit(0)"]);
+  assert.equal(dead.status, 0);
+  const prefix = join(dir.path, ".od-sqlite-probe-" + tag + "-" + dead.pid + "-");
+  const mixed = prefix + "23456789", linked = prefix + "34567890";
+  // A matching name with no receipt is not evidence. Leave an actual
+  // four-file stage behind in a child and keep the original cleanup oracle.
+  const url = new URL("../dist/storage/staging.js", import.meta.url).href;
+  const orphan = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { createPrivateStage, fileId } from ${JSON.stringify(url)};
+    import { lstatSync, writeFileSync } from "node:fs";
+    import { join } from "node:path";
+    const stage = createPrivateStage(process.argv[1]);
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+      const name = "db" + suffix;
+      const path = join(stage.dir, name);
+      writeFileSync(path, "", { flag: "wx" });
+      stage.add(name, fileId(lstatSync(path, { bigint: true })));
+    }
+    stage.seal();
+    console.log(stage.dir);
+  `, prefix], { encoding: "utf8", timeout: 10000 });
+  assert.equal(orphan.status, 0, orphan.stderr);
+  const known = orphan.stdout.trim();
+  assert.ok(existsSync(known));
+  mkdirSync(mixed);
+  writeFileSync(join(mixed, "db"), "keep");
+  mkdirSync(join(mixed, "other"));
+  writeFileSync(join(mixed, "other", "notes"), "notes");
+  symlinkSync(mixed, linked, "junction");
+  HardenedSqliteStore.open(db).close();
+  assert.ok(!existsSync(known));
+  assert.equal(readFileSync(join(mixed, "other", "notes"), "utf8"), "notes");
+  assert.equal(readFileSync(join(linked, "db"), "utf8"), "keep");
+});
+
+it("preserves an existing empty database before initializing its replacement", () => {
+  using dir = temp();
+  const path = join(dir.path, "shell-state.sqlite");
+  writeFileSync(path, "");
+  const store = HardenedSqliteStore.open(path);
+  try {
+    const backup = store.openReport.quarantinedFromPath;
+    assert.ok(backup);
+    assert.equal(readFileSync(backup).length, 0);
+    assert.ok(readFileSync(path).length > 0);
+  } finally { store.close(); }
+});
+
+for (const length of [213, 357]) it("reopens drafts at a " + length + "-character path including SQLite sidecars", () => {
+  using root = temp();
+  const base = join(root.path, "中文 #100% &vfs=none");
+  const pad = length - resolveAccountDbPath(join(base, "a", "b"), "A").length;
+  const data = join(base, "a".repeat(1 + Math.floor(pad / 2)), "b".repeat(1 + Math.ceil(pad / 2)));
+  const path = resolveAccountDbPath(data, "A");
+  assert.equal(path.length, length);
+  const { manifest } = initializeDesktopDataLayout(data);
+  const first = HardenedSqliteStore.open(path);
+  try { first.saveDraft({ draftId: "d", revision: 1, payloadJson: '"保存"', updatedAtMs: 7 }); }
+  finally { first.close(); }
+  assert.equal(readFileSync(path).subarray(0, 15).toString(), "SQLite format 3");
+  assert.deepEqual(initializeDesktopDataLayout(data).manifest, manifest);
+  const second = HardenedSqliteStore.open(path);
+  try { assert.equal(second.getDraft("d")?.payloadJson, '"保存"'); }
+  finally { second.close(); }
+  assert.equal(readdirSync(dirname(path)).some(name => name.startsWith(".od-sqlite-probe-")), false);
 });

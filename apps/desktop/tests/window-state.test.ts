@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempDisposableSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -114,7 +114,7 @@ it("hands off live geometry before debounce and never lets a retired window over
   next.emit("closed");
 });
 
-it("retains normal bounds when native fullscreen and maximized frames replace them", () => {
+it("retains normal bounds when native fullscreen and maximized frames replace them", async () => {
   const { open, disk } = fixture();
   const win = open();
   win.max = true;
@@ -128,14 +128,19 @@ it("retains normal bounds when native fullscreen and maximized frames replace th
   const next = open();
   assert.deepEqual(next.bounds, center);
   assert.ok(next.full && !next.max);
-  next.setFullScreen(false);
+  // The native flags can change before the Space transition completes.
+  next.full = false;
+  next.emit("unmaximize");
+  next.emit("leave-full-screen");
+  await new Promise(resolve => setImmediate(resolve));
   assert.ok(next.max);
+  assert.deepEqual(next.bounds, center);
   next.emit("closed");
 });
 
 const normal = { x: 90, y: 80, width: 900, height: 640 };
 
-it("replaces truncated, empty, headerless and invalid preferences on the next save", () => {
+it("backs up truncated, empty, headerless and invalid preferences on the next save", () => {
   const { open, path, disk } = fixture();
   for (const raw of ["{", "", "null", "{}", '{"minReaderVersion":1,"writerVersion":1,"data":{}}']) {
     writeFileSync(path, raw);
@@ -145,6 +150,8 @@ it("replaces truncated, empty, headerless and invalid preferences on the next sa
     win.emit("close");
     win.emit("closed");
     assert.deepEqual(disk().bounds, normal);
+    assert.ok(readdirSync(dirname(path)).some(name =>
+      name.startsWith("window-state.json.corrupt-") && readFileSync(join(dirname(path), name), "utf8") === raw));
     const reopened = open();
     assert.deepEqual(reopened.bounds, normal);
     reopened.emit("closed");
@@ -252,4 +259,31 @@ it("rechecks the normal frame on unplug for both account handoff and cold restor
       next.emit("closed");
     }
   }
+});
+
+it("corrects a small Linux decoration offset only on the first return to normal bounds", async () => {
+  const { open } = fixture();
+  const first = open();
+  first.bounds = normal;
+  first.emit("move");
+  first.maximize();
+  first.setFullScreen(true);
+  first.emit("close");
+  first.emit("closed");
+  const restored = open();
+  restored.setFullScreen(false);
+  await delay(80);
+  assert.ok(restored.max);
+  const shifted = { ...normal, x: normal.x + 1, y: normal.y + 18 };
+  restored.max = false;
+  restored.emit("unmaximize");
+  restored.bounds = shifted;
+  restored.emit("move");
+  await delay(80);
+  assert.deepEqual(restored.bounds, process.platform === "linux" ? normal : shifted);
+  restored.bounds = shifted;
+  restored.emit("move");
+  await delay(80);
+  assert.deepEqual(restored.bounds, shifted);
+  restored.emit("closed");
 });

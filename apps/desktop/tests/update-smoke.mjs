@@ -376,7 +376,7 @@ app.whenReady().then(async () => {
     await assert.rejects(change, /fixture/);
     console.log("PASS pending compensation alone vetoes restart");
 
-    const live = attachDownloads(win, []);
+    const live = attachDownloads(win, [], runtime);
     Object.defineProperty(downloads, "directCount", { get: () => live.directCount });
     downloads.offerInterruptedDownload = live.offerInterruptedDownload;
     const item = Object.assign(new EventEmitter(), {
@@ -391,10 +391,11 @@ app.whenReady().then(async () => {
     item.emit("updated", {}, "interrupted");
     assert.equal(live.directCount, 1);
     let prompt;
+    const cancelled = new Promise(resolve => item.once("done", resolve));
     dialog.showMessageBox = async (_, options) => { prompt = options; return { response: 1 }; };
     assert.equal(await attempt(), false);
     assert.match(prompt.detail, /draft.pdf/);
-    await delay(20);
+    await cancelled;
     assert.equal(live.directCount, 0);
     assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
     console.log("PASS interrupted download named and cancelled before retry");

@@ -1,3 +1,4 @@
+import { runnerEnvironment } from './windows.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
@@ -192,7 +193,7 @@ test('per-user activation skips existing handlers and rolls back only owned valu
 // Only the disposable Windows job touches a real HKCU hive. Kill the process
 // after every write has run, immediately before the transaction commits.
 test('Windows PowerShell rolls back killed protocol installation and removal', {
-  skip: process.platform !== 'win32' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted',
+  skip: process.platform !== 'win32' || runnerEnvironment !== 'github-hosted',
 }, () => {
   const source = readFileSync(new URL('registration.ps1', import.meta.url), 'utf8');
   const scheme = 'od-test-' + crypto.randomUUID();

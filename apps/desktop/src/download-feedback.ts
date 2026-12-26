@@ -1,3 +1,4 @@
+import { revealEditor } from "./editor-visibility.js";
 import { nativeProgress } from "./job-feedback.js";
 import { useChinese } from "./native-options.js";
 import { app, Notification, powerSaveBlocker, shell, type BrowserWindow } from "electron";
@@ -56,9 +57,7 @@ export function attachDownloadFeedback(win: BrowserWindow, progress: ReturnType<
     note.once("failed", forget);
     note.once("click", () => {
       if (!notes.delete(note) || win.isDestroyed()) return;
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
+      revealEditor(win);
       if (process.platform === "darwin") app.focus({ steal: true });
       const owner = generation;
       void access(path).then(() => {

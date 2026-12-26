@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { app, BrowserWindow, dialog, net, powerMonitor } from "electron";
+import { trackEdits } from "../dist/unsent.js";
 import { attachMenuNavigation } from "../dist/menu-navigation.js";
 import { attachStudio, studio } from "../dist/studio.js";
 
@@ -33,6 +34,7 @@ app.whenReady().then(async () => {
       handler(e, code, text, url.replace(local, studio), ...rest));
     return on(name, handler);
   };
+  trackEdits(view);
   attachStudio(win, false, assert.fail);
   view.on = on;
   const navigate = attachMenuNavigation(win, false, () => true);
@@ -84,6 +86,28 @@ app.whenReady().then(async () => {
   await closed;
   assert.deepEqual(requests, ["/studio/project/p_1"]);
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent");
+  // Exercise Chromium's real anchor navigation. Disable automatic retries so
+  // only a click can restore the project, even on the interval boundary.
+  net.isOnline = () => false;
+  const missed = [];
+  for (const code of [-130, -201, -106]) {
+    const page = recovery();
+    view.emit("did-fail-load", {}, code, "", project + "?private#state", true);
+    await page;
+    const count = requests.length;
+    const back = once(view, "did-finish-load", { signal: AbortSignal.timeout(1500) });
+    await view.executeJavaScript("document.querySelector('a').click()");
+    try { await back; } catch (error) {
+      if (error.name !== "AbortError") throw error;
+      missed.push(code);
+      continue;
+    }
+    assert.equal(view.getURL(), project);
+    assert.deepEqual(requests.slice(count), ["/studio/project/p_1"]);
+    console.log("PASS recovery button", code);
+  }
+  net.isOnline = isOnline;
+  assert.deepEqual(missed, [], "Retry did not load the project");
   const denied = once(view, "did-stop-loading");
   await view.loadURL(studio + "project/denied").catch(error => assert.equal(error.code, "ERR_ABORTED"));
   await denied;

@@ -1,9 +1,23 @@
 import * as electron from "electron";
 import { options } from "./native-options.js";
 
-// One deadline per account window. A resume replaces the old periodic deadline,
+type Check = (retry: () => void) => Promise<void>;
+let scheduleOwner: { run(): void; stop(): void } | undefined;
+const windows = new Map<Electron.BrowserWindow, Check>();
+
+// One deadline for the shell. A resume replaces the old periodic deadline,
 // including a timer that would otherwise fire immediately after a long sleep.
-export function scheduleUpdates(win: Electron.BrowserWindow, check: (retry: () => void) => Promise<void>, startup: boolean): void {
+export function scheduleUpdates(win: Electron.BrowserWindow, check: Check, startup: boolean): void {
+  windows.set(win, check);
+  win.once("closed", () => {
+    windows.delete(win);
+    if (!windows.size) scheduleOwner?.stop();
+  });
+  if (scheduleOwner) {
+    // A sibling may register while startup is acknowledging an installation.
+    if (startup) scheduleOwner.run();
+    return;
+  }
   const power = electron.powerMonitor;
   let timer: NodeJS.Timeout | undefined;
   let disposed = false;
@@ -24,7 +38,8 @@ export function scheduleUpdates(win: Electron.BrowserWindow, check: (retry: () =
     checking = true;
     schedule();
     let disconnected = false;
-    void check(() => { disconnected = true; }).catch(() => {
+    const owner = windows.values().next().value!;
+    void owner(() => { disconnected = true; }).catch(() => {
       console.warn("Automatic update check unavailable");
     }).finally(() => {
       checking = false;
@@ -36,12 +51,14 @@ export function scheduleUpdates(win: Electron.BrowserWindow, check: (retry: () =
   function resume(): void { asleep = false; failures = 0; schedule(30000); }
   power.on("suspend", suspend);
   power.on("resume", resume);
-  win.once("closed", () => {
+  function stop(): void {
+    scheduleOwner = undefined;
     disposed = true;
     clearTimeout(timer);
     power.off("suspend", suspend);
     power.off("resume", resume);
-  });
+  }
+  scheduleOwner = { run, stop };
   if (startup) run();
   else schedule();
 }

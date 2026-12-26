@@ -11,7 +11,7 @@ function add(flow, name, modes = "default", options = {}) {
 }
 
 add("account", "account-switch", "switch", { stages: [["switch"], ["restart"]] });
-add("account", "account-switch", "window-close pending resume callback cancel decline-switch download failure timeout blank unsent empty window-state");
+add("account", "account-switch", "window-close pending resume callback cancel decline-switch download failure timeout blank unsent empty window-state reauth owner-quit cold-safe cold-switch cold-guest cold-owner safe-switch");
 add("account", "account-switch", "embedded", { stages: [["--embedded", "switch"]] });
 add("account", "account-switch", "recovery", { node: true, file: "account-restart.mjs", timeout: 180000 });
 add("native", "agent-intent", "default", { node: true });
@@ -28,6 +28,7 @@ add("recover", "electron", "default", { stages: [[], ["--restart"]], helpers: {
 } });
 add("recover", "electron", "draft", { node: true, file: "draft-restart.mjs", posix: "Requires POSIX SIGKILL exit signal" });
 add("native", "health");
+add("quit", "leave", "quit flush inpage iframe reload unresponsive");
 add("generate", "jobs");
 add("native", "local-agents", "default", { linux: "Exercises Linux musl Codex and Claude CLI layout", timeout: 90000 });
 add("native", "menu");
@@ -35,7 +36,9 @@ add("native", "native-options");
 add("recover", "offline-label");
 add("native", "payment");
 add("native", "preferences", "default restart");
-add("project", "project-windows", "default slow update preview");
+add("project", "project-windows", "default slow slow-clean update preview");
+add("project", "project-windows", "hidden-editor", { linux: "Linux portable Mac policy simulation" });
+add("project", "project-windows", "mac-editor", { mac: "Requires AppKit window transitions", timeout: 75000 });
 add("project", "project-windows", "continue", { stages: [["continue"], ["reopen"]] });
 add("quit", "quit-flush", "cancel discard retry throw");
 add("quit", "quit", "default busy checkpoint-failure power stall throw upgrade-drain upgrade-stop windows");
@@ -53,7 +56,7 @@ add("recover", "support", "--renderer-crash", {
 for (const mode of ["--gpu-crash", "--recovery-paint"]) {
   add("recover", "support", mode, { stages: [["--quit-before-paint", mode]] });
 }
-add("quit", "unsent", "beforeinput early filters frame-controls frame-cross-origin frame-early frame-nested frame-open frame-sandbox paste quit-both close-clean close-rich close-frame");
+add("quit", "unsent", "beforeinput early filters frame-controls frame-cross-origin frame-early frame-nested frame-open frame-sandbox paste quit-both quit-clean close-clean close-rich close-frame");
 add("update", "update", "default", { node: true, file: "update-restart.mjs", timeout: 240000, marker: "PASS --safe-mode" });
 add("native", "window-state", "default", { marker: "quit before debounce" });
 add("native", "window-theme");
@@ -73,7 +76,7 @@ export function smokeId(c, platform) {
 }
 
 export function incompatible(c, platform) {
-  return (!platform.startsWith("linux-") && c.linux) || (platform.startsWith("win32-") && c.posix);
+  return (!platform.startsWith("darwin-") && c.mac) || (!platform.startsWith("linux-") && c.linux) || (platform.startsWith("win32-") && c.posix);
 }
 
 export function manifest(cases, platform) {

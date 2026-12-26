@@ -1,0 +1,1049 @@
+{
+  "browser": {
+    "name": "系统浏览器登录与回调",
+    "flow": "login",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": [
+      "pairs:login", "mac.login", "windows.browser-login", "smoke:browser-login", "mac.relogin",
+      "edge.files.login", "env:ok", "env:no-browser", "env:proxy-auth", "env:root", "env:date", "env:portal",
+      "env:dns", "env:firewall", "env:ipv6-only", "env:refused", "env:safari", "env:chrome", "env:dst-start",
+      "env:dst-end", "env:seed", "input:login", "audit:late-login"
+    ],
+    "surfaces": [
+      "menu:desktop-menu:label.Sign in",
+      "download:login-window:will-download",
+      "window:login-window:BrowserWindow",
+      "page:login-window:loadURL.url",
+      "page:login-window:setWindowOpenHandler.handler"
+    ]
+  },
+  "session": {
+    "name": "重启保持登录",
+    "flow": "login",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["smoke:electron:default"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/login.ts"]
+  },
+  "expiry": {
+    "name": "过期提示与同账号重登",
+    "flow": "login",
+    "risk": "high",
+    "axes": ["windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "risk:expired", "risk:reauth", "mac.relogin", "windows.reauth", "smoke:studio-expiry", "studio.open",
+      "studio.reauth", "chaos:refresh"
+    ],
+    "surfaces": []
+  },
+  "switch": {
+    "name": "换账号、窗口隔离",
+    "flow": "account",
+    "risk": "high",
+    "axes": ["windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "risk:switch", "risk:switched", "smoke:account-switch", "studio.switch", "studio.workspace",
+      "edge.files.switch", "chaos:switch", "chaos:download-switch", "chaos:handoff", "audit:accounts"
+    ],
+    "surfaces": [
+      "page:account-windows:loadURL.interim",
+      "page:account-windows:loadURL.studio",
+      "page:account-windows:loadURL.studio#2",
+      "page:account-windows:loadURL.studio#3",
+      "page:account-windows:loadURL.recovery",
+      "page:account-windows:loadURL.recovery#2",
+      "page:account-windows:loadURL.recovery#3",
+      "menu:desktop-menu:label.Switch Account…"
+    ],
+    "sources": ["apps/desktop/src/account-effects.ts"]
+  },
+  "logout": {
+    "name": "退出登录与清理",
+    "flow": "account",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.account-transition.test"],
+    "surfaces": []
+  },
+  "agent": {
+    "name": "本地 Agent 连接与授权",
+    "flow": "account",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["smoke:local-agents", "native.agent", "edge.files.agent", "input:config-agent"],
+    "surfaces": [
+      "menu:agent-connect:label.title"
+    ],
+    "sources": ["apps/desktop/src/agent-connect.ts"]
+  },
+  "intent": {
+    "name": "Agent 唤起与意图确认",
+    "flow": "account",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["smoke:agent-intent"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/agent-intent.ts"]
+  },
+  "payment": {
+    "name": "支付窗口与返回",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["smoke:payment", "studio.pricing"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/payment.ts", "apps/desktop/src/payment-preload.cts"]
+  },
+  "launch": {
+    "name": "首次打开 Studio 与页脚",
+    "flow": "project",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["mac.launch", "windows.first-launch", "smoke:studio-footer"],
+    "surfaces": [
+      "window:electron:BrowserWindow",
+      "page:studio:loadURL.url",
+      "page:studio:setWindowOpenHandler.handler",
+      "page:studio:setWindowOpenHandler.handler#2"
+    ]
+  },
+  "links": {
+    "name": "链接唤起与重复启动",
+    "flow": "native",
+    "risk": "normal",
+    "axes": ["entry", "language"],
+    "evidence": "simulated",
+    "cases": [
+      "pairs:link", "windows.wake", "windows.shell-wake", "unit.activation.test", "native.cold.win32-x64",
+      "native.single", "native.warm", "chaos:dual", "input:link", "input:startup"
+    ],
+    "surfaces": [
+      "link:opendesign:opendesign-next",
+      "link:deep-links:attachLinks",
+      "link:deep-links:open-url",
+      "link:deep-links:second-instance",
+      "link:os-security/protocol-guard:activationRequest",
+      "link:os-security/protocol-guard:opendesign-next",
+      "link:os-security/protocol-guard:opendesign-next-test",
+      "link:os-security/protocol-guard:://open"
+    ],
+    "sources": ["apps/desktop/src/deep-links.ts"]
+  },
+  "external": {
+    "name": "外部链接打开",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.external-link.test", "native.external"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/external-link.ts"]
+  },
+  "new": {
+    "name": "新建项目、新窗口",
+    "flow": "project",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["windows.second-window", "smoke:menu", "studio.new"],
+    "surfaces": [
+      "menu:desktop-menu:command.new-window",
+      "menu:desktop-menu:command.new",
+      "page:menu-navigation:new.explore",
+      "copy:project-text:zh.newWindow",
+      "copy:project-text:en.newWindow"
+    ]
+  },
+  "windows": {
+    "name": "多项目窗口分配与聚焦",
+    "flow": "project",
+    "risk": "high",
+    "axes": ["login", "windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "risk:windows", "mac.windows", "windows.second-window", "smoke:project-windows", "risk:idle",
+      "studio.second", "chaos:project", "chaos:sequence", "chaos:soak"
+    ],
+    "surfaces": [
+      "copy:project-text:zh.limit",
+      "copy:project-text:en.limit",
+      "page:project-windows:loadURL.studio"
+    ]
+  },
+  "resume": {
+    "name": "继续上次项目",
+    "flow": "project",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["pairs:resume", "windows.resume", "mac.continue", "unit.recent-project.test"],
+    "surfaces": [
+      "menu:desktop-menu:label.projectText.en.resume",
+      "copy:project-text:zh.resume",
+      "copy:project-text:zh.signIn",
+      "copy:project-text:zh.empty",
+      "copy:project-text:zh.denied",
+      "copy:project-text:en.resume",
+      "copy:project-text:en.signIn",
+      "copy:project-text:en.empty",
+      "copy:project-text:en.denied"
+    ],
+    "sources": ["apps/desktop/src/recent-project.ts", "apps/desktop/src/project-route.ts"]
+  },
+  "draft": {
+    "name": "未发送文字保留与恢复",
+    "flow": "project",
+    "risk": "high",
+    "axes": ["login", "windows"],
+    "evidence": "electron",
+    "cases": [
+      "risk:unsent", "pairs:project", "windows.draft", "mac.type", "unit.draft-restart",
+      "smoke:electron:draft", "pairs:restart", "mac.continue", "studio.draft", "studio.pair",
+      "edge.files.instances", "chaos:late-refresh", "chaos:late-menu", "chaos:late-switch",
+      "chaos:late-close", "chaos:late-retry", "chaos:late-auto", "chaos:late-duplicate", "chaos:late-update",
+      "input:draft", "input:sequence", "audit:popup", "audit:remount", "audit:shadow", "audit:late-draft",
+      "audit:conflict", "audit:conversation"
+    ],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/unsent.ts", "apps/desktop/src/unsent-preload.cts"]
+  },
+  "generate": {
+    "name": "生成提交一次、进度与结果",
+    "flow": "generate",
+    "risk": "high",
+    "axes": ["login", "windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "risk:jobs", "pairs:generate", "mac.generate", "windows.generate", "smoke:jobs", "studio.image",
+      "studio.video", "studio.totals", "studio.gallery", "studio.cinema-image-to-video",
+      "studio.cinema-text-to-video", "studio.cinema-video-camera-control", "studio.cinema-video-multi-shot",
+      "studio.create-image-blend", "studio.create-image-edit", "studio.create-image-to-video",
+      "studio.create-relight", "studio.create-remove-background", "studio.create-text-to-image",
+      "studio.create-text-to-video", "studio.create-video-camera-control", "studio.create-video-multi-shot",
+      "studio.design-image-blend", "studio.design-image-edit", "studio.design-relight",
+      "studio.design-remove-background", "studio.design-text-to-image", "chaos:generate", "audit:bind",
+      "audit:replay"
+    ],
+    "surfaces": [
+      "capability:job-reports:jobs.v1.report"
+    ],
+    "sources": ["apps/desktop/src/job-channel.ts", "apps/desktop/src/desktop-jobs.ts"]
+  },
+  "notify": {
+    "name": "任务通知开关、暂停与超时",
+    "flow": "generate",
+    "risk": "normal",
+    "axes": ["login", "windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "risk:jobs", "smoke:jobs", "native.denied.win32-x64", "native.notification", "native.popup",
+      "native.timeout"
+    ],
+    "surfaces": [
+      "copy:job-copy:en.notify",
+      "copy:job-copy:en.complete",
+      "copy:job-copy:en.failed",
+      "copy:job-copy:zh.notify",
+      "copy:job-copy:zh.complete",
+      "copy:job-copy:zh.failed",
+      "setting:preferences:taskNotifications",
+      "menu:preferences:label.jobsCopy[zh ? \"zh\" : \"en\"].notify",
+      "setting:preferences:taskNotifications#2"
+    ],
+    "sources": ["apps/desktop/src/job-feedback.ts"]
+  },
+  "return": {
+    "name": "点击通知回到原窗口",
+    "flow": "generate",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.job-return.test", "native.click", "native.return"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/job-return.ts"]
+  },
+  "download": {
+    "name": "下载与文件内容",
+    "flow": "download",
+    "risk": "high",
+    "axes": ["login", "windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "risk:download", "pairs:download", "windows.download", "mac.download", "smoke:download",
+      "smoke:electron:default", "studio.download", "edge.files.swap-parent", "edge.files.swap-file",
+      "edge.files.saved", "edge.files.case", "edge.files.unicode", "edge.files.same", "edge.files.save",
+      "edge.files.concurrent", "edge.files.name", "edge.files.disk:download", "edge.files.history",
+      "edge.files.sharing", "input:filename", "input:transfer", "audit:publish-race"
+    ],
+    "surfaces": [
+      "download:window-downloads:retainTransfer",
+      "download:window-downloads:retainTransfers",
+      "download:downloads:will-download",
+      "download:downloads:attachDownloads",
+      "page:downloads:showSaveDialog.win",
+      "download:window-downloads:allDownloads"
+    ],
+    "sources": ["apps/desktop/src/download-worker.ts"]
+  },
+  "resumeDownload": {
+    "name": "下载中断与续传",
+    "flow": "download",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["smoke:download-resume", "chaos:resume"],
+    "surfaces": []
+  },
+  "folder": {
+    "name": "下载目录选择、重置与异常回退",
+    "flow": "download",
+    "risk": "normal",
+    "axes": ["directory", "language"],
+    "evidence": "simulated",
+    "cases": [
+      "pairs:download", "smoke:native-options", "native.folder", "native.open", "native.reveal.win32-x64",
+      "edge.files.folders", "edge.files.readonly", "edge.files.unc", "edge.files.mapped",
+      "edge.files.shortname", "edge.files.cloud", "edge.files.full", "edge.files.removable", "audit:folder",
+      "audit:capacity", "audit:probe"
+    ],
+    "surfaces": [
+      "download:download-folder:selectedFolder",
+      "download:download-folder:probeFolder",
+      "download:download-folder:folderStatus",
+      "download:native-options:downloadPath",
+      "menu:native-options:label.Download location",
+      "menu:native-options:label.Choose folder…",
+      "page:native-options:showOpenDialog.win",
+      "menu:native-options:label.Use system Downloads folder",
+      "copy:storage-copy:zh.checking",
+      "copy:storage-copy:zh.unchecked",
+      "copy:storage-copy:zh.unavailable",
+      "copy:storage-copy:en.checking",
+      "copy:storage-copy:en.unchecked",
+      "copy:storage-copy:en.unavailable",
+      "setting:storage/desktop-options:directory",
+      "setting:storage/desktop-options:DesktopOptions.directory"
+    ]
+  },
+  "feedback": {
+    "name": "下载完成通知与失败反馈",
+    "flow": "download",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": ["pairs:settings", "smoke:download-feedback", "native.reveal.darwin-arm64", "native.reveal.darwin-x64"],
+    "surfaces": [
+      "download:download-feedback:attachDownloadFeedback",
+      "setting:preferences:downloadNotifications",
+      "download:preferences:downloadNotificationsEnabled",
+      "menu:preferences:label.Notify when downloads finish",
+      "setting:preferences:downloadNotifications#2"
+    ]
+  },
+  "drag": {
+    "name": "文件拖放",
+    "flow": "download",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "electron",
+    "cases": ["native.dragIn", "native.dragOut", "input:drag"],
+    "surfaces": [
+      "ipc:preload:DesktopNativeTransferBridge.registerDroppedFile",
+      "ipc:preload:DesktopNativeTransferBridge.startDrag",
+      "ipc:preload:DesktopPreloadBridge.nativeTransfer",
+      "ipc:preload:invokeChannel.od:native-transfer:register-drop"
+    ]
+  },
+  "clipboard": {
+    "name": "剪贴板",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": [
+      "smoke:clipboard", "native.copyImage", "native.copyText", "native.image.win32-x64",
+      "native.text.win32-x64"
+    ],
+    "surfaces": []
+  },
+  "context": {
+    "name": "右键菜单",
+    "flow": "native",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": [
+      "pairs:menu", "smoke:context-menu", "mac.image", "native.contextLink", "native.contextText",
+      "native.image.darwin-arm64", "native.image.darwin-x64", "native.imageMenu", "native.link",
+      "native.text.darwin-arm64", "native.text.darwin-x64", "studio.copy", "input:picture"
+    ],
+    "surfaces": [
+      "menu:context-menu:action.word",
+      "menu:context-menu:action.Add to Dictionary",
+      "menu:context-menu:action.Undo",
+      "menu:context-menu:action.Redo",
+      "menu:context-menu:action.Cut",
+      "menu:context-menu:action.Copy",
+      "menu:context-menu:action.Paste",
+      "menu:context-menu:action.Paste as Plain Text",
+      "menu:context-menu:action.Select All",
+      "menu:context-menu:action.Copy#2",
+      "menu:context-menu:action.Copy Image",
+      "menu:context-menu:action.Copy Link",
+      "menu:context-menu:action.Open in Browser"
+    ]
+  },
+  "menu": {
+    "name": "编辑、快捷键、缩放与全屏",
+    "flow": "native",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": ["unit.menu.test", "smoke:menu", "native.fullscreen.win32-x64", "native.menu", "native.shortcut"],
+    "surfaces": [
+      "menu:desktop-menu:role.editMenu",
+      "menu:desktop-menu:label.Edit",
+      "menu:desktop-menu:role.windowMenu",
+      "menu:desktop-menu:label.Window",
+      "menu:desktop-menu:macRole.undo",
+      "menu:desktop-menu:macRole.redo",
+      "menu:desktop-menu:macRole.cut",
+      "menu:desktop-menu:macRole.copy",
+      "menu:desktop-menu:macRole.paste",
+      "menu:desktop-menu:macRole.pasteAndMatchStyle",
+      "menu:desktop-menu:macRole.delete",
+      "menu:desktop-menu:macRole.selectAll",
+      "menu:desktop-menu:label.替换",
+      "menu:desktop-menu:macRole.showSubstitutions",
+      "menu:desktop-menu:macRole.toggleSmartQuotes",
+      "menu:desktop-menu:macRole.toggleSmartDashes",
+      "menu:desktop-menu:macRole.toggleTextReplacement",
+      "menu:desktop-menu:label.语音",
+      "menu:desktop-menu:macRole.startSpeaking",
+      "menu:desktop-menu:macRole.stopSpeaking",
+      "menu:desktop-menu:macRole.minimize",
+      "menu:desktop-menu:macRole.zoom",
+      "menu:desktop-menu:macRole.front",
+      "menu:desktop-menu:role.undo",
+      "menu:desktop-menu:label.撤销",
+      "menu:desktop-menu:role.redo",
+      "menu:desktop-menu:label.重做",
+      "menu:desktop-menu:role.cut",
+      "menu:desktop-menu:label.剪切",
+      "menu:desktop-menu:role.copy",
+      "menu:desktop-menu:label.复制",
+      "menu:desktop-menu:role.paste",
+      "menu:desktop-menu:label.粘贴",
+      "menu:desktop-menu:role.delete",
+      "menu:desktop-menu:label.删除",
+      "menu:desktop-menu:role.selectAll",
+      "menu:desktop-menu:label.全选",
+      "menu:desktop-menu:role.minimize",
+      "menu:desktop-menu:label.最小化",
+      "menu:desktop-menu:role.zoom",
+      "menu:desktop-menu:label.缩放",
+      "menu:desktop-menu:label.关闭",
+      "menu:desktop-menu:label.displayName",
+      "menu:desktop-menu:macRole.services",
+      "menu:desktop-menu:macRole.hide",
+      "menu:desktop-menu:macRole.hideOthers",
+      "menu:desktop-menu:macRole.unhide",
+      "menu:desktop-menu:label.File",
+      "menu:desktop-menu:label.View",
+      "menu:desktop-menu:role.resetZoom",
+      "menu:desktop-menu:label.Actual Size",
+      "menu:desktop-menu:role.zoomIn",
+      "menu:desktop-menu:label.Zoom In",
+      "menu:desktop-menu:role.zoomOut",
+      "menu:desktop-menu:label.Zoom Out",
+      "menu:desktop-menu:role.\"togglefullscreen\" as const",
+      "menu:desktop-menu:label.Toggle Full Screen",
+      "menu:desktop-menu:label.Go",
+      "menu:desktop-menu:role.zoomIn#2",
+      "menu:desktop-menu:label.Zoom In#2",
+      "menu:desktop-menu:label.Toggle Full Screen#2",
+      "page:menu-navigation:loadURL.destination"
+    ],
+    "sources": ["apps/desktop/src/menu.ts"]
+  },
+  "navigate": {
+    "name": "前进、后退、刷新与设置",
+    "flow": "native",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": ["smoke:menu", "mac.project"],
+    "surfaces": [
+      "menu:desktop-menu:command.settings",
+      "menu:desktop-menu:command.reload",
+      "menu:desktop-menu:command.back",
+      "menu:desktop-menu:command.forward",
+      "page:menu-navigation:settings.settings/general",
+      "page:menu-navigation:help.settings/help",
+      "menu:preferences:label.Desktop Options"
+    ]
+  },
+  "chrome": {
+    "name": "标题栏与窗口控制",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.window-chrome.test", "native.maximize", "native.minimize"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/window-chrome.ts"]
+  },
+  "bounds": {
+    "name": "窗口位置、跨屏与全屏恢复",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": [
+      "smoke:window-state", "native.bounds", "native.displays", "native.fullscreen.darwin-arm64",
+      "native.fullscreen.darwin-x64", "native.monitors", "native.restore", "env:rdp", "env:rdp-minimized",
+      "env:dpi-change"
+    ],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/window-state.ts"]
+  },
+  "theme": {
+    "name": "浅深色主题跟随",
+    "flow": "native",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": ["pairs:login", "smoke:window-theme", "native.theme", "studio.home"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/window-theme.ts"]
+  },
+  "language": {
+    "name": "桌面语言与重启生效",
+    "flow": "native",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": ["smoke:native-options", "native.language"],
+    "surfaces": [
+      "menu:native-options:label.Desktop language (after restart)",
+      "menu:native-options:label.labels[i]!",
+      "setting:storage/desktop-options:language",
+      "setting:storage/desktop-options:DesktopOptions.language"
+    ]
+  },
+  "startup": {
+    "name": "开机启动",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": [
+      "unit.login-item.test", "native.permission.win32-x64", "native.startup", "edge.files.startup.file",
+      "edge.files.startup.readonly"
+    ],
+    "surfaces": [
+      "menu:preferences:label.Open at login"
+    ],
+    "sources": ["apps/desktop/src/login-item.ts"]
+  },
+  "acceleration": {
+    "name": "硬件加速与重启",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["smoke:preferences", "native.acceleration", "native.gpuOption"],
+    "surfaces": [
+      "setting:preferences:hardwareAcceleration",
+      "menu:preferences:label.Hardware acceleration",
+      "setting:preferences:hardwareAcceleration#2"
+    ]
+  },
+  "crash": {
+    "name": "崩溃与稳定性报告授权、关闭",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.report-policy.test", "edge.files.restart", "audit:budget"],
+    "surfaces": [
+      "menu:preferences:label.reportLabel"
+    ],
+    "sources": ["apps/desktop/src/report-policy.ts"]
+  },
+  "offline": {
+    "name": "离线、代理错误与联网重试",
+    "flow": "recover",
+    "risk": "normal",
+    "axes": ["network", "language", "theme"],
+    "evidence": "simulated",
+    "cases": [
+      "pairs:network", "windows.reconnect", "mac.offline", "smoke:studio-recovery", "mac.retry",
+      "native.network", "native.proxy", "studio.offline", "env:display-zh-TW", "env:display-en-US",
+      "env:display-th-TH-u-ca-buddhist-hc-h23", "env:display-ar-SA-u-ca-islamic-hc-h12", "chaos:offline",
+      "audit:offline", "audit:check-navigation-turn"
+    ],
+    "surfaces": [
+      "copy:i18n/recovery:crash",
+      "copy:i18n/recovery:missing",
+      "copy:i18n/recovery:timeout",
+      "copy:i18n/recovery:limited",
+      "copy:i18n/recovery:date",
+      "copy:i18n/recovery:certificate",
+      "copy:i18n/recovery:server",
+      "copy:i18n/recovery:proxy",
+      "copy:i18n/recovery:denied",
+      "copy:i18n/recovery:updateDate",
+      "window:studio:BrowserWindow",
+      "page:studio:loadURL.recovery"
+    ],
+    "sources": ["apps/desktop/src/studio-recovery.ts"]
+  },
+  "health": {
+    "name": "页面无响应与崩溃恢复",
+    "flow": "recover",
+    "risk": "normal",
+    "axes": ["network", "language", "theme"],
+    "evidence": "simulated",
+    "cases": [
+      "pairs:crash", "smoke:health", "native.crash", "native.lock", "native.sleep", "native.unlock",
+      "native.wake", "edge.files.journal", "chaos:gpu", "chaos:network", "chaos:renderer", "chaos:main"
+    ],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/window-health.ts"]
+  },
+  "storage": {
+    "name": "本地数据异常与存储恢复",
+    "flow": "recover",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": [
+      "smoke:storage", "edge.files.ownership", "edge.files.links", "edge.files.layout", "edge.files.corrupt",
+      "edge.files.recursive", "edge.files.disk:recover", "edge.files.factory", "upgrade:data-layout",
+      "upgrade:studio-profiles", "upgrade:preferences", "upgrade:desktop-options", "upgrade:shell",
+      "upgrade:account", "upgrade:recent", "upgrade:health-beta", "upgrade:health-beta-consent",
+      "upgrade:update-recovery", "upgrade:receipt", "upgrade:cohort", "upgrade:checkpoint",
+      "upgrade:agent-backups-seen", "upgrade:boot-sentinel", "upgrade:window-state", "upgrade:seed",
+      "upgrade:from-1", "upgrade:from-2", "upgrade:from-3", "upgrade:future-reader", "upgrade:parallel",
+      "upgrade:restore", "upgrade:copy", "upgrade:migrate", "upgrade:power", "upgrade:kill", "upgrade:full",
+      "upgrade:wal-loss", "upgrade:lock", "upgrade:electron-1", "upgrade:electron-2", "upgrade:electron-3",
+      "upgrade:electron-roundtrip", "upgrade:electron-missing", "input:config-settings", "audit:profile",
+      "audit:wal", "audit:future-db", "audit:fsync", "audit:retry", "audit:exhaust", "audit:unicode",
+      "audit:options", "audit:corrupt", "audit:restore", "audit:sequence", "audit:check-silent-save"
+    ],
+    "surfaces": [
+      "copy:storage-copy:zh.invalidName",
+      "copy:storage-copy:zh.missing",
+      "copy:storage-copy:zh.rebuilt",
+      "copy:storage-copy:zh.backup",
+      "copy:storage-copy:zh.repairButtons.layoutDamage",
+      "copy:storage-copy:zh.repairButtons.profileDamage",
+      "copy:storage-copy:zh.startupReason.database",
+      "copy:storage-copy:zh.startupReason.layoutDamage",
+      "copy:storage-copy:zh.startupReason.profileDamage",
+      "copy:storage-copy:zh.startupReason.future",
+      "copy:storage-copy:zh.startupReason.corrupt",
+      "copy:storage-copy:zh.startupReason.busy",
+      "copy:storage-copy:zh.startupReason.conflict",
+      "copy:storage-copy:zh.startupReason.unsupported",
+      "copy:storage-copy:zh.startupReason.longPath",
+      "copy:storage-copy:en.invalidName",
+      "copy:storage-copy:en.missing",
+      "copy:storage-copy:en.rebuilt",
+      "copy:storage-copy:en.backup",
+      "copy:storage-copy:en.repairButtons.layoutDamage",
+      "copy:storage-copy:en.repairButtons.profileDamage",
+      "copy:storage-copy:en.startupReason.database",
+      "copy:storage-copy:en.startupReason.layoutDamage",
+      "copy:storage-copy:en.startupReason.profileDamage",
+      "copy:storage-copy:en.startupReason.future",
+      "copy:storage-copy:en.startupReason.corrupt",
+      "copy:storage-copy:en.startupReason.busy",
+      "copy:storage-copy:en.startupReason.conflict",
+      "copy:storage-copy:en.startupReason.unsupported",
+      "copy:storage-copy:en.startupReason.longPath",
+      "copy:project-text:zh.saveFailed",
+      "copy:project-text:en.saveFailed",
+      "copy:storage-copy:zh.startup",
+      "copy:storage-copy:zh.startupReason.open",
+      "copy:storage-copy:zh.startupReason.full",
+      "copy:storage-copy:zh.startupReason.readonly",
+      "copy:storage-copy:zh.startupReason.denied",
+      "copy:storage-copy:zh.startupButtons",
+      "copy:storage-copy:zh.saveReason.full",
+      "copy:storage-copy:zh.saveReason.readonly",
+      "copy:storage-copy:zh.saveReason.denied",
+      "copy:storage-copy:zh.saveButtons",
+      "copy:storage-copy:zh.exportAgain",
+      "copy:storage-copy:en.startup",
+      "copy:storage-copy:en.startupReason.open",
+      "copy:storage-copy:en.startupReason.full",
+      "copy:storage-copy:en.startupReason.readonly",
+      "copy:storage-copy:en.startupReason.denied",
+      "copy:storage-copy:en.startupButtons",
+      "copy:storage-copy:en.saveReason.full",
+      "copy:storage-copy:en.saveReason.readonly",
+      "copy:storage-copy:en.saveReason.denied",
+      "copy:storage-copy:en.saveButtons",
+      "copy:storage-copy:en.exportAgain"
+    ],
+    "sources": ["apps/desktop/src/startup-storage.ts", "apps/desktop/src/storage-check.ts", "packages/desktop-core/src/policy/storage-errors.ts"]
+  },
+  "diagnostics": {
+    "name": "诊断包导出",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": [
+      "unit.support.real.test", "smoke:support:default", "native.diagnostics", "edge.files.diagnostics",
+      "audit:save-race", "audit:privacy"
+    ],
+    "surfaces": [
+      "page:support-menu:showSaveDialog.win",
+      "menu:support-menu:item.Export diagnostics"
+    ]
+  },
+  "legacy": {
+    "name": "旧版数据只读浏览与离线导出",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["smoke:support:default", "edge.files.legacy", "upgrade:legacy", "audit:legacy", "audit:history"],
+    "surfaces": [
+      "page:support-menu:showOpenDialog.win",
+      "menu:support-menu:item.View or export legacy data"
+    ],
+    "sources": ["apps/desktop/src/legacy.ts"]
+  },
+  "help": {
+    "name": "关于、帮助、更新日志、反馈与社群",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.help-links.test", "native.about"],
+    "surfaces": [
+      "menu:desktop-menu:role.about",
+      "menu:desktop-menu:label.`About ${displayName}`",
+      "menu:desktop-menu:role.help",
+      "menu:desktop-menu:label.Help",
+      "menu:desktop-menu:command.help",
+      "menu:support-menu:item.label",
+      "menu:support-menu:link.Release notes",
+      "menu:support-menu:link.Send feedback",
+      "menu:support-menu:link.Join Feishu group",
+      "menu:support-menu:link.Join Discord"
+    ]
+  },
+  "update": {
+    "name": "自动和手动检查更新",
+    "flow": "update",
+    "risk": "high",
+    "axes": ["login", "windows", "draft"],
+    "evidence": "simulated",
+    "cases": [
+      "risk:update", "pairs:update", "smoke:update", "edge.files.update", "edge.mac.stage",
+      "edge.mac.download", "edge.mac.verify", "edge.mac.collision", "edge.mac.link", "edge.mac.missing",
+      "edge.mac.file", "edge.mac.denied", "edge.mac.path-home", "edge.mac.path-rename",
+      "edge.mac.path-image", "edge.mac.path-case-sensitive", "edge.mac.path-no-write",
+      "edge.mac.path-downloads", "edge.mac.path-translocation-path", "edge.mac.full", "edge.mac.invalid",
+      "edge.mac.dialog", "edge.mac.busy", "edge.mac.quarantine", "edge.mac.detach", "edge.mac.rename",
+      "edge.mac.read-only", "edge.mac.translocation-path", "edge.mac.downloads", "edge.mac.no-write",
+      "edge.mac.pre-swap", "edge.mac.signed-download", "edge.mac.signed-verify", "edge.mac.upgrade",
+      "edge.mac.unpack", "edge.mac.replace", "edge.mac.two-copies", "edge.mac.windows", "edge.mac.removable",
+      "edge.mac.cloud", "env:clock--30", "env:clock-0", "env:clock-30", "env:translated-win32",
+      "env:translated-darwin", "env:mac-user-applications", "env:mac-no-write", "env:mac-translocated",
+      "env:mac-dmg", "env:network-fixed", "env:network-pac", "env:network-auth", "env:network-portal",
+      "chaos:update", "chaos:feed", "audit:ack", "audit:handoff", "audit:oversized", "audit:aborted",
+      "audit:expired", "audit:arch", "audit:exchange", "audit:expired-exchange"
+    ],
+    "surfaces": [
+      "copy:update-messages:withdrawn.zh",
+      "copy:update-messages:withdrawn.en",
+      "setting:native-options:automaticUpdates",
+      "menu:support-menu:label.Check for updates…",
+      "copy:update-messages:expired.zh",
+      "copy:update-messages:expired.en",
+      "copy:update-messages:history.zh",
+      "copy:update-messages:history.en",
+      "copy:update-messages:preview.zh.message",
+      "copy:update-messages:preview.zh.buttons",
+      "copy:update-messages:preview.en.message",
+      "copy:update-messages:preview.en.buttons",
+      "copy:update-messages:paused.zh",
+      "copy:update-messages:paused.en",
+      "copy:update-messages:reopen.zh",
+      "copy:update-messages:reopen.en",
+      "copy:update-messages:proxy.zh",
+      "copy:update-messages:proxy.en",
+      "copy:update-messages:certificate.zh",
+      "copy:update-messages:certificate.en",
+      "copy:update-messages:offline.zh",
+      "copy:update-messages:offline.en",
+      "copy:update-messages:redirect.zh",
+      "copy:update-messages:redirect.en",
+      "copy:update-messages:disk.zh",
+      "copy:update-messages:disk.en",
+      "copy:update-messages:network.zh",
+      "copy:update-messages:network.en",
+      "copy:update-messages:verification.zh",
+      "copy:update-messages:verification.en",
+      "copy:update-messages:reinstall.zh",
+      "copy:update-messages:reinstall.en",
+      "copy:update-messages:other.zh",
+      "copy:update-messages:other.en",
+      "update:update-schedule:scheduleUpdates",
+      "update:update-source:packagedSource",
+      "update:updater:drainUpdates",
+      "update:updater:manualUpdate",
+      "update:updater:updateTarget",
+      "update:updater:confirmRevealBackup",
+      "update:updater:attachUpdater",
+      "update:updater:reportInstallFailure",
+      "update:updater:startupUpdate",
+      "update:updater:checkForUpdate",
+      "setting:storage/desktop-options:automaticUpdates",
+      "setting:storage/desktop-options:DesktopOptions.automaticUpdates"
+    ],
+    "sources": ["apps/desktop/src/update-network.ts"]
+  },
+  "restart": {
+    "name": "更新安装与重启",
+    "flow": "update",
+    "risk": "high",
+    "axes": ["login", "windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "risk:update", "mac.upgrade", "unit.update-restart", "studio.prepare", "studio.updated",
+      "edge.mac.restart", "audit:flush"
+    ],
+    "surfaces": [
+      "update:update-restart:registerEditor",
+      "update:update-restart:updateLocked",
+      "update:update-restart:cancelUpdateRestart",
+      "update:update-restart:hasPreviewRisk",
+      "update:update-restart:prepareRestart"
+    ]
+  },
+  "rollback": {
+    "name": "启动失败回退",
+    "flow": "update",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.update-failed-starts", "edge.files.recovery", "edge.mac.rollback", "upgrade:downgrade"],
+    "surfaces": []
+  },
+  "close": {
+    "name": "关闭窗口与取消",
+    "flow": "quit",
+    "risk": "normal",
+    "axes": ["windows", "draft"],
+    "evidence": "simulated",
+    "cases": ["windows.close", "smoke:close", "native.close", "native.reopen", "native.taskClose"],
+    "surfaces": [
+      "page:close:loadURL.probe",
+      "menu:desktop-menu:role.close",
+      "menu:desktop-menu:role.close#2",
+      "menu:desktop-menu:label.Close Window",
+      "copy:project-text:zh.cancel",
+      "copy:project-text:en.cancel"
+    ]
+  },
+  "quit": {
+    "name": "退出确认、写盘与进程清理",
+    "flow": "quit",
+    "risk": "high",
+    "axes": ["login", "windows", "draft"],
+    "evidence": "electron",
+    "cases": [
+      "smoke:leave", "risk:quit", "windows.quit", "smoke:quit-flush", "mac.restart", "native.quit", "native.taskQuit",
+      "studio.reopened", "chaos:flush", "chaos:quota", "audit:late-ack", "audit:deadline", "audit:reenter"
+    ],
+    "surfaces": [
+      "copy:project-text:zh.unresponsive",
+      "copy:project-text:zh.force",
+      "copy:project-text:zh.forceButtons",
+      "copy:project-text:zh.leave",
+      "copy:project-text:zh.leaveButtons",
+      "copy:project-text:zh.quit",
+      "copy:project-text:zh.quitButtons",
+      "copy:project-text:zh.hide",
+      "copy:project-text:zh.hideButtons",
+      "copy:project-text:en.unresponsive",
+      "copy:project-text:en.force",
+      "copy:project-text:en.forceButtons",
+      "copy:project-text:en.leave",
+      "copy:project-text:en.leaveButtons",
+      "copy:project-text:en.quit",
+      "copy:project-text:en.quitButtons",
+      "copy:project-text:en.hide",
+      "copy:project-text:en.hideButtons",
+      "menu:desktop-menu:role.quit",
+      "menu:desktop-menu:label.Quit",
+      "setting:native-options:confirmQuit",
+      "download:quit:confirmDownloads",
+      "setting:storage/desktop-options:confirmQuit",
+      "setting:storage/desktop-options:DesktopOptions.confirmQuit"
+    ],
+    "sources": ["apps/desktop/src/shutdown.ts"]
+  },
+  "install": {
+    "name": "安装、旧版冲突与首次启动",
+    "flow": "install",
+    "risk": "high",
+    "axes": ["platform"],
+    "evidence": "packaged",
+    "cases": [
+      "mac.copy", "mac.mount", "windows.install-cjk", "native.desktop", "native.install", "native.start",
+      "edge.mac.case-sensitive", "edge.mac.dmg", "edge.mac.home", "edge.mac.image", "edge.mac.overwrite",
+      "edge.mac.system", "edge.windows.install", "edge.windows.reinstall", "env:drive", "env:per-user",
+      "env:setup-redirected", "env:setup-AllSigned", "env:setup-Restricted", "env:setup-constrained",
+      "env:setup-disabled", "env:setup-path", "env:setup-module-path", "env:setup-tls", "env:setup-locked",
+      "env:setup-long-path", "audit:desktop-absent", "audit:programs-absent", "audit:registration",
+      "audit:check-ansi-path", "audit:check-install-proof"
+    ],
+    "surfaces": [],
+    "exclusions": [{"when": {"platform": "linux-x64"}, "reason": "Linux only hosts fixtures. No Linux desktop distribution."}]
+  },
+  "uninstall": {
+    "name": "卸载、数据保留与重装",
+    "flow": "uninstall",
+    "risk": "high",
+    "axes": ["platform"],
+    "evidence": "packaged",
+    "cases": [
+      "mac.uninstall", "windows.uninstall", "windows.cleanup", "windows.final-remove", "edge.mac.reinstall",
+      "edge.windows.uninstall"
+    ],
+    "surfaces": [],
+    "exclusions": [{"when": {"platform": "linux-x64"}, "reason": "Linux only hosts fixtures. No Linux desktop distribution."}]
+  },
+  "mac-accessibility-crash": {
+    "name": "macOS 辅助功能与崩溃恢复",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "packaged",
+    "cases": [
+      "native.exploreAX"
+    ],
+    "surfaces": []
+  },
+  "dock-taskbar": {
+    "name": "程序坞和任务栏状态",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "packaged",
+    "cases": [
+      "native.badge", "native.download", "native.downloadProbe", "native.downloads", "native.jobProbe",
+      "native.jobs", "native.jumplist"
+    ],
+    "surfaces": []
+  },
+  "notification-center": {
+    "name": "系统通知中心",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "packaged",
+    "cases": [
+      "native.center", "native.denied.darwin-arm64", "native.denied.darwin-x64",
+      "native.permission.darwin-arm64", "native.permission.darwin-x64", "native.toastProbe"
+    ],
+    "surfaces": []
+  },
+  "save": {
+    "name": "另存为与中文文件名",
+    "flow": "download",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": [
+      "mac.save", "windows.save-as", "native.after1save", "native.after2save", "native.after3save",
+      "native.before1save", "native.before2save", "native.before3save", "native.reserved", "studio.save"
+    ],
+    "surfaces": [
+      "menu:context-menu:action.Save Image As…",
+      "download:context-menu:params.srcURL"
+    ]
+  },
+  "safe": {
+    "name": "安全模式与恢复 Studio",
+    "flow": "recover",
+    "risk": "normal",
+    "axes": ["network", "language", "theme"],
+    "evidence": "simulated",
+    "cases": ["pairs:restart", "audit:cold", "audit:sentinel"],
+    "surfaces": [],
+    "sources": ["apps/desktop/src/startup.ts"]
+  },
+  "accessibility": {
+    "name": "辅助功能、对比度与文字裁切",
+    "flow": "native",
+    "risk": "normal",
+    "axes": ["language", "theme"],
+    "evidence": "simulated",
+    "cases": [
+      "pairs:login", "native.accessibility", "native.dpi125", "native.dpi150", "native.dpi200",
+      "native.scale125", "native.scale150", "native.scale200", "native.tree", "input:layout"
+    ],
+    "surfaces": []
+  },
+  "transactions": {
+    "name": "安装中断与恢复",
+    "flow": "update",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["windows.rollback", "windows.upgrade", "edge.windows.upgrade", "edge.windows.downgrade"],
+    "surfaces": []
+  },
+  "protocol": {
+    "name": "唤起协议注册、移除与修复",
+    "flow": "install",
+    "risk": "normal",
+    "axes": ["platform"],
+    "evidence": "packaged",
+    "cases": [
+      "windows.wake", "windows.remove-handler", "windows.register-again", "native.activationFixture",
+      "native.cold.darwin-arm64", "native.cold.darwin-x64", "native.registry"
+    ],
+    "surfaces": [],
+    "exclusions": [{"when": {"platform": "linux-x64"}, "reason": "Linux only hosts fixtures. No Linux desktop distribution."}]
+  },
+  "host": {
+    "name": "主机信息和桥接能力",
+    "flow": "native",
+    "risk": "normal",
+    "axes": [],
+    "evidence": "simulated",
+    "cases": ["unit.runtime.test"],
+    "surfaces": [
+      "capability:capabilities:host.info",
+      "ipc:ipc-transport:handle.od:capability:invoke",
+      "ipc:ipc-transport:removeHandler.od:capability:invoke",
+      "ipc:preload:DesktopPreloadBridge.info",
+      "ipc:preload:DesktopPreloadBridge.capabilities",
+      "ipc:preload:DesktopPreloadBridge.invoke",
+      "ipc:preload:DesktopPreloadBridge.subscribe",
+      "ipc:preload:invokeChannel.od:capability:invoke",
+      "ipc:preload:invokeChannel.od:capability:list"
+    ]
+  }
+}

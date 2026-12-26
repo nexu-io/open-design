@@ -54,7 +54,7 @@ app.whenReady().then(async () => {
   const mac = process.platform === "darwin";
   const win = new BrowserWindow({ show: mac, webPreferences: { session: profile, spellcheck: process.platform === "darwin" } });
   const view = win.webContents;
-  attachDownloads(win, []);
+  attachDownloads(win, [], {});
   attachContextMenu(win, false, []);
   let menu, context;
   Menu.prototype.popup = function () { menu = this.items.filter(item => item.type !== "separator"); };

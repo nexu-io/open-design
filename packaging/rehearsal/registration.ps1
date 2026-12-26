@@ -8,9 +8,12 @@ $exe = Join-Path $root "$name.exe"
 $uninstall = Join-Path $root "Uninstall $name.exe"
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$links = foreach ($folder in 'Programs','DesktopDirectory') {
-    Join-Path ([Environment]::GetFolderPath($folder)) "$($identity.display).lnk"
-}
+$links = @(foreach ($folder in 'Programs','DesktopDirectory') {
+    $directory = ([Environment]::GetFolderPath($folder))
+    if ($directory -and [IO.Directory]::Exists($directory)) {
+        Join-Path $directory "$($identity.display).lnk"
+    }
+})
 $receipt = Join-Path $root $identity.receipt
 $values = [ordered]@{
     InstallLocation = $root
@@ -24,14 +27,18 @@ $values = [ordered]@{
 }
 # The signed package identity is checked against Authenticode by Confirm-Tree.
 if (!$identity.fixture) { $values.Publisher = $identity.publisher }
-Add-Type -Path (Join-Path $stage 'link.cs')
-$shell = New-Object -ComObject WScript.Shell
+$helper = Join-Path $stage 'link.dll'
+$stream = [IO.File]::OpenRead($helper)
+try {
+    if ($identity.helper.output -cne 'link.dll' -or $identity.helper.source -cne 'link.cs' -or
+        (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ine $identity.helper.sha256) { throw 'Unexpected setup helper' }
+    Add-Type -LiteralPath $helper
+} finally { $stream.Dispose() }
 
 function Test-BetaLink($path) {
     try {
         if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return $false }
-        $shortcut = $shell.CreateShortcut($path)
-        return $shortcut.TargetPath -ieq $exe -and !$shortcut.Arguments -and [BetaLink]::AppId($path, '') -ceq $id
+        return [BetaLink]::Targets($path, $exe) -and [BetaLink]::AppId($path, '') -ceq $id
     } catch { return $false } # Unreadable links are never ours.
 }
 
@@ -111,10 +118,8 @@ function Confirm-Registration($version = $identity.version, $digest = (Get-FileH
 function Add-BetaLink($link) {
     $temp = Join-Path $stage ("$([guid]::NewGuid()).lnk")
     try {
-        $shortcut = $shell.CreateShortcut($temp)
-        $shortcut.TargetPath = $exe
-        $shortcut.WorkingDirectory = $root
-        $shortcut.Save()
+        Set-Phase 'shortcut-save'
+        [BetaLink]::Save($temp, $exe, $root)
         [void][BetaLink]::AppId($temp, $id)
         [IO.File]::Move($temp, $link)
         Set-Phase 'shortcut'
@@ -172,10 +177,6 @@ function Unregister-Beta($version, $digest) {
     }
 }
 
-function Get-LinkStamp($stream) { return [SetupDirectory]::LinkStamp($stream) }
-function Remove-StampedLink($path, $stamp) {
-    [void][SetupDirectory]::RemoveVerified([IO.Path]::GetDirectoryName($path), $path, $stamp)
-}
 function Remove-OwnedLink($path) {
     # Shell reads by path and may not share DELETE. Deny writes and renames
     # while it checks ownership, then revalidate identity and bytes on the
@@ -185,10 +186,10 @@ function Remove-OwnedLink($path) {
         $stream = [IO.File]::OpenRead($path)
         try {
             if (!(Test-BetaLink $path)) { return }
-            $stamp = Get-LinkStamp $stream
+            $stamp = [SetupDirectory]::LinkStamp($stream)
         } finally { $stream.Dispose() }
     } catch { return }
-    try { Remove-StampedLink $path $stamp }
+    try { [void](Remove-VerifiedFile $path $stamp ([IO.Path]::GetDirectoryName($path))) }
     catch [SetupDirectory+UnsafeParentException] {
         # Redirected desktops are optional. Never follow the junction to delete a link.
         Write-Warning 'Shortcut retained because its parent directory could not be verified'

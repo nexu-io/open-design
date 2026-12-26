@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { SafeJsonFile } from "./safe-json-file.js";
+import { JsonStorageError, SafeJsonFile } from "./safe-json-file.js";
 
 export interface DataLayoutManifest {
   readonly layoutVersion: number;
@@ -34,14 +34,35 @@ export interface DesktopStoragePaths {
   readonly shellStateDbPath: string;
 }
 
+export const layoutPath = (root: string): string => join(root, "data-layout.json");
+
+function layout(root: string, reader: number, writer: number, allowCompatibleWriter = false) {
+  const filePath = layoutPath(root);
+  return new SafeJsonFile({
+    filePath, allowCompatibleWriter,
+    schema: z.preprocess(value => {
+      if (value && typeof value === "object" && "layoutVersion" in value &&
+          typeof value.layoutVersion === "number" && value.layoutVersion > 1) throw new JsonStorageError("future", filePath);
+      return value;
+    }, DataLayoutManifestSchema),
+    currentReaderVersion: reader, currentWriterVersion: writer,
+  });
+}
+
+export function repairDesktopDataLayout(root: string): void {
+  layout(root, 1, 1).quarantineCorrupt();
+  initializeDesktopDataLayout(root);
+}
+
 export function initializeDesktopDataLayout(
   rootDir: string,
   readerVersion = 1,
   writerVersion = 1,
+  requireCurrentWriter = false,
 ): { readonly paths: DesktopStoragePaths; readonly manifest: DataLayoutManifest } {
   const paths: DesktopStoragePaths = {
     rootDir,
-    dataLayoutFile: join(rootDir, "data-layout.json"),
+    dataLayoutFile: layoutPath(rootDir),
     profileDir: join(rootDir, "profile"),
     draftsRootDir: join(rootDir, "drafts"),
     cacheDir: join(rootDir, "cache"),
@@ -49,23 +70,7 @@ export function initializeDesktopDataLayout(
     shellStateDbPath: join(rootDir, "shell-state.sqlite"),
   };
 
-  mkdirSync(paths.profileDir, { recursive: true });
-  mkdirSync(paths.draftsRootDir, { recursive: true });
-  mkdirSync(paths.cacheDir, { recursive: true });
-  mkdirSync(paths.l2aPacksDir, { recursive: true });
-
-  const layoutFile = new SafeJsonFile<DataLayoutManifest>({
-    filePath: paths.dataLayoutFile,
-    schema: DataLayoutManifestSchema,
-    currentReaderVersion: readerVersion,
-    currentWriterVersion: writerVersion,
-  });
-
-  const existing = layoutFile.read();
-  if (existing !== null) {
-    return { paths, manifest: existing.data };
-  }
-
+  const layoutFile = layout(rootDir, readerVersion, writerVersion, !requireCurrentWriter);
   const manifest: DataLayoutManifest = {
     layoutVersion: 1,
     profileDir: "profile",
@@ -73,7 +78,12 @@ export function initializeDesktopDataLayout(
     cacheDir: "cache",
     l2aPacksDir: "plugins/l2a-packs",
   };
-  const created = layoutFile.writeIfMissing(manifest, 1);
+  const created = layoutFile.read() ?? layoutFile.writeIfMissing(manifest, 1);
+  mkdirSync(paths.profileDir, { recursive: true });
+  mkdirSync(paths.draftsRootDir, { recursive: true });
+  mkdirSync(paths.cacheDir, { recursive: true });
+  mkdirSync(paths.l2aPacksDir, { recursive: true });
+
   return { paths, manifest: created.data };
 }
 

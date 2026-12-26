@@ -1,3 +1,4 @@
+import { revealEditor } from "./editor-visibility.js";
 import type { BrowserWindow, Notification, Session } from "electron";
 import type { KernelState } from "@open-design/desktop-core";
 import { windowProgress } from "./job-feedback.js";
@@ -50,9 +51,7 @@ export function reportWindow(
     focused: () => win.isDestroyed() || win.isFocused(),
     focusOriginal() {
       if (win.isDestroyed()) return;
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
+      revealEditor(win);
     },
     progress: progress.jobs,
     notify(title, click) {

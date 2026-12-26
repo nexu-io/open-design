@@ -1,3 +1,6 @@
+export { storageFailure, startupFailure, type StorageFailure } from "./policy/storage-errors.js";
+export { downloadName, WINDOWS_RESERVED_DEVICE_RE } from "./policy/download-name.js";
+export { studioFailure, type StudioCause } from "./policy/studio-failure.js";
 export { isJobDocumentInScope } from "./policy/job-document.js";
 export {
   ViewRateLimiter,
@@ -48,7 +51,7 @@ export type {
 export { dispatchKernel } from "./reducer/coordinate-kernel.js";
 export { reduceBootSlice } from "./reducer/boot.js";
 export { reduceOutboxSlice } from "./reducer/outbox.js";
-export { reduceQuitSlice } from "./reducer/quit.js";
+export { reduceQuitSlice, windowCloseAction } from "./reducer/quit.js";
 export { reduceSessionSlice } from "./reducer/session.js";
 export { updateOutcome, needsPreviewWarning, canRestartForUpdate, canUpdateInPlace, reduceUpdaterSlice } from "./reducer/updater.js";
 export { assertNever, createInitialKernelState } from "./reducer/types.js";
@@ -84,3 +87,4 @@ export {
   admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
   type HealthBudget, type HealthFault,
 } from "./health.js";
+export { unchangedEditor } from "./leave.js";

@@ -1,3 +1,4 @@
+import { ensureEditorVisible, revealEditor } from "./editor-visibility.js";
 import { app, dialog, shell, type BrowserWindow } from "electron";
 import { GatewayError, verifyLogin, type VerifiedLogin } from "./login.js";
 import { ChallengeError, LoginCancelled, useSystemBrowser } from "./login-window.js";
@@ -6,14 +7,12 @@ import { studio } from "./studio.js";
 export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: AbortSignal, switchAccount = false): Promise<VerifiedLogin | undefined> {
   function foreground(): void {
     if (!useSystemBrowser || cancel.aborted || win.isDestroyed()) return;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
+    revealEditor(win);
     if (process.platform === "darwin") app.focus({ steal: true });
   }
   async function retry(message: string, signal: AbortSignal): Promise<boolean> {
     if (win.isDestroyed() || signal.aborted) return false;
-    const result = await dialog.showMessageBox(win, {
+    const result = await dialog.showMessageBox(ensureEditorVisible(win), {
       type: "none", message, signal, defaultId: 0, cancelId: 1,
       buttons: zh ? ["重试", "取消"] : ["Retry", "Cancel"],
     });
@@ -21,7 +20,7 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
   }
 
   if (switchAccount && useSystemBrowser && !cancel.aborted && !win.isDestroyed()) {
-    const choice = await dialog.showMessageBox(win, {
+    const choice = await dialog.showMessageBox(ensureEditorVisible(win), {
       type: "question", signal: cancel, defaultId: 0, cancelId: 1,
       buttons: zh ? ["换账号", "取消"] : ["Switch Account", "Cancel"],
       message: zh ? "继续后，浏览器会先退出当前的 Studio 账号。即使中途取消，也不会恢复原来的登录。" :

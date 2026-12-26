@@ -1,8 +1,9 @@
+import { revealEditor } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { dialog, type BrowserWindow } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
-import { confirmLeave } from "./close.js";
-import { projectId, studio } from "./project-route.js";
+import { navigateEditor } from "./close.js";
+import { isStudioSite, projectId, studio } from "./project-route.js";
 
 type Routing = {
   open(url?: string): void;
@@ -22,9 +23,7 @@ export function attachProjectWindows(
       if ((!includeSelf && other === win) || other.isDestroyed()) continue;
       if (reserved !== id && projectId(other.webContents.getURL()) !== id) continue;
       if (!activate) return true;
-      if (other.isMinimized()) other.restore();
-      other.show();
-      other.focus();
+      revealEditor(other);
       return true;
     }
     return false;
@@ -36,7 +35,7 @@ export function attachProjectWindows(
   function open(url?: string) {
     if (win.isDestroyed() || !ready()) return;
     const id = url && projectId(url);
-    if (url && (!id || focus(id, true))) return;
+    if (url && (!isStudioSite(url) || (id && focus(id, true)))) return;
     // Bound popup fan-out even when a page loops window.open.
     if (owners.size >= 8) {
       if (!url) fireAndLog(dialog.showMessageBox(win, {
@@ -62,9 +61,8 @@ export function attachProjectWindows(
   let lastPath: string | undefined;
 
   async function leaveDuplicate(url: string) {
-    if (!ready() || await confirmLeave(win) === "cancel" || win.isDestroyed() || !ready() ||
-        view.getURL() !== url || !duplicate(url)) return;
-    await view.loadURL(studio);
+    if (!ready()) return;
+    await navigateEditor(win, () => ready() && view.getURL() === url && duplicate(url), () => view.loadURL(studio), { destination: studio });
   }
 
   function committed(url: string, inPage: boolean) {
