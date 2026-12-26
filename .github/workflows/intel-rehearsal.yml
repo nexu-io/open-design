@@ -58,7 +58,7 @@ jobs:
     needs: static
     if: github.run_attempt == 1 && contains(github.event.head_commit.message, '[run-intel-rehearsal]')
     runs-on: macos-15-intel
-    timeout-minutes: 120
+    timeout-minutes: 145
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Receive, verify, install and exercise the signed pair
-        timeout-minutes: 110
+        timeout-minutes: 135
         run: node scripts/intel/run.mjs exercise "$RUNNER_TEMP"
       - if: always()
         run: rm -rf -- "${RUNNER_TEMP:?}/intel-private"

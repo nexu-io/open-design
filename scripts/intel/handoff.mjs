@@ -59,7 +59,10 @@ export async function receive(dir, hash, base = source.url, budget = 1500000, in
     if (!/^[a-f0-9]{32}$/.test(name)) throw Error('Bad filename');
     await poll(async signal => {
       const response = await request(base + name, signal);
-      if (response.statusCode === 404) { response.destroy(); return false; }
+      if ([403, 404, 429, 502, 503, 504].includes(response.statusCode)) {
+        response.destroy();
+        return false;
+      }
       if (response.statusCode !== 200) { response.destroy(); throw Error('Unexpected package status'); }
       await pipeline(response, createWriteStream(join(dir, 'package.cms'), { flags: 'wx', mode: 0o600 }), { signal });
       return true;
@@ -104,10 +107,11 @@ export async function phase(state, work, pin = source, budget = 900000, interval
     const value = await observe(signal, pin);
     return value?.state === state && value;
   }, budget, interval);
+  const started = new Date().toISOString();
   async function confirm() {
     const last = await observe(AbortSignal.timeout(15000), pin);
     if (last?.state !== state || first.digest !== last.digest) throw Error('Feed changed during check');
   }
   try { await work(first); } finally { await confirm(); }
-  return first;
+  return { ...first, started, confirmedUnchanged: new Date().toISOString() };
 }

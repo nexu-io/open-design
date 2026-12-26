@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, watch, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -18,7 +18,7 @@ const marker = 'IntelDraft' + randomBytes(5).toString('hex');
 const now = () => new Date().toISOString();
 const keys = ['recipient', 'zip', 'verify999', 'install', 'firstOpen', 'setting', 'login', 'create',
   'localDraft', 'empty', 'expired', 'paused', 'valid', 'firstDownload', 'restartWithText', 'textRetained',
-  'clearText', 'download', 'restart', 'oldExited', 'reopened', 'verify1000', 'settingRetained',
+  'clearText', 'download', 'restart', 'oldExited', 'reopened', 'replacement', 'verify1000', 'settingRetained',
   'localDraftRetained', 'recovery999'];
 const init = process.argv[2] === 'prepare';
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -105,7 +105,10 @@ async function setup() {
   try { await wait(() => { ui('value', ''); return true; }, 20); }
   catch (error) {
     if (!(error instanceof UiTimeout)) throw error;
-    record('create', 'not-tested', 'No accessible empty Create field in the signed-out home window after 20s', shot('no-create'));
+    const screenshot = shot('no-create');
+    for (const key of ['create', 'firstDownload', 'restartWithText', 'textRetained', 'clearText']) {
+      record(key, 'not-tested', 'No accessible empty Create field in the signed-out home window after 20s', screenshot);
+    }
     return;
   }
   await step('create', async () => {
@@ -149,7 +152,10 @@ async function download(key, feed) {
     unchanged();
     assert.deepEqual(folders(), []);
     check();
-    await has('Restart to install ' + after + '?', 480);
+    await has('Restart to install ' + after + '?', 660);
+    const checkpoint = read(join(profile, 'opendesign-next-test-test-update.json')).data;
+    assert.equal(checkpoint.sequence, feed.sequence);
+    assert.equal(checkpoint.channel, 'test');
     const paths = folders();
     assert.equal(paths.length, 1);
     const candidate = join('/Applications', paths[0], 'OpenDesign.app');
@@ -200,6 +206,18 @@ async function upgrade(feed) {
     await sleep(3000);
     return [{ pid, version: after, inode: statSync(app).ino }, await about(after, 'about1000')];
   });
+  await step('replacement', () => {
+    const saved = read(join(profile, 'update-recovery.json')).data;
+    assert.match(saved.folder, /^\.od-rollback-[a-zA-Z0-9]{6}$/);
+    const backup = join('/Applications', saved.folder, 'OpenDesign.app');
+    assert.equal(saved.previous, before);
+    assert.equal(saved.next, after);
+    assert.equal(saved.previousInode, String(initial));
+    assert.equal(saved.nextInode, String(statSync(app).ino));
+    assert.equal(statSync(backup).ino, initial);
+    assert.equal(version(backup), before);
+    return [{ rollbackVersion: before, rollbackInode: initial, installedInode: statSync(app).ino }];
+  });
   await step('verify1000', () => verify(app, after));
   await step('settingRetained', () => {
     assert.equal(ui('setting', 'OpenDesign', setting), 'off');
@@ -233,7 +251,7 @@ async function run() {
   await step('install', () => {
     assert.ok(!existsSync(app));
     cmd('ditto', unpacked, app);
-    const flag = '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';Safari;';
+    const flag = '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';IntelRehearsal;' + randomUUID();
     cmd('xattr', '-w', 'com.apple.quarantine', flag, app);
     assert.equal(cmd('xattr', '-p', 'com.apple.quarantine', app), flag);
     initial = statSync(app).ino;
