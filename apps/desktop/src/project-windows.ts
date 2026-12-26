@@ -1,3 +1,4 @@
+import { revealEditor } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { dialog, type BrowserWindow } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
@@ -22,9 +23,7 @@ export function attachProjectWindows(
       if ((!includeSelf && other === win) || other.isDestroyed()) continue;
       if (reserved !== id && projectId(other.webContents.getURL()) !== id) continue;
       if (!activate) return true;
-      if (other.isMinimized()) other.restore();
-      other.show();
-      other.focus();
+      revealEditor(other);
       return true;
     }
     return false;

@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setImmediate as tick } from "node:timers/promises";
-import { app, BrowserWindow, dialog, Menu } from "electron";
+import { app, BrowserWindow, dialog, Menu, shell } from "electron";
 import { deriveAccountKey } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { openAccountWindows } from "../dist/account-windows.js";
@@ -15,7 +15,7 @@ import { attachQuit } from "../dist/quit.js";
 import { allDownloads } from "../dist/window-downloads.js";
 
 const exit = app.exit.bind(app);
-setTimeout(() => exit(1), 20000).unref();
+setTimeout(() => exit(1), process.argv.includes("mac-editor") ? 65000 : 20000).unref();
 
 app.whenReady().then(async () => {
   const root = app.getPath("userData");
@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
   const prompts = [];
   let choice = 0;
   dialog.showMessageBoxSync = win => { prompts.push(win.id); return choice; };
-  dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
+  if (mode !== "mac-editor") dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
   const destination = studio + "editor/two?temporary=1#selection";
   let popupSeen;
   const server = createServer((req, res) => {
@@ -49,7 +49,9 @@ app.whenReady().then(async () => {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const local = "http://127.0.0.1:" + server.address().port + "/studio/";
+  let signIn;
   const create = (profile, login, ready) => {
+    signIn = login;
     if (!windows.length) {
       profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] },
         ({ url }, done) => done({ cancel: !url.startsWith(local) }));
@@ -76,6 +78,10 @@ app.whenReady().then(async () => {
     view.on = (name, handler) => name === "did-navigate" || name === "did-navigate-in-page"
       ? on(name, (event, url, ...args) => handler(event, url.replace(local, studio), ...args))
       : on(name, handler);
+    if (mode === "mac-editor") {
+      bind(runtime, win, ready);
+      state(win);
+    }
     windows.push(win);
     installMenu(win, login, false, [], ready, [], runtime);
     return { win, open: attachStudio(win, false, login) };
@@ -93,7 +99,11 @@ app.whenReady().then(async () => {
     let upgrade;
     for (let i = 0; i < 2; ++i) {
       const win = new BrowserWindow({ show: false });
-      windows.push(win);
+      if (mode === "mac-editor") {
+      bind(runtime, win, ready);
+      state(win);
+    }
+    windows.push(win);
       group.editors.set(win, { directCount: 0, saveCount: 0, children: new Set(), disposeFeedback() {} });
       win.once("closed", () => group.editors.delete(win));
       upgrade = attachQuit(win, runtime, totals, undefined, group);
@@ -109,7 +119,7 @@ app.whenReady().then(async () => {
       return checkpoint(budget);
     };
     let blocked = 0;
-    dialog.showMessageBox = async () => { blocked++; };
+    if (mode !== "mac-editor") dialog.showMessageBox = async () => { blocked++; };
     group.editors.get(windows[0]).directCount = 1;
     assert.equal(await upgrade(assert.fail, fresh, false), false);
     assert.equal(blocked, 1);
@@ -135,7 +145,11 @@ app.whenReady().then(async () => {
     return exit(0);
   }
 
-  if (mode !== "reopen") writeFileSync(profiles, JSON.stringify({
+  const { attachLinks } = await import("../dist/deep-links.js");
+  const { createWindowState } = await import("../dist/window-state.js");
+  const bind = mode === "mac-editor" && attachLinks(false, "opendesign-next");
+  const state = mode === "mac-editor" && createWindowState(root);
+  if (mode !== "reopen" && mode !== "mac-editor") writeFileSync(profiles, JSON.stringify({
     writerVersion: 1, minReaderVersion: 1, data: {
       guest: crypto.randomUUID(), owner: deriveAccountKey("fixture"), active: "fixture",
     },
@@ -144,6 +158,12 @@ app.whenReady().then(async () => {
   const [first] = windows;
   await once(first.webContents, "did-finish-load");
   const click = id => Menu.getApplicationMenu().getMenuItemById(id).click();
+  if (mode === "mac-editor") {
+    choice = 1;
+    await verifyMacEditor(first, click, signIn, runtime);
+    assert.deepEqual(windows, [first]);
+    return exit(0);
+  }
   if (mode === "reopen") {
     assert.equal(first.webContents.getURL(), studio);
     assert.deepEqual(reads, []);
@@ -294,3 +314,92 @@ app.whenReady().then(async () => {
     : "PASS quit checked both drafts and retired both windows");
   exit(0);
 }).catch(error => { console.error(error); exit(1); });
+
+async function verifyMacEditor(win, click, signIn, runtime) {
+  const { setEditorFullScreen } = await import("../dist/editor-visibility.js");
+  const { confirmRevealBackup } = await import("../dist/updater.js");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const view = win.webContents;
+  async function hide() {
+    const hidden = once(win, "hide");
+    win.close();
+    await hidden;
+    assert.ok(!win.isVisible() && !win.isDestroyed());
+  }
+  for (const [id, path] of [["new", "explore"], ["settings", "settings/general"], ["help", "settings/help"]]) {
+    await hide();
+    const loaded = once(view, "did-finish-load");
+    click(id);
+    await loaded;
+    assert.equal(view.getURL(), studio + path);
+    assert.ok(win.isVisible());
+    console.log("PASS hidden menu", id);
+  }
+  const stop = new AbortController();
+  await hide();
+  const began = once(win, "sheet-begin"), ended = once(win, "sheet-end");
+  const prompt = confirmRevealBackup(win, "fixture", false, stop.signal);
+  await began;
+  assert.ok(win.isVisible());
+  stop.abort();
+  await ended;
+  assert.equal(await prompt, false);
+  console.log("PASS visible update recovery sheet and cancellation");
+
+  // The verified response is local. The browser uses a real loopback callback.
+  app.on("session-created", profile => {
+    profile.webRequest.onBeforeRequest(({ url }, done) => done({ cancel: !url.startsWith("http://127.0.0.1:") }));
+    profile.fetch = async url => {
+      if (url.endsWith("/exchange")) {
+        await profile.cookies.set({ url: studio, name: "om_session", value: "fixture", httpOnly: true, secure: true, path: "/studio" });
+        return Response.json({ ok: true, user: { id: "A" }, workspaceId: "W" });
+      }
+      return Response.json({ authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" });
+    };
+  });
+  const tab = new BrowserWindow({ show: false, webPreferences: { partition: "browser-fixture" } });
+  for (const slow of [false, true]) {
+    const launched = Promise.withResolvers();
+    shell.openExternal = async raw => launched.resolve(new URL(raw));
+    signIn();
+    const start = await launched.promise;
+    await hide();
+    if (slow) {
+      await once(win, "sheet-begin");
+      assert.ok(win.isVisible());
+    }
+    const target = new URL(start.searchParams.get("redirect_uri"));
+    target.searchParams.set("code", "fixture");
+    target.searchParams.set("state", start.searchParams.get("state"));
+    const dismissed = slow && once(win, "sheet-end");
+    const shown = !slow && once(win, "show");
+    await tab.loadURL(target.href);
+    await Promise.all([dismissed, shown]);
+    for (let i = 0; i < 100 && (view.getURL() !== studio || view.isLoading()); i++) await delay(50);
+    assert.ok(win.isVisible());
+    assert.equal(view.getURL(), studio);
+    assert.equal(runtime.getState().session.activeAccountId, "A");
+    console.log("PASS hidden login callback, native waiting sheet", slow);
+  }
+  tab.destroy();
+  for (const mode of ["normal", "entering", "zoomed"]) {
+    win.setBounds({ x: 80, y: 70, width: 800, height: 530 });
+    if (mode === "zoomed") win.maximize();
+    await delay(400);
+    const events = [];
+    for (const event of ["enter-full-screen", "leave-full-screen", "hide"]) win.once(event, () => events.push(event));
+    const entered = once(win, "enter-full-screen");
+    setEditorFullScreen(win, true);
+    if (mode !== "entering") await entered;
+    await hide();
+    assert.deepEqual(events, ["enter-full-screen", "leave-full-screen", "hide"]);
+    app.emit("activate");
+    await delay(700);
+    assert.ok(win.isVisible() && !win.isFullScreen());
+    if (mode === "zoomed") assert.ok(win.isMaximized());
+    await view.executeJavaScript("document.querySelector('textarea').focus()");
+    await view.insertText(mode);
+    assert.ok((await view.executeJavaScript("document.querySelector('textarea').value")).includes(mode));
+    console.log("PASS fullscreen hide, activate and edit", mode);
+  }
+}

@@ -1,3 +1,4 @@
+import { ensureEditorVisible } from "./editor-visibility.js";
 import { projectsFor } from "./project-windows.js";
 import { app, BrowserWindow, net } from "electron";
 import { retryTarget, clearStudioRecovery } from "./studio-recovery.js";
@@ -96,6 +97,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
       return;
     }
     if (action === "new-window") return projectsFor(win)?.open();
+    ensureEditorVisible(win);
     if (action === "reload" && win.getChildWindows().some(child => child.webContents.getURL() === recovery)) return;
     const request = new AbortController();
     pending.set(win, request);

@@ -1,3 +1,4 @@
+import { setEditorFullScreen } from "./editor-visibility.js";
 import { SafeJsonFile } from "@open-design/desktop-adapters";
 import { app, powerMonitor, screen, type BrowserWindow, type Rectangle } from "electron";
 import { join } from "node:path";
@@ -66,7 +67,7 @@ export function createWindowState(root: string) {
 
     win.setBounds(bounds);
     win.once("show", () => {
-      if (inFullscreen) win.setFullScreen(true);
+      if (inFullscreen) setEditorFullScreen(win, true);
       else if (maximized) win.maximize();
     });
     // AppKit clears isFullScreen before it finishes restoring the normal

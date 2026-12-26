@@ -1,7 +1,7 @@
 import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
-import { app, type BrowserWindow, dialog, session, type Session } from "electron";
+import { type BrowserWindow, dialog, session, type Session } from "electron";
 import { EventEmitter, once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -54,8 +54,7 @@ export async function openAccountWindows(
   let signingIn: AbortController | undefined;
   let committing: Promise<void> | undefined;
   const cancel = (): void => signingIn?.abort();
-  app.on("before-quit", cancel);
-  runtime.appScope.addCleanup(() => { app.off("before-quit", cancel); });
+  runtime.appScope.addCleanup(cancel);
   const lifecycle = new EventEmitter();
   const jobs = desktopJobs(runtime);
   const idle = (): boolean => !updateLocked(runtime) && runtime.getState().quit.phase === "Idle";
@@ -108,7 +107,6 @@ export async function openAccountWindows(
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
       ["Active", "SignedOut"].includes(runtime.getState().session.phase),
       () => create(profile, group));
-    win.on("close", () => { if (editors.size === 1) cancel(); });
     win.once("closed", () => {
       detachProjects();
       editors.delete(win);
@@ -128,12 +126,12 @@ export async function openAccountWindows(
       if (!ready() || win.isDestroyed()) return;
       for (const editor of editors.keys()) cancelMenuNavigation(editor);
       signingIn = new AbortController();
-      win.once("close", cancel);
+      win.once("closed", cancel);
       fireAndLog(change(signingIn.signal, switchAccount).catch(() => {
         if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?
           "无法切换账号。请检查本地存储后重试。" : "Cannot switch accounts. Check local storage and retry.");
       }).finally(() => {
-        win.off("close", cancel);
+        win.off("closed", cancel);
         signingIn = undefined;
         group.switching = false;
         if (idle()) for (const editor of editors.keys()) editor.setEnabled(true);
@@ -142,13 +140,13 @@ export async function openAccountWindows(
 
     async function change(signal: AbortSignal, switchAccount: boolean): Promise<void> {
       const candidate = await requestLogin(win, zh, signal, switchAccount);
-      if (!candidate || signal.aborted || !idle()) return;
+      if (!candidate || !await waitForIdle(win) || signal.aborted) return;
       const session = runtime.getState().session;
       if (session.phase === "Active" && session.activeAccountId === candidate.accountId) {
         // requestLogin already verified the identity in a separate partition.
         // A verified refresh belongs to all siblings. Only quitting the group
         // should cancel it, even when the initiating editor closes.
-        win.off("close", cancel);
+        win.off("closed", cancel);
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }

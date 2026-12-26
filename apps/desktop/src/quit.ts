@@ -1,3 +1,4 @@
+import { attachEditorHide } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
@@ -156,6 +157,7 @@ export function attachQuit(
     catch { /* A failed notice must still veto the close. */ }
     return false;
   }
+  const hideEditor = attachEditorHide(win);
   async function closeOne(action: "close" | "hide"): Promise<void> {
     const own = group?.editors.get(win);
     if (!group || !own || group.closingOne) return;
@@ -166,7 +168,7 @@ export function attachQuit(
       const hide = action === "hide";
       if (await confirmLeave(win, undefined, undefined, hide ? "hide" : "leave") === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       if (hide) {
-        win.hide();
+        hideEditor();
         return;
       }
       if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
@@ -185,7 +187,7 @@ export function attachQuit(
     retire() { downloads.closing = true; downloads.disposeFeedback(); win.destroy(); },
   });
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
-    locked: () => updateLocked(runtime), restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
+    locked: () => updateLocked(runtime), restarting: () => intent === "restart",
   }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
   group && { windows, busy: () => group.closingOne || group.switching && group.editors.size > 1,
     closeOne: action => fireAndLog(closeOne(action), "close_window") });

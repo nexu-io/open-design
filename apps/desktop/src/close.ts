@@ -142,7 +142,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
-  update?: { locked?(): boolean; restarting?(): boolean; requested(): boolean; idle(): boolean },
+  update?: { locked?(): boolean; restarting?(): boolean },
   downloads?: { confirm(): boolean; revision(): number },
   group?: { windows(): BrowserWindow[]; closeOne(action: "close" | "hide"): void; busy(): boolean },
 ): void {
@@ -154,13 +154,13 @@ export function guardClose(
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
     event.preventDefault();
     if (pending || update?.locked?.() || runtime.getState().quit.phase !== "Idle") return;
-    const reason = update?.requested() ? "auto-update" : "user-quit";
+    const restarting = update?.restarting?.();
     if (group?.busy()) return;
-    if (local && group && reason === "user-quit" && !update?.restarting?.()) {
+    if (local && group && !restarting) {
       const action = windowCloseAction(process.platform, windows().length);
       if (action !== "quit") return group.closeOne(action);
     }
-    begin(reason, reason === "user-quit" && !update?.restarting?.() && options().confirmQuit);
+    begin(!restarting && options().confirmQuit);
   }
   function confirmQuit(): boolean {
     try {
@@ -171,11 +171,11 @@ export function guardClose(
       }) === 1;
     } catch { return false; }
   }
-  function begin(reason: "user-quit" | "auto-update", askQuit: boolean, approved?: number): void {
+  function begin(askQuit: boolean, approved?: number): void {
     const editors = windows();
     const ids = editors.map(editor => editor.webContents.id);
     const effects = runtime.dispatch({
-      type: "QUIT_REQUESTED", reason, webContentsIds: ids, monotonicNowMs: now(),
+      type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: ids, monotonicNowMs: now(),
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
     if (!prompt) return onCancel?.();
@@ -205,8 +205,7 @@ export function guardClose(
       // Keep the editor intact until all requested decisions succeed.
       const revision = downloads?.revision();
       const vetoed = decision === "cancel" || (askQuit && !confirmQuit()) ||
-        (reason === "auto-update" ? !update?.idle()
-          : approved === undefined ? downloads?.confirm() === false : approved !== revision);
+        (approved === undefined ? downloads?.confirm() === false : approved !== revision);
       const current = runtime.getState().quit;
       if (win.isDestroyed() || current.phase !== "BeforeUnload" || current.attempt !== attempt) return;
       const started = now();
@@ -226,13 +225,12 @@ export function guardClose(
         if (runtime.getState().quit.phase !== "Idle") return onCancel?.();
         // Refresh the clean editor check after slow native prompts. Reuse
         // consent only for the same downloads, never for an update.
-        if (decision === "allow" && reason === "user-quit" && approved === undefined && (askQuit || revision)) {
-          return begin(reason, false, revision);
+        if (decision === "allow" && approved === undefined && (askQuit || revision)) {
+          return begin(false, revision);
         }
         if (decision !== "discard") return onCancel?.();
-        if (reason === "auto-update" && !update?.idle()) return onCancel?.();
         effects = runtime.dispatch({
-          type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: started,
+          type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [], monotonicNowMs: started,
         });
       }
       if (runtime.getState().quit.phase !== "FlushDrafts") return onCancel?.();

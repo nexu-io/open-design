@@ -22,7 +22,7 @@ const hooks = registerHooks({
     return name === "electron" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, net } = await import(native);
+const { app, dialog, net, powerMonitor } = await import(native);
 const { attachQuit, requestRestart } = await import("../dist/quit.js");
 const { checkForUpdate } = await import("../dist/updater.js");
 const { prepareRestart, registerEditor, updateLocked } = await import("../dist/update-restart.js");
@@ -58,7 +58,7 @@ function fixture(t) {
     view.mainFrame = {};
     view.mainFrame.framesInSubtree = [view.mainFrame];
     const win = Object.assign(new EventEmitter(), {
-      enabled: true, destroyed: false, webContents: view,
+      enabled: true, destroyed: false, webContents: view, isVisible: () => true, isSimpleFullScreen: () => false,
       isDestroyed: () => win.destroyed, isEnabled: () => win.enabled,
       setEnabled(enabled) { win.enabled = enabled; log.push((enabled ? "unlock:" : "lock:") + id); },
       destroy() { win.destroyed = true; log.push("destroy:" + id); win.emit("closed"); },
@@ -278,3 +278,61 @@ it("routes a sibling update through the primary and honors edits in either proje
   assert.equal(log.filter(line => line === "cookies:2").length, 4);
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
+
+for (const action of ["quit", "os", "busy", "update", "unsent", "full", "entering", "reopen"]) {
+  it("retains the last Mac editor during " + action, { timeout: 3000 }, async t => {
+    const { win, log, runtime } = fixture(t);
+    const downloads = { directCount: Number(action === "busy"), children: new Set(), disposeFeedback() {} };
+    const group = { editors: new Map([[win, downloads]]), closingOne: false, switching: false };
+    const upgrade = attachQuit(win, runtime, downloads, undefined, group);
+    const exit = Promise.withResolvers();
+    app.exit = exit.resolve;
+    app.quit = () => exit.resolve(0);
+    dialog.showMessageBoxSync = () => 1;
+    const hidden = Promise.withResolvers();
+    win.isFullScreen = () => action === "full" || action === "entering" || action === "reopen";
+    win.setFullScreen = flag => { log.push("fullscreen:" + flag); };
+    win.hide = () => { log.push("hide"); hidden.resolve(); };
+    if (action === "unsent") win.webContents.unsent = true;
+    if (action === "entering") win.webContents.emit("enter-html-full-screen");
+    const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { ...original, value: "darwin" });
+    try { win.emit("close", { preventDefault() {} }); }
+    finally { Object.defineProperty(process, "platform", original); }
+    if (win.isFullScreen()) {
+      await new Promise(resolve => setImmediate(resolve));
+      if (action === "entering") {
+        assert.deepEqual(log, []);
+        win.emit("enter-full-screen");
+      }
+      assert.deepEqual(log, ["fullscreen:false"]);
+      win.emit("leave-full-screen");
+      if (action === "reopen") {
+        const { revealEditor } = await import("../dist/editor-visibility.js");
+        Object.assign(win, { isMinimized: () => false, show() {}, focus() {} });
+        revealEditor(win);
+        win.emit("leave-full-screen");
+        await new Promise(resolve => setImmediate(resolve));
+        assert.ok(!log.includes("hide"));
+        return;
+      }
+    }
+    await hidden.promise;
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.equal(win.destroyed, false);
+    if (win.isFullScreen()) return;
+    if (action === "os") powerMonitor.emit("shutdown", { preventDefault() {} });
+    else if (action === "update" || action === "busy" || action === "unsent") {
+      const result = await upgrade(async () => log.push("install"), async () => {
+        log.push("recheck");
+        return () => log.push("fresh");
+      }, false);
+      assert.equal(result, action === "update");
+      if (!result) return assert.equal(win.destroyed, false);
+      assert.equal(log.filter(x => x === "wal").length, 2);
+    } else app.emit("before-quit", { preventDefault() {} });
+    assert.equal(await exit.promise, 0);
+    assert.ok(log.includes("wal") && log.includes("storage:1") && log.includes("cookies:1"));
+    assert.equal(runtime.getState().quit.phase, "Terminated");
+  });
+}

@@ -27,9 +27,13 @@ const hooks = registerHooks({
     return name === "electron" || name === "./login-action.js" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
+const { BrowserWindow, app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
 const { attachStudio, studio } = await import("../dist/studio.js");
+const { attachMenuNavigation } = await import("../dist/menu-navigation.js");
+const { desktopMenu } = await import("../dist/desktop-menu.js");
+const { attachLinks } = await import("../dist/deep-links.js");
+const { downloadPath } = await import("../dist/native-options.js");
 hooks.deregister();
 
 async function setup(t: TestContext, withStudio = false) {
@@ -70,7 +74,7 @@ async function setup(t: TestContext, withStudio = false) {
   await openAccountWindows(root, runtime, (profile, signIn, ready) => {
     login = signIn;
     log.push("window:" + state().phase);
-    let destroyed = false, url = "";
+    let destroyed = false, visible = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
         setWindowOpenHandler(handler) { this.popup = handler; },
@@ -80,7 +84,9 @@ async function setup(t: TestContext, withStudio = false) {
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
       isDestroyed: () => destroyed, destroy() { destroyed = true; win.emit("closed"); },
-      show() {}, hide() { events.emit("hidden"); }, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
+      isFullScreen: () => false, isSimpleFullScreen: () => false, isEnabled: () => true,
+      isVisible: () => visible, show() { visible = true; win.emit("show"); },
+      hide() { visible = false; win.emit("hide"); events.emit("hidden"); }, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
       async loadURL(next: string) {
         url = next;
         if (decodeURIComponent(url).includes("Signing in")) events.emit("interim");
@@ -1037,4 +1043,83 @@ it("does not resume automatic network retries after the crash limit", budget, as
   assert.equal(notices, 1);
   powerMonitor.emit("resume");
   assert.equal(f.log.length, 3);
+});
+
+function mac(t: TestContext) {
+  const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...original, value: "darwin" });
+  t.after(() => Object.defineProperty(process, "platform", original));
+}
+
+for (const action of ["new", "settings", "help", "activate", "open-url", "cancel"]) {
+  it("reveals the hidden Mac editor for " + action, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view);
+    mac(t);
+    view.setIgnoreMenuShortcuts = () => {};
+    BrowserWindow.getFocusedWindow = () => win.isVisible() ? win : null;
+    attachLinks(false, "opendesign-next")(f.runtime, win, () => true);
+    win.emit("ready-to-show");
+    const navigate = attachMenuNavigation(win, false, () => true);
+    const menu = desktopMenu("darwin", false, assert.fail, navigate, [], []);
+    const hidden = once(win, "hide");
+    win.emit("close", { preventDefault() {} });
+    await hidden;
+    assert.equal(win.isVisible(), false);
+    let target = studio;
+    if (action === "activate" || action === "open-url") {
+      app.emit(action, { preventDefault() {} }, "opendesign-next://open");
+    } else {
+      const id = action === "cancel" ? "new" : action;
+      if (action === "cancel") {
+        view.executeJavaScriptInIsolatedWorld = async () => true;
+        dialog.showMessageBoxSync = () => { assert.ok(win.isVisible()); return 0; };
+      } else target += { new: "explore", settings: "settings/general", help: "settings/help" }[id];
+      menu.flatMap(x => x.submenu ?? []).find(x => x.id === id).click();
+      await tick();
+      view.emit("did-navigate", {}, view.getURL(), 200);
+    }
+    assert.equal(f.window(), win);
+    assert.ok(win.isVisible());
+    assert.equal(view.getURL(), target);
+  });
+}
+
+for (const action of ["none", "cancel", "hide", "quit", "cancel quit", "destroy"]) {
+  it("handles pending browser sign-in during " + action, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view);
+    mac(t);
+    view.executeJavaScriptInIsolatedWorld = async () => true;
+    const result = Promise.withResolvers();
+    app.candidate = result.promise;
+    let commits = 0;
+    dialog.showMessageBoxSync = () => Number(!action.startsWith("cancel"));
+    view.popup({ url: studio + "auth/login", referrer: { url: studio } });
+    if (action.includes("quit")) f.quit();
+    else if (action === "destroy") win.destroy();
+    else if (action !== "none") win.emit("close", { preventDefault() {} });
+    await tick();
+    if (action === "quit") assert.equal(await f.exited, 0);
+    if (!win.isDestroyed()) assert.equal(win.isVisible(), action !== "hide");
+    dialog.showMessageBoxSync = () => 1;
+    const opened = win.isDestroyed() ? tick() : once(f.events, "open");
+    result.resolve({ accountId: "A", async commit() { commits++; } });
+    await opened;
+    assert.equal(commits, action === "quit" || action === "destroy" ? 0 : 1);
+    if (commits) assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  });
+}
+it("missing Downloads",budget,async t=>{
+  const f=await setup(t);
+  const original=app.getPath;
+  const notices=[];
+  dialog.showMessageBox=async (_,x)=>notices.push(x.message);
+  for (const allow of ["documents","home","none"]) {
+    app.getPath=key=>{if(key==="userData")return original();if(key===allow)return join(tmpdir(),key);throw Error("missing")};
+    assert.equal(downloadPath(f.window(),"out.txt"),allow==="none"?"out.txt":join(tmpdir(),allow,"out.txt"));
+  }
+  assert.equal(notices.length,1);
 });

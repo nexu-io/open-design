@@ -1,3 +1,4 @@
+import { revealEditor } from "./editor-visibility.js";
 import { app, type BrowserWindow } from "electron";
 import { activationRequest } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -51,9 +52,7 @@ export function attachLinks(cold: boolean, scheme: string): (
         awaitingInput = true;
         last = now;
       }
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
+      revealEditor(win);
     }
     function select() {
       live.delete(activate);
