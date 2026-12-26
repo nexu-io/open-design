@@ -88,6 +88,7 @@ public class Frame {
     $bmp.Dispose()
 }
 switch ($Action) {
+    signature { (Get-AuthenticodeSignature -LiteralPath $env:OD_SOURCE).Status.ToString() }
     state { State | ConvertTo-Json -Compress }
     capture { Capture }
     isolate {

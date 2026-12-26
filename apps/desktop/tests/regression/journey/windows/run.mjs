@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { internalName, appId } from '../../../../src/next-identity.ts';
-import { inventory } from '../../../../../../packaging/internal/inventory.mjs';
-import { main, setup, uninstall, receipt } from '../../../../../../packaging/rehearsal/windows.mjs';
-import { clean, installed } from './checks.mjs';
+
+const setup = 'OpenDesign-Setup.exe';
+const uninstall = 'Uninstall ' + internalName + '.exe';
+const receipt = 'next-beta-files.json';
+import { clean, installed, removedHandler } from './checks.mjs';
 import { smoke } from './smoke.mjs';
 
 const { values: options } = parseArgs({ options: {
   out: { type: 'string' }, commit: { type: 'string' }, shard: { type: 'string', default: '1/1' },
-  exe: { type: 'string' }, smoke: { type: 'boolean' },
+  exe: { type: 'string' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
 } });
 const { commit, shard } = options;
 assert.match(commit, /^[0-9a-f]{40}$/);
@@ -47,7 +49,9 @@ const run = (file, args, expected = 0) => {
 };
 let available = hosted && existsSync(source);
 let isolated = false;
-let signed = false;
+env.OD_SOURCE = source;
+const signed = available && ps('signature') === 'Valid';
+assert(!options.fixture || (!signed && !options.exe && !process.env.OD_WINDOWS_EXE));
 let baseline;
 function step(name, flow, action, evidence = signed ? 'signed' : 'packaged', enabled = available) {
   const start = Date.now();
@@ -86,9 +90,17 @@ function step(name, flow, action, evidence = signed ? 'signed' : 'packaged', ena
 const manual = (name, flow, instructions) => step(name, flow, 'Local Studio origin unavailable. ' + instructions, 'simulated');
 function verify() {
   installed(state(), signed);
-  const files = inventory(root);
-  delete files[receipt];
-  assert.deepEqual(files, JSON.parse(readFileSync(join(root, receipt))), 'payload hashes');
+  const files = JSON.parse(readFileSync(join(root, receipt)));
+  const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+  const actual = {};
+  for (const entry of readdirSync(root, {recursive: true, withFileTypes: true})) {
+    assert(!entry.isSymbolicLink(), 'unexpected link');
+    if (entry.isDirectory()) continue;
+    const file = join(entry.parentPath, entry.name);
+    const key = relative(root, file).split(sep).join('/');
+    if (key !== receipt) actual[key] = digest(file);
+  }
+  assert.deepEqual(actual, files, 'payload hashes');
   if (baseline) assert.deepEqual(files, baseline, 'original payload');
   baseline = files;
 }
@@ -148,7 +160,99 @@ try {
     uninstallApp();
     clean(state());
   });
+  if (options.fixture) fixtureCases();
   if (options.smoke) step('nsis-retry', 'install', () => smoke(out), 'simulated', hosted);
 } finally {
   if (isolated && !state().running) ps('release');
+}
+
+// Independent of the real installer journey. The unsigned NSIS stub forbids
+// upgrades and activation, so exercise the original scripts in a child process.
+function fixtureCases() {
+  const previous = resolve('out/rehearsal/previous');
+  function copyFixture(folder, label) {
+    const target = join(scratch, label);
+    mkdirSync(target);
+    const metadata = JSON.parse(readFileSync(join(folder, 'identity.json')));
+    assert.equal(metadata.fixture, true, 'expected a compiler fixture');
+    for (const file of [setup, uninstall, 'registration.ps1', 'transaction.ps1', 'setup-files.ps1', 'link.cs']) {
+      copyFileSync(join(folder, file), join(target, file));
+    }
+    writeFileSync(join(target, 'identity.json'), JSON.stringify({
+      ...metadata, fixture: false, publisher: 'Unsigned CI fixture',
+    }));
+    return target;
+  }
+  function transaction(folder, action, expected = 0, extra = {}) {
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
+      join(import.meta.dirname, 'transaction.ps1'), action], {
+      env: { ...env, OD_FIXTURE_DIR: folder, ...extra }, encoding: 'utf8', timeout: 180000,
+    });
+    if (r.status !== expected) throw Error('Fixture exit ' + (r.error?.code ?? r.status) + ' ' +
+      (r.stderr?.match(/Setup stage [a-z-]+ failed at line \d+|transaction\.ps1:\d+/g) ?? []).join(' '));
+  }
+  const simulated = (name, flow, action) => step(name, flow, action, 'simulated');
+  let older, newer;
+  available = simulated('previous', 'install', () => {
+    clean(state());
+    older = copyFixture(previous, 'older');
+    newer = copyFixture(stage, 'newer');
+    transaction(older, 'install');
+    installed(state(), true);
+  });
+  simulated('rollback', 'update', () => {
+    const rejected = join(scratch, 'promoted');
+    const old = readFileSync(join(root, receipt));
+    transaction(newer, 'install', 1, { OD_REJECT_PROMOTION: '1', OD_REJECTED: rejected });
+    assert(existsSync(rejected), 'promotion was not reached');
+    assert(old.equals(readFileSync(join(root, receipt))), 'previous receipt lost');
+    const original = baseline;
+    baseline = undefined;
+    try { verify(); } finally { baseline = original; }
+    installed(state(), true);
+    launch('wake');
+    quit();
+  });
+  simulated('upgrade', 'update', () => {
+    transaction(newer, 'install');
+    verify();
+    installed(state(), true);
+  });
+  simulated('remove-handler', 'uninstall', () => {
+    installed(state(), true);
+    transaction(newer, 'uninstall');
+    clean(state());
+  });
+  available = simulated('register-again', 'install', () => {
+    clean(state());
+    transaction(newer, 'install');
+    installed(state(), true);
+    verify();
+  });
+  simulated('shell-wake', 'native', () => launch('wake'));
+  if (available && state().window) quit();
+  if (options.mutations) simulated('mutations', 'native', () => {
+    const file = join(newer, 'registration.ps1');
+    const original = readFileSync(file, 'utf8');
+    const toggle = remove => transaction(newer, 'activation', 0, { OD_REMOVE_HANDLER: remove ? '1' : '0' });
+    function broken(remove) {
+      const code = original.replace('function Set-BetaActivation([bool]$remove) {',
+        'function Set-BetaActivation([bool]$remove) {\n    return');
+      assert.notEqual(code, original);
+      try { writeFileSync(file, code); toggle(remove); }
+      finally { writeFileSync(file, original); }
+    }
+    broken(true);
+    assert.throws(() => removedHandler(state()), /scheme/);
+    toggle(true);
+    removedHandler(state());
+    broken(false);
+    assert.throws(() => installed(state(), true), /handler/);
+    toggle(false);
+    installed(state(), true);
+  });
+  simulated('fixture-cleanup', 'uninstall', () => {
+    transaction(newer, 'uninstall');
+    clean(state());
+  });
 }
