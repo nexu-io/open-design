@@ -7,10 +7,16 @@ $changed = $false
 $evidence = $false
 function Capture-Icon($name) {
     $script:stage = "icon-$name"
-    $captured = $false
-    try { $captured = [ProgressUI]::Icon("$channel\$name.png") }
-    catch { Record @{ iconError=$_.Exception.GetBaseException().GetType().Name } }
-    Record @{ frame=$name; elapsed=$timer.ElapsedMilliseconds; forwarded=$tunnel.Bytes; captured=$captured; buttons=[ProgressUI]::Buttons; matches=[ProgressUI]::Matches }
+    $result = "C:\ODWin\frames\$name.done"
+    [IO.File]::WriteAllText("$channel\$name.request",'')
+    $limit = [DateTime]::UtcNow.AddSeconds(4)
+    while (![IO.File]::Exists($result) -and [DateTime]::UtcNow -lt $limit) { Start-Sleep -Milliseconds 50 }
+    if (![IO.File]::Exists($result)) {
+        Record @{ frame=$name; captured=$false; iconError='observer-timeout' }
+        return
+    }
+    $info = [IO.File]::ReadAllText($result) | ConvertFrom-Json
+    Record @{ frame=$name; elapsed=$timer.ElapsedMilliseconds; forwarded=$tunnel.Bytes; captured=$info.captured; buttons=$info.buttons; matches=$info.matches; iconError=$info.iconError }
 }
 try {
     $stage = 'taskbar'
@@ -51,11 +57,20 @@ try {
     Record @{ saveDialog=$true; forwarded=$tunnel.Bytes }
     [ProgressUI]::Submit($app.Id,$destination)
     $timer.Restart()
+    $moments = @(2600,6500,17500)
     $next = 1
     $stage = 'file'
+    $lastSize = -1
     while ($timer.ElapsedMilliseconds -lt 60000) {
-        if ((Test-Path $destination) -and (Get-Item $destination).Length -gt 0) { break }
-        if ($next -le 3 -and $timer.ElapsedMilliseconds -ge 2900*$next) {
+        if (Test-Path $destination) {
+            $size = (Get-Item $destination).Length
+            if ($lastSize -ne $size) {
+                $lastSize = $size
+                Record @{ observedSize=$size; elapsed=$timer.ElapsedMilliseconds; forwarded=$tunnel.Bytes }
+            }
+            if ($size -ge 41210) { break }
+        }
+        if ($next -le 3 -and $timer.ElapsedMilliseconds -ge $moments[$next-1]) {
             Capture-Icon "during$next"
             $next++
         }
@@ -63,13 +78,22 @@ try {
     }
     $ms = $timer.ElapsedMilliseconds
     if (!(Test-Path $destination)) { throw 'missing output' }
-    $hash = (Get-FileHash $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+    $stage = 'digest'
+    $digest = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($destination)
+        try { $hash = [BitConverter]::ToString($digest.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+        finally { $stream.Dispose() }
+    } finally { $digest.Dispose() }
     $bytes = (Get-Item $destination).Length
     $match = $bytes -eq 41210 -and $hash -ceq '716dc56430e759f96bd4d8ef8069ec510944d65baebac99194ca65888517152a'
     Record @{ saved=$true; size=$bytes; sha256=$hash; expectedImage=$match; ms=$ms }
     Start-Sleep -Milliseconds 1600
     Capture-Icon after
-    $evidence = $match -and $ms -ge 8000 -and $tunnel.Bytes -ge $bytes -and (Test-Path "$channel\before.png") -and (Test-Path "$channel\during1.png") -and (Test-Path "$channel\during2.png") -and (Test-Path "$channel\after.png")
+    $evidence = $match -and $ms -ge 8000 -and $tunnel.Bytes -ge $bytes
+    foreach ($frame in 'before','during1','during2','after') {
+        if (!(Test-Path "C:\ODWin\frames\$frame.png")) { $evidence = $false }
+    }
 } catch {
     Record @{ failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetBaseException().GetType().Name }
 } finally {

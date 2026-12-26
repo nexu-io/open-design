@@ -43,6 +43,7 @@ function Set-Network($mode, $user) {
 function Invoke-Desktop($user, $scenario, $seconds) {
     $stage = 'user'
     $proc = $null
+    $observer = $null
     try {
         $password = ConvertTo-SecureString ('Za9!' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))) -AsPlainText -Force
         $account = New-LocalUser -Name $user -Password $password
@@ -53,6 +54,10 @@ function Invoke-Desktop($user, $scenario, $seconds) {
         New-Item $channel -ItemType Directory | Out-Null
         & icacls $channel /grant "*$($account.SID.Value):(OI)(CI)M" | Out-Null
         if ($LASTEXITCODE) { throw 'acl' }
+        if ($scenario -eq 'progress') {
+            New-Item "$work\frames" -ItemType Directory | Out-Null
+            $observer = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -STA -File $work\observer.ps1"
+        }
         $stage = 'interactive-logon'
         $cred = [PSCredential]::new("$env:COMPUTERNAME\$user",$password)
         $proc = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Credential $cred -LoadUserProfile -WorkingDirectory $work -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -STA -File $work\desktop.ps1 $scenario $version $([Diagnostics.Process]::GetCurrentProcess().SessionId)"
@@ -76,6 +81,7 @@ function Invoke-Desktop($user, $scenario, $seconds) {
         Record @{ scenario=$scenario; failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
         return 99
     } finally {
+        if ($observer -and !$observer.HasExited) { $observer.Kill($true) }
         if ($proc -and !$proc.HasExited) { $proc.Kill($true) }
         Restore-Network
         if (Test-Path "$work\$scenario\checks.jsonl") { Copy-Item "$work\$scenario\checks.jsonl" "$out\$scenario.jsonl" }
@@ -118,13 +124,13 @@ try {
     # Compile and run the optional observation independently, after all exit
     # checks. No proxy setting is applied to the runner or other accounts.
     try {
-        Copy-Item "$PSScriptRoot\progress.ps1","$PSScriptRoot\progress.cs" $work
+        Copy-Item "$PSScriptRoot\progress.ps1","$PSScriptRoot\progress.cs","$PSScriptRoot\observer.ps1" $work
         & "$fx\csc.exe" /nologo /target:library "/out:$work\progress.dll" "/r:$work\ui.dll" "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll /codepage:65001 "$work\progress.cs"
         if ($LASTEXITCODE) { throw 'progress helper' }
         $progressCode = Invoke-Desktop ODProgress progress 260
         if ($progressCode -eq 0) {
             foreach ($frame in 'before','during1','during2','during3','after') {
-                $source = "$work\progress\$frame.png"
+                $source = "$work\frames\$frame.png"
                 if (Test-Path $source) { Copy-Item $source "$out\icon-$frame.png" }
             }
         }

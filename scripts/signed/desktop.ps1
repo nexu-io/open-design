@@ -64,7 +64,8 @@ function Quit($mode,$iteration) {
         [void][DesktopUI]::Dialogs($app.Id)
     }
     $elapsed = $watch.ElapsedMilliseconds
-    $code = if ($app.HasExited) { $app.ExitCode }
+    $code = $null
+    if ($app.HasExited) { $code = $app.ExitCode }
     $afterExit = [Diagnostics.Stopwatch]::StartNew()
     Start-Sleep -Milliseconds 650
     $processes = @(Remaining-Processes)
