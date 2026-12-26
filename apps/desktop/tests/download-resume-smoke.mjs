@@ -137,7 +137,10 @@ app.whenReady().then(async () => {
   for (const native of [false, true]) for (const mode of ["partial", "ignored", "changed"]) {
     try { await exercise(mode, native); } catch (error) { failed = true; console.error(error); }
   }
-  rmSync(root, { recursive: true, force: true });
+  // Chromium holds the profile open on Windows. The regression runner owns its
+  // isolated TEMP and removes it once Electron exits.
+  if (process.platform !== "win32" || !process.env.OD_FIXTURE)
+    rmSync(root, { recursive: true, force: true });
   if (faults.length) { console.error("Unexpected utility exits", faults); failed = true; }
   app.exit(Number(failed));
 });

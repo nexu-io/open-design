@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { discover, tests, incompatible, smokeId, manifest } from "./registry.mjs";
 
@@ -79,6 +79,15 @@ async function run(c) {
     mkdirSync(root);
     const env = environment(base, root);
     const file = join(tests, c.file);
+    let host = electron;
+    if (windows && c.name === "offline-label") {
+      // The packaged entry reads the icon from Electron's read-only resourcesPath.
+      // Stage a disposable runtime with the same icon as packaging/internal/build.mjs.
+      const runtime = join(base, "runtime");
+      cpSync(dirname(electron), runtime, { recursive: true });
+      copyFileSync(join(tests, "../../../packaging/internal/icons/icon.png"), join(runtime, "resources/icon.png"));
+      host = join(runtime, basename(electron));
+    }
     env.OD_FIXTURE = file;
     env.OD_CAPTURE_AFTER = String(c.timeout - 1500);
     if (flags.length && c.node && c.file.endsWith("-smoke.mjs")) {
@@ -91,7 +100,7 @@ async function run(c) {
       const args = c.node ? [file, ...(c.file === "account-restart.mjs" ? [electron] : []), ...flags]
         : [...flags, "--user-data-dir=" + root, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
           join(import.meta.dirname, "capture.mjs"), ...(c.name === "jobs" ? [root] : stage)];
-      const { output, error } = await launch(c.node ? process.execPath : electron, args, env, c.timeout);
+      const { output, error } = await launch(c.node ? process.execPath : host, args, env, c.timeout);
       const markers = [c.marker ?? "PASS", ...(index === 0 ? Object.values(c.helpers ?? {}) : [])];
       const missing = markers.find(marker => !output.includes(marker));
       reason = error || (missing && "Missing assertion output " + missing);

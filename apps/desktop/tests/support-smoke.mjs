@@ -93,6 +93,12 @@ app.once("browser-window-created", (_, win) => {
     assert.ok(!items.some(item => item.label.startsWith("Check for updates")));
     assert.ok(!messages.some(item => /update/i.test(item.message)));
     assert.equal(requests.length, before);
+    // Check the synthetic catalog independently so a menu error cannot hide
+    // the original adapter error behind the generic export notice.
+    const { inspectNamespace } = await import("../dist/legacy.js");
+    const catalog = inspectNamespace(ns);
+    assert.equal(catalog.projects[0].id, "p.demo");
+    catalog.save("p.demo", join(root, "catalog-check.json"));
     for (const [label, name] of [["Export diagnostics", "diagnostics.zip"], ["View or export legacy data", "legacy-project.json"]]) {
       const output = new Promise(resolve => { finished = resolve; });
       click(label);

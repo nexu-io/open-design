@@ -10,11 +10,6 @@ import { displayName, internalName } from "../dist/next-identity.js";
 import { guardClose } from "../dist/close.js";
 
 const root = process.env.OD_SMOKE_ROOT;
-if (process.platform === "win32") {
-  // Mirror the internal build's resources layout without modifying stock Electron.
-  copyFileSync(new URL("../../../packaging/internal/icons/icon.png", import.meta.url), join(root, "icon.png"));
-  process.resourcesPath = root;
-}
 app.setPath("appData", root);
 app.setName(internalName);
 mkdirSync(join(root, "dist"));
