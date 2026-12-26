@@ -105,18 +105,38 @@ if (!process.versions.electron) {
         await child;
         return view.mainFrame.frames[0];
       }
-      for (const javascript of [
-        'window.open("/studio/mcp-setup/codex")',
-        'top.location.href = "/studio/mcp-setup/codex"',
-      ]) {
-        const frame = await addChild();
-        await frame.executeJavaScript('history.pushState({}, "", "/studio/settings/mcp")');
-        const loaded = once(view, "did-finish-load");
-        await frame.executeJavaScript(`void setTimeout(() => { ${javascript} }, 0)`);
-        await loaded;
-        assert.equal(view.getURL(), studio + "mcp-setup/codex");
+      const codex = studio + "mcp-setup/codex";
+      const child = await addChild();
+      await child.executeJavaScript('history.pushState({}, "", "/studio/settings/mcp")');
+      // A subframe popup without a trusted main-frame click must not replace
+      // the Studio document or open the agent dialog.
+      const before = view.getURL();
+      const windows = BrowserWindow.getAllWindows();
+      let replacements = 0;
+      const started = event => { if (event.isMainFrame) replacements++; };
+      view.on("did-start-navigation", started);
+      assert.equal(await child.executeJavaScript('window.open("/studio/mcp-setup/codex") === null', false), true);
+      await view.executeJavaScriptInIsolatedWorld(999, [{ code: "true" }]);
+      view.off("did-start-navigation", started);
+      assert.equal(replacements, 0);
+      assert.equal(view.getURL(), before);
+      assert.deepEqual(BrowserWindow.getAllWindows(), windows);
+      assert.equal(admissions, 0);
+      assert.equal(messages.length, 0);
+      // Keep the unattributed loadURL landing as a separate negative control.
+      for (const origin of ["unattributed", "subframe"]) {
+        if (origin === "unattributed") await win.loadURL(codex);
+        else {
+          const frame = await addChild();
+          await frame.executeJavaScript('history.pushState({}, "", "/studio/settings/mcp")');
+          const loaded = once(view, "did-finish-load", { signal: AbortSignal.timeout(5000) });
+          await frame.executeJavaScript('void setTimeout(() => { top.location.href = "/studio/mcp-setup/codex"; }, 0)');
+          await loaded;
+        }
+        assert.equal(view.getURL(), codex);
         await navigate("/studio/mcp-setup?host=codex");
         await navigate("/studio/explore");
+        assert.equal(admissions, 0);
         assert.equal(messages.length, 0);
       }
       const recovered = once(view, "did-finish-load");
