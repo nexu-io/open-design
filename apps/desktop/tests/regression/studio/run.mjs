@@ -1,6 +1,6 @@
 // Run only on an isolated internal runner. The gateway is a separate local process.
 import { spawnSync, execFileSync } from "node:child_process";
-import { join, resolve, relative, isAbsolute } from "node:path";
+import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import fs from "node:fs";
 import assert from "node:assert/strict";

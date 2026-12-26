@@ -29,7 +29,8 @@ check(
 );
 check(!resolve(OUTPUT).startsWith(process.cwd()), "external output required");
 app.setPath("userData", PROFILE);
-app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND");
+import { relay } from "./relay.mjs";
+const listening = relay(port);
 app.commandLine.appendSwitch("disable-background-networking");
 app.commandLine.appendSwitch("no-proxy-server");
 app.on("window-all-closed", () => {});
@@ -61,21 +62,14 @@ function windowFor(partition) {
     profile = w.session;
   if (!profiles.has(profile)) {
     profiles.add(profile);
-    profile.protocol.handle("https", async (r) => {
-      const u = new URL(r.url);
-      if (u.origin !== new URL(studio).origin) return Response.error();
-      if (state.offline) return Response.error();
-      if (state.expired && u.href === studio) return new Response("Expired", { status: 401 });
-      const headers = Object.fromEntries(r.headers);
-      delete headers.host;
-      return fetch("http://127.0.0.1:" + (port + 2) + u.pathname + u.search, {
-        method: r.method,
-        headers,
-        redirect: "manual",
-        body: r.body ? await r.arrayBuffer() : undefined,
+    profile.webRequest.onBeforeRequest({ urls: ["<all_urls>"] }, ({ url }, done) => {
+      const u = new URL(url);
+      done({
+        cancel:
+          ["http:", "https:", "ws:", "wss:"].includes(u.protocol) &&
+          u.origin !== new URL(studio).origin,
       });
     });
-    profile.protocol.handle("http", () => Response.error());
   }
   guardClose(win, runtime, () => win.destroy());
   registerEditor(runtime, {
@@ -525,6 +519,7 @@ async function risk(row, index) {
   }
 }
 async function main() {
+  await listening;
   await start(port);
   runtime = bootstrapDesktopShell(PROFILE);
   nativeTheme.themeSource = THEME;
