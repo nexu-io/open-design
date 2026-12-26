@@ -302,8 +302,28 @@ async function createProject() {
     '[...document.querySelectorAll("button")].find(b=>/Ask Agent|交给 Agent/.test(b.innerText)).click()',
   );
   await until(() => visible(rich), "project prompt");
+  // A campaign can appear as the project handoff mounts. A DOM value alone
+  // is insufficient evidence when a dialog is intercepting editor input.
+  await wait(750);
+  const dismiss = '[data-testid="magi2-launch-modal-close"]';
+  if (await visible(dismiss)) {
+    await pointer(dismiss);
+    await until(async () => !(await visible(dismiss)), "dismiss campaign");
+  }
+  await until(
+    () =>
+      js(
+        `(()=>{const el=${field(rich)};const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+10,r.top+10))})()`,
+      ),
+    "project editor obscured",
+  );
+
   await type(rich, "Orchid " + project.title);
   check(await hasUnsent(win.webContents), "project draft");
+  check(
+    await js(field(rich) + '.matches(":focus")&&!document.querySelector("[role=dialog]")'),
+    "project draft obscured",
+  );
 }
 async function recovery() {
   await run("recover", "offline", async () => {
