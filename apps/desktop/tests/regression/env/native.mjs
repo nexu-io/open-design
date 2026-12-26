@@ -22,3 +22,17 @@ export function register(add) {
       }, "electron");
   }
 }
+
+export function network(add) {
+  for (const mode of ["fixed", "pac", "auth", "portal"]) {
+    add("network-" + mode, "update", { mode, service: "loopback" },
+      "Local update bytes through the configured proxy, or reject auth/portal without accepting content", () => {
+        const root = mkdtempSync(join(tmpdir(), "od-net-"));
+        try {
+          const child = spawnSync(createRequire(import.meta.url)("electron"), [join(import.meta.dirname, "network.mjs")],
+            { env: { ...process.env, OD_NETWORK: mode, OD_SMOKE_ROOT: root }, timeout: 30000, encoding: "utf8" });
+          if (child.status !== 0 || !child.stdout.includes("NETWORK_OK")) return "Update proxy outcome failed for " + mode;
+        } finally { rmSync(root, { recursive: true, force: true, maxRetries: 4 }); }
+      }, "electron");
+  }
+}

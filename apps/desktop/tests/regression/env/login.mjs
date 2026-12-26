@@ -4,7 +4,7 @@ import { createServer, get, Server } from "node:http";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 
-const { fault = "ok", language = "en", zone = "UTC", clock = "normal" } = JSON.parse(process.argv[2]);
+const { browser, fault = "ok", language = "en", zone = "UTC", clock = "normal" } = JSON.parse(process.argv[2]);
 process.env.TZ = zone;
 const zh = language === "zh";
 const notices = [];
@@ -48,7 +48,9 @@ const shell = { async openExternal(raw) {
   target.searchParams.set("state", start.searchParams.get("state"));
   if (clock !== "normal") Date.now = () => instant + 2000;
   navigation = new Promise((resolve, reject) => {
-    get(target, { headers: { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }, response => {
+    get(target, { headers: { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document",
+      ...(browser && { "user-agent": browser === "safari" ? "Mozilla/5.0 Version/18.0 Safari/605.1.15" : "Mozilla/5.0 Chrome/140.0.0.0 Safari/537.36" }),
+    } }, response => {
       returned = response.statusCode === 200;
       response.resume();
       response.once("end", resolve);

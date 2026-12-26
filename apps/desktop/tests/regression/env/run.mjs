@@ -22,6 +22,7 @@ const pick = values => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return values[Math.floor(seed / 2 ** 32 * values.length)];
 };
+const minimized = new Map();
 function login(axes) {
   const probe = input => {
     const child = spawnSync(process.execPath, [join(import.meta.dirname, "login.mjs"), JSON.stringify(input)],
@@ -31,12 +32,15 @@ function login(axes) {
   };
   const reason = probe(axes);
   if (!reason) return;
+  const known = minimized.get(reason);
+  if (known && Object.keys(known).every(key => known[key] === axes[key])) return reason + " " + JSON.stringify(known);
   let minimal = axes;
   for (const key of Object.keys(axes)) {
     const candidate = { ...minimal };
     delete candidate[key];
     if (probe(candidate) === reason) minimal = candidate;
   }
+  minimized.set(reason, minimal);
   return reason + " " + JSON.stringify(minimal);
 }
 const faults = ["ok", "no-browser", "proxy-auth", "root", "date", "portal", "dns", "firewall", "ipv6-only", "refused"];
@@ -46,6 +50,8 @@ function addLogin(name, axes) {
     "No account accepted, client foregrounded with relevant guidance and retry/cancel", () => login(axes));
 }
 for (const fault of faults) addLogin(fault, { fault });
+for (const browser of ["safari", "chrome"]) addLogin(browser, { browser, fault: "ok" });
+for (const clock of ["dst-start", "dst-end"]) addLogin(clock, { clock, zone: "America/Los_Angeles", fault: "ok" });
 for (let i = 0; i < count; i++) addLogin("seed-" + (args.seed ?? 20261226) + "-" + i, {
   fault: pick(faults.slice(0, -1)), language: pick(["zh", "en"]),
   zone: pick(["America/Los_Angeles", "Asia/Kathmandu", "UTC"]), clock: pick(["dst-end", "dst-start", "normal"]),
@@ -53,6 +59,7 @@ for (let i = 0; i < count; i++) addLogin("seed-" + (args.seed ?? 20261226) + "-"
 (await import("./update.mjs")).register(add);
 if (process.platform === "win32") (await import("./windows.mjs")).register(add);
 if (process.platform !== "linux") (await import("./native.mjs")).register(add);
+if (process.platform !== "linux") (await import("./native.mjs")).network(add);
 const selected = plan.filter((_, index) => index % total === part - 1);
 if (!selected.length) throw Error("Empty shard");
 mkdirSync(args.out, { recursive: true });

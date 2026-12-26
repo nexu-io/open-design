@@ -9,11 +9,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm]
+        os: [windows-2025, windows-11-arm, macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
-      ELECTRON_INSTALL_ARCH: x64
+      ELECTRON_INSTALL_ARCH: ${{ matrix.os == 'macos-26' && 'arm64' || 'x64' }}
+      OD_TRANSLATED: ${{ matrix.os == 'macos-15' && '1' || '0' }}
       OD_ENV_VARIANT: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -23,19 +24,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
-          architecture: ${{ matrix.os == 'windows-11-arm' && 'arm64' || 'x64' }}
+          architecture: ${{ matrix.os == 'windows-2025' && 'x64' || 'arm64' }}
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
-          architecture: x64
+          architecture: ${{ matrix.os == 'macos-26' && 'arm64' || 'x64' }}
           package-manager-cache: false
       - shell: bash
         run: |
           node -p 'process.arch'
-          node apps/desktop/tests/regression/env/run.mjs --out evidence --commit b9664643c72dbc84a15f3ce42f19b44a132aad2c --seed 20261226 --cases 24 --shard 1/1
+          node apps/desktop/tests/regression/env/run.mjs --out evidence --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2 --seed 20261226 --cases 24 --shard 1/1
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

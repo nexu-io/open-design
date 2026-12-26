@@ -12,6 +12,10 @@ app.disableHardwareAcceleration();
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
 let step = "startup";
 app.whenReady().then(async () => {
+  if (process.env.OD_TRANSLATED === "1") {
+    assert.equal(process.arch, "x64");
+    assert.ok(app.runningUnderARM64Translation);
+  }
   const win = new BrowserWindow({ show: false });
   createWindowState(root)(win);
   win.show();
