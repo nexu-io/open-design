@@ -258,3 +258,30 @@ it("rechecks the normal frame on unplug for both account handoff and cold restor
     }
   }
 });
+
+it("corrects a small Linux decoration offset only on the first return to normal bounds", async () => {
+  const { open } = fixture();
+  const first = open();
+  first.bounds = normal;
+  first.emit("move");
+  first.maximize();
+  first.setFullScreen(true);
+  first.emit("close");
+  first.emit("closed");
+  const restored = open();
+  restored.setFullScreen(false);
+  await delay(80);
+  assert.ok(restored.max);
+  const shifted = { ...normal, x: normal.x + 1, y: normal.y + 18 };
+  restored.max = false;
+  restored.emit("unmaximize");
+  restored.bounds = shifted;
+  restored.emit("move");
+  await delay(80);
+  assert.deepEqual(restored.bounds, process.platform === "linux" ? normal : shifted);
+  restored.bounds = shifted;
+  restored.emit("move");
+  await delay(80);
+  assert.deepEqual(restored.bounds, shifted);
+  restored.emit("closed");
+});

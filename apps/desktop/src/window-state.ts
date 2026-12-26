@@ -63,6 +63,9 @@ export function createWindowState(root: string) {
     let inFullscreen = saved?.fullscreen ?? false;
     let timer: NodeJS.Timeout | undefined;
     let settle: NodeJS.Timeout | undefined;
+    // X11 can apply the window decorations twice when initially mapping a
+    // zoomed window. Restore its saved normal frame once, after the WM settles.
+    let initialFrame = process.platform === "linux" && (maximized || inFullscreen) ? bounds : undefined;
     let lastWrite = current ? undefined : JSON.stringify(saved);
 
     win.setBounds(bounds);
@@ -109,11 +112,27 @@ export function createWindowState(root: string) {
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     }
+    function settleFrame(): void {
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        stable = bounds;
+        // Leaving fullscreen may still be restoring the saved maximized state.
+        if (!initialFrame || maximized || inFullscreen || win.isDestroyed() ||
+            win.isFullScreen() || win.isMaximized() || win.isMinimized()) return;
+        const initial = initialFrame;
+        initialFrame = undefined;
+        const frame = win.getBounds();
+        if (initial.width === frame.width && initial.height === frame.height &&
+            (initial.x !== frame.x || initial.y !== frame.y) &&
+            Math.abs(initial.x - frame.x) <= 32 && Math.abs(initial.y - frame.y) <= 32) {
+          win.setBounds(visibleBounds(initial));
+        }
+      }, 40);
+    }
     function geometryChanged(): void {
       if (!inFullscreen && !win.isFullScreen() && !win.isMaximized() && !win.isMinimized()) {
         bounds = win.getBounds();
-        clearTimeout(settle);
-        settle = setTimeout(() => { stable = bounds; }, 40);
+        settleFrame();
       }
       schedule();
     }
@@ -153,10 +172,14 @@ export function createWindowState(root: string) {
     win.on("maximize", modeChanged);
     win.on("unmaximize", () => {
       if (!inFullscreen && !win.isFullScreen()) maximized = false;
+      if (initialFrame) settleFrame();
       schedule();
     });
     win.on("enter-full-screen", modeChanged);
-    win.on("leave-full-screen", schedule);
+    win.on("leave-full-screen", () => {
+      if (initialFrame) settleFrame();
+      schedule();
+    });
     win.on("close", flush);
     win.on("query-session-end", flush);
     win.on("session-end", flush);
