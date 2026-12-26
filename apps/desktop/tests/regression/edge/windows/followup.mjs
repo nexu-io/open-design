@@ -1,5 +1,6 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaults, packaging, phases, platform } from './plan.mjs';
 import { hosted } from './fixtures.mjs';
@@ -62,7 +63,7 @@ function policy(axes) {
   const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
     "function Get-ExecutionPolicy { '"+axes.values+"'.Split(' ') | ForEach-Object { [pscustomobject]@{ ExecutionPolicy = $_ } } }; "+probe],
     {timeout:15000,encoding:'utf8'});
-  check(result.status===Number(axes.code),'unexpected-policy-decision');
+  check(!result.error && !result.signal && result.status===Number(axes.code),'unexpected-policy-decision');
 }
 for (const item of rows) {
   for (const attempt of [1,2]) {
@@ -81,7 +82,7 @@ for (const item of rows) {
       process.exitCode=1;
     }
     row.ms=Date.now()-start;
-    appendFileSync(join(out,'results.jsonl'),JSON.stringify(row)+'\n');
+    emitResult(join(out,'results.jsonl'), row);
     if (row.status==='pass') break;
   }
 }

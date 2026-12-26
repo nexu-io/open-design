@@ -1,5 +1,6 @@
+import { emitResult } from "../ci/receipts.mjs";
 import { spawnSync, execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -93,9 +94,9 @@ function execute(source, version, actions) {
         killSignal: 'SIGKILL',
       },
     );
-    if (result.status !== 0) throw Error(result.error?.code ?? 'scenario exited ' + result.status);
+    if (result.error || result.signal || result.status !== 0) throw Error(result.error?.code ?? 'scenario exited ' + result.status);
     const steps = JSON.parse(result.stdout.trim().split('\n').at(-1));
-    assert(steps.length);
+    assert(steps.length && steps.every(s => ["pass", "fail"].includes(s.status)));
     const failures = steps.filter((s) => s.status === 'fail').map((s) => s.assertion);
     return { steps, status: failures.length ? 'fail' : 'pass', reason: failures.join(' | ') || undefined };
   } finally {
@@ -137,9 +138,7 @@ try {
       if (process.env.UPGRADE_DEBUG) console.error(error.name, error.code);
     }
     counts[result.status]++;
-    appendFileSync(
-      file,
-      JSON.stringify({
+    emitResult(file, {
         v: 1,
         ...identity,
         commit,
@@ -147,8 +146,7 @@ try {
         ms: Date.now() - started,
         evidence: 'simulated',
         ...result,
-      }) + '\n',
-    );
+      });
   }
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 3 });

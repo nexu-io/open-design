@@ -72,6 +72,6 @@ try {
   const failures = records.filter(r => r.status !== "pass");
   console.log({ planned: rows.length, executed: records.length, failed: failures.length });
   for (const row of failures.slice(0, 40)) console.log(row.id, row.reason);
-  if (child.status !== 0 || records.length !== rows.length) process.exitCode = 2;
+  if (child.error || child.signal || child.status !== 0 || records.length !== rows.length) process.exitCode = 2;
   else if (failures.length) process.exitCode = 1;
 } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5 }); }

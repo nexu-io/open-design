@@ -71,7 +71,7 @@ async function run() {
     await done;
     assert.match(await window.webContents.executeJavaScript('document.body.innerText'), /sign in again/i);
   }
-  writeFileSync(join(dir, 'result'), 'ok');
+  writeFileSync(join(dir, 'result'), 'PASS');
   app.exit(0);
 }
 void run().catch((error) => {

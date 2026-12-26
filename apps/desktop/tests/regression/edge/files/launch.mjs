@@ -42,8 +42,8 @@ export function launch({ root, protect }, mode) {
     /No usable sandbox|SUID sandbox|Failed to move to new namespace|Missing X server|error while loading shared libraries/i,
   );
   if (unavailable) return { blocked: "Electron unavailable " + unavailable[0] };
-  const marker = account ? "PASS real Studio account menu switch" : "EDGE_OK";
+  const marker = account ? "PASS real Studio account menu switch" : "PASS EDGE_OK";
   const detail =
     child.stderr?.match(/EDGE_ERROR [\w]+ \d+/)?.[0] ?? child.error?.code ?? child.signal ?? child.status;
-  check(child.status === 0 && child.stdout.includes(marker), "Electron " + mode + " incomplete " + detail);
+  check(!child.error && !child.signal && child.status === 0 && child.stdout.split(/\r?\n/).filter(line => line.startsWith("PASS ")).join("\n") === marker, "Electron " + mode + " incomplete " + detail);
 }

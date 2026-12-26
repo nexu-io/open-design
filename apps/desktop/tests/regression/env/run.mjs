@@ -1,6 +1,7 @@
+import { emitResult } from "../ci/receipts.mjs";
 import { parseArgs } from "node:util";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const { values: args } = parseArgs({ options: Object.fromEntries(
@@ -31,7 +32,7 @@ function login(axes) {
   const probe = input => {
     const child = spawnSync(process.execPath, [join(import.meta.dirname, "login.mjs"), JSON.stringify(input)],
       { timeout: 9000, encoding: "utf8" });
-    return child.status === 0 ? null : child.error ? "Login probe timeout or unavailable" :
+    return !child.error && !child.signal && child.status === 0 && child.stdout.trim() === "PASS login" ? null : child.error ? "Login probe timeout or unavailable" :
       child.stdout.match(/Missing guidance for [a-z0-9-]+/)?.[0] ?? "Login outcome assertion failed";
   };
   const reason = probe(axes);
@@ -82,7 +83,7 @@ for (const { row, assertion, run, evidence } of selected) {
   const result = { ...row, v: 1, commit: args.commit, attempt: 1, status, evidence,
     ms: Math.round(performance.now() - start), reason: reason || undefined,
     steps: [{ name: row.flow, assertion, status, shot: null }] };
-  appendFileSync(file, JSON.stringify(result) + "\n");
+  emitResult(file, result);
   console.log(row.id, status, reason ?? "");
   if (reason) process.exitCode = 1;
 }

@@ -14,6 +14,7 @@ try {
     const error = search(root, ops.split(","));
     if (error) { console.log(JSON.stringify(error)); process.exitCode = 1; }
   } else await exercise(key, root, flow);
+  if (!process.exitCode) console.log("PASS " + key);
 } catch (error) {
   const location = /audit[\\/]([a-z-]+\.mjs:\d+)/.exec(error.stack)?.[1];
   console.log(JSON.stringify({ failure: Number.isInteger(error.exit) ? "folder preflight " + error.exit

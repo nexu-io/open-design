@@ -93,7 +93,7 @@ app.whenReady().then(async () => {
   app.once("before-quit", event => event.preventDefault());
   app.quit();
   assert.deepEqual(disk().bounds, final);
-  console.log("quit before debounce", disk().bounds);
+  console.log("PASS quit before debounce", disk().bounds);
   app.exit(0);
 }).catch(error => {
   console.error(error);

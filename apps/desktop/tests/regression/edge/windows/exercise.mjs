@@ -64,7 +64,7 @@ export async function exercise(a, packages, row) {
         ['ENOENT','ENAMETOOLONG','EINVAL'].includes(r.error?.code)) {
       throw new Blocked('Windows could not launch the long source path (' + r.error.code + ')');
     }
-    check(r.status !== null,(r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'process-start') +
+    check(!r.error && !r.signal && r.status !== null,(r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'process-start') +
       (r.boundary ? ' at '+r.boundary : ''));
     return r;
   }

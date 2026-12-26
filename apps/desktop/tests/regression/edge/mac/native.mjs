@@ -191,8 +191,8 @@ export async function native(action, box) {
       if (result.signal !== "SIGKILL") blocked("Restart did not reach the interruption point.");
       return;
     }
-    if (result.status !== 0) capture(box.diagnostics, result, home, start);
-    if (result.status !== 0) throw Object.assign(Error("Launch failed"), {
+    if (result.error || result.signal || result.status !== 0) capture(box.diagnostics, result, home, start);
+    if (result.error || result.signal || result.status !== 0) throw Object.assign(Error("Launch failed"), {
       code: "launch-" + (result.error?.code ?? result.signal ?? result.status) + (result.stderr?.includes("profile check") ? "-profile" : ""),
     });
     assert(![result.stdout, result.stderr].some(line => line.includes(root)));

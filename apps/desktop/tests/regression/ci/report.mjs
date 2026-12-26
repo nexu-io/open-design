@@ -1,3 +1,4 @@
+import { verifyReceipts } from "./receipts.mjs";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -51,6 +52,10 @@ for (const { platform, suite, artifact: folder } of jobs) {
     }
     const ids = new Set(list.map(c => c.id ?? c));
     const rows = readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).map(s => JSON.parse(s));
+    if (!(suite === "journey" && signed[platform])) {
+      try { verifyReceipts(dir, rows); }
+      catch (error) { errors.push("Invalid PASS evidence in " + folder + ": " + error.message); }
+    }
     const applicable = [];
     const mutex = new Map((suite === "smoke" ? smoke.excluded : []).map(c => [c.id, c.reason]));
     for (const row of rows) {

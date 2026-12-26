@@ -1,5 +1,6 @@
+import { emitResult } from "../ci/receipts.mjs";
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog } from "electron";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { trackEdits } from "../../../dist/unsent.js";
@@ -87,10 +88,10 @@ app.whenReady().then(async () => {
   for (const { assertion, ...row } of rows) {
     const start = performance.now();
     function record(status, reason) {
-      appendFileSync(results, JSON.stringify({ ...row, v: 1, commit, status, reason, attempt: 1,
-        ms: Math.round(performance.now() - start), steps: [{ name: row.axes.group, status, assertion, shot: null }] }) + "\n");
+      emitResult(results, { ...row, v: 1, commit, status, reason, attempt: 1,
+        ms: Math.round(performance.now() - start), steps: [{ name: row.axes.group, status, assertion, shot: null }] });
     }
-    const timer = setTimeout(() => { record("blocked", "case timeout"); app.exit(2); }, 20000);
+    const timer = setTimeout(() => { record("fail", "case timeout"); app.exit(2); }, 20000);
     try {
       const reason = await handlers[row.axes.group](row.axes, row.flow, root);
       const { group, kind, guard, edits } = row.axes;

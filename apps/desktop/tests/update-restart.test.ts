@@ -101,6 +101,7 @@ it("locks all editors, checkpoints before the final fetch, then samples idle bef
   assert.equal(result, true);
   const flush = ["storage:1", "cookies:1", "storage:2", "cookies:2", "wal"];
   assert.deepEqual(log.slice(0, 14), ["lock:1", "lock:2", ...flush, "network", ...flush, "fresh"]);
+  assert.deepEqual(log.filter(line => line.startsWith("lock:")), ["lock:1", "lock:2"]);
   assert.ok(log.indexOf("timer:auto-update") > log.indexOf("fresh"));
   assert.ok(log.indexOf("timer:auto-update") < log.indexOf("destroy:1"));
   assert.equal(log.at(-1), "installed");

@@ -504,7 +504,7 @@ run().then(async () => {
   else if (activity === "switch") await capture("final after confirmed switch");
   else if (runtime.getState().quit.phase !== "Terminated") await capture("final " + activity);
   else step("All editor windows closed");
-  writeFileSync(join(root, restart ? "reopened" : "complete"), "ok");
+  writeFileSync(join(root, restart ? "reopened" : "complete"), "PASS " + (restart ? "restart" : "exercise"));
   if (runtime.getState().quit.phase === "Terminated") requestQuit();
   else exit(0);
 }).catch(fail);

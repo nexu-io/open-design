@@ -14,8 +14,11 @@ function run(mode) {
   ], { env: { ...process.env, OD_SMOKE_ROOT: root }, timeout: 30000, encoding: "utf8" });
 }
 const killed = run("--crash-draft");
+assert.ifError(killed.error);
 assert.equal(killed.signal, "SIGKILL", killed.stderr);
 const restored = run("--restart");
+assert.ifError(restored.error);
 assert.equal(restored.status, 0, restored.stderr);
+assert.equal(restored.stdout.match(/^PASS .+/gm)?.length, 3);
 assert.match(restored.stdout, /PASS draft restored/);
 console.log("PASS strict draft commit survives immediate SIGKILL and restart");

@@ -395,4 +395,7 @@ async function main() {
   armStartup(data,version);
   armStartup(data,version);
 }
-app.whenReady().then(main).then(()=>app.exit(0),()=>app.exit(1));
+app.whenReady().then(main).then(()=>{
+  writeFileSync(join(root, phase + ".done"), "PASS " + phase, {flag:"wx"});
+  app.exit(0);
+},()=>app.exit(1));

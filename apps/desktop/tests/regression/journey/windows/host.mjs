@@ -21,8 +21,9 @@ export function editorPhase(phase, { electron, root, work, out, plan, record, en
   for (const [id, group] of Object.entries(names)) {
     if ((phase === 'continue') !== (id === 'resume')) continue;
     const steps = group.map(name => {
-      const done = entries.find(row => row.name === name && row.status);
-      const failed = enabled && host.status !== 0 && name === current;
+      const matches = entries.filter(row => row.name === name && row.status);
+      const done = matches[0];
+      const failed = enabled && (matches.length !== 1 || ((host.error || host.signal || host.status !== 0) && name === current));
       const status = failed ? 'fail' : done?.status ?? 'not-run';
       const shot = existsSync(join(out, name + '.png')) ? name + '.png' : null;
       return { name, status, shot };
@@ -36,5 +37,5 @@ export function editorPhase(phase, { electron, root, work, out, plan, record, en
     record({ ...plan.find(row => row.id === 'windows.' + id), steps, status, reason,
       evidence: 'electron', ms: ms || (status === 'fail' ? Date.now() - (entries.findLast(r => r.start)?.start ?? Date.now()) : 0) });
   }
-  return enabled && host.status === 0;
+  return enabled && !host.error && !host.signal && host.status === 0 && entries.filter(r => r.status).length === Object.entries(names).filter(([id]) => (phase === "continue") === (id === "resume")).flatMap(([,group]) => group).length;
 }

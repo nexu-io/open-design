@@ -1,6 +1,7 @@
+import { emitResult } from "../ci/receipts.mjs";
 // Each shard owns its output directory. A restart reuses only its own case profile.
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -56,7 +57,9 @@ async function launch(root, axes, restart, deadline, shots) {
     env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root, XDG_CACHE_HOME: root,
       OD_RISK: JSON.stringify({ root, axes, restart, output, shots }) },
   });
+  let expired = false;
   const timer = setTimeout(() => {
+    expired = true;
     if (child.pid && linux) { if (alive(child.pid)) process.kill(-child.pid, "SIGKILL"); }
     else child.kill("SIGKILL");
   }, Math.max(1, deadline - Date.now()));
@@ -72,8 +75,11 @@ async function launch(root, axes, restart, deadline, shots) {
       return "Electron process group did not drain";
     }
   }
+  if (expired) return "case timed out";
   if (code !== 0) return Date.now() >= deadline ? "case timed out" : "Electron exited without completing";
-  if (!existsSync(join(root, restart ? "reopened" : "complete"))) return "missing completion checkpoint";
+  const marker = join(root, restart ? "reopened" : "complete");
+  if (!existsSync(marker) || readFileSync(marker, "utf8") !== "PASS " + (restart ? "restart" : "exercise"))
+    return "missing completion checkpoint";
 }
 
 for (const axes of selected) {
@@ -96,12 +102,12 @@ for (const axes of selected) {
     if (!steps.some(s => s.shot)) reason ??= "No window captured";
   } catch { reason = "runner or fixture error"; }
   finally { rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
-  const status = reason ? steps.length ? "fail" : "blocked" : "pass";
+  const status = reason ? reason.startsWith("Window capture requires") ? "blocked" : "fail" : "pass";
   if (reason) process.exitCode = 1;
   else if (process.platform === "linux") steps.push({ name: "Electron process group drained", status: "pass", shot: null });
   const ms = Date.now() - started;
-  appendFileSync(results, JSON.stringify({ v: 1, ...identity(axes),
+  emitResult(results, { v: 1, ...identity(axes),
     status, evidence: "electron", commit: values.commit,
-    ms, attempt, steps, reason }) + "\n");
+    ms, attempt, steps, reason });
   console.log(id, status, ms, reason ?? "");
 }

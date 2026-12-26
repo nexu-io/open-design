@@ -1,10 +1,11 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import { protocolFixture } from './protocol.mjs';
 import { assign } from './groups.mjs';
 import { assertions } from './checks.mjs';
 import { manual } from './manual.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, rmSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { rmSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { appId, internalName } from '../../../../src/next-identity.ts';
@@ -48,7 +49,7 @@ const observer = resolve(process.env.OD_JOURNEY ?? join(import.meta.dirname, '..
 const env = { ...process.env, OD_NAME: internalName, OD_ID: appId, OD_OBSERVER: observer, OD_RULE: 'native-' + randomUUID() };
 function execute(file, args, timeout) {
   const r = spawnSync(file, args, { env, timeout, encoding: 'utf8', windowsVerbatimArguments: file.endsWith('Setup.exe') || file.endsWith(env.OD_RULE + '.exe') });
-  if (r.status !== 0) throw Error([r.error?.code ?? r.status,
+  if (r.error || r.signal || r.status !== 0) throw Error([r.error?.code ?? r.status,
     ...new Set(r.stderr?.match(/check-[a-zA-Z-]+|(?:probe|observe|interactions)\.ps1:\d+|FullyQualifiedErrorId\s*:\s*[\w.]+/g))].join(' '));
   return r.stdout.trim();
 }
@@ -136,7 +137,7 @@ try {
     const row = { ...item, v: 1, status, reason, evidence: !manual[name] && installed && !simulated ? 'packaged' : 'simulated',
       commit, ms: Date.now() - start, attempt: 1, steps: [{ name: label + name, status, shot,
         assertion: status === 'pass' ? assertions[name] : undefined }] };
-    appendFileSync(results, JSON.stringify(row) + '\n');
+    emitResult(results, row);
     console.log(group, name, status, row.ms, reason ?? '');
   }
 } finally {

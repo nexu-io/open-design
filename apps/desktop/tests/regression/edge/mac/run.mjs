@@ -1,3 +1,4 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import { knownLimit } from "./limitations.mjs";
 import { advisory } from "./advisory.mjs";
 import { release } from "node:os";
@@ -123,7 +124,7 @@ for (const row of [...firstOfKind, ...rest.reverse()]) {
     attempts.set(row.id, attempt);
     // The log is a second recovery stream when cancellation prevents artifact upload.
     console.log("EDGE_RESULT", JSON.stringify({ ...result, attempt }));
-    appendFileSync(file, JSON.stringify({ ...result, attempt }) + "\n");
+    emitResult(file, { ...result, attempt });
   }
   if (Date.now() > until) {
     save({ v: 1, ...row, commit, status: "not-run", reason: "Runner time budget reached", evidence: "simulated", ms: 0, steps: [] });

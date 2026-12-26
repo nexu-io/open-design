@@ -17,7 +17,7 @@ export function native(work, source, action) {
     const result = existsSync(receipt)
       ? readFileSync(receipt, 'utf8')
       : 'exit ' + (child.error?.code ?? child.status);
-    const pass = result === 'ok' && child.status === 0;
+    const pass = result === 'PASS' && !child.error && !child.signal && child.status === 0;
     steps.push({
       name: mode,
       status: pass ? 'pass' : 'fail',

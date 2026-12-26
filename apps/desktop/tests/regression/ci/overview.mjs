@@ -84,6 +84,13 @@ export function overview(root,out,commit,jobs,{ pending = [], review } = {}) {
         } else throw Error();
       } catch { issue(artifact+".invalid."+rows.size,"记录重复、损坏或版本不符"); }
     }
+    if(existsSync(join(dir,"runner-failed"))) {
+      const reason = "测试未完成或通过标记不匹配，分片结果待核实";
+      for(const row of rows.values()) if(row.status==="pass") {
+        row.status="fail"; row.reason=reason; row.review=[1,reason];
+      }
+      if(!rows.size) issue(artifact+".runner",reason);
+    }
     for(const id of planned) if(!rows.has(id)) issue(id,"没有收到首轮结果");
     for(const row of rows.values()) {
       review?.(row,platform);

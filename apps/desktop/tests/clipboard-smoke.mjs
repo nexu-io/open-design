@@ -33,10 +33,16 @@ if (!process.versions.electron) {
     "--no-proxy-server", "--use-fake-device-for-media-stream",
     "--host-resolver-rules=MAP open-design.ai:443 " + dest + ", MAP other.test:443 " + dest + ", MAP * ~NOTFOUND",
     "--ignore-certificate-errors-spki-list=" + pin, fileURLToPath(import.meta.url),
-  ], { stdio: "inherit", env: { ...process.env, OD_SMOKE_ROOT: root }, timeout: 30000 });
-  const [code] = await once(child, "exit");
+  ], { stdio: ["ignore", "pipe", "inherit"], killSignal: "SIGKILL", env: { ...process.env, OD_SMOKE_ROOT: root }, timeout: 30000 });
+  let out = "";
+  child.stdout.setEncoding("utf8").on("data", chunk => { out += chunk; });
+  const [code, signal] = await once(child, "close");
+  process.stdout.write(out);
   server.close();
+  assert.equal(signal, null);
+  assert.equal(child.killed, false);
   assert.equal(code, 0);
+  assert.equal(out.match(/^PASS .+/gm)?.length, 3);
 } else {
   const { app, clipboard, nativeImage, session } = await import("electron");
   app.setPath("userData", process.env.OD_SMOKE_ROOT);

@@ -51,11 +51,17 @@ if (!process.versions.electron) {
       "--ignore-certificate-errors-spki-list=" + pin,
       fileURLToPath(import.meta.url),
     ],
-    { stdio: "inherit", env: { ...process.env, OD_SMOKE_ROOT: root }, timeout: 30000 },
+    { stdio: ["ignore", "pipe", "inherit"], killSignal: "SIGKILL", env: { ...process.env, OD_SMOKE_ROOT: root }, timeout: 30000 },
   );
-  const [code] = await once(child, "exit");
+  let out = "";
+  child.stdout.setEncoding("utf8").on("data", chunk => { out += chunk; });
+  const [code, signal] = await once(child, "close");
+  process.stdout.write(out);
   server.close();
+  assert.equal(signal, null);
+  assert.equal(child.killed, false);
   assert.equal(code, 0);
+  assert.equal(out.match(/^PASS .+/gm)?.length, 1);
 } else {
   const { app, BrowserWindow, dialog, Menu, session } = await import("electron");
   const { attachLocalAgents } = await import("../dist/agent-connect.js");
@@ -92,6 +98,12 @@ if (!process.versions.electron) {
       };
       const studio = "https://open-design.ai/studio/";
       const { attachStudio } = await import("../dist/studio.js");
+      const { attachProjectWindows } = await import("../dist/project-windows.js");
+      const opened = Promise.withResolvers();
+      attachProjectWindows(win, false, new Map(), () => true, () => {
+        const sibling = new BrowserWindow({ show: false, webPreferences: { session: profile } });
+        return { win: sibling, open: url => sibling.loadURL(url).then(() => opened.resolve(sibling), opened.reject) };
+      });
       attachStudio(win, false, () => {});
       await win.loadURL(studio);
       const navigate = (path) => view.executeJavaScript(`history.pushState({}, "", ${JSON.stringify(path)})`);
@@ -110,6 +122,22 @@ if (!process.versions.electron) {
       await child.executeJavaScript('history.pushState({}, "", "/studio/settings/mcp")');
       // A subframe popup without a trusted main-frame click must not replace
       // the Studio document or open the agent dialog.
+      win.show();
+      win.focus();
+      view.focus();
+      await view.executeJavaScript(`{
+        const field = document.createElement("textarea");
+        const link = document.createElement("a");
+        link.href = "/studio/mcp-setup/codex";
+        link.textContent = "Open";
+        link.style.cssText = "position:fixed;left:0;top:0;width:90px;height:48px;z-index:999";
+        link.onclick = event => { event.preventDefault(); window.open(link.href); };
+        document.body.append(field, link);
+        field.focus();
+      }`);
+      await view.insertText("unsent draft");
+      const draft = () => view.executeJavaScript("document.querySelector('textarea').value");
+      assert.equal(await draft(), "unsent draft");
       const before = view.getURL();
       const windows = BrowserWindow.getAllWindows();
       let replacements = 0;
@@ -123,6 +151,22 @@ if (!process.versions.electron) {
       assert.deepEqual(BrowserWindow.getAllWindows(), windows);
       assert.equal(admissions, 0);
       assert.equal(messages.length, 0);
+      assert.equal(await draft(), "unsent draft");
+      assert.equal(await view.executeJavaScript('window.open("/studio/mcp-setup/codex") === null', false), true);
+      await view.executeJavaScriptInIsolatedWorld(999, [{ code: "true" }]);
+      assert.deepEqual(BrowserWindow.getAllWindows(), windows);
+      assert.equal(view.getURL(), before);
+      assert.equal(await draft(), "unsent draft");
+      for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y: 20, button: "left", clickCount: 1 });
+      const sibling = await opened.promise;
+      assert.notEqual(sibling, win);
+      assert.equal(sibling.webContents.getURL(), codex);
+      assert.equal(BrowserWindow.getAllWindows().length, windows.length + 1);
+      assert.equal(view.getURL(), before);
+      assert.equal(await draft(), "unsent draft");
+      assert.equal(admissions, 0);
+      assert.equal(messages.length, 0);
+      sibling.destroy();
       // Keep the unattributed loadURL landing as a separate negative control.
       for (const origin of ["unattributed", "subframe"]) {
         if (origin === "unattributed") await win.loadURL(codex);

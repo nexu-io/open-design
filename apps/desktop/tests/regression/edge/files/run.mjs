@@ -1,3 +1,4 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import * as storage from "./storage.mjs";
 import { sample, property, probe, disk, stream } from "./generate.mjs";
 import { audit } from "./audit.mjs";
@@ -246,9 +247,7 @@ for (const { key, fn, identity, assertion, evidence } of selected) {
   t.n++;
   times.set(group, t);
   totals[status]++;
-  fs.appendFileSync(
-    rows,
-    JSON.stringify({
+  emitResult(rows, {
       v: 1,
       ...identity,
       commit,
@@ -258,8 +257,7 @@ for (const { key, fn, identity, assertion, evidence } of selected) {
       ms: Math.round(performance.now() - start),
       attempt: 1,
       steps: [{ name: key, status, shot: null, assertion }],
-    }) + "\n",
-  );
+    });
 }
 if (shard === 1) {
   const advice = [];

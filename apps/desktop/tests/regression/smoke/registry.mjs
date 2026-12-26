@@ -3,6 +3,21 @@ import { fileURLToPath } from "node:url";
 
 export const tests = fileURLToPath(new URL("../../", import.meta.url));
 const registry = [];
+// Counts are per process, in launch order. Each remaining mode emits one PASS.
+const counts = {
+  "account-switch": { reauth: 2, recovery: 9 },
+  "browser-login": 6, clipboard: 3, close: 2, "download-feedback": 3, "download-resume": 6,
+  electron: { default: [23, 3] }, jobs: 9, menu: 3, "native-options": 4, preferences: 3,
+  "project-windows": { default: 6, slow: 6, "slow-clean": 5, continue: [7, 1], "hidden-editor": 4, "mac-editor": 9 },
+  storage: 7, "studio-recovery": 4, update: 36,
+};
+export function expectedPasses(c, index, platform) {
+  const modes = counts[c.name];
+  const value = typeof modes === "number" ? modes : modes?.[c.mode] ?? 1;
+  const count = Array.isArray(value) ? value[index] : value;
+  if (!Number.isInteger(count) || count < 1) throw Error("Unregistered PASS count");
+  return count + Number(c.name === "electron" && c.mode === "default" && !index && platform.startsWith("darwin-"));
+}
 function add(flow, name, modes = "default", options = {}) {
   for (const mode of modes.split(" ")) {
     registry.push({ name, flow, mode, file: name + "-smoke.mjs",
@@ -14,7 +29,7 @@ add("account", "account-switch", "switch", { stages: [["switch"], ["restart"]] }
 add("account", "account-switch", "window-close pending resume callback cancel decline-switch download failure timeout blank unsent empty window-state reauth owner-quit cold-safe cold-switch cold-guest cold-owner safe-switch");
 add("account", "account-switch", "embedded", { stages: [["--embedded", "switch"]] });
 add("account", "account-switch", "recovery", { node: true, file: "account-restart.mjs", timeout: 180000 });
-add("native", "agent-intent", "default", { node: true });
+add("native", "agent-intent", "default", { node: true, marker: "PASS offline Studio SPA, subframe, cancellation and native menu" });
 add("quit", "agent-quit", "rollback timeout", { linux: "Uses Linux agent discovery and a POSIX shell fixture" });
 add("login", "browser-login");
 add("native", "clipboard", "default", { node: true });
@@ -43,8 +58,8 @@ add("project", "project-windows", "continue", { stages: [["continue"], ["reopen"
 add("quit", "quit-flush", "cancel discard retry throw");
 add("quit", "quit", "default busy checkpoint-failure power stall throw upgrade-drain upgrade-stop windows");
 add("download", "storage", "default selected", { posix: "Needs chmod denial of directory writes" });
-add("login", "studio-expiry", "default", { marker: "live editor API 401 passed" });
-add("native", "studio-footer", "default", { marker: "204 1" });
+add("login", "studio-expiry", "default", { marker: "PASS Studio document recovery and live editor API 401 passed" });
+add("native", "studio-footer", "default", { marker: "PASS Studio footer" });
 add("recover", "studio-recovery");
 add("recover", "support", "default --safe-test --quit-before-paint");
 add("recover", "support", "--crash-recovery", { marker: "PASS offline renderer rebuilt after a real crash" });
@@ -56,9 +71,9 @@ add("recover", "support", "--renderer-crash", {
 for (const mode of ["--gpu-crash", "--recovery-paint"]) {
   add("recover", "support", mode, { stages: [["--quit-before-paint", mode]] });
 }
-add("quit", "unsent", "beforeinput early filters frame-controls frame-cross-origin frame-early frame-nested frame-open frame-sandbox paste quit-both quit-clean close-clean close-rich close-frame");
+add("quit", "unsent", "synthetic synthetic-frame composition drop undo beforeinput early filters frame-controls frame-cross-origin frame-early frame-nested frame-open frame-sandbox paste quit-both quit-clean close-clean close-rich close-frame");
 add("update", "update", "default", { node: true, file: "update-restart.mjs", timeout: 240000, marker: "PASS --safe-mode" });
-add("native", "window-state", "default", { marker: "quit before debounce" });
+add("native", "window-state", "default", { marker: "PASS quit before debounce" });
 add("native", "window-theme");
 
 export function discover(files = readdirSync(tests)) {

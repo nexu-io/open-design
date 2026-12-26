@@ -1,6 +1,7 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import { parseArgs } from 'node:util';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join,resolve } from 'node:path';
 import { blocked, journey, minimize, plan, shard, split, estimated } from './plan.mjs';
 import { Blocked, Finding } from './oracle.mjs';
@@ -86,7 +87,7 @@ async function attempt(item,attempt) {
 // subset probes within this shard, keyed by every axis of the input.
 const probes = new Map();
 function log(row) {
-  appendFileSync(results,JSON.stringify(row)+'\n');
+  emitResult(results, row);
   if (row.attempt === 1) probes.set(JSON.stringify(row.axes),row.status === 'fail' ? row.reason : null);
 }
 try {

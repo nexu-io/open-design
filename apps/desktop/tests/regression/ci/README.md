@@ -50,7 +50,7 @@ The planner freezes a regression-plan artifact before starting any shard.
 It contains jobs.json, per-host durations and prior minimized failure inputs.
 Each shard receives the same seed, case count, timings and replay data.
 The previous aggregate duration plus 25 percent headroom determines the
-number of 30-minute shards, capped at 24 per runner and family. First runs
+number of 15-minute shards, capped at 48 per runner and family. First runs
 use estimates. Missing timing data from a failed run increases the estimate.
 Only the next branch saves history. The reviewed in-tree failure corpus
 remains available on cold cache starts. Keep long-lived reproducers in source
@@ -76,13 +76,17 @@ to wait for queued or running Mac jobs on next-internal and fix/* branches.
 Reusable callers must grant actions: read and contents: read. The queue check
 takes at most two minutes on PRs and 55 minutes on full runs.
 
-Only one job runs per Mac architecture. PRs use Apple Silicon for up to 12
-minutes. Full runs use both architectures concurrently, at most two machines. Each
-host has up to 210 minutes for serialized installer shards and the soak test. The shard
-counts above describe logical work on Mac. Three queues share the same host
-and serialize package consumers, with two minutes reserved for PR uploads and five for full runs.
-The report expands each regression-data-macos-*-bundle using the frozen plan.
-An unfinished batch leaves missing evidence and fails the full gate.
+Mac uses the frozen plan and one job per logical shard. At most three
+Mac machines run concurrently across both architectures. Each shard uploads
+independently. PRs use Apple Silicon for up to 12 minutes. Full jobs allow
+55 minutes, including package setup, replay and failure shrinking.
+A missing artifact or incomplete case plan fails the full gate.
+
+Each producer writes a PASS receipt per successful case and attempt. The
+wrapper checks exact IDs and counts against expected.json and results.jsonl.
+Smoke subprocesses additionally require the registered stdout PASS count per
+launch. Timeout, termination and nonzero status always invalidate the launch.
+Deliberate crash scenarios check their kill witness and a separate restart.
 
 Open summary/overview.html for the Chinese, first-attempt overview. The
 classification in triage.json is provisional. Review individual artifacts

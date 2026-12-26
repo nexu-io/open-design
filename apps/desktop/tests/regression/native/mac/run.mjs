@@ -1,3 +1,4 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import { coldStarts, verdict } from "./explore.mjs";
 import { groups, assertions, before, expected, manual } from "./expected.mjs";
 import {
@@ -105,7 +106,7 @@ function record(name, status, reason, ms = 0, detail = "", simulated = false) {
       },
     ],
   };
-  appendFileSync(log, JSON.stringify(row) + "\n");
+  emitResult(log, row);
   console.log(name, status, reason ?? "", detail);
   if (status === "fail" || status === "invalid") process.exitCode = 1;
 }
@@ -154,7 +155,7 @@ function exploreAX(baseline, dist) {
         },
       );
       const stage = existsSync(journal) ? readFileSync(journal, "utf8") : "host unavailable";
-      const outcome = child.status === 0 ? stage : "host stopped during " + stage;
+      const outcome = !child.error && !child.signal && child.status === 0 ? stage : "host stopped during " + stage;
       trials[role].push(outcome);
       if (!["ok", "crashed"].includes(outcome)) break outer;
     }
@@ -204,8 +205,8 @@ function phase(name, dist) {
     }
   console.log("phase", name, child.status, child.signal, Date.now() - start, stage);
   if (active) {
-    const clean = child.status === 0;
-    const success = clean && active === "quit";
+    const clean = !child.error && !child.signal && child.status === 0;
+    const success = clean && active === "quit" && stage === "PASS quit";
     record(
       active,
       success ? "pass" : "fail",
@@ -216,7 +217,7 @@ function phase(name, dist) {
           : "Host exited or timed out during " + stage,
       Date.now() - start,
     );
-  } else if (child.status !== 0) process.exitCode = 1;
+  } else if (child.error || child.signal || child.status !== 0) process.exitCode = 1;
   for (const key of groups[name])
     if (!completed.has(key)) {
       const exited = key === "reopen" && active === "close" && child.status === 0;

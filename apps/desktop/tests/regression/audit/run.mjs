@@ -1,3 +1,4 @@
+import { emitResult } from "../ci/receipts.mjs";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,15 +54,18 @@ for (const test of plan) {
       XDG_CONFIG_HOME: root, XDG_CACHE_HOME: root, TMPDIR: root, TMP: root, TEMP: root };
     const child = spawnSync(gui ? binary : process.execPath, args,
       { timeout: flow === "install" ? 40000 : gui ? 30000 : 20000, killSignal: "SIGKILL", env, encoding: "utf8", windowsHide: true });
-    const unsupported = (key === "shadow" && [0, 13].includes(child.status)) ||
-      (key === "remount" && child.status === 12);
-    const status = unsupported ? "blocked" : child.status === 0 ? "pass" : "fail";
+    const clean = !child.error && !child.signal;
+    const unsupported = clean && ((key === "shadow" && [0, 13].includes(child.status)) ||
+      (key === "remount" && child.status === 12));
+    const markers = child.stdout?.split(/\r?\n/).filter(line => line.startsWith("PASS ")) ?? [];
+    const status = unsupported ? "blocked" : clean && child.status === 0 && markers.length === 1 &&
+      markers[0] === "PASS " + key ? "pass" : "fail";
     const row = { v: 1, ...identity(test), status, evidence: gui ? "electron" : "simulated", commit,
       ms: Math.round(performance.now() - begin), attempt: 1, steps: [{ name: key, status, shot: null, assertion }] };
     if (unsupported) row.reason = key === "remount" ? "已知限制 · 同值新输入框需要网页离开保护" : "已知限制 · 暂不支持 Shadow DOM 编辑器";
     if (status === "fail") {
       failures++;
-      let detail = child.error?.code ?? child.signal ?? "exit " + child.status;
+      let detail = child.error?.code ?? child.signal ?? (child.status === 0 ? "missing or duplicate PASS" : "exit " + child.status);
       if (!gui && child.status === 1 && child.stdout?.startsWith("{")) {
         const info = JSON.parse(child.stdout);
         detail = info.failure + (info.location ? " " + info.location : "");
@@ -73,7 +77,7 @@ for (const test of plan) {
       row.reason = assertion + " (" + detail + ")";
       console.log(key, detail);
     }
-    appendFileSync(results, JSON.stringify(row) + "\n");
+    emitResult(results, row);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5 }); }
 }
 console.log(platform, plan.length, "cases,", failures, "failures");

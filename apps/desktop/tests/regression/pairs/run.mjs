@@ -1,5 +1,6 @@
+import { emitResult } from "../ci/receipts.mjs";
 import { parseArgs } from "node:util";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
@@ -54,8 +55,8 @@ if (part===1) for (const feature of nativeOnly) {
 writeFileSync(join(dir,"expected.json"),JSON.stringify(expected,null,2));
 writeFileSync(join(dir,"exclusions.json"),"[]\n");
 function record(row) {
-  appendFileSync(results, JSON.stringify({ v:1, suite:"pairs", evidence:"simulated",
-    platform, commit, attempt:1, ...row, id:row.id + "." + platform }) + "\n");
+  emitResult(results, { v:1, suite:"pairs", evidence:"simulated",
+    platform, commit, attempt:1, ...row, id:row.id + "." + platform });
   if (["fail","blocked"].includes(row.status)) process.exitCode = 1;
 }
 
@@ -64,11 +65,16 @@ async function launch(root, id, axes, phase) {
     env: { ...process.env, OD_PAIR: JSON.stringify({ root, id, axes, phase, dir }) },
     stdio: "ignore", detached: process.platform !== "win32",
   });
+  let expired = false;
   const timeout = setTimeout(() => {
+    expired = true;
     if (process.platform === "win32") child.kill();
     else { try { process.kill(-child.pid, "SIGKILL"); } catch { /* already exited */ } }
   }, 35000);
-  try { return (await once(child, "exit"))[0] === 0; }
+  try {
+    const [code, signal] = await once(child, "exit");
+    return !expired && !signal && code === 0 && readFileSync(join(root, phase + ".done"), "utf8") === "PASS " + phase;
+  }
   catch { return false; }
   finally { clearTimeout(timeout); }
 }
@@ -82,7 +88,8 @@ async function run(axes, i) {
     try { state = JSON.parse(readFileSync(join(root, "steps.json"), "utf8")); } catch { /* launch failure */ }
     for (const [name, flow] of Object.entries(flows)) {
       const step = state[name];
-      const status = step?.status ?? "blocked";
+      const complete = name === "restart" ? restarted : ok;
+      const status = complete ? step?.status ?? "fail" : "fail";
       const reason = step?.reason ?? (ok && !restarted ? "Restart failed or timed out" : "Electron launch, timeout or prior step failure");
       const extra = (name === "network" ? ["disconnected","offline"] : name === "restart" ? ["safe"] : [])
         .map(key => ({ name:key, status:"pass", shot:id + "-" + key + ".png" }))

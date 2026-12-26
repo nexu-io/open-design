@@ -3,6 +3,7 @@
     "owner": "验证账号后写入活动映射，仅当前访客分区可认领访客归属",
     "test": "switch",
     "sites": [
+      "write-95e9902297af",
       "write-1bb0d780e76d",
       "write-e802320be8f0",
       "write-f1b2096280b6",

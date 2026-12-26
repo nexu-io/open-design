@@ -1,13 +1,17 @@
+import { emitResult } from "../ci/receipts.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import electron from "electron";
+import { discover, expectedPasses } from "../smoke/registry.mjs";
+import { verdict } from "../smoke/verdict.mjs";
+const registered = discover();
 import { checkChildren } from "./children.mjs";
 import { operations, generation, verifyGeneration, shrink } from "./model.mjs";
 
@@ -57,8 +61,10 @@ function launch(root, script, args = [], extra = {}, timeout = 45000) {
       const stages = [...stdout.matchAll(/^PASS (worker|native) (partial|ignored|changed)/gm)].map(m => m[1] + "." + m[2]);
       const failure = observed ? "trusted-edit-lost" :
         stderr.includes("trusted input not witnessed") ? "input-not-witnessed" : stdout.match(/^FAIL ([\w.-]+)/m)?.[1];
-      resolve({ code, signal, stdout, reason: expired ? "timeout" + (stages.length ? "-after-" + stages.at(-1) : "") : failure ??
-        (code === 0 && /^PASS /m.test(stdout) ? "" : "exit-" + (signal ?? code) + "-" + location) });
+      const smoke = registered.find(c => c.name + "-smoke" === script && c.mode === (args[0] || "default"));
+      const count = smoke ? expectedPasses(smoke, 0, process.platform) : script.endsWith("/resume") ? 6 : 1;
+      resolve({ code, signal, stdout, expired, reason: expired ? "timeout" + (stages.length ? "-after-" + stages.at(-1) : "") : failure ??
+        (code === 0 && !signal ? verdict({stdout}, count) : "exit-" + (signal ?? code) + "-" + location) });
     });
   });
 }
@@ -125,6 +131,7 @@ add("main", "recover", "SIGKILL after durable commit permits relaunch with the s
   () => isolated(async root => {
     const crash = await launch(root, processTest, ["main"], jitter);
     assert.ok(existsSync(join(root, "chaos-committed")));
+    assert.ok(!crash.expired);
     assert.ok(crash.signal === "SIGKILL" || process.platform === "win32" && crash.code !== 0 && crash.reason !== "timeout");
     await checkChildren(root);
     await check(root, processTest, ["restart"]);
@@ -191,6 +198,6 @@ for (const { meta, assertion, run, evidence } of selected) {
   const status = reason ? "fail" : "pass";
   const row = { ...meta, v: 1, commit, evidence, ms: Math.round(performance.now() - start), attempt: 1, status, reason,
     steps: [{ name: meta.axes.scenario, status, shot: null, assertion }] };
-  appendFileSync(join(out, "results.jsonl"), JSON.stringify(row) + "\n");
+  emitResult(join(out, "results.jsonl"), row);
   console.log(meta.id, status, row.ms, reason ?? "");
 }

@@ -66,5 +66,6 @@ app.whenReady().then(async () => {
     results.push(states);
   }
   for (const states of results) assert.deepEqual(states, ["visible", "auto", "visible"]);
+  console.log("PASS Studio footer after normal, download and 204 responses");
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

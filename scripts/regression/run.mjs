@@ -1,3 +1,4 @@
+import { verifyReceipts } from "../../apps/desktop/tests/regression/ci/receipts.mjs";
 import { batch, sampled, extraWindows, edge as isEdge } from "../../apps/desktop/tests/regression/ci/plan.mjs";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
@@ -90,6 +91,14 @@ async function main() {
     return;
   }
   const rows = readFileSync(file, "utf8").trim().split("\n").map(line => JSON.parse(line));
+  try {
+    if (result.error || result.signal || result.status === null) throw Error("Runner terminated before completion");
+    verifyReceipts(out, rows);
+  } catch (error) {
+    writeFileSync(join(out, "runner-failed"), error.message);
+    console.error(error.message);
+    process.exitCode = 1;
+  }
   if (edge) {
     const expected = join(out, "expected.json");
     const plan = existsSync(expected) ? JSON.parse(readFileSync(expected, "utf8")) : [];

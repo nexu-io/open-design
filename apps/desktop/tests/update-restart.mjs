@@ -22,7 +22,10 @@ for (const mode of ["--proxy", "--cross-origin", "--frame-empty", "--frame-dirty
   }
   const result = launch(mode);
   console.log(result.stdout);
+  assert.ifError(result.error);
+  assert.equal(result.signal, null);
   assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.match(/^PASS .+/gm)?.length, mode === "--upgrade" ? 15 : 1, mode);
   const expected = { "--upgrade": "after stop and disposal", "--restart": "SQLite draft restored" };
   assert.ok(result.stdout.includes(expected[mode] ?? "PASS " + mode));
 }

@@ -11,6 +11,7 @@ export function failThreeStarts(data, version, launch) {
   try {
     for (let crashes = 1; crashes <= 3; crashes++) {
       const result = launch();
+      assert.ifError(result.error);
       assert.equal(result.status, 1, result.stderr);
       assert.match(result.stderr, /non-regular SQLite path: .*shell-state\.sqlite-journal/);
       const saved = JSON.parse(readFileSync(join(data, "boot-sentinel.json"), "utf8"));

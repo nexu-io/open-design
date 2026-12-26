@@ -35,6 +35,6 @@ app.whenReady().then(async () => {
   assert.equal(failure, { auth: "proxy", portal: "redirect" }[mode]);
   assert.equal(body, failure ? "" : "local");
   server.close();
-  console.log("NETWORK_OK");
+  console.log("PASS NETWORK_OK");
   app.exit(0);
 }).catch(() => app.exit(1));

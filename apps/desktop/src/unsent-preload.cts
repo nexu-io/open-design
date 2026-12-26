@@ -7,9 +7,10 @@ let revision = 0;
 let watching: { token: number; resolve: (edited: boolean) => void } | undefined;
 
 function rememberEdit(event: Event): void {
+  if (!event.isTrusted) return;
   revision++;
-  if (event.isTrusted) watching?.resolve(true);
-  if (!event.isTrusted || !(event.target instanceof Node)) return;
+  watching?.resolve(true);
+  if (!(event.target instanceof Node)) return;
   const target = event.target instanceof Element ? event.target : event.target.parentElement;
   if (!target) return;
   if (target.matches("input,textarea")) {

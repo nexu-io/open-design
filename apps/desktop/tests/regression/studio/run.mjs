@@ -53,6 +53,7 @@ for (const SHARD of process.argv.slice(2).length ? process.argv.slice(2) : ["0",
   for (const entry of plan) entry.id = "studio." + platform + "." + prefix + "." + entry.key;
   fs.writeFileSync(join(output, "expected.json"), JSON.stringify(plan.map((x) => x.id)));
   let error = false;
+  const receipts = [];
   try {
     for (const PHASE of ["", "updated", "reopened"]) {
       const result = spawnSync(
@@ -76,12 +77,13 @@ for (const SHARD of process.argv.slice(2).length ? process.argv.slice(2) : ["0",
             HOME: PROFILE,
             XDG_CONFIG_HOME: PROFILE,
           },
-          stdio: "ignore",
+          stdio: ["ignore", "pipe", "ignore"], encoding: "utf8",
           timeout: PHASE ? 60000 : 420000,
           killSignal: "SIGKILL",
         },
       );
-      if (result.status !== 0) error = true;
+      if (result.status !== 0 || result.error || result.signal) error = true;
+      for (const line of (result.stdout || "").split(/\r?\n/)) if (line.startsWith("PASS ")) receipts.push(line.slice(5));
     }
   } finally {
     fs.rmSync(PROFILE, { recursive: true, force: true, maxRetries: 4 });
@@ -94,6 +96,17 @@ for (const SHARD of process.argv.slice(2).length ? process.argv.slice(2) : ["0",
         .split("\n")
         .map((line) => JSON.parse(line))
     : [];
+  const passed = rows.filter(r => r.status === "pass");
+  const valid = !error && receipts.length === passed.length && passed.every(r => receipts.filter(id => id === r.id).length === 1);
+  if (!valid) {
+    error = true;
+    for (const row of passed) {
+      row.status = "fail";
+      row.reason = "Termination or missing Studio PASS receipt";
+    }
+    fs.writeFileSync(file, rows.map(row => JSON.stringify(row) + "\n").join(""));
+  }
+  fs.writeFileSync(join(output, "receipts.json"), JSON.stringify(receipts));
   assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
   for (const row of rows) assert(plan.some((e) => e.id === row.id));
   for (const { id, key, flow, axes } of plan)

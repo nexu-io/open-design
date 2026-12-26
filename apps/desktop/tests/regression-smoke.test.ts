@@ -74,7 +74,7 @@ test("observed costs resize the next run and preserve original and minimized fai
   const history = join(dir, "history");
   remember(dir, jobs, history);
   const rates = JSON.parse(readFileSync(join(history, "timing-profile.json"), "utf8"));
-  assert.deepEqual(matrix(false, rates).filter(j => j.key === key).map(j => j.shard), ["1/2", "2/2"]);
+  assert.deepEqual(matrix(false, rates).filter(j => j.key === key).map(j => j.shard), ["1/3", "2/3", "3/3"]);
   assert.equal(readdirSync(join(history, key)).length, 2);
   assert.equal(JSON.parse(readFileSync(join(history, key + ".json"), "utf8")).copy, 234);
   remember(dir, jobs, history);
@@ -125,4 +125,38 @@ test("only recognized editor and Mac path limitations are attributed to known li
   assert.equal(classify({ reason: "Known limitation — Node ESM rejects encoded backslashes" })[0], 3);
   assert.equal(classify({ reason: "Known limitation — Chromium cannot initialize the Mac sandbox" })[0], 3);
   assert.notEqual(classify({ reason: "launch-SIGTRAP" })[0], 3);
+});
+
+test("a timed out real child fails even after printing its full PASS quota", async () => {
+  const { launch, verdict } = await import("./regression/smoke/verdict.mjs");
+  const result = await launch(process.execPath, ["-e",
+    'console.log("PASS start"); setInterval(() => {}, 1000)'], {}, 1000);
+  assert.equal(result.stdout.trim(), "PASS start");
+  assert.equal(verdict(result, 1), "timeout");
+});
+
+test("zero exit with missing PASS or a misleading stderr line cannot satisfy the registered count", async () => {
+  const { launch, verdict } = await import("./regression/smoke/verdict.mjs");
+  const result = await launch(process.execPath, ["-e",
+    'console.log("PASS first"); console.error("PASS second"); process.exitCode=0'], {}, 5000);
+  assert.equal(result.error, "");
+  assert.equal(verdict(result, 2), "PASS count 1 expected 2");
+  assert.equal(verdict({ stdout: "", error: "" }, 1), "PASS count 0 expected 1");
+  assert.equal(verdict({ stdout: "PASS one\nPASS two\n", error: "" }, 1), "PASS count 2 expected 1");
+  assert.equal(verdict({ stdout: "PASS one\n", error: "SIGTERM" }, 1), "SIGTERM");
+});
+
+test("structured PASS receipts must match the registered case, attempt and total", async t => {
+  const { emitResult, verifyReceipts } = await import("./regression/ci/receipts.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "receipts-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const rows = ["first", "second"].map(id => ({ id, status: "pass", attempt: 1 }));
+  writeFileSync(join(dir, "expected.json"), JSON.stringify(rows));
+  emitResult(join(dir, "results.jsonl"), rows[0]);
+  assert.throws(() => verifyReceipts(dir, rows), /Missing PASS/);
+  assert.throws(() => verifyReceipts(dir, rows.slice(0,1)), /incomplete/);
+  emitResult(join(dir, "results.jsonl"), rows[1]);
+  verifyReceipts(dir, rows);
+  writeFileSync(join(dir, "passes.log"), "PASS 1 first\nPASS 1 first\n");
+  assert.throws(() => verifyReceipts(dir, rows), /Duplicate/);
 });

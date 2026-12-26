@@ -30,7 +30,7 @@ export function matrix(quick, rates = {}) {
       const key = os + "-" + suite;
       const estimate = rates[key] ?? (suite === "edge-windows" ? 18000 : suite === "edge-mac" ? 9000 : 200);
       if (!Number.isFinite(estimate) || estimate <= 0) throw Error("Invalid timing for " + key);
-      const parts = extraWindows(suite) ? (suite === "windows-moves" ? 8 : 4) : !quick && edge(suite) ? Math.min(24, Math.ceil(estimate * batch(false) / 1800000)) : 1;
+      const parts = extraWindows(suite) ? (suite === "windows-moves" ? 8 : 4) : !quick && edge(suite) ? Math.min(48, Math.ceil(estimate * batch(false) / 900000)) : 1;
       for (let i = 1; i <= parts; i++) jobs.push({
         os, platform, suite, key, shard: quick && suite === "risk" ? "1/5" : i + "/" + parts,
         artifact: "regression-data-" + key + (parts === 1 ? "" : "-" + i + "-of-" + parts),

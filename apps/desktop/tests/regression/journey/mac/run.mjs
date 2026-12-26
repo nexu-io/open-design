@@ -1,3 +1,4 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import { expected, editorAxes } from "./expected.mjs";
 import { checkIdentity, checkProfile, checkDigest, observed } from "./checks.mjs";
 import assert from "node:assert/strict";
@@ -66,7 +67,7 @@ function record(name, status, reason, ms = 0, evidence = "packaged") {
   if (status === "pass") row.steps[0].assertion = observed(name, row.axes);
   if (status === "fail" && name === "retry") row.steps[0].assertion = reason;
   rows.set(name, row);
-  appendFileSync(file, JSON.stringify(row) + "\n");
+  emitResult(file, row);
   console.log(name, status, reason ?? "");
   if (status === "fail") process.exitCode = 1;
 }
@@ -238,7 +239,7 @@ function interactive(phase) {
   const started = entries.findLast(row => row.start);
   const current = started?.name ?? phase;
   const start = started?.start ?? Date.now();
-  const failed = result.status !== 0 || !entries.some(row => row.name === current && row.status);
+  const failed = result.error || result.signal || result.status !== 0 || entries.filter(row => row.name === current && row.status).length !== 1;
   for (const row of entries) {
     if (row.status && !(failed && row.name === current)) {
       record(row.name, row.status, row.reason, row.ms, "electron");

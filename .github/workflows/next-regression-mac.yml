@@ -2,6 +2,8 @@ name: Next regression Mac allocation
 on:
   workflow_call:
     inputs:
+      product:
+        type: string
       arm64:
         type: string
       intel:
@@ -21,7 +23,16 @@ jobs:
       actions: read
     outputs:
       ready: ${{ steps.queue.outputs.ready }}
+      jobs: ${{ steps.shards.outputs.jobs }}
     steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: regression-plan
+          path: regression-history
+      - id: shards
+        run: |
+          jobs=$(jq -c '[.[] | select(.os | startswith("macos-"))] | sort_by(.suite,.shard,.os)' regression-history/jobs.json)
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
       - name: Give queued internal and fix branch Mac checks priority
         id: queue
         env:
@@ -49,14 +60,14 @@ jobs:
     if: needs.mac-ready.outputs.ready == 'true'
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-15"]' || '["macos-15", "macos-15-intel"]') }}
+        include: ${{ fromJSON(needs.mac-ready.outputs.jobs) }}
+    name: ${{ matrix.suite }} / ${{ matrix.os }} / ${{ matrix.shard }}
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 210 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 55 }}
     steps:
-      - run: echo "BATCH_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -70,7 +81,7 @@ jobs:
       - name: Check out the native Mac comparison baseline
         id: prior
         continue-on-error: true
-        if: github.event_name != 'pull_request'
+        if: matrix.suite == 'native'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -92,15 +103,18 @@ jobs:
         with:
           name: regression-plan
           path: regression-history
-      - name: Run the scheduled suites in one Mac allocation
+      - name: Run one Mac shard
+        if: matrix.suite != 'journey' || (matrix.os == 'macos-15' && !inputs.arm64) || (matrix.os == 'macos-15-intel' && !inputs.intel)
         env:
-          HOST_LABEL: ${{ matrix.os }}
-          VERIFIED: ${{ matrix.os == 'macos-15' && inputs.arm64 || matrix.os == 'macos-15-intel' && inputs.intel || '' }}
-        run: node scripts/regression/mac.mjs
-      - if: always()
+          SUITE: ${{ matrix.suite }}
+          SHARD: ${{ matrix.shard }}
+          HISTORY: regression-history/${{ matrix.key }}
+          PRODUCT: ${{ inputs.product || github.sha }}
+        run: node scripts/regression/run.mjs "$SUITE" evidence "$SHARD" "$PRODUCT"
+      - if: always() && hashFiles('evidence/**') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: regression-data-${{ matrix.os }}-bundle
+          name: ${{ matrix.artifact }}
           path: evidence/
           if-no-files-found: error
           retention-days: 5

@@ -1,7 +1,8 @@
+import { emitResult } from "../../ci/receipts.mjs";
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { internalName, appId } from '../../../../src/next-identity.ts';
@@ -44,14 +45,14 @@ const env = { ...process.env, OD_NAME: internalName, OD_ID: appId, OD_REMOVE: re
 const ps = (action, timeout = 60000) => {
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', join(import.meta.dirname, 'observe.ps1'), action],
     { env, timeout, encoding: 'utf8' });
-  if (r.status !== 0) throw Error(action + ' ' + (r.error?.code ?? r.status) + ' ' +
+  if (r.error || r.signal || r.status !== 0) throw Error(action + ' ' + (r.error?.code ?? r.status) + ' ' +
     (r.stderr?.match(/observe\.ps1:\d+|FullyQualifiedErrorId\s*:\s*[\w.]+/g) ?? []).join(' '));
   return r.stdout.trim();
 };
 const state = () => JSON.parse(ps('state'));
 const run = (file, args, expected = 0) => {
   const r = spawnSync(file, args, { timeout: 180000, windowsVerbatimArguments: true, stdio: 'ignore' });
-  if (r.status !== expected) throw Error('NSIS exit ' + (r.error?.code ?? r.status) + ', expected ' + expected);
+  if (r.error || r.signal || r.status !== expected) throw Error('NSIS exit ' + (r.error?.code ?? r.status) + ', expected ' + expected);
 };
 let available = hosted && existsSync(source);
 let isolated = false;
@@ -84,7 +85,7 @@ function record(data) {
     item.assertion = assertions[item.name];
     assert(item.assertion, 'Missing step assertion: ' + item.name);
   }
-  appendFileSync(results, JSON.stringify(row) + '\n');
+  emitResult(results, row);
   console.log(row.id, row.status, row.ms, row.reason ?? '');
   if (row.status === 'fail' || row.status === 'not-run') process.exitCode = 1;
 }
@@ -271,7 +272,7 @@ function internalJourney() {
     clean(state());
     const result = spawnSync(installer, ['/S'], { timeout: 180000, stdio: 'ignore',
       env: { ...env, TEMP: scratch, TMP: scratch } });
-    if (result.status !== 0) {
+    if (result.error || result.signal || result.status !== 0) {
       const log = join(scratch, 'od-nsis-fixture.log');
       const event = existsSync(log) && readFileSync(log, 'utf16le').match(/Setup stage [a-z-]+ failed at line [0-9]+/);
       throw Error('CJK TEMP install exit ' + (result.error?.code ?? result.status) + ' ' + (event?.[0] ?? ''));
@@ -304,7 +305,7 @@ function fixtureCases() {
       join(import.meta.dirname, 'transaction.ps1'), action], {
       env: { ...env, OD_FIXTURE_DIR: folder, ...extra }, encoding: 'utf8', timeout: 180000,
     });
-    if (r.status !== expected) throw Error('Fixture exit ' + (r.error?.code ?? r.status) + ' ' +
+    if (r.error || r.signal || r.status !== expected) throw Error('Fixture exit ' + (r.error?.code ?? r.status) + ' ' +
       (r.stderr?.match(/Setup stage [a-z-]+ failed at line \d+|transaction\.ps1:\d+/g) ?? []).join(' '));
   }
   const simulated = (name, flow, action) => step(name, flow, action, 'simulated');

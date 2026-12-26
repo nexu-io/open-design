@@ -49,9 +49,19 @@ const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promis
 export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
   return probing.get(view)?.url === url;
 }
+
+// Each disable queues a sheet on macOS. Reuse our lock through flush and
+// release only sheets we installed, never another dialog's disabled state.
+const lockedEditors = new WeakSet<BrowserWindow>();
 export function lockEditor(win: BrowserWindow): void {
   cancelLeave(win);
+  if (!win.isEnabled()) return;
   win.setEnabled(false);
+  lockedEditors.add(win);
+}
+
+export function unlockEditor(win: BrowserWindow): void {
+  if (lockedEditors.delete(win) && !win.isDestroyed()) win.setEnabled(true);
 }
 
 type Decision = "cancel" | "allow" | "discard";
@@ -60,23 +70,24 @@ type Snapshot = {
   win: BrowserWindow;
   revision?: number | null;
   forced: boolean;
+  retry: boolean;
   capture(includeDraft?: boolean): Promise<void>;
   current(): boolean;
   valid(includeDraft?: boolean, closing?: boolean | "probe"): Promise<boolean>;
 };
 
-// Same-site reloads can reuse a frame. Count commits, never 204 probes.
-const documents = new WeakMap<Electron.WebContents, number>();
+// Same-site reloads can reuse a frame. Reset on commits, never 204 probes.
+const documents = new WeakMap<Electron.WebContents, { retry: boolean }>();
 export function editorSnapshot(win: BrowserWindow): Snapshot {
   const view = win.webContents;
   if (!documents.has(view)) {
-    documents.set(view, 0);
-    view.on("did-navigate", () => documents.set(view, documents.get(view)! + 1));
+    documents.set(view, { retry: false });
+    view.on("did-navigate", () => documents.set(view, { retry: false }));
   }
-  const document = documents.get(view);
+  const document = documents.get(view)!;
   const frame = view.mainFrame;
   let edited = false, checked = false;
-  const current = () => !edited && !win.isDestroyed() && view === win.webContents &&
+  const sameDocument = () => !win.isDestroyed() && view === win.webContents &&
     documents.get(view) === document && view.mainFrame === frame;
   async function read(includeDraft: boolean) {
     const code = includeDraft ? "window.editRevision?.(true)" : "window.editRevision?.()";
@@ -89,22 +100,29 @@ export function editorSnapshot(win: BrowserWindow): Snapshot {
     return value;
   }
   return {
-    win, current, forced: false,
+    win, forced: false, retry: document.retry,
+    current() {
+      if (!sameDocument()) return false;
+      if (!edited || this.forced) return true;
+      document.retry = true;
+      return false;
+    },
     async capture(includeDraft = true) { this.revision = await read(includeDraft); },
     async valid(includeDraft = true, closing: boolean | "probe" = false) {
-      if (this.forced || checked) return current();
-      if (!current()) return false;
+      if (this.forced || checked) return this.current();
+      if (!this.current()) return false;
       if (this.revision === undefined) return !view.getURL() || view.isCrashed() || view.isLoadingMainFrame();
       try {
         // Subscribe before the last read. A flush must never wait for a renderer.
         if (closing) void view.executeJavaScriptInIsolatedWorld(999, [{ code: `window.watchLeave(${this.revision},${++nextLeave})` }])
           .then(changed => { edited = changed === true; }, () => { edited = true; });
-        const unchanged = unchangedEditor(this.revision, await read(includeDraft)) && current();
+        const unchanged = unchangedEditor(this.revision, await read(includeDraft));
+        if (closing && !unchanged) edited = true;
         checked = closing === "probe" && unchanged;
-        return unchanged;
+        return this.current() && unchanged;
       } catch (error) {
         if (closing === "probe" || !includeDraft) throw error;
-        return current() && decide(win, "unresponsive", closing ? this : undefined) === "discard" && current();
+        return sameDocument() && decide(win, "unresponsive", closing ? this : undefined) === "discard" && this.current();
       }
     },
   };
@@ -145,7 +163,7 @@ function decide(win: BrowserWindow, answer: Answer, closing?: Snapshot | "hide")
       buttons: hide ? text.hideButtons : force ? text.forceButtons : text.leaveButtons,
     });
     if (choice !== 1) return "cancel";
-    if (force && closing && closing !== "hide") closing.forced = true;
+    if (closing && closing !== "hide" && (force || closing.retry)) closing.forced = true;
     return "discard";
   } catch { return "cancel"; }
 }
@@ -193,6 +211,13 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
       }
       await snapshot?.capture();
       if (settled || win.isDestroyed()) return;
+      // A late edit vetoed the last close. Give the user an explicit way
+      // out of a moving revision, scoped to that same document only.
+      if (closing && snapshot?.retry) {
+        documents.get(view)!.retry = false;
+        lockEditor(win);
+        return confirmClose();
+      }
       if (await hasUnsent(view, updating)) return confirmClose();
       if (settled || win.isDestroyed()) return;
       attachProbe(view);
@@ -247,7 +272,7 @@ export function guardClose(
   trackEdits(view);
   const windows = () => group?.windows() ?? [win];
   const resume = onCancel ?? (() => {
-    for (const editor of windows()) if (!editor.isDestroyed()) editor.setEnabled(true);
+    for (const editor of windows()) unlockEditor(editor);
   });
   let pending = false;
   function request(event: Electron.Event, local = false): void {

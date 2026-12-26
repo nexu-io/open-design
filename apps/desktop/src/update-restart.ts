@@ -1,7 +1,7 @@
 import { needsPreviewWarning } from "@open-design/desktop-core";
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
-import { allValid, confirmLeave, isCloseProbe, editorSnapshot, lockEditor } from "./close.js";
+import { allValid, confirmLeave, isCloseProbe, editorSnapshot, lockEditor, unlockEditor } from "./close.js";
 import { flushStore } from "./shutdown.js";
 
 export const quitBudgetMs = 9000;
@@ -140,7 +140,7 @@ export async function prepareRestart(
       win.webContents.off("render-process-gone", cancel);
       win.webContents.off("did-start-navigation", navigation);
       win.webContents.off("did-navigate", cancel);
-      if (!committed) win.setEnabled(true);
+      if (!committed) unlockEditor(win);
     }
   }
 }

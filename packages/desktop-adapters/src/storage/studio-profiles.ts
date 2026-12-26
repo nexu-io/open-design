@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstatSync } from "node:fs";
+import { accessSync, constants, lstatSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
@@ -22,19 +22,32 @@ export function studioProfiles(root: string, repair = false): { file: SafeJsonFi
   return { file, initial: saved.data };
 }
 
-// A directory name is never proof of a login. A verified account can reclaim
-// its exact keyed partition. A guest UUID without an owner cannot be inferred.
+// Beta 1–3 treat a null owner as permission for *any* account to use the
+// guest partition. Reserve a valid v1 key when the real owner is unknown.
+const unknownOwner = "0".repeat(24);
+
+function partitionExists(root: string, id: string): boolean {
+  const path = join(root, "profile", "Partitions", "studio-v2-" + id);
+  assertNoSymlinkPath(path);
+  const existing = lstatSync(path, { throwIfNoEntry: false });
+  if (!existing) return false;
+  if (!existing.isDirectory()) throw Object.assign(Error("Invalid partition directory"), { code: "ENOTDIR" });
+  accessSync(path, constants.R_OK | constants.W_OK | constants.X_OK);
+  return true;
+}
+
+// A verified account may reclaim its exact keyed partition, never an
+// unidentified guest directory. Only a fresh guest can acquire a new owner.
 export function studioPartition(root: string, mapping: Profiles, key: string | null): { name: string; owner: string | null } {
-  let id = "guest-" + mapping.guest;
-  if (key && key !== mapping.owner) {
+  if (key && (key !== mapping.owner || key === unknownOwner)) {
     if (!/^[0-9a-f]{24}$/.test(key)) throw Error("Invalid partition key");
-    const path = join(root, "profile", "Partitions", "studio-v2-" + key);
-    assertNoSymlinkPath(path);
-    const existing = lstatSync(path, { throwIfNoEntry: false });
-    if (existing && !existing.isDirectory()) throw Error("Invalid partition directory");
-    if (mapping.owner || mapping.active || existing) id = key;
+    if (partitionExists(root, key) || mapping.owner || mapping.active) {
+      return { name: "persist:studio-v2-" + key, owner: mapping.owner ?? unknownOwner };
+    }
   }
-  return { name: "persist:studio-v2-" + id, owner: id === key ? mapping.owner : key ?? mapping.owner };
+  const guest = "guest-" + mapping.guest;
+  partitionExists(root, guest);
+  return { name: "persist:studio-v2-" + guest, owner: key ?? mapping.owner };
 }
 
 export function startupRepair(root: string, error: JsonStorageError): {

@@ -88,3 +88,5 @@ if (fault === "ok") {
     process.exitCode = 1;
   }
 }
+
+if (!process.exitCode) console.log("PASS login");

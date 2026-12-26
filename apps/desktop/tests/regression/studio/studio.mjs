@@ -196,7 +196,7 @@ async function run(flow, key, fn, axes = {}) {
       reason,
     };
     fs.appendFileSync(join(OUTPUT, "results.jsonl"), JSON.stringify(row) + "\n");
-    console.log(key, status, reason || "");
+    if (status === "pass") console.log("PASS " + row.id);
   }
   const timer = setTimeout(() => {
     record("fail", "timeout");
@@ -233,7 +233,7 @@ const picture = 'img[src*="/assets/picture/"]';
 async function transfers() {
   let items;
   const w = win.webContents;
-  const downloads = attachDownloads(win, []);
+  const downloads = attachDownloads(win, [], runtime);
   attachContextMenu(win, zh, []);
   Menu.prototype.popup = function () {
     items = this.items;
@@ -510,7 +510,7 @@ async function risk(row, index) {
     }
     if (activity === "download") {
       const output = join(PROFILE, "pair-" + index + ".png");
-      const downloads = attachDownloads(win, []);
+      const downloads = attachDownloads(win, [], runtime);
       win.webContents.session.once("will-download", (e, item) => {
         if (!e.defaultPrevented) item.setSavePath(output);
       });

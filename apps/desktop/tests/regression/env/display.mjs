@@ -45,6 +45,6 @@ app.whenReady().then(async () => {
   await profile.setProxy({ mode: "fixed_servers", proxyRules: "127.0.0.1:" + proxy.address().port });
   assert.equal(await (await profile.fetch("http://env.invalid/")).text(), "local");
   proxy.close();
-  console.log("DISPLAY_OK");
+  console.log("PASS DISPLAY_OK");
   app.exit(0);
 }).catch(() => { console.log("FAILED " + step); app.exit(1); });

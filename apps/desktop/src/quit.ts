@@ -5,7 +5,7 @@ import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
-import { guardClose, confirmLeave, lockForLeave, cancelLeave } from "./close.js";
+import { guardClose, confirmLeave, lockForLeave, cancelLeave, lockEditor, unlockEditor } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
@@ -128,7 +128,7 @@ export function attachQuit(
   function resume(): void {
     clearIntent();
     validLeave = undefined;
-    if (!group?.switching) for (const editor of windows()) editor.setEnabled(true);
+    for (const editor of windows()) if (!group?.switching || editor === win) unlockEditor(editor);
     runtime.reports?.pause(false);
     login?.resume();
   }
@@ -174,20 +174,20 @@ export function attachQuit(
       }
       const permission = await lockForLeave(win, undefined, true);
       if (!permission || win.isDestroyed() || getState().quit.phase !== "Idle") return;
-      if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       try { profile.flushStorageData(); }
       catch {
         await dialog.showMessageBox(win, { message: (zh ? projectText.zh : projectText.en).saveFailed });
         return;
       }
       if (!await permission.snapshot.valid(true, true) || getState().quit.phase !== "Idle") return;
+      if (!confirmDownloads(win, own, false, true) || !permission.snapshot.current() || getState().quit.phase !== "Idle") return;
       own.closing = true;
       retainTransfers(runtime, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
       win.destroy();
     } finally {
       group.closingOne = false;
-      if (action === "close" && !win.isDestroyed() && !group.switching) win.setEnabled(true);
+      if (action === "close" && !group.switching) unlockEditor(win);
     }
   }
   registerEditor(runtime, {
@@ -251,7 +251,7 @@ export function attachQuit(
     clearTimeout(deadline);
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
-    win.setEnabled(true);
+    unlockEditor(win);
     let choice = 0;
     try {
       choice = dialog.showMessageBoxSync(win, {
@@ -274,7 +274,7 @@ export function attachQuit(
     const { attempt } = getState().quit;
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
-    if (interactive) for (const editor of windows()) editor.setEnabled(false);
+    if (interactive) for (const editor of windows()) lockEditor(editor);
     if (!discard && !prevalidated) {
       if (login && !await within(login.settle(), flushUntil - now())) ok = false;
       try { profile.flushStorageData(); } catch { ok = false; }

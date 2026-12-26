@@ -86,7 +86,7 @@ app
   .then(exercise)
   .then(
     () => {
-      console.log("EDGE_OK");
+      console.log("PASS EDGE_OK");
       app.exit(0);
     },
     (err) => {

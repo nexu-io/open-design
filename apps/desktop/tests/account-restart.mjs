@@ -24,7 +24,7 @@ function run(root, mode) {
     else assert.equal(result.signal, "SIGKILL");
   } else {
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /PASS/);
+    assert.equal(result.stdout.match(/^PASS .+/gm)?.length, mode === "reauth" ? 2 : 1);
     console.log(result.stdout.trim());
   }
 }

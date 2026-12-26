@@ -1,9 +1,10 @@
-import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { emitResult } from "../ci/receipts.mjs";
+import { launch, verdict } from "./verdict.mjs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { discover, tests, incompatible, smokeId, manifest } from "./registry.mjs";
+import { discover, tests, expectedPasses, incompatible, smokeId, manifest } from "./registry.mjs";
 
 const { values: { out, shard, commit, only } } = parseArgs({ options: {
   out: { type: "string" }, shard: { type: "string" }, commit: { type: "string" }, only: { type: "string" },
@@ -44,25 +45,6 @@ function sanitize(str) {
   return str.replaceAll("\\", "/").replace(/(?:https?|file|data|blob|od-fixture):\S+/gi, "[url]")
     .replace(/(?:[A-Za-z]:)?\/[^\s'"]+/g, "[path]").replace(/\S+@\S+/g, "[account]")
     .replace(/\b[\da-f-]{24,}\b/gi, "[id]").replace(/(?:cookie|token|authorization|account|password|secret).*$/gim, "[private]");
-}
-function launch(bin, args, env, timeout) {
-  return new Promise(resolveRun => {
-    const child = spawn(bin, args, { env, detached: !windows, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "", error = "";
-    for (const stream of [child.stdout, child.stderr])
-      stream.on("data", chunk => { output = (output + chunk).slice(-256000); });
-    child.on("error", e => { error = e.code; });
-    const timer = setTimeout(() => {
-      error = "timeout";
-      if (!child.pid) return;
-      if (windows) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"]);
-      else { try { process.kill(-child.pid, "SIGKILL"); } catch { /* already exited */ } }
-    }, timeout);
-    child.on("close", (code, signal) => {
-      clearTimeout(timer);
-      resolveRun({ output, error: error || (code === 0 ? "" : signal || "exit " + code) });
-    });
-  });
 }
 async function run(c) {
   const id = smokeId(c, platform);
@@ -105,10 +87,10 @@ async function run(c) {
       const args = c.node ? [file, ...(c.file === "account-restart.mjs" ? [electron] : []), ...flags]
         : [...flags, "--user-data-dir=" + root, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
           join(import.meta.dirname, "capture.mjs"), ...(c.name === "jobs" ? [root] : stage)];
-      const { output, error } = await launch(c.node ? process.execPath : host, args, env, c.timeout);
+      const result = await launch(c.node ? process.execPath : host, args, env, c.timeout);
       const markers = [c.marker ?? "PASS", ...(index === 0 ? Object.values(c.helpers ?? {}) : [])];
-      const missing = markers.find(marker => !output.includes(marker));
-      reason = error || (missing && "Missing assertion output " + missing);
+      const { output, stdout } = result;
+      reason = verdict(result, expectedPasses(c, index, platform), markers);
       const log = id + "." + index + ".log";
       writeFileSync(join(out, log), sanitize(output));
       let shot = null;
@@ -116,7 +98,7 @@ async function run(c) {
         shot = id + ".png";
         copyFileSync(env.OD_FRAME, join(out, shot));
       }
-      const checks = output.split(/\r?\n/).filter(line => /^PASS |^204 1 |^quit before debounce |API 401 passed|AssertionError/.test(line));
+      const checks = stdout.split(/\r?\n/).filter(line => /^PASS |^204 1 |^quit before debounce |API 401 passed|AssertionError/.test(line));
       const assertion = checks.length ? sanitize(checks.join(" · ")).slice(0, 1000) : undefined;
       steps.push({ name: log, status: reason ? "fail" : "pass", shot, assertion });
       if (reason) break;
@@ -127,7 +109,7 @@ async function run(c) {
 }
 for (const c of cases) {
   const row = await run(c);
-  appendFileSync(results, JSON.stringify(row) + "\n");
+  emitResult(results, row);
   console.log(row.id, row.status, row.ms, row.reason ?? "");
   if (!["pass", "invalid"].includes(row.status)) process.exitCode = 1;
 }

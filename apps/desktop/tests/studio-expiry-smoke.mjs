@@ -64,6 +64,6 @@ app.whenReady().then(async () => {
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent");
   assert.equal(view.getURL(), local + "project/p_1");
   assert.equal(logins, 1);
-  console.log("Studio document recovery and live editor API 401 passed");
+  console.log("PASS Studio document recovery and live editor API 401 passed");
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

@@ -82,6 +82,6 @@ async function exercise() {
   const decision = await confirmLeave(win);
   return decision === "cancel" && prompts && await run('field().value === "草稿-42"') ? 0 : mode === "shadow" ? 13 : 12;
 }
-exercise().then(code => app.exit(code), error => {
+exercise().then(code => { if (!code) console.log("PASS " + mode); app.exit(code); }, error => {
   console.error(error.name, error.code ?? "fixture"); app.exit(99);
 });

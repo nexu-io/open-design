@@ -920,7 +920,12 @@ async function exercise() {
       await capture(phase);
       app.once("will-quit", () => journal({ stage: "will-quit" }));
       win.once("closed", () => journal({ stage: "closed" }));
-      if (phase === "quit") app.quit();
+      if (phase === "quit") {
+        app.once("quit", (_, code) => {
+          if (code === 0 && BrowserWindow.getAllWindows().length === 0) journal({ stage: "PASS quit" });
+        });
+        app.quit();
+      }
       else win.close();
       await wait(() => !frames().length);
       await delay(2000);
