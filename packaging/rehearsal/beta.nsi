@@ -23,8 +23,8 @@ LangString Kept ${LANG_ENGLISH} "Modified files were preserved in the applicatio
 LangString Kept ${LANG_SIMPCHINESE} "已修改的文件保留在程序目录中。"
 LangString RemoveFailed ${LANG_ENGLISH} "OpenDesign could not be uninstalled. Quit OpenDesign and retry."
 LangString RemoveFailed ${LANG_SIMPCHINESE} "未能卸载 OpenDesign。请退出 OpenDesign 后重试。"
-LangString Busy ${LANG_ENGLISH} "Windows could not remove some files. Close OpenDesign, wait a few seconds and try again."
-LangString Busy ${LANG_SIMPCHINESE} "Windows 暂时无法移除部分文件。请关闭 OpenDesign，稍后再试。"
+LangString Busy ${LANG_ENGLISH} "Files are in use or access is denied. Close OpenDesign, check permissions and retry."
+LangString Busy ${LANG_SIMPCHINESE} "文件被占用或没有权限。请关闭 OpenDesign，检查权限后重试。"
 Function un.onInit
   IfSilent confirmed
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(RemovePrompt)" IDYES confirmed
@@ -43,8 +43,8 @@ LangString Running ${LANG_SIMPCHINESE} "OpenDesign 正在运行。请先退出 O
 LangString Failed ${LANG_ENGLISH} "Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry."
 LangString Failed ${LANG_SIMPCHINESE} "无法验证或安装 OpenDesign。请检查程序目录和快捷方式后重试。"
 
-LangString Preserved ${LANG_ENGLISH} "OpenDesign was installed. Your previous folder was saved under $LOCALAPPDATA\Programs as ${INTERNAL} - Saved files followed by a unique ID."
-LangString Preserved ${LANG_SIMPCHINESE} "OpenDesign 已安装。原文件夹已保留在 $LOCALAPPDATA\Programs 下，名称以 ${INTERNAL} - Saved files 开头。"
+LangString Preserved ${LANG_ENGLISH} "Your previous files are in:$\r$\n$LOCALAPPDATA\Programs\$6"
+LangString Preserved ${LANG_SIMPCHINESE} "原文件夹已保留在以下位置：$\r$\n$LOCALAPPDATA\Programs\$6"
 LangString Conflict ${LANG_ENGLISH} "Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry."
 LangString Conflict ${LANG_SIMPCHINESE} "安装目录中有无法确认归属的文件。请将 Programs 下的 OpenDesign Next Test 文件夹移至安全位置后重试。"
 
@@ -63,6 +63,12 @@ Page instfiles
 !endif
 
 ; Both operations run the copy embedded in this executable, never installed scripts.
+!macro SetupError code message result
+  StrCmp $0 ${code} 0 +3
+  SetErrorLevel ${result}
+  StrCpy $Failure "$(${message})"
+!macroend
+
 !macro RunSetup action
   ; Check the original value before extracting plugins or starting PowerShell.
   ReadEnvStr $0 TMP
@@ -112,6 +118,11 @@ extract:
   StrCmp $0 error policyBlocked
   StrCmp $0 1260 policyBlocked
   !ifndef GENERATE
+    IfFileExists "$PLUGINSDIR\saved.txt" 0 +5
+    FileOpen $2 "$PLUGINSDIR\saved.txt" r
+    FileReadUTF16LE $2 $6
+    FileClose $2
+    MessageBox MB_ICONINFORMATION "$(Preserved)" /SD IDOK
     StrCpy $Completion "$(^Completed)"
     StrCmp $1 "MissingShortcutFolder" 0 +2
     StrCpy $Completion "$(MissingFolder)"
@@ -122,9 +133,7 @@ extract:
     MessageBox MB_ICONINFORMATION "$(Kept)" /SD IDOK
     Goto done
   !else
-    StrCmp $0 14 0 +3
-    MessageBox MB_ICONINFORMATION "$(Preserved)" /SD IDOK
-    Goto done
+    StrCmp $0 14 done
     StrCmp $0 11 0 failed
     MessageBox MB_YESNO|MB_ICONINFORMATION "$(AlreadyInstalled)" /SD IDNO IDNO done
     Exec '"${ROOT}\${INTERNAL}.exe"'
@@ -147,21 +156,12 @@ failed:
     Quit
   !else
     StrCpy $Failure "$(Failed)"
-    StrCmp $0 15 0 +3
-    SetErrorLevel 15
-    StrCpy $Failure "$(Conflict)"
-    StrCmp $0 32 0 +3
-    SetErrorLevel 32
-    StrCpy $Failure "$(SourceBusy)"
-    StrCmp $0 206 0 +3
-    SetErrorLevel 206
-    StrCpy $Failure "$(LongTarget)"
-    StrCmp $0 17 0 +2
-    StrCpy $Failure "$(Restored)"
-    StrCmp $0 12 0 +2
-    StrCpy $Failure "$(NewerInstalled)"
-    StrCmp $0 13 0 +2
-    StrCpy $Failure "$(Running)"
+    !insertmacro SetupError 15 Conflict 15
+    !insertmacro SetupError 32 SourceBusy 32
+    !insertmacro SetupError 206 LongTarget 206
+    !insertmacro SetupError 17 Restored 1
+    !insertmacro SetupError 12 NewerInstalled 1
+    !insertmacro SetupError 13 Running 1
     ; Stop in the install section. Returning to instfiles would show Completed.
     IfSilent +3
     SendMessage $HWNDPARENT ${WM_SETTEXT} 0 "STR:$(NotInstalled)"

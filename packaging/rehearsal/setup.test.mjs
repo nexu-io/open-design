@@ -184,7 +184,9 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
     function Get-ItemProperty { return $registry }
     function Get-ItemPropertyValue { return $registry.Inventory }
     function Set-ItemProperty($LiteralPath, $Name, $Value) { $registry[$Name] = $Value }
-    function Register-Beta($version, $digest) { [IO.File]::WriteAllText($key, 'registered'); $registry.DisplayVersion = $version; $registry.Inventory = $digest }
+    function Register-Beta($version, $digest) {
+        if ($stop -eq 'registration') { throw 'Interrupted' }
+        [IO.File]::WriteAllText($key, 'registered'); $registry.DisplayVersion = $version; $registry.Inventory = $digest }
     function Unregister-Beta { [IO.File]::Delete($key); $registry.Clear() }
     function Confirm-Record($version, $digest) {
         if ($registry.DisplayVersion -cne $version -or $registry.Inventory -ne $digest) { throw 'Stale registration' }
@@ -250,6 +252,67 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
             $identity = Get-Content -Raw (Join-Path $builds.A identity.json) | ConvertFrom-Json
             Confirm-Tree $root $version $registry.Inventory
         }
+    }
+    # Reproduce the review fixture with real renames, receipts and directory IDs.
+    if (!$IsWindows) {
+        function Get-DirectoryId($dir) {
+            Confirm-Directory $dir
+            if ($IsMacOS) { return (& stat -f '%d:%i' $dir) }
+            return (& stat -c '%d:%i' -- $dir)
+        }
+        function Move-Leftovers($saved, $expected) {
+            if ((Get-DirectoryId $root) -cne $expected) { throw 'Changed original' }
+            [IO.Directory]::Move($root, $saved)
+        }
+    } else { function Get-DirectoryId($dir) { [SetupDirectory]::Identity($dir) } }
+    foreach ($case in 'prepared','preserved','registration','replace-original','replace-saved','conflict','link') {
+        $programs = Join-Path $PSScriptRoot $case
+        $root = Join-Path $programs installed
+        $key = Join-Path $programs key
+        $journal = Join-Path $programs ".$id.pending"
+        $receipt = Join-Path $root 'next-beta-files.json'
+        $uninstall = Join-Path $root "Uninstall $name.exe"
+        $registry = @{}
+        [void][IO.Directory]::CreateDirectory($root)
+        [IO.File]::WriteAllText((Join-Path $root notes.txt), 'A')
+        $original = Get-DirectoryId $root
+        $point = if ($case -eq 'replace-saved') { 'preserved' } elseif ($case -eq 'registration') { $case }
+                 elseif ($case -eq 'preserved') { $case } else { 'prepared' }
+        try { Run-Package A $point; throw 'No interruption' }
+        catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+        $intent = Get-Content -Raw $journal | ConvertFrom-Json
+        $leaf = "$name - Saved files $($intent.id)"
+        if ($intent.savedName -cne $leaf -or $intent.leftovers -cne $original) { throw 'No saved mapping' }
+        if ($point -ne 'prepared' -and $script:preservedFiles -cne $leaf) { throw 'Missing failure notice' }
+        if ($case -ne 'registration') { [IO.Directory]::Move((Get-Incoming $intent), (Join-Path $programs away)) }
+        if ($case -like 'replace-*' -or $case -in 'conflict','link') {
+            $changed = if ($case -eq 'replace-saved') { Join-Path $programs $leaf } else { $root }
+            if ($case -eq 'link') {
+                New-Item -ItemType $(if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }) -Path (Join-Path $root link) -Target (Join-Path $programs away) | Out-Null
+            } elseif ($case -eq 'conflict') { [IO.File]::WriteAllText((Join-Path $root "$name.exe"), 'other') }
+            else {
+                [IO.Directory]::Move($changed, (Join-Path $programs original))
+                [void][IO.Directory]::CreateDirectory($changed)
+                [IO.File]::WriteAllText((Join-Path $changed notes.txt), 'B')
+            }
+            try { Run-Package A; throw 'Accepted changed tree' }
+            catch { if ($_.Exception.Message -notin 'Unexpected link','Unowned installation files','Different saved directory') { throw } }
+            if (!(Test-Path $journal) -or (Test-Path $key)) { throw 'Unsafe recovery' }
+            continue
+        }
+        $script:preservedFiles = $null
+        Run-Package B
+        $first = $script:preservedFiles
+        if (!$first -or ($case -ne 'prepared' -and $first -cne $leaf) -or (Test-Path $journal) -or
+            (Get-DirectoryId (Join-Path $programs $first)) -cne $original) { throw 'Lost personal tree' }
+        Confirm-Record '1.0.0-beta.4' (Get-Digest $receipt)
+        Run-Package remove
+        [void][IO.Directory]::CreateDirectory($root)
+        [IO.File]::WriteAllText((Join-Path $root notes.txt), 'B')
+        Run-Package A
+        if ($first -ceq $script:preservedFiles -or (Get-Content (Join-Path $programs "$first/notes.txt")) -cne 'A' -or
+            (Get-Content (Join-Path $programs "$script:preservedFiles/notes.txt")) -cne 'B' -or
+            @(Get-ChildItem -Force $programs -Filter '*.saved.json').Count -ne 2) { throw 'Missing individual receipts' }
     }
   `);
   const result = spawnSync('pwsh', ['-NoProfile', '-File', script, b.stage], { encoding: 'utf8' });

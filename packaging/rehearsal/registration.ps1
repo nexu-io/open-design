@@ -177,10 +177,6 @@ function Unregister-Beta($version, $digest) {
     }
 }
 
-function Get-LinkStamp($stream) { return [SetupDirectory]::LinkStamp($stream) }
-function Remove-StampedLink($path, $stamp) {
-    [void](Remove-VerifiedFile $path $stamp ([IO.Path]::GetDirectoryName($path)))
-}
 function Remove-OwnedLink($path) {
     # Shell reads by path and may not share DELETE. Deny writes and renames
     # while it checks ownership, then revalidate identity and bytes on the
@@ -190,10 +186,10 @@ function Remove-OwnedLink($path) {
         $stream = [IO.File]::OpenRead($path)
         try {
             if (!(Test-BetaLink $path)) { return }
-            $stamp = Get-LinkStamp $stream
+            $stamp = [SetupDirectory]::LinkStamp($stream)
         } finally { $stream.Dispose() }
     } catch { return }
-    try { Remove-StampedLink $path $stamp }
+    try { [void](Remove-VerifiedFile $path $stamp ([IO.Path]::GetDirectoryName($path))) }
     catch [SetupDirectory+UnsafeParentException] {
         # Redirected desktops are optional. Never follow the junction to delete a link.
         Write-Warning 'Shortcut retained because its parent directory could not be verified'

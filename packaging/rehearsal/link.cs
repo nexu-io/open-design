@@ -175,14 +175,35 @@ public static class SetupDirectory {
         }
     }
 
+    static string Identity(SafeFileHandle handle) {
+        Info info;
+        if (handle.IsInvalid || !GetFileInformationByHandle(handle, out info) ||
+            (info.attributes & 0x410) != 0x10 || (info.indexLow | info.indexHigh) == 0)
+            throw new IOException("Cannot identify directory");
+        return String.Format("{0:X8}:{1:X8}{2:X8}", info.volume, info.indexHigh, info.indexLow);
+    }
+
     public static string Identity(string path) {
-        // OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT
-        using (var handle = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
-            Info info;
-            if (handle.IsInvalid || !GetFileInformationByHandle(handle, out info) ||
-                (info.attributes & 0x410) != 0x10 || (info.indexLow | info.indexHigh) == 0)
-                throw new System.IO.IOException("Cannot identify directory");
-            return String.Format("{0:X8}:{1:X8}{2:X8}", info.volume, info.indexHigh, info.indexLow);
+        using (var handle = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero))
+            return Identity(handle);
+    }
+
+    // FILE_RENAME_INFO, ReplaceIfExists = false. Pin the parent and rename
+    // the verified directory handle itself, never a second lookup by name.
+    public static void Preserve(string path, string destination, string expected) {
+        string parent = Path.GetDirectoryName(path);
+        if (Path.GetDirectoryName(destination) != parent) throw new IOException("Different parent");
+        using (var pin = CreateFile(parent, 0, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero))
+        using (var dir = CreateFile(path, 0x10000, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
+            Identity(pin);
+            if (Identity(dir) != expected) throw new IOException("Directory changed");
+            byte[] name = Encoding.Unicode.GetBytes(destination);
+            int lengthOffset = 2 * IntPtr.Size; // aligned RootDirectory followed by FileNameLength
+            byte[] data = new byte[lengthOffset + 4 + name.Length + 2];
+            BitConverter.GetBytes(name.Length).CopyTo(data, lengthOffset);
+            name.CopyTo(data, lengthOffset + 4);
+            if (!SetFileInformationByHandle(dir, 3, ref data[0], (uint)data.Length))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         }
     }
 }

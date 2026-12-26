@@ -26,6 +26,18 @@ function Test-Missing($path) {
     catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return $true }
 }
 
+function Move-Leftovers($saved, $expected) {
+    [SetupDirectory]::Preserve($root, $saved, $expected)
+}
+
+function Close-Prepared($state) {
+    # Keep one durable relative-name receipt per preserved tree, even if
+    # the incoming directory disappeared and a new transaction must start.
+    if ($state.leftovers -and $script:preservedFiles -ceq $state.savedName) {
+        [IO.File]::Move($journal, (Join-Path $programs ".$id.$($state.id).saved.json"))
+    } else { [IO.File]::Delete($journal) }
+}
+
 function Invoke-Setup($action) {
     Set-Phase 'preflight'
     $install = $action -eq 'install'
@@ -51,14 +63,10 @@ function Invoke-Setup($action) {
                 }
             }
             'prepared' {
-                # After promotion the same directory is at the installed path.
-                if ((Test-Missing (Get-Incoming $state)) -and (Test-Missing $root)) {
-                    [IO.File]::Delete($journal)
-                    if (!$install) { return }
-                } else {
-                    Complete-Install $state
-                    if ($install -and $state.setup -eq (Get-Digest $Source)) { return }
-                }
+                $installed = Complete-Install $state
+                Close-Prepared $state
+                if (!$installed -and !$install) { return }
+                if ($installed -and $install -and $state.setup -eq (Get-Digest $Source)) { return }
             }
             'switching' {
                 Restore-Interrupted $state

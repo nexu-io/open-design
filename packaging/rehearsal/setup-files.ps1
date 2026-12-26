@@ -28,6 +28,7 @@ function Write-SetupFailure($failure, $hint = 'Setup could not verify or install
     $code = $failure.Exception.GetBaseException().HResult
     $native = Get-SetupErrorCode $failure.Exception
     $message = "Setup stage $phase failed at line $($failure.InvocationInfo.ScriptLineNumber) HRESULT=$code Win32=$native retries=$([int]$script:lockRetries). $hint"
+    if ($script:preservedFiles) { $message += " Saved folder: $script:preservedFiles" }
     [Console]::Error.WriteLine($message)
     try {
         $log = Join-Path ([IO.Path]::GetTempPath()) "OpenDesign-Setup-$([guid]::NewGuid()).log"
@@ -173,28 +174,33 @@ function Get-LeftoverDirectory {
 
 function Complete-Install($state) {
     $incoming = Get-Incoming $state
-    if (Test-Path -LiteralPath $incoming) {
+    $staged = !(Test-Missing $incoming)
+    if ($staged) {
         if ((Get-DirectoryId $incoming) -cne $state.directory) { throw 'Staging directory changed' }
         Confirm-Tree $incoming $state.version $state.digest
-        if ($state.leftovers -and !(Test-Missing $root)) {
-            if ((Get-LeftoverDirectory) -cne $state.leftovers) {
-                throw 'Unowned installation files'
-            }
-            $saved = Join-Path $programs "$name - Saved files $([guid]::NewGuid())"
-            [IO.Directory]::Move($root, $saved)
-            if ((Get-DirectoryId $saved) -cne $state.leftovers) { throw 'Different saved directory' }
-            Set-Phase 'preserved'
-        }
-        [IO.Directory]::Move($incoming, $root)
     }
+    if ($state.leftovers) {
+        $leaf = "$name - Saved files $($state.id)"
+        if ($leaf -cne $state.savedName) { throw 'Unexpected saved name' }
+        $saved = Join-Path $programs $leaf
+        if (Test-Missing $saved) {
+            if ((Get-LeftoverDirectory) -cne $state.leftovers) { throw 'Unowned installation files' }
+            if (!$staged) { return $false }
+            Move-Leftovers $saved $state.leftovers
+        }
+        if ((Get-DirectoryId $saved) -cne $state.leftovers) { throw 'Different saved directory' }
+        $script:preservedFiles = $leaf
+        Set-Phase 'preserved'
+    }
+    if ($staged) { [IO.Directory]::Move($incoming, $root) }
+    elseif (Test-Missing $root) { return $false }
     Set-Phase 'promoted'
     if ((Get-DirectoryId $root) -cne $state.directory) { throw 'Different installation' }
     Confirm-Tree $root $state.version $state.digest
     Register-Beta $state.version $state.digest
     Set-Phase 'verified'
     Set-InstalledActivation $state $false
-    [IO.File]::Delete($journal)
-    if ($state.leftovers) { $script:preservedFiles = $true }
+    return $true
 }
 
 function Install-Beta($state) {
@@ -225,10 +231,14 @@ function Install-Beta($state) {
         # A failed or interrupted switch must leave the previous handler intact.
         Set-InstalledActivation $state $false
     } else {
-        $state.leftovers = $leftovers
+        if ($leftovers) {
+            $state.leftovers = $leftovers
+            $state.savedName = "$name - Saved files $($state.id)"
+        }
         Save-Intent $state 'prepared'
         Set-Phase 'prepared'
-        Complete-Install $state
+        if (!(Complete-Install $state)) { throw 'Lost staging directory' }
+        Close-Prepared $state
     }
 }
 
@@ -239,7 +249,7 @@ function Invoke-SetupIO([scriptblock]$operation) {
         try { return & $operation }
         catch {
             if (!(Test-RetryableIO $_.Exception) -or $script:lockRetries -ge 40) { throw }
-            if (!$script:lockRetries) { Write-SetupFailure $_ 'Windows is using a file. Retrying automatically.' }
+            if (!$script:lockRetries) { Write-SetupFailure $_ 'A file is in use or access is denied. Retrying automatically.' }
             $script:lockRetries++
             [Threading.Thread]::Sleep(250)
         }
@@ -363,44 +373,39 @@ try {
     if ($preservedFiles) { exit 14 }
 } catch {
     $failure = $_
-    if ($Action -eq 'uninstall') {
-        if (Test-RetryableIO $failure.Exception) {
-            Write-SetupFailure $failure 'Windows could not remove some files. Close OpenDesign, wait a few seconds and try again.'
-            exit 16
-        }
-        Write-SetupFailure $failure 'OpenDesign could not be uninstalled. Quit OpenDesign and retry.'
-        exit 1
-    }
-    if ($phase -eq 'source-open' -and (Test-RetryableIO $failure.Exception)) {
-        Write-SetupFailure $failure 'The installer file is in use. Wait for scanning to finish and retry.'
-        exit 32
-    }
-    if ($failure.Exception.GetBaseException() -is [IO.PathTooLongException]) {
-        Write-SetupFailure $failure 'The installation path is too long. Use a Windows profile with a shorter path and retry.'
-        exit 206
-    }
-    if ($script:restored) {
-        Write-SetupFailure $failure 'The upgrade was interrupted. The previous version was restored. Retry setup to upgrade.'
-        exit 17
-    }
-    switch -CaseSensitive ($failure.Exception.Message) {
-        'Already installed' { exit 11 }
-        'Newer version installed' {
-            Write-SetupFailure $failure 'A newer version of OpenDesign is installed. You cannot install an older version.'
-            exit 12
-        }
-        'Application running' {
-            Write-SetupFailure $failure 'OpenDesign is running. Quit OpenDesign and try again.'
-            exit 13
-        }
-        'Unowned installation files' {
-            Write-SetupFailure $failure 'Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry.'
-            exit 15
+    $retryable = Test-RetryableIO $failure.Exception
+    $code, $hint = if ($Action -eq 'uninstall') {
+        if ($retryable) { 16, 'Files are in use or access is denied. Close OpenDesign, check permissions and retry.' }
+        else { 1, 'OpenDesign could not be uninstalled. Quit OpenDesign and retry.' }
+    } elseif ($phase -eq 'source-open' -and $retryable) {
+        32, 'The installer file is in use. Wait for scanning to finish and retry.'
+    } elseif ($failure.Exception.GetBaseException() -is [IO.PathTooLongException]) {
+        206, 'The installation path is too long. Use a Windows profile with a shorter path and retry.'
+    } elseif ($script:restored) {
+        17, 'The upgrade was interrupted. The previous version was restored. Retry setup to upgrade.'
+    } else {
+        switch -CaseSensitive ($failure.Exception.Message) {
+            'Already installed' { exit 11 }
+            'Newer version installed' { 12, 'A newer version of OpenDesign is installed. You cannot install an older version.' }
+            'Application running' { 13, 'OpenDesign is running. Quit OpenDesign and try again.' }
+            'Unowned installation files' { 15, 'Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry.' }
+            default { 1, 'Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry.' }
         }
     }
-    Write-SetupFailure $failure
-    exit 1
+    Write-SetupFailure $failure $hint
+    exit $code
 } finally {
+    if ($script:preservedFiles) {
+        # Keep the dialog separate from arbitrary process output. The durable
+        # record is the prepared journal or its archived saved.json receipt.
+        try {
+            $notice = [IO.File]::Open((Join-Path $stage 'saved.txt'), 'CreateNew', 'Write')
+            try {
+                $bytes = [Text.Encoding]::Unicode.GetBytes($script:preservedFiles)
+                $notice.Write($bytes, 0, $bytes.Length)
+            } finally { $notice.Dispose() }
+        } catch {}
+    }
     if ($sourceHandle) { $sourceHandle.Dispose() }
     if ($held) { $mutex.ReleaseMutex() }
     $mutex.Dispose()

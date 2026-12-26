@@ -5,7 +5,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
+import { appId, internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory } from '../internal/inventory.mjs';
 import { build, main, prepare, setup, uninstall } from './windows.mjs';
 
@@ -80,12 +80,18 @@ function legacyClient(create) {
 legacyClient(true);
 const older = makeFixture('1.0.0-beta.1', program);
 const newer = makeFixture('1.0.0-beta.2', program);
-function shortcuts(dir, script) {
-  process.env.FIXTURE = dir;
-  runFixture('pwsh', ['-NoProfile', '-Command', `
+function withRegistration(script, options = {}) {
+  execFileSync('pwsh', ['-NoProfile', '-Command', `
     $ErrorActionPreference = 'Stop'
     $stage = $env:FIXTURE
     . ./packaging/rehearsal/registration.ps1
+    . ./packaging/rehearsal/transaction.ps1
+    ${script}
+  `], { timeout: 60000, ...options });
+}
+function shortcuts(dir, script) {
+  process.env.FIXTURE = dir;
+  withRegistration(`
     function Set-Phase($phase) {}
     $snapshots = '${scratch.replaceAll("'", "''")}'
     foreach ($i in 0,1) {
@@ -94,7 +100,7 @@ function shortcuts(dir, script) {
       $snapshot = Join-Path $snapshots "$i.bin"
       ${script}
     }
-  `]);
+  `);
 }
 // Start has our target but another AppID. Desktop has our AppID but another target.
 function occupy(indices) {
@@ -153,11 +159,18 @@ for (const dir of [older, newer]) {
   runFixture(copy, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
   assert.deepEqual(readdirSync(root), [note]);
   const before = new Set(readdirSync(dirname(root)));
-  interruptInstall(dir, 'preserved');
+  interruptInstall(dir, dir === older ? 'prepared' : 'preserved');
+  const intent = JSON.parse(readFileSync(join(dirname(root), '.' + appId + '.pending')));
+  assert.equal(intent.savedName, internalName + ' - Saved files ' + intent.id);
+  renameSync(join(dirname(root), '.od-install-' + intent.id), join(scratch, intent.id));
   runFixture(join(dir, setup), ['/S']);
   const saved = readdirSync(dirname(root)).filter(name =>
     name.startsWith(internalName + ' - Saved files ') && !before.has(name));
   assert.equal(saved.length, 1);
+  if (dir === newer) assert.equal(saved[0], intent.savedName);
+  const transaction = saved[0].split(' ').at(-1);
+  const record = join(dirname(root), '.' + appId + '.' + transaction + '.saved.json');
+  assert.equal(JSON.parse(readFileSync(record)).savedName, saved[0]);
   assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(dir, 'files.json'))));
   removeFixture(dir);
   assert.equal(readFileSync(join(dirname(root), saved[0], note), 'utf8'), 'keep me');
@@ -209,17 +222,14 @@ function installVersion(dir, status) {
 }
 function checkPublisher(upgraded) {
   process.env.FIXTURE = upgraded ? newer : older;
-  runFixture('pwsh', ['-NoProfile', '-Command', `
-    $ErrorActionPreference = 'Stop'
-    $stage = $env:FIXTURE
-    . ./packaging/rehearsal/registration.ps1
+  withRegistration(`
     Confirm-Registration
     if ((Get-ItemProperty -LiteralPath $key).Publisher -cne ${upgraded ? "'Unsigned CI fixture'" : '$null'}) {
       throw 'Wrong publisher'
     }
     # Return to a legacy record for the embedded unsigned uninstaller.
     if (${upgraded ? '$true' : '$false'}) { Remove-ItemProperty -LiteralPath $key -Name Publisher }
-  `]);
+  `);
 }
 checkPublisher(false);
 installVersion(older, 11);
@@ -250,11 +260,7 @@ const unicodeTemp = mkdtempSync(join(runnerTemp, '用户 临时-日本語🚀-')
 const unicodeStage = makeFixture('1.0.0-beta.16');
 // Process-only policies exercise the actual bootstrap without editing Windows settings.
 process.env.FIXTURE = unicodeStage;
-runFixture('pwsh', ['-NoProfile', '-Command', `
-  $ErrorActionPreference = 'Stop'
-  $stage = $env:FIXTURE
-  . ./packaging/rehearsal/registration.ps1
-  . ./packaging/rehearsal/transaction.ps1
+withRegistration(`
   $setup = Join-Path $stage 'OpenDesign-Setup.exe'
   foreach ($policy in 'AllSigned','Restricted') {
     $env:PSExecutionPolicyPreference = $policy
@@ -263,12 +269,8 @@ runFixture('pwsh', ['-NoProfile', '-Command', `
         throw "Policy preflight $policy exit $($p.ExitCode)"
     }
   }
-`]);
-runFixture('pwsh', ['-NoProfile', '-Command', `
-  $ErrorActionPreference = 'Stop'
-  $stage = $env:FIXTURE
-  . ./packaging/rehearsal/registration.ps1
-  . ./packaging/rehearsal/transaction.ps1
+`);
+withRegistration(`
   $setup = Join-Path $stage 'OpenDesign-Setup.exe'
   $handle = [IO.File]::Open($setup, 'Open', 'Read', 'None')
   try {
@@ -278,7 +280,7 @@ runFixture('pwsh', ['-NoProfile', '-Command', `
     if ($p.ExitCode -ne 32 -or $logs.Count -ne 2 -or (Test-Path $root) -or (Test-Path $journal) -or (Test-Path $key) -or
         !(($logs | Get-Content) -match 'Win32=32 retries=40[.] The installer file is in use')) { throw "Source lock exit $($p.ExitCode)" }
   } finally { $handle.Dispose() }
-`]);
+`);
 // Feed an overlong payload target to the same script without changing machine policy.
 const metadataPath = join(unicodeStage, 'identity.json');
 const metadataBytes = readFileSync(metadataPath);
@@ -364,24 +366,18 @@ for (const phase of ['removing', 'payload-removed', 'unregister', 'unregistered'
   runFixture(join(stage, setup), ['/S']);
   checkInstalled();
 }
-execFileSync('pwsh', ['-NoProfile', '-Command', `
-  $ErrorActionPreference = 'Stop'
-  $stage = $env:FIXTURE
-  . ./packaging/rehearsal/registration.ps1
+withRegistration(`
   $cmd = (Get-ItemProperty -LiteralPath $key).QuietUninstallString
   if ($cmd -cne ('"' + $uninstall + '" /S')) { throw 'Bad quiet command' }
   $p = Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /s /c "' + $cmd + '"') -Wait -PassThru
   if ($p.ExitCode -or (Test-Path $key)) { throw 'Registered uninstall failed' }
-`], { timeout: 60000 });
+`, { timeout: 60000 });
 assert.ok(!existsSync(root));
 
 // Release a real lock only after setup reports the first sharing violation.
 // The same process must recover without ever logging the locked path.
 runFixture(join(stage, setup), ['/S']);
-runFixture('pwsh', ['-NoProfile', '-Command', `
-  $ErrorActionPreference = 'Stop'
-  $stage = $env:FIXTURE
-  . ./packaging/rehearsal/registration.ps1
+withRegistration(`
   $copy = Join-Path $stage 'remove-test.exe'
   $env:TEMP = $env:TMP = (New-Item -ItemType Directory (Join-Path $stage 'busy')).FullName
   $handle = [IO.File]::Open($exe, 'Open', 'Read', 'None')
@@ -395,16 +391,13 @@ runFixture('pwsh', ['-NoProfile', '-Command', `
   } finally { $handle.Dispose() }
   if (!$p.WaitForExit(20000) -or $p.ExitCode -or (Test-Path $root) -or (Test-Path $key)) { throw 'Transient lock' }
   if (!$log -or [IO.File]::ReadAllText($log.FullName) -notmatch
-      '^Setup stage exclusive-open failed at line [0-9]+ HRESULT=-?[0-9]+ Win32=32 retries=0[.] Windows is using a file[.] Retrying automatically[.]$') { throw 'Lock diagnostics' }
-`]);
+      '^Setup stage exclusive-open failed at line [0-9]+ HRESULT=-?[0-9]+ Win32=32 retries=0[.] A file is in use or access is denied[.] Retrying automatically[.]$') { throw 'Lock diagnostics' }
+`);
 
 // A locked payload must leave a retryable uninstall. Preserve unrelated files,
 // a retargeted shortcut and an unrelated login command under our own value name.
 runFixture(join(stage, setup), ['/S']);
-execFileSync('pwsh', ['-NoProfile', '-Command', `
-  $ErrorActionPreference = 'Stop'
-  $stage = $env:FIXTURE
-  . ./packaging/rehearsal/registration.ps1
+withRegistration(`
   $copy = Join-Path $stage 'remove-test.exe'
   $handle = [IO.File]::Open($exe, 'Open', 'Read', 'None')
   try {
@@ -454,5 +447,5 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   [IO.File]::Delete($links[0])
   [IO.File]::Delete($foreign)
   [IO.Directory]::Delete($root)
-`], { timeout: 120000 });
+`, { timeout: 120000 });
 legacyClient(false);
