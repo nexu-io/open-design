@@ -1,0 +1,31 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { app, ui, wait, out, shot, about, toggle, check, has } from './ui.mjs';
+mkdirSync(out);
+execFileSync('open', [app]);
+await wait(() => ui('pid'));
+await sleep(5000);
+shot('home');
+console.log('Window capture passed');
+await about('1.0.0-beta.1000', 'about');
+console.log('About passed');
+await toggle();
+console.log('Setting passed');
+check();
+await has('OK', 75);
+shot('notice');
+ui('button', 'OK');
+console.log('Help check and OK passed');
+await sleep(1000);
+let create = 'not-tested';
+try {
+  ui('input', 'IntelDraft');
+  await wait(() => { ui('value', 'IntelDraft'); return true; });
+  shot('create');
+  ui('clear', 'IntelDraft');
+  await wait(() => { ui('value', ''); return true; });
+  create = 'pass';
+} catch (error) { if (error.status !== 2) throw error; }
+console.log('Create', create);
+writeFileSync(out + '/result.json', JSON.stringify({ menu: 'pass', button: 'pass', create }));
