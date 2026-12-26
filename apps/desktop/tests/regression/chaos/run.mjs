@@ -46,6 +46,11 @@ function launch(root, script, args = [], extra = {}, timeout = 45000) {
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       const location = stderr.match(/([\w-]+\.m?js:\d+:\d+)/)?.[1] ?? "";
+      const stage = [...stdout.matchAll(/^PASS ([a-zA-Z-]+)(?: ([a-zA-Z-]+))?/gm)].at(-1);
+      const checkpoint = stage ? [stage[1], stage[2]].filter(Boolean).join("-") : "startup";
+      if (stdout.includes("OBSERVED deferred-enable")) console.log("Deferred editor re-enable after checkpoint failure");
+      if (code && script === "project-windows-smoke") console.log("Project check stopped after", checkpoint, location,
+        stderr.includes("AssertionError") ? "assertion" : "exit");
       const observed = stdout.includes("WITNESS trusted edit") && /late draft lost|editor destroyed with late input/.test(stderr);
       const stages = [...stdout.matchAll(/^PASS (worker|native) (partial|ignored|changed)/gm)].map(m => m[1] + "." + m[2]);
       const failure = observed ? "trusted-edit-lost" : stdout.match(/^FAIL ([\w.-]+)/m)?.[1];

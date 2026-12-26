@@ -11,3 +11,25 @@ Ranked hypotheses before execution (frequency × consequence, highest first)
 7. Repeated use retains window registrations or deadlines. Sample one continuing Electron process including idle resources after sibling destruction.
 
 Only loopback, local editor and login fixtures. No packaged or signing evidence.
+
+## Reproduction
+
+Build once from the root with the pinned Node and pnpm. Run under a desktop session (Xvfb on Linux). Use a fresh output directory. The host process starts at most two Electron instances, including the concurrent launch check. Separate shards must respect the same machine budget.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run typecheck
+C=apps/desktop/tests/regression/chaos
+node --test "$C/model.test.mjs"
+node "$C/run.mjs" --out evidence --commit "$(git rev-parse HEAD)" --shard 1/1 --seed 20261226 --cases 8
+node "$C/run.mjs" --out release --soak release --only soak-900
+node "$C/run.mjs" --out endurance --soak long --only soak-7200
+node "$C/run.mjs" --out targeted --only late-refresh,late-switch,late-menu,late-close
+```
+
+- The default quick run includes fixed scenarios plus one 27-action Electron session and one outbox case per seed. The seed increments by one for each pair. Shards are one-based and partition the full manifest before applying the optional comma-separated scenario filter. Use identical seed, case count and soak mode on all shards. Run isolated soak jobs once. The two soak presets use real elapsed seconds.
+- Rows use the shared smoke suite and a chaos ID prefix. The runner writes expected.json before launch, streams results.jsonl and exits nonzero on any failure. A rerun requires a separate directory. When merging retries, keep the first manifest, increment attempt for repeated IDs and retain the first failure. Keep control commits in a separate report.
+- Reproduce with the recorded seed, `--only sequence --cases 1` or append `--replay path/to/minimal-SEED.json`. Each tuple gives the action, target/fault selector and delay in milliseconds. A non-timeout failure saves the original trace and reduces it by deleting chunks and then individual actions while keeping the failure signature. The search stops after 90 seconds plus one in-flight attempt. It is not a proof of global minimality. Timeouts preserve the full trace. Reduced outbox traces are inputs to verifyGeneration.
+- Use `--only late-duplicate` to exercise the committed duplicate fallback. A programmatic navigation reaches this fallback, while normal open requests focus the existing owner. The fallback scenario explicitly discards the earlier document, then observes a **new** edit during the return navigation. The switch and close scenarios delay delivery of a real clean IPC result without changing its value. The refresh and settings scenarios only hold the replacement document response. The retry and resume scenarios type in the live sibling because the recovery page has no editor.
+- Login verification and Studio responses are local fixtures. Native dialogs are controlled. Network failures use loopback HTTP, an injected online state and resume events. Sleep is an event simulation. Disk exhaustion and slow storage are injected at the WAL checkpoint. Generations count accepted outbox transitions, without contacting a model. The crash fixtures use real Electron children and a strictly committed IndexedDB draft in the local editor. A renderer crash cannot demonstrate recovery of edits never durably saved.
+- The soak samples main-process RSS and JS heap, active libuv resources (not OS-wide handles), Timeout resources, listener counts on the app, power monitor and persistent editor, live windows and Chromium process count. Timing and memory depend on the host. Samples are taken after each 30-second interval once a sibling has closed. The final sample precedes owner shutdown.

@@ -263,6 +263,10 @@ async function run() {
         app.quit();
         await until(() => prompts > before && runtime.getState().quit.phase === "Idle");
         runtime.shellStore.checkpointWal = checkpoint;
+        // AppKit may finish re-enabling sibling windows on its next event loop.
+        // Record the immediate state as well as the bounded user-visible outcome.
+        if (!live().every(editor => editor.isEnabled())) console.log("OBSERVED deferred-enable");
+        await until(() => live().every(editor => editor.isEnabled()));
         assert.equal(attempts, 1);
         assert.equal(prompts, before + 1);
         break;
