@@ -12,8 +12,8 @@ import { envelope } from "../dist/telemetry/sentry.js";
 function fixture(t: TestContext) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "health-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const host = { root, version: "1.0.0-beta.2", arch: "x64", chip: "arm64", target: "a".repeat(64) };
-  const file = join(root, "health.json");
+  const host = { root, channel: "beta", version: "1.0.0-beta.2", arch: "x64", chip: "arm64", target: "a".repeat(64) };
+  const file = join(root, "health-beta.json");
   const read = () => JSON.parse(readFileSync(file, "utf8")).data;
   const start = (overrides = {}) => createJournal({ ...host, ...overrides });
   return { root, host, file, read, start };
@@ -103,7 +103,7 @@ it("expires offline records and bounds the queue across repeated launches", t =>
   assert.deepEqual(read().queue, []);
 });
 
-for (const block of [["health"], ["health-consent"], ["health", "health-consent"]]) {
+for (const block of [["health-beta"], ["health-beta-consent"], ["health-beta", "health-beta-consent"]]) {
   it("withdraws independently with real lock contention on " + block.join(" and "), t => {
     const { root, start, read } = fixture(t);
     const run = start();
@@ -377,7 +377,7 @@ it("keeps an uncontended journal writable after a scheduling pause but rejects a
   run("gpu.oom", 3);
   assert.equal(run("next", 4).send.kind, "gpu.oom");
   clock.mock.restore();
-  using lock = new DatabaseSync(join(root, ".health.json.od-lock.sqlite"));
+  using lock = new DatabaseSync(join(root, ".health-beta.json.od-lock.sqlite"));
   lock.exec("BEGIN EXCLUSIVE");
   assert.throws(() => run("renderer.oom", 5), /Storage lock busy/);
   assert.deepEqual(read().queue.map(p => p.kind), ["gpu.oom"]);

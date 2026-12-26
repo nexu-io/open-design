@@ -5,7 +5,8 @@
   "type": "module",
   "main": "dist/electron.js",
   "scripts": {
-    "start": "tsc -b && electron ."
+    "start": "tsc -b && electron .",
+    "test:storage": "tsc -b && electron tests/storage-smoke.mjs"
   },
   "exports": {
     ".": {

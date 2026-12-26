@@ -70,7 +70,7 @@ it("delivers one repeated fault and at most 15 errors and 40 results through the
   async function drain(reports) {
     await idle();
     assert.equal(reports.status, "on");
-    assert.deepEqual(JSON.parse(readFileSync(join(root, "health.json"), "utf8")).data.queue, []);
+    assert.deepEqual(JSON.parse(readFileSync(join(root, "health-beta.json"), "utf8")).data.queue, []);
     assert.ok(await reports.finish(true));
   }
   function check(count, errors, results) {
@@ -80,6 +80,8 @@ it("delivers one repeated fault and at most 15 errors and 40 results through the
     for (const request of requests) {
       assert.equal(request.method, "POST");
       assert.equal(request.path, "/api/" + projectId + "/envelope/");
+      assert.ok(!request.body.includes(root));
+      assert.doesNotMatch(request.body, /private-account|draft[.]pdf|https?:|[?]token=|publicKey|grant|target/);
       const lines = request.body.trim().split("\n").map(line => JSON.parse(line));
       for (let i = 1; i < lines.length; i += 2) {
         const body = lines[i + 1];
@@ -97,6 +99,7 @@ it("delivers one repeated fault and at most 15 errors and 40 results through the
   for (let pass = 0; pass < 2; pass++) {
     const repeated = await start("1.0.0-beta.2", pass ? "on" : "off");
     if (!pass) assert.ok(await repeated.consent(true));
+    repeated.record("https://example.invalid/private-account/draft.pdf?token=sample");
     // Stay below the pending-command cutoff so all 1,000 reach the journal.
     for (let i = 0; i < 1000; i++) {
       if (i % 16 === 0) await idle();

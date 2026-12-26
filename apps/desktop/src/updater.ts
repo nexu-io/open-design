@@ -1,4 +1,5 @@
-import messages from "./update-messages.json" with { type: "json" };
+import hints from "./i18n/recovery.json" with { type: "json" };
+import copy from "./update-messages.json" with { type: "json" };
 import { updateOutcome } from "@open-design/desktop-core";
 import { useChinese } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
@@ -15,6 +16,8 @@ import { packagedSource } from "./update-source.js";
 import { readUpdate, UpdateTransportError } from "./update-network.js";
 import { hasPreviewRisk, quitBudgetMs, type QuitForUpdate } from "./update-restart.js";
 import { scheduleUpdates } from "./update-schedule.js";
+
+const messages = { ...copy, date: { zh: hints.updateDate[0], en: hints.updateDate[1] } };
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;

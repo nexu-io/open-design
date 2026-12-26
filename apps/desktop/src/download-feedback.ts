@@ -1,6 +1,6 @@
 import { useChinese } from "./native-options.js";
 import { app, Notification, powerSaveBlocker, shell, type BrowserWindow } from "electron";
-import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import { downloadNotificationsEnabled } from "./preferences.js";
 
@@ -59,7 +59,10 @@ export function attachDownloadFeedback(win: BrowserWindow): { readonly generatio
       win.show();
       win.focus();
       if (process.platform === "darwin") app.focus({ steal: true });
-      try { if (existsSync(path)) shell.showItemInFolder(path); } catch { /* File moved or removed. */ }
+      const owner = generation;
+      void access(path).then(() => {
+        if (owner === generation && !win.isDestroyed()) shell.showItemInFolder(path);
+      }).catch(() => {});
     });
     notes.add(note);
     try { note.show(); } catch { forget(); }

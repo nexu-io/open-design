@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
 import { Worker } from "node:worker_threads";
-import type { HealthFault, WindowFact } from "@open-design/desktop-core";
+import { healthFaults, type HealthFault, type WindowFact } from "@open-design/desktop-core";
 import type { Command, Instance, Result } from "./journal.js";
 import { sendEnvelope, type Destination } from "./sentry.js";
 import { ingestHost, projectId } from "./destination.js";
 import { shellVersion } from "./summary.js";
+
+// The worker also accepts lifecycle and consent commands. Only diagnostic
+// facts may enter that protocol through record(), even from untyped callers.
+const facts = new Set<string>([...healthFaults, "shown", "loaded", "failed", "window-crash"]);
 
 export interface HealthReports {
   readonly status: "loading" | "off" | "on" | "saving" | "uncertain";
@@ -37,7 +41,7 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       !/^[a-f0-9]{32}$/.test(destination.publicKey)) return;
   const receiver = Object.freeze({ ...destination });
   const target = createHash("sha256").update(JSON.stringify(receiver)).digest("hex");
-  const instance: Instance = { root, version, arch, chip: host.translated ? "arm64" : arch, target };
+  const instance: Instance = { root, channel, version, arch, chip: host.translated ? "arm64" : arch, target };
   let worker: Worker;
   try { worker = new Worker(new URL("./journal-worker.js", import.meta.url), { workerData: instance }); }
   catch { return; }
@@ -122,7 +126,7 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       return true;
     },
     record(fault) {
-      if (!fault || (status !== "on" && status !== "loading") || finished) return;
+      if (!fault || !facts.has(fault) || (status !== "on" && status !== "loading") || finished) return;
       // Bound memory while the disk is busy. Consent and quit bypass this limit.
       if (pending.length >= 20 && fault.includes(".") && !fault.startsWith("main.")) return;
       void run(fault).then(result => {

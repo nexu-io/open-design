@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, closeSync, createReadStream, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createReadStream, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -38,22 +38,42 @@ export function plan(data) {
 }
 
 // Never forward gh stderr, JSON error bodies or redirect URLs to the Actions log.
-function gh(args, options = {}) {
-  const result = spawnSync('gh', ['api', ...args], { encoding: 'utf8', ...options });
-  check(result.status === 0, 'GitHub API request failed');
-  return result.stdout;
+function gh(method, step, args, { input, download } = {}) {
+  const delays = [1000, 2000];
+  for (let attempt = 0; ; attempt++) {
+    // Start each attempt with fresh stdout, including streamed binary downloads.
+    const fd = download ? openSync(download, 'wx', 0o600) : undefined;
+    let result;
+    try {
+      result = spawnSync('gh', ['api', '--method', method, ...args], {
+        encoding: 'utf8', input, stdio: ['pipe', fd ?? 'pipe', 'pipe'],
+      });
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+    if (result.status === 0) return result.stdout;
+    const stderr = result.stderr ?? '';
+    const status = stderr.match(/\(HTTP ([1-5]\d\d)\)\s*$/m)?.[1] ??
+      stderr.match(/^gh: HTTP ([1-5]\d\d)$/m)?.[1];
+    const transient = status ? status === '429' || status.startsWith('5') :
+      /connection (?:reset|refused)|timed out|i\/o timeout|TLS handshake timeout|context deadline exceeded|no such host|network is unreachable|unexpected EOF|: EOF|error connecting to /i.test(stderr);
+    if (method !== 'GET' || !transient || attempt >= delays.length)
+      throw new Refusal(method + ' ' + step + ' failed' + (status ? ' (HTTP ' + status + ')' : ''));
+    if (download) unlinkSync(download);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delays[attempt]);
+  }
 }
 
-function api(path, method = 'GET', data) {
-  const args = ['--method', method, repo + path];
+function api(step, path, method = 'GET', data) {
+  const args = [repo + path];
   if (data) args.push('--input', '-', '-H', 'Content-Type: application/json');
-  return JSON.parse(gh(args, { input: JSON.stringify(data) }));
+  return JSON.parse(gh(method, step, args, { input: JSON.stringify(data) }));
 }
 
 function protection(name) {
   const path = 'environments/' + name;
-  const info = api(path);
-  const policies = api(path + '/deployment-branch-policies');
+  const info = api('environments', path);
+  const policies = api('deployment-branch-policies', path + '/deployment-branch-policies');
   const rule = info.protection_rules?.find(r => r.type === 'required_reviewers');
   const policy = policies.branch_policies?.[0];
   check(info.can_admins_bypass === false && rule?.prevent_self_review === true && rule.reviewers?.length &&
@@ -63,15 +83,15 @@ function protection(name) {
 }
 
 function noTag(tag) {
-  const refs = api('git/matching-refs/tags/' + tag);
+  const refs = api('matching-refs', 'git/matching-refs/tags/' + tag);
   check(Array.isArray(refs) && !refs.some(r => r.ref.toLowerCase() === 'refs/tags/' + tag), 'Tag already exists');
 }
 
 function verifyTag(tag) {
-  const ref = api('git/ref/tags/' + tag);
+  const ref = api('tag ref', 'git/ref/tags/' + tag);
   check(ref.ref === 'refs/tags/' + tag, 'Unexpected release tag');
   let { object } = ref;
-  if (object.type === 'tag' && /^[a-f0-9]{40}$/.test(object.sha)) object = api('git/tags/' + object.sha).object;
+  if (object.type === 'tag' && /^[a-f0-9]{40}$/.test(object.sha)) object = api('annotated tag', 'git/tags/' + object.sha).object;
   check(object.type === 'commit' && object.sha === process.env.GITHUB_SHA, 'Release tag does not match reviewed commit');
 }
 
@@ -95,9 +115,9 @@ function createDraft(data) {
   protection(branch + '-signing');
   protection(branch);
   noTag(data.tag);
-  const tags = gh(['--paginate', repo + 'releases?per_page=100', '--jq', '.[].tag_name']);
+  const tags = gh('GET', 'releases', ['--paginate', repo + 'releases?per_page=100', '--jq', '.[].tag_name']);
   check(!tags.toLowerCase().split(/\r?\n/).includes(data.tag), 'Release or draft already exists');
-  const draft = api('releases', 'POST', { ...releaseFields(data), draft: true });
+  const draft = api('releases', 'releases', 'POST', { ...releaseFields(data), draft: true });
   validateRelease(data, draft, draft.id);
   check(!draft.assets.length, 'Expected an empty draft');
   output('id', draft.id);
@@ -125,7 +145,7 @@ async function upload(id, path, name) {
   check(size > 0 && size < 2 ** 31, 'Invalid release asset size');
   const hash = await digest(path);
   const url = 'https://uploads.github.com/' + repo + 'releases/' + id + '/assets?name=' + name;
-  const asset = JSON.parse(gh(['--method', 'POST', url, '--input', path,
+  const asset = JSON.parse(gh('POST', 'release assets', [url, '--input', path,
     '-H', 'Content-Type: application/octet-stream', '-H', 'Content-Length: ' + size]));
   const expected = { id: asset.id, name, size, hash };
   verifyAsset(asset, expected);
@@ -143,11 +163,8 @@ async function verifyInventory(draft, expected, prefix = 'verified-') {
   checkAssets(draft, expected);
   for (const file of expected) {
     const path = join(process.env.RUNNER_TEMP, prefix + file.name);
-    const fd = openSync(path, 'wx', 0o600);
-    try {
-      gh([repo + 'releases/assets/' + file.id, '-H', 'Accept: application/octet-stream'],
-        { stdio: ['ignore', fd, 'pipe'] });
-    } finally { closeSync(fd); }
+    gh('GET', 'release assets', [repo + 'releases/assets/' + file.id, '-H', 'Accept: application/octet-stream'],
+      { download: path });
     check(statSync(path).size === file.size && await digest(path) === file.hash, 'Downloaded asset mismatch');
   }
 }
@@ -186,7 +203,7 @@ async function main(command, target) {
   if (command === 'draft') return createDraft(data);
   const id = Number(process.env.DRAFT_ID);
   check(validId(id), 'Missing draft ID');
-  const current = () => validateRelease(data, api('releases/' + id), id);
+  const current = () => validateRelease(data, api('releases', 'releases/' + id), id);
 
   if (command === 'prepare' || command === 'upload') {
     const file = data.files.find(f => f.target === target);
@@ -230,15 +247,15 @@ async function main(command, target) {
   protection(branch);
   expected.push({ id: Number(process.env.SUMS_ID), name: 'SHA256SUMS', size: Buffer.byteLength(sums), hash: sha256(sums) });
   await verifyInventory(current(), expected);
-  const latest = api('releases/latest').id;
+  const latest = api('latest release', 'releases/latest').id;
   check(validId(latest), 'Missing Latest release ID');
   checkAssets(current(), expected);
   verifyTag(data.tag);
-  const result = api('releases/' + id, 'PATCH', { draft: false, prerelease: true, make_latest: 'false' });
+  const result = api('releases', 'releases/' + id, 'PATCH', { draft: false, prerelease: true, make_latest: 'false' });
   verifyTag(data.tag);
-  check(api('releases/latest').id === latest, 'Latest release ID changed after publication');
+  check(api('latest release', 'releases/latest').id === latest, 'Latest release ID changed after publication');
   checkAssets(validateRelease(data, result, id, false), expected);
-  await verifyInventory(validateRelease(data, api('releases/' + id), id, false), expected, 'public-');
+  await verifyInventory(validateRelease(data, api('releases', 'releases/' + id), id, false), expected, 'public-');
   console.log('Verified prerelease https://github.com/nexu-io/open-design/releases/tag/' + data.tag);
 }
 

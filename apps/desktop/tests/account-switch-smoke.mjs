@@ -35,11 +35,13 @@ app.setPath("userData", root);
 app.commandLine.appendSwitch("lang", "en-US");
 const safe = mode === "safe-switch" || mode === "cold-safe";
 const data = join(root, "unified-v1");
+const fixture = "od-fixture://local/";
+const reauth = mode === "reauth";
 const cold = mode.startsWith("cold-");
 const ownerQuit = mode === "owner-quit";
 const routed = [];
 if (cold) app.once("will-finish-launching", () => app.emit("open-url", { preventDefault() {} }, "opendesign-next://open"));
-if (ownerQuit || (cold && mode !== "cold-guest")) {
+if (reauth || ownerQuit || (cold && mode !== "cold-guest")) {
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, "studio-profiles.json"), JSON.stringify({
     minReaderVersion: 1, writerVersion: 1,
@@ -78,6 +80,16 @@ app.on("browser-window-created", (_, win) => {
     };
     return;
   }
+  if (reauth) {
+    // Translate only the fixture origin as in studio-expiry-smoke. Keep real Chromium navigations.
+    const view = win.webContents;
+    const load = view.loadURL.bind(view), currentURL = view.getURL.bind(view), on = view.on.bind(view);
+    view.loadURL = url => load(url.replace(studio, fixture));
+    view.getURL = () => currentURL().replace(fixture, studio);
+    view.on = (name, handler) => name === "did-navigate"
+      ? on(name, (event, url, ...args) => handler(event, url.replace(fixture, studio), ...args))
+      : on(name, handler);
+  }
   if (ownerQuit) {
     // Hold the recovery navigation until quit destroys its frame.
     win.loadURL = async url => {
@@ -110,7 +122,21 @@ const rejectedSwitch = ["cancel", "decline-switch", "download"].includes(mode);
 const completion = Promise.withResolvers();
 let confirmations = 0;
 let account = "A", prompts = 0, launches = 0, discard = false;
+const cancelledLogin = Promise.withResolvers();
+const documents = [];
+let status = 200, held;
 app.on("session-created", profile => {
+  if (reauth && profile.storagePath) {
+    profile.protocol.handle("od-fixture", async request => {
+      const cookies = await profile.cookies.get({ url: studio, name: "om_session" });
+      const identity = cookies[0]?.value ?? "guest";
+      documents.push([request.url.replace(fixture, studio), identity]);
+      held?.started.resolve();
+      return new Response(`<textarea></textarea>${identity}`, {
+        status: held ? await held.promise : status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
+      });
+    });
+  }
   profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, (_, done) => done({ cancel: true }));
   const set = profile.cookies.set.bind(profile.cookies);
   if (profile.storagePath) {
@@ -157,6 +183,7 @@ shell.openExternal = async raw => {
   target.searchParams.set("code", "test");
   target.searchParams.set("state", start.searchParams.get("state"));
   launched.resolve(target);
+  if (reauth && launches === 1) throw Error("Browser unavailable");
   if (mode === "callback" || (["blank", "timeout"].includes(mode) && launches === 1)) return;
   assert.equal(await callback(target), 200);
 };
@@ -166,9 +193,13 @@ if (mode === "timeout") {
 }
 dialog.showErrorBox = (_, message) => {
   notices.push(message);
-  if (mode === "download") decision.resolve();
 };
 dialog.showMessageBox = async (_, options) => {
+  if (reauth) {
+    assert.equal(options.buttons[options.cancelId], "Cancel");
+    cancelledLogin.resolve();
+    return { response: options.cancelId };
+  }
   if (options.buttons?.[0] === "Switch Account") {
     confirmations++;
     assert.match(options.message, /sign out of Studio first.*Canceling later won’t sign you back in/);
@@ -187,7 +218,11 @@ dialog.showMessageBox = async (_, options) => {
   assert.match(options.buttons.join(" "), /Retry|重试/);
   return { response: options.buttons.findIndex(label => /Retry|重试/.test(label)) };
 };
-dialog.showMessageBoxSync = () => { prompts++; decision.resolve(); return Number(discard); };
+dialog.showMessageBoxSync = (_, options) => {
+  prompts++;
+  decision.resolve(options);
+  return Number(discard);
+};
 const current = () => BrowserWindow.getAllWindows()[0];
 function login(other = false) {
   readyPage = Promise.withResolvers();
@@ -222,6 +257,110 @@ async function check() {
       console.log("PASS owner recovery quit before paint");
     });
     return;
+  }
+  if (reauth) {
+    const view = first.webContents;
+    const text = () => view.executeJavaScript("document.body.innerText.trim()");
+    await once(view, "did-finish-load");
+    assert.equal(await text(), "guest");
+    login();
+    await cancelledLogin.promise;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(commits, []);
+    assert.deepEqual(documents, [[studio, "guest"]]);
+    const reload = once(view, "did-finish-load");
+    login();
+    await reload;
+    assert.equal(await text(), "test-A");
+    assert.deepEqual(documents, [[studio, "guest"], [studio, "test-A"]]);
+
+    await view.executeJavaScript("document.querySelector('textarea').focus()");
+    await view.insertText("draft");
+    login();
+    await decision.promise;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(prompts, 1);
+    assert.equal(documents.length, 2);
+    assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "draft");
+
+    const project = studio + "editor/p_1";
+    const live = project + "?session=fixture#project/p_1";
+    discard = true;
+    await view.executeJavaScript("window.onbeforeunload = () => false; true", true);
+    const discarded = once(view, "did-finish-load");
+    login();
+    await discarded;
+    assert.equal(prompts, 2);
+    assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "");
+    await view.loadURL(live);
+    const refreshed = once(view, "did-finish-load");
+    login();
+    await refreshed;
+    assert.equal(view.getURL(), live);
+    async function fail(code) {
+      status = code;
+      const stopped = once(view, "did-stop-loading");
+      void view.loadURL(project + "?private=fixture#project/p_1").catch(() => {});
+      await stopped;
+      assert.match(view.getURL(), /^data:/);
+      status = 200;
+    }
+    for (const code of [404, 401]) {
+      await fail(code);
+      const restored = once(view, "did-finish-load");
+      login();
+      await restored;
+      assert.equal(view.getURL(), project);
+    }
+    // Capture the guest response before sign-in and release it only after the cookie flush.
+    const cookies = view.session.cookies;
+    const flush = cookies.flushStore.bind(cookies);
+    async function signInDuringLoad() {
+      const written = Promise.withResolvers();
+      cookies.flushStore = async () => { await flush(); written.resolve(); };
+      login();
+      await Promise.race([written.promise, delay(5000).then(() => assert.fail("login still blocked"))]);
+      cookies.flushStore = flush;
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    for (const code of [404, 401, 200]) {
+      await cookies.remove(studio, "om_session");
+      const start = documents.length;
+      held = { ...Promise.withResolvers(), started: Promise.withResolvers() };
+      const request = project + "?pending=" + code;
+      void view.loadURL(request).catch(() => {});
+      await held.started.promise;
+      await signInDuringLoad();
+      assert.ok(view.isLoadingMainFrame());
+      if (code === 200) {
+        // Keep the request stalled past the five-second limit, then allow a new URL to commit.
+        await delay(5300);
+        const before = launches;
+        await signInDuringLoad();
+        assert.equal(launches, before + 1);
+      }
+      held.resolve(code);
+      held = undefined;
+      const signal = AbortSignal.timeout(5000);
+      do {
+        await once(view, "did-stop-loading", { signal });
+      } while (view.getURL().startsWith("data:"));
+      const expected = [[request, "guest"]];
+      if (code !== 200) expected.push([project, "test-A"]);
+      assert.deepEqual(documents.slice(start), expected, "late response " + code);
+      assert.equal(view.getURL(), code === 200 ? request : project);
+    }
+    await fail(404);
+    account = "B";
+    const next = once(app, "browser-window-created");
+    login();
+    const [, second] = await next;
+    await once(second.webContents, "did-finish-load");
+    assert.equal(second.webContents.getURL(), studio);
+    assert.deepEqual(documents.at(-1), [studio, "test-B"]);
+    assert.ok(first.isDestroyed());
+    console.log("PASS same-account guest reload, draft cancellation, late 404/401, stalled retry and account isolation");
+    return exit(0);
   }
   assert.equal(await readyPage.promise, first);
   if (cold) {
@@ -404,14 +543,15 @@ async function check() {
     }
     login(mode === "switch" || rejectedSwitch);
     if (rejectedSwitch) {
-      await decision.promise;
+      const prompt = await decision.promise;
       // A rejected switch must stay cancelled after the dialog returns.
       await delay(650);
       assert.deepEqual(commits, ["A"]);
-      assert.equal(prompts, mode === "cancel" ? 1 : 0);
+      assert.equal(prompts, mode === "decline-switch" ? 0 : 1);
       assert.equal(confirmations, browser ? 1 : 0);
       if (mode === "download") {
-        assert.match(notices[0], /download finishes/);
+        assert.equal(prompt.buttons[prompt.defaultId], "Wait for downloads");
+        assert.equal(prompt.cancelId, prompt.defaultId);
         release.resolve({ canceled: true });
       }
       if (browser) {
