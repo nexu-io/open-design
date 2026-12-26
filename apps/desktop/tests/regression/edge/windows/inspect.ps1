@@ -5,6 +5,7 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'tru
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:OD_ID"
 $locations = @($env:EDGE_Programs, $env:EDGE_DesktopDirectory)
 switch ($Action) {
+    registered { Test-Path -LiteralPath $key }
     acp { [Text.Encoding]::Default.CodePage }
     stale {
         if (Test-Path -LiteralPath $key) { throw 'Occupied key' }

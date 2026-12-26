@@ -1,7 +1,7 @@
 import { spawnSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { realpathSync, copyFileSync, writeFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
+import { readdirSync, realpathSync, copyFileSync, writeFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
   rmSync, symlinkSync, unlinkSync, chmodSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -147,13 +147,21 @@ export async function exercise(a, packages, row) {
       function transaction(stage,action='install',expected=0,phase='',lock=false) {
         within(scratch,root);
         within(scratch,stage);
+        // Explorer cannot enumerate some 255-character profile components.
+        // Compare directory entries directly when testing target preflight.
+        const snapshot = () => JSON.stringify([programs,env.EDGE_Programs,env.EDGE_DesktopDirectory]
+          .map(dir => readdirSync(within(scratch,dir)).sort()));
+        const before = action === 'install' && root.length >= 260 ? snapshot() : null;
         const r = ps(lock ? join(import.meta.dirname,'inspect.ps1') : env.EDGE_WRAPPER,lock ? 'lock' : action,
           { EDGE_TRACE:join(scratch,randomUUID()),OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'resources/app/package.json') });
         try { diagnostics(r); } catch (error) { warnings.push(error); }
         if (r.status === 206 && action === 'install' && /Setup stage target-path /.test(r.stderr)) {
           diagnostics(r);
           check(/installation path is too long.*retry/i.test(r.stderr),'missing-target-advice');
-          removed();
+          if (before !== null) {
+            check(snapshot() === before && !existsSync(pending) && !existsSync(root) &&
+              inspect('registered') === 'False','target-preflight-residue');
+          } else removed();
           pass('target-path','Rejected the long destination before installation with code 206 and retry advice');
         }
         if (r.status !== expected && !(r.status === 14 && expected === 0 && action === 'install' &&
