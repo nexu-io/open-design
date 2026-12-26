@@ -182,8 +182,27 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
   attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
+  // window.open reaches the host synchronously between the two isolated
+  // world callbacks. Never compare wall clocks from different processes.
+  let documentId = 0;
+  let activeButton: number | undefined;
+  view.on("dom-ready", () => {
+    const current = ++documentId;
+    activeButton = undefined;
+    async function observe(edge: "start" | "end") {
+      while (current === documentId && !view.isDestroyed()) {
+        const id = await view.executeJavaScriptInIsolatedWorld(999, [
+          { code: `window.nextButtonBoundary?.("${edge}")` },
+        ]).catch(() => undefined);
+        if (current !== documentId || !Number.isSafeInteger(id)) return;
+        activeButton = edge === "start" ? id : undefined;
+      }
+    }
+    void observe("start");
+    void observe("end");
+  });
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
-    const popupAt = popupReferrer === undefined ? undefined : Date.now();
+    const button = popupReferrer === undefined ? undefined : activeButton;
     const sibling = popupReferrer !== undefined && isStudioSite(raw) ? projectsFor(win) : undefined;
     const target = sibling ? { url: raw, billing: false } : browserTarget(raw);
     const source = view.getURL();
@@ -203,7 +222,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     // arrive synchronously during a trusted main-document click.
     if (sibling && clicked?.href !== undefined) {
       if (clicked.href !== raw) return;
-    } else if (!matchesClick(target, clicked, popupAt, popupReferrer === "", ambiguousAt)) return;
+    } else if (!matchesClick(target, clicked, button, popupReferrer === "", ambiguousAt)) return;
     if (view.isDestroyed() || view.mainFrame !== main || view.getURL() !== source) return;
     if (sibling) {
       const url = new URL(raw);

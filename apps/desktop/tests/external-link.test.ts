@@ -107,6 +107,7 @@ class Events {
 }
 const window = Object.assign(new Events(), {
   navigation: new Events(), top: {}, open: (_url: string) => {},
+  nextButtonBoundary: (_edge: string): Promise<number> => Promise.reject(),
   takeLinkClick: (): unknown => undefined,
 });
 window.top = window;
@@ -125,6 +126,7 @@ function fixture(t: import("node:test").TestContext) {
     setWindowOpenHandler(fn: typeof popup) { popup = fn; },
     async executeJavaScriptInIsolatedWorld(id: number, [{ code }]: { code: string }[]) {
       assert.equal(id, 999);
+      if (code.includes("nextButtonBoundary")) return window.nextButtonBoundary(code.includes("start") ? "start" : "end");
       assert.equal(code, "window.takeLinkClick?.()");
       return window.takeLinkClick();
     },
@@ -132,6 +134,7 @@ function fixture(t: import("node:test").TestContext) {
   const win = Object.assign(new EventEmitter(), { webContents: view, isDestroyed: () => false, isEnabled: () => true });
   attachStudio(win, false, () => {});
   attachContextMenu(win, false, []);
+  view.emit("dom-ready");
   t.after(() => { win.emit("closed"); });
   const anchor = new Anchor();
   function click(node: Element = anchor, isTrusted = true, during?: () => void) {
@@ -195,29 +198,34 @@ it("requires a fresh real main-frame click and denies POST, redirects, frame nav
   assert.deepEqual(f.opened, [docs]);
 });
 
-it("accepts the dispatch boundary once and rejects early and late button popups", async t => {
+it("rejects early, late and unrelated button popups regardless of wall-clock skew", async t => {
   const f = fixture(t);
   const button = new Element();
   let now = 10000;
   t.mock.method(Date, "now", () => now);
   for (const offset of [-20, -1, 0, 1, 10, 20, 50]) {
-    now += 200;
+    f.open(site + "early");
     f.click(button);
+    await setImmediate();
     now += offset;
-    f.open(site + offset);
-    f.open(docs);
+    f.open(site + "late");
+    await setImmediate();
+    f.click(button, true, () => f.navigate(docs));
     await setImmediate();
   }
-  assert.deepEqual(f.opened, [site + "0"]);
+  assert.deepEqual(f.opened, []);
 });
 
-it("allows only the first synchronous ordinary popup from a button", async t => {
+it("allows only the first ordinary popup inside a trusted dispatch", async t => {
   const f = fixture(t);
-  const button = new Element();
-  f.click(button, true, () => f.navigate(docs));
-  t.mock.method(Date, "now", () => 10000);
-  f.click(button, true, () => f.open(docs)); // No dispatch end yet.
-  f.click(button);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // Deliver the start marker before window.open and the end marker after.
+  const start = window.handlers.get("click")![0]!;
+  const event = { type: "click", isTrusted: true, composedPath: () => [new Element()] };
+  start(event);
+  await setImmediate();
+  const end = window.handlers.get("click")!.at(-1)!;
+  end(event);
   f.open(site);
   f.open(docs);
   await setImmediate();

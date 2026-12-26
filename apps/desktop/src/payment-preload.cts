@@ -3,7 +3,9 @@
 // trusted main-document click in the isolated preload world. Studio can await
 // its pending cloud-mode probe before opening plans, so allow up to one second.
 if (window === window.top) {
-  let click: { at: number; started: number; finished?: number; taskEnd?: number; anchor?: HTMLAnchorElement; button: boolean } | undefined;
+  let click: { at: number; finished?: number; anchor?: HTMLAnchorElement; button?: number } | undefined;
+  let sequence = 0;
+  const observers = new Map<string, (id: number) => void>();
   const clear = (): void => { click = undefined; };
   const remember = (event: Event): void => {
     if (!event.isTrusted) return;
@@ -15,29 +17,29 @@ if (window === window.top) {
     const button = path.some(node => node instanceof Element && node.matches('button,[role="button"]'));
     if (!anchor && !button && !path.some(node => node instanceof Element && node.matches('[role="link"]'))) return;
     const pending: NonNullable<typeof click> = {
-      at: performance.now(), started: Date.now(), button, ...(anchor && { anchor }),
+      at: performance.now(), ...(anchor && { anchor }),
     };
     click = pending;
-    // Register during capture so existing window-level delegates run first.
-    const end = (current: Event): void => {
-      if (current !== event) return;
-      pending.taskEnd = Date.now();
-      // A child can answer postMessage in the same millisecond as dispatch.
-      // Close this clock tick before yielding to it, only for unbound buttons
-      // with child frames. Fail closed if the wall clock stalls.
-      if (pending.button && !pending.anchor && window.length) {
-        const limit = performance.now() + 2;
-        while (Date.now() === pending.taskEnd) {
-          if (performance.now() >= limit) { pending.button = false; break; }
-        }
-      }
-    };
-    window.addEventListener(event.type, end);
-    // window.open synchronously reaches the main handler before this task
-    // returns. Keep that boundary for popups with an ambiguous referrer.
+    // Resolve both outstanding isolated-world reads around dispatch. A
+    // missing observer or interrupted event cannot grant a button popup.
+    const start = observers.get("start");
+    const end = observers.get("end");
+    if (button && !anchor && start && end) {
+      observers.clear();
+      const id = ++sequence;
+      start(id);
+      const finish = (current: Event): void => {
+        if (current !== event) return;
+        pending.button = id;
+        end(id);
+      };
+      window.addEventListener(event.type, finish);
+      setTimeout(() => {
+        window.removeEventListener(event.type, finish);
+        end(id);
+      }, 0);
+    }
     setTimeout(() => {
-      window.removeEventListener(event.type, end);
-      pending.taskEnd ??= Date.now();
       pending.finished = Date.now();
     }, 0);
   };
@@ -63,6 +65,9 @@ if (window === window.top) {
     }
   });
   Object.assign(window, {
+    nextButtonBoundary(edge: string) {
+      return new Promise<number>(resolve => observers.set(edge, resolve));
+    },
     takeLinkClick() {
       const pending = click;
       clear();
@@ -74,8 +79,7 @@ if (window === window.top) {
       return {
         href: pending.anchor?.href, button: pending.button,
         websiteHref: pending.anchor?.hostname === "open-design.ai" ? pending.anchor.getAttribute("href") ?? "" : undefined,
-        started: pending.started,
-        taskEnd: pending.taskEnd, finished: pending.finished,
+        finished: pending.finished,
       };
     },
   });

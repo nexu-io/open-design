@@ -68,13 +68,11 @@ export function browserTarget(raw: string): BrowserTarget | undefined {
 export interface LinkClick {
   href?: string;
   websiteHref?: string;
-  button: boolean;
-  started: number;
-  taskEnd?: number;
+  button?: number;
   finished?: number;
 }
 
-export function matchesClick(target: BrowserTarget, click: LinkClick | undefined, popupAt: number | undefined,
+export function matchesClick(target: BrowserTarget, click: LinkClick | undefined, activeButton: number | undefined,
   noReferrer: boolean, ambiguousAt?: number): boolean {
   if (!click) return false;
   if (target.billing) {
@@ -89,6 +87,5 @@ export function matchesClick(target: BrowserTarget, click: LinkClick | undefined
   if (click.websiteHref !== undefined && !safeWebsitePath(click.websiteHref)) return false;
   if (click.href !== undefined) return browserTarget(click.href)?.url === target.url;
   // window.open reaches the main process synchronously during dispatch.
-  return click.button && popupAt !== undefined && popupAt >= click.started &&
-    click.taskEnd !== undefined && popupAt <= click.taskEnd;
+  return activeButton !== undefined && click.button === activeButton;
 }
