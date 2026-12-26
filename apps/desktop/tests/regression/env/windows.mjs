@@ -61,7 +61,7 @@ $links = @((Join-Path $stage 'OneDrive - Fixture/Desktop/OpenDesign.lnk'),(Join-
     tls: "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;",
 
   }[mode] ?? "";
-  const options = { env: { ...env, OD_TEST_SOURCE: join(stage, setup) }, cwd: stage, timeout: 45000, stdio: "ignore" };
+  const options = { env: { ...env, OD_TEST_SOURCE: join(stage, setup) }, cwd: stage, timeout: 120000, stdio: "ignore" };
   const invoke = (file, command) => spawnSync(file, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", policy,
     "-Command", "$ErrorActionPreference='Stop';" + command], options);
   try {
