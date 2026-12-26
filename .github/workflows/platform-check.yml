@@ -28,7 +28,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import electron from 'electron';
-          import {mkdtempSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+          import {mkdtempSync,mkdirSync} from 'node:fs';
           import {tmpdir} from 'node:os';
           import {join} from 'node:path';
           import {spawnSync} from 'node:child_process';
@@ -36,18 +36,6 @@ jobs:
           const home=join(root,'home');
           mkdirSync(join(home,'Downloads'),{recursive:true});
           const env={...process.env,OD_SMOKE_ROOT:root,HOME:home};
-          const test='tests/project-windows-smoke.mjs';
-          writeFileSync(test,readFileSync(test,'utf8').replace('  tab.destroy();',`  tab.destroy();
-            const trace = e => console.log("TRACE", Math.round(performance.now()), e, win.isDestroyed()?"destroyed":[win.isVisible(),win.isFullScreen(),win.isMaximized()]);
-            for (const name of ["enter-full-screen","leave-full-screen","show","hide","close","closed","maximize","unmaximize","focus","blur"]) win.on(name,()=>trace(name));
-            for (const name of ["show","hide","maximize","setFullScreen"]) {
-              const call=win[name].bind(win);
-              win[name]=(...args)=>{trace("CALL "+name+" "+args.join()); const result=call(...args);trace("RETURN "+name);return result};
-            }`).replace('    await hide();\n    assert.deepEqual(events',`    console.log("MODE",mode);
-            win.close();
-            await delay(3400); trace("settled"); console.log("EVENTS",events);
-            if (win.isDestroyed()) throw Error("destroyed");
-            console.log(events`).replace('    app.emit("activate");','    trace("REOPEN"); app.emit("activate");'));
           const r=spawnSync(electron,[...(process.arch==='x64'?['--disable-gpu']:[]),'--user-data-dir='+root,'tests/project-windows-smoke.mjs','mac-editor'],{env,timeout:75000,killSignal:'SIGKILL',stdio:'inherit'});
           if(r.status!==0)process.exitCode=1;
           NODE
