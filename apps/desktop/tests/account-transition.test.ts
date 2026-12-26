@@ -1097,3 +1097,62 @@ it("rejects the previous document's permission after a same-URL commit", budget,
   first.webContents.emit("did-navigate", {}, first.webContents.getURL(), 200);
   assert.equal(await snapshot.valid(), false);
 });
+
+for (const action of ["close", "quit", "cancel", "switch", "slow"]) {
+  it("limits unresponsive-window consent to an explicit close or quit: " + action, budget, async t => {
+    const f = await pair(t);
+    const view = f.first.webContents;
+    f.second.webContents.getURL = () => "";
+    f.second.webContents.isLoadingMainFrame = view.isLoadingMainFrame = () => false;
+    view.mainFrame = {};
+    view.mainFrame.framesInSubtree = [view.mainFrame];
+    view.session.protocol = { handle() {}, unhandle() {} };
+    view.loadURL = async () => {};
+    let reads = 0;
+    const prompts = [];
+    dialog.showMessageBoxSync = (_, options) => {
+      prompts.push(options);
+      return Number(action !== "cancel");
+    };
+    view.executeJavaScriptInIsolatedWorld = async (world, [{ code }]) => {
+      if (world !== 999) return true;
+      if (code.includes("watchLeave")) return new Promise(() => {});
+      if (!code.includes("editRevision")) return false;
+      reads++;
+      assert.equal(f.runtime.getState().quit.phase === "FlushDrafts", false);
+      if (action === "slow") {
+        await new Promise(resolve => setTimeout(resolve, 2050));
+        return 0;
+      }
+      if (action === "quit") return new Promise(() => {});
+      return undefined;
+    };
+    if (action === "switch") {
+      app.candidate = { accountId: "B", commit: assert.fail };
+      f.first.webContents.emit("will-navigate", { url: studio + "auth/login", preventDefault() {} });
+    } else if (action === "close" || action === "cancel") {
+      f.first.emit("close", { preventDefault() {} });
+    } else {
+      f.quit();
+      assert.equal(await f.exited, 0);
+    }
+    await tick(); await tick(); await tick();
+    assert.equal(reads, action === "slow" ? 2 : 1);
+    assert.equal(prompts.length, Number(action !== "switch" && action !== "slow"));
+    if (prompts.length) {
+      assert.match(prompts[0].message, /not responding.*unsent text/i);
+      assert.equal(prompts[0].buttons[1], "Force close");
+      assert.equal(prompts[0].cancelId, 0);
+    }
+    assert.equal(f.first.isDestroyed(), !["cancel", "switch"].includes(action));
+    if (action === "switch") assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+    if (action === "close") assert.equal(f.second.isDestroyed(), false);
+  });
+}
+
+// Known limits from the independent review. These require an input barrier
+// that preserves in-progress composition, beyond the bounded quit fix.
+for (const gap of ["live editor still loading", "input after the last reply across windows",
+  "new nested or loading same-origin frames", "queued IME composition"]) {
+  it.todo("leave protection: " + gap);
+}

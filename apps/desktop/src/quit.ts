@@ -101,7 +101,7 @@ export function attachQuit(
   let expires = Infinity;
   let tighten: (() => void) | undefined;
   // Leave time for scope disposal even if a pending operation never settles.
-  async function within(work: Promise<unknown>, budgetMs: number, accepted = (_: unknown) => true): Promise<boolean> {
+  async function within(work: Promise<unknown>, budgetMs: number): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined;
     let until = now() + budgetMs;
     const timeout = new Promise<false>(resolve => {
@@ -112,7 +112,7 @@ export function attachQuit(
       };
       tighten();
     });
-    try { return await Promise.race([work.then(accepted, () => false), timeout]); }
+    try { return await Promise.race([work.then(() => true, () => false), timeout]); }
     finally { clearTimeout(timer); tighten = undefined; }
   }
 
@@ -164,7 +164,7 @@ export function attachQuit(
     group.closingOne = true;
     try {
       cancelLeave(win);
-      const permission = await lockForLeave(win);
+      const permission = await lockForLeave(win, undefined, true);
       if (!permission || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       try { profile.flushStorageData(); }
@@ -172,7 +172,7 @@ export function attachQuit(
         await dialog.showMessageBox(win, { message: (zh ? projectText.zh : projectText.en).saveFailed });
         return;
       }
-      if (!await permission.snapshot.valid() || getState().quit.phase !== "Idle") return;
+      if (!await permission.snapshot.valid(true, true) || getState().quit.phase !== "Idle") return;
       own.closing = true;
       retainTransfers(runtime, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
@@ -191,7 +191,7 @@ export function attachQuit(
   };
   win.on("close", pause);
   app.on("before-quit", pause);
-  let validLeave: (() => Promise<boolean>) | undefined;
+  let validLeave: (() => boolean) | undefined;
   guardClose(win, runtime, (until, valid) => { flushUntil = until; validLeave = valid; begin(false); }, resume, {
     locked: () => updateLocked(runtime), restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
   }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
@@ -280,8 +280,7 @@ export function attachQuit(
       if (interactive && ok && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), flushUntil - now())) ok = false;
     }
     if (!discard && !ok && interactive && !fast) return failed(attempt);
-    const unchanged = fast || prevalidated || !validLeave || await within(validLeave(), flushUntil - now(), Boolean);
-    if (!unchanged && !fast) {
+    if (!fast && !prevalidated && validLeave && !validLeave()) {
       clearTimeout(deadline);
       expires = Infinity;
       dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });

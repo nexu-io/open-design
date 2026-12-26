@@ -1,7 +1,7 @@
 import { needsPreviewWarning } from "@open-design/desktop-core";
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
-import { confirmLeave, isCloseProbe, editorSnapshot, lockEditor } from "./close.js";
+import { allValid, confirmLeave, isCloseProbe, editorSnapshot, lockEditor } from "./close.js";
 import { flushStore } from "./shutdown.js";
 
 export const quitBudgetMs = 9000;
@@ -108,8 +108,7 @@ export async function prepareRestart(
     // network and native checks. Flush those writes before committing.
     if (!await probeAndFlush()) return false;
     if (!previewConfirmed && await hasPreviewRisk(runtime, signal)) return false;
-    const unchanged = await Promise.all(snapshots.map(snapshot => snapshot.valid(false)));
-    if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
+    if (!await allValid(snapshots, false) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
     if (!windows.every(e => e.idle(onBusy))) return false;
     fresh();
     if (!stable()) return false;

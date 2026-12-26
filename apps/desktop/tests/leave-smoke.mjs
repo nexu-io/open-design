@@ -31,25 +31,43 @@ app.whenReady().then(async () => {
   await once(server, "listening");
   await win.loadURL("http://127.0.0.1:" + server.address().port + "/");
   const field = (mode === "iframe" ? "frames[0]." : "") + "document.querySelector('textarea')";
+  if (view.isLoadingMainFrame()) await once(view, "did-stop-loading");
   win.focus();
+  if (!win.isFocused()) await once(win, "focus");
   view.focus();
   await view.executeJavaScript(field + ".focus()");
+  assert.equal(await view.executeJavaScript(field + ".ownerDocument.activeElement === " + field), true);
+  await view.executeJavaScript("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+  if (mode === "unresponsive") {
+    let prompts = 0;
+    win.off("closed", lost);
+    dialog.showMessageBoxSync = (_, options) => {
+      assert.match(options.message, /not responding.*unsent text|窗口没有响应.*未发送内容/);
+      assert.equal(options.cancelId, 0);
+      prompts++;
+      return 1;
+    };
+    app.once("quit", () => {
+      assert.equal(prompts, 1);
+      assert.equal(runtime.getState().quit.phase, "Terminated");
+      console.log("PASS unresponsive");
+    });
+    void view.executeJavaScript("const end = performance.now() + 15000; while (performance.now() < end) {}").catch(() => {});
+    return win.close();
+  }
   const typed = Promise.withResolvers();
-  view.on("page-title-updated", (_, title) => { if (title === "x") typed.resolve(); });
+
   async function type() {
     view.sendInputEvent({ type: "char", keyCode: "x" });
-    await typed.promise;
+    // Chromium can defer page-title-updated during navigation or while disabled.
+    for (let i = 0; i < 100 && await view.mainFrame.executeJavaScript("document.title") !== "x"; i++) await delay(10);
+    assert.equal(await view.mainFrame.executeJavaScript("document.title"), "x");
+    typed.resolve();
     console.log("WITNESS trusted edit");
   }
   if (mode === "flush") {
     // A queued input can arrive even after the native window is locked.
-    view.session.cookies.flushStore = async () => {
-      view.sendInputEvent({ type: "char", keyCode: "x" });
-      // Chromium can defer page-title-updated while the native window is disabled.
-      while (await view.executeJavaScript("document.title") !== "x") await delay(10);
-      console.log("WITNESS trusted edit");
-      typed.resolve();
-    };
+    view.session.cookies.flushStore = type;
     win.close();
     await typed.promise;
     while (runtime.getState().quit.phase !== "Idle") await delay(10);

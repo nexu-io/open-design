@@ -15,7 +15,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
-import { lockForLeave, type Permission, navigateEditor, cancelLeave } from "./close.js";
+import { allValid, lockForLeave, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
@@ -180,7 +180,7 @@ export async function openAccountWindows(
       }
       const returning = group.suspendedAccount === candidate.accountId;
       if (!returning && !confirmDownloads(win, downloads, true)) return;
-      if (!(await Promise.all([...decisions.values()].map(entry => entry.snapshot.valid()))).every(Boolean)) return;
+      if (!await allValid([...decisions.values()].map(entry => entry.snapshot))) return;
       if (signal.aborted || !idle() || win.isDestroyed()) return;
       const previous = runtime.getState().session.activeAccountId;
       const target = deriveAccountKey(candidate.accountId);
@@ -189,7 +189,6 @@ export async function openAccountWindows(
       // Block new admissions, but keep existing transfers alive until commit and hydration succeed.
       group.switching = true;
       downloads.suspend();
-      win.setEnabled(false);
       try {
         let effects = start(candidate.accountId);
         const flush = effects.find(effect => effect.type === "FLUSH_SQLITE");
