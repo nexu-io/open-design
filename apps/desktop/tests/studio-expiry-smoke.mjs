@@ -37,6 +37,11 @@ app.whenReady().then(async () => {
   await stopped;
   assert.match(view.getURL(), /^data:/);
   assert.match(await view.executeJavaScript("document.body.innerText"), /session has expired/);
+  const expiredPage = view.getURL();
+  const reloaded = once(view, "did-finish-load");
+  view.reload();
+  await reloaded;
+  assert.equal(view.getURL(), expiredPage);
   assert.equal(logins, 0);
   const cancelled = once(view, "did-stop-loading");
   await view.executeJavaScript("document.querySelector('a').click()");

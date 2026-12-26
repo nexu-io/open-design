@@ -948,3 +948,13 @@ it("shows a sanitized non-Studio failure without replaying its URL", budget, asy
   f.view.emit("will-navigate", { url: studio, preventDefault() {} });
   assert.equal(f.view.getURL(), studio);
 });
+
+for (const account of ["A", "B"]) it("after manual expiry-page reload restores the original project only for the same account " + account, budget, async t => {
+  const f = await expired(t);
+  f.view.reload();
+  f.view.emit("did-navigate", {}, f.page, -1);
+  assert.equal(f.view.getURL(), f.page);
+  if (account === "A") await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  else await f.attempt("B");
+  assert.equal(f.window().webContents.getURL(), account === "A" ? studio + "project/p_1-2" : studio);
+});
