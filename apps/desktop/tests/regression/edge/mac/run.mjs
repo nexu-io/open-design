@@ -65,7 +65,8 @@ for (const line of readFileSync(file, "utf8").split("\n").filter(Boolean)) {
 async function run(row, parts) {
   const { action } = row.axes;
   const start = Date.now();
-  let status = "pass", reason, assertion, evidence = "simulated";
+  let status = "pass", reason, assertion, evidence = "simulated", phase = "fixture";
+  const observe = name => { phase = name; };
   try {
     if (Object.hasOwn(unavailable, action) && !hosted) reason = unavailable[action];
     else if (row.suite === "journey" && !hosted) reason = "Requires GitHub-hosted macOS 15 on the target architecture.";
@@ -75,14 +76,14 @@ async function run(row, parts) {
     if (reason) status = "blocked";
     else {
       const fn = row.suite === "risk" ? staging : (await import("./native.mjs")).native;
-      assertion = await sandbox(parts, b => fn(action, b));
+      assertion = await sandbox(parts, b => fn(action, { ...b, observe }));
       if (action === "dialog") evidence = "electron";
       else if (row.suite === "journey" && !locations.includes(action) && action !== "invalid") evidence = signed.includes(action) || action === "quarantine" ? "signed" : "packaged";
     }
   } catch (error) {
     status = error.blocked ? "blocked" : "fail";
     reason = error.blocked ? error.message : error.message === "sentinel changed" ? error.message :
-      (error.code ?? error.name) + " at " + (error.stack?.match(/(sandbox|native|staging|signed)\.mjs:\d+/)?.[0] ?? "fixture");
+      (error.code ?? error.name) + " at " + (error.stack?.match(/(sandbox|native|staging|signed)\.mjs:\d+/)?.[0] ?? phase);
   }
   return { v: 1, ...row, commit, status, evidence, ms: Date.now() - start, reason,
     steps: [{ name: action, status, assertion, shot: null }] };
@@ -101,7 +102,8 @@ for (const row of [...firstOfKind, ...rest.reverse()]) {
   function save(result) {
     const attempt = (attempts.get(row.id) ?? 0) + 1;
     attempts.set(row.id, attempt);
-    console.log(row.id, result.status, result.reason ?? "", result.ms);
+    // The log is a second recovery stream when cancellation prevents artifact upload.
+    console.log("EDGE_RESULT", JSON.stringify({ ...result, attempt }));
     appendFileSync(file, JSON.stringify({ ...result, attempt }) + "\n");
   }
   if (Date.now() > until) {
@@ -113,6 +115,8 @@ for (const row of [...firstOfKind, ...rest.reverse()]) {
   save(first);
   timings[row.id] = first.ms;
   if (first.status !== "fail") continue;
+  const failureFile = join(failures, row.id + ".json");
+  writeFileSync(failureFile, JSON.stringify({ seed, action, parts, reason: first.reason, commit, minimization: "pending" }));
   process.exitCode = 1;
   const retry = await run(row, parts);
   save(retry);
@@ -124,7 +128,7 @@ for (const row of [...firstOfKind, ...rest.reverse()]) {
     }
     return shrunk.get(key);
   }) : parts;
-  writeFileSync(join(failures, row.id + ".json"), JSON.stringify({ seed, action, parts: minimal, original: parts,
+  writeFileSync(failureFile, JSON.stringify({ seed, action, parts: minimal, original: parts,
     flaky: retry.status === "pass", reason: first.reason, commit }, null, 2));
 }
 

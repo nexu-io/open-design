@@ -12,9 +12,16 @@ import { inside } from "./sandbox.mjs";
 import { next, target, copyCheck } from "./staging.mjs";
 
 function blocked(message) { throw Object.assign(Error(message), { blocked: true }); }
-const exec = (tool, args, options = {}) => execFileSync(tool, args, {
+function exec(tool, args, options = {}) {
+  try { return execFileSync(tool, args, {
   timeout: 120000, killSignal: "SIGKILL", encoding: "utf8", stdio: "pipe", ...options,
-}).trim();
+  }).trim(); }
+  catch (error) {
+    const name = tool.split("/").at(-1);
+    const operation = ["hdiutil", "diskutil"].includes(name) ? "-" + args[0] : "";
+    throw Object.assign(Error("Native tool failed"), { code: name + operation + "-" + (error.code ?? error.signal ?? error.status) });
+  }
+}
 const executable = path => join(path, "Contents/MacOS/OpenDesign");
 const pkg = path => join(path, "Contents/Resources/app");
 const read = file => readFileSync(file, "utf8");
@@ -79,7 +86,7 @@ export async function native(action, box) {
   const { root, home, downloads, temp, data, verify } = box;
   if (action === "windows") blocked(exec("uname", ["-s"]) + " lacks Windows short names, UNC mappings and junctions");
   if (action === "removable") {
-    const disks = exec("diskutil", ["list", "external", "physical", "-plist"]);
+    const disks = exec("diskutil", ["list", "-plist", "external", "physical"]);
     const n = (disks.match(/<key>DeviceIdentifier<\/key>/g) ?? []).length;
     blocked("diskutil list external physical reported " + n + " device identifiers. No disposable USB device assigned.");
   }

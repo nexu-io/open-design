@@ -13,6 +13,7 @@ const identifier = "io.open-design.desktop.next.test";
 const binary = app => join(app, "Contents/MacOS/OpenDesign");
 export async function exercise(action, box, app, launch) {
   const { root, apps, downloads, data, temp, verify } = box;
+  box.observe("feed");
   const second = join(temp, "OpenDesign.app");
   const untouched = action === "two-copies" && snapshot(binary(second));
   const signal = AbortSignal.timeout(600000);
@@ -45,6 +46,7 @@ export async function exercise(action, box, app, launch) {
     assert(staged && server.requests() >= 2);
     const prepare = abort => prepareMacUpdate(staged.file, staged.item, app, target.version, team, identifier, data, abort, downloads);
     try {
+      box.observe("interrupt-" + action);
       if (action === "unpack") {
         const controller = new AbortController();
         const watcher = watch(apps, { recursive: true }, (_, file) => {
@@ -78,10 +80,13 @@ export async function exercise(action, box, app, launch) {
         assert.equal(version(app), target.version);
         launch(app);
       }
+      box.observe("prepare-after-" + action);
       const prepared = await prepare(signal);
+      box.observe("install-after-" + action);
       try { await prepared.install(); }
       finally { await prepared.discard(); }
     } finally { await staged.dispose(); }
+    box.observe("backup-after-" + action);
     assert.equal(version(app), next);
     const backup = await locateUpdateBackup({ ...target, version: next, execPath: binary(app), dataRoot: data,
       team, identifier }, signal);
