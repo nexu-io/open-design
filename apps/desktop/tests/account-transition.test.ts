@@ -27,12 +27,13 @@ const hooks = registerHooks({
     return name === "electron" || name === "./login-action.js" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, session, powerMonitor, powerSaveBlocker } = await import(native);
+const { app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
 const { attachStudio, studio } = await import("../dist/studio.js");
 hooks.deregister();
 
 async function setup(t: TestContext, withStudio = false) {
+  net.isOnline = () => true;
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "account-switch-")));
   const runtime = bootstrapDesktopShell(root);
   const events = new EventEmitter();
@@ -66,13 +67,14 @@ async function setup(t: TestContext, withStudio = false) {
 
   let login: () => void;
   let current;
-  await openAccountWindows(root, runtime, (profile, signIn) => {
+  await openAccountWindows(root, runtime, (profile, signIn, ready) => {
     login = signIn;
     log.push("window:" + state().phase);
     let destroyed = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
         setWindowOpenHandler(handler) { this.popup = handler; },
+        reload() { log.push("reload:" + url); },
         async loadURL(next: string) { url = next; log.push("load:" + next); },
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
@@ -86,7 +88,7 @@ async function setup(t: TestContext, withStudio = false) {
       },
     });
     current = win;
-    const open = withStudio ? attachStudio(win, true, signIn) : undefined;
+    const open = withStudio ? attachStudio(win, true, signIn, false, undefined, undefined, ready) : undefined;
     if (withStudio) t.after(() => { if (!destroyed) win.destroy(); });
     return { win, open: (url?: string) => { open?.(url); events.emit("open", profile); } };
   });
@@ -217,7 +219,7 @@ for (const discard of [false, true]) it(discard ? "discards a stalled cookie wri
   assert.equal(f.disk().active, null);
 });
 
-it("refreshes a verified active account without retiring or reopening its editor", budget, async t => {
+it("refreshes a verified active account without retiring a non-Studio document", budget, async t => {
   const f = await setup(t);
   await f.attempt("A");
   const win = f.window();
@@ -402,6 +404,25 @@ it("offers sign-in for a Studio 401 and restores only the project after the same
   assert.equal(f.view.getURL(), studio + "project/p_1-2");
 });
 
+it("reloads the live editor after consent without stopping a download", budget, async t => {
+  const f = await setup(t, true);
+  await f.attempt("A");
+  const view = f.window().webContents;
+  await view.loadURL(studio + "editor/p");
+  f.download(() => assert.fail("download cancelled"));
+  f.log.length = 0;
+  dialog.showMessageBoxSync = () => { f.log.push("discard"); return 1; };
+  view.reload = () => { f.log.push("reload"); f.events.emit("reloaded"); };
+  await f.attempt("A", "written", async () => { f.events.emit("written"); });
+  assert.deepEqual(f.log, ["commit:Active"]);
+  view.isLoadingMainFrame = () => false;
+  const reloaded = once(f.events, "reloaded");
+  assert.ok(view.listenerCount("did-stop-loading") > 0, "wait for the active document");
+  view.emit("did-stop-loading");
+  await reloaded;
+  assert.deepEqual(f.log, ["commit:Active", "discard", "reload"]);
+});
+
 it("opens home in the new account without replaying an expired project", budget, async t => {
   const f = await expired(t);
   await f.attempt("B");
@@ -418,11 +439,20 @@ for (const path of ["settings/general", "project/a/b", "project/%41", "project/"
   });
 }
 
-it("keeps network recovery for other HTTP errors", budget, async t => {
-  const f = await expired(t, "project/p", 503);
-  assert.match(decodeURIComponent(f.page), /检查网络/);
+for (const status of [500, 503]) it("explains HTTP " + status + " without retrying on resume or sign-in", budget, async t => {
+  const f = await expired(t, "project/p", status);
+  assert.match(decodeURIComponent(f.page), /服务器/);
+  powerMonitor.emit("resume");
+  assert.equal(f.view.getURL(), f.page);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.equal(f.view.getURL(), f.page);
+});
+
+it("retries the canonical editor after a successful refresh on network recovery", budget, async t => {
+  const f = await expired(t, "editor/p/?private=value#fragment", 404);
+  assert.match(decodeURIComponent(f.page), /检查网络/);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), studio + "editor/p");
 });
 
 it("allows retry after a cancelled or failed refresh without navigating early", budget, async t => {
@@ -458,7 +488,165 @@ it("never replays a project from the separate apps origin", budget, async t => {
   const page = f.view.getURL();
   assert.match(decodeURIComponent(page), /检查网络/);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
-  assert.equal(f.view.getURL(), page);
+  assert.equal(f.view.getURL(), studio);
+});
+
+it("offers a neutral retry for SQLite CANTOPEN on a writable volume without exposing the file", async t => {
+  const { retryStartup } = await import("../dist/startup-storage.js");
+  const root = mkdtempSync(join(tmpdir(), "startup-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  app.getPath = () => join(root, "profile");
+  app.getLocale = () => "en";
+  dialog.showMessageBoxSync = options => {
+    assert.match(options.detail, /could not open|无法打开/i);
+    assert.doesNotMatch(options.detail, /private|permission|space|read-only/i);
+    return 0;
+  };
+  assert.equal(await retryStartup({ code: "ERR_SQLITE_ERROR", errcode: 14, message: "private" }, root), true);
+  assert.equal(await retryStartup(Error("unrelated"), root), false);
+});
+
+for (const [code, detail] of [["ENOSPC", "space"], ["EROFS", "read-only"], ["EACCES", "permission"]]) {
+  it("retries first profile creation after " + code + " before opening any window", async t => {
+    const { SafeJsonFile } = await import("@open-design/desktop-adapters");
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "profile-retry-")));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const runtime = bootstrapDesktopShell(root);
+    t.after(() => runtime.appScope.dispose());
+    app.getPath = () => join(root, "profile");
+    app.getLocale = () => "en";
+    let prompts = 0;
+    dialog.showMessageBoxSync = options => {
+      assert.ok(options.detail.includes(detail));
+      assert.deepEqual(options.buttons, ["Retry", "Quit"]);
+      assert.equal(options.cancelId, 1);
+      return prompts++;
+    };
+    t.mock.method(SafeJsonFile.prototype, "write", () => { throw Object.assign(Error("private"), { code }); });
+    await assert.rejects(openAccountWindows(root, runtime, assert.fail), { code });
+    assert.equal(prompts, 2);
+  });
+}
+
+for (const [code, message] of [[-200, /证书/], [-202, /证书/], [-201, /系统日期.*自动对时/], [-130, /代理/], [-111, /代理/]] as const) {
+  it("explains Studio error " + code + " without automatic retries", budget, async t => {
+    const f = await expired(t, "project/p", 200);
+    f.view.emit("did-fail-load", {}, code, "", studio + "project/p?private", true);
+    const page = f.view.getURL();
+    assert.match(decodeURIComponent(page), message);
+    assert.doesNotMatch(decodeURIComponent(page), /private/);
+    powerMonitor.emit("resume");
+    assert.equal(f.view.getURL(), page);
+  });
+}
+
+it("retries only a failed project on resume and stops after three attempts", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  const project = studio + "project/p_1-2";
+  const fail = () => f.view.emit("did-fail-load", {}, -106, "", project + "/?private#fragment", true);
+  for (let i = 0; i < 3; i++) {
+    fail();
+    const page = f.view.getURL();
+    assert.doesNotMatch(decodeURIComponent(page), /private|fragment|p_1/);
+    f.view.emit("did-navigate", {}, page, -1);
+    powerMonitor.emit("resume");
+    assert.equal(f.view.getURL(), project);
+  }
+  fail();
+  const last = f.view.getURL();
+  powerMonitor.emit("resume");
+  assert.equal(f.view.getURL(), last);
+  await f.attempt("B");
+  powerMonitor.emit("resume");
+  assert.equal(f.window().webContents.getURL(), studio);
+});
+
+it("retries on reconnect but leaves a denied project and a live editor alone", budget, async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = await expired(t, "project/p", 200);
+  let online = false;
+  net.isOnline = () => online;
+  const project = studio + "project/p";
+  f.view.emit("did-fail-load", {}, -106, "", project, true);
+  t.mock.timers.tick(3000);
+  assert.match(f.view.getURL(), /^data:/);
+  online = true;
+  t.mock.timers.tick(3000);
+  assert.equal(f.view.getURL(), project);
+  f.view.emit("did-navigate", {}, project, 403);
+  const denied = f.view.getURL();
+  assert.match(decodeURIComponent(denied), /权限/);
+  assert.match(decodeURIComponent(denied), /打开 Studio/);
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.equal(f.view.getURL(), denied);
+  await f.view.loadURL(project);
+  f.view.emit("did-navigate", {}, project, 200);
+  f.log.length = 0;
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.deepEqual(f.log, []);
+});
+
+it("retires a pending offline retry before another account can resume", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  f.view.emit("did-fail-load", {}, -106, "", studio + "project/old", true);
+  const switching = f.attempt("B");
+  // requestLogin has started, but the outgoing document is still visible.
+  powerMonitor.emit("resume");
+  await switching;
+  powerMonitor.emit("resume");
+  assert.equal(f.window().webContents.getURL(), studio);
+  assert.ok(!f.log.some(line => line.includes("project/old")));
+});
+
+it("keeps manual retry on the canonical project and never replays a subframe", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  const project = studio + "project/active";
+  f.view.emit("did-fail-load", {}, -106, "", project + "?private#state", true);
+  f.view.emit("did-fail-load", {}, -106, "", studio + "project/frame", false);
+  let prevented = false;
+  f.view.emit("will-navigate", { url: studio, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(f.view.getURL(), project);
+});
+
+for (const initial of ["certificate", "exhausted"]) {
+  it("gives a manual retry a fresh budget after " + initial, budget, async t => {
+    const f = await expired(t, "project/p", 200);
+    const project = studio + "project/p";
+    const fail = (code: number) => f.view.emit("did-fail-load", {}, code, "", project, true);
+    if (initial === "certificate") fail(-201);
+    else {
+      for (let i = 0; i < 3; i++) {
+        fail(-106);
+        powerMonitor.emit("resume");
+      }
+      fail(-106);
+    }
+    f.log.length = 0;
+    f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+    assert.equal(f.view.getURL(), project);
+    for (let i = 0; i < 4; i++) {
+      fail(-106);
+      powerMonitor.emit("resume");
+    }
+    assert.equal(f.log.filter(line => line === "load:" + project).length, 4);
+  });
+}
+
+it("shares three automatic attempts across changing redirect targets and wake sources", budget, async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = await expired(t, "project/a", 200);
+  for (let i = 0; i < 10; i++) {
+    const project = studio + (i % 2 ? "project/b" : "project/a");
+    f.view.emit("did-fail-load", {}, -106, "", project, true);
+    f.view.emit("did-navigate", {}, f.view.getURL(), -1);
+    if (i % 2) t.mock.timers.tick(3000);
+    else powerMonitor.emit("resume");
+  }
+  assert.deepEqual(f.log.filter(line => line.startsWith("load:" + studio)),
+    ["a", "b", "a"].map(id => "load:" + studio + "project/" + id));
 });
 
 async function pair(t: TestContext) {
