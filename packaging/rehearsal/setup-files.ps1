@@ -241,9 +241,9 @@ function Invoke-RemovalIO([scriptblock]$operation) {
     }
 }
 
-function Remove-VerifiedFile($path, $expected) {
+function Remove-VerifiedFile($path, $expected, $parent = $root) {
     Set-Phase 'verified-delete'
-    Invoke-RemovalIO { [SetupDirectory]::RemoveVerified($root, $path, $expected) }
+    Invoke-RemovalIO { [SetupDirectory]::RemoveVerified($parent, $path, $expected) }
 }
 
 # A newer installer may resume this removal. Walk the previous receipt, never

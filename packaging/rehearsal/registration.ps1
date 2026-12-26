@@ -170,7 +170,7 @@ function Unregister-Beta($version, $digest) {
 
 function Get-LinkStamp($stream) { return [SetupDirectory]::LinkStamp($stream) }
 function Remove-StampedLink($path, $stamp) {
-    [void][SetupDirectory]::RemoveVerified([IO.Path]::GetDirectoryName($path), $path, $stamp)
+    [void](Remove-VerifiedFile $path $stamp ([IO.Path]::GetDirectoryName($path)))
 }
 function Remove-OwnedLink($path) {
     # Shell reads by path and may not share DELETE. Deny writes and renames

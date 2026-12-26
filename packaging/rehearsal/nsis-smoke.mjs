@@ -58,7 +58,7 @@ function legacyClient(create) {
     $shortcut = Join-Path $desktop 'Open Design (legacy fixture).lnk'
     $profile = Join-Path $env:RUNNER_TEMP 'od-legacy-coexist-fixture.txt'
     $target = '${program.replaceAll("'", "''")}'
-    $shell = New-Object -ComObject WScript.Shell
+    Add-Type -LiteralPath ./packaging/rehearsal/link.cs
     if (${create ? '$true' : '$false'}) {
       foreach ($path in $legacy,$shortcut,$profile) {
         if (Test-Path -LiteralPath $path) { throw 'Expected a clean fixture' }
@@ -67,13 +67,11 @@ function legacyClient(create) {
       if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
       New-Item -Path $legacy | Out-Null
       New-ItemProperty -LiteralPath $legacy -Name DisplayVersion -Value '0.27.0' | Out-Null
-      $item = $shell.CreateShortcut($shortcut)
-      $item.TargetPath = $target
-      $item.Save()
+      [BetaLink]::Save($shortcut, $target, [IO.Path]::GetDirectoryName($target))
       [IO.File]::WriteAllText($profile, 'legacy draft')
     } else {
       if ((Get-ItemProperty $legacy).DisplayVersion -cne '0.27.0' -or
-          $shell.CreateShortcut($shortcut).TargetPath -ine $target -or
+          !([BetaLink]::Targets($shortcut, $target)) -or
           [IO.File]::ReadAllText($profile) -cne 'legacy draft') { throw 'Legacy client changed' }
       Remove-Item -LiteralPath $legacy,$shortcut,$profile
     }
@@ -103,10 +101,8 @@ function occupy(indices) {
   shortcuts(older, `
     if ((Test-Path $primary) -or (Test-Path $fallback)) { throw 'Expected clean runner' }
     if ($i -notin @(${indices.join(',')})) { continue }
-    $shell = New-Object -ComObject WScript.Shell
-    $foreign = $shell.CreateShortcut($primary)
-    $foreign.TargetPath = if ($i) { Join-Path $snapshots 'client.exe' } else { $exe }
-    $foreign.Save()
+    $target = if ($i) { Join-Path $snapshots 'client.exe' } else { $exe }
+    [BetaLink]::Save($primary, $target, [IO.Path]::GetDirectoryName($target))
     $otherId = if ($i) { $id } else { 'example.foreign' }
     [void][BetaLink]::AppId($primary, $otherId)
     [IO.File]::Copy($primary, $snapshot)
@@ -371,13 +367,11 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   New-ItemProperty -LiteralPath $key -Name Foreign -Value 'keep' | Out-Null
   function Set-Phase($phase) {}
   [IO.File]::Delete($links[1])
-  $shell = New-Object -ComObject WScript.Shell
-  $shortcut = $shell.CreateShortcut($links[0])
-  $shortcut.TargetPath = $copy
-  $shortcut.Save()
+  [BetaLink]::Save($links[0], $copy, $stage)
+  [void][BetaLink]::AppId($links[0], $id)
   Repair-Links
   Confirm-Registration
-  if ((Test-Path $links[1]) -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy) {
+  if ((Test-Path $links[1]) -or !([BetaLink]::Targets($links[0], $copy))) {
     throw 'Missing or redirected shortcut recovery failed'
   }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
@@ -394,7 +388,7 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
     }
     throw 'Retry failed'
   }
-  if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy -or
+  if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or !([BetaLink]::Targets($links[0], $copy)) -or
       (Get-Item $runKey).GetValue($id) -ne $copy -or (Get-OwnedLinks $links[0]) -or (Get-OwnedLinks $links[1]) -or
       (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 2 -or
       (Get-Item $key).GetValueKind('QuietUninstallString') -ne 'ExpandString' -or

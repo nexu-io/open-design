@@ -182,10 +182,14 @@ test('Setup restores a launchable previous app and draft with missing or retarge
 
 test('uninstall preserves a shortcut swapped after the ownership check', { skip: !ps }, () => {
   const registration = script('registration.ps1');
+  const setup = script('setup-files.ps1');
   const root = mkdtempSync(join(tmpdir(), 'od-link-swap-'));
   const file = join(root, 'race.ps1');
   writeFileSync(file, `
     $ErrorActionPreference = 'Stop'
+    function Set-Phase($phase) { $script:phase = $phase }
+    ${setup.slice(setup.indexOf('function Get-SetupErrorCode'), setup.indexOf('trap {'))}
+    ${setup.slice(setup.indexOf('function Invoke-RemovalIO'), setup.indexOf('function Remove-Payload'))}
     $values = @{}
     $links = @(Join-Path $PSScriptRoot 'OpenDesign.lnk')
     $key = $runKey = Join-Path $PSScriptRoot 'missing'
