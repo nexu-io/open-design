@@ -1,0 +1,98 @@
+name: Beta 4 same-host mac
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-leave-mac.yml]
+env:
+  PRODUCT: 3ae68a883ae0071d9e77dc5a240ca9e487914ffc
+permissions:
+  contents: read
+concurrency:
+  group: next-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  allocation:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    timeout-minutes: 40
+    steps:
+      - name: Reserve both Mac slots for the prior replay and release checks first
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          while true; do
+            prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51944857465" --jq .status)
+            priority=$(for state in queued in_progress; do
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" --jq '.workflow_runs[] | select(.name=="next-internal" or .head_branch=="heggria/beta4-release") | .id' || exit 1
+            done)
+            if [[ "$prior" == completed && -z "$priority" ]]; then break; fi
+            sleep 45
+          done
+  comparison:
+    needs: allocation
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      OD_REGRESSION_SEED: '203360450'
+      OD_SMOKE_GROUP: base
+      BASE: c1f08c18ef76adc1db366470c68ea1d895f77d45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Build the control with the original regression harness
+        shell: bash
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/control" cfd9d47e91ce639ac19525fab96beaf71527215c
+          cd "$RUNNER_TEMP/control"
+          git diff --exit-code "$BASE" -- apps/desktop/src packages
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+      - name: Compare affected cases once per version
+        shell: bash
+        run: |
+          rc=0
+          for kind in candidate control; do
+            if [[ "$kind" == control ]]; then
+              cd "$RUNNER_TEMP/control"
+              sha="$BASE"
+            else
+              sha="$PRODUCT"
+            fi
+            output="$GITHUB_WORKSPACE/evidence/$kind"
+            case "$RUNNER_OS-$RUNNER_ARCH" in
+              Windows-X64)
+                node scripts/regression/run.mjs journey "$output/journey" 1/1 "$sha" || rc=1 ;;
+              macOS-ARM64)
+                node scripts/regression/run.mjs smoke "$output/reauth" 15/116 "$sha" || rc=1 ;;
+              macOS-X64)
+                node scripts/regression/run.mjs smoke "$output/resume" 43/116 "$sha" || rc=1
+                node scripts/regression/run.mjs env "$output/portal" 55/55 "$sha" || rc=1
+                node scripts/regression/run.mjs native "$output/external" 25/28 "$sha" || rc=1 ;;
+              *) exit 2 ;;
+            esac
+          done
+          exit "$rc"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: same-host-${{ matrix.os }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5
