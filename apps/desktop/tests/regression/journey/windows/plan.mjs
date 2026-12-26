@@ -65,7 +65,7 @@ export function expected({ fixture, mutations, smoke, releases, electron }) {
     if (mutations) add('mutations', 'native', 'protocol');
     add('fixture-cleanup', 'uninstall', 'uninstall');
   }
-  if (smoke) add('nsis-retry', 'install', 'transactions', 'offline');
   add('cjk-temp', 'install', 'install');
+  if (smoke) add('nsis-retry', 'install', 'transactions', 'offline');
   return rows;
 }

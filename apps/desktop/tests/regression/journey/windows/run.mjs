@@ -266,8 +266,8 @@ function internalJourney() {
     clean(state());
   });
   if (options.fixture) fixtureCases();
-  if (options.smoke) step('nsis-retry', 'install', () => smoke(out), 'simulated', hosted);
-  // Last on this disposable host: a failed promotion can leave a recovery journal.
+  // The NSIS ownership test intentionally leaves an empty foreign registry key.
+  // Verify the real CJK temp install on the clean host before that test.
   step('cjk-temp', 'install', () => {
     clean(state());
     const result = spawnSync(installer, ['/S'], { timeout: 180000, stdio: 'ignore',
@@ -281,6 +281,7 @@ function internalJourney() {
     uninstallApp();
     clean(state());
   });
+  if (options.smoke) step('nsis-retry', 'install', () => smoke(out), 'simulated', hosted);
 }
 
 // Independent of the real installer journey. The unsigned NSIS stub forbids
@@ -329,7 +330,7 @@ function fixtureCases() {
   simulated('rollback', 'update', () => {
     const rejected = join(scratch, 'promoted');
     const old = readFileSync(join(root, receipt));
-    transaction(newer, 'install', 1, { OD_REJECT_PROMOTION: '1', OD_REJECTED: rejected });
+    transaction(newer, 'install', 17, { OD_REJECT_PROMOTION: '1', OD_REJECTED: rejected });
     assert(existsSync(rejected), 'promotion was not reached');
     assert(old.equals(readFileSync(join(root, receipt))), 'previous receipt lost');
     const original = baseline;
