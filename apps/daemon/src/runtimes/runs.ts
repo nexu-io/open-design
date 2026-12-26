@@ -727,6 +727,40 @@ function readDurableRunEvents(eventsLogPath) {
   }
 }
 
+/**
+ * Give a hydrated Run its `events` and `nextEventId` on first use.
+ *
+ * Invariant: hydrating a Run keeps its state, never its event journal, and
+ * reads the journal only to date a Run that a restart interrupted. A journal
+ * can hold tens of MB and hydrated Runs stay in memory, so loading it up front
+ * makes listing a project cost its whole event history.
+ */
+function defineJournalBackedEvents(run, loadEvents) {
+  const materialize = () => {
+    const events = loadEvents();
+    const nextEventId = events.reduce((max, record) => Math.max(max, record.id), 0) + 1;
+    for (const [key, value] of Object.entries({ events, nextEventId })) {
+      Object.defineProperty(run, key, {
+        value, writable: true, enumerable: true, configurable: true,
+      });
+    }
+  };
+  for (const key of ['events', 'nextEventId']) {
+    Object.defineProperty(run, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        materialize();
+        return run[key];
+      },
+      set(value) {
+        materialize();
+        run[key] = value;
+      },
+    });
+  }
+}
+
 export function createChatRunService({
   createSseResponse,
   createSseErrorPayload,
@@ -848,19 +882,20 @@ export function createChatRunService({
     const state = readDurableRunState(statePath);
     if (!state || state.id !== id) return null;
     const eventsLogPath = path.join(runsLogDir, id, 'events.jsonl');
-    const events = readDurableRunEvents(eventsLogPath);
     const interruptedAfterRestart = interruptDurableRunAfterDaemonRestart(
       state,
       Date.now(),
-      lastRecordedRunActivityAt(state, events),
+      () => lastRecordedRunActivityAt(state, readDurableRunEvents(eventsLogPath)),
     );
     if (interruptedAfterRestart) writeDurableState(statePath, state);
     backfillDurableTerminal(state);
     if (!TERMINAL_RUN_STATUSES.has(state.status)) return null;
-    if (
-      interruptedAfterRestart
-      || state.terminalRecoveryReason === 'daemon_restart'
-    ) {
+    const loadEvents = () => {
+      const events = readDurableRunEvents(eventsLogPath);
+      if (
+        !interruptedAfterRestart
+        && state.terminalRecoveryReason !== 'daemon_restart'
+      ) return events;
       const timestamp = state.terminalAt ?? state.updatedAt;
       const nextEventId =
         events.reduce((max, record) => Math.max(max, record.id), 0) + 1;
@@ -896,7 +931,8 @@ export function createChatRunService({
         },
         timestamp,
       });
-    }
+      return events;
+    };
     const run = {
       ...state,
       projectId: typeof state.projectId === 'string' ? state.projectId : null,
@@ -909,8 +945,6 @@ export function createChatRunService({
         typeof state.requestFingerprint === 'string' ? state.requestFingerprint : null,
       agentId: typeof state.agentId === 'string' ? state.agentId : null,
       projectMetadata: null,
-      events,
-      nextEventId: events.reduce((max, record) => Math.max(max, record.id), 0) + 1,
       clients: new Set(),
       waiters: new Set(),
       child: null,
@@ -927,6 +961,7 @@ export function createChatRunService({
       mediaExecution: normalizeMediaExecutionPolicyForRun(null),
       toolBundle: normalizeRunToolBundleForRun(null),
     };
+    defineJournalBackedEvents(run, loadEvents);
     if (!Object.prototype.hasOwnProperty.call(state, 'appliedPluginSnapshotId')) {
       hydratedWithoutAppliedSnapshot.add(run);
     }
@@ -1541,7 +1576,7 @@ export function createChatRunService({
     return record;
   };
 
-  const statusBody = (run) => ({
+  const statusBody = (run, { includeExecutionDiagnostics = true } = {}) => ({
     id: run.id,
     projectId: run.projectId,
     conversationId: run.conversationId,
@@ -1630,7 +1665,7 @@ export function createChatRunService({
       : {}),
     ...(run.strategyTask ? { strategyTask: run.strategyTask } : {}),
     ...(run.terminalLifecycle ? { terminalLifecycle: run.terminalLifecycle } : {}),
-    ...(TERMINAL_RUN_STATUSES.has(run.status)
+    ...(includeExecutionDiagnostics && TERMINAL_RUN_STATUSES.has(run.status)
       ? { executionDiagnostics: buildExecutionDiagnostics(run) }
       : {}),
   });

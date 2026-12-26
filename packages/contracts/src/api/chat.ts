@@ -904,7 +904,10 @@ export interface ChatRunStatusResponse {
   browserUse?: BrowserUseRunState;
   /** Effective storage/provenance for the workspace used by this run. */
   workspace?: RunWorkspace;
-  /** Available only after terminal completion; safe for eval/observability clients. */
+  /**
+   * Available only after terminal completion; safe for eval/observability clients.
+   * Omitted from run lists: computing it reads the Run's whole event journal.
+   */
   executionDiagnostics?: ChatRunExecutionDiagnostics;
   strategyTask?: StrategyTaskProjectionV2;
 }
