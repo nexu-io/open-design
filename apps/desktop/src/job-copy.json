@@ -1,0 +1,4 @@
+{
+  "en": { "notify": "Notify when tasks finish", "complete": "Task complete", "failed": "Task failed" },
+  "zh": { "notify": "任务完成通知", "complete": "任务已完成", "failed": "任务失败" }
+}

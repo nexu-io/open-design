@@ -32,11 +32,13 @@ export type {
 
 export {
   JOB_STATES,
+  JOB_REPORT_DOCUMENTS,
   JobChangedEventSchema,
   JobRecordSchema,
+  JobReportSchema,
   JobResolutionInfoSchema,
 } from "./jobs.js";
-export type { JobChangedEvent, JobRecord, JobResolutionInfo, JobState } from "./jobs.js";
+export type { JobChangedEvent, JobRecord, JobReport, JobSignal, JobResolutionInfo, JobState } from "./jobs.js";
 
 export {
   HostInfoSchema,

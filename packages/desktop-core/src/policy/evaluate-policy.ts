@@ -2,6 +2,7 @@ import { createHash, createPublicKey, sign, verify } from "node:crypto";
 import { z } from "zod";
 import {
   PrivilegedDocumentRuleSchema,
+  JOB_REPORT_DOCUMENTS,
   isPrivilegedStudioDocument,
   type PrivilegedDocumentRule,
 } from "@open-design/bridge-contract";
@@ -13,6 +14,7 @@ export interface ConfigEnvelopePayload {
   readonly sequence: number;
   readonly notBeforeMs: number;
   readonly notAfterMs: number;
+  readonly reportDocuments?: readonly string[] | undefined;
   readonly privilegedDocuments: readonly PrivilegedDocumentRule[];
   readonly disableHardwareAcceleration: boolean;
 }
@@ -60,6 +62,7 @@ export interface PolicySnapshot {
   readonly primaryRootRevoked: boolean;
   readonly configSequence: number;
   readonly releasesSequence: number;
+  readonly reportDocuments?: readonly string[] | undefined;
   readonly privilegedDocuments: readonly PrivilegedDocumentRule[];
   readonly disableHardwareAcceleration: boolean;
   readonly disableAutoUpdates: boolean;
@@ -77,6 +80,7 @@ export interface PolicySnapshot {
 export interface PolicyEvaluationInput {
   readonly builtInDefaults: {
     readonly privilegedDocuments: readonly PrivilegedDocumentRule[];
+    readonly reportDocuments?: readonly string[];
     readonly minBundledConfigSequence: number;
     readonly minBundledReleasesSequence: number;
     readonly defaultShellVersion: string;
@@ -107,6 +111,7 @@ const ConfigEnvelopePayloadSchema: z.ZodType<ConfigEnvelopePayload> = z.strictOb
   sequence: z.number().int().min(1),
   notBeforeMs: z.number().finite(),
   notAfterMs: z.number().finite(),
+  reportDocuments: z.array(z.string().max(512)).max(JOB_REPORT_DOCUMENTS.length).optional(),
   privilegedDocuments: z.array(PrivilegedDocumentRuleSchema),
   disableHardwareAcceleration: z.boolean(),
 });
@@ -490,6 +495,13 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
     : sanitizeBuiltInPrivilegedDocuments(builtInDefaults.privilegedDocuments);
   const privilegedDocuments = tightenPrivilegedDocuments(baseDocs, mdm?.allowedOrigins);
 
+  // Exact work pages only. Never extend the generic Studio privilege set.
+  const reportDocuments = pairValid ? candidateConfig.reportDocuments?.filter(href =>
+    JOB_REPORT_DOCUMENTS.includes(href) &&
+    builtInDefaults.reportDocuments?.includes(href) &&
+    (mdm?.allowedOrigins === undefined || mdm.allowedOrigins.includes(new URL(href).origin))
+  ) : undefined;
+
   const disableHardwareAcceleration =
     (pairValid ? candidateConfig.disableHardwareAcceleration : false) ||
     mdm?.forceDisableHardwareAcceleration === true;
@@ -502,6 +514,7 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
     configSequence: pairValid ? candidateConfig.sequence : configFloor,
     releasesSequence: pairValid ? candidateReleases.sequence : releasesFloor,
     privilegedDocuments,
+    ...(reportDocuments ? { reportDocuments: Object.freeze(reportDocuments) } : {}),
     disableHardwareAcceleration,
     disableAutoUpdates,
     recommendedMinShellVersion: pairValid

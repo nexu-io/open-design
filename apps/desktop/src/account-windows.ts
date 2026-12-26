@@ -10,6 +10,8 @@ import { deriveAccountKey, fireAndLog, SafeJsonFile } from "@open-design/desktop
 import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachProjectWindows } from "./project-windows.js";
+import { desktopJobs } from "./desktop-jobs.js";
+import { nativeProgress } from "./job-feedback.js";
 import { allDownloads, retainTransfers, type Editors } from "./window-downloads.js";
 import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
@@ -55,6 +57,7 @@ export async function openAccountWindows(
   app.on("before-quit", cancel);
   runtime.appScope.addCleanup(() => { app.off("before-quit", cancel); });
   const lifecycle = new EventEmitter();
+  const jobs = desktopJobs(runtime);
   const idle = (): boolean => !updateLocked(runtime) && runtime.getState().quit.phase === "Idle";
   const start = (targetAccountId: string | null) =>
     runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: now() });
@@ -97,7 +100,9 @@ export async function openAccountWindows(
     const ready = () => !signingIn && !group.closingOne && idle();
     const { win, open } = createWindow(profile, login, ready);
     const editors = group.editors;
-    editors.set(win, attachDownloads(win, runtime.manifest.storageOrigins, runtime));
+    const bar = nativeProgress(win);
+    jobs?.attach(win, bar);
+    editors.set(win, attachDownloads(win, runtime.manifest.storageOrigins, runtime, bar));
     const downloads = allDownloads(editors, runtime);
     const detachProjects = attachProjectWindows(win, zh, group.owners, () => ready() && !runtime.getState().boot.safeModeActive &&
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
@@ -196,6 +201,7 @@ export async function openAccountWindows(
       let retired = false;
       // Block new admissions, but keep existing transfers alive until commit and hydration succeed.
       group.switching = true;
+      jobs?.clearAll();
       downloads.suspend();
       win.setEnabled(false);
       try {
