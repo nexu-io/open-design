@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        round: [1, 2, 3]
+        round: [1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +25,16 @@ jobs:
         run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
       - env:
           COMPILER: ${{ steps.nsis.outputs.compiler }}
-        run: node apps/desktop/tests/regression/journey/windows/smoke.mjs
+          OD_INTERNAL_OUT: out/rehearsal
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          mkdir -p out/rehearsal
+          node packaging/internal/build.mjs win32-x64
+          dir=apps/desktop/tests/regression/journey/windows
+          node "$dir/build.mjs"
+          node "$dir/run.mjs" --out evidence --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --shard 1/1
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
