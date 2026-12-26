@@ -9,6 +9,12 @@ function Record($data) {
     Write-Host $line
 }
 function Set-Network($mode, $user) {
+    if ($script:blockedAt) {
+        $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=5157; StartTime=$script:blockedAt} -ErrorAction SilentlyContinue |
+            Where-Object { $_.Properties[1].Value -like '*\Programs\OpenDesign Next Test\OpenDesign Next Test.exe' })
+        Record @{ mode='offline'; wfp5157=$events.Count; https=@($events | Where-Object { $_.Properties[6].Value -eq '443' }).Count }
+        $script:blockedAt = $null
+    }
     Restore-Network
     if ($mode -eq 'offline') {
         $policy = New-Object -ComObject HNetCfg.FwPolicy2
@@ -18,6 +24,7 @@ function Set-Network($mode, $user) {
         $block.Direction = 2
         $block.Action = 0
         $block.Enabled = $true
+        $script:blockedAt = Get-Date
         $policy.Rules.Add($block)
         if (!$policy.Rules.Item($rule).Enabled) { throw 'rule' }
     } elseif ($mode -eq 'refused') {
@@ -87,6 +94,22 @@ try {
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(24)
     Register-ScheduledTask -TaskName ODWinRestore -Action $task -Trigger $trigger -User SYSTEM -RunLevel Highest | Out-Null
     Record @{ watchdog=$true; session=[Diagnostics.Process]::GetCurrentProcess().SessionId; version=$version }
+    & auditpol.exe /backup "/file:$work\audit.csv" | Out-Null
+    if ($LASTEXITCODE) { throw 'audit backup' }
+    & auditpol.exe /set '/subcategory:{0CCE9226-69AE-11D9-BED3-505054503030}' /failure:enable | Out-Null
+    if ($LASTEXITCODE) { throw 'audit enable' }
+    $policy = New-Object -ComObject HNetCfg.FwPolicy2
+    foreach ($kind in 1,2,4) {
+        if ($kind -band $policy.CurrentProfileTypes) {
+            Record @{ profile=$kind; firewall=$policy.FirewallEnabled($kind); outbound=$policy.DefaultOutboundAction($kind) }
+            if (!$policy.FirewallEnabled($kind)) {
+                if ($policy.DefaultOutboundAction($kind) -ne 1) { throw 'outbound' }
+                New-Item "$work\restore-$kind" -ItemType File | Out-Null
+                $profileName = @{1='Domain';2='Private';4='Public'}[$kind]
+                Set-NetFirewallProfile -Profile $profileName -Enabled True
+            }
+        }
+    }
     $fresh = Invoke-Desktop '验收新装' fresh 150
     $upgrade = Invoke-Desktop '验收升级' upgrade 240
     $standard = Invoke-Desktop ODStandard standard 1000

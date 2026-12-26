@@ -52,11 +52,19 @@ public static class DesktopUI {
         if (!Focus(w)) throw new Exception("focus");
         SendKeys.SendWait(keys);
     }
+    public static int Nodes, Edits, Combos, Documents;
     public static int Draft(IntPtr w) {
         var root = AutomationElement.FromHandle(w);
-        var fields = root.FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
+        var fields = root.FindAll(TreeScope.Descendants,Condition.TrueCondition);
+        Nodes = fields.Count;
+        Edits = Combos = Documents = 0;
         foreach (AutomationElement field in fields) {
+            var type = field.Current.ControlType;
+            if (type == ControlType.Document) Documents++;
+            if (type == ControlType.Edit) Edits++;
+            else if (type == ControlType.ComboBox) Combos++;
+            else continue;
+            if (field.Current.BoundingRectangle.Width < 220) continue;
             if (field.Current.IsOffscreen || field.Current.IsPassword || !field.Current.IsKeyboardFocusable ||
                 field.Current.Name.ToLowerInvariant().Contains("search")) continue;
             if (!Focus(w)) return -2;
@@ -70,7 +78,7 @@ public static class DesktopUI {
             Clipboard.Clear();
             if (value == "WinDraft") { Key(w,"{RIGHT}"); return 1; }
         }
-        return fields.Count == 0 ? 0 : -1;
+        return Edits + Combos == 0 ? 0 : -1;
     }
     public static HashSet<IntPtr> Seen = new HashSet<IntPtr>();
     public static int Dialogs(int pid) {

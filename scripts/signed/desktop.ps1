@@ -91,8 +91,8 @@ function Exercise($mode,$iteration) {
             Start-Sleep -Milliseconds 800
             $draft = [DesktopUI]::Draft($win)
         } while ($draft -ne 1 -and [DateTime]::UtcNow -lt $until)
-        Record @{ draft=$draft }
-        if ($draft -ne 1) { throw 'draft' }
+        Record @{ draft=$draft; nodes=[DesktopUI]::Nodes; edits=[DesktopUI]::Edits; combos=[DesktopUI]::Combos; documents=[DesktopUI]::Documents }
+        if ($draft -ne 1) { Quit noEditor $iteration; throw 'draft' }
         Network offline
         [DesktopUI]::Key($win,'^r')
         Start-Sleep -Milliseconds 500
@@ -131,6 +131,8 @@ try {
         exit $LASTEXITCODE
     }
     Record @{ localKnown=([Environment]::GetFolderPath('LocalApplicationData') -eq $env:LOCALAPPDATA); roamingKnown=([Environment]::GetFolderPath('ApplicationData') -eq $env:APPDATA); tmp=($env:TMP -eq $env:TEMP) }
+    if ([Environment]::GetFolderPath('LocalApplicationData') -ne $env:LOCALAPPDATA -or
+        [Environment]::GetFolderPath('ApplicationData') -ne $env:APPDATA -or $env:TMP -ne $env:TEMP) { throw 'known folders' }
     $stage = 'desktop'
     Add-Type -Path C:\ODWin\ui.dll
     Record @{ interactive=[DesktopUI]::Interactive() }
