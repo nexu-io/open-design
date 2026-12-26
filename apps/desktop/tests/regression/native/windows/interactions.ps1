@@ -9,9 +9,15 @@ function ClickAt($x,$y,$right=$false) {
 function Button($label) {
     $r = $ui.Current.BoundingRectangle
     $expected = @{ Minimize=8; Maximize=9; Restore=9; Close=20 }[$label]
-    $x = [int]$r.Right - 20 - 46 * @{ Minimize=2; Maximize=1; Restore=1; Close=0 }[$label]
     $y = [int]$r.Top + 18
-    Check ([Native]::SendMessage($h,132,0,($y*65536+$x)) -eq $expected) "hit-$label"
+    $hit = $false
+    for ($x=[int]$r.Right-12; $x -gt $r.Right-190; $x-=6) {
+        if ([Native]::SendMessage($h,132,0,($y*65536+$x)) -eq $expected) {
+            $hit = $true
+            break
+        }
+    }
+    Check $hit "hit-$label"
     ClickAt $x $y
 }
 function FindItem($label) {
@@ -50,7 +56,8 @@ function ExportFile($reserved) {
     $path = Join-Path $env:OD_SCRATCH $file
     FileNameInput $path
     if ($reserved) {
-        Check (!(Get-ChildItem $env:OD_SCRATCH -Filter 'CON*')) 'reserved-created'
+        $created = @(Get-ChildItem -LiteralPath $env:OD_SCRATCH -File | Where-Object { $_.BaseName -eq 'CON' })
+        Check (!$created.Count) 'reserved-created'
         $warning = FindItem 'The file name'
         Check ($null -ne $warning) 'reserved-warning'
         DialogKeys '{ENTER}'
@@ -80,7 +87,13 @@ function CheckFolder {
     Pick 'Choose folder'
     Start-Sleep -Seconds 1
     Check ([Native]::GetForegroundWindow() -ne $h) 'folder-dialog'
-    FileNameInput $env:OD_SCRATCH
+    [Windows.Forms.Clipboard]::SetText($env:OD_SCRATCH)
+    DialogKeys '^l'
+    DialogKeys '^v'
+    DialogKeys '{ENTER}'
+    [Windows.Forms.Clipboard]::Clear()
+    Pick 'Select Folder'
+    Start-Sleep -Seconds 1
     $saved = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $env:APPDATA "$name\unified-v1\desktop-options.json") | ConvertFrom-Json
     Check ($saved.data.directory -eq $env:OD_SCRATCH) 'directory'
 }

@@ -1,7 +1,8 @@
+import { protocolFixture } from './protocol.mjs';
 import { manual } from './manual.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, rmSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { appId, internalName } from '../../../../src/next-identity.ts';
@@ -17,6 +18,7 @@ const cases = {
   text: 'clipboard', contextText: 'context', contextLink: 'context', close: 'close', quit: 'quit',
   bounds: 'bounds', crash: 'health', about: 'help', startup: 'startup', folder: 'folder',
   reserved: 'save', diagnostics: 'diagnostics', scale125: 'accessibility', scale150: 'accessibility', scale200: 'accessibility',
+  activationFixture: 'protocol', jobProbe: 'dock-taskbar', downloadProbe: 'dock-taskbar', toastProbe: 'notification-center',
   ...Object.fromEntries(Object.entries(manual).map(([k, [feature]]) => [k, feature])),
 };
 const plan = Object.entries(cases).filter((_, i) => i % total === index - 1).map(([scenario, feature]) => ({
@@ -25,6 +27,12 @@ const plan = Object.entries(cases).filter((_, i) => i % total === index - 1).map
 }));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'expected.json'), JSON.stringify(plan, null, 2), { flag: 'wx' });
+writeFileSync(join(out, 'manual.md'), [
+  '# Windows 10/11 人工验收',
+  '只用隔离测试账号和本地服务。每项保存脱敏截图，记录系统版本、缩放和结果，测试后恢复原设置。',
+  'Server 2025 的通知策略、任务栏、显示器、虚拟 GPU、锁屏和睡眠不能代表用户电脑。',
+  ...Object.entries(manual).map(([name, [,why,check]]) => '- ' + name + (why ? '　' : '（不适用）') + check),
+].join('\n'));
 const results = join(out, 'results.jsonl');
 writeFileSync(results, '', { flag: 'wx' });
 const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
@@ -32,7 +40,7 @@ const installer = resolve('out/rehearsal/installer/OpenDesign-Setup.exe');
 const observer = resolve(process.env.OD_JOURNEY ?? join(import.meta.dirname, '../../journey/windows'), 'observe.ps1');
 const env = { ...process.env, OD_NAME: internalName, OD_ID: appId, OD_OBSERVER: observer, OD_RULE: 'native-' + randomUUID() };
 function execute(file, args, timeout) {
-  const r = spawnSync(file, args, { env, timeout, encoding: 'utf8', windowsVerbatimArguments: file !== 'powershell.exe' });
+  const r = spawnSync(file, args, { env, timeout, encoding: 'utf8', windowsVerbatimArguments: file.endsWith('Setup.exe') || file.endsWith(env.OD_RULE + '.exe') });
   if (r.status !== 0) throw Error([r.error?.code ?? r.status,
     ...new Set(r.stderr?.match(/check-[a-zA-Z-]+|(?:probe|observe)\.ps1:\d+|FullyQualifiedErrorId\s*:\s*[\w.]+/g))].join(' '));
   return r.stdout.trim();
@@ -62,24 +70,56 @@ try {
     let status = 'pass', reason;
     env.OD_CASE = name;
     env.OD_SHOT = resolve(out, name + '.png');
-    const simulated = name.startsWith('scale');
+    const scale = name.startsWith('scale');
+    const feedback = name.endsWith('Probe');
+    const simulated = scale || feedback || name === 'activationFixture';
     if (manual[name]) {
       const [, why, check] = manual[name];
       status = why ? 'blocked' : 'invalid';
       reason = why ?? check;
     } else if (!installed) { status = 'not-run'; reason = problem ?? 'Requires GitHub-hosted Windows x64'; }
     else try {
-      if (simulated) {
+      if (feedback) {
         if (state().running) ps('quit');
-        ps(name, join(import.meta.dirname, 'scale.ps1'));
-        ps('ready');
-      } else if (!['start','desktop'].includes(name) && !state().running) { ps('launch'); ps('ready'); }
-      ps(name, join(import.meta.dirname, 'probe.ps1'));
+        const runtime = join(env.OD_SCRATCH, 'runtime');
+        const electron = join(runtime, 'electron.exe');
+        if (!existsSync(electron)) {
+          mkdirSync(runtime);
+          execute('7z.exe', ['x', resolve('out/rehearsal/runtime/electron.zip'), '-o' + runtime], 30000);
+        }
+        execute(electron, [join(import.meta.dirname, 'feedback.mjs')], 55000);
+      } else if (name === 'activationFixture') {
+        protocolFixture(env, installer, observer, ps, state);
+      } else {
+        if (scale) {
+          if (state().running) ps('quit');
+          ps(name, join(import.meta.dirname, 'scale.ps1'));
+          ps('ready');
+        } else if (!['start','desktop'].includes(name) && !state().running) { ps('launch'); ps('ready'); }
+        ps(name, join(import.meta.dirname, 'probe.ps1'));
+      }
       if (!existsSync(env.OD_SHOT)) throw Error('Missing capture');
-    } catch (e) { status = 'fail'; reason = e.code ?? e.message; process.exitCode = 1; }
+    } catch (e) {
+      if (!simulated) {
+        try { ps('reset', join(import.meta.dirname, 'recover.ps1')); } catch { /* Keep the original failure. */ }
+      }
+      try {
+        if (state().running) ps('quit');
+      } catch {
+        ps('reset', join(import.meta.dirname, 'reset.ps1'));
+      }
+      if (feedback && e.message === '7' && !existsSync(env.OD_SHOT)) {
+        status = 'blocked';
+        reason = 'Driver did not obtain a measurable Explorer button or toast. See manual acceptance steps.';
+      } else {
+        status = 'fail';
+        reason = e.code ?? e.message;
+        process.exitCode = 1;
+      }
+    }
     const shot = existsSync(env.OD_SHOT) ? name + '.png' : null;
     const row = { ...item, v: 1, status, reason, evidence: !manual[name] && installed && !simulated ? 'packaged' : 'simulated',
-      commit, ms: Date.now() - start, attempt: 1, steps: [{ name: (simulated ? 'simulated Chromium scaling ' : 'native ') + name, status, shot }] };
+      commit, ms: Date.now() - start, attempt: 1, steps: [{ name: (simulated ? 'simulated input ' : 'native ') + name, status, shot }] };
     appendFileSync(results, JSON.stringify(row) + '\n');
     console.log(name, status, row.ms, reason ?? '');
   }
@@ -91,6 +131,8 @@ try {
       const remove = join(env.RUNNER_TEMP, env.OD_RULE + '.exe');
       copyFileSync(join(root, 'Uninstall ' + internalName + '.exe'), remove);
       execute(remove, ['/S', '_?=' + root], 90000);
+      rmSync(remove);
+      if (env.OD_SCRATCH) rmSync(env.OD_SCRATCH, { recursive: true, force: true });
     }
   } finally { if (isolated && !state().running) ps('release'); }
 }

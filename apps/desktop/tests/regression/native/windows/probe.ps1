@@ -129,7 +129,13 @@ switch ($Case) {
         $before = $ui.Current.BoundingRectangle
         Check ($p.CloseMainWindow() -and $p.WaitForExit(10000)) 'close'
         Start-Process $exe
-        & $env:OD_OBSERVER ready
+        $until = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            Start-Sleep -Milliseconds 500
+            $current = Window
+        } while (!$current -and [DateTime]::UtcNow -lt $until)
+        Check ($current -and $current.Id -ne $p.Id) 'reopened'
+        Start-Sleep -Seconds 2
         $after = [Windows.Automation.AutomationElement]::FromHandle((Window).MainWindowHandle).Current.BoundingRectangle
         Check ($before -eq $after -and $after.Width -eq 790) 'position'
     }
@@ -138,13 +144,24 @@ switch ($Case) {
             $_.ExecutablePath -eq $exe -and $_.CommandLine -match '--type=renderer' })
         Check ($renderer.Count -eq 1) 'renderer-selection'
         Stop-Process -Id $renderer[0].ProcessId -Force
-        Start-Sleep -Seconds 2
+        $until = [DateTime]::UtcNow.AddSeconds(12)
+        do {
+            Start-Sleep -Milliseconds 500
+            $replacement = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | Where-Object {
+                $_.ExecutablePath -eq $exe -and $_.CommandLine -match '--type=renderer' -and
+                $_.ProcessId -ne $renderer[0].ProcessId })
+            if ($replacement.Count -and (Names) -contains 'Try again') { break }
+        } while ([DateTime]::UtcNow -lt $until)
+        Check ($replacement.Count -gt 0) 'missing-renderer'
         Check ((Window).Id -eq $p.Id -and (Names) -contains 'Try again') 'recovered'
     }
     about {
         Pick 'Help'
         Pick 'About OpenDesign'
-        Check ($null -ne (FindItem '1.0.0-beta.4')) 'version'
+        $panel = [Windows.Automation.AutomationElement]::FromHandle([Native]::GetForegroundWindow())
+        $version = $panel.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name.Contains('1.0.0-beta.4') }
+        Check ($panel.Current.ProcessId -eq $p.Id -and $version) 'version'
         DialogKeys '{ESC}'
     }
     startup { CheckStartup }
