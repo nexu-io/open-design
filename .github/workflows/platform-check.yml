@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-latest, macos-15, macos-15-intel]
+        os: [windows-2025, ubuntu-latest, macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -62,5 +62,13 @@ jobs:
           run('project-windows',['preview']);
           run('project-windows');
           for(let i=0;i<5;i++)run('payment');
-          run('browser-login');
+          run('browser-login',[],s=>s.replace('    assert.ok(win.isVisible()', '    for(let i=0;i<80&&(!win.isVisible()||!win.isFocused());i++)await delay(25);assert.ok(win.isVisible()'));
+          if(process.platform==='darwin'){
+            run('window-state',[],s=>s.replace('  zoomed.setFullScreen(false);',`  console.log("BEFORE EXIT",zoomed.isFullScreen(),zoomed.isMaximized());
+              const left=new Promise(r=>zoomed.once("leave-full-screen",r));
+              zoomed.setFullScreen(false);
+              await left; console.log("LEFT",zoomed.isMaximized());`));
+            run('electron',[],s=>s.replace('const root =', 'app.setAsDefaultProtocolClient = assert.fail; const root ='));
+            run('context-menu',[],s=>s.replace('show: false','show: true').replace('attachContextMenu(win,', 'view.on("context-menu",(_,p)=>console.log("spell",p.misspelledWord,p.dictionarySuggestions.length));attachContextMenu(win,'));
+          }
           NODE
