@@ -118,15 +118,37 @@ public static class ProgressUI {
         if (!InApp(pid)) throw new Exception();
         SendKeys.SendWait(command);
     }
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr owner);
+    [DllImport("user32.dll")] static extern bool CloseClipboard();
+    [DllImport("user32.dll")] static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint format);
+    [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
+    [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
+    [DllImport("kernel32.dll")] static extern UIntPtr GlobalSize(IntPtr h);
+    public static int Width,Height,Buttons,Matches;
     public static bool CheckImage(IntPtr w,int pid) {
-        Clipboard.Clear();
+        // The shell can briefly hold the clipboard. Wait for a *new* DIB
+        // and check its header directly, without going through OLE.
+        uint old = GetClipboardSequenceNumber();
         Menu(w,pid,"{HOME}{ENTER}");
-        Thread.Sleep(800);
-        using (var image=Clipboard.GetImage()) {
-            bool ok=image!=null && image.Width==448 && image.Height==448;
-            Clipboard.Clear();
-            return ok;
+        for(int i=0;i<40;i++) {
+            Thread.Sleep(100);
+            if (old==GetClipboardSequenceNumber() || !OpenClipboard(IntPtr.Zero)) continue;
+            try {
+                var dib=GetClipboardData(8);
+                if (dib==IntPtr.Zero || GlobalSize(dib).ToUInt64()<40) continue;
+                var address=GlobalLock(dib);
+                if (address==IntPtr.Zero) continue;
+                try {
+                    Width=Marshal.ReadInt32(address,4);
+                    Height=Math.Abs(Marshal.ReadInt32(address,8));
+                } finally { GlobalUnlock(dib); }
+                EmptyClipboard();
+                return Width==448 && Height==448;
+            } finally { CloseClipboard(); }
         }
+        return false;
     }
     public static void Save(IntPtr w,int pid) { Menu(w,pid,"{HOME}{DOWN}{ENTER}"); }
     public static bool SaveDialog(int pid) {
@@ -137,12 +159,10 @@ public static class ProgressUI {
     }
     public static void Submit(int pid,string path) {
         if (!SaveDialog(pid)) throw new Exception();
-        Clipboard.SetText(path);
         SendKeys.SendWait("%n");
         Thread.Sleep(150);
-        SendKeys.SendWait("^a^v");
+        SendKeys.SendWait("^a"+path);
         Thread.Sleep(250);
-        Clipboard.Clear();
         if (!SaveDialog(pid)) throw new Exception();
         SendKeys.SendWait("{ENTER}");
         SetCursorPos(150,150);
@@ -150,13 +170,16 @@ public static class ProgressUI {
     public static bool Icon(string file) {
         IntPtr tray=DesktopUI.Tray();
         if (tray==IntPtr.Zero || !DesktopUI.TrayVisible()) return false;
+        Buttons=Matches=0;
         var shell=AutomationElement.FromHandle(tray);
         foreach (AutomationElement element in shell.FindAll(TreeScope.Descendants,Condition.TrueCondition)) {
             var item=element.Current;
             if (item.IsOffscreen || (item.ControlType!=ControlType.Button && item.ControlType!=ControlType.ListItem)) continue;
+            Buttons++;
             var name=item.Name ?? "";
             var aid=item.AutomationId ?? "";
             if (!Regex.IsMatch(name,@"(?i)\bopen ?design\b") && !aid.Contains("io.open-design.desktop.next.test")) continue;
+            Matches++;
             // Only a compact, icon-only taskbar button. Never capture labels,
             // tooltips, notifications or neighboring windows.
             var b=item.BoundingRectangle;

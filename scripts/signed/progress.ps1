@@ -7,8 +7,10 @@ $changed = $false
 $evidence = $false
 function Capture-Icon($name) {
     $script:stage = "icon-$name"
-    if (![ProgressUI]::Icon("$channel\$name.png")) { throw 'unverified button bounds' }
-    Record @{ frame=$name; elapsed=$timer.ElapsedMilliseconds; forwarded=$tunnel.Bytes }
+    $captured = $false
+    try { $captured = [ProgressUI]::Icon("$channel\$name.png") }
+    catch { Record @{ iconError=$_.Exception.GetBaseException().GetType().Name } }
+    Record @{ frame=$name; elapsed=$timer.ElapsedMilliseconds; forwarded=$tunnel.Bytes; captured=$captured; buttons=[ProgressUI]::Buttons; matches=[ProgressUI]::Matches }
 }
 try {
     $stage = 'taskbar'
@@ -25,8 +27,9 @@ try {
     [DesktopUI]::Key($win,'{ESC}')
     Start-Sleep -Seconds 1
     $stage = 'image'
-    if (![ProgressUI]::CheckImage($win,$app.Id)) { throw 'image not identified' }
-    Record @{ copyImage=$true; width=448; height=448 }
+    $verified = [ProgressUI]::CheckImage($win,$app.Id)
+    Record @{ copyImage=$verified; width=[ProgressUI]::Width; height=[ProgressUI]::Height }
+    if (!$verified) { throw 'image not identified' }
     $stage = 'pac'
     if ((Get-Item $settings).GetValueNames() -contains 'AutoConfigURL') { throw 'existing proxy' }
     $tunnel = New-Object ImageTunnel
@@ -48,13 +51,16 @@ try {
     Record @{ saveDialog=$true; forwarded=$tunnel.Bytes }
     [ProgressUI]::Submit($app.Id,$destination)
     $timer.Restart()
-    foreach ($i in 1..3) {
-        Start-Sleep -Milliseconds 2900
-        if (Test-Path $destination) { break }
-        Capture-Icon "during$i"
-    }
+    $next = 1
     $stage = 'file'
-    while (!(Test-Path $destination) -and $timer.ElapsedMilliseconds -lt 60000) { Start-Sleep -Milliseconds 100 }
+    while ($timer.ElapsedMilliseconds -lt 60000) {
+        if ((Test-Path $destination) -and (Get-Item $destination).Length -gt 0) { break }
+        if ($next -le 3 -and $timer.ElapsedMilliseconds -ge 2900*$next) {
+            Capture-Icon "during$next"
+            $next++
+        }
+        Start-Sleep -Milliseconds 100
+    }
     $ms = $timer.ElapsedMilliseconds
     if (!(Test-Path $destination)) { throw 'missing output' }
     $hash = (Get-FileHash $destination -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -63,7 +69,7 @@ try {
     Record @{ saved=$true; size=$bytes; sha256=$hash; expectedImage=$match; ms=$ms }
     Start-Sleep -Milliseconds 1600
     Capture-Icon after
-    $evidence = $match -and $ms -ge 8000 -and $tunnel.Bytes -ge $bytes -and (Test-Path "$channel\during2.png")
+    $evidence = $match -and $ms -ge 8000 -and $tunnel.Bytes -ge $bytes -and (Test-Path "$channel\before.png") -and (Test-Path "$channel\during1.png") -and (Test-Path "$channel\during2.png") -and (Test-Path "$channel\after.png")
 } catch {
     Record @{ failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetBaseException().GetType().Name }
 } finally {
