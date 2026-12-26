@@ -308,8 +308,12 @@ for (const fail of [true, false]) it("pending save after account " + (fail ? "fa
   }, win.webContents);
   win.webContents.getURL = url;
   await f.attempt("B", fail ? "recovery" : "open", async () => { if (fail) throw Error("disk"); });
+  const { allDownloads } = await import("../dist/window-downloads.js");
+  const replacement = allDownloads(new Map(), f.runtime);
+  if (!fail) assert.ok(replacement.pending, "replace must retain the outgoing save");
   save.reject(Error("destination unavailable"));
   await tick();
+  assert.equal(replacement.pending, undefined);
   assert.equal(errors, 0);
 });
 
@@ -942,13 +946,15 @@ for (const change of ["double click", "close", "new document", "new target", "na
   });
 }
 
-it("honors an accepted discard when a committed duplicate vetoes leaving", budget, async t => {
+for (const overlap of [false, true]) it("limits duplicate discard to its own navigation, overlap=" + overlap, budget, async t => {
   const { first, second } = await pair(t);
   const view = second.webContents;
   const target = first.webContents.getURL();
   await view.loadURL(target);
   const load = view.loadURL.bind(view);
   view.loadURL = async url => {
+    view.emit("did-start-navigation", { url, isMainFrame: true });
+    view.emit("did-start-navigation", { url: studio + "other", isMainFrame: overlap });
     let discard = false;
     view.emit("will-prevent-unload", { preventDefault() { discard = true; } });
     if (discard) await load(url);
@@ -956,17 +962,17 @@ it("honors an accepted discard when a committed duplicate vetoes leaving", budge
   dialog.showMessageBoxSync = () => 1;
   view.emit("did-navigate", {}, target, 200);
   await tick();
-  assert.equal(view.getURL(), studio);
+  assert.equal(view.getURL(), overlap ? target : studio);
   assert.equal(view.listenerCount("will-prevent-unload"), 0);
 });
 
-it("blocks a surviving editor's update until the closed sibling worker and save cleanup settle", budget, async t => {
+for (const first of ["worker", "save"]) it("blocks updates across account groups when the " + first + " finishes first", budget, async t => {
   const { attachQuit } = await import("../dist/quit.js");
   const { allDownloads } = await import("../dist/window-downloads.js");
   const { runtime } = await setup(t);
   const editors = new Map();
-  const group = { editors, closingOne: false, switching: false };
-  function editor(id: number) {
+  function editor(id: number, editors: Map<any, any>) {
+    const group = { editors, closingOne: false, switching: false };
     let destroyed = false;
     const view = Object.assign(new EventEmitter(), {
       id, session: { flushStorageData() {} }, getURL: () => "", isCrashed: () => false,
@@ -977,11 +983,11 @@ it("blocks a surviving editor's update until the closed sibling worker and save 
       destroy() { destroyed = true; editors.delete(win); win.emit("closed"); },
     });
     editors.set(win, { children: new Set(), directCount: 0, saveCount: 0 });
-    const upgrade = attachQuit(win, runtime, allDownloads(editors), undefined, group);
+    const upgrade = attachQuit(win, runtime, allDownloads(editors, runtime), undefined, group);
     return { win, upgrade };
   }
-  const { win } = editor(1001);
-  const { upgrade } = editor(1002);
+  const { win } = editor(1001, editors);
+  const sibling = editor(1002, editors);
   const child = new EventEmitter();
   const cleaned = Promise.withResolvers<void>();
   const own = editors.get(win);
@@ -993,19 +999,26 @@ it("blocks a surviving editor's update until the closed sibling worker and save 
   const closed = once(win, "closed");
   win.emit("close", { preventDefault() {} });
   await closed;
-  const totals = allDownloads(editors);
+  assert.equal(await sibling.upgrade(assert.fail, assert.fail), false);
+  sibling.win.destroy();
+  const replacement = new Map();
+  const { upgrade } = editor(1003, replacement);
+  const totals = allDownloads(replacement, runtime);
   assert.ok(totals.pending);
+  assert.equal(allDownloads(new Map(), {}).pending, undefined);
   assert.equal(await upgrade(assert.fail, assert.fail), false);
-  child.emit("exit", 0);
+  if (first === "worker") child.emit("exit", 0);
+  else cleaned.resolve();
   await tick();
   assert.ok(totals.pending);
   assert.equal(await upgrade(assert.fail, assert.fail), false);
-  cleaned.resolve();
+  if (first === "save") child.emit("exit", 0);
+  else cleaned.resolve();
   await totals.pending;
   assert.equal(totals.pending, undefined);
 });
 
-it("gives a clean sibling a fresh probe after the first editor consumes the quit budget", budget, async t => {
+it("probes both siblings before locking consumes the quit budget", budget, async t => {
   const { first, second, runtime } = await pair(t);
   let clock = performance.now();
   t.mock.method(performance, "now", () => clock);
@@ -1013,7 +1026,7 @@ it("gives a clean sibling a fresh probe after the first editor consumes the quit
     win.webContents.isLoadingMainFrame = () => false;
     win.webContents.getURL = () => "";
   }
-  first.setEnabled = enabled => {
+  second.setEnabled = enabled => {
     if (!enabled) clock = runtime.getState().quit.consentDeadlineMs + 1;
   };
   let prompts = 0;

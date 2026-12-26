@@ -170,7 +170,7 @@ export function attachQuit(
         return;
       }
       own.closing = true;
-      retainTransfers(group.editors, own);
+      retainTransfers(runtime, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
       win.destroy();
     } finally { group.closingOne = false; }

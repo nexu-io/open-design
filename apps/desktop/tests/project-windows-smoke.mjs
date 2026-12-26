@@ -89,7 +89,7 @@ app.whenReady().then(async () => {
   };
   if (mode === "update") {
     const group = { editors: new Map(), switching: false, closingOne: false };
-    const totals = allDownloads(group.editors);
+    const totals = allDownloads(group.editors, runtime);
     let upgrade;
     for (let i = 0; i < 2; ++i) {
       const win = new BrowserWindow({ show: false });
@@ -257,6 +257,22 @@ app.whenReady().then(async () => {
   click("new-window");
   const fourth = windows[3];
   await once(fourth.webContents, "did-finish-load");
+  if (mode === "slow-clean") {
+    for (const editor of [third, fourth]) {
+      const view = editor.webContents;
+      const execute = view.executeJavaScriptInIsolatedWorld.bind(view);
+      view.executeJavaScriptInIsolatedWorld = async (world, scripts) => {
+        if (scripts[0].code === "window.closeDecision") await new Promise(resolve => setTimeout(resolve, 2700));
+        return execute(world, scripts);
+      };
+    }
+    prompts.length = 0;
+    quit();
+    await finished.promise;
+    assert.equal(prompts.length, 0);
+    assert.ok(third.isDestroyed() && fourth.isDestroyed());
+    return exit(0);
+  }
   await edit(third);
   const ids = [third.id];
   if (mode === "slow") {
