@@ -179,7 +179,17 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
       load(destination);
     });
   }
+  let pendingRetry: (() => void) | undefined;
+  function cancelRetry(): void {
+    if (pendingRetry) view.off("did-stop-loading", pendingRetry);
+    pendingRetry = undefined;
+  }
+  win.on("close", cancelRetry);
+  view.on("did-start-navigation", e => { if (e.isMainFrame && e.url !== studio) cancelRetry(); });
+  view.on("did-navigate", cancelRetry);
+  view.on("did-navigate-in-page", (_, _url, main) => { if (main) cancelRetry(); });
   function recover(url = view.getURL(), code = 0): void {
+    cancelRetry();
     if (view.isDestroyed()) return;
     const page = recoveryPage(zh, false, false, studioCause(code));
     if (view.getURL() === page && !code) return;
@@ -227,10 +237,24 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const target = e.url === studio && retryTarget(view);
     if (target) {
       e.preventDefault();
-      if (ready() && !view.isLoadingMainFrame() && !projectsFor(win)?.duplicate(target)) {
+      // Chromium still counts the cancelled anchor navigation as loading here.
+      // A replacement document (even at the same data URL) cancels this click.
+      if (pendingRetry || !ready()) return;
+      const resume = () => {
+        if (pendingRetry !== resume) return;
+        cancelRetry();
+        if (win.isDestroyed() || view.isDestroyed() || !ready() || view.isLoadingMainFrame() ||
+            retryTarget(view) !== target || projectsFor(win)?.duplicate(target)) return;
         clearStudioRecovery(view);
         load(target);
-      }
+      };
+      pendingRetry = resume;
+      setImmediate(() => {
+        if (pendingRetry !== resume) return;
+        if (win.isDestroyed() || view.isDestroyed() || !ready()) return cancelRetry();
+        if (view.isLoadingMainFrame()) view.once("did-stop-loading", resume);
+        else resume();
+      });
       return;
     }
     if (!isStudioSite(e.url)) e.preventDefault();
