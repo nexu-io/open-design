@@ -37,7 +37,7 @@ function launch(root, script, args = [], extra = {}, timeout = 45000) {
       "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"];
     if (process.platform === "linux" && process.env.CHAOS_NO_SANDBOX === "1") flags.push("--no-sandbox");
     const child = spawn(electron, [...flags, join(tests, script + ".mjs"), ...args], {
-      env: { ...process.env, OD_SMOKE_ROOT: root, ...extra }, stdio: ["ignore", "pipe", "pipe"] });
+      env: { ...process.env, ...(script.endsWith("/resume") ? { TMPDIR: root, TEMP: root, TMP: root } : {}), OD_SMOKE_ROOT: root, ...extra }, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "", stderr = "", expired = false;
     const timer = setTimeout(() => { expired = true; child.kill("SIGKILL"); }, timeout);
     child.stdout.on("data", chunk => { stdout = (stdout + chunk).slice(-8192); });
@@ -46,8 +46,10 @@ function launch(root, script, args = [], extra = {}, timeout = 45000) {
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       const location = stderr.match(/([\w-]+\.m?js:\d+:\d+)/)?.[1] ?? "";
-      const failure = stdout.match(/^FAIL ([\w.-]+)/m)?.[1];
-      resolve({ code, signal, stdout, reason: expired ? "timeout" : failure ??
+      const observed = stdout.includes("WITNESS trusted edit") && /late draft lost|editor destroyed with late input/.test(stderr);
+      const stages = [...stdout.matchAll(/^PASS (worker|native) (partial|ignored|changed)/gm)].map(m => m[1] + "." + m[2]);
+      const failure = observed ? "trusted-edit-lost" : stdout.match(/^FAIL ([\w.-]+)/m)?.[1];
+      resolve({ code, signal, stdout, reason: expired ? "timeout" + (stages.length ? "-after-" + stages.at(-1) : "") : failure ??
         (code === 0 && /^PASS /m.test(stdout) ? "" : "exit-" + (signal ?? code) + "-" + location) });
     });
   });
@@ -70,7 +72,7 @@ for (const [name, flow, script, mode, assertion] of [
   ["offline", "recover", "studio-recovery", "", "Reconnect preserves unsent text and submits one recovery request"],
   ["resume", "download", "download-resume", "", "Resumed native and worker bytes match or changed resource is cancelled"],
   ["flush", "quit", "quit-flush", "throw", "WAL exception returns editor to idle before successful retry"],
-]) add(name, flow, assertion, () => isolated(root => check(root, script + "-smoke", mode ? [mode] : [])));
+]) add(name, flow, assertion, () => isolated(root => check(root, name === "resume" ? "regression/chaos/resume" : script + "-smoke", mode ? [mode] : [], {}, name === "resume" ? 150000 : 45000)));
 
 const sequenceTest = "regression/chaos/sequence";
 for (const [name, flow, actions, assertion] of [
@@ -79,6 +81,16 @@ for (const [name, flow, actions, assertion] of [
   ["handoff", "account", ["open", "switch", "open", "input", "refresh", "switch", "quit", "ipc", "reload"], "Concurrent login, refresh, reversed IPC and duplicate quit keep the new owner's draft"],
 ]) add(name, flow, assertion, () => isolated(root => check(root, sequenceTest, [],
   { CHAOS_TRACE: JSON.stringify(actions.map((op, i) => [op, i, 0])) })));
+
+for (const [entry, flow, sibling] of [
+  ["refresh", "login"], ["menu", "project"], ["switch", "account"], ["close", "quit", true],
+  ["retry", "recover", true], ["auto", "recover", true], ["duplicate", "project", true], ["update", "update"],
+]) {
+  const name = "late-" + entry;
+  const actions = sibling ? ["open", name] : [name];
+  add(name, flow, "Trusted text entered after the leave check is retained or editing is disabled until navigation settles",
+    () => isolated(root => check(root, sequenceTest, [], { CHAOS_TRACE: JSON.stringify(actions.map(op => [op, 0, 0])) })));
+}
 
 const processTest = "regression/chaos/process";
 const jitter = { CHAOS_JITTER: String(50 + Math.abs(seed % 151)) };

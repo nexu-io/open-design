@@ -11,15 +11,15 @@ import { bootstrapDesktopShell } from "../../../dist/main.js";
 import { attachLinks } from "../../../dist/deep-links.js";
 import { attachStudio, studio } from "../../../dist/studio.js";
 import { attachMenuNavigation } from "../../../dist/menu-navigation.js";
-import { projectsFor } from "../../../dist/project-windows.js";
 import { confirmLeave } from "../../../dist/close.js";
-import { update } from "./feed.mjs";
 import { verifyGeneration, generation } from "./model.mjs";
 
 const root = process.env.OD_SMOKE_ROOT;
 const trace = JSON.parse(process.env.CHAOS_TRACE);
 app.setPath("userData", root);
 const fixture = "od-fixture://local/";
+let held;
+let discard = false;
 const identities = new Map();
 const windows = new Map();
 const files = [];
@@ -27,13 +27,16 @@ let current = "A", action = "boot", target, prompts = 0, logins = 0, errors = 0;
 const live = () => [...windows.keys()];
 const links = attachLinks(false, "opendesign-next");
 dialog.showErrorBox = () => { errors++; };
-dialog.showMessageBoxSync = () => { prompts++; return 0; };
+dialog.showMessageBoxSync = () => { prompts++; return discard ? 1 : 0; };
 dialog.showMessageBox = async () => ({ response: 0 });
 app.on("session-created", profile => {
   profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, ({ url }, done) => done({ cancel: new URL(url).hostname !== "127.0.0.1" }));
-  profile.protocol.handle("od-fixture", () => new Response(
-    '<textarea autofocus></textarea><output>' + identities.get(profile) + '</output>',
-    { headers: { "Content-Type": "text/html", "Cache-Control": "no-store" } }));
+  profile.protocol.handle("od-fixture", async request => {
+    if (held && (!held.homeOnly || request.url === fixture)) { held.started.resolve(); await held.release; }
+    return new Response(
+    `<textarea autofocus oninput="if (event.isTrusted && this.value==='x') document.title='typed'"></textarea><output>` + identities.get(profile) + '</output>',
+    { headers: { "Content-Type": "text/html", "Cache-Control": "no-store" } });
+  });
 });
 // Keep the production handoff, real partitions, SQLite and window group. Replace browser verification only.
 globalThis.fixtureLogin = async () => {
@@ -112,6 +115,7 @@ async function run() {
     const before = prompts;
     switch (op) {
       case "open": {
+        const { projectsFor } = await import("../../../dist/project-windows.js");
         const url = studio + "editor/shared";
         const exists = live().some(editor => editor.webContents.getURL() === url);
         for (const editor of live()) projectsFor(editor).open(url);
@@ -141,6 +145,51 @@ async function run() {
         app.quit();
         await until(() => prompts > before && runtime.getState().quit.phase === "Idle");
         break;
+      case "late-refresh":
+      case "late-menu":
+      case "late-duplicate":
+      case "late-switch":
+      case "late-close":
+      case "late-retry":
+      case "late-auto":
+      case "late-update": {
+        const { duringConsent, duringNavigation, duringRetry, duringUpdate } = await import("./late-input.mjs");
+        const hold = release => {
+          held = { started: Promise.withResolvers(), release };
+          return held.started.promise;
+        };
+        if (op === "late-update") {
+          await duringUpdate(w, runtime);
+          state.draft = "x";
+        } else if (op === "late-retry" || op === "late-auto") {
+          const sibling = live().find(editor => editor !== w);
+          await duringRetry(w, sibling, op === "late-auto", hold);
+          windows.get(sibling).draft = "x";
+        } else if (op === "late-close" || op === "late-switch") {
+          target = "B";
+          const accepted = await duringConsent(w, () => op === "late-close" ? w.close() : state.login(true),
+            () => until(() => w.isDestroyed() || state.ready()));
+          if (accepted) state.draft = "x";
+          else if (op === "late-close" && w.isDestroyed()) count--;
+          else if (op === "late-switch" && w.isDestroyed()) current = target;
+        } else {
+          target = current;
+          const accepted = await duringNavigation(w, release => {
+            const started = hold(release);
+            if (op === "late-menu") state.navigate("settings");
+            else if (op === "late-duplicate") {
+              held.homeOnly = true;
+              discard = true;
+              void view.loadURL(studio + "editor/shared").catch(() => {});
+            }
+            else state.login(false);
+            return started;
+          });
+          if (accepted) state.draft = "x";
+        }
+        held = undefined;
+        break;
+      }
       case "switch":
       case "refresh": {
         target = op === "refresh" ? current : current === "A" ? "B" : "A";
@@ -218,7 +267,7 @@ async function run() {
         assert.equal(prompts, before + 1);
         break;
       }
-      case "update": await update(live(), runtime, ["server", "oversize", "json", "stall"][n % 4]); break;
+      case "update": await (await import("./feed.mjs")).update(live(), runtime, ["server", "oversize", "json", "stall"][n % 4]); break;
       case "generate": assert.equal(verifyGeneration(generation(n)), "SUCCEEDED"); break;
       case "download": {
         const path = join(root, "download-" + files.length);
