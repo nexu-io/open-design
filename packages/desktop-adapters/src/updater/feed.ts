@@ -4,7 +4,7 @@ import { get as httpGet, type IncomingMessage } from "node:http";
 import { get as httpsGet } from "node:https";
 import { join } from "node:path";
 import { verifySignedEnvelope } from "@open-design/desktop-core";
-import { UpdateFailure } from "./failure.js";
+import { UpdateFailure, updateFailureKind } from "./failure.js";
 import { z } from "zod";
 
 export const updateFeedUrl = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
@@ -62,8 +62,9 @@ function parts(version: string): number[] {
 
 export function checkReleaseTime(item: UpdateRelease): void {
   const now = Date.now();
-  if (item.notBeforeMs > now || item.notAfterMs <= now ||
+  if (item.notBeforeMs >= item.notAfterMs ||
       item.notAfterMs - item.notBeforeMs > 14 * 86400000) throw new UpdateFailure("verification", "Invalid release window");
+  if (item.notBeforeMs > now || item.notAfterMs <= now) throw new UpdateFailure("date", "Invalid release window");
 }
 
 async function receive(
@@ -95,6 +96,7 @@ async function receive(
     try { return await request(address); }
     catch (error) {
       if (signal.aborted && signal.reason?.name !== "TimeoutError") throw error;
+      if (updateFailureKind(error) === "date") throw new UpdateFailure("date", "Invalid certificate date");
       throw new UpdateFailure("network", "Update connection failed");
     }
   };

@@ -1,3 +1,4 @@
+import { startDesktop } from "./startup-storage.js";
 import { trackMainWindows } from "./window-health.js";
 import { useChinese } from "./native-options.js";
 import { confirmRevealBackup } from "./updater.js";
@@ -19,17 +20,22 @@ import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
 
-const { protocols, distributionId } = loadDistributionManifest();
-const root = configureDesktopPaths(app);
-configureSpelling();
-const args = sanitizeProcessArgv(process.argv, protocols);
-const scheme = protocols.length === 1 ? protocols[0]! : "";
-const activation = activationRequest(process.argv.slice(1), scheme);
-if (app.isPackaged && args.rejectedFlags.length) {
-  app.exit(1);
-} else if (!app.requestSingleInstanceLock({ activation })) {
-  app.quit();
-} else {
+startDesktop(launchDesktop);
+function launchDesktop(): void {
+  const { protocols, distributionId } = loadDistributionManifest();
+  const root = configureDesktopPaths(app);
+  configureSpelling();
+  const args = sanitizeProcessArgv(process.argv, protocols);
+  const scheme = protocols.length === 1 ? protocols[0]! : "";
+  const activation = activationRequest(process.argv.slice(1), scheme);
+  if (app.isPackaged && args.rejectedFlags.length) {
+    app.exit(1);
+    return;
+  }
+  if (!app.requestSingleInstanceLock({ activation })) {
+    app.quit();
+    return;
+  }
   const testBuild = app.name === internalName;
   const bindActivation = attachLinks(activation === "open", scheme);
   const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
@@ -116,8 +122,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
     });
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
-      ready, [preferencesMenu(win, zh, forcedOff, reports)]);
-    const open = attachStudio(win, zh, login, safeMode, reports, launch);
+      ready, [preferencesMenu(win, zh, forcedOff, reports)], runtime);
+    const open = attachStudio(win, zh, login, safeMode, reports, launch, ready);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
       if (crashedBeforeGui) return;

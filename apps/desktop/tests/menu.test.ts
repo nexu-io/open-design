@@ -135,3 +135,14 @@ it("translates Windows Edit and Window without overriding Electron shortcuts", (
   assert.deepEqual(en[1], { role: "editMenu", label: "Edit" });
   assert.deepEqual(en[4], { role: "windowMenu", label: "Window" });
 });
+
+it("offers explicit last-project continuation from File in both languages", () => {
+  for (const zh of [true, false]) {
+    let clicked = false;
+    const file = desktopMenu("win32", zh, () => {}, () => {}, [], [], () => { clicked = true; })[0];
+    const item = file.submenu.find(entry => entry.id === "continue-project");
+    assert.equal(item?.label, zh ? "继续上次的项目" : "Continue Last Project");
+    item.click();
+    assert.ok(clicked);
+  }
+});

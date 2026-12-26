@@ -1,10 +1,16 @@
+import hints from "./i18n/recovery.json" with { type: "json" };
+import { attachStudioRecovery, retryTarget, clearStudioRecovery, studioCause, type Cause } from "./studio-recovery.js";
 import { displayName } from "./next-identity.js";
-import { fileURLToPath } from "node:url";
+import { isCloseProbe } from "./close.js";
+import { attachProfileScript } from "./profile-scripts.js";
+import { projectsFor } from "./project-windows.js";
+import { projectId, studio } from "./project-route.js";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
 
-export const studio: string = "https://open-design.ai/studio/";
+export { studio };
+const trustedViews = new WeakSet<WebContents>();
 
 export function isStudioSite(raw: string): boolean {
   const url = URL.parse(raw);
@@ -19,6 +25,7 @@ export function isStudioSite(raw: string): boolean {
 }
 
 export function installStudioPermissions(view: WebContents): void {
+  trustedViews.add(view);
   const profile = view.session;
   const origin = new URL(studio).origin;
   const inStudio = (url: string) => url.startsWith(studio) && isStudioSite(url);
@@ -26,9 +33,9 @@ export function installStudioPermissions(view: WebContents): void {
     contents: WebContents | null, permission: string,
     details: { isMainFrame: boolean; requestingUrl?: string },
   ): boolean {
-    return permission === "clipboard-sanitized-write" && contents === view && !view.isDestroyed() &&
+    return permission === "clipboard-sanitized-write" && !!contents && contents.session === profile && trustedViews.has(contents) && !contents.isDestroyed() &&
       details.isMainFrame === true && !!details.requestingUrl && inStudio(details.requestingUrl) &&
-      inStudio(view.getURL());
+      inStudio(contents.getURL());
   }
   // Only checks supply a separate origin. Requests identify the document by URL and frame.
   profile.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
@@ -41,11 +48,11 @@ function t(zh: boolean, en: string, cn: string): string {
   return zh ? cn : en;
 }
 
-export function recoveryPage(zh: boolean, safe = false, expired = false): string {
+export function recoveryPage(zh: boolean, safe = false, expired = false, cause: Cause = "network"): string {
   const title = expired ? t(zh, "Your session has expired. Please sign in again.", "登录已过期，请重新登录")
     : safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio");
   const action = expired ? t(zh, "Sign in again", "重新登录")
-    : safe ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试");
+    : safe || cause === "denied" ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试");
   return "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
 <html lang="${zh ? "zh" : "en"}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -56,7 +63,7 @@ p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;backgroun
 </style><main><b>${displayName}</b><h1>${title}</h1>
 <p>${expired ? t(zh, "Continue in your browser.", "请在系统浏览器中完成登录。") : safe ? t(zh,
   "Three startups failed. Hardware acceleration is off. Open Studio here or restart to try normal mode. Export diagnostics from the menu if the problem returns.",
-  "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。")}</p>
+  "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : cause === "network" ? t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。") : hints[cause][zh ? 0 : 1]}</p>
 <a href="${expired ? studio + "auth/login" : studio}">${action}</a></main></html>`);
 }
 
@@ -89,9 +96,54 @@ export function resumeExpiredStudio(view: WebContents): void {
   expiredViews.get(view)?.();
 }
 
+// Chromium on macOS can crash during accessibility layout on image mouse-down
+// when the offscreen footer uses content-visibility: auto. Remove this workaround
+// once Chromium ships the upstream fix.
+function attachFooterVisibility(view: WebContents): void {
+  let documentId = 0;
+  let navigating = false;
+  let active: string | undefined;
+  let inserting: number | undefined;
+  const trusted = () => !view.isDestroyed() && isStudioSite(view.getURL());
+  view.on("did-start-navigation", event => {
+    if (event.isMainFrame && !event.isSameDocument && !isCloseProbe(view, event.url)) navigating = true;
+  });
+  view.on("did-stop-loading", () => {
+    // Downloads and 204 responses stop without committing a new document.
+    if (!navigating || view.isDestroyed() || view.isLoadingMainFrame()) return;
+    navigating = false;
+    fireAndLog(apply(), "studio_footer_visibility");
+  });
+  view.on("did-navigate", () => {
+    documentId++;
+    navigating = false;
+    active = undefined;
+  });
+  view.on("did-navigate-in-page", (_, _url, main) => {
+    if (!main || view.isDestroyed()) return;
+    if (trusted()) return fireAndLog(apply(), "studio_footer_visibility");
+    if (!active) return;
+    const key = active;
+    active = undefined;
+    fireAndLog(view.removeInsertedCSS(key), "studio_footer_remove");
+  });
+  async function apply(): Promise<void> {
+    if (active || inserting === documentId || navigating || !trusted()) return;
+    const current = documentId;
+    inserting = current;
+    const key = await view.insertCSS(".om-capability-index { content-visibility: visible !important; }", { cssOrigin: "user" })
+      .finally(() => { if (inserting === current) inserting = undefined; });
+    if (view.isDestroyed()) return;
+    if (current !== documentId || navigating || !trusted()) await view.removeInsertedCSS(key);
+    else active = key;
+  }
+  view.on("dom-ready", () => fireAndLog(apply(), "studio_footer_visibility"));
+}
+
 export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports,
-  launch?: HealthReports): () => void {
+  launch?: HealthReports, ready = () => true): (url?: string) => void {
   const view = win.webContents;
+  if (process.platform === "darwin") attachFooterVisibility(view);
   const recovery = recoveryPage(zh);
   const expired = recoveryPage(zh, false, true);
   function load(url: string, first?: HealthReports): void {
@@ -109,25 +161,43 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     try { view.session.flushStorageData(); }
     catch { console.warn("Studio storage flush unavailable during offline recovery."); }
   }
-  function recover(): void {
-    if (view.isDestroyed() || view.getURL() === recovery) return;
+  const failed = attachStudioRecovery(win, destination =>
+    ready() && !projectsFor(win)?.duplicate(destination, false), load);
+  function destinationFor(raw: string): string {
+    const url = URL.parse(raw);
+    const project = url && raw.startsWith(studio) && isStudioSite(raw) &&
+      /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
+    return project ? studio + project[1] : studio;
+  }
+  function remember(page: string, url: string): void {
+    const destination = destinationFor(url);
+    expiredViews.set(view, () => {
+      if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
+      // Focusing a sibling leaves this document expired and eligible for a later refresh.
+      if (projectsFor(win)?.duplicate(destination)) return;
+      expiredViews.delete(view);
+      load(destination);
+    });
+  }
+  function recover(url = view.getURL(), code = 0): void {
+    if (view.isDestroyed()) return;
+    const page = recoveryPage(zh, false, false, studioCause(code));
+    if (view.getURL() === page && !code) return;
+    if (studioCause(code) === "network") remember(page, url);
+    failed.remember(page, code === 403 ? studio : destinationFor(url), code);
     checkpoint();
-    load(recovery);
+    load(page);
   }
   function isLogin(raw: string): boolean {
     const url = URL.parse(raw);
     return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
-  const profile = view.session;
-  const preload = profile.registerPreloadScript({
-    type: "frame", matches: [studio + "*", "https://apps.open-design.ai/*"],
-    filePath: fileURLToPath(new URL("./payment-preload.cjs", import.meta.url)),
-  });
-  view.once("destroyed", () => profile.unregisterPreloadScript(preload));
+  attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
     const popupAt = popupReferrer === undefined ? undefined : Date.now();
-    const target = browserTarget(raw);
+    const project = popupReferrer !== undefined && projectId(raw) ? projectsFor(win) : undefined;
+    const target = project ? { url: raw, billing: false } : browserTarget(raw);
     const source = view.getURL();
     if (!target || !isStudioSite(source) || (target.billing && !source.startsWith(studio))) return;
     // Cross-origin links normally send only the origin. Billing keeps the
@@ -141,11 +211,28 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const clicked: LinkClick | undefined = await view.executeJavaScriptInIsolatedWorld(999, [
       { code: "window.takeLinkClick?.()" },
     ]).catch(() => undefined);
-    if (!matchesClick(target, clicked, popupAt, popupReferrer === "", ambiguousAt)) return;
+    // Bind project anchors to their exact destination. Button popups must
+    // arrive synchronously during a trusted main-document click.
+    if (project && clicked?.href !== undefined) {
+      if (clicked.href !== raw) return;
+    } else if (!matchesClick(target, clicked, popupAt, popupReferrer === "", ambiguousAt)) return;
     if (view.isDestroyed() || view.mainFrame !== main || view.getURL() !== source) return;
+    if (project) {
+      const url = new URL(raw);
+      return project.open(url.origin + url.pathname);
+    }
     await openInBrowser(view, raw, zh);
   }
   view.on("will-navigate", e => {
+    const target = e.url === studio && retryTarget(view);
+    if (target) {
+      e.preventDefault();
+      if (ready() && !view.isLoadingMainFrame() && !projectsFor(win)?.duplicate(target)) {
+        clearStudioRecovery(view);
+        load(target);
+      }
+      return;
+    }
     if (!isStudioSite(e.url)) e.preventDefault();
     if (isLogin(e.url)) login();
     else if (e.isMainFrame && e.initiator === view.mainFrame) void openClicked(e.url);
@@ -157,27 +244,30 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   view.setWindowOpenHandler(({ url, postBody, referrer }) => {
     if (isLogin(url)) login();
-    else if (isStudioSite(url)) load(url);
+    else if (projectId(url) && projectsFor(win)) {
+      if (!postBody) void openClicked(url, referrer.url);
+    } else if (isStudioSite(url)) load(url);
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
   let initial = true;
-  function loadFailed(): void {
+  function loadFailed(url: string, code: number): void {
     if (initial) {
       reports?.record("studio.load");
       launch?.record("failed");
     }
     initial = false;
-    recover();
+    recover(url, code);
   }
   view.on("did-fail-load", (_, code, _description, url, main) => {
-    if (main && code !== -3 && isStudioSite(url)) loadFailed();
+    if (isCloseProbe(view, url)) return;
+    if (main && code !== -3 && isStudioSite(url)) loadFailed(url, code);
     else if (main && code !== -3 && url !== recovery) recover();
   });
   view.on("did-navigate", (_, url, status) => {
-    if (url !== expired) expiredViews.delete(view);
+    if (url !== expired && url !== recovery) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
-      if (status >= 400 && isStudioSite(url)) loadFailed();
+      if (status >= 400 && isStudioSite(url)) loadFailed(url, status);
       else initial = false;
       return;
     }
@@ -185,13 +275,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     initial = false;
 
     // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
-    const project = /^\/studio\/project\/([A-Za-z0-9_-]{1,128})\/?$/.exec(new URL(url).pathname);
-    const destination = project ? studio + "project/" + project[1] : studio;
-    expiredViews.set(view, () => {
-      if (view.isDestroyed() || view.getURL() !== expired || view.isLoadingMainFrame()) return;
-      expiredViews.delete(view);
-      load(destination);
-    });
+    remember(expired, url);
     checkpoint();
     load(expired);
   });
@@ -205,6 +289,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     if (net.isOnline()) {
       notified = false;
       offline?.close();
+      failed.retry();
     } else if (!notified && !offline && !view.isDestroyed() && isStudioSite(view.getURL()) && !view.isLoading()) {
       checkpoint();
       notified = true;
@@ -227,9 +312,11 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   }, 3000);
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
   let firstOpen = launch;
-  return () => {
+  return (url = studio) => {
+    expiredViews.delete(view);
+    clearStudioRecovery(view);
     const first = firstOpen;
     firstOpen = undefined;
-    load(safe ? recoveryPage(zh, true) : studio, first);
+    load(safe ? recoveryPage(zh, true) : url, first);
   };
 }
