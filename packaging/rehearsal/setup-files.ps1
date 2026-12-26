@@ -1,8 +1,47 @@
 param([ValidateSet('install','uninstall')]$Action, [string]$Source)
 $ErrorActionPreference = 'Stop'
+$tempPath = if ($env:TMP) { $env:TMP } else { $env:TEMP }
+if ($tempPath.Length -ge 260) {
+    [Console]::Error.WriteLine('Setup stage temporary-directory failed Win32=206. The temporary path is too long. Set TMP and TEMP to a shorter private folder and retry.')
+    exit 206
+}
 # Do not inherit a PowerShell 7 module path from the caller.
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
 $stage = $PSScriptRoot
+$phase = 'bootstrap'
+$script:lockRetries = 0
+function Get-SetupErrorCode($exception) {
+    $cause = $exception.GetBaseException()
+    if ($cause -is [ComponentModel.Win32Exception]) { return $cause.NativeErrorCode }
+    if (($cause.HResult -band 0xffff0000) -eq 0x80070000) { return $cause.HResult -band 0xffff }
+    return 0
+}
+function Test-RetryableIO($exception) {
+    # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE
+    $code = Get-SetupErrorCode $exception
+    # A mapped image can deny DELETE. Only retry the verified operation.
+    return $code -in 32,33,1224 -or ($code -eq 5 -and $phase -eq 'verified-delete')
+}
+function Write-SetupNote($path, $bytes) {
+    try {
+        $stream = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
+        try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+    } catch {} # Optional diagnostics must not change the result.
+}
+$defaultHint = 'Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry.'
+function Write-SetupFailure($failure, $hint = $defaultHint) {
+    # Exception text, command lines and paths can contain user data.
+    $code = $failure.Exception.GetBaseException().HResult
+    $native = Get-SetupErrorCode $failure.Exception
+    $message = "Setup stage $phase failed at line $($failure.InvocationInfo.ScriptLineNumber) HRESULT=$code Win32=$native retries=$([int]$script:lockRetries). $hint"
+    if ($script:preservedFiles) { $message += " Saved folder: $script:preservedFiles" }
+    [Console]::Error.WriteLine($message)
+    try {
+        $log = Join-Path ([IO.Path]::GetTempPath()) "OpenDesign-Setup-$([guid]::NewGuid()).log"
+        Write-SetupNote $log ([Text.Encoding]::UTF8.GetBytes($message))
+    } catch {} # Diagnostics must not change the result.
+}
+trap { Write-SetupFailure $_; exit 1 }
 . (Join-Path $stage 'registration.ps1')
 . (Join-Path $stage 'transaction.ps1')
 $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
@@ -77,27 +116,36 @@ function Expand-Payload($target) {
     } finally { $reader.Dispose() }
 }
 
+# Walk real directories only. An unreadable entry is a failure, never
+# evidence that a path is absent or safe to replace.
+function Get-TreeEntries($dir) {
+    $queue = [Collections.Generic.Queue[string]]::new()
+    $queue.Enqueue($dir)
+    while ($queue.Count) {
+        $parent = $queue.Dequeue()
+        foreach ($path in [IO.Directory]::GetFileSystemEntries($parent)) {
+            $attr = [IO.File]::GetAttributes($path)
+            if ($attr -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
+            $folder = [bool]($attr -band [IO.FileAttributes]::Directory)
+            if ($folder) { $queue.Enqueue($path) }
+            @{ path = $path; relative = $path.Substring($dir.Length + 1).Replace('\','/'); folder = $folder }
+        }
+    }
+}
+
 function Confirm-Files($dir, $digest) {
     Confirm-Directory $dir
     $manifest = Join-Path $dir $identity.receipt
     if ((Get-Digest $manifest) -ine $digest) { throw 'Wrong inventory' }
     $expected = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifest | ConvertFrom-Json
-    $queue = [Collections.Generic.Queue[string]]::new()
-    $queue.Enqueue($dir)
     $count = 0
-    while ($queue.Count) {
-        $parent = $queue.Dequeue()
-        foreach ($entry in [IO.Directory]::GetFileSystemEntries($parent)) {
-            $attr = [IO.File]::GetAttributes($entry)
-            if ($attr -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
-            if ($attr -band [IO.FileAttributes]::Directory) {
-                if (![IO.Directory]::GetFileSystemEntries($entry).Length) { throw 'Unexpected folder' }
-                $queue.Enqueue($entry)
-            } elseif ($entry -ine $manifest) {
-                $relative = $entry.Substring($dir.Length + 1).Replace('\','/')
-                if ($relative -eq 'next-test-files.json' -or $expected.$relative -ine (Get-Digest $entry)) { throw 'File mismatch' }
-                $count++
-            }
+    foreach ($entry in Get-TreeEntries $dir) {
+        if ($entry.folder) {
+            if (![IO.Directory]::GetFileSystemEntries($entry.path).Length) { throw 'Unexpected folder' }
+        } elseif ($entry.path -ine $manifest) {
+            $relative = $entry.relative
+            if ($relative -eq 'next-test-files.json' -or $expected.$relative -ine (Get-Digest $entry.path)) { throw 'File mismatch' }
+            $count++
         }
     }
     if (!$count -or $count -ne @($expected.PSObject.Properties).Count) { throw 'Unexpected payload' }
@@ -113,28 +161,64 @@ function Set-InstalledActivation($state, [bool]$remove) {
     Set-BetaActivation $remove
 }
 
+# Never merge an unregistered tree into executable search paths. Keep its
+# directory identity and all contents together in a fresh sibling instead.
+function Get-LeftoverDirectory {
+    if (Test-Path -LiteralPath $key) { throw 'Unowned installation files' }
+    $directory = Get-DirectoryId $root
+    $reserved = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($file in $entries) { [void]$reserved.Add($file.Replace('\', '/')) }
+    foreach ($entry in Get-TreeEntries $root) {
+        if ($reserved.Contains($entry.relative)) { throw 'Unowned installation files' }
+    }
+    return $directory
+}
+
 function Complete-Install($state) {
     $incoming = Get-Incoming $state
-    if (Test-Path -LiteralPath $incoming) {
+    $staged = !(Test-Missing $incoming)
+    if ($staged) {
         if ((Get-DirectoryId $incoming) -cne $state.directory) { throw 'Staging directory changed' }
         Confirm-Tree $incoming $state.version $state.digest
-        [IO.Directory]::Move($incoming, $root)
     }
+    $current = if (!(Test-Missing $root)) { Get-DirectoryId $root }
+    if ($current -and $current -cnotin $state.directory,$state.leftovers) { throw 'Different installation' }
+    if ($staged -and (Test-Path -LiteralPath $key)) { throw 'Registration exists' }
+    if ($state.leftovers) {
+        if ($state.savedName -cne "$name - Saved files $($state.id)") { throw 'Unexpected saved name' }
+        $saved = Join-Path $programs $state.savedName
+        if ($current -ceq $state.leftovers) {
+            if ((Get-LeftoverDirectory) -cne $state.leftovers) { throw 'Different installation' }
+            if (!$staged) { return $false }
+            Move-Leftovers $saved $state.leftovers
+        }
+        # A user may have taken the saved tree elsewhere after the rename.
+        $location = if (Test-Missing $saved) { 'unconfirmed' } else {
+            if ((Get-DirectoryId $saved) -cne $state.leftovers) { throw 'Different saved directory' }
+            $script:preservedFiles = $state.savedName
+        }
+        if ($location -ne $state.savedLocation) { $state.savedLocation = $location; Save-Intent $state 'prepared' }
+        Set-Phase 'preserved'
+    }
+    if ($staged) { [IO.Directory]::Move($incoming, $root) }
+    elseif (!$current) { return $false }
     Set-Phase 'promoted'
     if ((Get-DirectoryId $root) -cne $state.directory) { throw 'Different installation' }
     Confirm-Tree $root $state.version $state.digest
     Register-Beta $state.version $state.digest
     Set-Phase 'verified'
     Set-InstalledActivation $state $false
-    [IO.File]::Delete($journal)
+    return $true
 }
 
 function Install-Beta($state) {
-    $upgrade = Test-Path -LiteralPath $root
+    $leftovers = $null
+    $upgrade = Test-Path -LiteralPath $key
     if ($upgrade) {
+        if (Test-Missing $root) { throw 'Registration exists' }
         $record = Get-UpgradeBase
-    } elseif (Test-Path -LiteralPath $key) {
-        throw 'Registration exists'
+    } elseif (!(Test-Missing $root)) {
+        $leftovers = Get-LeftoverDirectory
     }
     if (!$state) {
         $state = @{ id = [guid]::NewGuid().ToString('N'); setup = Get-Digest $Source; version = $identity.version }
@@ -155,26 +239,45 @@ function Install-Beta($state) {
         # A failed or interrupted switch must leave the previous handler intact.
         Set-InstalledActivation $state $false
     } else {
+        $state.leftovers = $leftovers
+        if ($leftovers) { $state.savedName = "$name - Saved files $($state.id)" }
         Save-Intent $state 'prepared'
         Set-Phase 'prepared'
-        Complete-Install $state
+        if (!(Complete-Install $state)) { throw 'Lost staging directory' }
+        Close-Prepared $state
     }
 }
 
-function Remove-VerifiedFile($path, $expected) {
-    return [SetupDirectory]::RemoveVerified($root, $path, $expected)
+# Share one ten-second retry budget across setup or removal. Reopen and reverify on
+# every attempt. Never retry ownership or reparse failures.
+function Invoke-SetupIO([scriptblock]$operation) {
+    while ($true) {
+        try { return & $operation }
+        catch {
+            if (!(Test-RetryableIO $_.Exception) -or $script:lockRetries -ge 40) { throw }
+            if (!$script:lockRetries) { Write-SetupFailure $_ 'A file is in use or access is denied. Retrying automatically.' }
+            $script:lockRetries++
+            [Threading.Thread]::Sleep(250)
+        }
+    }
+}
+
+function Remove-VerifiedFile($path, $expected, $parent = $root) {
+    Set-Phase 'verified-delete'
+    Invoke-SetupIO { [SetupDirectory]::RemoveVerified($parent, $path, $expected) }
 }
 
 # A newer installer may resume this removal. Walk the previous receipt, never
 # the new payload list. Only normalized relative names below the old root qualify.
 function Remove-Payload($state) {
+    Set-Phase 'removal-inventory'
     if ($state.digest -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory) -or
         ([IO.File]::GetAttributes($receipt) -band [IO.FileAttributes]::ReparsePoint) -or
-        $state.uninstaller -ine (Get-Digest $uninstall)) {
+        $state.uninstaller -ine (Invoke-SetupIO { Get-Digest $uninstall })) {
         throw 'Changed removal inventory'
     }
     # Parse exactly the inventory bytes we authenticated, even during a rename.
-    $inputFile = [IO.File]::OpenRead($receipt)
+    $inputFile = Invoke-SetupIO { [IO.File]::OpenRead($receipt) }
     try {
         if ((Get-FileHash -InputStream $inputFile -Algorithm SHA256).Hash -ine $state.digest) {
             throw 'Changed removal inventory'
@@ -199,7 +302,8 @@ function Remove-Payload($state) {
         $path = Join-Path $path $parts[-1]
         if (Test-Path -LiteralPath $path) {
             if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked file' }
-            [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose()
+            Set-Phase 'exclusive-open'
+            Invoke-SetupIO { [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose() }
             if ($path -ine $uninstall -and $path -ine $receipt) { @{ path = $path; digest = $entry.Value } }
         }
     }
@@ -236,15 +340,17 @@ function Complete-Removal($state) {
         if (![IO.Directory]::GetFileSystemEntries($root).Length) { [IO.Directory]::Delete($root) }
     }
     [IO.File]::Delete($journal)
-    if ($state.changed) { exit 10 }
+    if ($state.changed -and $Action -ne 'install') { exit 10 }
 }
 
 function Uninstall-Beta {
-    Set-Phase 'uninstall'
+    Set-Phase 'uninstall-preflight'
     Confirm-Directory $root
     Complete-Removal @{
         directory = Get-DirectoryId $root; version = $identity.version
-        digest = Get-Digest $receipt; uninstaller = Get-Digest $Source; changed = $false
+        digest = Invoke-SetupIO { Get-Digest $receipt }
+        uninstaller = Invoke-SetupIO { Get-Digest $Source }
+        changed = $false
     }
 }
 
@@ -252,19 +358,55 @@ $mutex = [Threading.Mutex]::new($false, "Local\$id.Setup")
 try {
     try { $held = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $held = $true }
     if (!$held) { throw 'Setup in progress' }
+    if ($Action -eq 'install') {
+        Set-Phase 'target-path'
+        # The incoming directory is longer than the final program directory.
+        $incoming = Get-Incoming @{ id = '0' * 32 }
+        foreach ($relative in $entries) {
+            if ($incoming.Length + 1 + $relative.Length -ge 260) { throw [IO.PathTooLongException]::new() }
+        }
+        foreach ($link in $links) {
+            if ($link.Length -ge 260) { throw [IO.PathTooLongException]::new() }
+        }
+        Set-Phase 'source-open'
+        # Hold a shared read handle through verification, extraction and recovery.
+        $sourceHandle = Invoke-SetupIO { [IO.File]::OpenRead($Source) }
+    }
     [void][IO.Directory]::CreateDirectory($programs)
     Confirm-Directory $programs
     Invoke-Setup $Action
+    if ($Action -eq 'install' -and $links.Count -lt 2) { [Console]::Out.Write('MissingShortcutFolder') }
+    if ($preservedFiles) { exit 14 }
 } catch {
-    # Only a fully verified same-version installation can offer to launch.
-    switch -CaseSensitive ($_.Exception.Message) {
-        'Already installed' { exit 11 }
-        'Newer version installed' { exit 12 }
-        'Application running' { exit 13 }
+    $failure = $_
+    $retryable = Test-RetryableIO $failure.Exception
+    $code, $hint = if ($failure.Exception.Message -ceq 'Different saved directory') {
+        18, 'The saved folder was replaced. Check the saved folder under Programs and retry.'
+    } elseif ($Action -eq 'uninstall') {
+        if ($retryable) { 16, 'Files are in use or access is denied. Close OpenDesign, check permissions and retry.' }
+        else { 1, 'OpenDesign could not be uninstalled. Quit OpenDesign and retry.' }
+    } elseif ($phase -eq 'source-open' -and $retryable) {
+        32, 'The installer file is in use. Wait for scanning to finish and retry.'
+    } elseif ($failure.Exception.GetBaseException() -is [IO.PathTooLongException]) {
+        206, 'The installation path is too long. Use a Windows profile with a shorter path and retry.'
+    } elseif ($script:restored) {
+        17, 'The upgrade was interrupted. The previous version was restored. Retry setup to upgrade.'
+    } else {
+        switch -CaseSensitive ($failure.Exception.Message) {
+            'Already installed' { exit 11 }
+            'Newer version installed' { 12, 'A newer version of OpenDesign is installed. You cannot install an older version.' }
+            'Application running' { 13, 'OpenDesign is running. Quit OpenDesign and try again.' }
+            'Unowned installation files' { 15, 'Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry.' }
+            default { 1, $defaultHint }
+        }
     }
-    [Console]::Error.WriteLine("Setup stage $phase failed at line $($_.InvocationInfo.ScriptLineNumber)")
-    exit 1
+    Write-SetupFailure $failure $hint
+    exit $code
 } finally {
+    if ($script:preservedFiles) {
+        Write-SetupNote (Join-Path $stage 'saved.txt') ([Text.Encoding]::Unicode.GetBytes($script:preservedFiles))
+    }
+    if ($sourceHandle) { $sourceHandle.Dispose() }
     if ($held) { $mutex.ReleaseMutex() }
     $mutex.Dispose()
 }

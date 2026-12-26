@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
+import { dirname, join } from 'node:path';
+import { appId, internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory } from '../internal/inventory.mjs';
 import { build, main, prepare, setup, uninstall } from './windows.mjs';
 
@@ -58,7 +58,7 @@ function legacyClient(create) {
     $shortcut = Join-Path $desktop 'Open Design (legacy fixture).lnk'
     $profile = Join-Path $env:RUNNER_TEMP 'od-legacy-coexist-fixture.txt'
     $target = '${program.replaceAll("'", "''")}'
-    $shell = New-Object -ComObject WScript.Shell
+    Add-Type -LiteralPath ./packaging/rehearsal/link.cs
     if (${create ? '$true' : '$false'}) {
       foreach ($path in $legacy,$shortcut,$profile) {
         if (Test-Path -LiteralPath $path) { throw 'Expected a clean fixture' }
@@ -67,13 +67,11 @@ function legacyClient(create) {
       if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
       New-Item -Path $legacy | Out-Null
       New-ItemProperty -LiteralPath $legacy -Name DisplayVersion -Value '0.27.0' | Out-Null
-      $item = $shell.CreateShortcut($shortcut)
-      $item.TargetPath = $target
-      $item.Save()
+      [BetaLink]::Save($shortcut, $target, [IO.Path]::GetDirectoryName($target))
       [IO.File]::WriteAllText($profile, 'legacy draft')
     } else {
       if ((Get-ItemProperty $legacy).DisplayVersion -cne '0.27.0' -or
-          $shell.CreateShortcut($shortcut).TargetPath -ine $target -or
+          !([BetaLink]::Targets($shortcut, $target)) -or
           [IO.File]::ReadAllText($profile) -cne 'legacy draft') { throw 'Legacy client changed' }
       Remove-Item -LiteralPath $legacy,$shortcut,$profile
     }
@@ -82,12 +80,18 @@ function legacyClient(create) {
 legacyClient(true);
 const older = makeFixture('1.0.0-beta.1', program);
 const newer = makeFixture('1.0.0-beta.2', program);
-function shortcuts(dir, script) {
-  process.env.FIXTURE = dir;
-  runFixture('pwsh', ['-NoProfile', '-Command', `
+function withRegistration(script, options = {}) {
+  execFileSync('pwsh', ['-NoProfile', '-Command', `
     $ErrorActionPreference = 'Stop'
     $stage = $env:FIXTURE
     . ./packaging/rehearsal/registration.ps1
+    . ./packaging/rehearsal/transaction.ps1
+    ${script}
+  `], { timeout: 60000, ...options });
+}
+function shortcuts(dir, script) {
+  process.env.FIXTURE = dir;
+  withRegistration(`
     function Set-Phase($phase) {}
     $snapshots = '${scratch.replaceAll("'", "''")}'
     foreach ($i in 0,1) {
@@ -96,16 +100,15 @@ function shortcuts(dir, script) {
       $snapshot = Join-Path $snapshots "$i.bin"
       ${script}
     }
-  `]);
+  `);
 }
 // Start has our target but another AppID. Desktop has our AppID but another target.
 function occupy(indices) {
   shortcuts(older, `
     if ((Test-Path $primary) -or (Test-Path $fallback)) { throw 'Expected clean runner' }
     if ($i -notin @(${indices.join(',')})) { continue }
-    $foreign = $shell.CreateShortcut($primary)
-    $foreign.TargetPath = if ($i) { Join-Path $snapshots 'client.exe' } else { $exe }
-    $foreign.Save()
+    $target = if ($i) { Join-Path $snapshots 'client.exe' } else { $exe }
+    [BetaLink]::Save($primary, $target, [IO.Path]::GetDirectoryName($target))
     $otherId = if ($i) { $id } else { 'example.foreign' }
     [void][BetaLink]::AppId($primary, $otherId)
     [IO.File]::Copy($primary, $snapshot)
@@ -140,6 +143,66 @@ function interruptInstall(dir, phase) {
   process.env.OD_FIXTURE_STOP = phase;
   assert.throws(() => execFileSync(join(dir, setup), ['/S'], { timeout: 60000 }), { status: 23 });
   delete process.env.OD_FIXTURE_STOP;
+}
+// A completed uninstall drops the registration but deliberately keeps
+// foreign files. Exercise both the same installer and a newer one.
+for (const dir of [older, newer]) {
+  mkdirSync(root, { recursive: true });
+  runFixture(join(dir, setup), ['/S']);
+  removeFixture(dir);
+
+  runFixture(join(older, setup), ['/S']);
+  const note = '用户 notes.txt';
+  writeFileSync(join(root, note), 'keep me');
+  const copy = join(scratch, 'uninstall-with-notes.exe');
+  copyFileSync(join(root, uninstall), copy);
+  runFixture(copy, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
+  assert.deepEqual(readdirSync(root), [note]);
+  const before = new Set(readdirSync(dirname(root)));
+  interruptInstall(dir, dir === older ? 'prepared' : 'preserved');
+  const intent = JSON.parse(readFileSync(join(dirname(root), '.' + appId + '.pending')));
+  assert.equal(intent.savedName, internalName + ' - Saved files ' + intent.id);
+  renameSync(join(dirname(root), '.od-install-' + intent.id), join(dirname(root), '.lost-' + intent.id));
+  runFixture(join(dir, setup), ['/S']);
+  const saved = readdirSync(dirname(root)).filter(name =>
+    name.startsWith(internalName + ' - Saved files ') && !before.has(name));
+  assert.equal(saved.length, 1);
+  if (dir === newer) assert.equal(saved[0], intent.savedName);
+  const transaction = saved[0].split(' ').at(-1);
+  const record = join(dirname(root), '.' + appId + '.' + transaction + '.saved.json');
+  assert.equal(JSON.parse(readFileSync(record)).savedName, saved[0]);
+  assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(dir, 'files.json'))));
+  removeFixture(dir);
+  assert.equal(readFileSync(join(dirname(root), saved[0], note), 'utf8'), 'keep me');
+
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, main), 'unowned');
+  assert.throws(() => execFileSync(join(dir, setup), ['/S'], { timeout: 60000 }), { status: 15 });
+  assert.equal(readFileSync(join(root, main), 'utf8'), 'unowned');
+  assert.deepEqual(readdirSync(root), [main]);
+  renameSync(root, join(mkdtempSync(join(dirname(root), 'foreign-')), 'saved'));
+  runFixture(join(dir, setup), ['/S']);
+  removeFixture(dir);
+}
+// Users may move the whole saved folder as soon as Setup reports it.
+for (const phase of ['preserved', 'registration']) {
+  mkdirSync(root);
+  writeFileSync(join(root, 'notes.txt'), 'mine');
+  interruptInstall(older, phase);
+  const journal = join(dirname(root), '.' + appId + '.pending');
+  const { id, savedName } = JSON.parse(readFileSync(journal));
+  const away = join(dirname(root), 'documents-' + id);
+  renameSync(join(dirname(root), savedName), away);
+  if (phase === 'preserved') {
+    interruptInstall(older, 'verified');
+    runFixture(join(older, setup), ['/S']);
+  }
+  removeFixture(older);
+  const record = JSON.parse(readFileSync(join(dirname(root), '.' + appId + '.' + id + '.saved.json')));
+  assert.equal(record.savedName, savedName);
+  assert.equal(record.savedLocation, 'unconfirmed');
+  assert.ok(!existsSync(journal));
+  assert.equal(readFileSync(join(away, 'notes.txt'), 'utf8'), 'mine');
 }
 for (const indices of [[0], [0, 1]]) {
   occupy(indices);
@@ -179,17 +242,14 @@ function installVersion(dir, status) {
 }
 function checkPublisher(upgraded) {
   process.env.FIXTURE = upgraded ? newer : older;
-  runFixture('pwsh', ['-NoProfile', '-Command', `
-    $ErrorActionPreference = 'Stop'
-    $stage = $env:FIXTURE
-    . ./packaging/rehearsal/registration.ps1
+  withRegistration(`
     Confirm-Registration
     if ((Get-ItemProperty -LiteralPath $key).Publisher -cne ${upgraded ? "'Unsigned CI fixture'" : '$null'}) {
       throw 'Wrong publisher'
     }
     # Return to a legacy record for the embedded unsigned uninstaller.
     if (${upgraded ? '$true' : '$false'}) { Remove-ItemProperty -LiteralPath $key -Name Publisher }
-  `]);
+  `);
 }
 checkPublisher(false);
 installVersion(older, 11);
@@ -215,6 +275,70 @@ assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(newer, 'files.jso
 checkPublisher(true);
 removeFixture(newer);
 
+// Exercise both the embedded PowerShell bootstrap and shortcut staging.
+const unicodeTemp = mkdtempSync(join(runnerTemp, '用户 临时-日本語🚀-'));
+const unicodeStage = makeFixture('1.0.0-beta.16');
+// Process-only policies exercise the actual bootstrap without editing Windows settings.
+process.env.FIXTURE = unicodeStage;
+withRegistration(`
+  $setup = Join-Path $stage 'OpenDesign-Setup.exe'
+  foreach ($policy in 'AllSigned','Restricted') {
+    $env:PSExecutionPolicyPreference = $policy
+    $p = Start-Process $setup -ArgumentList '/S' -NoNewWindow -PassThru -Wait
+    if ($p.ExitCode -ne 1260 -or (Test-Path $root) -or (Test-Path $journal) -or (Test-Path $key)) {
+        throw "Policy preflight $policy exit $($p.ExitCode)"
+    }
+  }
+`);
+withRegistration(`
+  $setup = Join-Path $stage 'OpenDesign-Setup.exe'
+  $handle = [IO.File]::Open($setup, 'Open', 'Read', 'None')
+  try {
+    $env:TEMP = $env:TMP = (New-Item -ItemType Directory (Join-Path $stage 'scanner')).FullName
+    $p = Start-Process powershell.exe -WorkingDirectory $stage -PassThru -Wait -ArgumentList '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File setup-files.ps1 install OpenDesign-Setup.exe'
+    $logs = @(Get-ChildItem $env:TEMP -Filter 'OpenDesign-Setup-*.log')
+    if ($p.ExitCode -ne 32 -or $logs.Count -ne 2 -or (Test-Path $root) -or (Test-Path $journal) -or (Test-Path $key) -or
+        !(($logs | Get-Content) -match 'Win32=32 retries=40[.] The installer file is in use')) { throw "Source lock exit $($p.ExitCode)" }
+  } finally { $handle.Dispose() }
+`);
+// Feed an overlong payload target to the same script without changing machine policy.
+const metadataPath = join(unicodeStage, 'identity.json');
+const metadataBytes = readFileSync(metadataPath);
+try {
+  const metadata = JSON.parse(metadataBytes);
+  metadata.files.push('nested/'.repeat(40) + 'file');
+  writeFileSync(metadataPath, JSON.stringify(metadata));
+  const target = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned',
+    '-File', join(unicodeStage, 'setup-files.ps1'), 'install', join(unicodeStage, setup)], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(target.status, 206, target.stderr);
+  assert.match(target.stderr, /stage target-path .*installation path is too long/);
+  assert.ok(!existsSync(root));
+} finally {
+  writeFileSync(metadataPath, metadataBytes);
+}
+const originalTemp = process.env.TEMP;
+const originalTmp = process.env.TMP;
+try {
+  process.env.TMP = join(runnerTemp, 'deep/folder/'.repeat(24), 'end');
+  mkdirSync(process.env.TMP, { recursive: true });
+  const tooLong = spawnSync(join(unicodeStage, setup), ['/S'], { timeout: 15000 });
+  assert.equal(tooLong.status, 206, tooLong.error?.message);
+  assert.ok(!existsSync(root));
+  process.env.TEMP = process.env.TMP = unicodeTemp;
+  interruptInstall(unicodeStage, 'shortcut-save');
+  assert.ok(existsSync(join(root, main)));
+  runFixture(join(unicodeStage, setup), ['/S']);
+} finally {
+  process.env.TEMP = originalTemp;
+  process.env.TMP = originalTmp;
+  delete process.env.OD_FIXTURE_STOP;
+}
+assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(unicodeStage, 'files.json'))));
+shortcuts(unicodeStage, `
+  if (!(Test-BetaLink $primary)) { throw 'Missing Unicode shortcut' }
+`);
+removeFixture(unicodeStage);
+
 let stage = makeFixture('1.0.0-beta.17');
 // Interrupt the same transaction at each durable boundary. Every retry must
 // resume a verified tree, including partial links and a partially written key.
@@ -226,14 +350,12 @@ assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(stage, 'files.jso
 process.env.FIXTURE = stage;
 process.env.INSTALLED = root;
 function checkInstalled() {
-  execFileSync('pwsh', ['-NoProfile', '-Command',
-    `$ErrorActionPreference = 'Stop'; $stage = $env:FIXTURE
+  withRegistration(`
     . ./packaging/rehearsal/inventory.ps1
     Confirm-Inventory $stage $env:INSTALLED
-    . ./packaging/rehearsal/registration.ps1
     Confirm-Registration
-    if ([SetupDirectory]::Identity($root) -notmatch '^[0-9A-F]{8}:[0-9A-F]{16}$') { throw 'Bad file identity' }`],
-    { stdio: 'pipe', timeout: 30000 });
+    if ([SetupDirectory]::Identity($root) -notmatch '^[0-9A-F]{8}:[0-9A-F]{16}$') { throw 'Bad file identity' }
+  `, { timeout: 30000 });
 }
 checkInstalled();
 shortcuts(stage, `
@@ -262,24 +384,38 @@ for (const phase of ['removing', 'payload-removed', 'unregister', 'unregistered'
   runFixture(join(stage, setup), ['/S']);
   checkInstalled();
 }
-execFileSync('pwsh', ['-NoProfile', '-Command', `
-  $ErrorActionPreference = 'Stop'
-  $stage = $env:FIXTURE
-  . ./packaging/rehearsal/registration.ps1
+withRegistration(`
   $cmd = (Get-ItemProperty -LiteralPath $key).QuietUninstallString
   if ($cmd -cne ('"' + $uninstall + '" /S')) { throw 'Bad quiet command' }
   $p = Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /s /c "' + $cmd + '"') -Wait -PassThru
   if ($p.ExitCode -or (Test-Path $key)) { throw 'Registered uninstall failed' }
-`], { timeout: 60000 });
+`);
 assert.ok(!existsSync(root));
+
+// Release a real lock only after setup reports the first sharing violation.
+// The same process must recover without ever logging the locked path.
+runFixture(join(stage, setup), ['/S']);
+withRegistration(`
+  $copy = Join-Path $stage 'remove-test.exe'
+  $env:TEMP = $env:TMP = (New-Item -ItemType Directory (Join-Path $stage 'busy')).FullName
+  $handle = [IO.File]::Open($exe, 'Open', 'Read', 'None')
+  try {
+    $p = Start-Process $copy -ArgumentList "/S _?=$root" -PassThru
+    $end = [DateTime]::UtcNow.AddSeconds(20)
+    do {
+      Start-Sleep -Milliseconds 50
+      $log = Get-ChildItem -LiteralPath $env:TEMP -Filter 'OpenDesign-Setup-*.log'
+    } until ($log -or $p.HasExited -or [DateTime]::UtcNow -gt $end)
+  } finally { $handle.Dispose() }
+  if (!$p.WaitForExit(20000) -or $p.ExitCode -or (Test-Path $root) -or (Test-Path $key)) { throw 'Transient lock' }
+  if (!$log -or [IO.File]::ReadAllText($log.FullName) -notmatch
+      '^Setup stage exclusive-open failed at line [0-9]+ HRESULT=-?[0-9]+ Win32=32 retries=0[.] A file is in use or access is denied[.] Retrying automatically[.]$') { throw 'Lock diagnostics' }
+`);
 
 // A locked payload must leave a retryable uninstall. Preserve unrelated files,
 // a retargeted shortcut and an unrelated login command under our own value name.
 runFixture(join(stage, setup), ['/S']);
-execFileSync('pwsh', ['-NoProfile', '-Command', `
-  $ErrorActionPreference = 'Stop'
-  $stage = $env:FIXTURE
-  . ./packaging/rehearsal/registration.ps1
+withRegistration(`
   $copy = Join-Path $stage 'remove-test.exe'
   $handle = [IO.File]::Open($exe, 'Open', 'Read', 'None')
   try {
@@ -293,12 +429,11 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   New-ItemProperty -LiteralPath $key -Name Foreign -Value 'keep' | Out-Null
   function Set-Phase($phase) {}
   [IO.File]::Delete($links[1])
-  $shortcut = $shell.CreateShortcut($links[0])
-  $shortcut.TargetPath = $copy
-  $shortcut.Save()
+  [BetaLink]::Save($links[0], $copy, $stage)
+  [void][BetaLink]::AppId($links[0], $id)
   Repair-Links
   Confirm-Registration
-  if ((Test-Path $links[1]) -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy) {
+  if ((Test-Path $links[1]) -or !([BetaLink]::Targets($links[0], $copy))) {
     throw 'Missing or redirected shortcut recovery failed'
   }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
@@ -315,7 +450,7 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
     }
     throw 'Retry failed'
   }
-  if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy -or
+  if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or !([BetaLink]::Targets($links[0], $copy)) -or
       (Get-Item $runKey).GetValue($id) -ne $copy -or (Get-OwnedLinks $links[0]) -or (Get-OwnedLinks $links[1]) -or
       (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 2 -or
       (Get-Item $key).GetValueKind('QuietUninstallString') -ne 'ExpandString' -or
@@ -330,5 +465,5 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   [IO.File]::Delete($links[0])
   [IO.File]::Delete($foreign)
   [IO.Directory]::Delete($root)
-`], { timeout: 120000 });
+`, { timeout: 120000 });
 legacyClient(false);
