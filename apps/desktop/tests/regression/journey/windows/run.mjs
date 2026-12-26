@@ -6,6 +6,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { internalName, appId } from '../../../../src/next-identity.ts';
 import { clean, installed, removedHandler } from './checks.mjs';
+import { expected } from './plan.mjs';
 import { smoke } from './smoke.mjs';
 
 const setup = 'OpenDesign-Setup.exe';
@@ -27,6 +28,7 @@ const results = join(out, 'results.jsonl');
 writeFileSync(results, '', { flag: 'wx' });
 // All transitions share one Windows profile. Never split them between hosts.
 if (index !== 1) process.exit(0);
+writeFileSync(join(out, 'expected.json'), JSON.stringify(expected(options), null, 2));
 const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
 const stage = resolve('out/rehearsal/installer');
 const source = resolve(options.exe ?? process.env.OD_WINDOWS_EXE ?? join(stage, setup));
@@ -173,6 +175,20 @@ try {
   });
   if (options.fixture) fixtureCases();
   if (options.smoke) step('nsis-retry', 'install', () => smoke(out), 'simulated', hosted);
+  // Last on this disposable host: a failed promotion can leave a recovery journal.
+  step('cjk-temp', 'install', () => {
+    clean(state());
+    const result = spawnSync(installer, ['/S'], { timeout: 180000, stdio: 'ignore',
+      env: { ...env, TEMP: scratch, TMP: scratch } });
+    if (result.status !== 0) {
+      const log = join(scratch, 'od-nsis-fixture.log');
+      const event = existsSync(log) && readFileSync(log, 'utf16le').match(/Setup stage [a-z-]+ failed at line [0-9]+/);
+      throw Error('CJK TEMP install exit ' + (result.error?.code ?? result.status) + ' ' + (event?.[0] ?? ''));
+    }
+    verify();
+    uninstallApp();
+    clean(state());
+  });
 } finally {
   if (isolated && !state().running) ps('release');
 }
@@ -182,8 +198,8 @@ try {
 function fixtureCases() {
   const previous = resolve('out/rehearsal/previous');
   function copyFixture(folder, label) {
-    const target = join(scratch, label);
-    mkdirSync(target);
+    // Match the NSIS plugin staging path. The real installer is still run from a CJK path.
+    const target = mkdtempSync(join(process.env.RUNNER_TEMP, 'od-stage-' + label + '-'));
     const metadata = JSON.parse(readFileSync(join(folder, 'identity.json')));
     assert.equal(metadata.fixture, true, 'expected a compiler fixture');
     for (const file of [setup, uninstall, 'registration.ps1', 'transaction.ps1', 'setup-files.ps1', 'link.cs']) {

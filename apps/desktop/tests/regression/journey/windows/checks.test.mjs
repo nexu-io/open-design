@@ -34,6 +34,9 @@ test('missing host preserves the full plan without installing or fabricating scr
         continue;
       }
       assert.equal(r.status, 1);
+      const plan = JSON.parse(readFileSync(join(out, 'expected.json')));
+      assert.deepEqual(rows.map(({id, flow, axes}) => ({id, flow, axes})),
+        plan.map(({id, flow, axes}) => ({id, flow, axes})));
       assert.equal(rows.length, new Set(rows.map(row => row.id)).size);
       for (const id of ['install-cjk', 'rollback', 'mutations', 'shell-wake', 'nsis-retry', 'browser-login'])
         assert(rows.some(row => row.id === 'windows.' + id));
