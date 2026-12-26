@@ -668,7 +668,7 @@ async function pair(t: TestContext) {
     const url = studio + "editor/" + id;
     const view = win.webContents;
     view.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) => code.includes("editRevision") ? 0 :
-      code.includes("watchLeave") ? new Promise(() => {}) : { href: url };
+      code.includes("watchLeave") ? new Promise(() => {}) : code.includes("hasUnsent") ? true : { href: url };
     const decision = view.popup({ url, referrer: { url: view.getURL() } });
     await tick();
     return decision;
@@ -1109,7 +1109,8 @@ for (const action of ["close", "quit", "cancel", "switch", "slow"]) {
     view.session.protocol = { handle() {}, unhandle() {} };
     view.loadURL = async () => {};
     let reads = 0;
-    const prompts = [];
+    const prompts = [], notices = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
     dialog.showMessageBoxSync = (_, options) => {
       prompts.push(options);
       return Number(action !== "cancel");
@@ -1145,7 +1146,10 @@ for (const action of ["close", "quit", "cancel", "switch", "slow"]) {
       assert.equal(prompts[0].cancelId, 0);
     }
     assert.equal(f.first.isDestroyed(), !["cancel", "switch"].includes(action));
-    if (action === "switch") assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+    if (action === "switch") {
+      assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+      assert.match(notices[0], /not responding.*cancelled/i);
+    }
     if (action === "close") assert.equal(f.second.isDestroyed(), false);
   });
 }
@@ -1155,4 +1159,71 @@ for (const action of ["close", "quit", "cancel", "switch", "slow"]) {
 for (const gap of ["live editor still loading", "input after the last reply across windows",
   "new nested or loading same-origin frames", "queued IME composition"]) {
   it.todo("leave protection: " + gap);
+}
+
+for (const action of ["close-last", "quit-one", "quit-two", "final-hang", "final-missing"]) {
+  it("shares the five-second deadline through the last renderer reply: " + action, budget, async t => {
+    const f = await pair(t);
+    if (action !== "quit-two") f.second.destroy();
+    else {
+      f.second.webContents.isLoadingMainFrame = () => false;
+      const sibling = f.second.webContents;
+      sibling.mainFrame = {};
+      sibling.mainFrame.framesInSubtree = [sibling.mainFrame];
+      sibling.loadURL = async () => {};
+      sibling.executeJavaScriptInIsolatedWorld = async (world, [{ code }]) => {
+        if (world !== 999) return true;
+        if (code.includes("watchLeave")) return new Promise(() => {});
+        return code.includes("editRevision") ? 0 : false;
+      };
+    }
+    const view = f.first.webContents;
+    view.isLoadingMainFrame = () => false;
+    view.mainFrame = {};
+    view.mainFrame.framesInSubtree = [view.mainFrame];
+    view.session.protocol = { handle() {}, unhandle() {} };
+    view.loadURL = async () => {};
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let clock = Math.ceil(performance.now()), prompts = 0, reads = 0;
+    t.mock.method(performance, "now", () => clock);
+    dialog.showMessageBoxSync = (owner, options) => {
+      assert.equal(owner, f.first);
+      assert.equal(options.buttons[1], "Force close");
+      assert.equal(options.cancelId, 0);
+      return Number(++prompts === 2);
+    };
+    view.executeJavaScriptInIsolatedWorld = async (world, [{ code }]) => {
+      if (world !== 999) return true;
+      if (code.includes("watchLeave")) return new Promise(() => {});
+      if (code.includes("editRevision")) {
+        if (++reads % 2 === 0) {
+          if (action === "final-hang") return new Promise(() => {});
+          if (action === "final-missing") return undefined;
+        }
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        return 0;
+      }
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return false;
+    };
+    for (const attempt of [1, 2]) {
+      if (action === "close-last") f.first.emit("close", { preventDefault() {} });
+      else f.quit();
+      await tick();
+      // The initial clean answer takes 3200 ms. Only 1800 ms remain for the final read.
+      for (const ms of [2000, 600, 600, 1800]) {
+        clock += ms;
+        t.mock.timers.tick(ms);
+        await tick();
+      }
+      assert.equal(reads, attempt * 2);
+      assert.equal(prompts, attempt);
+      if (attempt === 1) {
+        assert.equal(f.runtime.getState().quit.phase, "Idle");
+        assert.ok(!f.first.isDestroyed());
+      }
+    }
+    assert.equal(await f.exited, 0);
+    assert.ok(f.first.isDestroyed() && f.second.isDestroyed());
+  });
 }
