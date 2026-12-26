@@ -176,7 +176,7 @@ function phase(name, dist) {
     [join(import.meta.dirname, "host.mjs"), "--user-data-dir=" + profile],
     {
       ...options,
-      timeout: ["controls", "dialogs", "notification"].includes(name) ? 38000 : 23500,
+      timeout: /^(before|after)\d$/.test(name) ? 50000 : ["controls", "dialogs", "notification"].includes(name) ? 38000 : 23500,
       stdio: "ignore",
       env: { ...env, OD_DIST: dist, OD_SHOTS: shots, OD_PHASE: name, OD_JOURNAL: journal },
     },

@@ -71,7 +71,7 @@ async function exercise() {
     ?.dispatchEvent(new MouseEvent("click",{bubbles:true})))`))
   )
     return stage;
-  await delay(2400);
+  await delay(3100);
   stage = "Explore footer or visible image unavailable";
   mark(stage);
   // Do layout reads before AX, never between AX activation and mouse-down.
@@ -111,7 +111,13 @@ async function exercise() {
     await observe("right", String(bounds.x + x), String(bounds.y + y));
     await delay(650);
     if (crashed) return "crashed";
-    if (!imageMenu) return stage;
+    // Mini saw recovery before any menu. Give the main WebContents crash
+    // event time to arrive. A missing menu or preview PID change alone is not evidence.
+    if (!imageMenu) {
+      await delay(850);
+      if (crashed) return "crashed";
+      if (!imageMenu) return stage;
+    }
     try {
       await observe("find", "AXMenuItem", "Copy Image");
       await observe("key", "53", "none");

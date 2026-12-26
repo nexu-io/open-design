@@ -1,7 +1,7 @@
 // Same stock runtime + installed dist boundary as journey/mac/editor.mjs.
 // Guest only. Use the loopback Studio translation from journey/mac/editor.mjs.
 import { createServer } from "node:http";
-import { checkProgress, checkSave } from "./checks.mjs";
+import { checkProgress, checkSave, checkDestination, readyPanel, panelBitmap } from "./checks.mjs";
 import {
   app,
   BrowserWindow,
@@ -14,9 +14,9 @@ import {
   powerMonitor,
   dialog,
 } from "electron";
-import { realpathSync, mkdirSync, appendFileSync, existsSync, writeFileSync, readFileSync } from "node:fs";
+import { rmSync, realpathSync, mkdirSync, appendFileSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { join, basename, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
@@ -141,14 +141,36 @@ async function exercise() {
   // AX queries to our own windows require the AppKit event loop to keep pumping.
   async function ax(...args) {
     return new Promise((resolve, reject) => {
-      execFile("./observer", [String(process.pid), ...args], { timeout: 4500 }, (error) => {
-        if (!error) resolve(true);
+      execFile("./observer", [String(process.pid), ...args], { timeout: 4500 }, (error, stdout) => {
+        if (!error) resolve(stdout.trim() || true);
         else if (error.code === 1) resolve(false);
         else if (error.code === 77) reject(new Blocked("Runner lacks Accessibility permission"));
         else if (error.code === 78) reject(new Blocked("Dock tile unavailable"));
         else reject(error);
       });
     });
+  }
+  async function inspectPanel() {
+    const result = await ax("savePanel", phase);
+    return result ? JSON.parse(result) : null;
+  }
+  function capturePanel(panel) {
+    if (!panel?.capture || panel.bounds.length !== 4) return false;
+    // Raw panel pixels never enter the artifact directory.
+    const raw = join(process.cwd(), "private-panel.png");
+    try {
+      const result = spawnSync("screencapture", ["-x", "-R" + panel.bounds.join(","), raw], { timeout: 2500 });
+      if (result.status !== 0) return false;
+      const image = nativeImage.createFromPath(raw);
+      const { width, height } = image.getSize();
+      const pixels = panelBitmap(image.toBitmap(), width, height, panel);
+      writeFileSync(shot(phase + "save"), nativeImage.createFromBitmap(pixels, { width, height }).toPNG());
+      return true;
+    } catch {
+      return false;
+    } finally {
+      rmSync(raw, { force: true });
+    }
   }
   const frames = () => JSON.parse(observe("windows"));
   const key = (code, modifier = "none") => observe("key", String(code), modifier);
@@ -161,7 +183,7 @@ async function exercise() {
   async function step(name, fn, simulated = false) {
     const start = Date.now();
     journal({ name, start });
-    const timer = setTimeout(() => app.exit(2), 22000);
+    const timer = setTimeout(() => app.exit(2), name.endsWith("save") ? 36000 : 22000);
     try {
       const detail = await fn();
       if (!existsSync(shot(name))) await capture(name);
@@ -764,48 +786,86 @@ async function exercise() {
           const target = join(dir, "scripted.svg");
           view.session.once("will-download", (event, item) => {
             state = event.defaultPrevented ? "rejected" : "admitted";
+            progress(stage);
             if (event.defaultPrevented) return;
             if (scripted) item.setSavePath(target);
             item.once("done", (_, result) => {
               state = result;
+              progress(stage);
               if (result === "completed") file = item.getSavePath();
             });
           });
-          let stage = "opening image menu";
+          let stage, panel, captured = false;
+          const info = () => panel
+            ? panel.kind + ", Where=" + panel.directory + ", name=" + panel.filename + ", enabled=" + panel.enabled
+            : "no panel observed";
+          function progress(value) {
+            stage = value;
+            journal({ stage: stage + ", state=" + state + ", " + info() });
+          }
           try {
+            progress("opening image menu");
             autoClose = false;
             await context("img");
-            stage = "selecting Save Image As";
+            progress("selecting Save Image As");
             if (scripted) {
               popup.closePopup(win);
               popup.items.find((i) => i.label === "Save Image As…").click();
             } else {
               await wait(() => ax("press", "AXMenuItem", "Save Image As…"), 3200);
             }
-            stage = "waiting for will-download";
+            progress("waiting for will-download");
             await wait(() => state !== "no download");
             if (state === "rejected") throw new Outcome("Download was rejected before any Save panel");
             if (!scripted) {
-              stage = "pressing enabled Save in native panel";
-              await wait(() => ax("savePanel"));
+              progress("waiting for stable Save panel");
+              let previous;
+              await wait(async () => {
+                const current = await inspectPanel();
+                if (current && (!panel || panel.directory !== current.directory ||
+                    panel.filename !== current.filename || panel.enabled !== current.enabled)) {
+                  panel = current;
+                  progress("waiting for stable Save panel");
+                }
+                const ready = readyPanel(previous, current, phase);
+                previous = current;
+                if (ready) panel = current;
+                return ready;
+              });
+              progress("capturing ready panel");
+              captured = capturePanel(panel);
+              progress("pressing Save via AX");
+              assert(await ax("pressSave", phase, panel.filename));
+              progress("waiting for Save panel to close");
+              await wait(async () => !(await inspectPanel()));
             }
-            stage = "waiting for Chromium completion";
+            progress("waiting for Chromium completion");
             await wait(() => !!file || ["cancelled", "interrupted"].includes(state));
             assert.equal(state, "completed");
+            progress("checking actual destination");
+            const actual = realpathSync(file);
+            assert.equal(dirname(actual), realpathSync(dir));
+            if (scripted) assert.equal(actual, realpathSync(target));
+            else checkDestination(panel, basename(dirname(actual)), basename(actual));
+            progress("checking saved bytes and draft");
+            checkSave(readFileSync(actual, "utf8"), art, await js("document.querySelector('textarea').value"));
+            if (!scripted && !captured) throw new Blocked("Native Save panel screenshot unavailable");
+            return (scripted ? "Scripted destination" : "Native " + info()) +
+              ", saved=" + phase + "/" + basename(actual) + ", exact SVG and draft retained";
           } catch (error) {
-            if (error instanceof Blocked) throw error;
-            throw new Outcome(
-              "Save Image As stopped at " + stage + ", state=" + state + ", scripted=" + scripted,
-            );
+            if (!scripted) {
+              const current = await inspectPanel().catch(() => null);
+              if (current) {
+                panel = current;
+                captured = capturePanel(current) || captured;
+              }
+            }
+            const detail = stage + ", state=" + state + ", " + info() + ", panel screenshot=" + captured;
+            if (error instanceof Blocked) throw new Blocked(error.message + ", " + detail);
+            throw new Outcome("Save Image As stopped at " + detail);
           } finally {
             popup?.closePopup(win);
           }
-          if (scripted) assert.equal(realpathSync(file), realpathSync(target));
-          checkSave(readFileSync(file, "utf8"), art, await js("document.querySelector('textarea').value"));
-          return (
-            (scripted ? "Scripted destination" : "Native Save panel") +
-            " wrote exact SVG and preserved the draft"
-          );
         },
         scripted,
       );

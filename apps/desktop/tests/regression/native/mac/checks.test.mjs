@@ -118,3 +118,56 @@ test("guest profile allows the Studio read and static assets but denies writes a
   ])
     assert(!guestRead({ ...request, url }));
 });
+
+import { readyPanel, checkDestination, panelBitmap } from "./checks.mjs";
+test("Save requires matching stable AX observations in the isolated folder", () => {
+  const panel = {
+    directory: "after2",
+    filename: "landscape",
+    enabled: true,
+    kind: "sheet",
+    bounds: [12, 24, 600, 300],
+  };
+  const ready = (previous, current) => readyPanel(previous, current, "after2");
+  assert(ready(panel, { ...panel }));
+  assert(!ready(null, panel));
+  assert(!ready(panel, null));
+  for (const change of [
+    { enabled: false },
+    { filename: "unknown" },
+    { filename: "landscape 2" },
+    { directory: "Downloads" },
+    { bounds: [12, 25, 600, 300] },
+    { kind: "window" },
+  ])
+    assert(!ready(panel, { ...panel, ...change }));
+  assert(!ready({ ...panel, directory: "Downloads" }, { ...panel, directory: "Downloads" }));
+  assert(!ready({ ...panel, filename: "unknown" }, { ...panel, filename: "unknown" }));
+});
+test("match the reported file against the observed Save fields with a hidden extension", () => {
+  const panel = { directory: "before2", filename: "landscape 2" };
+  checkDestination(panel, "before2", "landscape 2.svg");
+  checkDestination({ ...panel, filename: "landscape.svg" }, "before2", "landscape.svg");
+  assert.throws(() =>
+    checkDestination({ ...panel, filename: "landscape.svg" }, "before2", "landscape.svg.svg"),
+  );
+  assert.throws(() => checkDestination(panel, "before1", "landscape 2.svg"));
+  assert.throws(() => checkDestination(panel, "before2", "landscape.svg"));
+});
+test("panel screenshots exclude all pixels outside recognized controls at either scale", () => {
+  for (const scale of [1, 2]) {
+    const width = 10 * scale,
+      height = 8 * scale;
+    const raw = Buffer.alloc(width * height * 4, 37);
+    const masked = panelBitmap(raw, width, height, {
+      bounds: [150, 120, 10, 8],
+      controls: [[152, 121, 5, 2], [], [200, 200, 20, 20]],
+    });
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const visible = x >= 2 * scale && x < 7 * scale && y >= scale && y < 3 * scale;
+        assert.equal(masked[(y * width + x) * 4], visible ? 37 : 255);
+      }
+    assert.throws(() => panelBitmap(raw, width, height, { bounds: [0, 0, 10, 8], controls: [] }));
+  }
+});
