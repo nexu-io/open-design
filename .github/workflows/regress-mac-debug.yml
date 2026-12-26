@@ -1,0 +1,59 @@
+name: regress-mac-debug
+on:
+  push:
+    branches: [heggria/regress-mac]
+permissions:
+  contents: read
+jobs:
+  journey:
+    if: github.ref == 'refs/heads/heggria/regress-mac'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Run isolated internal journey
+        shell: bash
+        run: |
+          set -eu
+          d=apps/desktop/tests/regression/journey/mac
+          export OD_INTERNAL_OUT="$(node packaging/internal/output.mjs)"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          node packaging/internal/build.mjs "darwin-$(node -p process.arch)"
+          node --input-type=module - "$RUNNER_TEMP/test.dmg" <<'JS'
+          import { execFileSync } from "node:child_process";
+          import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+          import { join, resolve } from "node:path";
+          import { tmpdir } from "node:os";
+          import { buildDmg } from "./packaging/rehearsal/dmg.mjs";
+
+          const work = mkdtempSync(join(tmpdir(), "od-image-"));
+          try {
+            buildDmg({
+              app: resolve(process.env.OD_INTERNAL_OUT, "installer/payload/OpenDesign.app"),
+              image: resolve(process.argv[2]), work, arch: process.arch,
+              version: JSON.parse(readFileSync("apps/desktop/package.json")).version,
+              run: (tool, ...args) => execFileSync(tool, args, { encoding: "utf8", timeout: 120000 }),
+              seal() {},
+            });
+          } finally { rmSync(work, { recursive: true, force: true }); }
+          JS
+          ditto -x -k "$OD_INTERNAL_OUT/runtime/electron.zip" "$RUNNER_TEMP/runtime"
+          node "$d/run.mjs" --out results --shard 1/1 --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --dmg "$RUNNER_TEMP/test.dmg" --electron "$RUNNER_TEMP/runtime/Electron.app/Contents/MacOS/Electron"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: mac-journey-${{ matrix.os }}
+          path: results
+          retention-days: 1

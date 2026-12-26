@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+const cases = {
+  mount: "install", copy: "install", launch: "install", login: "login", project: "project",
+  type: "project", generate: "generate", download: "download", save: "download", windows: "project",
+  offline: "recover", online: "recover", expired: "account", relogin: "login", image: "native",
+  upgrade: "update", restart: "quit", continue: "project", uninstall: "uninstall",
+};
+const { values } = parseArgs({ options: Object.fromEntries(
+  ["out", "shard", "commit", "dmg", "electron", "new-zip"].map(key => [key, { type: "string" }])) });
+const { commit, shard = "1/1" } = values;
+assert.match(commit, /^[a-f0-9]{40}$/);
+assert.match(shard, /^[1-9]\d*\/[1-9]\d*$/);
+const [index, count] = shard.split("/").map(Number);
+assert(index <= count);
+const out = resolve(values.out);
+mkdirSync(out, { recursive: true });
+const file = join(out, "results.jsonl");
+appendFileSync(file, "");
+// One stateful chain per physical runner. Never split its profile across shards.
+if (index !== 1) process.exit(0);
+const platform = process.platform + "-" + process.arch;
+assert(["darwin-x64", "darwin-arm64"].includes(platform), "A native Mac runner is required");
+const previous = readFileSync(file, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
+const attempt = 1 + Math.max(0, ...previous.filter(r => r.platform === platform).map(r => r.attempt));
+const prefix = platform + "-" + attempt;
+const shots = join(out, prefix);
+mkdirSync(shots);
+const root = mkdtempSync(join(realpathSync(tmpdir()), "od-journey-"));
+const mount = join(root, "OpenDesign");
+const apps = join(root, "Applications");
+const bundle = join(apps, "OpenDesign.app");
+const contents = join(bundle, "Contents");
+const packaged = join(contents, "Resources/app");
+const dmg = values.dmg ?? process.env.OD_MAC_DMG;
+const exec = (tool, ...args) => execFileSync(tool, args, {
+  encoding: "utf8", timeout: 90000, killSignal: "SIGKILL", stdio: "pipe",
+}).trim();
+let signed = false, mounted = false, guest;
+const rows = new Map();
+function record(name, status, reason, ms = 0, evidence = "packaged") {
+  assert(Object.hasOwn(cases, name) && !rows.has(name));
+  const shot = existsSync(join(shots, name + ".png")) ? prefix + "/" + name + ".png" : null;
+  const row = { v: 1, id: "mac." + name, suite: "journey", flow: cases[name],
+    axes: { arch: process.arch, backend: evidence === "electron" ? "loopback" : "offline" },
+    status, evidence, platform, commit, ms, attempt, steps: [{ name, status, shot }], reason };
+  rows.set(name, row);
+  appendFileSync(file, JSON.stringify(row) + "\n");
+  console.log(name, status, reason ?? "");
+  if (status === "fail") process.exitCode = 1;
+}
+function finder(folder, name) {
+  // Capture only the test folder. Do not fall back to a screen grab.
+  const script = `on run argv
+    set dir to POSIX file (item 1 of argv) as alias
+    tell application "Finder"
+      set w to make new Finder window to dir
+      try
+        set toolbar visible of w to false
+        set statusbar visible of w to false
+        set pathbar visible of w to false
+        set bounds of w to {80, 80, 770, 500}
+        update dir
+        delay 1
+        do shell script "screencapture -x -o -l " & (id of w) & " " & quoted form of (item 2 of argv)
+      on error
+        close w
+        error "capture unavailable"
+      end try
+      close w
+    end tell
+  end run`;
+  try { exec("osascript", "-e", script, folder, join(shots, name + ".png")); }
+  catch { console.log(name, "Finder capture unavailable"); }
+}
+function step(name, fn) {
+  const start = Date.now();
+  try {
+    fn();
+    record(name, "pass", undefined, Date.now() - start, signed ? "signed" : "packaged");
+    return true;
+  } catch (e) {
+    record(name, "fail", name + " check failed (" + (e.signal || e.status || "assertion") + ")", Date.now() - start);
+    return false;
+  }
+}
+const home = join(root, "home");
+mkdirSync(home);
+mkdirSync(apps);
+const env = { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" };
+function launch(restart) {
+  execFileSync(join(contents, "MacOS/OpenDesign"), ["--internal-install-smoke", ...(restart ? ["--smoke-restart"] : [])],
+    { cwd: root, env, timeout: 90000, killSignal: "SIGKILL", stdio: "pipe" });
+  const png = join(root, restart ? "restart.png" : "installed.png");
+  assert(readFileSync(png).length > 1024);
+  copyFileSync(png, join(shots, restart ? "restart.png" : "launch.png"));
+  const { data } = JSON.parse(readFileSync(join(root, "smoke-profile/unified-v1/studio-profiles.json")));
+  assert.equal(data.active, null);
+  assert.equal(data.owner, null);
+  if (restart) assert.equal(data.guest, guest);
+  else guest = data.guest;
+}
+function journey() {
+  if (!dmg) return record("mount", "blocked", "Supply a trusted OpenDesign DMG with --dmg");
+  if (!step("mount", () => {
+    exec("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, realpathSync(dmg));
+    mounted = true;
+    assert.equal(realpathSync(join(mount, "OpenDesign.app")), join(mount, "OpenDesign.app"));
+    finder(mount, "mount");
+  })) return;
+  if (!step("copy", () => {
+    exec("ditto", join(mount, "OpenDesign.app"), bundle);
+    exec("hdiutil", "detach", mount);
+    mounted = false;
+    const plist = join(contents, "Info.plist");
+    const id = exec("plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", plist);
+    assert.equal(id, "io.open-design.desktop.next.test");
+    assert(exec("lipo", "-archs", join(contents, "MacOS/OpenDesign")).split(" ").includes(process.arch === "x64" ? "x86_64" : "arm64"));
+    exec("codesign", "--verify", "--deep", "--strict", bundle);
+    const info = execFileSync("sh", ["-c", 'codesign -dv "$1" 2>&1', "verify", bundle], { encoding: "utf8", timeout: 15000 });
+    signed = !info.includes("Signature=adhoc");
+    if (signed) {
+      assert(info.includes("TeamIdentifier=236R69AWW2"));
+      exec("spctl", "--assess", "--type", "execute", bundle);
+    }
+    finder(apps, "copy");
+  })) return;
+  if (signed || !existsSync(join(packaged, "internal.mjs"))) {
+    record("launch", "blocked", "No verified offline entry for this build. See manual checklist.");
+    return;
+  }
+  if (!step("launch", () => launch(false))) return;
+  interactive();
+  if (!rows.has("upgrade")) record("upgrade", "blocked", "A trusted signed upgrade pair is required.");
+  step("restart", () => launch(true));
+}
+function interactive() {
+  record("login", "blocked", "Internal smoke stops offline. See manual checklist.");
+}
+try { journey(); }
+finally {
+  for (const name of Object.keys(cases)) {
+    if (name !== "uninstall" && !rows.has(name)) record(name, "not-run", "Previous prerequisite unavailable");
+  }
+  step("uninstall", () => {
+    if (mounted) exec("hdiutil", "detach", mount);
+    rmSync(bundle, { recursive: true, force: true });
+    assert(!existsSync(bundle));
+    if (rows.get("copy")?.status === "pass") finder(apps, "uninstall");
+    rmSync(root, { recursive: true });
+    assert(!existsSync(root));
+  });
+}
