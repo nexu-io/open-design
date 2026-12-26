@@ -238,11 +238,12 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
 });
 
 const nsis = readFileSync(new URL('beta.nsi', import.meta.url), 'utf8');
-test('Setup ends failures with a localized failure title and an explicit exit button', () => {
+test('Setup reports failure in the install section and exits without a Completed page', () => {
   assert.match(nsis, /SendMessage \$HWNDPARENT .*\$\(NotInstalled\)/);
-  assert.match(nsis, /GetDlgItem .* 1\s+SendMessage .*\$\(ExitSetup\)/);
+  assert.match(nsis, /MessageBox MB_ICONSTOP\|MB_OK .*\$Failure" \/SD IDOK\s+Quit/);
+  assert.doesNotMatch(nsis, /Page custom ShowFailure/);
   assert.doesNotMatch(nsis, /MessageBox .*\$1/);
-  for (const id of ['NotInstalled', 'ExitSetup', 'AlreadyInstalled', 'NewerInstalled', 'Running']) {
+  for (const id of ['NotInstalled', 'Conflict', 'Preserved', 'Busy', 'AlreadyInstalled', 'NewerInstalled', 'Running']) {
     for (const language of ['ENGLISH', 'SIMPCHINESE']) assert.ok(nsis.includes('LangString ' + id + ' ${LANG_' + language + '}'));
   }
 });
@@ -299,7 +300,8 @@ test('uninstall and retry retain a junction desktop shortcut and finish cleanup'
   writeFileSync(file, `
     $ErrorActionPreference = 'Stop'
     $env:PSModulePath = Join-Path $PSHOME Modules
-    $stage = $programs = $PSScriptRoot
+    $stage = $PSScriptRoot
+    $programs = (New-Item -ItemType Directory (Join-Path $stage ([char]::ConvertFromUtf32(0x1f680)))).FullName
     $identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
     $id = 'od-test-' + [guid]::NewGuid()
     $name = $identity.internalName
@@ -308,13 +310,15 @@ test('uninstall and retry retain a junction desktop shortcut and finish cleanup'
     $uninstall = Join-Path $root "Uninstall $name.exe"
     $key = "HKCU:\\Software\\$id"
     $runKey = "$key\\Run"
-    $start = New-Item -ItemType Directory -Path (Join-Path $stage Start)
+    $company = Join-Path $stage ('OneDrive - ' + [char]0x516c + [char]0x53f8)
+    $start = New-Item -ItemType Directory -Path (Join-Path $company Start) -Force
     $target = New-Item -ItemType Directory -Path (Join-Path $stage Redirected)
-    $desktop = Join-Path $stage Desktop
+    $desktop = Join-Path $company Desktop
     New-Item -ItemType Junction -Path $desktop -Target $target.FullName | Out-Null
     $links = @((Join-Path $start.FullName OpenDesign.lnk), (Join-Path $desktop OpenDesign.lnk))
     ${registration.slice(registration.indexOf('$receipt ='))}
     . (Join-Path $stage transaction.ps1)
+    ${setupScript.slice(setupScript.indexOf('function Get-SetupErrorCode'), setupScript.indexOf('trap {'))}
     ${setupScript.slice(setupScript.indexOf('$entries ='), setupScript.indexOf('$mutex ='))}
     $Source = Join-Path $stage 'OpenDesign-Setup.exe'
     Invoke-Setup install

@@ -1,5 +1,5 @@
 ﻿Unicode true
-!include "nsDialogs.nsh"
+!include "WinMessages.nsh"
 LoadLanguageFile "${NSISDIR}\Contrib\Language files\English.nlf"
 LoadLanguageFile "${NSISDIR}\Contrib\Language files\SimpChinese.nlf"
 RequestExecutionLevel user
@@ -30,8 +30,6 @@ FunctionEnd
 !else
 LangString NotInstalled ${LANG_ENGLISH} "OpenDesign was not installed"
 LangString NotInstalled ${LANG_SIMPCHINESE} "未能安装 OpenDesign"
-LangString ExitSetup ${LANG_ENGLISH} "Exit Setup"
-LangString ExitSetup ${LANG_SIMPCHINESE} "退出安装"
 LangString AlreadyInstalled ${LANG_ENGLISH} "This version of OpenDesign is already installed. Open it now?"
 LangString AlreadyInstalled ${LANG_SIMPCHINESE} "这个版本的 OpenDesign 已经装好了。现在打开吗？"
 LangString NewerInstalled ${LANG_ENGLISH} "A newer version of OpenDesign is installed. You cannot install an older version."
@@ -46,22 +44,8 @@ LangString Preserved ${LANG_SIMPCHINESE} "OpenDesign 已安装。原文件夹已
 LangString Conflict ${LANG_ENGLISH} "Setup found files it cannot verify. Move the folder ${ROOT} to a safe location and run Setup again."
 LangString Conflict ${LANG_SIMPCHINESE} "安装目录中有无法确认归属的文件。请将 ${ROOT} 文件夹移至安全位置，再重新安装。"
 
-; Never leave a failed install on NSIS's default Completed screen.
 Var Failure
 Page instfiles
-Page custom ShowFailure
-Function ShowFailure
-  StrCmp $Failure "" 0 +2
-  Abort
-  nsDialogs::Create 1018
-  Pop $2
-  SendMessage $HWNDPARENT ${WM_SETTEXT} 0 "STR:$(NotInstalled)"
-  GetDlgItem $2 $HWNDPARENT 1
-  SendMessage $2 ${WM_SETTEXT} 0 "STR:$(ExitSetup)"
-  ${NSD_CreateLabel} 0 12u 100% 80u "$Failure"
-  Pop $2
-  nsDialogs::Show
-FunctionEnd
 !endif
 
 ; Both operations run the copy embedded in this executable, never installed scripts.
@@ -114,6 +98,11 @@ failed:
     StrCpy $Failure "$(NewerInstalled)"
     StrCmp $0 13 0 +2
     StrCpy $Failure "$(Running)"
+    ; Stop in the install section. Returning to instfiles would show Completed.
+    IfSilent +3
+    SendMessage $HWNDPARENT ${WM_SETTEXT} 0 "STR:$(NotInstalled)"
+    MessageBox MB_ICONSTOP|MB_OK "$(NotInstalled)$\r$\n$\r$\n$Failure" /SD IDOK
+    Quit
   !endif
 done:
 !macroend
