@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15, macos-15-intel]
+        os: [windows-2025, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -24,9 +24,19 @@ jobs:
       - run: pnpm run build
       - if: runner.os == 'Windows'
         run: node --test --test-name-pattern="Windows directory aliases" packages/desktop-adapters/tests/legacy-offline.real.test.ts
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb openbox libgtk-3-0t64 libnss3 libasound2t64
       - shell: bash
         working-directory: apps/desktop
         run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            export DISPLAY=:88
+            Xvfb :88 -screen 0 1600x1000x24 &
+            sleep 1
+            openbox &
+          fi
           node --input-type=module <<'NODE'
           import electron from 'electron';
           import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
@@ -42,104 +52,22 @@ jobs:
             const file='tests/probe.mjs';
             writeFileSync(file,change(readFileSync('tests/'+name+'-smoke.mjs','utf8')));
             const env={...process.env,OD_SMOKE_ROOT:root,HOME:home,USERPROFILE:home,APPDATA:home,LOCALAPPDATA:home};
-            const r=spawnSync(electron,[...(gpu?['--disable-gpu']:[]),'--user-data-dir='+root,file,...args],{env,timeout:35000,encoding:'utf8'});
-            console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-1400),r.stderr.slice(-1000));
+            const r=spawnSync(electron,[...(win?[]:['--no-sandbox','--disable-gpu']),'--user-data-dir='+root,file,...args],{env,timeout:35000,encoding:'utf8'});
+            console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-2100),r.stderr.slice(-1600));
             if(r.status!==0)process.exitCode=1;
+          }
+          for(const file of ['dist/support-menu.js','dist/payment-preload.cjs']){
+            let code=readFileSync(file,'utf8');
+            if(file.includes('support-menu'))code=code.replace('action().catch(error => {','action().catch(error => { console.log("support error",error.stack);');
+            else code=code.replace('href: pending.anchor?.href,','clock: [typeof process.hrtime, performance.timeOrigin + performance.now(), Date.now()], href: pending.anchor?.href,');
+            writeFileSync(file,code);
           }
           if(win){
             console.log('temp aliases',tmpdir(),realpathSync.native(tmpdir()));
             run('support');
-            run('support',['--quit-before-paint','--renderer-crash','--recovery-paint'],s=>s.replace('win.webContents.emit("render-process-gone", {}, { reason: "crashed" });', 'win.webContents.forcefullyCrashRenderer();').replace('if (recovery) await shown;', 'if (recovery) { await shown; await new Promise(r=>setTimeout(r,500)); assert.match(await win.webContents.executeJavaScript("document.body.innerText"),/Studio is unavailable/); console.log("recovery rendered"); }'));
-            run('download-feedback',[],s=>s.replace('app.whenReady()', 'try {console.log(app.getPath("downloads"))} catch {console.log("no Downloads")}; app.whenReady()'),false);
-          }else{
-            run('window-state',[],s=>s.replace('attach(win);',`for(const e of ['maximize','unmaximize','enter-full-screen','leave-full-screen','show','close'])win.on(e,()=>console.log(e,win.id,win.isMaximized(),win.isFullScreen(),win.getBounds()));attach(win);`));
-            for(const visible of [false,true])run('context-menu',[],s=>s.replace('show: false','show: '+visible).replace('attachContextMenu(win,', 'view.on("context-menu",(_,p)=>console.log("spell",p.misspelledWord,p.dictionarySuggestions.length));attachContextMenu(win,'));
           }
-          for(let i=0;i<3;i++)run('payment',[],s=>s.replace('started: result?.started','buttonAllowed: result?.button, started: result?.started'));
+          run('download-feedback');
+          run('support',['--quit-before-paint','--renderer-crash','--recovery-paint']);
+          for(let i=0;i<3;i++)run('payment',[],s=>s.replace('started: result?.started','clock:result?.clock, main:performance.timeOrigin+performance.now(), buttonAllowed: result?.button, started: result?.started'));
           run('browser-login');
-          if(!win&&process.arch==='x64')for(const gpu of [false,true])for(const name of ['project-windows','window-theme','payment'])run(name,[],s=>s,true,gpu);
           NODE
-  internal:
-    runs-on: windows-2025
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        rev: [df47cac542a3de2fdaaddc6af81b7c22cd60303b, e7a0fc8833d506748db0be8e9a2a58739860ce40]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: e74412ec20a3fbb25a8a977a7db8c592166d0c68
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: ${{ matrix.rev }}
-          path: candidate
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - id: nsis
-        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
-      - env:
-          COMPILER: ${{ steps.nsis.outputs.compiler }}
-          OD_INTERNAL_OUT: out/rehearsal
-        shell: bash
-        run: |
-          dir="$PWD/apps/desktop/tests/regression/journey/windows"
-          sha=cba2d6a8e3e1441685905df4f8263b4b27206fff
-          if test -d candidate; then
-            cd candidate
-            sha=$(git rev-parse HEAD)
-          fi
-          pnpm install --frozen-lockfile --ignore-scripts
-          node --input-type=module <<'NODE'
-          import {readFileSync,writeFileSync} from 'node:fs';
-          const file='apps/desktop/src/studio.ts';
-          writeFileSync(file,'import {appendFileSync} from "node:fs";\n'+readFileSync(file,'utf8').replace('let initial = true;', `
-            const trace = (key:string) => appendFileSync(process.env.RUNNER_TEMP + "/nav.log", Date.now()+" "+key+"\\n");
-            trace("attach");
-            view.on("did-start-navigation", e=>trace("start "+e.url.split(":")[0]));
-            view.on("did-fail-load", (_,code,_d,url)=>trace("failed "+code+" "+url.split(":")[0]));
-            view.on("did-navigate", (_,url)=>trace("commit "+url.split(":")[0]));
-            view.on("did-finish-load", ()=>trace("finish"));
-            win.on("ready-to-show", ()=>trace("paint"));
-            let initial = true;`));
-          const runner='../apps/desktop/tests/regression/journey/windows/run.mjs';
-          writeFileSync(runner,readFileSync(runner,'utf8').replace("  step('restart', 'quit', () => launch('launch'));",`
-            for(let cycle=1;cycle<=10;cycle++){
-              console.log("CYCLE",cycle);
-              step('restart', 'quit', () => launch('launch'));
-              if(cycle<10)step('quit','quit',quit);
-            }`));
-          NODE
-          pnpm run build
-          mkdir -p out/rehearsal
-          node packaging/internal/build.mjs win32-x64
-          node --input-type=module - <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
-          import { join, resolve } from 'node:path';
-          import { inventory } from './packaging/internal/inventory.mjs';
-          import { prepare, build } from './packaging/rehearsal/windows.mjs';
-
-          function unsigned(stage, version) {
-            const payload = join(stage, 'payload');
-            const file = join(payload, 'resources/app/package.json');
-            const pkg = JSON.parse(readFileSync(file));
-            writeFileSync(file, JSON.stringify({ ...pkg, version }));
-            writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
-            prepare(stage, process.env.COMPILER, undefined, { fixture: true });
-            build(stage, { SIGNTOOL: 'signtool.exe' }, () => {});
-          }
-
-          const stage = resolve('out/rehearsal/installer');
-
-
-          unsigned(stage, '1.0.0-beta.4');
-          NODE
-          node "$dir/run.mjs" --out "$GITHUB_WORKSPACE/evidence" --commit "$sha" --shard 1/1
-      - if: always()
-        shell: pwsh
-        run: Get-Content "$env:RUNNER_TEMP/nav.log"
