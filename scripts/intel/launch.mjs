@@ -19,9 +19,9 @@ export function quarantine(path) {
   command('xattr', ['-w', 'com.apple.quarantine', flag, path]);
   assert.equal(command('xattr', ['-p', 'com.apple.quarantine', path]), flag);
 }
-export async function install(source) {
+export async function install(source, folder = 'finder-copy') {
   assert.ok(!existsSync(app));
-  const stage = join(realpathSync(temp), 'finder-copy');
+  const stage = join(realpathSync(temp), folder);
   mkdirSync(stage, { mode: 0o700 });
   const staged = join(stage, 'OpenDesign.app');
   const script = `on run argv
@@ -85,7 +85,7 @@ export function stop() {
   if (opener && opener.exitCode === null) opener.kill('SIGKILL');
   spawnSync(join(temp, 'intel-ui'), ['stop'], { timeout: 4000, killSignal: 'SIGKILL', stdio: 'ignore' });
 }
-export async function launch(seconds = 180) {
+export async function launch(seconds = 180, screenshot = 'gatekeeper.png', settle = 5000) {
   opener = spawn('/usr/bin/open', [app], { stdio: 'ignore', timeout: seconds * 1000, killSignal: 'SIGKILL' });
   opener.unref();
   let failed = false;
@@ -93,7 +93,7 @@ export async function launch(seconds = 180) {
   let confirmed = false;
   const pid = await wait(() => {
     if (!confirmed && ui('gatekeeper') === 'Open') {
-      desktop('gatekeeper.png');
+      desktop(screenshot);
       assert.equal(ui('approve'), 'Open');
       confirmed = true;
       console.log('Confirmed normal Gatekeeper Open');
@@ -101,7 +101,7 @@ export async function launch(seconds = 180) {
     if (failed || opener.exitCode || opener.signalCode) throw Error('Launch failed');
     return ui('pid');
   }, seconds);
-  await sleep(5000);
+  await sleep(settle);
   assert.equal(ui('pid'), pid);
-  return { pid, bundle: app, executable: app + '/Contents/MacOS/OpenDesign', confirmation: confirmed ? 'gatekeeper.png' : 'No Open dialog observed' };
+  return { pid, bundle: app, executable: app + '/Contents/MacOS/OpenDesign', confirmation: confirmed ? screenshot : 'No Open dialog observed' };
 }

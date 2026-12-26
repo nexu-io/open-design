@@ -13,7 +13,7 @@ export const before = '1.0.0-beta.999';
 export const after = '1.0.0-beta.1000';
 export const source = packagedSource(before);
 export const headers = { 'Cache-Control': 'no-cache, no-store, max-age=0', Pragma: 'no-cache' };
-function request(url, signal) {
+export function request(url, signal) {
   const { protocol, hostname } = new URL(url);
   const get = protocol === 'http:' && hostname === '127.0.0.1' ? http : https;
   // Native requests do not follow redirects or carry browser credentials.
@@ -51,7 +51,7 @@ export async function poll(read, budget, interval = 15000) {
   }
   throw Error('Polling deadline exceeded');
 }
-export async function receive(dir, hash, base = source.url, budget = 1500000, interval = 15000) {
+export async function receive(dir, hash, base = source.url, budget = 1500000, interval = 15000, verifyCiphertext) {
   const key = join(dir, 'receiver.key');
   const zip = join(dir, 'initial.zip');
   try {
@@ -67,6 +67,7 @@ export async function receive(dir, hash, base = source.url, budget = 1500000, in
       await pipeline(response, createWriteStream(join(dir, 'package.cms'), { flags: 'wx', mode: 0o600 }), { signal });
       return true;
     }, budget, interval);
+    if (verifyCiphertext) await verifyCiphertext(join(dir, 'package.cms'), base + name);
     execFileSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-in', 'package.cms',
       '-recip', 'public/receiver.pem', '-inkey', 'receiver.key', '-out', 'initial.zip'],
     { cwd: dir, stdio: 'ignore', timeout: 90000, killSignal: 'SIGKILL' });

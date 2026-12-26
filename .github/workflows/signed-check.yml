@@ -1,0 +1,71 @@
+name: Signed Mac acceptance
+on:
+  push:
+    branches: [heggria/beta4-signed-check]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: github.run_attempt == 1
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - chip: x64
+            os: macos-15-intel
+          - chip: arm64
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 85
+    env:
+      CHIP: ${{ matrix.chip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        timeout-minutes: 3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        timeout-minutes: 3
+        with:
+          node-version-file: .node-version
+      - name: Build drivers
+        timeout-minutes: 8
+        run: |
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/install.log" 2>&1
+          pnpm typecheck
+          swiftc scripts/intel/ui.swift -o "$RUNNER_TEMP/intel-ui"
+          swiftc scripts/signed/ocr.swift -o "$RUNNER_TEMP/ocr"
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - name: Prepare one-time receiver
+        timeout-minutes: 2
+        run: node scripts/signed/run.mjs prepare "$RUNNER_TEMP" "$GITHUB_EVENT_PATH" "$GITHUB_RUN_ATTEMPT" "$CHIP" "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        timeout-minutes: 2
+        with:
+          name: signed-recipient-${{ matrix.chip }}
+          path: |
+            ${{ runner.temp }}/intel-private/public/receiver.pem
+            ${{ runner.temp }}/intel-private/public/filename
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify delivery, install and test
+        timeout-minutes: 55
+        run: node scripts/signed/run.mjs exercise "$RUNNER_TEMP" "$GITHUB_EVENT_PATH" "$GITHUB_RUN_ATTEMPT" "$CHIP" "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - name: Destroy receiver and packages, filter evidence
+        if: always()
+        timeout-minutes: 5
+        run: |
+          rm -rf -- "${RUNNER_TEMP:?}/intel-private"
+          node scripts/signed/run.mjs cleanup "$RUNNER_TEMP" "$GITHUB_EVENT_PATH" "$GITHUB_RUN_ATTEMPT" "$CHIP" "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - if: always()
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: signed-evidence-${{ matrix.chip }}
+          path: |
+            ${{ runner.temp }}/signed-results/result.json
+            ${{ runner.temp }}/signed-results/*.png
+          if-no-files-found: error
+          retention-days: 1

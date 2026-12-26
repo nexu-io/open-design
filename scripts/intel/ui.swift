@@ -154,6 +154,11 @@ case "menu", "setting":
 case "has": if !has(args[2]) { exit(2) }
 case "button":
     press(find(window) { str($0, "AXRole") == "AXButton" && str($0, "AXTitle") == args[2] })
+case "quit", "reload":
+    app.activate(options: [])
+    usleep(200000)
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail("App not active") }
+    key(action == "quit" ? 12 : 15, .maskCommand)
 case "escape": key(53)
 case "close": key(13, .maskCommand)
 case "capture":
