@@ -27,7 +27,13 @@ $values = [ordered]@{
 }
 # The signed package identity is checked against Authenticode by Confirm-Tree.
 if (!$identity.fixture) { $values.Publisher = $identity.publisher }
-Add-Type -LiteralPath (Join-Path $stage 'link.dll')
+$helper = Join-Path $stage 'link.dll'
+$stream = [IO.File]::OpenRead($helper)
+try {
+    if ($identity.helper.output -cne 'link.dll' -or $identity.helper.source -cne 'link.cs' -or
+        (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ine $identity.helper.sha256) { throw 'Unexpected setup helper' }
+    Add-Type -LiteralPath $helper
+} finally { $stream.Dispose() }
 
 function Test-BetaLink($path) {
     try {

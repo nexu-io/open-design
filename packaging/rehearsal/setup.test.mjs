@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { unlinkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -20,6 +20,7 @@ function fixture(version = '1.0.0-beta.17') {
   const compile = () => prepare(stage, 'compiler', (tool, args) => {
     if (tool.endsWith('csc.exe')) {
       if (process.platform === 'win32') return spawnSync(tool, args, { cwd: stage });
+      writeFileSync(join(stage, 'link.dll'), 'MZfixture');
     } else if (tool !== 'compiler') writeFileSync(join(stage, uninstall), 'uninstaller');
     else if (!args.includes('/DGENERATE')) writeFileSync(join(stage, setup), 'stub');
     return { status: 0 };
@@ -37,6 +38,25 @@ test('registration uses the staged version and dedicated Next identity, rejects 
   for (const change of [{ version: 'unknown' }, { productName: 'OpenDesign' }, { name: 'foreign' }]) {
     writeFileSync(metadata, JSON.stringify({ ...pkg, ...change }));
     assert.throws(compile, /package identity/);
+  }
+});
+
+test('reject extra, missing, replaced or mismatched setup binaries before signing', () => {
+  for (const change of ['extra', 'missing', 'replace', 'source', 'output']) {
+    const { stage, compile } = fixture();
+    compile();
+    const dll = join(stage, 'link.dll');
+    if (change === 'extra') writeFileSync(join(stage, 'extra.dat'), 'MZextra');
+    if (change === 'missing') unlinkSync(dll);
+    if (change === 'replace') writeFileSync(dll, 'MZreplacement');
+    if (change === 'source') writeFileSync(join(stage, 'link.cs'), 'different source');
+    if (change === 'output') {
+      const path = join(stage, 'identity.json');
+      const identity = JSON.parse(readFileSync(path));
+      identity.helper.output = 'other.dll';
+      writeFileSync(path, JSON.stringify(identity));
+    }
+    assert.throws(() => build(stage, {}, () => assert.fail('reached signer')), /setup (binary|helper)|ENOENT/);
   }
 });
 
@@ -238,6 +258,23 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
 });
 
 const nsis = readFileSync(new URL('beta.nsi', import.meta.url), 'utf8');
+test('the shared installer and uninstaller probe respects the first configured policy', { skip: !ps }, () => {
+  const probe = nsis.match(/foreach \(\$\$p in .*?exit 0/)[0].replaceAll('$$', '$');
+  for (const [policies, status] of [
+    ['Undefined Undefined Undefined RemoteSigned AllSigned', 0],
+    ['RemoteSigned Undefined Undefined Restricted Undefined', 0],
+    ['Undefined AllSigned RemoteSigned Undefined Undefined', 1260],
+    ['Undefined Undefined Restricted RemoteSigned Undefined', 1260],
+    ['Undefined Undefined Undefined Undefined Undefined', 0],
+  ]) {
+    const result = spawnSync('pwsh', ['-NoProfile', '-Command', `
+      function Get-ExecutionPolicy { '${policies}'.Split(' ') | ForEach-Object { [pscustomobject]@{ ExecutionPolicy = $_ } } }
+      ${probe}
+    `], { encoding: 'utf8' });
+    assert.equal(result.status, process.platform === 'win32' ? status : status % 256, policies + result.stderr);
+  }
+});
+
 test('Setup reports failure in the install section and exits without a Completed page', () => {
   assert.match(nsis, /SendMessage \$HWNDPARENT .*\$\(NotInstalled\)/);
   assert.match(nsis, /MessageBox MB_ICONSTOP\|MB_OK .*\$Failure" \/SD IDOK\s+Quit/);
@@ -275,7 +312,7 @@ test('only signed registrations include the verified publisher and older records
     ${source.slice(source.indexOf('function Confirm-Record'), source.indexOf('function Confirm-Registration'))}
     foreach ($fixture in $true, $false) {
         $identity = @{ fixture = $fixture; publisher = '${publisher}' }
-        ${source.slice(source.indexOf('$values ='), source.indexOf('Add-Type'))}
+        ${source.slice(source.indexOf('$values ='), source.indexOf('$helper ='))}
         if ($values.Contains('Publisher') -eq $fixture) { throw 'Wrong fixture attribution' }
         $record = @{} + $values
         $record.Remove('Publisher')

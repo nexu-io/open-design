@@ -78,7 +78,7 @@ tooLong:
 tempOK:
   ; Inspect the inherited policy before setting the usual process default.
   ; This probe runs before extracting the payload or any setup scripts.
-  nsExec::ExecToStack `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = 'Stop'; if ($$ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { exit 1260 }; $$env:PSModulePath = $$PSHOME + '\Modules'; $$p = (Get-ExecutionPolicy -List).ExecutionPolicy; if ($$p -contains 'AllSigned' -or $$p -contains 'Restricted') { exit 1260 }; exit 0"`
+  nsExec::ExecToStack `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = 'Stop'; if ($$ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { exit 1260 }; $$env:PSModulePath = $$PSHOME + '\Modules'; foreach ($$p in (Get-ExecutionPolicy -List).ExecutionPolicy) { if ($$p -eq 'Undefined') { continue }; if ($$p -in 'AllSigned','Restricted') { exit 1260 }; break }; exit 0"`
   Pop $0
   Pop $1
   StrCmp $0 0 extract

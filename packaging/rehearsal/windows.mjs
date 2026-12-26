@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { digest } from '../internal/output.mjs';
 
@@ -88,31 +88,56 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
     manifest.signing.winPublisher = publisher;
     writeFileSync(distribution, JSON.stringify(manifest));
   }
-  writeFileSync(join(root, 'identity.json'), JSON.stringify({
-    internalName, appId, packageName, version: pkg.version, display: displayName,
-    files, offset, receipt, fixture, publisher,
-  }));
   for (const file of ['beta.nsi', 'setup-files.ps1', 'transaction.ps1', 'registration.ps1', 'link.cs'])
     copyFileSync(join(import.meta.dirname, file), join(root, file));
   function checked(tool, args) {
     if (run(tool, args, { cwd: root, stdio: 'inherit', timeout: 300000 }).status !== 0)
       throw Error('NSIS packaging failed');
   }
+  const sourceHash = digest(join(import.meta.dirname, 'link.cs'));
+  if (digest(join(root, 'link.cs')) !== sourceHash) throw Error('Unexpected helper source');
   // Windows PowerShell 5.1's CodeDOM compiler can fail before setup starts
   // when TEMP cannot round-trip through the system ANSI code page.
   checked(join(process.env.SystemRoot ?? '', 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
     ['/nologo', '/target:library', '/out:link.dll', 'link.cs']);
+  const helper = { source: 'link.cs', sourceHash, output: 'link.dll', sha256: digest(join(root, 'link.dll')) };
+  writeFileSync(join(root, 'identity.json'), JSON.stringify({
+    internalName, appId, packageName, version: pkg.version, display: displayName,
+    files, offset, receipt, fixture, publisher, helper,
+  }));
   const args = ['/DDISPLAY=' + displayName, '/DINTERNAL=' + internalName, 'beta.nsi'];
   args.unshift(fixture ? '/DUNSIGNED_FIXTURE' : '/DAPP_ICON=' + icon);
+  checkHelpers(root, helper);
   checked(compiler, ['/DGENERATE', ...args]);
+  checkHelpers(root, helper, ['generate.exe']);
   checked(join(root, 'generate.exe'), []);
+  checkHelpers(root, helper, ['generate.exe', uninstall]);
   checked(compiler, args);
+  checkHelpers(root, helper, ['generate.exe', uninstall, setup]);
   if (statSync(join(root, setup)).size > offset) throw Error('NSIS stub too large');
+}
+
+// The payload has its own native inventory. Only the locally compiled helper
+// may enter the plugin directory. Recheck around both NSIS compilations.
+function checkHelpers(root, helper, generated = []) {
+  const file = join(root, 'link.dll');
+  if (helper.source !== 'link.cs' || helper.output !== 'link.dll' ||
+      digest(join(import.meta.dirname, 'link.cs')) !== helper.sourceHash ||
+      digest(join(root, 'link.cs')) !== helper.sourceHash ||
+      !lstatSync(file).isFile() || !readFileSync(file).subarray(0, 2).equals(Buffer.from('MZ')) ||
+      digest(file) !== helper.sha256) throw Error('Unexpected setup helper');
+  for (const item of readdirSync(root, { withFileTypes: true })) {
+    if (['payload', 'link.dll', ...generated].includes(item.name)) continue;
+    const path = join(root, item.name);
+    if (item.isDirectory() ? Object.keys(inventory(path, true)).length :
+        !item.isFile() || readFileSync(path).subarray(0, 2).toString() === 'MZ') throw Error('Extra setup binary');
+  }
 }
 
 export function build(root, env, sign, run = spawnSync) {
   const payload = join(root, 'payload');
-  const { files } = JSON.parse(readFileSync(join(root, 'identity.json')));
+  const { files, helper } = JSON.parse(readFileSync(join(root, 'identity.json')));
+  checkHelpers(root, helper, ['generate.exe', uninstall, setup]);
   const vendors = {};
   sign(join(payload, main));
   for (const rel of files) {
