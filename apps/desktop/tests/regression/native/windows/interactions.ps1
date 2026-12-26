@@ -11,13 +11,14 @@ function Button($label) {
     $rect = [Native]::ButtonRect($h,$index)
     Check ($rect.right -gt $rect.left -and $rect.bottom -gt $rect.top) "caption-$label"
     ClickAt ([int](($rect.left + $rect.right)/2)) ([int](($rect.top + $rect.bottom)/2))
+    [void][Native]::SetCursorPos(300,250)
 }
 function FindItem($label) {
     $condition = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty,$p.Id)
     $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children,$condition)
     foreach ($w in $windows) {
         foreach ($el in $w.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)) {
-            if ($el.Current.Name.StartsWith($label) -and !$el.Current.BoundingRectangle.IsEmpty) { return $el }
+            if ($el.Current.Name -and $el.Current.Name.StartsWith($label) -and !$el.Current.BoundingRectangle.IsEmpty) { return $el }
         }
     }
     throw "check-missing-$label"
@@ -50,6 +51,8 @@ function ExportFile($reserved) {
     if ($reserved) {
         $created = @(Get-ChildItem -LiteralPath $env:OD_SCRATCH -File | Where-Object { $_.BaseName -eq 'CON' })
         if ($created.Count) {
+            @{ reserved = ($created[0].Name -ieq 'CON.zip'); bytes = $created[0].Length } |
+                ConvertTo-Json -Compress | Set-Content -Encoding ASCII "$env:OD_SHOT.json"
             Check ($created[0].Length -eq 0) 'reserved-nonempty'
             throw 'check-reserved-created'
         }
@@ -93,16 +96,20 @@ function CheckFolder {
     DialogKeys '^v'
     DialogKeys '{ENTER}'
     [Windows.Forms.Clipboard]::Clear()
-    $dialog = [Windows.Automation.AutomationElement]::FromHandle([Native]::GetForegroundWindow())
-    $button = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) |
-        Where-Object { $_.Current.Name -eq 'Select Folder' -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } |
-        Select-Object -First 1
-    Check ($button -and $dialog.Current.ProcessId -eq $p.Id) 'folder-confirm'
+    $dialogHandle = [Native]::GetForegroundWindow()
+    $dialog = [Windows.Automation.AutomationElement]::FromHandle($dialogHandle)
+    Check ($dialog.Current.ProcessId -eq $p.Id -and $dialogHandle -ne $h) 'folder-owner'
+    # IDOK does not depend on the current Windows shell's button label.
+    $ok = [Native]::GetDlgItem($dialogHandle,1)
+    Check ($ok -ne [IntPtr]::Zero) 'folder-idok'
+    $button = [Windows.Automation.AutomationElement]::FromHandle($ok)
+    Check ($button.Current.ControlType -eq [Windows.Automation.ControlType]::Button) 'folder-control'
+    Check ($button.Current.IsEnabled) 'folder-disabled'
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     $prefs = Join-Path $env:APPDATA "$name\unified-v1\desktop-options.json"
     for ($i=0; $i -lt 40 -and !(Test-Path -LiteralPath $prefs); $i++) { Start-Sleep -Milliseconds 200 }
     Check ([Native]::GetForegroundWindow() -eq $h) 'folder-modal-still-open'
     Check (Test-Path -LiteralPath $prefs) 'folder-not-persisted'
-    $saved = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $env:APPDATA "$name\unified-v1\desktop-options.json") | ConvertFrom-Json
+    $saved = Get-Content -Raw -Encoding UTF8 -LiteralPath $prefs | ConvertFrom-Json
     Check ($saved.data.directory -eq $env:OD_SCRATCH) 'directory'
 }

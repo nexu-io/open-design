@@ -49,7 +49,7 @@ const env = { ...process.env, OD_NAME: internalName, OD_ID: appId, OD_OBSERVER: 
 function execute(file, args, timeout) {
   const r = spawnSync(file, args, { env, timeout, encoding: 'utf8', windowsVerbatimArguments: file.endsWith('Setup.exe') || file.endsWith(env.OD_RULE + '.exe') });
   if (r.status !== 0) throw Error([r.error?.code ?? r.status,
-    ...new Set(r.stderr?.match(/check-[a-zA-Z-]+|(?:probe|observe)\.ps1:\d+|FullyQualifiedErrorId\s*:\s*[\w.]+/g))].join(' '));
+    ...new Set(r.stderr?.match(/check-[a-zA-Z-]+|(?:probe|observe|interactions)\.ps1:\d+|FullyQualifiedErrorId\s*:\s*[\w.]+/g))].join(' '));
   return r.stdout.trim();
 }
 const ps = (action, script = observer) => execute('powershell.exe', ['-STA','-NoProfile','-NonInteractive','-File',script,action], 50000);

@@ -5,7 +5,7 @@ const groups = [
   ['caption', 'minimize maximize fullscreen close'],
   ['preferences', 'startup about'],
   ['clipboard', 'text contextText contextLink'],
-  ['activation', 'single quit activationFixture'],
+  ['activation', 'single activationFixture'],
   ['picker', 'folder'],
   ['progress', 'jobProbe downloadProbe toastProbe'],
   ['recovery', 'crash'],
@@ -13,6 +13,7 @@ const groups = [
   ['gpu', 'gpuOption'],
   ['placement', 'bounds'],
   ['scale', 'scale125 scale150 scale200'],
+  ['quit', 'quit'],
 ];
 
 export function assign(cases, manual, index, total) {

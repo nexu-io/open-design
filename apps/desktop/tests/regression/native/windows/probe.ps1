@@ -29,7 +29,7 @@ public class Native {
  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int n);
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
- [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
 }
 '@
 function Check($ok,$message) { if (!$ok) { throw "check-$message" } }
@@ -54,7 +54,14 @@ if ($Case -in 'start','desktop') {
     Capture
     exit
 }
-$p = Window
+# Caption tooltips are owned by the Electron process too. Move off the
+# previous button before asking Windows for the client's main HWND.
+[void][Native]::SetCursorPos(300,250)
+$until = [DateTime]::UtcNow.AddSeconds(4)
+do {
+    Start-Sleep -Milliseconds 250
+    $p = Window
+} while (!$p -and [DateTime]::UtcNow -lt $until)
 Check ($null -ne $p) 'window'
 $h = $p.MainWindowHandle
 $ui = [Windows.Automation.AutomationElement]::FromHandle($h)
@@ -149,7 +156,7 @@ switch ($Case) {
             $current = Window
         } while (!$current -and [DateTime]::UtcNow -lt $until)
         Check ($current -and $current.Id -ne $p.Id) 'reopened'
-        Start-Sleep -Seconds 2
+        Start-Sleep -Seconds 3
         $after = [Windows.Automation.AutomationElement]::FromHandle((Window).MainWindowHandle).Current.BoundingRectangle
         Check ($before -eq $after -and $after.Width -eq 790) 'position'
     }
@@ -194,7 +201,7 @@ switch ($Case) {
         $p = $next
         $h = $p.MainWindowHandle
         $ui = [Windows.Automation.AutomationElement]::FromHandle($h)
-        Start-Sleep -Seconds 2
+        Start-Sleep -Seconds 3
         $path = Join-Path $env:APPDATA "$name\unified-v1\preferences.json"
         $prefs = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
         Check ($prefs.data.hardwareAcceleration -eq $false) 'gpu-setting'
