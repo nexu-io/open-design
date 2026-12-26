@@ -10,6 +10,8 @@ node apps/desktop/tests/regression/env/run.mjs --out "$OUT" --commit "$CANDIDATE
 
 Pass the full SHA of the product under test. The runner writes expected.json before executing the shard, appends results.jsonl after each case, and exits nonzero for failures. Collect the files even on a red run. Only aggregate matching candidate runs. The count controls additional seeded login combinations. Zero still runs the fixed regressions. The shard selector is one-based. Use the same seed and count across shards.
 
+To prepare expected.json independently before allocating a runner, add `--plan-platform darwin-arm64` (or darwin-x64, win32-x64, linux-x64) with the same OD_ENV_VARIANT as the actual job. This produces no execution results. Feed that list to the aggregator even if the job is cancelled.
+
 ## Risks in investigation order
 
 |Risk|Reproduction and oracle|Limits|

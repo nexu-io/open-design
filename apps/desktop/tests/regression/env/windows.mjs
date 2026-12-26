@@ -30,8 +30,9 @@ function stageSetup(stage, bytes) {
     copyFileSync(join(import.meta.dirname, "../../../../../packaging/rehearsal", file), join(stage, file));
 }
 
-const ps = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
+
 function install(mode, stage) {
+  const ps = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
   const bytes = Buffer.alloc(131073, 7);
   stageSetup(stage, bytes);
   const key = "HKCU:\\Software\\od-env-" + randomUUID();

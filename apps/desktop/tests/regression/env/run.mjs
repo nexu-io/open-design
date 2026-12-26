@@ -4,14 +4,18 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const { values: args } = parseArgs({ options: Object.fromEntries(
-  ["out", "shard", "commit", "seed", "cases"].map(key => [key, { type: "string" }])) });
+  ["out", "shard", "commit", "seed", "cases", "plan-platform"].map(key => [key, { type: "string" }])) });
 const [part, total] = (args.shard ?? "1/1").split("/").map(Number);
 const count = Number(args.cases ?? 24);
 let seed = Number(args.seed ?? 20261226);
 if (!args.out || !/^[a-f0-9]{40}$/.test(args.commit) || !/^\d+\/\d+$/.test(args.shard ?? "1/1") ||
     part < 1 || part > total || !Number.isSafeInteger(seed) || !Number.isSafeInteger(count) || count < 0)
   throw Error("Expected --out DIR --commit SHA [--shard 1/1 --seed N --cases N]");
-const platform = process.platform + "-" + process.arch;
+const planning = args["plan-platform"];
+const platform = planning ?? process.platform + "-" + process.arch;
+if (!["linux-x64", "win32-x64", "darwin-arm64", "darwin-x64"].includes(platform))
+  throw Error("Unsupported environment platform");
+const os = platform.split("-")[0];
 const variant = process.env.OD_ENV_VARIANT ?? platform;
 const plan = [];
 function add(name, flow, axes, assertion, run, evidence = "simulated") {
@@ -57,15 +61,17 @@ for (let i = 0; i < count; i++) addLogin("seed-" + (args.seed ?? 20261226) + "-"
   zone: pick(["America/Los_Angeles", "Asia/Kathmandu", "UTC"]), clock: pick(["dst-end", "dst-start", "normal"]),
 });
 (await import("./update.mjs")).register(add);
-if (process.platform === "win32") (await import("./windows.mjs")).register(add);
-if (process.platform !== "linux") (await import("./native.mjs")).register(add);
-if (process.platform !== "linux") (await import("./native.mjs")).network(add);
-if (process.platform === "linux") (await import("./remote.mjs")).register(add);
-if (process.platform === "linux") (await import("./remote.mjs")).installerContract(add);
+if (os === "win32") (await import("./windows.mjs")).register(add);
+if (os !== "linux") (await import("./native.mjs")).register(add);
+if (os !== "linux") (await import("./native.mjs")).network(add);
+if (os === "linux") (await import("./remote.mjs")).register(add);
+if (os === "linux") (await import("./remote.mjs")).installerContract(add);
 const selected = plan.filter((_, index) => index % total === part - 1);
 if (!selected.length) throw Error("Empty shard");
 mkdirSync(args.out, { recursive: true });
 writeFileSync(join(args.out, "expected.json"), JSON.stringify(selected.map(test => test.row), null, 2));
+// A cancelled machine must leave a visible gap in the aggregate report.
+if (planning) process.exit(0);
 const file = join(args.out, "results.jsonl");
 writeFileSync(file, "");
 for (const { row, assertion, run, evidence } of selected) {
