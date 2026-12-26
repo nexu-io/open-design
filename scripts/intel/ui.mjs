@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
 export const app = '/Applications/OpenDesign.app';
-export const temp = process.env.RUNNER_TEMP;
+export const temp = process.argv[3];
 export const out = join(temp, 'intel-results');
 export const setting = 'Automatically check for updates';
 export function ui(...args) {
   return execFileSync(join(temp, 'intel-ui'), args, { encoding: 'utf8', timeout: 15000 }).trim();
 }
+export class UiTimeout extends Error {}
 export async function wait(probe, seconds = 30) {
   const end = Date.now() + seconds * 1000;
   do {
@@ -19,7 +20,7 @@ export async function wait(probe, seconds = 30) {
     } catch (error) { if (error.status !== 2) throw error; }
     await sleep(500);
   } while (Date.now() < end);
-  throw Error('UI deadline exceeded');
+  throw new UiTimeout('UI deadline exceeded');
 }
 export function shot(name) {
   const file = name + '.png';

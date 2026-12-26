@@ -5,6 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile --ignore-scripts && pnpm typecheck
+      - run: |
+          for script in scripts/intel/*.mjs; do node --check "$script"; done
+          pnpm exec oxlint --deny-warnings scripts/intel
+          node --test scripts/intel/handoff.test.mjs
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.10 .github/workflows/intel-rehearsal.yml
   smoke:
     if: contains(github.event.head_commit.message, '[intel-smoke]') && !contains(github.event.head_commit.message, '[run-intel-rehearsal]')
     runs-on: macos-15-intel
@@ -28,7 +45,7 @@ jobs:
           node --input-type=commonjs -e 'const f="apps/desktop/package.json";require("fs").writeFileSync(f,JSON.stringify({...require("./"+f),version:"1.0.0-beta.1000"}))'
           node packaging/internal/build.mjs darwin-x64
           ditto "$OD_INTERNAL_OUT/installer/payload/OpenDesign.app" /Applications/OpenDesign.app
-      - run: node scripts/intel/smoke.mjs
+      - run: node scripts/intel/smoke.mjs smoke "$RUNNER_TEMP"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -36,4 +53,49 @@ jobs:
           path: |
             ${{ runner.temp }}/intel-results/result.json
             ${{ runner.temp }}/intel-results/*.png
+          retention-days: 1
+  rehearsal:
+    needs: static
+    if: github.run_attempt == 1 && contains(github.event.head_commit.message, '[run-intel-rehearsal]')
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - name: Require exact opt-in and verified digest
+        run: |
+          node --input-type=commonjs -e 'if(!require(process.env.GITHUB_EVENT_PATH).head_commit.message.includes("[run-intel-rehearsal]")) process.exit(1)'
+          grep -Ex '[0-9a-f]{64}' scripts/intel/999.sha256 >/dev/null
+      - run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm typecheck
+          swiftc scripts/intel/ui.swift -o "$RUNNER_TEMP/intel-ui"
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - run: node scripts/intel/run.mjs prepare "$RUNNER_TEMP" "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: intel-recipient
+          path: |
+            ${{ runner.temp }}/intel-private/public/receiver.pem
+            ${{ runner.temp }}/intel-private/public/filename
+          if-no-files-found: error
+          retention-days: 1
+      - name: Receive, verify, install and exercise the signed pair
+        timeout-minutes: 110
+        run: node scripts/intel/run.mjs exercise "$RUNNER_TEMP"
+      - if: always()
+        run: rm -rf -- "${RUNNER_TEMP:?}/intel-private"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: intel-evidence
+          path: |
+            ${{ runner.temp }}/intel-results/result.json
+            ${{ runner.temp }}/intel-results/*.png
+          if-no-files-found: error
           retention-days: 1
