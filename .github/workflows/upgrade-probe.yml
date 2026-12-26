@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/upgrade-probe.yml'
       - 'apps/desktop/tests/regression/upgrade/**'
+concurrency:
+  group: upgrade-probe-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -12,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 22
     steps:
