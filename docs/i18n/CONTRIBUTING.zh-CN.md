@@ -41,6 +41,16 @@ pnpm --filter @open-design/web build  # 需要时构建 web package
 
 **开发 OD 本身不需要在 `PATH` 上装任何 agent CLI** —— daemon 会告诉你「找不到 agent」并落到 **Anthropic API · BYOK** 路径，反而是最快的开发循环。
 
+### 只运行相关的 Web 测试
+
+小改动可以先在仓库根目录按文件和测试名称筛选用例。例如，检查设置页何时开始获取模型列表，可以运行下面的命令。
+
+```bash
+pnpm --filter @open-design/web test tests/components/SettingsDialog.execution.test.tsx -t 'does not fetch provider models while'
+```
+
+先确认目标用例确实运行了。完成一批相关修改后，去掉 `-t` 和测试名，运行整个文件，并检查受影响的集成路径。如果任务要求全量静态扫描，在每批修改完成和最终验收时保留全量检查。提交 PR 前运行 `pnpm guard` 和 `pnpm typecheck`。Web 和 daemon 的完整测试套件由 CI 运行。详见[本地验证范围](../../AGENTS.md#local-validation-scope)。
+
 ---
 
 ## 加一个设计模板
