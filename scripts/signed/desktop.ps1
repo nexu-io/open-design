@@ -58,12 +58,16 @@ function Quit($mode,$iteration) {
     Start-Sleep -Milliseconds 650
     $left = @(Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue).Count
     $errors = @()
+    $loopback = $false
+    $studio = $false
     if (Test-Path $log) {
         $raw = [IO.File]::ReadAllText($log)
+        $loopback = $raw.Contains('127.0.0.1:443')
+        $studio = $raw.Contains('open-design.ai/studio/')
         $errors = @([regex]::Matches($raw,'"net_error":\s*(-\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
         Remove-Item $log -Force -ErrorAction SilentlyContinue
     }
-    Record @{ mode=$mode; iteration=$iteration; dialogs=[DesktopUI]::Seen.Count; ms=$elapsed; code=$code; remaining=$left; netErrors=$errors }
+    Record @{ mode=$mode; iteration=$iteration; dialogs=[DesktopUI]::Seen.Count; ms=$elapsed; code=$code; remaining=$left; netErrors=$errors; loopback=$loopback; studio=$studio }
     if ($null -eq $code -or $code -ne 0 -or $left -or [DesktopUI]::Seen.Count -gt 1) { throw 'quit' }
 }
 function Remove-App {
@@ -98,7 +102,6 @@ function Exercise($mode,$iteration) {
         Start-Sleep -Milliseconds 300
     } else { Start-Sleep -Milliseconds 2300 }
     Quit $mode $iteration
-    Network online
 }
 try {
     $stage = 'identity'
@@ -121,6 +124,12 @@ try {
     if ($admin -or !$current -or $current -ne $session -or $profilePath -ne "C:\Users\$name" -or
         $env:TEMP -ne "$profilePath\AppData\Local\Temp" -or $env:APPDATA -ne "$profilePath\AppData\Roaming" -or
         ($scenario -ne 'standard' -and $name -notmatch '[一-龥]')) { throw 'identity' }
+    if (!$env:ODWinReady) {
+        # Refresh the known-folder cache under the corrected environment.
+        $env:ODWinReady = '1'
+        & "$PSHOME\powershell.exe" -NoProfile -STA -File $PSCommandPath $scenario $version $session
+        exit $LASTEXITCODE
+    }
     Record @{ localKnown=([Environment]::GetFolderPath('LocalApplicationData') -eq $env:LOCALAPPDATA); roamingKnown=([Environment]::GetFolderPath('ApplicationData') -eq $env:APPDATA); tmp=($env:TMP -eq $env:TEMP) }
     $stage = 'desktop'
     Add-Type -Path C:\ODWin\ui.dll
@@ -146,7 +155,8 @@ try {
         $prefs = "$dataDir\preferences.json"
         $setting = '{"minReaderVersion":1,"writerVersion":1,"data":{"hardwareAcceleration":true,"downloadNotifications":false,"taskNotifications":false}}'
         [IO.File]::WriteAllText($prefs,$setting)
-        if ($version -eq 3) { Setup target 11 } else { Setup target 0 }
+        # NSIS maps the internal "Already installed" (11) to process success.
+        Setup target 0
     }
     Inspect $version
     Launch
@@ -157,9 +167,21 @@ try {
         Record @{ settingRetained=$true; upgraded=($version -eq 4) }
     }
     if ($scenario -eq 'standard') {
-        foreach ($mode in 'offline','refused','draft') { Exercise $mode 1 }
+        $issues = 0
+        foreach ($mode in 'offline','refused','draft') {
+            try {
+                Remove-Item $dataDir -Recurse -Force
+                Exercise $mode 1
+            } catch {
+                $issues++
+                Record @{ mode=$mode; failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
+                Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Seconds 1
+            } finally { Network online }
+        }
     }
     Remove-App
+    if ($issues) { exit 1 }
     exit 0
 } catch {
     Record @{ failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
