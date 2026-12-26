@@ -15,6 +15,7 @@ export const manual = {
   ],
 };
 export const probes = {
+  exploreAX: "mac-accessibility-crash",
   agent: "agent",
   proxy: "offline",
   network: "offline",
@@ -59,7 +60,7 @@ export const probes = {
 };
 for (const phase of ["before", "after"])
   for (let i = 1; i <= 3; i++) {
-    probes[phase + i] = "mac-accessibility-crash";
+    probes[phase + "Menu" + i] = "context";
     probes[phase + i + "save"] = "save";
   }
 export function expected(platform) {
@@ -73,6 +74,7 @@ export function expected(platform) {
 }
 
 export const assertions = {
+  exploreAX: "Beta.3 crashes on the first AX image right-click and the candidate survives all 20 clicks",
   wake: "Simulated resume reloads a transient failure",
   proxy: "Proxy error guidance survives resume",
   network: "Offline panel clears and draft remains",
@@ -118,17 +120,18 @@ export const assertions = {
 for (const key of Object.keys(probes).filter((k) => /^(before|after)/.test(k))) {
   assertions[key] = key.endsWith("save")
     ? "Save sheet writes the exact image and retains the draft"
-    : "Expected footer style, accessible image menu and intact draft after right-click";
+    : "Ordinary accessible image menu and intact draft after right-click";
 }
 
 export const groups = {
+  exploreAX: ["exploreAX"],
   close: ["close", "reopen"],
   quit: ["quit"],
   pasteboard: ["copyText", "copyImage"],
   windows: ["minimize", "maximize"],
   space: ["fullscreen", "restore"],
-  after1: ["after1", "after1save"],
-  before1: ["before1", "before1save"],
+  after1: ["afterMenu1", "after1save"],
+  before1: ["beforeMenu1", "before1save"],
   dock: ["jobs", "downloads"],
   notification: ["notification", "permission", "denied", "return", "reveal"],
   links: ["cold", "warm"],
@@ -141,10 +144,10 @@ export const groups = {
   theme: ["theme"],
   gpu: ["acceleration"],
   crash: ["crash"],
-  after2: ["after2", "after2save"],
-  before2: ["before2", "before2save"],
-  after3: ["after3", "after3save"],
-  before3: ["before3", "before3save"],
+  after2: ["afterMenu2", "after2save"],
+  before2: ["beforeMenu2", "before2save"],
+  after3: ["afterMenu3", "after3save"],
+  before3: ["beforeMenu3", "before3save"],
   external: ["external"],
   network: ["network"],
   recovery: ["wake", "proxy"],

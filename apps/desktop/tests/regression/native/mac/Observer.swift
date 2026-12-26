@@ -61,7 +61,35 @@ if ["alert","openAlert","consent","finderFile"].contains(action) {
     exit(match(AXUIElementCreateApplication(target.processIdentifier),depth:0) ? 0 : 1)
 }
 
-if action == "automation" {
+if action == "manualAX" || action == "right" {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { exit(2) }
+    if action == "manualAX" {
+        guard AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue) == .success else { exit(77) }
+        usleep(500000)
+    } else {
+        guard CGPreflightPostEventAccess() else { exit(77) }
+        let point = CGPoint(x: Int(args[3])!, y: Int(args[4])!)
+        for type: CGEventType in [.mouseMoved, .rightMouseDown, .rightMouseUp] {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                  let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .right)
+                  else { exit(2) }
+            event.post(tap: .cghidEventTap)
+            usleep(100000)
+        }
+    }
+} else if action == "savePanel" {
+    // Chromium may present a separate NSSavePanel or attach a sheet.
+    // Never send Return to an arbitrary focused control or overwrite prompt.
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { exit(2) }
+    for window in attr(app,"AXWindows") as? [AXUIElement] ?? [] {
+        let panel = search(window,"AXSheet","") ?? window
+        for title in ["Save","存储","保存"] {
+            guard let node = search(panel,"AXButton",title), attr(node,"AXEnabled") as? Bool == true else { continue }
+            exit(AXUIElementPerformAction(node,"AXPress" as CFString) == .success ? 0 : 1)
+        }
+    }
+    exit(1)
+} else if action == "automation" {
     let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.systemevents")
     let result = AEDeterminePermissionToAutomateTarget(target.aeDesc, AEEventClass(typeWildCard), AEEventID(typeWildCard), false)
     if result != noErr { exit(1) }

@@ -1,3 +1,4 @@
+import { coldStarts, verdict } from "./explore.mjs";
 import { groups, assertions, before, expected, manual } from "./expected.mjs";
 import {
   appendFileSync,
@@ -86,7 +87,8 @@ function record(name, status, reason, ms = 0, detail = "", simulated = false) {
     reason,
     evidence: simulated ? "simulated" : "packaged",
     axes: {
-      backend: "offline-fixture",
+      backend: name === "exploreAX" ? "guest-explore-read-only" : "offline-fixture",
+      ...(name === "exploreAX" ? { control: controlCommit } : {}),
       host: name === "install" ? "internal" : "stock-electron",
       source: name.startsWith("before") ? controlCommit : commit,
     },
@@ -95,13 +97,17 @@ function record(name, status, reason, ms = 0, detail = "", simulated = false) {
         name: (simulated ? "simulated " : "native ") + name + " " + detail,
         status,
         shot,
-        assertion: ["pass", "fail"].includes(status) ? detail || assertions[name] : undefined,
+        assertion: ["pass", "fail"].includes(status)
+          ? name === "exploreAX"
+            ? assertions[name]
+            : detail || assertions[name]
+          : undefined,
       },
     ],
   };
   appendFileSync(log, JSON.stringify(row) + "\n");
   console.log(name, status, reason ?? "", detail);
-  if (status === "fail") process.exitCode = 1;
+  if (status === "fail" || status === "invalid") process.exitCode = 1;
 }
 const options = { cwd: root, env, timeout: 90000, killSignal: "SIGKILL", stdio: "pipe" };
 const run = (tool, ...args) => execFileSync(tool, args, options);
@@ -116,6 +122,49 @@ function install(path, name) {
     "io.open-design.desktop.next.test",
   );
   return join(app, "Contents");
+}
+function exploreAX(baseline, dist) {
+  const start = Date.now();
+  const os = run("sw_vers", "-productVersion").toString().trim();
+  if (!baseline || controlCommit !== before) {
+    record("exploreAX", "blocked", "Pinned beta.3 build unavailable on macOS " + os);
+    return;
+  }
+  const trials = { control: [], candidate: [] };
+  outer: for (const role of ["control", "candidate"]) {
+    for (let i = 0; i < coldStarts[role]; i++) {
+      const profile = join(root, "explore-" + role + i);
+      mkdirSync(profile);
+      const journal = join(profile, "outcome");
+      const child = spawnSync(
+        join(root, "runtime/Electron.app/Contents/MacOS/Electron"),
+        [join(import.meta.dirname, "explore-host.mjs"), "--user-data-dir=" + profile, "--use-mock-keychain"],
+        {
+          ...options,
+          stdio: "ignore",
+          timeout: 35000,
+          env: {
+            ...env,
+            OD_HOSTED: process.env.RUNNER_ENVIRONMENT,
+            OD_ROLE: role,
+            OD_DIST: role === "control" ? baseline : dist,
+            OD_JOURNAL: journal,
+            OD_SHOT: role === "candidate" && i === 0 ? join(shots, "exploreAX.png") : "",
+          },
+        },
+      );
+      const stage = existsSync(journal) ? readFileSync(journal, "utf8") : "host unavailable";
+      const outcome = child.status === 0 ? stage : "host stopped during " + stage;
+      trials[role].push(outcome);
+      if (!["ok", "crashed"].includes(outcome)) break outer;
+    }
+  }
+  const result = verdict(os, trials);
+  writeFileSync(
+    join(shots, "exploreAX.json"),
+    JSON.stringify({ os, controlCommit, commit, trials, result }, null, 2) + "\n",
+  );
+  record("exploreAX", result.status, result.reason, Date.now() - start, result.detail);
 }
 function phase(name, dist) {
   const journal = join(root, name + ".jsonl");
@@ -189,10 +238,14 @@ try {
   copyFileSync(join(root, "installed.png"), join(shots, "install.png"));
   record("install", "pass", undefined, Date.now() - start, "isolated guest launch");
   run("ditto", "-x", "-k", resolve(current, "runtime/electron.zip"), join(root, "runtime"));
-  execFileSync("xcrun", ["swiftc", join(import.meta.dirname, "Observer.swift"), "-o", join(root, "observer")], {
-    timeout: 120000,
-    stdio: "inherit",
-  });
+  execFileSync(
+    "xcrun",
+    ["swiftc", join(import.meta.dirname, "Observer.swift"), "-o", join(root, "observer")],
+    {
+      timeout: 120000,
+      stdio: "inherit",
+    },
+  );
   const dist = join(contents, "Resources/app/dist");
   const baseline = process.env.OD_BEFORE_OUT
     ? join(install(process.env.OD_BEFORE_OUT, "baseline"), "Resources/app/dist")
@@ -201,7 +254,8 @@ try {
     const source = name.startsWith("before") ? baseline : dist;
     if (!source) continue;
     try {
-      phase(name, source);
+      if (name === "exploreAX") exploreAX(baseline, dist);
+      else phase(name, source);
     } catch {
       for (const key of keys) record(key, "fail", "Group " + name + " failed to collect its journal");
     }
@@ -216,7 +270,11 @@ try {
     const reason =
       manual[name]?.[1] ??
       (name === "reopen" && completed.has("close") ? "No resident app for Dock activation" : undefined);
-    record(name, reason ? "blocked" : "not-run", reason ?? "Probe did not execute. Check setup and phase exit.");
+    record(
+      name,
+      reason ? "blocked" : "not-run",
+      reason ?? "Probe did not execute. Check setup and phase exit.",
+    );
   }
   rmSync(root, { recursive: true, force: true });
 }

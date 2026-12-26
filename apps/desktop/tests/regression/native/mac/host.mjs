@@ -740,11 +740,10 @@ async function exercise() {
     }
   }
   if (/^(before|after)/.test(phase)) {
-    const ok = await step(phase, async () => {
+    const menuName = phase.replace(/(\d)$/, "Menu$1");
+    const ok = await step(menuName, async () => {
       assert(app.isAccessibilitySupportEnabled());
-      const css = await js("getComputedStyle(document.querySelector('footer')).contentVisibility");
-      assert.equal(css, phase.startsWith("before") ? "auto" : "visible");
-      await capture(phase);
+      await capture(menuName);
       autoClose = true;
       for (let n = 1; n <= 7; n++) {
         await context("img");
@@ -753,7 +752,7 @@ async function exercise() {
         journal({ stage: "right-click " + n });
       }
       assert(frames().length > 0);
-      return "Accessibility enabled, footer " + css + ", 7/7 native image menus dismissed, draft intact";
+      return "Ordinary offline menu check, 7/7 native image menus dismissed, draft intact";
     });
     if (ok) {
       const scripted = phase.endsWith("3");
@@ -772,26 +771,41 @@ async function exercise() {
               if (result === "completed") file = item.getSavePath();
             });
           });
-          popup.items.find((i) => i.label === "Save Image As…").click();
-          let sheet = false;
+          let stage = "opening image menu";
           try {
-            if (!scripted) {
-              await wait(async () => (sheet = await ax("find", "AXSheet", "")) || !!file);
-              if (sheet) {
-                await delay(650);
-                if (!(await ax("press", "AXButton", "Save"))) key(36);
-              }
+            autoClose = false;
+            await context("img");
+            stage = "selecting Save Image As";
+            if (scripted) {
+              popup.closePopup(win);
+              popup.items.find((i) => i.label === "Save Image As…").click();
+            } else {
+              await wait(() => ax("press", "AXMenuItem", "Save Image As…"), 3200);
             }
-            await wait(() => !!file);
+            stage = "waiting for will-download";
+            await wait(() => state !== "no download");
+            if (state === "rejected") throw new Outcome("Download was rejected before any Save panel");
+            if (!scripted) {
+              stage = "pressing enabled Save in native panel";
+              await wait(() => ax("savePanel"));
+            }
+            stage = "waiting for Chromium completion";
+            await wait(() => !!file || ["cancelled", "interrupted"].includes(state));
+            assert.equal(state, "completed");
           } catch (error) {
             if (error instanceof Blocked) throw error;
-            throw new Outcome("Save Image As state=" + state + ", AXSheet=" + sheet + ", scripted=" + scripted);
+            throw new Outcome(
+              "Save Image As stopped at " + stage + ", state=" + state + ", scripted=" + scripted,
+            );
+          } finally {
+            popup?.closePopup(win);
           }
-          assert.equal(state, "completed");
-          if (!scripted) assert(sheet);
           if (scripted) assert.equal(realpathSync(file), realpathSync(target));
           checkSave(readFileSync(file, "utf8"), art, await js("document.querySelector('textarea').value"));
-          return (scripted ? "Scripted destination" : "Native Save sheet") + " wrote exact SVG and preserved the draft";
+          return (
+            (scripted ? "Scripted destination" : "Native Save panel") +
+            " wrote exact SVG and preserved the draft"
+          );
         },
         scripted,
       );

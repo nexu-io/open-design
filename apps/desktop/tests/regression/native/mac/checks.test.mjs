@@ -58,3 +58,63 @@ test("two consistent attempts are required and old failures remain visible", () 
   assert(recovered.flaky && recovered.consistent && recovered.status === "fail");
   assert.throws(() => first(row, row));
 });
+
+import { coldStarts, clicks, guestRead, validFooter, verdict } from "./explore.mjs";
+
+test("only the real Explore comparison covers the AX crash", () => {
+  const ids = expected("darwin-x64")
+    .filter((r) => r.features.includes("mac-accessibility-crash"))
+    .map((r) => r.id);
+  assert.deepEqual(ids, ["native.exploreAX.darwin-x64"]);
+  assert.equal(Object.keys(probes).filter((k) => /Menu\d$/.test(k) && probes[k] === "context").length, 6);
+  assert.equal(clicks.control, 1);
+  assert.equal(coldStarts.control, 7);
+  assert.equal(coldStarts.candidate * clicks.candidate, 20);
+});
+
+test("a clean control invalidates a clean candidate and identifies the actual OS", () => {
+  const control = Array(coldStarts.control).fill("ok");
+  const candidate = Array(coldStarts.candidate).fill("ok");
+  const result = () => verdict("15.7.3", { control, candidate });
+  assert.equal(result().status, "invalid");
+  assert.match(result().reason, /macOS 15\.7\.3/);
+  control[2] = "crashed";
+  assert.equal(result().status, "pass");
+  candidate[3] = "crashed";
+  assert.equal(result().status, "fail");
+  candidate[1] = "guest Studio unavailable";
+  assert.equal(result().status, "fail");
+  candidate[1] = "ok";
+  candidate[3] = "guest Studio unavailable";
+  assert.equal(result().status, "blocked");
+  candidate.pop();
+  assert.equal(result().status, "blocked");
+  control[1] = "host stopped during right-click";
+  assert.equal(result().status, "blocked");
+});
+
+test("changed page, missing footer and visible control cannot qualify", () => {
+  const valid = { container: "inline-size", offscreen: true, visibility: "auto" };
+  assert(validFooter(valid, "control"));
+  assert(validFooter({ ...valid, visibility: "visible" }, "candidate"));
+  assert(!validFooter({ ...valid, visibility: "visible" }, "control"));
+  for (const role of Object.keys(coldStarts)) {
+    for (const changed of [null, { ...valid, container: "normal" }, { ...valid, offscreen: false }])
+      assert(!validFooter(changed, role));
+  }
+});
+
+test("guest profile allows the Studio read and static assets but denies writes and main-frame departures", () => {
+  const request = { resourceType: "mainFrame", url: "https://open-design.ai/studio/", method: "GET" };
+  assert(guestRead(request));
+  assert(guestRead({ ...request, resourceType: "image", url: "https://r.open-design.ai/files/test" }));
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"])
+    assert(!guestRead({ ...request, method, resourceType: "xhr" }));
+  for (const url of [
+    "https://open-design.ai/studio/auth/login",
+    "https://example.org/",
+    "file:///",
+    "http://open-design.ai/studio/",
+  ])
+    assert(!guestRead({ ...request, url }));
+});
