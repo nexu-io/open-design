@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
-import { app, cleanDocument, dialog, pair, studio } from "./account-fixture.ts";
+import { app, cleanDocument, dialog, pair, setup, studio } from "./account-fixture.ts";
 
 const budget = { timeout: 7000 };
 for (const action of ["close", "switch"]) for (const replace of [false, true]) {
@@ -221,3 +221,61 @@ it("reports a stale discard when closing one project without locking its sibling
   assert.deepEqual(f.first.transitions, []);
   assert.ok(f.second.isEnabled() && !f.second.isDestroyed());
 });
+
+for (const mode of ["lost", "edited", "other page", "not committed", "read failed", "edited then read failed",
+  "recovery settling", "editor settling"]) {
+  it("checks the last editor watch at quit: " + mode, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view, true);
+    const commit = () => {
+      if (mode !== "other page" && mode !== "editor settling") view.emit("did-fail-load", {}, -105, "offline", studio, true);
+      if (mode === "not committed") return;
+      view.mainFrame = {};
+      view.emit("did-navigate", {}, view.getURL(), 200);
+    };
+    const settling = mode.endsWith("settling");
+    if (settling) {
+      commit();
+      view.isLoadingMainFrame = () => true;
+    }
+    const watch = Promise.withResolvers<boolean>();
+    let watches = 0, reads = 0;
+    const replace = async () => {
+      if (mode.startsWith("edited")) watch.resolve(true);
+      else watch.reject(Error("context destroyed"));
+      await tick(); // The old context disappears before did-navigate.
+      commit();
+    };
+    const run = view.executeJavaScriptInIsolatedWorld;
+    view.executeJavaScriptInIsolatedWorld = (world, scripts) => {
+      const code = scripts[0].code;
+      if (code.includes("watchLeave")) { watches++; return watch.promise; }
+      if (code.includes("editRevision") && ++reads === 2 && mode.endsWith("read failed")) {
+        return replace().then(() => { throw Error("context destroyed"); });
+      }
+      return run(world, scripts);
+    };
+    if (!settling && !mode.endsWith("read failed")) view.session.cookies.flushStore = replace;
+    const prompts = [], notices = [];
+    dialog.showMessageBoxSync = (_, options) => {
+      prompts.push(options.buttons[1]);
+      view.isLoadingMainFrame = () => false;
+      return 1;
+    };
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    f.quit();
+    for (let i = 0; i < 6; i++) await tick();
+    const exit = ["lost", "read failed", "recovery settling"].includes(mode);
+    assert.deepEqual(prompts, ["Discard and leave"]);
+    assert.equal(watches, settling ? 0 : 1);
+    assert.equal(win.isDestroyed(), exit);
+    assert.equal(notices.length, exit ? 0 : 1);
+    if (exit) assert.equal(await f.exited, 0);
+    else {
+      assert.match(notices[0], /cancelled/i);
+      assert.ok(win.isEnabled());
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+    }
+  });
+}

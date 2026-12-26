@@ -82,17 +82,18 @@ const documents = new WeakMap<Electron.WebContents, { retry: boolean; editor: ob
 export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snapshot {
   const view = win.webContents;
   if (!documents.has(view)) {
-    documents.set(view, { retry: false, editor: {} });
-    view.on("did-navigate", (_, url) => {
+    function commit(url: string): void {
       // Only a shell-owned, read-only replacement carries the editor's identity.
       documents.set(view, isStudioRecovery(view, url)
-        ? { retry: false, editor: documents.get(view)!.editor, recovery: view.mainFrame }
+        ? { retry: false, editor: documents.get(view)?.editor ?? {}, recovery: view.mainFrame }
         : { retry: false, editor: {} });
-    });
+    }
+    commit(view.getURL());
+    view.on("did-navigate", (_, url) => commit(url));
   }
   const document = documents.get(view)!;
   const frame = view.mainFrame;
-  let edited = false, checked = false;
+  let edited = false, watchLost = false, checked = false;
   const recovered = () => {
     const current = documents.get(view)!;
     return allowRecovery && current.editor === document.editor && !!current.recovery && current.recovery === view.mainFrame;
@@ -113,7 +114,9 @@ export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snaps
     win, forced: false, retry: document.retry,
     current() {
       if (!sameDocument()) return false;
-      if (!edited || this.forced) return true;
+      // The old context can disappear before did-navigate. Only a committed
+      // recovery page can explain a lost watch, never an observed edit.
+      if (!edited && (!watchLost || recovered() || this.forced)) return true;
       document.retry = true;
       return false;
     },
@@ -126,12 +129,13 @@ export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snaps
       try {
         // Subscribe before the last read. A flush must never wait for a renderer.
         if (closing) void view.executeJavaScriptInIsolatedWorld(999, [{ code: `window.watchLeave(${this.revision},${++nextLeave})` }])
-          .then(changed => { edited = changed === true; }, () => { edited = true; });
+          .then(changed => { if (changed === true) edited = true; }, () => { watchLost = true; });
         const unchanged = unchangedEditor(this.revision, await read(includeDraft));
         if (closing && !unchanged) edited = true;
         checked = closing === "probe" && unchanged;
         return this.current() && unchanged;
       } catch (error) {
+        if (!win.isDestroyed() && recovered()) return this.current();
         if (closing === "probe" || !includeDraft) throw error;
         return sameDocument() && decide(win, "unresponsive", closing ? this : undefined) === "discard" && this.current();
       }
