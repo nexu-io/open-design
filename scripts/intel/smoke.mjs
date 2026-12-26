@@ -13,7 +13,7 @@ console.log('About passed');
 await toggle();
 console.log('Setting passed');
 check();
-await has('OK', 75);
+await has('No updates available.', 75);
 shot('notice');
 ui('button', 'OK');
 console.log('Help check and OK passed');

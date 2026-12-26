@@ -112,7 +112,7 @@ async function setup() {
     ui('input', marker);
     await value(marker);
     hasText = true;
-    return ['Typed unique marker and compared full AX value', shot('typed')];
+    return ['Typed unique marker and compared complete selected text', shot('typed')];
   });
 }
 const messages = { empty: copy.other.en, expired: hints.updateDate[1], paused: 'No updates available.' };

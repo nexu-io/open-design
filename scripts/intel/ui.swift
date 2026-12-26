@@ -107,16 +107,34 @@ case "input", "clear", "value":
         return (role == "AXTextArea" || (role == "AXTextField" && hint.contains("creat"))) &&
             !hint.contains("search") && str(node, "AXSubrole") != "AXSecureTextField"
     }) else { exit(2) }
-    if action == "value" { exit(str(field, "AXValue") == args[2] ? 0 : 2) }
     app.activate(options: [])
     guard AXUIElementSetAttributeValue(field, "AXFocused" as CFString, kCFBooleanTrue) == .success else { fail("Cannot focus Create") }
     usleep(250000)
+    guard attr(field, "AXFocused") as? Bool == true else { fail("Create did not receive focus") }
+    // A contenteditable can expose a line break or a rotating hint as AXValue.
+    // Compare only selectable text from this focused field, never the page.
+    func selection() -> String {
+        let board = NSPasteboard.general
+        board.clearContents()
+        key(0, .maskCommand)
+        key(8, .maskCommand)
+        usleep(300000)
+        let text = board.string(forType: .string) ?? ""
+        board.clearContents()
+        return text
+    }
+    let text = selection()
+    if action == "value" {
+        key(124)
+        if text == args[2] { exit(0) }
+        FileHandle.standardError.write(Data("Create selection length: \(text.utf16.count)\n".utf8))
+        exit(2)
+    }
     if action == "input" {
-        guard str(field, "AXValue").isEmpty else { fail("Expected empty Create") }
+        guard text.isEmpty else { fail("Expected empty Create") }
         for c in args[2] { key(0, text: String(c)) }
     } else {
-        guard str(field, "AXValue") == args[2] else { fail("Unexpected editor text") }
-        key(0, .maskCommand)
+        guard text == args[2] else { fail("Unexpected editor text") }
         key(51)
     }
 default: fail("Unknown action")
