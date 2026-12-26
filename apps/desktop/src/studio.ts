@@ -115,13 +115,22 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   function destinationFor(raw: string): string {
     const url = URL.parse(raw);
     const project = url && raw.startsWith(studio) && isStudioSite(raw) &&
-      /^\/studio\/project\/([A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
-    return project ? studio + "project/" + project[1] : studio;
+      /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
+    return project ? studio + project[1] : studio;
   }
-  function recover(url = "", code = 0): void {
+  function remember(page: string, url: string): void {
+    const destination = destinationFor(url);
+    expiredViews.set(view, () => {
+      if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
+      expiredViews.delete(view);
+      load(destination);
+    });
+  }
+  function recover(url = view.getURL(), code = 0): void {
     if (view.isDestroyed()) return;
     const page = recoveryPage(zh, false, false, studioCause(code));
     if (view.getURL() === page && !code) return;
+    if (studioCause(code) === "network") remember(page, url);
     failed.remember(page, code === 403 ? studio : destinationFor(url), code);
     checkpoint();
     load(page);
@@ -196,7 +205,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     else if (main && code !== -3 && url !== recovery) recover();
   });
   view.on("did-navigate", (_, url, status) => {
-    if (url !== expired) expiredViews.delete(view);
+    if (url !== expired && url !== recovery) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
       if (status >= 400 && isStudioSite(url)) loadFailed(url, status);
       else initial = false;
@@ -206,12 +215,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     initial = false;
 
     // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
-    const destination = destinationFor(url);
-    expiredViews.set(view, () => {
-      if (view.isDestroyed() || view.getURL() !== expired || view.isLoadingMainFrame()) return;
-      expiredViews.delete(view);
-      load(destination);
-    });
+    remember(expired, url);
     checkpoint();
     load(expired);
   });

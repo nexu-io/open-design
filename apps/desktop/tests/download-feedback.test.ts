@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { it, type TestContext } from "node:test";
 
 const native = "data:text/javascript," + encodeURIComponent(`
@@ -25,6 +25,7 @@ const hooks = registerHooks({
 });
 const { app, net, dialog, utilityProcess, shell, powerSaveBlocker } = await import(native);
 const { attachDownloads } = await import("../dist/downloads.js");
+const { confirmDownloads } = await import("../dist/quit.js");
 hooks.deregister();
 
 function setup(t: TestContext) {
@@ -47,11 +48,13 @@ function setup(t: TestContext) {
   app.focus = () => {};
   app.getLocale = () => "zh-CN";
   app.dock = { bounce: (mode: string) => calls.push(mode) };
-  shell.showItemInFolder = (file: string) => calls.push(file);
+  const reveal = Promise.withResolvers<void>();
+  shell.showItemInFolder = (file: string) => { calls.push(file); reveal.resolve(); };
   powerSaveBlocker.start = (type: string) => { calls.push(type); return 0; };
   powerSaveBlocker.stop = (id: number) => calls.push("stop " + id);
   dialog.showErrorBox = () => calls.push("error");
   const downloads = attachDownloads(win as unknown as Electron.BrowserWindow, ["https://assets.open-design.ai"]);
+  t.after(() => downloads.disposeFeedback());
   function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai") {
     const item = Object.assign(new EventEmitter(), {
       setSaveDialogOptions(options) { this.dialogOptions = options; },
@@ -63,7 +66,7 @@ function setup(t: TestContext) {
     view.session.emit("will-download", { preventDefault() { item.prevented = true; } }, item, view);
     return item;
   }
-  return { win, downloads, path, begin, bars, calls, modes };
+  return { win, downloads, path, begin, bars, calls, modes, revealed: reveal.promise };
 }
 
 it("combines bytes, keeps one blocker, handles unknown size, interruption, resume and cancellation", t => {
@@ -79,6 +82,7 @@ it("combines bytes, keeps one blocker, handles unknown size, interruption, resum
   b.emit("updated", {}, "interrupted");
   assert.equal(bars.at(-1), -1);
   b.emit("updated", {}, "progressing");
+  b.getSavePath = () => "";
   b.emit("done", {}, "interrupted");
   assert.deepEqual(calls, ["prevent-app-suspension", "stop 0", "prevent-app-suspension", "stop 0", "error"]);
   assert.equal(bars.at(-1), -1);
@@ -99,8 +103,8 @@ it("reads notification preferences at completion without interrupting progress o
   assert.deepEqual(calls, ["prevent-app-suspension", "stop 0"]);
 });
 
-it("bounces once, only notifies in background and safely restores a moved download", t => {
-  const { win, path, begin, calls } = setup(t);
+it("bounces once, only notifies in background and safely restores a moved download", async t => {
+  const { revealed, win, path, begin, calls } = setup(t);
   win.isFocused = () => true;
   begin().emit("done", {}, "completed");
   assert.equal(app.notes.length, 0);
@@ -113,11 +117,12 @@ it("bounces once, only notifies in background and safely restores a moved downlo
   writeFileSync(path, "");
   begin().emit("done", {}, "completed");
   app.notes[1].emit("click");
+  await revealed;
   assert.deepEqual(calls.slice(-4), ["restore", "show", "focus", path]);
 });
 
 it("shares feedback with save, releases on cancel or failure and reveals the published copy", async t => {
-  const { path, begin, downloads, calls, bars } = setup(t);
+  const { revealed, path, begin, downloads, calls, bars } = setup(t);
   const save = () => { begin(0, 0, "https://assets.open-design.ai/file"); return downloads.pending; };
   dialog.showSaveDialog = async () => ({ canceled: true });
   await save();
@@ -153,6 +158,7 @@ it("shares feedback with save, releases on cancel or failure and reveals the pub
   assert.ok(bars.includes(0.25));
   assert.equal(bars.at(-1), 0.3);
   app.notes[0].emit("click");
+  await revealed;
   assert.equal(calls.at(-1), path.replace(".txt", " (1).txt"));
   direct.emit("done", {}, "cancelled");
   assert.equal(bars.at(-1), -1);
@@ -221,9 +227,12 @@ it("waits offline, resumes once online and cancels a later interruption", async 
   assert.equal(downloads.directCount, 0);
 });
 
-it("reports terminal interruptions even without an updated event", t => {
+it("reports terminal interruptions even without an updated event", async t => {
   const { begin, calls, downloads } = setup(t);
+  const reported = Promise.withResolvers<void>();
+  dialog.showErrorBox = () => { calls.push("error"); reported.resolve(); };
   begin().emit("done", {}, "interrupted");
+  await reported.promise;
   assert.equal(calls.at(-1), "error");
   assert.equal(downloads.directCount, 0);
 });
@@ -329,13 +338,14 @@ it("retires notifications and interrupted items while allowing reuse of the same
   assert.equal(app.notes.length, 2);
 });
 
-it("reveals a completed download when clicked in Windows Action Center after timeout", t => {
-  const { begin, path, calls } = setup(t);
+it("reveals a completed download when clicked in Windows Action Center after timeout", async t => {
+  const { revealed, begin, path, calls } = setup(t);
   writeFileSync(path, "saved");
   begin().emit("done", {}, "completed");
   const note = app.notes[0];
   note.emit("close", { reason: "timedOut" });
   note.emit("click");
+  await revealed;
   assert.deepEqual(calls.slice(-4), ["restore", "show", "focus", path]);
 });
 
@@ -423,8 +433,10 @@ it("suggests the same local directory for Chromium and copy saves and warns on f
   const { desktopOptions } = await import("@open-design/desktop-adapters");
   const { begin, downloads, path, win } = setup(t);
   const root = join(path, "..");
+  const { probeFolder } = await import("../dist/download-folder.js");
   const file = desktopOptions(root);
   file.save({ directory: root });
+  await probeFolder(root);
   assert.equal(begin().dialogOptions.defaultPath, path);
   let suggested;
   dialog.showSaveDialog = async (_, options) => { suggested = options.defaultPath; return { canceled: true }; };
@@ -433,22 +445,28 @@ it("suggests the same local directory for Chromium and copy saves and warns on f
   assert.equal(suggested, path);
   let warnings = 0;
   const parents = [];
-  dialog.showMessageBox = async parent => { warnings++; parents.push(parent); };
+  const notices = [];
+  dialog.showMessageBox = async (parent, options) => { warnings++; parents.push(parent); notices.push(options); };
   file.save({ directory: path });
   assert.equal(begin().dialogOptions.defaultPath, join(app.getPath("downloads"), "export.txt"));
   assert.equal(warnings, 1);
+  assert.match(notices[0].message, /正在检查/);
   begin(1, 0, "https://assets.open-design.ai/file");
   await downloads.pending;
-  assert.equal(warnings, 1);
-  mkdirSync(path);
-  assert.equal(begin().dialogOptions.defaultPath, join(path, "export.txt"));
-  rmSync(path, { recursive: true });
-  begin();
   assert.equal(warnings, 2);
-  file.save({ directory: join(root, "missing") });
+  assert.equal(notices[1].type, "warning");
+  mkdirSync(path);
+  await probeFolder(path);
+  assert.equal(begin().dialogOptions.defaultPath, join(path, "export.txt"));
+  await probeFolder(path);
+  rmSync(path, { recursive: true });
+  await probeFolder(path);
   begin();
   assert.equal(warnings, 3);
-  assert.deepEqual(parents, [win, win, win]);
+  file.save({ directory: join(root, "missing") });
+  begin();
+  assert.equal(warnings, 4);
+  assert.deepEqual(parents, [win, win, win, win]);
 });
 
 it("requires both a completed message and a clean exit before publishing a download", async t => {
@@ -471,4 +489,379 @@ it("requires both a completed message and a clean exit before publishing a downl
     assert.equal(existsSync(path), false);
     assert.equal(calls.pop(), "error");
   }
+});
+
+it("keeps download consent responsive while the configured volume stalls", async t => {
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { default: fs } = await import("node:fs");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { begin, downloads, path, win } = setup(t);
+  desktopOptions(join(path, "..")).save({ directory: path });
+  const pending = Promise.withResolvers<never>();
+  const asyncStat = fs.promises.lstat;
+  t.mock.method(fs.promises, "lstat", (target, ...args) => target === path ? pending.promise : asyncStat(target, ...args));
+  const original = fs.lstatSync;
+  t.mock.method(fs, "lstatSync", (target, ...args) => {
+    if (target === path) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 600);
+    return original(target, ...args);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  dialog.showMessageBox = async () => ({ response: 0 });
+  const start = performance.now();
+  begin();
+  begin(1, 0, "https://assets.open-design.ai/file");
+  assert.equal(downloads.saveCount, 1);
+  assert.equal(downloads.directCount, 1);
+  dialog.showMessageBoxSync = (_, options) => { assert.equal(options.defaultId, 0); return 0; };
+  assert.equal(confirmDownloads(win, downloads), false);
+  assert.equal(confirmDownloads(win, downloads, true), false);
+  assert.ok(performance.now() - start < 400, "slow mount blocked consent");
+  dialog.showSaveDialog = assert.fail;
+  downloads.disposeFeedback();
+  await downloads.pending;
+  assert.ok(performance.now() - start < 2000);
+  pending.reject(Error("disconnected"));
+});
+
+for (const [reason, message] of [["full", "空间不足"], ["readonly", "只读"], ["denied", "无权"]]) {
+  it("retries " + reason + " at a new destination before the next queued export", async t => {
+    const { begin, downloads, calls, path } = setup(t);
+    const targets = [path, path + ".copy"];
+    const order: string[] = [];
+    dialog.showSaveDialog = async () => {
+      const filePath = targets.shift();
+      return { canceled: !filePath, filePath };
+    };
+    dialog.showMessageBox = async (_, options) => {
+      assert.ok(options.message.includes(message));
+      assert.match(options.buttons[0], /另存为/);
+      assert.equal(options.cancelId, 1);
+      assert.equal(downloads.saveCount, 2);
+      return { response: 0 };
+    };
+    utilityProcess.fork = () => {
+      const child = Object.assign(new EventEmitter(), { postMessage(data) {
+        order.push(data.url);
+        if (order.length === 1) child.emit("message", { result: "failed", reason });
+        else {
+          writeFileSync(data.path, "ok");
+          child.emit("message", { result: "completed" });
+        }
+        child.emit("exit", 0);
+      } });
+      setImmediate(() => child.emit("spawn"));
+      return child;
+    };
+    const first = "https://assets.open-design.ai/1";
+    begin(1, 0, first);
+    begin(1, 0, "https://assets.open-design.ai/2");
+    await downloads.pending;
+    assert.deepEqual(order, [first, first]);
+    assert.ok(!calls.includes("error") && !existsSync(path) && existsSync(path + ".copy"));
+    assert.equal(downloads.saveCount, 0);
+  });
+}
+
+it("explains a verified space shortage on a terminal Chromium interruption", async t => {
+  const { begin } = setup(t);
+  const notice = Promise.withResolvers<string>();
+  dialog.showErrorBox = (_, message) => notice.resolve(message);
+  begin(Number.MAX_SAFE_INTEGER).emit("done", {}, "interrupted");
+  assert.match(await notice.promise, /空间不足.*重新导出.*其他位置/);
+});
+
+it("drops a notification reveal if the account changes during the path lookup", async t => {
+  const { begin, downloads, calls, path } = setup(t);
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const gate = Promise.withResolvers<void>();
+  t.mock.method(fs, "access", () => gate.promise);
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  writeFileSync(path, "saved");
+  begin().emit("done", {}, "completed");
+  app.notes[0].emit("click");
+  downloads.suspend();
+  gate.resolve();
+  await gate.promise;
+  downloads.disposeFeedback();
+  assert.ok(!calls.includes(path));
+});
+
+for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
+    " a full export while late cleanup preserves a nested retry and removes only empty directories", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { begin, downloads, path } = setup(t);
+  const release = Promise.withResolvers<void>();
+  const removed = Promise.withResolvers<void>();
+  const original = fs.rm;
+  const removeEmpty = fs.rmdir;
+  const parts: string[] = [];
+  const warnings: unknown[][] = [];
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  let stalled = false;
+  t.mock.method(fs, "rm", async (target, options) => {
+    if (stalled) return original(target, options);
+    stalled = true;
+    await release.promise;
+    await original(target, options);
+    if (options?.recursive) removed.resolve();
+  });
+  t.mock.method(fs, "rmdir", async target => {
+    try { await removeEmpty(target); }
+    finally { if (target === dirname(parts[0])) removed.resolve(); }
+  });
+  syncBuiltinESMExports();
+  t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const targets = [path, path + ".next"];
+  let prompts = 0;
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: targets.shift() });
+  dialog.showMessageBox = async (_, options) => {
+    assert.match(options.message, /空间不足/);
+    assert.equal(warnings.length, 0);
+    if (retry) targets.unshift(join(dirname(parts[0]), "retry.txt"));
+    prompts++;
+    return { response: retry ? 0 : 1 };
+  };
+  utilityProcess.fork = () => {
+    const child = Object.assign(new EventEmitter(), { postMessage(data) {
+      parts.push(data.path);
+      writeFileSync(data.path, data.url.endsWith("/1") ? "first" : "second");
+      child.emit("message", parts.length === 1 ? { result: "failed", reason: "full" } : { result: "completed" });
+      child.emit("exit", 0);
+    } });
+    queueMicrotask(() => child.emit("spawn"));
+    return child;
+  };
+  begin(1, 0, "https://assets.open-design.ai/1");
+  begin(1, 0, "https://assets.open-design.ai/2");
+  let timer;
+  try {
+    await Promise.race([downloads.pending, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error("cleanup blocked the queue")), 1600);
+    })]);
+    assert.equal(prompts, 1);
+    assert.equal(downloads.saveCount, 0);
+    assert.ok(stalled && existsSync(parts[0]));
+    assert.equal(new Set(parts).size, retry ? 3 : 2);
+    assert.equal(existsSync(path), false);
+    assert.deepEqual(warnings, [["Download cleanup failed", "timeout"]]);
+  } finally {
+    clearTimeout(timer);
+    release.resolve();
+    if (stalled) await removed.promise;
+  }
+  assert.equal(existsSync(parts[0]), false);
+  const directory = dirname(parts[0]);
+  if (retry) {
+    assert.equal(await fs.readFile(join(directory, "retry.txt"), "utf8"), "first");
+    assert.deepEqual(await fs.readdir(directory), ["retry.txt"]);
+  } else assert.equal(existsSync(directory), false);
+  for (const part of parts.slice(1)) assert.equal(existsSync(dirname(part)), false);
+  assert.equal(await fs.readFile(path + ".next", "utf8"), "second");
+});
+
+it("reports only the cleanup category when publication succeeded", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { begin, downloads, path, calls } = setup(t);
+  const warnings: unknown[][] = [];
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  t.mock.method(fs, "rm", async target => { throw Object.assign(Error(target), { code: "EACCES" }); });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  dialog.showMessageBox = assert.fail;
+  utilityProcess.fork = () => {
+    const child = Object.assign(new EventEmitter(), { postMessage(data) {
+      writeFileSync(data.path, "published");
+      child.emit("message", { result: "completed" });
+      child.emit("exit", 0);
+    } });
+    queueMicrotask(() => child.emit("spawn"));
+    return child;
+  };
+  begin(1, 0, "https://assets.open-design.ai/1");
+  await downloads.pending;
+  assert.deepEqual(warnings, [["Download cleanup failed", "denied"]]);
+  assert.ok(!calls.includes("error"));
+  assert.equal(await fs.readFile(path, "utf8"), "published");
+});
+
+it("bounds folder probes, recovers after timeout and ignores older completions", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { probeFolder, folderStatus } = await import("../dist/download-folder.js");
+  const { path } = setup(t);
+  const recent = path + ".new";
+  mkdirSync(path);
+  mkdirSync(recent);
+  const stat = fs.lstat;
+  const release = Promise.withResolvers<void>();
+  let probes = 0;
+  t.mock.method(fs, "lstat", async target => {
+    if (target === path || target === recent) {
+      probes++;
+      if (probes === 1) await release.promise;
+    }
+    return stat(target);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const older = probeFolder(path);
+  assert.equal(probeFolder(path), older);
+  const newer = probeFolder(recent);
+  assert.equal(await probeFolder(join(path, "..")), "unchecked");
+  assert.equal(await newer, "verified");
+  release.resolve();
+  assert.equal(await older, "verified");
+  assert.equal(folderStatus(recent), "verified");
+  assert.equal(probes, 2);
+  const stuck = Promise.withResolvers<void>();
+  t.mock.method(fs, "lstat", async target => {
+    if (target === path && ++probes === 3) { await stuck.promise; throw Error("offline"); }
+    return stat(target);
+  });
+  syncBuiltinESMExports();
+  assert.equal(await probeFolder(path), "unchecked");
+  assert.equal(folderStatus(path), "unchecked");
+  assert.equal(await probeFolder(path), "unchecked");
+  stuck.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await probeFolder(path), "verified");
+  assert.equal(folderStatus(path), "verified");
+});
+
+it("shares timed-out destination I/O with the folder budget until access and statfs settle", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { checkDestination } = await import("../dist/storage-check.js");
+  const { probeFolder } = await import("../dist/download-folder.js");
+  const { path } = setup(t);
+  const root = dirname(path);
+  const held = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  t.mock.method(fs, "access", async target => {
+    calls.push(target);
+    if (target === path) await held.promise;
+  });
+  t.mock.method(fs, "statfs", async () => {
+    await held.promise;
+    return { bavail: 5, bsize: 1 };
+  });
+  syncBuiltinESMExports();
+  t.after(() => { held.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (let i = 0; i < 6; i++) {
+    const checks = [checkDestination(path, i), checkDestination(root, i)];
+    await Promise.resolve();
+    t.mock.timers.tick(751);
+    assert.deepEqual(await Promise.all(checks), [undefined, undefined]);
+  }
+  assert.deepEqual(calls, [path, root]);
+  assert.equal(await probeFolder(root), "unchecked");
+  held.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await Promise.all([checkDestination(root, 5), checkDestination(root, 6)]), [undefined, "full"]);
+  assert.equal(calls.length, 3);
+  assert.equal(await probeFolder(root), "verified");
+});
+
+it("keeps a newly selected folder verified across a concurrent focus refresh of the previous folder", async t => {
+  const { nativeOptions, downloadPath } = await import("../dist/native-options.js");
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { probeFolder } = await import("../dist/download-folder.js");
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { win, path } = setup(t);
+  const old = dirname(path);
+  desktopOptions(old).save({ directory: old });
+  mkdirSync(path);
+  const checking = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const stat = fs.lstat;
+  t.mock.method(fs, "lstat", async target => {
+    if (target === path) { checking.resolve(); await release.promise; }
+    return stat(target);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+  dialog.showMessageBox = async () => ({ response: 0 });
+  const menu = nativeOptions(win, false, () => true, assert.fail);
+  const choosing = menu.find(item => item.label === "Download location").submenu[0].click();
+  await checking.promise;
+  win.emit("focus");
+  await probeFolder(old);
+  release.resolve();
+  await choosing;
+  assert.equal(desktopOptions(old).read().directory, path);
+  assert.equal(downloadPath(win, "new.txt"), join(path, "new.txt"));
+});
+
+it("checks search permission along with write access before reporting a destination usable", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { checkDestination } = await import("../dist/storage-check.js");
+  t.mock.method(fs, "access", async (_, mode) => {
+    if (mode & fs.constants.X_OK) throw Object.assign(Error(), { code: "EACCES" });
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  assert.equal(await checkDestination(tmpdir(), 1), "denied");
+});
+
+for (const zh of [true, false]) it("keeps both save dialogs open when folder checks are busy " + (zh ? "zh" : "en"), async t => {
+  const { nativeOptions } = await import("../dist/native-options.js");
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { checkDestination } = await import("../dist/storage-check.js");
+  const { folderStatus, probeFolder } = await import("../dist/download-folder.js");
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { win, begin, downloads, path } = setup(t);
+  app.getLocale = () => zh ? "zh-CN" : "en";
+  const root = dirname(path);
+  const file = desktopOptions(root);
+  file.save({ directory: root });
+  mkdirSync(path);
+  const held = Promise.withResolvers<void>();
+  const access = fs.access;
+  t.mock.method(fs, "access", async (target, mode) => {
+    if (target === path + "1" || target === path + "2") await held.promise;
+    return access(target, mode);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { held.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  assert.equal(await probeFolder(root), "verified");
+  const busy = [checkDestination(path + "1", 1), checkDestination(path + "2", 1)];
+  const notices: string[] = [];
+  dialog.showMessageBox = async (_, options) => { notices.push(options.message); };
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+  const menu = nativeOptions(win, zh, () => true, message => notices.push(message));
+  const choose = menu.find(item => item.label === (zh ? "下载位置" : "Download location")).submenu[0].click;
+  const fallback = join(app.getPath("downloads"), "export.txt");
+  assert.equal(begin().dialogOptions.defaultPath, fallback);
+  let suggested;
+  dialog.showSaveDialog = async (_, options) => { suggested = options.defaultPath; return { canceled: true }; };
+  begin(1, 0, "https://assets.open-design.ai/file");
+  await downloads.pending;
+  assert.equal(suggested, fallback);
+  await choose();
+  assert.equal(file.read().directory, root);
+  assert.match(notices[0], zh ? /暂时无法检查下载目录/ : /unable to check the download folder/i);
+  assert.match(notices[1], zh ? /稍后重试/ : /try again later/i);
+  assert.equal(notices.length, 2);
+  assert.equal(folderStatus(path), "unchecked");
+  held.resolve();
+  await Promise.all(busy);
+  await choose();
+  assert.equal(file.read().directory, path);
+  assert.equal(folderStatus(path), "verified");
+  assert.equal(begin().dialogOptions.defaultPath, join(path, "export.txt"));
+  begin(1, 0, "https://assets.open-design.ai/file");
+  await downloads.pending;
+  assert.equal(suggested, join(path, "export.txt"));
+  assert.equal(notices.length, 2);
 });
