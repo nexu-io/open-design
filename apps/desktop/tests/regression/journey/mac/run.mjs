@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -135,12 +135,36 @@ function journey() {
     return;
   }
   if (!step("launch", () => launch(false))) return;
-  interactive();
+  const complete = interactive("login");
   if (!rows.has("upgrade")) record("upgrade", "blocked", "A trusted signed upgrade pair is required.");
-  step("restart", () => launch(true));
+  if (step("restart", () => launch(true)) && complete) interactive("continue");
 }
-function interactive() {
-  record("login", "blocked", "Internal smoke stops offline. See manual checklist.");
+function interactive(phase) {
+  const host = values.electron ?? process.env.OD_MAC_ELECTRON;
+  if (!host) {
+    record(phase, "blocked", "Supply stock Electron for isolated fixture with --electron");
+    return false;
+  }
+  const result = spawnSync(resolve(host), [join(import.meta.dirname, "editor.mjs"),
+    "--user-data-dir=" + join(root, "editor-profile")], {
+    cwd: root, timeout: 150000, killSignal: "SIGKILL", stdio: "ignore",
+    env: { ...env, OD_PHASE: phase, OD_SHOTS: shots, OD_DIST: join(packaged, "dist") },
+  });
+  const log = join(root, phase + ".jsonl");
+  const entries = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];
+  let current = phase;
+  for (const row of entries) {
+    if (row.start) current = row.name;
+    if (row.status === "pass") record(row.name, "pass", undefined, row.ms, "electron");
+  }
+  if (result.status !== 0 || !rows.has(phase)) {
+    const line = entries.at(-1)?.line;
+    const reason = "Fixture failed at " + current + (line ? " editor.mjs line " + line : " (exit " + (result.signal ?? result.status) + ")");
+    if (!rows.has(current)) record(current, "fail", reason, 0, "electron");
+    else { console.log(reason); process.exitCode = 1; }
+    return false;
+  }
+  return true;
 }
 try { journey(); }
 finally {
