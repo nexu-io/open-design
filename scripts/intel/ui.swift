@@ -154,6 +154,16 @@ case "menu", "setting":
 case "has": if !has(args[2]) { exit(2) }
 case "button":
     press(find(window) { str($0, "AXRole") == "AXButton" && str($0, "AXTitle") == args[2] })
+case "focusCreate":
+    // The OCR driver supplies the center of the visible Create placeholder.
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+          let x = Double(args[2]), let y = Double(args[3]), x > 0, x < 1, y > 0, y < 1 else { exit(2) }
+    let screen = CGDisplayBounds(CGMainDisplayID())
+    let point = CGPoint(x: screen.width * x, y: screen.height * y)
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+        usleep(80000)
+    }
 case "quit", "reload":
     app.activate(options: [])
     usleep(200000)

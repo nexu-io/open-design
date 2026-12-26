@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
+import { createServer, connect } from 'node:net';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -180,6 +180,20 @@ async function manual() {
     return { message: 'No updates available.', pid, version: target, staged: false };
   } finally { for (const watcher of watches) watcher.close(); }
 }
+async function refusedPage(port) {
+  const socket = connect(port, '127.0.0.1');
+  try {
+    const [error] = await once(socket, 'error', { signal: AbortSignal.timeout(2500) });
+    assert.equal(error.code, 'ECONNREFUSED');
+  } finally { socket.destroy(); }
+  await wait(() => {
+    desktop('refused.png');
+    try {
+      command(join(temp, 'ocr'), [join(out, 'refused.png'), 'recovery'], 12000);
+      return true;
+    } catch { return false; }
+  }, 30);
+}
 async function offline(kind, key) {
   const sockets = new Set();
   let seen = 0;
@@ -197,7 +211,20 @@ async function offline(kind, key) {
   let pac;
   try {
     if (kind === 'refresh') {
-      await launch(60, 'unexpected.png', 500);
+      await launch(60, 'unexpected.png', 5000);
+      // Opening a native menu activates the newly launched Electron app and
+      // initializes accessibility before inspecting the renderer's Create field.
+      await about(target, 'refresh-about');
+      assert.equal(ui('setting', 'OpenDesign', signed ? setting : startup), 'off');
+      ui('escape');
+      await sleep(800);
+      // Some fresh renderers only publish the text area after a mouse focus.
+      // This click cannot substitute for exact AX/clipboard readback.
+      desktop('placeholder.png');
+      try {
+        const point = command(join(temp, 'ocr'), [join(out, 'placeholder.png'), 'create'], 12000);
+        ui('focusCreate', ...point.split(' '));
+      } catch { console.log('No visible placeholder match, using AX focus'); }
       await type();
     }
     pac = await route(port, 'open-design.ai');
@@ -209,12 +236,13 @@ async function offline(kind, key) {
       await wait(() => seen > before, 15);
     } else {
       await launch(60, 'unexpected.png', 300);
-      if (kind === 'refused') await has('Try again', 20);
+      if (kind === 'refused') await refusedPage(port);
       else await wait(() => seen > 0, 15);
     }
     assert.ok(pac.hits());
     if (key === kind + '1') await snapshot(kind);
     const exit = await quit(true);
+    if (kind === 'loading') assert.equal(exit.questions, 1);
     return { ...exit, pacHits: pac.hits(), connections: seen, refusedPage: kind === 'refused',
       reloadQuestions: kind === 'refresh' ? 1 : 0 };
   } finally {
