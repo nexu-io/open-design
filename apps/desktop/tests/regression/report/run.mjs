@@ -1,8 +1,9 @@
+import { releaseChanges } from "../model/changes.ts";
 import { inspect } from "../model/audit.ts";
 import { parseArgs } from "node:util";
 import { mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, relative, isAbsolute } from "node:path";
-import { exceptions, manifest, merge, result, sha } from "./results.ts";
+import { exceptions, manifest, merge, result, sha, verifyFeatures } from "./results.ts";
 import { html, featureMap } from "./view.ts";
 
 function files(path) {
@@ -33,9 +34,12 @@ function main() {
     previous: { type: "string" },
     shard: { type: "string", default: "1/1" },
   } });
+  if (v.previous && !v.commit) throw Error("Supply --commit with --previous");
+  const changes = v.previous ? releaseChanges(v.previous, v.commit) : undefined;
   if (mode === "features" && v.out) {
-    const plan = inspect(v.commit);
     mkdirSync(v.out, { recursive: true });
+    if (changes) writeFileSync(join(v.out, "changes.json"), JSON.stringify(changes, null, 2) + "\n");
+    const plan = inspect(v.commit);
     writeFileSync(join(v.out, "feature-plan.json"), JSON.stringify(plan, null, 2) + "\n");
     console.log(plan.surfaces, "surfaces,", plan.rows.length, "requirements");
     if (plan.errors.length) {
@@ -54,6 +58,7 @@ function main() {
   });
   const allowed = v.exceptions ? exceptions.parse(read(v.exceptions)) : [];
   const paths = [...v.results ?? [], ...positionals];
+  if (!paths.length) mkdirSync(v.out, { recursive: true });
   const data = [];
   const images = new Map();
   for (const file of (paths.length ? paths : [v.out]).flatMap(files)) {
@@ -70,13 +75,22 @@ function main() {
       }
     }
   }
-  const report = merge(plan, data, allowed, v.commit);
+  const checked = inspect(v.commit);
+  const report = merge(plan, data, allowed, v.commit, undefined, checked.definitions);
   mkdirSync(v.out, { recursive: true });
   const write = (file, body) => writeFileSync(resolve(v.out, file), body);
+  if (changes) write("changes.json", JSON.stringify(changes, null, 2) + "\n");
+  const proof = verifyFeatures(report, checked.definitions);
+  write("feature-plan.json", JSON.stringify(checked, null, 2) + "\n");
+  write("feature-coverage.json", JSON.stringify(proof, null, 2) + "\n");
+  report.errors.push(...checked.errors);
+  for (const gap of proof.missing)
+    report.errors.push(gap.feature + " " + JSON.stringify(gap.axes) + " needs an assertion at " +
+      gap.evidence + " or higher from " + gap.cases.join(", "));
   const { cases, ...summary } = report;
   if (mode === "report") {
-    write("index.html", html(report, images));
-    const mapping = featureMap(cases).map(({ linked, executed, ...entry }) => ({
+    write("index.html", html(report, images, changes, proof, checked.definitions));
+    const mapping = featureMap(cases, v.commit, checked.definitions).map(({ linked, executed, ...entry }) => ({
       ...entry, plannedOrReported: linked.map(c => c.id), executed: executed.map(c => c.id),
     }));
     write("features.json", JSON.stringify(mapping, null, 2) + "\n");

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,11 +8,11 @@ import { desktop, pairwise, combinations, coverage } from "../model/index.ts";
 import { exceptions, manifest, merge, result } from "./results.ts";
 import { featureMap } from "./view.ts";
 
-const commit = "a".repeat(40);
+const commit = execFileSync("git", ["rev-parse","HEAD"], { encoding: "utf8" }).trim();
 const row = result.parse({
   v: 1, id: "draft", suite: "smoke", flow: "project", axes: { feature: "draft" },
   status: "pass", evidence: "simulated", platform: "linux-x64", commit, ms: 0, attempt: 1,
-  steps: [{ name: "<b>draft</b>", status: "pass", shot: null }],
+  steps: [{ name: "<b>draft</b>", status: "pass", shot: null, assertion: "draft retained" }],
 });
 const plan = manifest.parse(["draft"]);
 const fail = result.parse({ ...row, status: "fail", reason: "lost draft" });
@@ -72,7 +72,7 @@ it("keeps failures across retry and distinguishes missing, blocked and invalid",
   assert.equal(report.errors.length, 5);
   assert.equal(report.cases[0]?.flaky, true);
   assert.deepEqual(report.cases[0]?.attempts.map(a => a.status), ["fail","pass"]);
-  assert.equal(featureMap(report.cases).find(m => m.key === "draft")?.executed.length, 1);
+  assert.equal(featureMap(report.cases).find(m => m.key === "draft")?.executed.length, 0);
 });
 
 it("enforces expiry, scope and commit even when excepted", () => {
@@ -107,9 +107,9 @@ it("merges offline screenshots from separate shards and exercises gate exit code
   assert.equal(run("gate"), 2);
   writeFileSync(other, withShot("shot.png"));
   writeFileSync(join(out, "two", "shot.png"), Buffer.from("89504e470d0a1a0a", "hex"));
-  assert.equal(run("gate"), 0);
+  assert.equal(run("gate"), 1); // Two rows cannot stand in for the full product.
   assert.equal(run("report"), 0);
-  assert.equal(run("gate", join(out, "merged.jsonl")), 0);
+  assert.equal(run("gate", join(out, "merged.jsonl")), 1);
   const page = readFileSync(join(out, "index.html"), "utf8");
   assert.ok(page.includes("data:image/png;base64,"));
   assert.ok(page.includes("&lt;b&gt;draft&lt;/b&gt;"));
@@ -118,7 +118,7 @@ it("merges offline screenshots from separate shards and exercises gate exit code
 
 it("links reviewed scenarios without counting a whole flow or simulated parity as covered", () => {
   const sample = merge([], [
-    { ...row, id: "risk-1", suite: "risk", axes: { draft: "unsent", activity: "jobs" } },
+    { ...row, id: "risk-1", suite: "risk", evidence: "electron", axes: { draft: "unsent", activity: "jobs" } },
     { ...row, id: "pairs-001-menu", suite: "pairs", axes: {} },
     { ...row, id: "mac.launch", suite: "journey", axes: {}, platform: "darwin-x64", features: ["first"] },
     { ...row, id: "smoke-test", axes: { fixture: "window-theme" } },

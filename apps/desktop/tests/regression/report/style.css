@@ -10,3 +10,7 @@ details{margin:6px 0}details[open] summary{margin-bottom:10px}
 .scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;border-bottom:1px solid var(--line);padding:10px}
 .pass{color:light-dark(#087044,#61dfaf)}.fail{color:light-dark(#af203a,#ff8f9d)}.blocked{color:light-dark(#8e4c00,#ffc16f)}
 .invalid,.not-run{color:var(--muted)}a{color:light-dark(#264fc2,#a3bcff)}img{display:block;max-width:100%;height:auto}
+article{margin:18px 0;padding:14px;border:1px solid var(--line);border-left:4px solid light-dark(#3953af,#9eafff);border-radius:10px}
+article h2,article p{margin:0 0 6px}article h2 code{font-size:14px;font-weight:400}
+article summary small{display:inline;margin-left:1em}
+@media(max-width:540px){article summary small,article h2 code{display:block;margin-left:0}}

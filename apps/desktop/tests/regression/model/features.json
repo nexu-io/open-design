@@ -20,7 +20,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["smoke:login"],
+    "cases": ["smoke:electron:default"],
     "surfaces": [],
     "sources": ["apps/desktop/src/login.ts"]
   },
@@ -67,7 +67,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["smoke:local-agents"],
+    "cases": ["smoke:local-agents", "native.agent"],
     "surfaces": [
       "menu:agent-connect:label.title"
     ],
@@ -113,7 +113,7 @@
     "risk": "normal",
     "axes": ["entry", "language"],
     "evidence": "simulated",
-    "cases": ["pairs:link", "windows.wake", "windows.shell-wake", "unit.activation.test"],
+    "cases": ["pairs:link", "windows.wake", "windows.shell-wake", "unit.activation.test", "native.warm", "native.single"],
     "surfaces": [
       "link:opendesign:opendesign-next",
       "link:deep-links:attachLinks",
@@ -132,7 +132,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["unit.external-link.test"],
+    "cases": ["unit.external-link.test", "native.external"],
     "surfaces": [],
     "sources": ["apps/desktop/src/external-link.ts"]
   },
@@ -157,7 +157,7 @@
     "risk": "high",
     "axes": ["login", "windows", "draft"],
     "evidence": "electron",
-    "cases": ["risk:windows", "mac.windows", "windows.second-window", "smoke:project-windows"],
+    "cases": ["risk:windows", "mac.windows", "windows.second-window", "smoke:project-windows", "risk:idle"],
     "surfaces": [
       "copy:project-text:zh.limit",
       "copy:project-text:en.limit",
@@ -188,9 +188,9 @@
     "name": "未发送文字保留与恢复",
     "flow": "project",
     "risk": "high",
-    "axes": ["login", "windows", "draft"],
+    "axes": ["login", "windows"],
     "evidence": "electron",
-    "cases": ["risk:unsent", "pairs:project", "windows.draft", "mac.type", "unit.draft-restart"],
+    "cases": ["risk:unsent", "pairs:project", "windows.draft", "mac.type", "unit.draft-restart", "smoke:electron:draft", "pairs:restart"],
     "surfaces": [],
     "sources": ["apps/desktop/src/unsent.ts", "apps/desktop/src/unsent-preload.cts"]
   },
@@ -212,7 +212,7 @@
     "risk": "normal",
     "axes": ["login", "windows", "draft"],
     "evidence": "electron",
-    "cases": ["risk:jobs", "smoke:jobs"],
+    "cases": ["risk:jobs", "smoke:jobs", "native.notification"],
     "surfaces": [
       "copy:job-copy:en.notify",
       "copy:job-copy:en.complete",
@@ -232,7 +232,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["unit.job-return.test"],
+    "cases": ["unit.job-return.test", "native.return"],
     "surfaces": [],
     "sources": ["apps/desktop/src/job-return.ts"]
   },
@@ -242,7 +242,7 @@
     "risk": "high",
     "axes": ["login", "windows", "draft"],
     "evidence": "electron",
-    "cases": ["risk:download", "pairs:download", "windows.download", "mac.download", "smoke:download"],
+    "cases": ["risk:download", "pairs:download", "windows.download", "mac.download", "smoke:download", "smoke:electron:default"],
     "surfaces": [
       "download:downloads:will-download",
       "download:downloads:attachDownloads",
@@ -266,7 +266,7 @@
     "risk": "normal",
     "axes": ["directory", "language"],
     "evidence": "simulated",
-    "cases": ["pairs:download", "smoke:native-options"],
+    "cases": ["pairs:download", "smoke:native-options", "native.open", "native.folder"],
     "surfaces": [
       "download:download-folder:selectedFolder",
       "download:download-folder:probeFolder",
@@ -292,7 +292,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:settings", "smoke:download-feedback"],
+    "cases": ["pairs:settings", "smoke:download-feedback", "native.reveal"],
     "surfaces": [
       "download:download-feedback:attachDownloadFeedback",
       "setting:preferences:downloadNotifications",
@@ -307,7 +307,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "electron",
-    "cases": ["native.drag"],
+    "cases": ["native.dragIn", "native.dragOut"],
     "surfaces": [
       "ipc:preload:DesktopNativeTransferBridge.registerDroppedFile",
       "ipc:preload:DesktopNativeTransferBridge.startDrag",
@@ -321,7 +321,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["smoke:clipboard"],
+    "cases": ["smoke:clipboard", "native.copyText", "native.copyImage", "native.text"],
     "surfaces": []
   },
   "context": {
@@ -330,7 +330,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:menu", "smoke:context-menu"],
+    "cases": ["pairs:menu", "smoke:context-menu", "native.text", "native.link", "native.image"],
     "surfaces": [
       "menu:context-menu:action.word",
       "menu:context-menu:action.Add to Dictionary",
@@ -353,7 +353,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["unit.menu.test"],
+    "cases": ["unit.menu.test", "native.menu", "native.shortcut", "native.fullscreen", "smoke:menu"],
     "surfaces": [
       "menu:desktop-menu:role.editMenu",
       "menu:desktop-menu:label.Edit",
@@ -426,7 +426,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["smoke:menu"],
+    "cases": ["smoke:menu", "mac.project"],
     "surfaces": [
       "menu:desktop-menu:command.settings",
       "menu:desktop-menu:command.reload",
@@ -443,7 +443,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["unit.window-chrome.test"],
+    "cases": ["unit.window-chrome.test", "native.minimize", "native.maximize"],
     "surfaces": [],
     "sources": ["apps/desktop/src/window-chrome.ts"]
   },
@@ -453,7 +453,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["smoke:window-state"],
+    "cases": ["smoke:window-state", "native.displays", "native.fullscreen", "native.restore"],
     "surfaces": [],
     "sources": ["apps/desktop/src/window-state.ts"]
   },
@@ -463,7 +463,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:login", "smoke:window-theme"],
+    "cases": ["pairs:login", "smoke:window-theme", "native.theme"],
     "surfaces": [],
     "sources": ["apps/desktop/src/window-theme.ts"]
   },
@@ -473,7 +473,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["smoke:native-options"],
+    "cases": ["smoke:native-options", "native.language"],
     "surfaces": [
       "menu:native-options:label.Desktop language (after restart)",
       "menu:native-options:label.labels[i]!",
@@ -487,7 +487,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["unit.login-item.test"],
+    "cases": ["unit.login-item.test", "native.startup"],
     "surfaces": [
       "menu:preferences:label.Open at login"
     ],
@@ -499,7 +499,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["smoke:preferences"],
+    "cases": ["smoke:preferences", "native.acceleration"],
     "surfaces": [
       "setting:preferences:hardwareAcceleration",
       "menu:preferences:label.Hardware acceleration",
@@ -524,7 +524,7 @@
     "risk": "normal",
     "axes": ["network", "language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:network", "windows.reconnect", "mac.offline", "smoke:studio-recovery"],
+    "cases": ["pairs:network", "windows.reconnect", "mac.offline", "smoke:studio-recovery", "native.network", "native.proxy"],
     "surfaces": [
       "copy:i18n/recovery:date",
       "copy:i18n/recovery:certificate",
@@ -543,7 +543,7 @@
     "risk": "normal",
     "axes": ["network", "language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:crash", "smoke:health"],
+    "cases": ["pairs:crash", "smoke:health", "native.wake", "native.unlock", "native.crash"],
     "surfaces": [],
     "sources": ["apps/desktop/src/window-health.ts"]
   },
@@ -588,7 +588,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["unit.support.real.test"],
+    "cases": ["unit.support.real.test", "native.diagnostics", "smoke:support:default"],
     "surfaces": [
       "page:support-menu:showSaveDialog.win",
       "menu:support-menu:item.Export diagnostics"
@@ -600,7 +600,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["smoke:support"],
+    "cases": ["smoke:support:default"],
     "surfaces": [
       "page:support-menu:showOpenDialog.win",
       "menu:support-menu:item.View or export legacy data"
@@ -613,7 +613,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["unit.help-links.test"],
+    "cases": ["unit.help-links.test", "native.about"],
     "surfaces": [
       "menu:desktop-menu:role.about",
       "menu:desktop-menu:label.`About ${displayName}`",
@@ -712,7 +712,7 @@
     "risk": "normal",
     "axes": ["windows", "draft"],
     "evidence": "simulated",
-    "cases": ["windows.close", "smoke:close"],
+    "cases": ["windows.close", "smoke:close", "native.close", "native.reopen"],
     "surfaces": [
       "page:close:loadURL.probe",
       "menu:desktop-menu:role.close",
@@ -728,7 +728,7 @@
     "risk": "high",
     "axes": ["login", "windows", "draft"],
     "evidence": "electron",
-    "cases": ["risk:quit", "windows.quit", "smoke:quit-flush"],
+    "cases": ["risk:quit", "windows.quit", "smoke:quit-flush", "native.quit"],
     "surfaces": [
       "menu:desktop-menu:role.quit",
       "menu:desktop-menu:label.Quit",
@@ -743,19 +743,21 @@
     "name": "安装、旧版冲突与首次启动",
     "flow": "install",
     "risk": "high",
-    "axes": [],
+    "axes": ["platform"],
     "evidence": "packaged",
-    "cases": ["mac.copy", "mac.mount", "windows.install-cjk"],
-    "surfaces": []
+    "cases": ["mac.copy", "mac.mount", "windows.install-cjk", "native.install", "native.start", "native.desktop"],
+    "surfaces": [],
+    "exclusions": [{"when": {"platform": "linux-x64"}, "reason": "Linux only hosts fixtures. No Linux desktop distribution."}]
   },
   "uninstall": {
     "name": "卸载、数据保留与重装",
     "flow": "uninstall",
     "risk": "high",
-    "axes": [],
+    "axes": ["platform"],
     "evidence": "packaged",
     "cases": ["mac.uninstall", "windows.uninstall", "windows.cleanup", "windows.final-remove"],
-    "surfaces": []
+    "surfaces": [],
+    "exclusions": [{"when": {"platform": "linux-x64"}, "reason": "Linux only hosts fixtures. No Linux desktop distribution."}]
   },
   "mac-accessibility-crash": {
     "name": "macOS 辅助功能与崩溃恢复",
@@ -763,7 +765,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "packaged",
-    "cases": ["native.mac-accessibility-crash"],
+    "cases": ["native.after1", "native.after2", "native.after3"],
     "surfaces": []
   },
   "dock-taskbar": {
@@ -772,7 +774,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "packaged",
-    "cases": ["native.dock-taskbar"],
+    "cases": ["native.badge", "native.jobs", "native.downloads"],
     "surfaces": []
   },
   "notification-center": {
@@ -781,7 +783,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "packaged",
-    "cases": ["native.notification-center"],
+    "cases": ["native.denied", "native.permission"],
     "surfaces": []
   },
   "save": {
@@ -790,7 +792,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["mac.save", "windows.save-as"],
+    "cases": ["mac.save", "windows.save-as", "native.after1save", "native.after2save", "native.after3save"],
     "surfaces": [
       "menu:context-menu:action.Save Image As…",
       "download:context-menu:params.srcURL"
@@ -812,7 +814,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:login"],
+    "cases": ["pairs:login", "native.tree", "native.accessibility"],
     "surfaces": []
   },
   "transactions": {
@@ -828,10 +830,11 @@
     "name": "唤起协议注册、移除与修复",
     "flow": "install",
     "risk": "normal",
-    "axes": [],
+    "axes": ["platform"],
     "evidence": "packaged",
-    "cases": ["windows.wake", "windows.remove-handler", "windows.register-again"],
-    "surfaces": []
+    "cases": ["windows.wake", "windows.remove-handler", "windows.register-again", "native.cold"],
+    "surfaces": [],
+    "exclusions": [{"when": {"platform": "linux-x64"}, "reason": "Linux only hosts fixtures. No Linux desktop distribution."}]
   },
   "host": {
     "name": "主机信息和桥接能力",

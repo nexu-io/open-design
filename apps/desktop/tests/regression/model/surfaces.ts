@@ -111,8 +111,8 @@ export function discover(files: Snapshot) {
             add("page", id(prop.name) + "." + id(prop.initializer), text(prop));
         if (ts.isPropertyAssignment(n)) {
           const key = id(n.name);
-          if (key === "label" || key === "role") record("menu", key + "." + id(n.initializer));
-          if (/preferences|desktop-options/.test(stem) && /^z\./.test(text(n.initializer))) record("setting", key);
+          if (key === "label" || key === "role") add("menu", key + "." + id(n.initializer), text(n.parent));
+          if (/preferences|desktop-options/.test(stem) && text(n.initializer).startsWith("z.")) record("setting", key);
         }
         if (ts.isInterfaceDeclaration(n) && ["DesktopPreloadBridge","DesktopNativeTransferBridge","DesktopOptions"].includes(n.name.text))
           for (const member of n.members) if (ts.isMethodSignatureDeclaration(member) || ts.isPropertySignatureDeclaration(member))

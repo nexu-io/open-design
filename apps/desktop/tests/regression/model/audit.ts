@@ -31,5 +31,5 @@ export function inspect(commit?: string) {
   const files = snapshot(commit);
   const definitions = readRegistry(files);
   const { errors, surfaces, rows, exclusions } = audit(files, definitions);
-  return { commit, errors, surfaces: surfaces.size, rows, exclusions };
+  return { commit, errors, surfaces: surfaces.size, rows, exclusions, definitions };
 }

@@ -9,7 +9,9 @@ const definition = z.strictObject({
   name: nonempty, flow: z.enum(Object.keys(flows) as (keyof typeof flows)[]),
   axes: z.array(nonempty.refine(k => Object.hasOwn(desktop.axes, k))).refine(a => new Set(a).size === a.length),
   risk: z.enum(["high","normal"]), evidence: z.enum(levels), cases: z.array(nonempty).min(1),
-  surfaces: z.array(nonempty), sources: z.array(nonempty).optional(),
+  surfaces: z.array(nonempty),
+  exclusions: z.array(z.strictObject({ when: z.record(nonempty, nonempty), reason: nonempty })).optional(),
+  sources: z.array(nonempty).optional(),
 });
 export const registry = z.record(z.string().regex(/^[\w-]+$/), definition);
 export type Registry = z.infer<typeof registry>;
@@ -21,10 +23,13 @@ export function parseRegistry(raw: unknown) {
 }
 export const product = parseRegistry(catalog);
 export const parity = Object.keys(checklist);
-export const features: Record<string, string[]> = {
-  ...Object.fromEntries(Object.entries(product).map(([k,v]) => [k, [v.name, v.cases.join(", ")]])),
-  ...Object.fromEntries(Object.entries(checklist).map(([k,name]) => [k, [name]])),
-};
+export function inventory(records: Registry): Record<string, string[]> {
+  return {
+    ...Object.fromEntries(Object.entries(records).map(([k,v]) => [k, [v.name, v.cases.join(", ")]])),
+    ...Object.fromEntries(Object.entries(checklist).map(([k,name]) => [k, [name]])),
+  };
+}
+export const features = inventory(product);
 
 export function project(axes: string[]): Model {
   return {
@@ -38,6 +43,7 @@ export function buildPlan(definitions: Registry) {
   const exclusions = [];
   for (const [feature, spec] of Object.entries(definitions)) {
     const model = project(spec.axes);
+    if (spec.exclusions) model.exclusions.push(...spec.exclusions);
     const size = Object.values(model.axes).reduce((n, values) => n * values.length, 1);
     const limit = spec.risk === "high" ? 512 : 256;
     if (spec.risk === "high" && size > limit)
@@ -58,6 +64,9 @@ export type Identity = {
 };
 export function selectors(c: Identity) {
   const ids = new Set([c.id, c.id.replace(/\.(?:linux-x64|win32-x64|darwin-x64|darwin-arm64)$/, "")]);
+  // A stable case family can declare one executable and vary its concrete inputs.
+  const family = /^([\w.-]+)@[\w.-]+$/.exec(c.id)?.[1];
+  if (family) ids.add(family);
   const a = c.axes ?? {};
   if (c.suite === "smoke" && a.fixture) {
     ids.add("smoke:" + a.fixture);
@@ -74,10 +83,10 @@ export function selectors(c: Identity) {
   }
   return ids;
 }
-export function featureKeys(c: Identity) {
+export function featureKeys(c: Identity, records: Registry = product) {
   const keys = new Set(c.features);
   const ids = selectors(c);
   if (c.axes?.feature) keys.add(c.axes.feature);
-  for (const [key, spec] of Object.entries(product)) if (spec.cases.some(id => ids.has(id))) keys.add(key);
+  for (const [key, spec] of Object.entries(records)) if (spec.cases.some(id => ids.has(id))) keys.add(key);
   return keys;
 }
