@@ -73,7 +73,15 @@ test('fixture copies bind the script to the test root and keep the packaged inpu
     const registration = readFileSync(join(copy,'registration.ps1'),'utf8');
     assert.doesNotMatch(registration,/GetFolderPath/);
     assert.match(registration,/EDGE_LOCAL/);
-    assert.match(readFileSync(join(copy,'setup-files.ps1'),'utf8'),/if \(\$env:OD_FIXTURE_STOP/);
+    const script = readFileSync(join(copy,'setup-files.ps1'),'utf8');
+    assert.match(script,/if \(\$env:OD_FIXTURE_STOP/);
+    assert.match(script,/EDGE_TRACE,'setup-entry'/);
+    assert.match(script,/EDGE_TRACE,'transaction'\); Invoke-Setup/);
+    assert.match(registration,/EDGE_TRACE,'add-type'\); Add-Type .*EDGE_TRACE,'helper-loaded'/);
+    for (const name of ['registration.ps1','setup-files.ps1']) {
+      assert.equal(readFileSync(join(copy,name),'utf8').split('\n').length,
+        readFileSync(join(dir,name),'utf8').split('\n').length);
+    }
     assert.deepEqual(readFileSync(join(dir,'registration.ps1')),readFileSync(join(packaging,'registration.ps1')));
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
@@ -107,4 +115,24 @@ test('release plan adds 1000 samples and actual runtimes rebalance shards', () =
   const groups = split(r,8,{'script.install':12000});
   assert.equal(new Set(groups.flatMap(x=>x.rows)).size,r.length);
   assert.ok(Math.max(...groups.map(x=>x.ms))-Math.min(...groups.map(x=>x.ms)) < 60000);
+});
+
+test('samples-only selects exactly the new draws without launching installers on the planner host', () => {
+  const out = mkdtempSync(join(tmpdir(),'edge-draws-'));
+  try {
+    const seed = 'test-release';
+    const commit = 'a'.repeat(40);
+    const r = spawnSync(process.execPath,[join(import.meta.dirname,'run.mjs'),'--samples-only',
+      '--cases','1000','--seed',seed,'--out',out,'--commit',commit],{
+      env:{...process.env,GITHUB_ACTIONS:'false'},encoding:'utf8',timeout:15000,
+    });
+    assert.equal(r.status,0,r.stderr);
+    const expected = JSON.parse(readFileSync(join(out,'expected.json'),'utf8'));
+    const history = JSON.parse(readFileSync(join(import.meta.dirname,'regressions.json'),'utf8'));
+    const fixed = new Set(plan('20261226',8,false,history).map(x => x.id));
+    assert.equal(new Set(expected.map(x => x.id)).size,1000);
+    assert.ok(expected.every(x => !fixed.has(x.id)));
+    assert.equal(JSON.parse(r.stdout).blocked,1000);
+    assert.deepEqual(expected,shard(plan(seed,1000,false,history).slice(-1000),'1/1'));
+  } finally { rmSync(out,{recursive:true,force:true}); }
 });
