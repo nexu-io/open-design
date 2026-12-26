@@ -1,0 +1,39 @@
+name: Temporary desktop environment probes
+on:
+  push:
+    branches: [heggria/regress-env]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      OD_ENV_VARIANT: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          architecture: ${{ runner.os == 'Windows' && 'x64' || 'arm64' }}
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - shell: bash
+        run: |
+          node -p 'process.arch'
+          node apps/desktop/tests/regression/env/run.mjs --out evidence --commit b9664643c72dbc84a15f3ce42f19b44a132aad2c --seed 20261226 --cases 24 --shard 1/1
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: env-${{ matrix.os }}
+          path: evidence
+          if-no-files-found: error
+          retention-days: 2
