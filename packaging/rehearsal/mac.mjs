@@ -44,7 +44,9 @@ function tools(env, run, secrets) {
       const detail = name === 'stapler'
         ? diagnostic([result.stderr, result.stdout].filter(Boolean).join('\n'), secrets)
         : ['codesign', 'spctl'].includes(name) ? diagnostic(result.stderr || '', secrets) : '';
-      throw Error(name + ' failed (exit ' + result.status + ')' + (detail ? ': ' + detail : ''));
+      const error = Error(name + ' failed (exit ' + result.status + ')' + (detail ? ': ' + detail : ''));
+      error.status = result.status;
+      throw error;
     }
     return result.stdout;
   };

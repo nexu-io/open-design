@@ -35,6 +35,8 @@ Download `OpenDesign-1.0.0-beta.4-win32-x64.exe`.
 
 ## Known limitations
 
+- If you quit while a page is still loading, OpenDesign asks you to confirm even if you haven’t typed anything. Choose to leave and OpenDesign quits as usual.
+- If a page fails to load just as you quit, OpenDesign may cancel the request and show a message. Nothing is lost. Try quitting again.
 - Selecting **Retry** after a page crashes discards any unsent text on that page.
 - On the home, creation and chat pages, closing a window or switching accounts won’t trigger a warning if you’ve added attachments without typing anything. A future web update will address this.
 - The warning may miss the last few characters you type as you confirm leaving, while a page is loading or before you finish choosing characters with an input method.
