@@ -2,11 +2,11 @@
 
 Run `pnpm typecheck` first. Each one-based shard runs one Electron at a time.
 Use three independent output directories, e.g. on Linux with Node 26, GTK 3
-and OpenSSL available:
+and OpenSSL available, with a display or Xvfb:
 
 ```sh
 for i in 1 2 3; do
-  node apps/desktop/tests/regression/risk/run.mjs --out "$TMPDIR/risk/$i" --shard "$i/3" --commit "$(git rev-parse HEAD)" &
+  xvfb-run -a node apps/desktop/tests/regression/risk/run.mjs --out "$TMPDIR/risk/$i" --shard "$i/3" --commit "$(git rev-parse HEAD)" &
 done
 wait
 ```
@@ -15,7 +15,7 @@ Use the report gate on all three `expected.json` files and their `results.jsonl`
 A repeated invocation appends attempts. Use fresh directories for new runs.
 The 22-second deadline includes both processes in clean update cases.
 On Linux the launcher checks for surviving members of each case's process
-group. It uses headless Ozone if DISPLAY is unset and disables the OS sandbox
+group. It requires DISPLAY for window captures and disables the OS sandbox
 for these local fixtures only. Do not run against external content.
 
 Login is the state at the start of the activity. Expiry uses an API 401 while
@@ -37,3 +37,11 @@ install decision. This does not test packaged updates or native OS prompts.
 
 IDs use `risk.<login>.<windows>.<draft>.<activity>.<platform>`. The four
 axis domains match the shared riskModel. All 144 combinations are feasible.
+
+Each screenshot step points to a JPEG under `shots/<case id>/<attempt>/`.
+Copy this directory with the JSONL. The images show the local Studio fixture
+and synthetic drafts only. Each live window is captured separately. Quit
+captures the final flush before destruction, then verifies zero windows.
+Clean updates also capture the editor in the new process. Dialog choices
+are simulated and logged separately. Missing, blank or unwritable captures
+fail their steps and the case without short-circuiting other assertions.

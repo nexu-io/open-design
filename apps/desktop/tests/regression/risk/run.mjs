@@ -47,13 +47,14 @@ function alive(pid) {
   try { process.kill(-pid, 0); return true; }
   catch (error) { if (error.code === "ESRCH") return false; throw error; }
 }
-async function launch(root, axes, restart, deadline) {
+async function launch(root, axes, restart, deadline, shots) {
   const linux = process.platform === "linux";
-  const flags = linux ? ["--no-sandbox", "--disable-gpu", ...(!process.env.DISPLAY ? ["--ozone-platform=headless"] : [])] : [];
+  if (linux && !process.env.DISPLAY) return "Window capture requires DISPLAY (use xvfb-run)";
+  const flags = linux ? ["--no-sandbox", "--disable-gpu"] : [];
   const child = spawn(electron, [...flags, "--user-data-dir=" + join(root, "profile"), join(import.meta.dirname, "case.mjs")], {
     detached: linux, stdio: "ignore",
     env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root, XDG_CACHE_HOME: root,
-      OD_RISK: JSON.stringify({ root, axes, restart }) },
+      OD_RISK: JSON.stringify({ root, axes, restart, output, shots }) },
   });
   const timer = setTimeout(() => {
     if (child.pid && linux) { if (alive(child.pid)) process.kill(-child.pid, "SIGKILL"); }
@@ -77,17 +78,22 @@ async function launch(root, axes, restart, deadline) {
 
 for (const axes of selected) {
   const { id } = identity(axes);
+  const attempt = (prior.get(id) ?? 0) + 1;
+  const shots = `shots/${id}/${attempt}`;
   const started = Date.now();
   const root = mkdtempSync(join(tmpdir(), "od-risk-"));
   const log = join(root, "steps");
   let reason, steps = [];
   try {
-    reason = await launch(root, axes, false, started + 22000);
+    reason = await launch(root, axes, false, started + 22000, shots);
     if (!reason && axes.activity === "update" && axes.draft === "none")
-      reason = await launch(root, axes, true, started + 22000);
+      reason = await launch(root, axes, true, started + 22000, shots);
     if (existsSync(log)) steps = readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line));
     if (steps.at(-1)?.status === "fail") reason = steps.at(-1).name;
     if (!steps.length) reason ??= "Electron failed before the first checkpoint";
+    // A failed capture must not suppress a restart or later product assertions.
+    reason ??= steps.find(s => s.status === "fail")?.name;
+    if (!steps.some(s => s.shot)) reason ??= "No window captured";
   } catch { reason = "runner or fixture error"; }
   finally { rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
   const status = reason ? steps.length ? "fail" : "blocked" : "pass";
@@ -96,6 +102,6 @@ for (const axes of selected) {
   const ms = Date.now() - started;
   appendFileSync(results, JSON.stringify({ v: 1, ...identity(axes),
     status, evidence: "electron", commit: values.commit,
-    ms, attempt: (prior.get(id) ?? 0) + 1, steps, reason }) + "\n");
+    ms, attempt, steps, reason }) + "\n");
   console.log(id, status, ms, reason ?? "");
 }

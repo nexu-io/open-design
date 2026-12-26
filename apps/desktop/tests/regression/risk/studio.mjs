@@ -70,7 +70,18 @@ export async function fixture() {
     }
     res.setHeader("X-OD-Desktop-Privilege", "studio-v1");
     res.setHeader("Content-Type", "text/html");
-    res.end(`<!doctype html><body data-user="${id ?? "guest"}"><textarea autofocus></textarea><a href="/studio/export">Export</a></body>`);
+    const index = /^\/studio\/editor\/p(\d+)$/.exec(req.url)?.[1];
+    const title = index ? "Project " + (Number(index) + 1) : req.url === "/studio/" ? "Home" : "Image generation";
+    res.end(`<!doctype html><meta charset="utf-8"><style>
+      body{margin:0;background:#f4f6fa;color:#1a2637;font:17px sans-serif}
+      header{background:#182f48;color:white;padding:20px 32px}
+      main{padding:20px 32px}h1{font-size:27px}label{display:block;margin:25px 0 10px}
+      textarea{box-sizing:border-box;width:100%;height:180px;padding:16px;font:20px sans-serif;
+        color:inherit;border:1px solid #8698ad;border-radius:8px;resize:none}
+      a{display:inline-block;margin-top:18px;color:#164fa0}
+    </style><body data-user="${id ?? "guest"}"><header>Studio · Local test fixture</header>
+    <main><h1>${title}</h1><label for="draft">Message</label><textarea id="draft" autofocus></textarea>
+    <a href="/studio/export">Export</a></main></body>`);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

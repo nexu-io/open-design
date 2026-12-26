@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { app, BrowserWindow, dialog, Notification, session } from "electron";
 import { join } from "node:path";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { deriveAccountKey, desktopOptions } from "@open-design/desktop-adapters";
@@ -13,14 +13,14 @@ import { taskNotificationsEnabled } from "../../../dist/preferences.js";
 import { loopback } from "../../update-source.mjs";
 import { fixture, taskPage } from "./studio.mjs";
 
-const { root, axes, restart } = JSON.parse(process.env.OD_RISK);
+const { root, axes, restart, output, shots } = JSON.parse(process.env.OD_RISK);
 const { login, activity, draft } = axes;
 const count = Number(axes.windows);
 const dirty = draft === "unsent";
 const jobs = activity === "jobs";
 const grant = jobs || login === "switched";
 const expected = login === "switched" ? "B" : "A";
-const step = (name, status = "pass") => appendFileSync(join(root, "steps"), JSON.stringify({ name, status, shot: null }) + "\n");
+const step = (name, status = "pass", shot = null) => appendFileSync(join(root, "steps"), JSON.stringify({ name, status, shot }) + "\n");
 let phase = "start local HTTPS fixture";
 const exit = app.exit.bind(app);
 const requestQuit = app.quit.bind(app);
@@ -53,6 +53,40 @@ const { openAccountWindows } = await import("../../../dist/account-windows.js");
 const js = (win, code) => win.webContents.executeJavaScript(code, true);
 const windows = [];
 const live = () => windows.filter(w => !w.isDestroyed());
+// Capture only the app content, never a desktop, URL bar or system dialog.
+// The local page renders no identity, request parameters or filesystem paths.
+async function capture(stage, group = live()) {
+  if (!group.length) return step(stage + " missing window", "fail");
+  const files = await Promise.all(group.map(async (win, i) => {
+    const file = shots + "/" + stage.replaceAll(" ", "-") + "-" + (i + 1) + ".jpg";
+    let timer;
+    try {
+      const view = win.webContents;
+      if (!view.getURL().startsWith(studio)) throw Error("Unexpected page");
+      const frame = await Promise.race([
+        js(win, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))")
+          .then(() => view.capturePage(undefined, { stayHidden: true, stayAwake: true })),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(Error("Timeout")), 1200); }),
+      ]);
+      if (frame.isEmpty()) throw Error("Empty frame");
+      const image = frame.resize({ width: 720, quality: "best" });
+      const sample = image.resize({ width: 60 }).toBitmap();
+      if (!sample.some((n, offset) => offset % 4 === 0 && Math.abs(n - sample[0]) > 24)) throw Error("Blank frame");
+      const bytes = image.toJPEG(82);
+      if (!bytes.length) throw Error("Encoding failed");
+      mkdirSync(join(output, shots), { recursive: true });
+      writeFileSync(join(output, file), bytes);
+      return file;
+    } catch {
+      return null;
+    } finally { clearTimeout(timer); }
+  }));
+  files.forEach((file, i) => {
+    const name = stage + " · window " + (i + 1);
+    if (file) step(name, "pass", file);
+    else step(name + " · screenshot failed", "fail");
+  });
+}
 const bound = new WeakMap();
 const questions = [], prompts = [], notices = [], notes = [];
 let choice = "keep";
@@ -75,8 +109,11 @@ async function loaded(win, url) {
   assert.equal(await js(win, "!!document.querySelector('textarea')"), true);
 }
 function create(profile, signIn, ready) {
-  const win = new BrowserWindow({ show: false, webPreferences: { session: profile, sandbox: true,
-    contextIsolation: true, nodeIntegration: false } });
+  // Keep sibling surfaces painting even when the actor is in front.
+  const offset = live().length * 64;
+  const win = new BrowserWindow({ show: false, x: offset, y: offset, webPreferences: {
+    session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
+  } });
   windows.push(win);
   bound.set(win, { signIn, ready });
   return { win, open: attachStudio(win, false, signIn) };
@@ -204,7 +241,17 @@ async function quit(group, actor) {
   assert.equal((await attempt("keep"))[0][1], dirty ? "Discard and leave" : "Quit");
   await inspect(group, expected);
   step(phase);
+  await capture("quit cancelled", group);
   phase = "confirm quit only after individual discard consent";
+  // Once consent succeeds, flush is the last asynchronous boundary before
+  // destruction. There is no window to capture after a successful quit.
+  const cookies = group[0].webContents.session.cookies;
+  const flush = cookies.flushStore.bind(cookies);
+  cookies.flushStore = async () => {
+    const result = await flush();
+    await capture("quit confirmed before close", group);
+    return result;
+  };
   const actual = await attempt("quit");
   assert.deepEqual(actual, [...discards(group), [group[0].id, "Quit"]]);
   await terminated.promise;
@@ -222,7 +269,7 @@ async function update(group, actor) {
       writeFileSync(marker, "installed");
       await staged.dispose();
     },
-    async recheck() {}, discard: staged.dispose,
+    async recheck() { await capture("update confirmed before restart", group); }, discard: staged.dispose,
   }), true, async () => {});
   phase = "cancel loopback update and retain every editor";
   choice = "later";
@@ -231,6 +278,7 @@ async function update(group, actor) {
   assert.equal(installs, 0);
   await inspect(group, expected);
   step(phase);
+  await capture("update cancelled", group);
   phase = dirty ? "veto restart without offering discard" : "confirm restart and flush before simulated install";
   choice = "install";
   const start = prompts.length;
@@ -259,6 +307,7 @@ async function download(group, actor) {
   await js(group.at(-1), "document.querySelector('a').click()");
   await state.download.promise;
   await started.promise;
+  await capture("download in progress", group);
   choice = "wait";
   const start = prompts.length;
   actor.focus();
@@ -267,6 +316,7 @@ async function download(group, actor) {
   assert.deepEqual(prompts.slice(start, -1), discards(group));
   assert.equal(prompts.at(-1)[1], "Cancel downloads and quit");
   await inspect(group, expected);
+  await capture("quit cancelled during download", group);
   state.release.resolve();
   assert.equal(await done.promise, "completed");
   assert.equal(readFileSync(file, "utf8"), "x".repeat(32768) + "second");
@@ -355,7 +405,9 @@ async function run() {
     first.webContents.on("did-start-navigation", event => {
       if (event.isMainFrame && event.url.startsWith("data:")) cleared = bars.at(-1);
     });
+    await capture("before initial switch");
     first = await switchTo(first, "B");
+    await capture("initial switch confirmed");
     assert.equal(cleared, -1);
     assert.equal(notes.length, 0);
     assert.equal(state.generates, 0);
@@ -368,8 +420,10 @@ async function run() {
   await inspect(group, expected);
   step(phase);
   if (jobs) {
+    await capture("before submission", group);
     phase = "authorize task channel and submit exactly once";
     await startJob(actor);
+    await capture("task submitted", group);
     step(phase);
   }
   if (login === "expired" || login === "reauth") {
@@ -378,20 +432,25 @@ async function run() {
     step(phase);
     if (login === "reauth") {
       phase = "refresh same account without losing drafts";
+      await capture("before sign in", group);
       await reauthenticate(group, actor);
+      await capture("signed in again", group);
       step(phase);
     }
   }
+  await capture(jobs ? "before task verification" : "before " + activity, group);
   step("trigger from " + (actor === first ? "primary" : "secondary") + " window");
   phase = "idle editors remain usable";
   if (activity === "switch") {
     phase = "cancel account change and verify all windows remain usable";
     const user = expected === "A" ? "B" : "A";
     await loginFrom(actor, user, true, "decline");
+    await capture("switch cancelled", group);
     await inspect(group, expected);
     if (dirty) {
       const start = prompts.length;
       await loginFrom(actor, user, true, "keep");
+      await capture("discard cancelled", group);
       assert.equal(prompts.length - start, 1);
       await inspect(group, expected);
     }
@@ -437,8 +496,12 @@ async function run() {
     await finishJob(actor);
   } else await inspect(group, expected);
 }
-run().then(() => {
+run().then(async () => {
   step(phase);
+  if (restart) await capture("final after restart");
+  else if (activity === "switch") await capture("final after confirmed switch");
+  else if (runtime.getState().quit.phase !== "Terminated") await capture("final " + activity);
+  else step("All editor windows closed");
   writeFileSync(join(root, restart ? "reopened" : "complete"), "ok");
   if (runtime.getState().quit.phase === "Terminated") requestQuit();
   else exit(0);
