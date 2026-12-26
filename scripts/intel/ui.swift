@@ -43,21 +43,64 @@ func key(_ code: CGKeyCode, _ flags: CGEventFlags = [], text: String = "") {
         usleep(40000)
     }
 }
+let appID = "io.open-design.desktop.next.test"
+let running = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }
+let apps = running.filter { $0.bundleIdentifier == appID }
+let agents = running.filter {
+    let id = $0.bundleIdentifier?.lowercased() ?? ""
+    return id.contains("coreservicesuiagent") || id.contains("coreservices.uiagent") ||
+        $0.executableURL?.lastPathComponent == "CoreServicesUIAgent"
+}
+if action == "stop" {
+    for app in apps { app.forceTerminate() }
+    exit(0)
+}
+if action == "inventory" {
+    let rows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
+    for row in rows {
+        print("window", row["kCGWindowNumber"] ?? "-", row["kCGWindowOwnerPID"] ?? "-",
+              row["kCGWindowOwnerName"] ?? "-", row["kCGWindowName"] ?? "-", row["kCGWindowIsOnscreen"] ?? false)
+    }
+    for item in running {
+        print("process", item.processIdentifier, item.bundleIdentifier ?? "-", item.bundleURL?.path ?? "-", item.executableURL?.path ?? "-")
+    }
+    exit(0)
+}
 guard AXIsProcessTrusted() else { fail("Runner lacks Accessibility access") }
-if action == "gatekeeper" {
-    for agent in NSWorkspace.shared.runningApplications where agent.bundleIdentifier == "com.apple.CoreServicesUIAgent" {
-        for panel in list(AXUIElementCreateApplication(agent.processIdentifier), "AXWindows") {
-            if find(panel, 8, { str($0, "AXValue").contains("OpenDesign") }) != nil,
-               let button = find(panel, 8, { str($0, "AXRole") == "AXButton" && str($0, "AXTitle") == "Open" }) {
-                press(button)
+if ["gatekeeper", "inspect", "approve"].contains(action) {
+    for agent in agents {
+        let agentRoot = AXUIElementCreateApplication(agent.processIdentifier)
+        AXUIElementSetMessagingTimeout(agentRoot, 1)
+        if action == "inspect" { print("agent", agent.processIdentifier, agent.bundleIdentifier ?? "-") }
+        for panel in list(agentRoot, "AXWindows") {
+            var openButton: AXUIElement?
+            var labels: [String] = []
+            _ = find(panel, 12) { element in
+                let role = str(element, "AXRole")
+                let texts = ["AXTitle", "AXDescription", "AXValue"].map { str(element, $0) }.filter { !$0.isEmpty }
+                labels.append(contentsOf: texts)
+                if action == "inspect" { print(role, texts) }
+                if role == "AXButton" && texts.contains(where: { ["Open", "打开"].contains($0) }) { openButton = element }
+                return false
+            }
+            let message = labels.joined(separator: " ").lowercased()
+            guard message.contains("opendesign") else { continue }
+            if ["damaged", "cannot be opened", "can’t be opened", "malware", "已损坏", "无法打开"].contains(where: { message.contains($0) }) {
+                fail("Gatekeeper rejected OpenDesign")
+            }
+            if let button = openButton {
+                if action == "approve" { press(button) }
+                print("Open")
                 exit(0)
             }
         }
     }
     exit(0)
 }
-let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.path == bundle && !$0.isTerminated }
 guard apps.count == 1, let app = apps.first else { exit(2) }
+guard app.bundleURL?.path == bundle && app.executableURL?.path == bundle + "/Contents/MacOS/OpenDesign" else {
+    fail((app.bundleURL?.path.contains("/AppTranslocation/") == true) ? "AppTranslocation detected" : "Unexpected installed bundle or executable path")
+}
 let pid = app.processIdentifier
 let root = AXUIElementCreateApplication(pid)
 AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)

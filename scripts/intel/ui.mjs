@@ -8,7 +8,7 @@ export const temp = process.argv[3];
 export const out = join(temp, 'intel-results');
 export const setting = 'Automatically check for updates';
 export function ui(...args) {
-  return execFileSync(join(temp, 'intel-ui'), args, { encoding: 'utf8', timeout: 15000 }).trim();
+  return execFileSync(join(temp, 'intel-ui'), args, { encoding: 'utf8', timeout: 8000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 export class UiTimeout extends Error {}
 export async function wait(probe, seconds = 30) {
@@ -24,7 +24,7 @@ export async function wait(probe, seconds = 30) {
 }
 export function shot(name) {
   const file = name + '.png';
-  execFileSync('screencapture', ['-x', '-o', '-l', ui('capture'), join(out, file)]);
+  execFileSync('screencapture', ['-x', '-o', '-l', ui('capture'), join(out, file)], { timeout: 5000, killSignal: 'SIGKILL' });
   return file;
 }
 export const has = (text, seconds) => wait(() => { ui('has', text); return true; }, seconds);
