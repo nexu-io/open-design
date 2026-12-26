@@ -4,6 +4,7 @@
     "unavailable": "下载目录不可用，已改用系统下载目录。",
     "startup": "OpenDesign 无法启动",
     "startupReason": {
+      "open": "无法打开应用数据。请重试，若问题仍然存在，请联系支持团队。",
       "full": "应用数据盘空间不足。请释放空间后重试。",
       "readonly": "应用数据盘为只读。请恢复写入后重试。",
       "denied": "无权写入应用数据目录。请检查权限后重试。"
@@ -22,6 +23,7 @@
     "unavailable": "Download folder unavailable. Using the system Downloads folder.",
     "startup": "OpenDesign could not start",
     "startupReason": {
+      "open": "OpenDesign could not open its app data. Try again or contact support if the problem persists.",
       "full": "Not enough space on the app data drive. Free up space and retry.",
       "readonly": "The app data drive is read-only. Enable writing and retry.",
       "denied": "No permission to write app data. Check permissions and retry."

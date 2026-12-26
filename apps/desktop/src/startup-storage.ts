@@ -12,11 +12,11 @@ function cannotOpen(error: unknown): boolean {
 
 export async function retryStartup(error: unknown, root: string): Promise<boolean> {
   const reason = storageFailure(error) ?? (cannotOpen(error) ? await checkDestination(root, 1) : undefined);
-  if (!reason) return false;
+  if (!reason && !cannotOpen(error)) return false;
   const text = chinese() ? copy.zh : copy.en;
   return dialog.showMessageBoxSync({
     type: "error", message: text.startup,
-    detail: text.startupReason[reason], defaultId: 0, cancelId: 1, noLink: true,
+    detail: text.startupReason[reason ?? "open"], defaultId: 0, cancelId: 1, noLink: true,
     buttons: text.startupButtons,
   }) === 0;
 }

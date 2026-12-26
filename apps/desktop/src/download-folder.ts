@@ -22,6 +22,15 @@ const inspect = boundedProbe(check);
 const pending = new Map<string, Promise<boolean>>();
 let verified: string | undefined;
 let latest: string | undefined;
+let failed: string | undefined;
+
+// Commit the successful selection after saving it. A focus event may have
+// started a refresh of the previous preference while the picker was open.
+export function selectedFolder(path: string | null): void {
+  verified = latest = path ?? undefined;
+  failed = undefined;
+}
+
 export function probeFolder(path: string): Promise<boolean> {
   const active = pending.get(path);
   if (active) return active;
@@ -31,9 +40,15 @@ export function probeFolder(path: string): Promise<boolean> {
     return Promise.resolve(false);
   }
   latest = path;
-  const result = work.catch(() => false).then(ok => {
+  const result = work.catch(() => {
+    // fail-open: suggest the system folder if this directory cannot be checked.
+    return false;
+  }).then(ok => {
     pending.delete(path);
-    if (ok && latest === path) verified = path;
+    if (latest === path) {
+      if (ok) verified = path;
+      failed = ok ? undefined : path;
+    }
     if (!ok && verified === path) verified = undefined;
     return ok ?? false;
   });
@@ -44,5 +59,5 @@ export function probeFolder(path: string): Promise<boolean> {
 // Chromium reads Save As options synchronously during will-download.
 export function folderStatus(path: string): "verified" | "checking" | "unavailable" {
   if (verified === path) return "verified";
-  return pending.has(path) ? "checking" : "unavailable";
+  return failed !== path && pending.has(path) ? "checking" : "unavailable";
 }

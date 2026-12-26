@@ -27,7 +27,7 @@ export function boundedProbe<T>(check: (path: string) => Promise<T>) {
 // Share the free byte count, not a verdict for a different download size.
 const capacity = boundedProbe(async directory => {
   try {
-    await access(directory, constants.W_OK);
+    await access(directory, constants.W_OK | constants.X_OK);
     const stats = await statfs(directory);
     return stats.bavail * stats.bsize;
   } catch (error) { return storageFailure(error); }

@@ -453,7 +453,8 @@ it("suggests the same local directory for Chromium and copy saves and warns on f
   assert.match(notices[0].message, /正在检查/);
   begin(1, 0, "https://assets.open-design.ai/file");
   await downloads.pending;
-  assert.equal(warnings, 1);
+  assert.equal(warnings, 2);
+  assert.equal(notices[1].type, "warning");
   mkdirSync(path);
   await probeFolder(path);
   assert.equal(begin().dialogOptions.defaultPath, join(path, "export.txt"));
@@ -461,11 +462,11 @@ it("suggests the same local directory for Chromium and copy saves and warns on f
   rmSync(path, { recursive: true });
   await probeFolder(path);
   begin();
-  assert.equal(warnings, 2);
+  assert.equal(warnings, 3);
   file.save({ directory: join(root, "missing") });
   begin();
-  assert.equal(warnings, 3);
-  assert.deepEqual(parents, [win, win, win]);
+  assert.equal(warnings, 4);
+  assert.deepEqual(parents, [win, win, win, win]);
 });
 
 it("requires both a completed message and a clean exit before publishing a download", async t => {
@@ -765,4 +766,48 @@ it("shares timed-out destination I/O with the folder budget until access and sta
   assert.deepEqual(await Promise.all([checkDestination(root, 5), checkDestination(root, 6)]), [undefined, "full"]);
   assert.equal(calls.length, 3);
   assert.equal(await probeFolder(root), true);
+});
+
+it("keeps a newly selected folder verified across a concurrent focus refresh of the previous folder", async t => {
+  const { nativeOptions, downloadPath } = await import("../dist/native-options.js");
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { probeFolder } = await import("../dist/download-folder.js");
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { win, path } = setup(t);
+  const old = dirname(path);
+  desktopOptions(old).save({ directory: old });
+  mkdirSync(path);
+  const checking = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const stat = fs.lstat;
+  t.mock.method(fs, "lstat", async target => {
+    if (target === path) { checking.resolve(); await release.promise; }
+    return stat(target);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+  dialog.showMessageBox = async () => ({ response: 0 });
+  const menu = nativeOptions(win, false, () => true, assert.fail);
+  const choosing = menu.find(item => item.label === "Download location").submenu[0].click();
+  await checking.promise;
+  win.emit("focus");
+  await probeFolder(old);
+  release.resolve();
+  await choosing;
+  assert.equal(desktopOptions(old).read().directory, path);
+  assert.equal(downloadPath(win, "new.txt"), join(path, "new.txt"));
+});
+
+it("checks search permission along with write access before reporting a destination usable", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { checkDestination } = await import("../dist/storage-check.js");
+  t.mock.method(fs, "access", async (_, mode) => {
+    if (mode & fs.constants.X_OK) throw Object.assign(Error(), { code: "EACCES" });
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  assert.equal(await checkDestination(tmpdir(), 1), "denied");
 });

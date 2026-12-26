@@ -1,5 +1,5 @@
 import storageCopy from "./storage-copy.json" with { type: "json" };
-import { probeFolder, folderStatus } from "./download-folder.js";
+import { probeFolder, folderStatus, selectedFolder } from "./download-folder.js";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
 import { type DesktopOptions, desktopOptions } from "@open-design/desktop-adapters";
@@ -15,7 +15,7 @@ export function useChinese(): boolean {
   return language === "system" ? app.getLocale().startsWith("zh") : language === "zh";
 }
 
-let warnedDirectory: string | undefined;
+let warnedDirectory: { path: string; checking: boolean } | undefined;
 export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
   const status = directory && folderStatus(directory);
@@ -23,8 +23,8 @@ export function downloadPath(win: BrowserWindow, name: string): string {
     warnedDirectory = undefined;
     return join(directory || app.getPath("downloads"), name);
   }
-  if (directory !== warnedDirectory) {
-    warnedDirectory = directory;
+  if (directory !== warnedDirectory?.path || (warnedDirectory.checking && status === "unavailable")) {
+    warnedDirectory = { path: directory, checking: status === "checking" };
     void dialog.showMessageBox(win, {
       type: status === "checking" ? "info" : "warning",
       message: (useChinese() ? storageCopy.zh : storageCopy.en)[status === "checking" ? "checking" : "unavailable"],
@@ -44,7 +44,10 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
     if (!ready()) return false;
     try {
       file.save(change);
-      if ("directory" in change) warnedDirectory = undefined;
+      if ("directory" in change) {
+        selectedFolder(change.directory ?? null);
+        warnedDirectory = undefined;
+      }
       return true;
     }
     catch { notice(t("无法保存桌面选项。", "Could not save desktop options.")); return false; }

@@ -503,3 +503,18 @@ for (const [code, detail] of [["ENOSPC", "space"], ["EROFS", "read-only"], ["EAC
     assert.equal(prompts, 2);
   });
 }
+
+it("offers a neutral retry for SQLite CANTOPEN on a writable volume without exposing the file", async t => {
+  const { retryStartup } = await import("../dist/startup-storage.js");
+  const root = mkdtempSync(join(tmpdir(), "startup-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  app.getPath = () => join(root, "profile");
+  app.getLocale = () => "en";
+  dialog.showMessageBoxSync = options => {
+    assert.match(options.detail, /could not open|无法打开/i);
+    assert.doesNotMatch(options.detail, /private|permission|space|read-only/i);
+    return 0;
+  };
+  assert.equal(await retryStartup({ code: "ERR_SQLITE_ERROR", errcode: 14, message: "private" }, root), true);
+  assert.equal(await retryStartup(Error("unrelated"), root), false);
+});
