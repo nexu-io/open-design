@@ -80,7 +80,7 @@ async function setup(t: TestContext, withStudio = false) {
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
       isDestroyed: () => destroyed, destroy() { destroyed = true; win.emit("closed"); },
-      show() {}, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
+      show() {}, hide() { events.emit("hidden"); }, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
       async loadURL(next: string) {
         url = next;
         if (decodeURIComponent(url).includes("Signing in")) events.emit("interim");
@@ -256,9 +256,14 @@ for (const action of ["close", "quit", "switch"]) it(action + " asks about edits
     await tick();
   }
   assert.match(prompts[0].message, /unsent/);
-  assert.match(prompts[1].message, /2 downloads/);
-  assert.equal(prompts[1].defaultId, 0);
-  assert.equal(prompts[1].cancelId, 0);
+  if (action === "close" && process.platform === "darwin") {
+    assert.equal(prompts.length, 1);
+    assert.equal(f.runtime.getState().quit.phase, "Idle");
+  } else {
+    assert.match(prompts[1].message, /2 downloads/);
+    assert.equal(prompts[1].defaultId, 0);
+    assert.equal(prompts[1].cancelId, 0);
+  }
   assert.equal(cancelled, 0);
   assert.equal(win.isDestroyed(), false);
   assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
