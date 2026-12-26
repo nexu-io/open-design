@@ -137,3 +137,16 @@ function boundedInput(root: unknown): boolean {
   }
   return visit(root, 0);
 }
+
+// A transport ordering fence, not a capability invocation. The isolated
+// preload passes no data and receives only this view's next sequence number.
+// Both window.open and these markers synchronously reach the main process.
+export function attachPopupSequence(view: Electron.WebContents): () => number {
+  let sequence = 0;
+  const next = () => ++sequence;
+  view.on("ipc-message-sync", (event, channel) => {
+    if (channel !== "od:popup-sequence") return;
+    event.returnValue = event.senderFrame === view.mainFrame ? next() : null;
+  });
+  return next;
+}

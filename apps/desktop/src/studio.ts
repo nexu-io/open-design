@@ -2,6 +2,7 @@ import hints from "./i18n/recovery.json" with { type: "json" };
 import { attachStudioRecovery, retryTarget, clearStudioRecovery, studioCause, type Cause } from "./studio-recovery.js";
 import { displayName } from "./next-identity.js";
 import { isCloseProbe } from "./close.js";
+import { attachPopupSequence } from "./ipc-transport.js";
 import { attachProfileScript } from "./profile-scripts.js";
 import { projectsFor } from "./project-windows.js";
 import { isStudioSite, projectId, studio } from "./project-route.js";
@@ -182,8 +183,9 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
   attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
+  const nextPopupSequence = attachPopupSequence(view);
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
-    const popupAt = popupReferrer === undefined ? undefined : Date.now();
+    const popupAt = popupReferrer === undefined ? undefined : nextPopupSequence();
     const sibling = popupReferrer !== undefined && isStudioSite(raw) ? projectsFor(win) : undefined;
     const target = sibling ? { url: raw, billing: false } : browserTarget(raw);
     const source = view.getURL();
@@ -195,7 +197,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const main = view.mainFrame;
     const ambiguous = target.billing && popupReferrer && main.framesInSubtree.some(frame => frame !== main &&
       frame.origin === main.origin && (frame.url.startsWith("about:") || frame.url.split("#")[0] === main.url.split("#")[0]));
-    const ambiguousAt = ambiguous ? Date.now() : undefined;
+    const ambiguousAt = ambiguous ? popupAt : undefined;
     const clicked: LinkClick | undefined = await view.executeJavaScriptInIsolatedWorld(999, [
       { code: "window.takeLinkClick?.()" },
     ]).catch(() => undefined);
