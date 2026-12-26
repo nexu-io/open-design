@@ -42,7 +42,7 @@ if (!process.versions.electron) {
   app.setPath("userData", process.env.OD_SMOKE_ROOT);
   app.once("browser-window-created", (_, win) => {
     const view = win.webContents;
-    async function click(mode, target = win, frame = target.webContents.mainFrame, y = 25) {
+    async function click(mode, target = win, frame = target.webContents.mainFrame, y = 50) {
       target.show();
       target.focus();
       target.webContents.focus();
@@ -77,11 +77,14 @@ if (!process.versions.electron) {
             window.result = "ok";
           } catch (error) { window.result = error.name || error.code; }
         }; void 0`);
+      // Avoid macOS traffic lights and wait for the window to become key before trusted input.
+      for (let n = 0; n < 100 && !target.isFocused(); n++) await delay(20);
+      assert.ok(target.isFocused(), "clipboard window must be focused");
       const input = target.webContents.debugger;
       input.attach();
       try {
         for (const type of ["mousePressed", "mouseReleased"]) {
-          await input.sendCommand("Input.dispatchMouseEvent", { type, x: 20, y, button: "left", clickCount: 1 });
+          await input.sendCommand("Input.dispatchMouseEvent", { type, x: 115, y, button: "left", clickCount: 1 });
         }
       } finally { input.detach(); }
       for (let i = 0; i < 100; i++) {

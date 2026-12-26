@@ -37,7 +37,8 @@ app.whenReady().then(async () => {
   language[initial ? 2 : 1].click();
   auto.click();
   folders[0].click();
-  await delay(30);
+  // The folder probe is asynchronous and has its own 750ms deadline.
+  for (let n = 0; n < 100 && options().directory === null; n++) await delay(10);
   assert.deepEqual(options(), { language: initial ? "en" : "zh", directory: root,
     automaticUpdates: false, confirmQuit: false });
   assert.equal(useChinese(), initial);

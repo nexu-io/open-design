@@ -61,3 +61,22 @@ export function discover(files = readdirSync(tests)) {
   if (missing.length || unknown.length) throw Error(JSON.stringify({ missing, unknown }));
   return registry;
 }
+
+export function smokeId(c, platform) {
+  return ["smoke", c.name, c.mode.replace(/^--/, ""), platform].join(".");
+}
+
+export function incompatible(c, platform) {
+  return (!platform.startsWith("linux-") && c.linux) || (platform.startsWith("win32-") && c.posix);
+}
+
+export function manifest(cases, platform) {
+  const expected = [], excluded = [];
+  for (const c of cases) {
+    const row = { id: smokeId(c, platform), suite: "smoke", flow: c.flow, platform };
+    const reason = incompatible(c, platform);
+    if (reason) excluded.push({ ...row, reason });
+    else expected.push(row);
+  }
+  return { expected, excluded };
+}

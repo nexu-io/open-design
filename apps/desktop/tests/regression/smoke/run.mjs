@@ -3,7 +3,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, realp
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { discover, tests } from "./registry.mjs";
+import { discover, tests, incompatible, smokeId, manifest } from "./registry.mjs";
 
 const { values: { out, shard, commit, only } } = parseArgs({ options: {
   out: { type: "string" }, shard: { type: "string" }, commit: { type: "string" }, only: { type: "string" },
@@ -18,14 +18,18 @@ const results = join(out, "results.jsonl");
 writeFileSync(results, "", { flag: "wx" });
 const linux = process.platform === "linux";
 const windows = process.platform === "win32";
-const flags = linux ? ["--no-sandbox", "--disable-gpu"] : [];
+const intelMac = process.platform === "darwin" && process.arch === "x64";
+const flags = linux ? ["--no-sandbox", "--disable-gpu"] : intelMac ? ["--disable-gpu"] : [];
 const platform = process.platform + "-" + process.arch;
+const { expected, excluded } = manifest(cases, platform);
+writeFileSync(join(out, "expected.json"), JSON.stringify(expected));
+writeFileSync(join(out, "excluded.json"), JSON.stringify(excluded));
 const electron = (await import("electron")).default;
 const inherited = ["PATH", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT", "DISPLAY", "XAUTHORITY",
   "LD_LIBRARY_PATH", "XDG_DATA_DIRS", "LANG", "LC_ALL", "REAL_CODEX", "REAL_CLAUDE"];
 function environment(base, root) {
   const home = join(base, "home");
-  mkdirSync(home, { recursive: true });
+  mkdirSync(join(home, "Downloads"), { recursive: true });
   const env = Object.fromEntries(inherited.filter(k => process.env[k]).map(k => [k, process.env[k]]));
   return { ...env, TMPDIR: base, TMP: base, TEMP: base, HOME: home, USERPROFILE: home,
     APPDATA: home, LOCALAPPDATA: home, XDG_CONFIG_HOME: home, XDG_CACHE_HOME: home,
@@ -57,13 +61,13 @@ function launch(bin, args, env, timeout) {
   });
 }
 async function run(c) {
-  const id = ["smoke", c.name, c.mode.replace(/^--/, ""), platform].join(".");
+  const id = smokeId(c, platform);
   const start = Date.now();
   const steps = [];
   const row = { v: 1, id, suite: "smoke", flow: c.flow, axes: { fixture: c.name, mode: c.mode,
     services: "local substitutes", sandbox: linux ? "disabled" : "default" },
     evidence: "electron", platform, commit, attempt: 1, steps };
-  const invalid = (!linux && c.linux) || (windows && c.posix);
+  const invalid = incompatible(c, platform);
   if (invalid) return { ...row, status: "invalid", reason: invalid, ms: 0 };
   if (linux && !process.env.DISPLAY || c.name === "local-agents" &&
       ![process.env.REAL_CODEX, process.env.REAL_CLAUDE].every(p => p && existsSync(p)))
@@ -76,10 +80,10 @@ async function run(c) {
     const env = environment(base, root);
     const file = join(tests, c.file);
     env.OD_FIXTURE = file;
-    if (linux && c.node && c.file.endsWith("-smoke.mjs")) {
+    if (flags.length && c.node && c.file.endsWith("-smoke.mjs")) {
       env.ELECTRON_BIN = join(base, "launch");
       env.OD_BIN = electron;
-      writeFileSync(env.ELECTRON_BIN, '#!/bin/sh\nexec "$OD_BIN" --no-sandbox --disable-gpu "$@"\n', { mode: 0o700 });
+      writeFileSync(env.ELECTRON_BIN, '#!/bin/sh\nexec "$OD_BIN" ' + flags.join(" ") + ' "$@"\n', { mode: 0o700 });
     }
     for (const [index, stage] of c.stages.entries()) {
       const args = c.node ? [file, ...(c.file === "account-restart.mjs" ? [electron] : []), ...flags]

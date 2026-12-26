@@ -525,7 +525,7 @@ async function check() {
     assert.equal(await a.webContents.executeJavaScript("sessionStorage.pendingIntent"), "guest draft");
     await write(a, "A only");
     const profile = a.webContents.session;
-    const bounds = { x: 90, y: 80, width: 900, height: 640 };
+    const bounds = { x: 90, y: 80, width: 900, height: 540 };
     if (mode === "window-state") a.setBounds(bounds);
     account = "B";
     if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);

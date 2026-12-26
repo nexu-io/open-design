@@ -2,25 +2,64 @@ name: Next desktop regression
 on:
   push:
     branches: [heggria/regress-ci]
+  pull_request:
+    branches: [next]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      packages:
+        description: 'Optional JSON map from native target to {path,sha256} inside the same-run regression-installers artifact'
+        type: string
+        default: ''
 
 permissions:
   contents: read
 concurrency:
-  group: next-regression-${{ github.ref }}
+  group: next-regression-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   regression:
+    name: ${{ matrix.suite }} / ${{ matrix.os }}
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
+      max-parallel: 18
       matrix:
-        os: [macos-15, macos-15-intel, windows-2025]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15","macos-15-intel","windows-2025"]') }}
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["smoke","risk"]' || '["smoke","risk","pairs","journey","native"]') }}
+        exclude:
+          - os: ubuntu-latest
+            suite: journey
+          - os: ubuntu-latest
+            suite: native
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 45 }}
+    env:
+      SHARD: ${{ github.event_name == 'pull_request' && matrix.suite == 'risk' && '1/5' || '1/1' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Stage pinned sibling test directories for this integration probe
+        shell: bash
+        env:
+          LANE: ${{ matrix.suite }}
+        run: |
+          stage() {
+            git fetch --depth=1 --no-tags https://github.com/nexu-io/open-design.git "$1"
+            git restore --source="$1" --worktree -- "apps/desktop/tests/regression/$2"
+          }
+          case "$LANE" in
+            risk) stage 0a64d996bc988efe978d27f151b2282cf2d45abc risk ;;
+            pairs) stage a255afd5f5a56608374e9d0df0dbdd6f34f883bf pairs ;;
+            journey)
+              if [[ "$RUNNER_OS" == Windows ]]; then
+                stage c85ba6b2a97695bbdcd59bf31c197071d15b3ca6 journey/windows
+              else
+                stage 51ef7a80eac4e001fb71c4cc223e0920265ff289 journey/mac
+              fi ;;
+          esac
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -28,11 +67,79 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - run: node apps/desktop/tests/regression/smoke/run.mjs --out evidence --shard 1/1 --commit ${{ github.sha }}
+      - name: Set up isolated Linux display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth openbox libgtk-3-0t64 libnss3 libasound2t64
+      - name: Install native CLI fixtures without executing package scripts
+        if: runner.os == 'Linux' && matrix.suite == 'smoke'
+        run: |
+          dest="$RUNNER_TEMP/fixtures"
+          npm install --prefix "$dest" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4-linux-x64 @anthropic-ai/claude-code-linux-x64@2.1.358
+          echo "REAL_CODEX=$dest/node_modules/@openai/codex/vendor/x86_64-unknown-linux-musl/bin/codex" >> "$GITHUB_ENV"
+          echo "REAL_CLAUDE=$dest/node_modules/@anthropic-ai/claude-code-linux-x64/claude" >> "$GITHUB_ENV"
+      - name: Prepare pinned NSIS compiler
+        if: runner.os == 'Windows' && matrix.suite == 'journey' && !inputs.packages
+        id: nsis
+        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
+      - name: Receive packages from caller
+        if: matrix.suite == 'journey' && inputs.packages != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: regression-installers
+          path: packages-in
+      - name: Run desktop cases
+        shell: bash
+        env:
+          COMPILER: ${{ steps.nsis.outputs.compiler }}
+          OD_PACKAGES: ${{ inputs.packages }}
+          SUITE: ${{ matrix.suite }}
+        run: |
+          ci=apps/desktop/tests/regression/ci
+          run=(node)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            run=(xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash "$ci/linux.sh")
+          fi
+          "${run[@]}" scripts/regression/run.mjs "$SUITE" evidence "$SHARD" "$GITHUB_SHA"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: smoke-${{ matrix.os }}
+          name: regression-data-${{ matrix.os }}-${{ matrix.suite }}
           path: evidence/
           if-no-files-found: error
           retention-days: 5
+
+  report:
+    if: always() && !cancelled() && github.event_name != 'pull_request'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Stage pinned report and model
+        run: |
+          git fetch --depth=1 --no-tags https://github.com/nexu-io/open-design.git 18dcedb1655a27d8d5d5e341b43aefea294658e0
+          git restore --source=18dcedb1655a27d8d5d5e341b43aefea294658e0 --worktree -- apps/desktop/tests/regression/{model,report}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: regression-data-*
+          path: evidence
+      - run: node apps/desktop/tests/regression/ci/report.mjs evidence summary "$GITHUB_SHA"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-regression-report
+          path: summary/
+          if-no-files-found: error
+          retention-days: 14
+      - if: always() && needs.regression.result != 'success'
+        run: exit 1

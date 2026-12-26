@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   first.show();
   await delay(400);
   console.log("default", first.getBounds());
-  first.setBounds({ x: 90, y: 80, width: 900, height: 640 });
+  first.setBounds({ x: 90, y: 80, width: 900, height: 540 });
   await delay(100);
   const normal = first.getBounds();
   assert.equal(normal.width, 900);
@@ -83,7 +83,7 @@ app.whenReady().then(async () => {
   const last = open(createWindowState(root));
   last.show();
   await delay(400);
-  const final = { ...normal, x: 140, y: 120 };
+  const final = { ...normal, x: 105, y: 105 };
   last.setBounds(final);
   await delay(80);
   app.once("before-quit", event => event.preventDefault());
