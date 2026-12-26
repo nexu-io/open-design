@@ -1,8 +1,21 @@
 // Declare intent before observing any result, including on an unavailable host.
-export function expected({ fixture, mutations, smoke, releases }) {
+export function expected({ fixture, mutations, smoke, releases, electron }) {
   const rows = [];
+  const one = { login: 'valid', windows: '1', draft: 'unsent' };
+  const two = { ...one, windows: '2' };
+  const editorAxes = {
+    'browser-login': { language: 'en' }, project: { login: 'valid', windows: '1', draft: 'none' },
+    draft: one, generate: one, download: one, 'save-as': one, 'second-window': two,
+    reconnect: { ...two, network: 'reconnect', language: 'en' }, reauth: { ...two, login: 'reauth' },
+    resume: { ...one, entry: 'resume' },
+  };
+  function axes(name) {
+    if (electron && editorAxes[name]) return { scenario: name, host: 'stock-electron', theme: 'light', ...editorAxes[name] };
+    if (['wake', 'shell-wake', 'beta3-wake'].includes(name)) return { scenario: name, entry: 'link', language: 'en' };
+    return { scenario: name };
+  }
   const add = (name, flow, ...features) => rows.push({
-    id: 'windows.' + name, suite: 'journey', platform: 'win32-x64', flow, axes: { scenario: name }, features,
+    id: 'windows.' + name, suite: 'journey', platform: 'win32-x64', flow, axes: axes(name), features,
   });
   if (releases) {
     add('beta2-signature', 'install', 'install');
@@ -18,7 +31,7 @@ export function expected({ fixture, mutations, smoke, releases }) {
     add('beta3-remove', 'uninstall', 'uninstall');
     return rows;
   }
-  add('install-cjk', 'install', 'install', 'launch');
+  add('install-cjk', 'install', 'install');
   add('first-launch', 'native', 'launch', 'offline');
   add('browser-login', 'login', 'browser');
   add('project', 'project', 'windows');
@@ -28,10 +41,10 @@ export function expected({ fixture, mutations, smoke, releases }) {
   add('save-as', 'download', 'save');
   add('second-window', 'native', 'new', 'windows');
   add('reconnect', 'recover', 'offline');
-  add('reauth', 'account', 'expiry', 'switch');
+  add('reauth', 'account', 'expiry');
   add('running-install', 'update', 'update');
   add('quit', 'quit', 'quit');
-  add('restart', 'quit', 'uninstall');
+  add('restart', 'quit', 'launch');
   add('resume', 'project', 'resume', 'draft');
   add('close', 'quit', 'close');
   add('file-lock', 'uninstall', 'transactions');
@@ -43,8 +56,8 @@ export function expected({ fixture, mutations, smoke, releases }) {
   if (fixture) {
     add('previous', 'install', 'protocol');
     add('running-upgrade', 'update', 'update');
-    add('rollback', 'update', 'transactions', 'offline');
-    add('upgrade', 'update', 'update');
+    add('rollback', 'update', 'transactions');
+    add('upgrade', 'update', 'transactions');
     add('remove-handler', 'uninstall', 'protocol');
     add('register-again', 'install', 'protocol');
     add('shell-wake', 'native', 'links');
@@ -53,6 +66,6 @@ export function expected({ fixture, mutations, smoke, releases }) {
     add('fixture-cleanup', 'uninstall', 'uninstall');
   }
   if (smoke) add('nsis-retry', 'install', 'transactions', 'offline');
-  add('cjk-temp', 'install', 'launch');
+  add('cjk-temp', 'install', 'install');
   return rows;
 }

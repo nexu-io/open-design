@@ -1,7 +1,7 @@
 // Adapted from the Mac installed-module journey (1bd86861).
 // Separate stock Electron host, only for the repository's internal test build.
 // Use installed modules without changing the app bundle or its trust settings.
-import { app, BrowserWindow, dialog, Menu, net, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeTheme, net, shell } from "electron";
 import assert from "node:assert/strict";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -170,6 +170,8 @@ async function main() {
   await once(server, "listening");
   local = "http://127.0.0.1:" + server.address().port + "/studio/";
   await app.whenReady();
+  nativeTheme.themeSource = "light";
+  assert.equal(nativeTheme.shouldUseDarkColors, false);
   const runtime = bootstrapDesktopShell(app.getPath("userData"));
   const editors = [];
   const translate = url => url.replace(local, studio);
@@ -326,7 +328,8 @@ async function main() {
       assert.equal(await value(win), text);
       assert.equal(submissions, 1);
       if (second.getURL() !== url || restoredRequests !== before + 1)
-        return { win: other, reason: "ERR_CONNECTION_REFUSED then Retry did not restore project Two exactly once" };
+        return { win: other, reason: "After ERR_CONNECTION_REFUSED, Retry issued " +
+          (restoredRequests - before) + " requests. Project Two restored: " + (second.getURL() === url) };
       assert.equal(await run(other, "document.querySelector('h1').innerText"), "Two");
       return other;
     });
@@ -351,7 +354,6 @@ async function main() {
     await delay(500);
     assert.equal(submissions, 1);
     assert.equal(activations, 2);
-
     await view.session.cookies.flushStore();
   }
   view.session.flushStorageData();

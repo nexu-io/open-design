@@ -77,3 +77,14 @@ test('signed and internal plans never share IDs or launch an editor on an unavai
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('editor plan reports the exercised axes and does not claim an editor host for an EXE', () => {
+  const editor = expected({ electron: 'stock' });
+  const row = name => editor.find(r => r.id === 'windows.' + name);
+  assert.equal(editor.filter(r => r.axes.host === 'stock-electron').length, 10);
+  assert.equal(row('reconnect').axes.network, 'reconnect');
+  assert.equal(row('reauth').axes.login, 'reauth');
+  assert.equal(row('second-window').axes.windows, '2');
+  assert.equal(row('running-install').axes.host, undefined);
+  assert(expected({ releases: true }).every(r => !r.axes.host));
+});

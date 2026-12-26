@@ -31,7 +31,8 @@ const results = join(out, 'results.jsonl');
 writeFileSync(results, '', { flag: 'wx' });
 // All transitions share one Windows profile. Never split them between hosts.
 if (index !== 1) process.exit(0);
-writeFileSync(join(out, 'expected.json'), JSON.stringify(expected(options), null, 2));
+const plan = expected(options);
+writeFileSync(join(out, 'expected.json'), JSON.stringify(plan, null, 2));
 const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
 const stage = resolve('out/rehearsal/installer');
 const source = resolve(options.exe ?? process.env.OD_WINDOWS_EXE ?? join(stage, setup));
@@ -75,7 +76,9 @@ function checkProfile() {
   assert(data.guest === guest, 'guest profile changed');
 }
 function record(data) {
-  const row = { v: 1, commit, attempt: 1, ...data };
+  const definition = plan.find(item => item.id === data.id);
+  assert(definition && definition.flow === data.flow, 'Unplanned case or flow mismatch');
+  const row = { v: 1, commit, attempt: 1, ...definition, ...data };
   for (const item of row.steps) {
     if (item.status !== 'pass') continue;
     item.assertion = assertions[item.name];
@@ -111,8 +114,7 @@ function step(name, flow, action, evidence = signed ? 'signed' : 'packaged', ena
       status = 'fail';
     }
   }
-  const row = { v: 1, id: 'windows.' + name, suite: 'journey', flow, axes: { scenario: name },
-    status, evidence, platform: 'win32-x64', commit, ms: Date.now() - start, attempt: 1,
+  const row = { id: 'windows.' + name, flow, status, evidence, ms: Date.now() - start,
     steps: [{ name, status, shot }], reason };
   record(row);
   return status === 'pass';
@@ -216,7 +218,7 @@ function internalJourney() {
   const opened = step('first-launch', 'native', () => launch('launch'));
   const editor = options.electron && {
     electron: options.electron, root, work: hosted ? mkdtempSync(join(process.env.RUNNER_TEMP, 'od-editor-')) : '',
-    env, out, plan: expected(options), record, enabled: available,
+    env, out, plan, record, enabled: available,
   };
   if (editor) {
     env.OD_STAGE = stage;

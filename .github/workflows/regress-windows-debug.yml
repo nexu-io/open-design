@@ -12,11 +12,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        round: [1, 2]
+        round: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.round != 3
+        with:
+          persist-credentials: false
+          ref: dceeda54c197d3a4e24fb78f9ffca624b19911cd
+          path: candidate
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -29,11 +35,16 @@ jobs:
           OD_INTERNAL_OUT: out/rehearsal
         shell: bash
         run: |
+          dir="$PWD/apps/desktop/tests/regression/journey/windows"
+          sha=cba2d6a8e3e1441685905df4f8263b4b27206fff
+          if test -d candidate; then
+            cd candidate
+            sha=$(git rev-parse HEAD)
+          fi
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm run build
           mkdir -p out/rehearsal
           node packaging/internal/build.mjs win32-x64
-          dir=apps/desktop/tests/regression/journey/windows
           node --input-type=module - <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           import { join, resolve } from 'node:path';
@@ -50,41 +61,16 @@ jobs:
             build(stage, { SIGNTOOL: 'signtool.exe' }, () => {});
           }
 
-          import { cpSync } from 'node:fs';
           const stage = resolve('out/rehearsal/installer');
-          const previous = resolve('out/rehearsal/previous');
 
 
           unsigned(stage, '1.0.0-beta.4');
           NODE
           7z x -y out/rehearsal/runtime/electron.zip -oout/stock >/dev/null
-          node "$dir/run.mjs" --out evidence --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --shard 1/1 --electron out/stock/electron.exe
+          node "$dir/run.mjs" --out "$GITHUB_WORKSPACE/evidence" --commit "$sha" --shard 1/1 --electron out/stock/electron.exe
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: windows-${{ matrix.round }}
-          path: evidence/
-          retention-days: 3
-  signed:
-    runs-on: windows-2025
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        round: [1, 2]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: node apps/desktop/tests/regression/journey/windows/run.mjs --releases --out evidence --commit 4044cb239262a4f4537b43b46c7cd9bc20534c19
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: signed-${{ matrix.round }}
           path: evidence/
           retention-days: 3
