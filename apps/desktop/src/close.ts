@@ -5,6 +5,7 @@ import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 import { hasUnsent, trackEdits } from "./unsent.js";
+import { isStudioRecovery } from "./studio-recovery.js";
 import { flushDeadline } from "./shutdown.js";
 
 // Observe the browser's own event after all page handlers have run. A synthetic
@@ -77,18 +78,27 @@ type Snapshot = {
 };
 
 // Same-site reloads can reuse a frame. Reset on commits, never 204 probes.
-const documents = new WeakMap<Electron.WebContents, { retry: boolean }>();
-export function editorSnapshot(win: BrowserWindow): Snapshot {
+const documents = new WeakMap<Electron.WebContents, { retry: boolean; editor: object; recovery?: Electron.WebFrameMain }>();
+export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snapshot {
   const view = win.webContents;
   if (!documents.has(view)) {
-    documents.set(view, { retry: false });
-    view.on("did-navigate", () => documents.set(view, { retry: false }));
+    documents.set(view, { retry: false, editor: {} });
+    view.on("did-navigate", (_, url) => {
+      // Only a shell-owned, read-only replacement carries the editor's identity.
+      documents.set(view, isStudioRecovery(view, url)
+        ? { retry: false, editor: documents.get(view)!.editor, recovery: view.mainFrame }
+        : { retry: false, editor: {} });
+    });
   }
   const document = documents.get(view)!;
   const frame = view.mainFrame;
   let edited = false, checked = false;
+  const recovered = () => {
+    const current = documents.get(view)!;
+    return allowRecovery && current.editor === document.editor && !!current.recovery && current.recovery === view.mainFrame;
+  };
   const sameDocument = () => !win.isDestroyed() && view === win.webContents &&
-    documents.get(view) === document && view.mainFrame === frame;
+    ((documents.get(view) === document && view.mainFrame === frame) || recovered());
   async function read(includeDraft: boolean) {
     const code = includeDraft ? "window.editRevision?.(true)" : "window.editRevision?.()";
     let timer: NodeJS.Timeout | undefined;
@@ -111,6 +121,7 @@ export function editorSnapshot(win: BrowserWindow): Snapshot {
     async valid(includeDraft = true, closing: boolean | "probe" = false) {
       if (this.forced || checked) return this.current();
       if (!this.current()) return false;
+      if (recovered()) return true;
       if (this.revision === undefined) return !view.getURL() || view.isCrashed() || view.isLoadingMainFrame();
       try {
         // Subscribe before the last read. A flush must never wait for a renderer.
@@ -133,7 +144,7 @@ export async function allValid(snapshots: Snapshot[], includeDraft = true, closi
 export type Permission = { snapshot: Snapshot; decision: "discard" | "allow" };
 
 export async function lockForLeave(win: BrowserWindow, signal?: AbortSignal, closing = false): Promise<Permission | undefined> {
-  const snapshot = editorSnapshot(win);
+  const snapshot = editorSnapshot(win, closing);
   const decision = decide(win, await probeLeave(win, now() + 5000, signal, false, snapshot, closing), closing ? snapshot : undefined);
   if (decision === "cancel" || signal?.aborted || win.isDestroyed()) return;
   if (!closing || decision === "discard") lockEditor(win);
@@ -262,6 +273,15 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
   });
 }
 
+export function notifyLeaveCancelled(win: BrowserWindow): void {
+  // Let the caller restore the native window before presenting a new sheet.
+  setImmediate(() => {
+    if (win.isDestroyed()) return;
+    const text = useChinese() ? projectText.zh : projectText.en;
+    fireAndLog(dialog.showMessageBox(win, { message: text.leaveCancelled }), "leave_cancelled");
+  });
+}
+
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number, valid: () => boolean) => void, onCancel?: () => void,
   update?: { locked?(): boolean; restarting?(): boolean },
@@ -307,8 +327,14 @@ export function guardClose(
     runtime.reports?.pause(true);
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
-    const snapshots = editors.map(editorSnapshot);
-    const valid = () => snapshots.every(snapshot => snapshot.current());
+    const snapshots = editors.map(editor => editorSnapshot(editor, true));
+    const account = runtime.getState().session;
+    let invalidated = false;
+    const valid = () => {
+      const session = runtime.getState().session;
+      return session.activeAccountId === account.activeAccountId && session.pendingAccountId === account.pendingAccountId &&
+        session.hydrationId === account.hydrationId && snapshots.every(snapshot => snapshot.current());
+    };
     async function consent(): Promise<Decision> {
       // Probe concurrently under the kernel deadline, then ask in window order.
       const deadline = consentDeadlineMs ?? now();
@@ -324,7 +350,10 @@ export function guardClose(
           lockEditor(editor);
         }
       }
-      if (!await allValid(snapshots, true, true)) return "cancel";
+      if (!await allValid(snapshots, true, true) || !valid()) {
+        invalidated = result === "discard" || approved !== undefined || snapshots.some(s => s.forced);
+        return "cancel";
+      }
       return snapshots.some(s => s.forced) ? "discard" : result;
     }
     void consent().catch(() => "cancel" as const).then(decision => {
@@ -348,7 +377,11 @@ export function guardClose(
         });
         if (vetoed) break;
       }
-      if (vetoed) return resume();
+      if (vetoed) {
+        resume();
+        if (invalidated || (approved ?? revision) !== downloads?.revision()) notifyLeaveCancelled(win);
+        return;
+      }
       // The renderer deadline cannot expire a human decision. Retire the old
       // attempt and start a fresh flush only after explicit discard.
       if (runtime.getState().quit.phase === "BeforeUnload" &&
@@ -366,7 +399,11 @@ export function guardClose(
         });
       }
       if (runtime.getState().quit.phase !== "FlushDrafts") return resume();
-      onConsent(flushDeadline(effects, started), valid);
+      onConsent(flushDeadline(effects, started), () => {
+        const current = valid() && revision === downloads?.revision();
+        if (!current && (decision === "discard" || askQuit || approved !== undefined || revision)) notifyLeaveCancelled(win);
+        return current;
+      });
     });
   }
   const quit = (event: Electron.Event) => {

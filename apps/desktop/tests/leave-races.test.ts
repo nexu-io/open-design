@@ -147,3 +147,77 @@ for (const action of ["disk full", "retry", "switch", "update", "other sheet"]) 
     assert.deepEqual(f.second.transitions, action === "switch" ? [] : action === "other sheet" ? [false] : [false, true]);
   });
 }
+
+for (const stage of ["before", "during"]) for (const change of ["recovery", "editor", "other data", "editor then recovery", "sibling edit", "account change"]) {
+  it(`validates a confirmed quit across ${change} ${stage} flush`, budget, async t => {
+    const f = await pair(t);
+    const view = f.first.webContents, sibling = f.second.webContents;
+    cleanDocument(sibling);
+    const watch = Promise.withResolvers<boolean>();
+    const run = sibling.executeJavaScriptInIsolatedWorld;
+    sibling.executeJavaScriptInIsolatedWorld = (world, scripts) =>
+      scripts[0].code.includes("watchLeave") ? watch.promise : run(world, scripts);
+    let prompts = 0, writes = 0;
+    const notices = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    const commit = () => {
+      if (change.startsWith("editor")) view.emit("did-navigate", {}, view.getURL(), 200);
+      if (change !== "editor") {
+        view.emit("did-fail-load", {}, -105, "offline", studio, true);
+        if (change === "other data") void view.loadURL("data:text/html,<textarea>draft</textarea>");
+        view.mainFrame = {};
+        view.emit("did-navigate", {}, view.getURL(), 200);
+        view.isLoadingMainFrame = () => false;
+      }
+      if (change === "sibling edit") watch.resolve(true);
+      if (change === "account change") f.runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId: "B", monotonicNowMs: 10 });
+    };
+    dialog.showMessageBoxSync = (_, options) => {
+      assert.equal(options.buttons[1], "Discard and leave");
+      prompts++;
+      if (stage === "before") commit();
+      return 1;
+    };
+    view.session.cookies.flushStore = async () => {
+      writes++;
+      if (stage === "during") commit();
+      await tick();
+    };
+    f.quit();
+    for (let i = 0; i < 6; i++) await tick();
+    // After consent the kernel rejects ACCOUNT_SWITCH itself.
+    const blockedSwitch = change === "account change" && stage === "during";
+    if (blockedSwitch) assert.equal(f.state().activeAccountId, "A");
+    const exit = change === "recovery" || blockedSwitch;
+    assert.equal(prompts, 1);
+    assert.equal(writes, Number(exit || stage === "during"));
+    assert.equal(f.first.isDestroyed(), exit);
+    assert.equal(f.second.isDestroyed(), exit);
+    assert.equal(f.runtime.getState().quit.phase, exit ? "Terminated" : "Idle");
+    if (exit) assert.equal(await f.exited, 0);
+    else {
+      assert.ok(f.first.isEnabled() && f.second.isEnabled());
+      assert.equal(notices.length, 1);
+      assert.match(notices[0], /cancelled/i);
+    }
+  });
+}
+
+it("reports a stale discard when closing one project without locking its sibling", budget, async t => {
+  const f = await pair(t);
+  cleanDocument(f.second.webContents, true);
+  f.first.transitions.length = 0;
+  const notices = [];
+  dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+  dialog.showMessageBoxSync = () => {
+    const view = f.second.webContents;
+    view.emit("did-navigate", {}, view.getURL(), 200);
+    return 1;
+  };
+  f.second.emit("close", { preventDefault() {} });
+  for (let i = 0; i < 5; i++) await tick();
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /cancelled/i);
+  assert.deepEqual(f.first.transitions, []);
+  assert.ok(f.second.isEnabled() && !f.second.isDestroyed());
+});
