@@ -84,6 +84,7 @@ for (const row of plan) {
   function save(result) {
     const attempt = (attempts.get(row.id) ?? 0) + 1;
     attempts.set(row.id, attempt);
+    console.log(row.id, result.status, result.reason ?? "", result.ms);
     appendFileSync(file, JSON.stringify({ ...result, attempt }) + "\n");
   }
   const first = await run(row, parts);
@@ -96,6 +97,6 @@ for (const row of plan) {
     const result = await run(row, p);
     return result.status === "fail" && result.reason === first.reason;
   }) : parts;
-  writeFileSync(join(failures, row.id + ".json"), JSON.stringify({ action, parts: minimal, original: parts,
+  writeFileSync(join(failures, row.id + ".json"), JSON.stringify({ seed, action, parts: minimal, original: parts,
     flaky: retry.status === "pass", reason: first.reason, commit }, null, 2));
 }
