@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, writeFileSync, openSync, closeSync, readSync, statSync, truncateSync } from "node:fs";
+import { createDownloadPart, publishDownload, removePart } from "@open-design/desktop-adapters";
 import { attachDownloads } from "../../../dist/downloads.js";
 import { overwriteSmoke } from "../../download-smoke.mjs";
 
@@ -59,6 +60,7 @@ export async function transfer({ variant }, _, root) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const url = "http://127.0.0.1:" + server.address().port + "/";
+  let part;
   try {
     if (variant === "copies") { await overwriteSmoke(root, url); return; }
     if (variant === "rfc5987") {
@@ -73,20 +75,22 @@ export async function transfer({ variant }, _, root) {
       if (!await outcome.promise || readFileSync(path, "utf8") !== "test download") return "RFC 5987 name or body lost";
       return;
     }
+    part = await createDownloadPart(path);
     let partial;
     if (variant === "sparse") {
-      writeFileSync(path, "start");
-      if (process.platform === "win32") execFileSync("fsutil.exe", ["sparse", "setflag", path], { stdio: "ignore" });
-      truncateSync(path, offset);
+      writeFileSync(part.path, "start");
+      if (process.platform === "win32") execFileSync("fsutil.exe", ["sparse", "setflag", part.path], { stdio: "ignore" });
+      truncateSync(part.path, offset);
       partial = { etag: '"fixture"', offset, total: offset + 3 };
     }
     const worker = utilityProcess.fork(fileURLToPath(new URL("../../../dist/download-worker.js", import.meta.url)), [], { env: {}, stdio: "ignore" });
     let outcome;
     worker.on("message", data => { if (data.result) outcome = data.result; });
-    worker.once("spawn", () => worker.postMessage({ url, path, partial }));
+    worker.once("spawn", () => worker.postMessage({ url, ...part, partial }));
     const [code] = await once(worker, "exit");
     if (code !== 0 || !outcome) return "no worker outcome";
-    if (["short", "redirect"].includes(variant)) return outcome === "completed" ? "invalid body published" : undefined;
+    if (["short", "redirect"].includes(variant)) return outcome === "completed" || existsSync(path) ? "invalid body published" : undefined;
+    if (outcome === "completed") await publishDownload(part, path);
     if (outcome !== "completed" || !existsSync(path) || statSync(path).size !== (partial?.total ?? 0)) return "wrong byte count";
     if (partial) {
       const fd = openSync(path, "r");
@@ -94,5 +98,5 @@ export async function transfer({ variant }, _, root) {
       try { readSync(fd, bytes, 0, 5, 0); readSync(fd, bytes, 5, 3, offset); } finally { closeSync(fd); }
       if (bytes.toString() !== "startend") return "resume corrupted bytes";
     }
-  } finally { server.closeAllConnections(); server.close(); }
+  } finally { server.closeAllConnections(); server.close(); if (part) await removePart(part); }
 }

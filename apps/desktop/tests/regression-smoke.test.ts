@@ -104,3 +104,15 @@ test("candidate overview retains the first failure, missing rows and unsupported
   assert.deepEqual(data.items.map((rows: unknown[]) => rows.length), [1, 1, 1, 1]);
   assert.doesNotMatch(readFileSync(join(dir, "overview.html"), "utf8"), /<script>/);
 });
+
+test("an interim overview separates outstanding jobs from missing final results", async t => {
+  const { overview } = await import("./regression/ci/overview.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "pending-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jobs = [{ suite: "audit", os: "ubuntu-latest", platform: "linux-x64", artifact: "audit" }];
+  const commit = "b".repeat(40);
+  const interim = overview(dir, dir, commit, jobs, { pending: ["audit"] });
+  assert.equal(interim["not-run"], 0);
+  assert.match(readFileSync(join(dir, "overview.html"), "utf8"), /进行中快照/);
+  assert.equal(overview(dir, dir, commit, jobs)["not-run"], 1);
+});

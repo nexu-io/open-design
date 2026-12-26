@@ -264,7 +264,16 @@ async function main() {
     desktopOptions(data).save({directory:folder});
     const wait = Promise.withResolvers();
     const original = fs.lstat;
-    if (directory==="readonly") chmodSync(folder,0o500);
+    const access = fs.access;
+    // Windows chmod does not change a directory ACL. Simulate access denial only
+    // for the selected fixture folder, keeping fallback and file writes real.
+    if (directory==="readonly" && process.platform==="win32") {
+      fs.access = async (path,...args) => {
+        if (path===folder) throw Object.assign(Error("Read-only folder"), { code:"EACCES" });
+        return access(path,...args);
+      };
+      syncBuiltinESMExports();
+    } else if (directory==="readonly") chmodSync(folder,0o500);
     if (directory==="stalled") {
       // Only the test directory stalls. Chromium and the alternate path stay live.
       fs.lstat = async (path,...args) => {
@@ -309,8 +318,9 @@ async function main() {
     } finally {
       wait.resolve();
       fs.lstat = original;
+      fs.access = access;
       syncBuiltinESMExports();
-      if (directory==="readonly") chmodSync(folder,0o700);
+      if (directory==="readonly" && process.platform!=="win32") chmodSync(folder,0o700);
     }
   });
   await step("update",async () => {

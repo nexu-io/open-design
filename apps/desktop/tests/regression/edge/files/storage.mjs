@@ -218,15 +218,21 @@ export async function recovery({ root, protect }) {
   await old.acknowledge();
   check(readUpdateAttempt(root)?.next === "1.0.0-beta.3", "stale recovery deleted retry");
 }
-export async function restart({ root, protect }) {
-  const dir = join(root, "data");
-  const mod = new URL("../../../../dist/startup.js", import.meta.url).href;
-  const script =
-    "import {armStartup} from " +
-    JSON.stringify(mod) +
-    ';import {mkdtempSync,writeFileSync} from "node:fs";import {join} from "node:path";' +
-    'armStartup(process.argv[1],"1");const stage=mkdtempSync(join(process.argv[1],"od-update-"));' +
-    'writeFileSync(join(stage,"a".repeat(64)+".zip"),"interrupted");process.kill(process.pid,"SIGKILL")';
+// Exercise the real interrupted stage, including the creator's receipt.
+function interruptedUpdate(dir, startup = false) {
+  const boot = new URL("../../../../dist/startup.js", import.meta.url).href;
+  const feed = new URL("./updater/feed.js", import.meta.resolve("@open-design/desktop-adapters")).href;
+  const script = `
+    import { armStartup } from ${JSON.stringify(boot)};
+    import { downloadRelease } from ${JSON.stringify(feed)};
+    if (${startup}) armStartup(process.argv[1], "1");
+    await downloadRelease({ platform: "darwin", sha256: "a".repeat(64), size: 256 },
+      new URL("https://example.invalid/"), process.argv[1], new AbortController().signal,
+      async (_, __, write) => {
+        await write(Buffer.from("interrupted"));
+        process.kill(process.pid, "SIGKILL");
+      });
+  `;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script, dir], { timeout: 10000 });
   check(
     !result.error && (result.signal === "SIGKILL" || (process.platform === "win32" && result.status !== 0)),
@@ -234,8 +240,15 @@ export async function restart({ root, protect }) {
   );
   const abandoned = fs.readdirSync(dir).filter((n) => n.startsWith("od-update-"));
   check(abandoned.length === 1, "interrupted stage missing");
+  const stage = join(dir, abandoned[0]);
+  check(fs.readFileSync(join(stage, "a".repeat(64) + ".zip"), "utf8") === "interrupted", "partial missing");
+  return stage;
+}
+export async function restart({ root, protect }) {
+  const dir = join(root, "data");
+  const stage = interruptedUpdate(dir, true);
   await cleanUpdateStaging(dir);
-  check(!fs.existsSync(join(dir, abandoned[0])), "abandoned stage not reclaimed");
+  check(!fs.existsSync(stage), "abandoned stage not reclaimed");
   const startup = armStartup(dir, "1");
   check(startup.crashes === 1, "lost crash evidence");
   protect(join(root, "downloads", ".od-download-fake01", "saved.txt"));
@@ -244,11 +257,15 @@ export async function restart({ root, protect }) {
 }
 
 export async function update({ root, protect }) {
-  const stage = fs.mkdtempSync(join(root, "od-update-"));
-  const zip = join(stage, "a".repeat(64) + ".zip");
-  fs.writeFileSync(zip, "local fixture");
+  const stage = interruptedUpdate(root);
   await cleanUpdateStaging(root);
   check(!fs.existsSync(stage), "orphan not reclaimed");
+  const swapped = interruptedUpdate(root);
+  const original = join(swapped, "a".repeat(64) + ".zip");
+  fs.renameSync(original, join(root, "saved"));
+  protect(original);
+  const lookalike = fs.mkdtempSync(join(root, "od-update-"));
+  protect(join(lookalike, "a".repeat(64) + ".zip"));
   const second = fs.mkdtempSync(join(root, "od-update-"));
   protect(join(second, "draft"));
   protect(join(second, "b".repeat(64) + ".exe"));
