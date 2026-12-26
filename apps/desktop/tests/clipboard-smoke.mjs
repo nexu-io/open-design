@@ -80,6 +80,24 @@ if (!process.versions.electron) {
       // Avoid macOS traffic lights and wait for the window to become key before trusted input.
       for (let n = 0; n < 100 && !target.isFocused(); n++) await delay(20);
       assert.ok(target.isFocused(), "clipboard window must be focused");
+      if (process.platform === "darwin") {
+        // A key NSWindow can still be presenting the old document. Confirm the
+        // new top-level frame has focus and a painted target before one click.
+        const ready = await target.webContents.executeJavaScript(`
+          new Promise(resolve => {
+            const deadline = performance.now() + 2000;
+            function inspect() {
+              const hit = document.elementFromPoint(115, ${y});
+              if (document.hasFocus() && hit?.tagName === "${frame === target.webContents.mainFrame ? "BUTTON" : "IFRAME"}")
+                resolve(true);
+              else if (performance.now() > deadline) resolve(false);
+              else requestAnimationFrame(inspect);
+            }
+            requestAnimationFrame(inspect);
+          })`);
+        assert.ok(ready, "clipboard target must be visible in the active document");
+        await target.webContents.capturePage();
+      }
       const input = target.webContents.debugger;
       input.attach();
       try {
@@ -92,7 +110,7 @@ if (!process.versions.electron) {
         const result = await frame.executeJavaScript("window.result");
         if (result) return result;
       }
-      throw Error("No trusted click for " + mode);
+      throw Error("No trusted click for " + mode + (target === win ? " in editor" : " in login window"));
     }
     async function denied(...args) {
       assert.equal(await click(...args), "NotAllowedError", args[0]);
