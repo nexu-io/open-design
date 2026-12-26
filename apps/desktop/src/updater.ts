@@ -1,3 +1,4 @@
+import hints from "./i18n/recovery.json" with { type: "json" };
 import { updateOutcome } from "@open-design/desktop-core";
 import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
@@ -198,6 +199,7 @@ export async function checkForUpdate(
     console.warn("Desktop update unavailable");
     if (!manual) return;
     const messages = {
+      date: hints.updateDate,
       disk: ["磁盘空间不足。请腾出空间后再次检查更新。",
         "There is not enough disk space. Free up space and check for updates again."],
       network: ["无法下载更新。请检查网络连接，稍后再试。",

@@ -347,6 +347,7 @@ app.whenReady().then(async () => {
   await probe(probeFeed.source, true);
   assert.match(messages.pop(), /network|网络/);
   for (const [code, en, zh] of [
+    ["CERT_HAS_EXPIRED", /system date.*automatic time sync/, /系统日期.*自动对时/],
     ["ENOSPC", /disk space/, /磁盘空间/], ["EDQUOT", /disk space/, /磁盘空间/],
     ["ECONNRESET", /network/, /网络/], ["UNKNOWN", /contact support/, /联系支持/],
   ]) {
@@ -433,6 +434,7 @@ app.whenReady().then(async () => {
   assert.deepEqual(failures, [
     "update.stage", "update.stage", // Invalid signature and offline manifest.
     // Each preparation failure runs in the background, then manually in English and Chinese.
+    "update.prepare", "update.prepare", "update.prepare", // CERT_HAS_EXPIRED
     "update.prepare", "update.prepare", "update.prepare", // ENOSPC
     "update.prepare", "update.prepare", "update.prepare", // EDQUOT
     "update.prepare", "update.prepare", "update.prepare", // ECONNRESET
