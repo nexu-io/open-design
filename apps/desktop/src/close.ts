@@ -1,4 +1,4 @@
-import type { KernelEffect } from "@open-design/desktop-core";
+import { windowCloseAction, type KernelEffect } from "@open-design/desktop-core";
 import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
@@ -49,7 +49,8 @@ export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
 }
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, updating = false): Promise<Decision> {
+export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, mode: "leave" | "update" | "hide" = "leave"): Promise<Decision> {
+  const updating = mode === "update";
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -88,8 +89,11 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       try {
         choice = dialog.showMessageBoxSync(win, {
           type: "none", defaultId: 0, cancelId: 0,
-          message: zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
-          buttons: zh ? ["取消", "放弃更改并离开"] : ["Cancel", "Discard and leave"],
+          message: mode === "hide"
+            ? (zh ? "可能还有未发送的内容或未保存的更改。仍要关闭窗口并在后台运行吗？" : "You may have unsent text or unsaved changes. Close the window and keep running in the background?")
+            : zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
+          buttons: mode === "hide" ? (zh ? ["取消", "关闭窗口"] : ["Cancel", "Close Window"])
+            : zh ? ["取消", "放弃更改并离开"] : ["Cancel", "Discard and leave"],
         });
       } catch { return cancel(); }
       finish(choice === 1 ? "discard" : "cancel");
@@ -140,7 +144,7 @@ export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
   update?: { locked?(): boolean; restarting?(): boolean; requested(): boolean; idle(): boolean },
   downloads?: { confirm(): boolean; revision(): number },
-  group?: { windows(): BrowserWindow[]; closeOne(): void; busy(): boolean },
+  group?: { windows(): BrowserWindow[]; closeOne(action: "close" | "hide"): void; busy(): boolean },
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -152,7 +156,10 @@ export function guardClose(
     if (pending || update?.locked?.() || runtime.getState().quit.phase !== "Idle") return;
     const reason = update?.requested() ? "auto-update" : "user-quit";
     if (group?.busy()) return;
-    if (local && group && windows().length > 1 && reason === "user-quit") return group.closeOne();
+    if (local && group && reason === "user-quit" && !update?.restarting?.()) {
+      const action = windowCloseAction(process.platform, windows().length);
+      if (action !== "quit") return group.closeOne(action);
+    }
     begin(reason, reason === "user-quit" && !update?.restarting?.() && options().confirmQuit);
   }
   function confirmQuit(): boolean {

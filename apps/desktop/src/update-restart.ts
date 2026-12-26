@@ -84,7 +84,7 @@ export async function prepareRestart(
   async function probeAndFlush(): Promise<boolean> {
     for (const { win } of windows) {
       if (!stable()) return false;
-      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, true);
+      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, "update");
       if (decision !== "allow" || !stable()) return false;
       const profile = win.webContents.session;
       profile.flushStorageData();

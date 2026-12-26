@@ -13,6 +13,7 @@ export function attachLinks(cold: boolean, scheme: string): (
   let focus: (plain?: boolean) => void = plain => {
     if (plain || !pending) pending = plain ? "plain" : "open";
   };
+  if (process.platform === "darwin") app.on("activate", () => focus(true));
   app.on("open-url", (event, url) => {
     event.preventDefault();
     if (activationRequest([url], scheme) === "open") focus();
@@ -61,6 +62,7 @@ export function attachLinks(cold: boolean, scheme: string): (
     }
     select();
     win.on("focus", select);
+    if (process.platform === "darwin") win.on("hide", () => { awaitingInput = false; });
     win.once("ready-to-show", () => {
       shown = true;
       if (focus !== activate) return;

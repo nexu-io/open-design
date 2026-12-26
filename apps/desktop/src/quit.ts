@@ -156,12 +156,19 @@ export function attachQuit(
     catch { /* A failed notice must still veto the close. */ }
     return false;
   }
-  async function closeOne(): Promise<void> {
+  async function closeOne(action: "close" | "hide"): Promise<void> {
     const own = group?.editors.get(win);
     if (!group || !own || group.closingOne) return;
     group.closingOne = true;
     try {
-      if (await confirmLeave(win) === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
+      // Keep the last Mac editor and its session alive for Dock activation.
+      // Downloads and updates remain attached to the same native owner.
+      const hide = action === "hide";
+      if (await confirmLeave(win, undefined, undefined, hide ? "hide" : "leave") === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
+      if (hide) {
+        win.hide();
+        return;
+      }
       if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       try { profile.flushStorageData(); }
       catch {
@@ -180,13 +187,13 @@ export function attachQuit(
   const pause = (): void => {
     if (!updateLocked(runtime) && (windows().length === 1 || intent)) runtime.reports?.pause(true);
   };
-  win.on("close", pause);
+  if (process.platform !== "darwin" || !group) win.on("close", pause);
   app.on("before-quit", pause);
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
     locked: () => updateLocked(runtime), restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
   }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
   group && { windows, busy: () => group.closingOne || group.switching && group.editors.size > 1,
-    closeOne: () => fireAndLog(closeOne(), "close_window") });
+    closeOne: action => fireAndLog(closeOne(action), "close_window") });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
