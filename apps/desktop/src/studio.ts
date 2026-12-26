@@ -256,6 +256,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     return { action: "deny" };
   });
   let initial = true;
+  let rebuilds = 0;
   function loadFailed(url: string, code: number): void {
     if (initial) {
       reports?.record("studio.load");
@@ -270,6 +271,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     else if (main && code !== -3 && url !== recovery) recover();
   });
   view.on("did-navigate", (_, url, status) => {
+    if (status >= 200 && status < 400 && isStudioSite(url)) rebuilds = 0;
     if (url !== expired && url !== recovery) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
       if (status >= 400 && isStudioSite(url)) loadFailed(url, status);
@@ -285,7 +287,17 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     load(expired);
   });
   view.on("render-process-gone", (_, details) => {
-    if (details.reason !== "clean-exit") recover();
+    if (details.reason === "clean-exit" || view.isDestroyed()) return;
+    // Only a successful Studio navigation resets the crash budget. Reuse
+    // the existing recovery record, including its destination and retries.
+    if (++rebuilds > 3) {
+      if (rebuilds === 4) dialog.showErrorBox(displayName, t(zh,
+        "The page keeps crashing. Quit and reopen OpenDesign.", "页面反复崩溃，请退出并重新打开 OpenDesign。"));
+      return;
+    }
+    const page = view.getURL();
+    if (retryTarget(view) || page === expired || page === recovery || page === recoveryPage(zh, true)) load(page);
+    else recover();
   });
   // Preserve the live editor and its pending writes during a temporary disconnect.
   let offline: BrowserWindow | undefined;

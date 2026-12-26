@@ -74,6 +74,18 @@ app.once("browser-window-created", (_, win) => {
       console.log("PASS safe mode, disabled GPU, healthy reset");
       return app.exit(0);
     }
+    if (process.argv.includes("--crash-recovery")) {
+      const original = view.getURL();
+      const loaded = once(view, "did-finish-load", { signal: AbortSignal.timeout(8000) });
+      const gone = once(view, "render-process-gone");
+      view.forcefullyCrashRenderer();
+      await gone;
+      await loaded;
+      assert.equal(view.getURL(), original);
+      assert.match(await view.executeJavaScript("document.body.innerText"), /Studio is unavailable|暂时无法打开 Studio/);
+      console.log("PASS offline renderer rebuilt after a real crash");
+      return app.exit(0);
+    }
     let focused = 0;
     win.focus = () => focused++;
     const originalURL = view.getURL();
