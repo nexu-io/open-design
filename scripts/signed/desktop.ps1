@@ -106,9 +106,14 @@ try {
     $admin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $profilePath = [Environment]::GetFolderPath('UserProfile')
     $env:USERPROFILE = $profilePath
-    $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-    $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
-    $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
+    # Secondary Logon can inherit the runner's cached environment.
+    $env:USERNAME = $identity.Name.Split('\')[-1]
+    $env:HOMEPATH = $profilePath.Substring(2)
+    $env:HOMEDRIVE = $profilePath.Substring(0,2)
+    $env:LOCALAPPDATA = "$profilePath\AppData\Local"
+    $env:APPDATA = "$profilePath\AppData\Roaming"
+    $env:TEMP = "$env:LOCALAPPDATA\Temp"
+    $env:TMP = $env:TEMP
     [IO.Directory]::CreateDirectory($env:TEMP) | Out-Null
     $name = $identity.Name.Split('\')[-1]
     $current = [Diagnostics.Process]::GetCurrentProcess().SessionId
@@ -116,6 +121,7 @@ try {
     if ($admin -or !$current -or $current -ne $session -or $profilePath -ne "C:\Users\$name" -or
         $env:TEMP -ne "$profilePath\AppData\Local\Temp" -or $env:APPDATA -ne "$profilePath\AppData\Roaming" -or
         ($scenario -ne 'standard' -and $name -notmatch '[一-龥]')) { throw 'identity' }
+    Record @{ localKnown=([Environment]::GetFolderPath('LocalApplicationData') -eq $env:LOCALAPPDATA); roamingKnown=([Environment]::GetFolderPath('ApplicationData') -eq $env:APPDATA); tmp=($env:TMP -eq $env:TEMP) }
     $stage = 'desktop'
     Add-Type -Path C:\ODWin\ui.dll
     Record @{ interactive=[DesktopUI]::Interactive() }
