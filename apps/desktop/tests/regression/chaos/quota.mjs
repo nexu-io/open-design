@@ -36,10 +36,12 @@ export function observeQuota(runtime, editors) {
   cleanup.push(() => { runtime.dispatch = dispatch; });
   return {
     record,
-    async verify() {
+    async verify(drafts = ["", ""]) {
+      const resumed = performance.now();
       record("immediate");
-      await delay(7000);
-      const states = record("7s");
+      const usable = s => s.enabled && s.visible && (!native || s.sheets === 0);
+      await delay(250);
+      const ready = record("before-typing");
       let typed = true;
       for (const [i, w] of editors.entries()) {
         const view = w.webContents;
@@ -50,18 +52,21 @@ export function observeQuota(runtime, editors) {
         const key = i ? "b" : "a";
         for (const type of ["mouseDown", "mouseUp"])
           view.sendInputEvent({ type, x: 20, y: 18, button: "left", clickCount: 1 });
+        await view.executeJavaScript("document.querySelector('textarea').setSelectionRange(99,99)");
         view.sendInputEvent({ type: "char", keyCode: key });
         await delay(300);
-        const matches = await view.executeJavaScript("document.querySelector('textarea').value") === key;
-        record("typed-" + i, { matches });
+        const matches = await view.executeJavaScript("document.querySelector('textarea').value") === drafts[i] + key;
+        const after = record("typed-" + i, { matches, elapsed: Math.round(performance.now() - resumed) });
         // Direct renderer injection can succeed under a native sheet.
-        typed &&= matches && w.isEnabled() && w.isFocused();
-        await view.executeJavaScript("document.querySelector('textarea').value = ''");
+        typed &&= matches && usable(after[i]) && w.isFocused() && performance.now() - resumed <= 7000;
       }
+      await delay(Math.max(0, 7000 - (performance.now() - resumed)));
+      const states = record("7s");
       for (const restore of cleanup) restore();
       assert.equal(states.length, 2);
-      assert.ok(states.every(s => s.enabled && s.visible && (!native || s.sheets === 0)), "editor blocked after 7s");
-      assert.ok(typed, "edit did not reach an enabled focused editor");
+      assert.ok(states.every(usable), "editor blocked after 7s");
+      assert.ok(ready.every(usable) && typed, "edit did not reach an enabled focused editor");
+      for (const w of editors) await w.webContents.executeJavaScript("document.querySelector('textarea').value = ''");
     },
   };
 }

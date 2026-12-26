@@ -14,4 +14,4 @@ cp "$suite"/*.mjs "$suite/sheets.m" "$work/$suite/"
 cd "$work"
 pnpm install --frozen-lockfile
 pnpm run typecheck
-node "$suite/run.mjs" --commit "$target" --out "$out" --only quota,late-switch,late-close
+node "$suite/run.mjs" --commit "$target" --out "$out" --only quota,late-switch,late-close,cancel-quit,cancel-update,cancel-switch

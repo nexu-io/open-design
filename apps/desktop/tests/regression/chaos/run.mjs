@@ -85,13 +85,16 @@ for (const [name, flow, script, mode, assertion] of [
 
 const sequenceTest = "regression/chaos/sequence";
 for (const [name, flow, actions, assertion] of [
+  ...["quit", "update", "switch"].filter(k => values.only?.split(",").includes("cancel-" + k)).map(k =>
+    ["cancel-" + k, k === "switch" ? "account" : k, ["open", "cancel-" + k],
+      "Cancelling " + k + " releases editor locks, preserves drafts and accepts typing in both windows within 7s"]),
   ["quota", "quit", ["open", "full", "slow", "input", "quit"], "After ENOSPC both visible editors accept typing without residual sheets at 7s and survive a busy checkpoint"],
   ["feed", "update", ["open", "input", "update", "update", "update", "update", "quit"], "Two windows plus double clicks issue one request per failure; 5xx, oversized, malformed and stalled feeds never reach installation"],
   ["handoff", "account", ["open", "switch", "open", "input", "refresh", "switch", "quit", "ipc", "reload"], "Concurrent login, refresh, reversed IPC and duplicate quit keep the new owner's draft"],
 ]) add(name, flow, assertion, () => isolated(root => {
   const extra = { CHAOS_TRACE: JSON.stringify(actions.map((op, i) => [op, i, 0])) };
-  if (name === "quota") {
-    extra.CHAOS_QUOTA = join(out, "quota.jsonl");
+  if (name === "quota" || name.startsWith("cancel-")) {
+    extra.CHAOS_QUOTA = join(out, name + ".jsonl");
     if (process.platform === "darwin") {
       extra.CHAOS_SHEETS = join(root, "sheets.node");
       const headers = resolve(dirname(process.execPath), "../include/node");

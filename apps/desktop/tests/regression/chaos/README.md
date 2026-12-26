@@ -79,11 +79,17 @@ bash apps/desktop/tests/regression/chaos/recheck.sh "$NEW_SHA" "$PWD/leave-$NEW_
 The script builds an isolated archive of the requested commit, copies only the
 fixtures into it and removes the build on exit. The output must be new. Inspect
 `results.jsonl` and `quota.jsonl` even on failure. The latter records phase
-changes and both windows in creation order. After Keep editing, the probe waits
-a full seven seconds and types in each visible editor. A successful DOM write
+changes and both windows in creation order. After Keep editing, the probe types
+in both visible editors within seven seconds and checks both again at seven seconds. A successful DOM write
 alone cannot prove usability. Both windows must be enabled and focusable, and
 on macOS both native sheet queues must be empty. The local read-only AppKit
 helper builds inside the disposable profile. Other platforms report null for
 sheet counts. The dialog response is simulated. The two leave probes delay the
 second clean reply, before final revision validation. They do not claim to cover
 the interval between the final validation and irreversible commit.
+
+The recheck also opts into three diagnostic cases outside the default manifest.
+`cancel-quit` and `cancel-switch` keep the second editor's draft when prompted.
+`cancel-update` cancels at the update recheck with both editors locked.
+Each case writes its own JSONL timeline, checks both editors and verifies
+the edited document before clearing it for teardown.
