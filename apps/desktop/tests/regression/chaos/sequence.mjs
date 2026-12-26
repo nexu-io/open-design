@@ -253,10 +253,13 @@ async function run() {
         // Enter through ordinary quit, with clean editors and an outstanding WAL checkpoint.
         assert.ok(live().every(editor => !windows.get(editor).draft));
         for (const editor of live()) editor.show();
+        const probe = op === "full" ? (await import("./quota.mjs")).observeQuota(runtime, live()) : undefined;
+        if (probe) { await delay(250); probe.record("before"); }
         const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
         let attempts = 0;
         runtime.shellStore.checkpointWal = () => {
           attempts++;
+          probe?.record("ENOSPC");
           if (op === "full") throw Object.assign(Error("disk full"), { code: "ENOSPC" });
           Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 125);
           return { busy: 1 };
@@ -265,6 +268,7 @@ async function run() {
         app.quit();
         await until(() => prompts > before && runtime.getState().quit.phase === "Idle");
         runtime.shellStore.checkpointWal = checkpoint;
+        await probe?.verify();
         // AppKit may finish re-enabling sibling windows on its next event loop.
         // Record the immediate state as well as the bounded user-visible outcome.
         if (!live().every(editor => editor.isEnabled())) console.log("OBSERVED deferred-enable");

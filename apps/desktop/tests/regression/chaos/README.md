@@ -56,7 +56,7 @@ Run all eight transition probes against the same build with
 The navigation probes click the current textarea before typing because a committed
 duplicate replaces the original document. Only a witnessed trusted edit followed
 by loss receives `trusted-edit-lost`. Missing input evidence fails separately.
-The quota probe shows both editors before quit and waits up to seven seconds
+The quota probe shows both editors before quit and waits seven seconds
 after cancellation for both windows to become enabled.
 
 Sequence and process probes sample Electron child PIDs before exit. The parent
@@ -64,3 +64,26 @@ allows five seconds for those processes to stop, including after a main-process
 crash, before reopening the profile. This detects surviving sampled processes
 only. The check never terminates them and cannot detect a child absent from the
 snapshot. Linux zombie entries are already exited.
+
+## Recheck a leave-protection change
+
+From this branch at the repo root with the new product commit available locally,
+use the pinned Node and pnpm, an interactive display and a writable TMPDIR.
+On macOS install the command line developer tools and use a Node distribution
+with headers under `../include/node` relative to its binary directory.
+
+```sh
+bash apps/desktop/tests/regression/chaos/recheck.sh "$NEW_SHA" "$PWD/leave-$NEW_SHA"
+```
+
+The script builds an isolated archive of the requested commit, copies only the
+fixtures into it and removes the build on exit. The output must be new. Inspect
+`results.jsonl` and `quota.jsonl` even on failure. The latter records phase
+changes and both windows in creation order. After Keep editing, the probe waits
+a full seven seconds and types in each visible editor. A successful DOM write
+alone cannot prove usability. Both windows must be enabled and focusable, and
+on macOS both native sheet queues must be empty. The local read-only AppKit
+helper builds inside the disposable profile. Other platforms report null for
+sheet counts. The dialog response is simulated. The two leave probes delay the
+second clean reply, before final revision validation. They do not claim to cover
+the interval between the final validation and irreversible commit.
