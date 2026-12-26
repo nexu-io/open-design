@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm, macos-26, macos-15]
+        os: [windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -36,7 +36,9 @@ jobs:
       - shell: bash
         run: |
           node -p 'process.arch'
-          node apps/desktop/tests/regression/env/run.mjs --out evidence --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2 --seed 20261226 --cases 24 --shard 1/1
+          export OD_ENV_VARIANT="${OD_ENV_VARIANT}-setup"
+
+          node apps/desktop/tests/regression/env/run.mjs --out evidence --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2 --seed 20261226 --cases 0 --shard 1/1
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

@@ -60,8 +60,8 @@ $links = @((Join-Path $stage 'OneDrive - Fixture/Desktop/OpenDesign.lnk'),(Join-
     tls: "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;",
 
   }[mode] ?? "";
-  const options = { env: { ...env, OD_TEST_SOURCE: join(stage, setup) }, cwd: stage, timeout: 30000, encoding: "utf8" };
-  const invoke = (file, command) => spawnSync(file, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", policy,
+  const options = { env: { ...env, OD_TEST_SOURCE: join(stage, setup) }, cwd: stage, timeout: 45000, stdio: "ignore" };
+  const invoke = (file, command) => spawnSync(file, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", policy,
     "-Command", "$ErrorActionPreference='Stop';" + command], options);
   try {
     const result = invoke(mode === "disabled" ? join(stage, "absent.exe") : ps,
@@ -73,7 +73,7 @@ $links = @((Join-Path $stage 'OneDrive - Fixture/Desktop/OpenDesign.lnk'),(Join-
         } finally { $lock.Dispose() }
       ` : prelude + "& ./setup-files.ps1 install $env:OD_TEST_SOURCE");
     if (result.status !== 0) {
-      if (result.error && result.error.code !== "ENOENT") return "Installer probe unavailable";
+      if (result.error && result.error.code !== "ENOENT") return "Installer probe timed out or unavailable";
       const nsi = readFileSync(join(stage, "beta.nsi"), "utf8");
       const message = nsi.match(/LangString Failed .*LANG_ENGLISH.*$/m)?.[0] ?? "";
       const guidance = mode === "locked" ? /in use|lock|close/i : mode === "long-path" ? /shorter|length/i : /powershell|policy|administrator/i;
@@ -85,9 +85,12 @@ $links = @((Join-Path $stage 'OneDrive - Fixture/Desktop/OpenDesign.lnk'),(Join-
     if (check.status !== 0 || !readFileSync(join(stage, programs, main.slice(0, -4), main)).equals(bytes))
       return "Wrong installed bytes, registration or shortcut";
   } finally {
-    const clean = spawnSync(ps, ["-NoProfile", "-Command",
-      "if(Test-Path -LiteralPath '" + key + "'){Remove-Item -LiteralPath '" + key + "' -Recurse -Force -ErrorAction Stop}"], { timeout: 10000 });
-    if (clean.status !== 0) throw Error("Fixture cleanup failed");
+    const reg = join(process.env.SystemRoot, "System32/reg.exe");
+    const hive = key.replace("HKCU:", "HKCU");
+    const registry = args => spawnSync(reg, args, { timeout: 15000, stdio: "ignore" }).status;
+    const exists = registry(["query", hive]);
+    if (exists !== 1 && (exists !== 0 || registry(["delete", hive, "/f"]) !== 0))
+      throw Error("Fixture cleanup failed");
   }
 }
 
