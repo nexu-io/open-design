@@ -59,26 +59,31 @@ export function createWindowState(root: string) {
     let bounds = saved ? visibleBounds(saved.bounds) : centered();
     let stable = bounds;
     let maximized = saved?.maximized ?? false;
-    let entering = saved?.fullscreen ?? false;
+    let inFullscreen = saved?.fullscreen ?? false;
     let timer: NodeJS.Timeout | undefined;
     let settle: NodeJS.Timeout | undefined;
     let lastWrite = current ? undefined : JSON.stringify(saved);
 
     win.setBounds(bounds);
     win.once("show", () => {
-      // AppKit restores the window frame captured on entry to the Space.
-      // Recreate the zoomed frame first so leaving fullscreen restores it.
-      if (maximized && (!entering || process.platform === "darwin")) win.maximize();
-      if (entering) win.setFullScreen(true);
+      if (inFullscreen) win.setFullScreen(true);
+      else if (maximized) win.maximize();
     });
-    win.on("enter-full-screen", () => { entering = false; });
+    // AppKit clears isFullScreen before it finishes restoring the normal
+    // frame. Keep the saved zoom through that transition.
+    win.on("enter-full-screen", () => { inFullscreen = true; });
     win.on("leave-full-screen", () => {
-      entering = false;
-      if (maximized && !win.isMaximized()) win.maximize();
+      inFullscreen = false;
+      if (!maximized) return;
+      const restore = () => {
+        if (!win.isDestroyed() && !win.isFullScreen() && !win.isMaximized()) win.maximize();
+      };
+      if (process.platform === "darwin") setImmediate(restore);
+      else restore();
     });
 
     function snapshot(): State {
-      const fullscreen = entering || win.isFullScreen();
+      const fullscreen = inFullscreen || win.isFullScreen();
       if (!fullscreen && !win.isMinimized()) {
         maximized = win.isMaximized();
         if (!maximized) bounds = win.getBounds();
@@ -104,7 +109,7 @@ export function createWindowState(root: string) {
       timer = setTimeout(flush, 300);
     }
     function geometryChanged(): void {
-      if (!entering && !win.isFullScreen() && !win.isMaximized() && !win.isMinimized()) {
+      if (!inFullscreen && !win.isFullScreen() && !win.isMaximized() && !win.isMinimized()) {
         bounds = win.getBounds();
         clearTimeout(settle);
         settle = setTimeout(() => { stable = bounds; }, 40);
@@ -146,7 +151,7 @@ export function createWindowState(root: string) {
     win.on("resize", geometryChanged);
     win.on("maximize", modeChanged);
     win.on("unmaximize", () => {
-      if (!entering && !win.isFullScreen()) maximized = false;
+      if (!inFullscreen && !win.isFullScreen()) maximized = false;
       schedule();
     });
     win.on("enter-full-screen", modeChanged);
