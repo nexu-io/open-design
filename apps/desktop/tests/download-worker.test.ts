@@ -1,6 +1,7 @@
+import { downloadIdentity } from "../dist/download-identity.js";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,7 +41,9 @@ for (const [kind, headers, total] of [
     });
     try { await import("../dist/download-worker.js?" + kind); }
     finally { hooks.deregister(); }
-    port.emit("message", { data: { url: "https://assets.invalid/file", path } });
+    writeFileSync(path, "", { flag: "wx" });
+    const fileId = downloadIdentity(statSync(path, { bigint: true }));
+    port.emit("message", { data: { url: "https://assets.invalid/file", path, fileId } });
     assert.equal(await exited.promise, 0);
     assert.equal(readFileSync(path, "utf8"), "xxxx");
     assert.deepEqual(messages.pop(), { result: "completed" });

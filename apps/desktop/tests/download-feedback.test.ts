@@ -873,3 +873,32 @@ for (const zh of [true, false]) it("keeps both save dialogs open when folder che
   assert.equal(suggested, join(path, "export.txt"));
   assert.equal(notices.length, 2);
 });
+
+for (const replacement of ["file", "directory"]) it("preserves a replaced download " + replacement + " during cleanup", async t => {
+  const { renameSync, readFileSync, linkSync } = await import("node:fs");
+  const { begin, downloads, path } = setup(t);
+  let part: string;
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  utilityProcess.fork = () => {
+    const child = Object.assign(new EventEmitter(), { postMessage(data) {
+      part = data.path;
+      writeFileSync(part, "original");
+      if (replacement === "directory") {
+        const directory = dirname(part);
+        renameSync(directory, directory + ".old");
+        mkdirSync(directory);
+        linkSync(join(directory + ".old", "part"), part);
+      } else {
+        renameSync(part, part + ".old");
+        writeFileSync(part, "replacement");
+      }
+      child.emit("message", { result: "failed" });
+      child.emit("exit", 0);
+    } });
+    queueMicrotask(() => child.emit("spawn"));
+    return child;
+  };
+  begin(1, 0, "https://assets.open-design.ai/file");
+  await downloads.pending;
+  assert.equal(readFileSync(part!, "utf8"), replacement === "file" ? "replacement" : "original");
+});

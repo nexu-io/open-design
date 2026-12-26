@@ -1,3 +1,4 @@
+import { downloadIdentity } from "./download-identity.js";
 import storageCopy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
 import { probeFolder } from "./download-folder.js";
@@ -7,7 +8,7 @@ import type { PartialDownload } from "./download-worker.js";
 import { useChinese as chinese, downloadPath, options } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
-import { link, lstat, mkdtemp, rm, rmdir } from "node:fs/promises";
+import { link, lstat, mkdtemp, open, rm, rmdir } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireAndLog } from "@open-design/desktop-adapters";
@@ -21,8 +22,21 @@ class SaveFailure extends Error {
 
 // A retry can save into this directory while the previous cleanup is stalled.
 // Remove only this attempt's part and let the filesystem enforce emptiness.
-async function removePart(path: string): Promise<void> {
-  await rm(path, { force: true });
+interface Part { path: string; directoryId: string; fileId?: string }
+
+async function matches(path: string, id: string | undefined, directory = false): Promise<boolean> {
+  if (!id) return false;
+  const stat = await lstat(path, { bigint: true });
+  return (directory ? stat.isDirectory() : stat.isFile()) && downloadIdentity(stat) === id;
+}
+
+async function removePart({ path, directoryId, fileId }: Part, keepDirectory = false): Promise<void> {
+  if (!await matches(dirname(path), directoryId, true)) return;
+  if (fileId) {
+    if (!await matches(path, fileId)) return;
+    await rm(path, { force: true });
+  }
+  if (keepDirectory || !await matches(dirname(path), directoryId, true)) return;
   try { await rmdir(dirname(path)); }
   catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
@@ -30,13 +44,13 @@ async function removePart(path: string): Promise<void> {
   }
 }
 
-async function cleanupDownload(path: string): Promise<void> {
+async function cleanupDownload(part: Part): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<"timeout">(resolve => {
     timer = setTimeout(() => resolve("timeout"), 250);
   });
   try {
-    const result = await Promise.race([removePart(path), deadline]);
+    const result = await Promise.race([removePart(part), deadline]);
     if (result === "timeout") console.warn("Download cleanup failed", result);
   } catch (error) {
     console.warn("Download cleanup failed", storageFailure(error) ?? "unknown");
@@ -388,13 +402,27 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
       if (choice.response !== 1 || stale()) return;
     }
     const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
-    let path = join(directory, "part");
+    const stat = await lstat(directory, { bigint: true });
+    const directoryId = downloadIdentity(stat);
+    if (!stat.isDirectory() || !directoryId) throw Error("Unverified download directory");
+    let part: Part = { path: join(directory, "part"), directoryId };
     let transfer: ReturnType<typeof feedback.start> | undefined;
     try {
       let partial: PartialDownload | undefined;
       let attempt = 0;
       for (;;) {
         await waitForEditor();
+        if (stale()) return;
+        const { path } = part;
+        if (!await matches(directory, directoryId, true)) throw Error("Download directory changed");
+        if (!partial) {
+          const handle = await open(path, "wx", 0o600);
+          try {
+            const id = downloadIdentity(await handle.stat({ bigint: true }));
+            if (!id) throw Error("Unverified download file");
+            part.fileId = id;
+          } finally { await handle.close(); }
+        }
         if (stale()) return;
         transfer = feedback.start(owner);
         const child = utilityProcess.fork(fileURLToPath(new URL("./download-worker.js", import.meta.url)), [], {
@@ -413,7 +441,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
         });
         const code = await new Promise<number>(resolve => {
           child.once("exit", code => { children.delete(child); resolve(code); });
-          child.once("spawn", () => child.postMessage({ url, path, partial }));
+          child.once("spawn", () => child.postMessage({ url, path, partial, fileId: part.fileId }));
         });
         // A clean exit alone cannot authorize publishing a partial file.
         if (code !== 0) throw Error("Worker exited unexpectedly");
@@ -429,10 +457,12 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
         if (response !== 0 || stale()) return;
         partial = next;
         if (!partial) {
-          await rm(path, { force: true });
-          path = join(directory, "part-" + ++attempt);
+          await removePart(part, true);
+          part = { path: join(directory, "part-" + ++attempt), directoryId };
         }
       }
+      const { path } = part;
+      if (!await matches(directory, directoryId, true) || !await matches(path, part.fileId)) throw Error("Download changed");
       // Link is exclusive even if another editor saves immediately before publication.
       const { dir, name, ext } = parse(result.filePath);
       for (let index = original ? 1 : 0; index <= 999; index++) {
@@ -454,7 +484,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
       throw error;
     } finally {
       if (stale()) transfer?.finish({ state: "cancelled" });
-      const cleanup = cleanupDownload(path);
+      const cleanup = cleanupDownload(part);
       cleaning.add(cleanup);
       void cleanup.then(() => cleaning.delete(cleanup));
     }

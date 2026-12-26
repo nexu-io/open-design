@@ -1,7 +1,7 @@
+import { downloadIdentity } from "./download-identity.js";
 import { storageFailure } from "./storage-errors.js";
 import { net } from "electron";
-import { createWriteStream } from "node:fs";
-import { lstat, statfs } from "node:fs/promises";
+import { lstat, open, statfs } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 
@@ -79,7 +79,13 @@ process.parentPort.once("message", async ({ data }) => {
       }
     }
     network = true;
-    await pipeline(response.body, stream, createWriteStream(path, { flags: partial ? "a" : "wx", mode: 0o600 }));
+    const handle = await open(path, "r+");
+    try {
+      const stat = await handle.stat({ bigint: true });
+      if (!stat.isFile() || stat.nlink !== 1n || stat.size !== BigInt(offset) ||
+          !data.fileId || downloadIdentity(stat) !== data.fileId) throw Error("Download file changed");
+      await pipeline(response.body, stream, handle.createWriteStream({ start: offset }));
+    } finally { await handle.close(); }
     if (total && received !== total) throw Error("Incomplete body");
     finish("completed");
   } catch (error) {
