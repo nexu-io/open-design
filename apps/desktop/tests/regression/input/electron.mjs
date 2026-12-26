@@ -1,0 +1,93 @@
+import { app, BrowserWindow, clipboard, dialog } from "electron";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { trackEdits } from "../../../dist/unsent.js";
+import { confirmLeave } from "../../../dist/close.js";
+import { registerEditor, prepareRestart } from "../../../dist/update-restart.js";
+
+const root = process.env.OD_INPUT_ROOT;
+const { rows, commit, results } = JSON.parse(readFileSync(join(root, "plan.json")));
+mkdirSync(join(root, "profile"));
+app.setPath("userData", join(root, "profile"));
+app.setPath("downloads", root);
+app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
+app.on("window-all-closed", () => {});
+dialog.showMessageBoxSync = (_, options) => options.cancelId;
+const composition = { zh: "拼", ja: "かな", ko: "한" };
+async function draft({ kind }, flow) {
+  const win = new BrowserWindow({ show: false, webPreferences: { spellcheck: false } });
+  try {
+    const view = win.webContents;
+    trackEdits(view);
+    const run = code => view.executeJavaScript(code);
+    await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
+      '<textarea></textarea><div contenteditable></div><aside></aside><input>' +
+      (kind === "frame" ? '<iframe srcdoc="<textarea></textarea>"></iframe>' : "")));
+    const selector = ({
+      frame: 'frames[0].document.querySelector("textarea")',
+      shadow: 'document.querySelector("aside").attachShadow({mode:"open"}).appendChild(document.createElement("textarea"))',
+      multiple: 'document.querySelector("input")', rich: 'document.querySelector("div")', image: 'document.querySelector("div")',
+    })[kind] ?? 'document.querySelector("textarea")';
+    await run('window.field = ' + selector + '; field.focus()');
+    let expected = "草稿";
+    let read = "field.value";
+    if (kind in composition) {
+      expected = composition[kind];
+      await run('window.composing=false; field.oncompositionupdate=()=>window.composing=true; field.oncompositionend=()=>window.composing=false; true');
+      view.debugger.attach();
+      await view.debugger.sendCommand("Input.imeSetComposition", { text: expected, selectionStart: 1, selectionEnd: 1 });
+      if (!await run("window.composing")) throw Error("fixture");
+    } else if (kind === "file") {
+      await run('field.ondrop=e=>{e.preventDefault();window.files=[...e.dataTransfer.files]}; const dt=new DataTransfer();dt.items.add(new File(["file"],"附件.txt"));field.dispatchEvent(new DragEvent("drop",{dataTransfer:dt}))');
+      read = "window.files[0].name";
+      expected = "附件.txt";
+    } else if (["image", "rich", "large"].includes(kind)) {
+      if (kind === "large") {
+        expected = "文".repeat(1048576);
+        await clipboard.writeText(expected);
+      } else {
+        const image = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">';
+        await clipboard.writeHTML(kind === "image" ? image : "<b>草稿</b>");
+        read = kind === "image" ? 'field.querySelector("img")?.tagName' : 'field.querySelector("b")?.textContent';
+        if (kind === "image") expected = "IMG";
+      }
+      view.paste();
+      for (let i = 0; i < 100 && !await run(read); i++) await delay(25);
+    } else {
+      if (kind === "space") expected = "   ";
+      await view.insertText(expected);
+      if (kind === "undo") { view.undo(); expected = ""; }
+      if (kind === "multiple") await run('document.querySelector("textarea").focus()');
+    }
+    if (await run(read) !== expected) throw Error("fixture");
+    let allowed;
+    if (flow === "update") {
+      const runtime = { getState: () => ({ session: { phase: "Active" }, boot: {}, quit: { phase: "Idle" } }),
+        shellStore: { checkpointWal: () => ({ busy: false }) } };
+      registerEditor(runtime, { win, switching: () => false, idle: () => true });
+      allowed = await prepareRestart(runtime, win, async () => () => {}, () => {});
+    } else allowed = await confirmLeave(win) === "allow";
+    if (allowed !== ["space", "undo"].includes(kind)) return allowed ? "allowed with content" : "blocked empty editor";
+    if (await run(read) !== expected) return "editor contents changed";
+  } finally { win.destroy(); }
+}
+
+const handlers = { draft };
+app.whenReady().then(async () => {
+  for (const { assertion, ...row } of rows) {
+    const start = performance.now();
+    function record(status, reason) {
+      appendFileSync(results, JSON.stringify({ ...row, v: 1, commit, status, reason, attempt: 1,
+        ms: Math.round(performance.now() - start), steps: [{ name: row.axes.group, status, assertion, shot: null }] }) + "\n");
+    }
+    const timer = setTimeout(() => { record("blocked", "case timeout"); app.exit(2); }, 20000);
+    try {
+      const reason = await handlers[row.axes.group](row.axes, row.flow);
+      record(reason ? "fail" : "pass", reason);
+    } catch (error) {
+      record("blocked", error.message === "fixture" ? "fixture input missing" : "fixture error " + error.name);
+    } finally { clearTimeout(timer); }
+  }
+  app.exit(0);
+}).catch(() => app.exit(2));
