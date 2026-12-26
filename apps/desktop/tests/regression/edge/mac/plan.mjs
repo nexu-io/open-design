@@ -12,16 +12,16 @@ export const pool = {
 const portable = ["stage", "download", "verify", "collision", "link", "missing", "file", "denied"];
 export const signed = ["signed-download", "signed-verify", "upgrade", "unpack", "replace", "restart", "rollback", "two-copies"];
 export const locations = ["path-home", "path-rename", "path-image", "path-case-sensitive", "path-no-write", "path-downloads", "path-translocation-path", "full"];
-const native = [...locations, "dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
+const native = [...locations, "invalid", "dialog", "busy", "dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
   "read-only", "image", "translocation-path", "downloads", "no-write", ...signed];
 export const unavailable = {
   windows: "8.3, UNC, mapped drives and junctions require Windows.",
-  invalid: "A POSIX component cannot contain slash or NUL.",
+
   removable: "Physical external volume and hot unplug need a disposable device.",
   cloud: "No isolated File Provider domain for cloud placeholders.",
-  busy: "Open files on APFS do not impose mandatory Windows sharing locks.",
+
   quarantine: "No deterministic Gatekeeper translocation session on hosted runners.",
-  dialog: "Offline smoke entry does not drive the interactive update dialog.",
+
 };
 const hash = value => createHash("sha256").update(value).digest("hex");
 export function generate(seed, count, history = []) {
@@ -41,9 +41,11 @@ export function generate(seed, count, history = []) {
   const names = Object.keys(pool);
   names.forEach((name, i) => add(portable[i % 4], [name]));
   for (const s of new Set(["20261226", ...seed.split(",")])) {
-    for (let i = 0; i < (s === "20261226" ? Math.max(count, 12) : count); i++) {
+    const start = all.size;
+    const limit = s === "20261226" && seed !== s ? Math.min(Math.max(count, 12), 100) : count;
+    for (let i = 0; i < limit || (limit >= 1000 && all.size - start < limit); i++) {
       const bytes = Buffer.from(hash(s + ":" + i), "hex");
-      const actions = [...portable, "home", "overwrite", "rename", "reinstall", "case-sensitive", "upgrade"];
+      const actions = i >= 100 ? [...portable, "path-home", "path-rename", "path-no-write", "path-downloads", "path-translocation-path"] : [...portable, "home", "overwrite", "rename", "reinstall", "case-sensitive", "upgrade"];
       add(actions[bytes[0] % actions.length], Array.from(bytes.subarray(2, 3 + bytes[1] % 4), n => names[n % names.length]));
     }
   }
@@ -64,4 +66,23 @@ export async function minimize(parts, reproduces) {
     }
   }
   return parts;
+}
+
+// Longest processing time first. Previous timings can override cold-start estimates.
+export function distribute(plan, total, timings = {}) {
+  const shards = Array.from({ length: total }, () => ({ load: 0, rows: [] }));
+  function duration({ id, axes: { action } }) {
+    if (Number.isFinite(timings[id]) && timings[id] > 0) return timings[id];
+    if (signed.includes(action)) return action === "upgrade" ? 45000 : 60000;
+    if (["case-sensitive", "image", "overwrite", "reinstall"].includes(action)) return 16000;
+    if (["path-case-sensitive", "path-image", "full", "dialog"].includes(action)) return 3000;
+    if (portable.includes(action) || Object.hasOwn(unavailable, action)) return 25;
+    return locations.includes(action) ? 70 : 9500;
+  }
+  for (const row of plan.toSorted((a, b) => duration(b) - duration(a))) {
+    const bucket = shards.reduce((a, b) => a.load <= b.load ? a : b);
+    bucket.rows.push(row);
+    bucket.load += duration(row);
+  }
+  return shards.map(s => s.rows);
 }

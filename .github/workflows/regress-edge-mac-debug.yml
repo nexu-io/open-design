@@ -11,13 +11,13 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     env:
-      SUBJECT: e7a0fc8833d506748db0be8e9a2a58739860ce40
-      SHARD: ${{ matrix.shard }}/2
+      SUBJECT: b9664643c72dbc84a15f3ce42f19b44a132aad2c
+      SHARD: ${{ matrix.shard }}/3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -87,9 +87,11 @@ jobs:
           hdiutil detach "$m" >/dev/null
           trap - EXIT
           export OD_MAC_NEW_SHA256="$(shasum -a 256 "$OD_MAC_NEW_ZIP" | cut -d ' ' -f 1)"
+          ditto -x -k "$OD_INTERNAL_OUT/runtime/electron.zip" "$RUNNER_TEMP/runtime"
+          export OD_MAC_ELECTRON="$RUNNER_TEMP/runtime/Electron.app/Contents/MacOS/Electron"
           mkdir -p results
           printf '%s\n' "$arch" "$SUBJECT" "${digest[2]}" "${digest[3]}" "$OD_MAC_NEW_SHA256" > results/inputs.txt
-          node "$r/edge/mac/run.mjs" --commit "$SUBJECT" --out results --cases 100 --seed 20261227 --shard "$SHARD"
+          node "$r/edge/mac/run.mjs" --commit "$SUBJECT" --out results --cases 1000 --seed 20261227 --shard "$SHARD"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

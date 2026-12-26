@@ -4,13 +4,14 @@ import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { generate, minimize, unavailable, signed, locations } from "./plan.mjs";
+import { policy } from "./policy.mjs";
+import { distribute, generate, minimize, unavailable, signed, locations } from "./plan.mjs";
 import { sandbox } from "./sandbox.mjs";
 import { staging } from "./staging.mjs";
 
 const { values } = parseArgs({ options: Object.fromEntries(
   ["out","commit","seed","cases","shard"].map(name => [name, { type: "string" }])) });
-const { out, commit, seed = commit, cases = "12", shard = "1/1" } = values;
+const { out, commit, seed = commit, cases = "1000", shard = "1/1" } = values;
 assert(out && /^[a-f0-9]{40}$/.test(commit) && /^\d+$/.test(cases) && Number(cases) <= 10000);
 const [index, total] = shard.split("/").map(Number);
 assert(/^\d+\/\d+$/.test(shard) && index > 0 && index <= total);
@@ -35,7 +36,7 @@ for (const [key, count] of seeds) {
   for (const entry of generate(key, count, history)) corpus.set(entry.key, entry);
 }
 writeFileSync(join(failures, "seeds.json"), JSON.stringify([...seeds]));
-const plan = [...corpus.values()].flatMap(c => {
+const all = [...corpus.values()].flatMap(c => {
   const targets = c.family === "risk" || process.platform === "darwin" ? [platform] : ["darwin-arm64", "darwin-x64"];
   return targets.map(p => {
     const flow = c.action === "reinstall" ? "uninstall" :
@@ -43,7 +44,10 @@ const plan = [...corpus.values()].flatMap(c => {
     return { id: "edge.mac." + c.key + "." + p, suite: c.family, flow, platform: p,
       axes: { action: c.action, pathParts: c.parts.join(",") } };
   });
-}).filter((_, i) => i % total === index - 1);
+});
+const timings = process.env.OD_EDGE_TIMINGS ? JSON.parse(readFileSync(process.env.OD_EDGE_TIMINGS)) : {};
+const plan = distribute(all, total, timings)[index - 1];
+if (index === 1) writeFileSync(join(out, "policy.json"), JSON.stringify(policy(seed, Number(cases) >= 1000 ? 100000 : 500)));
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2));
 writeFileSync(join(out, "seeds.json"), JSON.stringify({ seed, cases, shard }));
 const file = join(out, "results.jsonl");
@@ -62,13 +66,14 @@ async function run(row, parts) {
   try {
     if (Object.hasOwn(unavailable, action)) reason = unavailable[action];
     else if (row.suite === "journey" && !hosted) reason = "Requires GitHub-hosted macOS 15 on the target architecture.";
-    else if (row.suite === "journey" && !locations.includes(action) && !signed.includes(action) && !process.env.OD_MAC_DMG) reason = "Missing internal DMG.";
+    else if (row.suite === "journey" && !locations.includes(action) && !["invalid","dialog"].includes(action) && !signed.includes(action) && !process.env.OD_MAC_DMG) reason = "Missing internal DMG.";
     else if (signed.includes(action) && !(process.env.OD_MAC_NEW_ZIP && process.env.OD_MAC_NEW_SHA256 && process.env.OD_MAC_BETA2_DMG && process.env.OD_MAC_BETA2_SHA256)) reason = "Missing verified beta.2 DMG or beta.3 ZIP.";
     if (reason) status = "blocked";
     else {
       const fn = row.suite === "risk" ? staging : (await import("./native.mjs")).native;
       assertion = await sandbox(parts, b => fn(action, b));
-      if (row.suite === "journey" && !locations.includes(action)) evidence = signed.includes(action) ? "signed" : "packaged";
+      if (action === "dialog") evidence = "electron";
+      else if (row.suite === "journey" && !locations.includes(action) && action !== "invalid") evidence = signed.includes(action) ? "signed" : "packaged";
     }
   } catch (error) {
     status = error.blocked ? "blocked" : "fail";
@@ -89,6 +94,7 @@ for (const row of plan) {
   }
   const first = await run(row, parts);
   save(first);
+  timings[row.id] = first.ms;
   if (first.status !== "fail") continue;
   process.exitCode = 1;
   const retry = await run(row, parts);
@@ -100,3 +106,5 @@ for (const row of plan) {
   writeFileSync(join(failures, row.id + ".json"), JSON.stringify({ seed, action, parts: minimal, original: parts,
     flaky: retry.status === "pass", reason: first.reason, commit }, null, 2));
 }
+
+writeFileSync(join(out, "timings.json"), JSON.stringify(timings));

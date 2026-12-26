@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { openSync, closeSync, fstatSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { checkUpdateLocation, stageUpdate, UpdateLocationError, updateFailureKind } from "@open-design/desktop-adapters";
 import { loopback } from "../../../update-source.mjs";
@@ -58,6 +58,20 @@ export async function native(action, box) {
   assert(realpathSync(box.root) === box.root && box.root.startsWith(realpathSync(tmpdir()) + "/od-edge-"));
   assert(process.platform === "darwin" && process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted");
   const { root, home, downloads, temp, data, verify } = box;
+  if (action === "invalid") {
+    assert.throws(() => mkdirSync(join(home, "illegal\0name")), { code: "ERR_INVALID_ARG_VALUE" });
+    assert.throws(() => mkdirSync(join(home, "a".repeat(256))), { code: "ENAMETOOLONG" });
+    assert.throws(() => mkdirSync(join(home, "missing/child")), { code: "ENOENT" });
+    return "NUL、超长单段和缺少中间目录分别被系统拒绝，哨兵未变。";
+  }
+  if (action === "dialog") {
+    if (!process.env.OD_MAC_ELECTRON) blocked("Missing stock Electron for the native sheet.");
+    const logs = exec(process.env.OD_MAC_ELECTRON, [join(import.meta.dirname, "dialog.mjs")], {
+      cwd: home, timeout: 30000, env: { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+    });
+    assert(logs.includes("OD_DIALOG_OK"));
+    return "本地更新源只收到清单请求，错误位置触发原生弹窗，正文说明移到应用程序且不含路径。";
+  }
   if (locations.includes(action)) {
     const kind = action.slice(5);
     return volume(box, action === "full" ? action : kind, async dir => {
@@ -92,7 +106,7 @@ export async function native(action, box) {
     const png = join(home, guest ? "restart.png" : "installed.png");
     if (existsSync(png)) renameSync(png, join(temp, "prior.png"));
     const result = spawnSync(executable(path), ["--internal-install-smoke", ...(guest ? ["--smoke-restart"] : [])],
-      { cwd: home, env: { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: temp, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+      { cwd: home, env: { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
         encoding: "utf8", timeout: interrupt ? 150 : 90000, killSignal: "SIGKILL" });
     if (interrupt) {
       if (result.signal !== "SIGKILL") blocked("Restart did not reach the interruption point.");
@@ -148,6 +162,16 @@ export async function native(action, box) {
           assert.equal(version(app), version(src));
         }
         copy();
+        if (action === "busy") {
+          const fd = openSync(executable(app), "r");
+          try {
+            const original = fstatSync(fd);
+            renameSync(app, join(root, "still-open.app"));
+            copy();
+            assert.notEqual(lstatSync(executable(app)).ino, original.ino);
+            assert.equal(fstatSync(fd).size, original.size);
+          } finally { closeSync(fd); }
+        }
         if (action === "overwrite" || action === "reinstall") {
           launch(app);
           if (action === "reinstall") remove();
