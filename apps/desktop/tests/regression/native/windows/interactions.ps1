@@ -103,9 +103,10 @@ function CheckFolder {
     $ok = [Native]::GetDlgItem($dialogHandle,1)
     Check ($ok -ne [IntPtr]::Zero) 'folder-idok'
     $button = [Windows.Automation.AutomationElement]::FromHandle($ok)
-    Check ($button.Current.ControlType -eq [Windows.Automation.ControlType]::Button) 'folder-control'
+    # The shell's split button is not consistently a UIA Button. Use the
+    # dialog's default command, then independently read the persisted path.
     Check ($button.Current.IsEnabled) 'folder-disabled'
-    $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Check ([Native]::PostMessage($dialogHandle,0x111,[IntPtr]1,$ok)) 'folder-confirm'
     $prefs = Join-Path $env:APPDATA "$name\unified-v1\desktop-options.json"
     for ($i=0; $i -lt 40 -and !(Test-Path -LiteralPath $prefs); $i++) { Start-Sleep -Milliseconds 200 }
     Check ([Native]::GetForegroundWindow() -eq $h) 'folder-modal-still-open'
