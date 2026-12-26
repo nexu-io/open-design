@@ -2,6 +2,7 @@ name: Windows journey debug
 on:
   push:
     branches: [heggria/regress-windows]
+    paths: ["apps/desktop/tests/regression/journey/windows/*.mjs", "apps/desktop/tests/regression/journey/windows/*.ps1"]
 permissions:
   contents: read
 jobs:
