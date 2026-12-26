@@ -60,6 +60,8 @@ for (let i = 0; i < count; i++) addLogin("seed-" + (args.seed ?? 20261226) + "-"
 if (process.platform === "win32") (await import("./windows.mjs")).register(add);
 if (process.platform !== "linux") (await import("./native.mjs")).register(add);
 if (process.platform !== "linux") (await import("./native.mjs")).network(add);
+if (process.platform === "linux") (await import("./remote.mjs")).register(add);
+if (process.platform === "linux") (await import("./remote.mjs")).installerContract(add);
 const selected = plan.filter((_, index) => index % total === part - 1);
 if (!selected.length) throw Error("Empty shard");
 mkdirSync(args.out, { recursive: true });
