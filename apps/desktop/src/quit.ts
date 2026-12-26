@@ -139,13 +139,14 @@ export function attachQuit(
     intent = "restart";
     try { app.quit(); } catch { resume(); }
   });
-  function idleForUpdate(): boolean {
+  function idleForUpdate(onBusy?: () => void): boolean {
     try {
       if (canRestartForUpdate({
         direct: downloads.directCount, children: downloads.children.size, saving: downloads.pending !== undefined || downloads.saveCount > 0,
         connecting: connectingAgent(), changing: hasAgentChanges(),
       })) return true;
     } catch { /* Unknown activity must keep the window open. */ }
+    onBusy?.();
     try {
       if (downloads.offerInterruptedDownload?.()) return false;
     } catch { /* Fall back to the generic notice. */ }
@@ -326,20 +327,20 @@ export function attachQuit(
     }
   }
 
-  const upgrade: QuitForUpdate = (install, recheck, previewConfirmed) => new Promise((resolve, reject) => {
-    if (!canRequest() || !idleForUpdate() || !recheck) return resolve(false);
+  const upgrade: QuitForUpdate = (install, recheck, previewConfirmed, onBusy) => new Promise((resolve, reject) => {
+    if (!canRequest() || !idleForUpdate(onBusy) || !recheck) return resolve(false);
     void prepareRestart(runtime, win, recheck, others => {
       for (const editor of others) editor.retire();
       intent = { install, finish: resolve };
       prevalidated = true;
       begin(false);
-    }, { previewConfirmed }).then(started => { if (!started) resolve(false); }, reject);
+    }, { previewConfirmed, onBusy }).then(started => { if (!started) resolve(false); }, reject);
   });
   updateRequests.set(win, upgrade);
   // A single live window owns the process timers and OS shutdown escalation.
-  return (install, recheck, previewConfirmed) => {
+  return (install, recheck, previewConfirmed, onBusy) => {
     const owner = windows()[0];
     if (!owner || win.isDestroyed()) return Promise.resolve(false);
-    return updateRequests.get(owner)?.(install, recheck, previewConfirmed) ?? Promise.resolve(false);
+    return updateRequests.get(owner)?.(install, recheck, previewConfirmed, onBusy) ?? Promise.resolve(false);
   };
 }
