@@ -38,19 +38,24 @@ async function receive() {
   const name = readFileSync(file('public/filename'), 'utf8').trim();
   if (!/^[a-f0-9]{32}$/.test(name)) throw Error();
   const signal = AbortSignal.timeout(1500000);
+  // The bucket API caps one object at 300 MB, so one ciphertext arrives in two ordered halves.
+  let count = 0;
+  for (const part of ['a', 'b']) count = await fetchPart(name + part, part === 'a' ? 'wx' : 'a', count, signal);
+}
+
+async function fetchPart(name, flags, count, signal) {
   for (;;) {
     const response = await new Promise((resolve, reject) =>
       get('https://desktop-updates-test.open-design.ai/next/' + name, {
         signal, headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' },
       }, resolve).on('error', reject));
     if (response.statusCode === 200) {
-      let count = 0;
       response.on('data', chunk => {
         count += chunk.length;
         if (count > packages[4][0] + 65536) response.destroy(Error());
       });
-      await pipeline(response, createWriteStream(file('package.cms'), { flags: 'wx' }), { signal });
-      return;
+      await pipeline(response, createWriteStream(file('package.cms'), { flags }), { signal });
+      return count;
     }
     response.destroy();
     if (![403, 404, 429, 502, 503, 504].includes(response.statusCode)) throw Error();
