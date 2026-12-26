@@ -31,3 +31,17 @@ node --test "$dir/checks.test.mjs"
 4. 从“文件 → 新建窗口”打开 B，核对 A 和 B 的草稿、账号及结果。断开替身再恢复，点重试，确认草稿仍在，没有重复生成。
 5. 让替身会话过期，重新经浏览器登录。检查账号切换不会串数据。运行安装器确认提示先退出，退出后覆盖安装，重开继续上次项目并核对未发送文字。
 6. 用同身份的签名 beta 包重跑入口，确认卸载后协议键消失、项目设置保留，重装后系统链接可冷启动客户端。
+
+## 汇总与重跑
+
+`expected.json` 在分片 1 执行任何安装操作之前生成，列出所选模式的全部用例、平台、流程和底座功能编号。ID 使用 Windows 专属前缀，只在 win32-x64 生产。没有互斥组合。只把分片 1 的清单交给底座一次。使用全新的输出目录，避免覆盖首次失败。
+
+```powershell
+$report = 'apps/desktop/tests/regression/report/run.mjs'
+node $report report --out summary --expected evidence/expected.json --results evidence/results.jsonl --commit $env:GITHUB_SHA
+node $report gate --out summary --expected evidence/expected.json --results evidence/results.jsonl --commit $env:GITHUB_SHA
+```
+
+内部诊断运行时使用 `--fixture --mutations`。测试独立检查两种路径。第一项从中文目录运行安装器，最后一项将 TEMP 和 TMP 也设为含中文与空格的目录，以检测安装过程中临时快捷方式写入失败。最后一项失败可能留下待恢复事务，因此放在一次性 runner 末尾。正式调度时将安装包构建和执行放在同一台新 runner 上，先设置 `COMPILER` 并创建完整 payload，再由工作流中的 Node 模块调用打包层。用标准输入传入模块时须使用 `node --input-type=module -`，打包工具需要 argv[1]。
+
+测试入口和辅助模块沿用现有可直接运行的 NSIS 及桌面 smoke 脚本格式，无需编译到产品包，不依赖应用运行时提供额外测试接口。
