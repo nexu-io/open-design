@@ -184,11 +184,6 @@ export function attachQuit(
     win, switching: () => !!group?.closingOne || !!group?.switching || closing || !!intent || !!login?.switching?.(), idle: idleForUpdate,
     retire() { downloads.closing = true; downloads.disposeFeedback(); win.destroy(); },
   });
-  const pause = (): void => {
-    if (!updateLocked(runtime) && (windows().length === 1 || intent)) runtime.reports?.pause(true);
-  };
-  if (process.platform !== "darwin" || !group) win.on("close", pause);
-  app.on("before-quit", pause);
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
     locked: () => updateLocked(runtime), restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
   }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
@@ -231,7 +226,6 @@ export function attachQuit(
   app.on("window-all-closed", allClosed);
   app.on("will-quit", willQuit);
   win.once("closed", () => {
-    app.off("before-quit", pause);
     restartRequests.delete(win);
     updateRequests.delete(win);
     if (closing) return;

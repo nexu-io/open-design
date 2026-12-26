@@ -179,6 +179,7 @@ export function guardClose(
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
     if (!prompt) return onCancel?.();
+    runtime.reports?.pause(true);
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
     async function consent(): Promise<Decision> {
