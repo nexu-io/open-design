@@ -12,7 +12,7 @@ export function extract(dir, n) {
   const base = 'https://github.com/nexu-io/open-design/releases/download/desktop-next-v' + version + '/';
   const name = 'OpenDesign-' + version + '-' + suffix;
   const archive = join(process.env.UPGRADE_ARCHIVES || dir, name);
-  const curl = ['-qfsSL','--retry','3','--proto','=https'];
+  const curl = ['-qfsSL','--connect-timeout','15','--retry','3','--proto','=https'];
   // SHA256SUMS recorded from each public release. Offline reuse still verifies the entire archive.
   const pinned = win ? '6439fe8165645f82d35127aa5958afcee1508569c33c04450ecd3f98ef89e773' : [
     '', '33709652a661f9185d854de13ca81ec1509c8107aff780916f0fd426a5e168b3',

@@ -1,0 +1,35 @@
+name: Upgrade probe
+on:
+  push:
+    branches: [heggria/regress-upgrade]
+    paths:
+      - '.github/workflows/upgrade-probe.yml'
+      - 'apps/desktop/tests/regression/upgrade/**'
+permissions:
+  contents: read
+jobs:
+  profiles:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: node apps/desktop/node_modules/electron/install.js
+      - run: node apps/desktop/tests/regression/upgrade/run.mjs --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2 --out evidence --shard 1/1 --seed 20261226 --cases 16
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: upgrade-${{ runner.os }}
+          path: evidence
+          if-no-files-found: error

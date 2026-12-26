@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
+import { native } from './native.mjs';
 import { extract } from './packages.mjs';
 
 const {values:args} = parseArgs({options:Object.fromEntries(['out','commit','seed','cases','shard'].map(k=>[k,{type:'string'}]))});
@@ -37,6 +38,10 @@ function pick(array) {
   return array[Math.floor(state/2**32*array.length)];
 }
 for(let i=0;i<cases;i++) add('seed-'+seed+'-'+i,4,[pick(['restore','copy','migrate']),pick(['power','kill','full','restart']),pick(files)+':'+pick(faults)]);
+if(process.platform!=='linux') {
+  for(const version of [1,2,3]) add('electron-'+version,version,['electron','upgrade']);
+  for(const mode of ['roundtrip','missing']) add('electron-'+mode,3,['electron',mode]);
+}
 const selected=plan.filter((_,i)=>i%total===part-1);
 assert(selected.length);
 writeFileSync(join(out,'expected.json'),JSON.stringify(selected.map(c=>c.identity),null,2));
@@ -67,8 +72,8 @@ try {
       }
       const source=version===4?'4':packages.get(version);
       if(!source) throw Error('archive unavailable');
-      result=execute(source,version,actions);
-      if(result.status==='fail'&&actions.length>1) {
+      result=actions[0]==='electron'?native(work,source,actions[1]):execute(source,version,actions);
+      if(result.status==='fail'&&actions.length>1&&actions[0]!=='electron') {
         let minimal=actions;
         for(let length=1;length<actions.length;length++) {
           const candidates=actions.map((_,i)=>length===1?[actions[i]]:actions.filter((_,j)=>i!==j));
