@@ -44,6 +44,18 @@ func key(_ code: CGKeyCode, _ flags: CGEventFlags = [], text: String = "") {
     }
 }
 guard AXIsProcessTrusted() else { fail("Runner lacks Accessibility access") }
+if action == "gatekeeper" {
+    for agent in NSWorkspace.shared.runningApplications where agent.bundleIdentifier == "com.apple.CoreServicesUIAgent" {
+        for panel in list(AXUIElementCreateApplication(agent.processIdentifier), "AXWindows") {
+            if find(panel, 8, { str($0, "AXValue").contains("OpenDesign") }) != nil,
+               let button = find(panel, 8, { str($0, "AXRole") == "AXButton" && str($0, "AXTitle") == "Open" }) {
+                press(button)
+                exit(0)
+            }
+        }
+    }
+    exit(0)
+}
 let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.path == bundle && !$0.isTerminated }
 guard apps.count == 1, let app = apps.first else { exit(2) }
 let pid = app.processIdentifier
@@ -65,14 +77,23 @@ case "menu", "setting":
     guard let top = items.first(where: { str($0, "AXTitle") == args[2] }) else { fail("Missing menu") }
     press(top)
     usleep(250000)
-    guard let entry = find(top, 2, { str($0, "AXTitle") == args[3] }) else { fail("Missing menu item") }
+    var parent = top
+    if args[3] == "Automatically check for updates" {
+        guard let options = find(top, 2, { str($0, "AXTitle") == "Desktop Options" }) else { fail("Missing Desktop Options") }
+        AXUIElementPerformAction(options, "AXShowMenu" as CFString)
+        usleep(300000)
+        parent = options
+    }
+    guard let entry = find(parent, 2, { str($0, "AXTitle") == args[3] }) else { fail("Missing menu item") }
     if action == "setting" {
         print(str(entry, "AXMenuItemMarkChar").isEmpty ? "off" : "on")
+        key(53)
         key(53)
     } else { press(entry) }
 case "has": if !has(args[2]) { exit(2) }
 case "button":
     press(find(window) { str($0, "AXRole") == "AXButton" && str($0, "AXTitle") == args[2] })
+case "escape": key(53)
 case "close": key(13, .maskCommand)
 case "capture":
     let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []

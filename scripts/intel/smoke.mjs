@@ -18,6 +18,9 @@ shot('notice');
 ui('button', 'OK');
 console.log('Help check and OK passed');
 await sleep(1000);
+ui('escape');
+await sleep(900);
+shot('editor');
 let create = 'not-tested';
 try {
   ui('input', 'IntelDraft');
