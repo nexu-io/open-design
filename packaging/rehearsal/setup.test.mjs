@@ -298,6 +298,7 @@ test('uninstall and retry retain a junction desktop shortcut and finish cleanup'
   const file = join(stage, 'junction.ps1');
   writeFileSync(file, `
     $ErrorActionPreference = 'Stop'
+    $env:PSModulePath = Join-Path $PSHOME Modules
     $stage = $programs = $PSScriptRoot
     $identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
     $id = 'od-test-' + [guid]::NewGuid()

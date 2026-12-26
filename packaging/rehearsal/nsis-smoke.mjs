@@ -218,13 +218,19 @@ removeFixture(newer);
 
 // Exercise both the embedded PowerShell bootstrap and shortcut staging.
 const unicodeTemp = mkdtempSync(join(runnerTemp, '用户 临时-日本語🚀-'));
-const unicodeEnv = { ...process.env, TEMP: unicodeTemp, TMP: unicodeTemp };
 const unicodeStage = makeFixture('1.0.0-beta.16');
-assert.throws(() => execFileSync(join(unicodeStage, setup), ['/S'], {
-  env: { ...unicodeEnv, OD_FIXTURE_STOP: 'shortcut-save' }, timeout: 60000,
-}), { status: 23 });
-assert.ok(existsSync(join(root, main)));
-runFixture(join(unicodeStage, setup), ['/S'], { env: unicodeEnv });
+const originalTemp = process.env.TEMP;
+const originalTmp = process.env.TMP;
+try {
+  process.env.TEMP = process.env.TMP = unicodeTemp;
+  interruptInstall(unicodeStage, 'shortcut-save');
+  assert.ok(existsSync(join(root, main)));
+  runFixture(join(unicodeStage, setup), ['/S']);
+} finally {
+  process.env.TEMP = originalTemp;
+  process.env.TMP = originalTmp;
+  delete process.env.OD_FIXTURE_STOP;
+}
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(unicodeStage, 'files.json'))));
 shortcuts(unicodeStage, `
   if (!(Test-BetaLink $primary)) { throw 'Missing Unicode shortcut' }
