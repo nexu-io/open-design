@@ -1004,3 +1004,24 @@ it("blocks a surviving editor's update until the closed sibling worker and save 
   await totals.pending;
   assert.equal(totals.pending, undefined);
 });
+
+it("gives a clean sibling a fresh probe after the first editor consumes the quit budget", budget, async t => {
+  const { first, second, runtime } = await pair(t);
+  let clock = performance.now();
+  t.mock.method(performance, "now", () => clock);
+  for (const win of [first, second]) {
+    win.webContents.isLoadingMainFrame = () => false;
+    win.webContents.getURL = () => "";
+  }
+  first.setEnabled = enabled => {
+    if (!enabled) clock = runtime.getState().quit.consentDeadlineMs + 1;
+  };
+  let prompts = 0;
+  dialog.showMessageBoxSync = () => { prompts++; return 0; };
+  app.emit("before-quit", { preventDefault() {} });
+  await tick();
+  await tick();
+  await tick();
+  assert.equal(prompts, 0);
+  assert.equal(runtime.getState().quit.phase, "Idle");
+});

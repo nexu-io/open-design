@@ -114,3 +114,14 @@ it("accepts only bounded project IDs on Studio routes", () => {
   }
   assert.equal(projectId("https://other.invalid/studio/editor/p1"), undefined);
 });
+
+it("keeps the last Studio project when an apps editor navigates or gains focus", async t => {
+  const f = fixture(t);
+  const { view, win, resume } = f.create();
+  view.getURL = () => "https://apps.open-design.ai/editor/other";
+  assert.equal(projectId(view.getURL()), "other");
+  view.emit("did-navigate", {}, view.getURL(), 200);
+  win.emit("focus");
+  await resume();
+  assert.deepEqual(f.opened, [{ id: "p1" }]);
+});
