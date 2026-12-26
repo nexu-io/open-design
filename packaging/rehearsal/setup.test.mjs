@@ -164,8 +164,8 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
     function Get-ItemProperty { return $registry }
     function Get-ItemPropertyValue { return $registry.Inventory }
     function Set-ItemProperty($LiteralPath, $Name, $Value) { $registry[$Name] = $Value }
-    function Register-Beta($version, $digest) { $registry.DisplayVersion = $version; $registry.Inventory = $digest }
-    function Unregister-Beta { $registry.Clear() }
+    function Register-Beta($version, $digest) { [IO.File]::WriteAllText($key, 'registered'); $registry.DisplayVersion = $version; $registry.Inventory = $digest }
+    function Unregister-Beta { [IO.File]::Delete($key); $registry.Clear() }
     function Confirm-Record($version, $digest) {
         if ($registry.DisplayVersion -cne $version -or $registry.Inventory -ne $digest) { throw 'Stale registration' }
     }

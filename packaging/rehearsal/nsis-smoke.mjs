@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory } from '../internal/inventory.mjs';
 import { build, main, prepare, setup, uninstall } from './windows.mjs';
@@ -141,6 +141,39 @@ function interruptInstall(dir, phase) {
   process.env.OD_FIXTURE_STOP = phase;
   assert.throws(() => execFileSync(join(dir, setup), ['/S'], { timeout: 60000 }), { status: 23 });
   delete process.env.OD_FIXTURE_STOP;
+}
+// A completed uninstall drops the registration but deliberately keeps
+// foreign files. Exercise both the same installer and a newer one.
+for (const dir of [older, newer]) {
+  mkdirSync(root, { recursive: true });
+  runFixture(join(dir, setup), ['/S']);
+  removeFixture(dir);
+
+  runFixture(join(older, setup), ['/S']);
+  const note = '用户 notes.txt';
+  writeFileSync(join(root, note), 'keep me');
+  const copy = join(scratch, 'uninstall-with-notes.exe');
+  copyFileSync(join(root, uninstall), copy);
+  runFixture(copy, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
+  assert.deepEqual(readdirSync(root), [note]);
+  const before = new Set(readdirSync(dirname(root)));
+  interruptInstall(dir, 'preserved');
+  runFixture(join(dir, setup), ['/S']);
+  const saved = readdirSync(dirname(root)).filter(name =>
+    name.startsWith(internalName + ' - Saved files ') && !before.has(name));
+  assert.equal(saved.length, 1);
+  assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(dir, 'files.json'))));
+  removeFixture(dir);
+  assert.equal(readFileSync(join(dirname(root), saved[0], note), 'utf8'), 'keep me');
+
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, main), 'unowned');
+  assert.throws(() => execFileSync(join(dir, setup), ['/S'], { timeout: 60000 }), { status: 15 });
+  assert.equal(readFileSync(join(root, main), 'utf8'), 'unowned');
+  assert.deepEqual(readdirSync(root), [main]);
+  renameSync(root, join(mkdtempSync(join(dirname(root), 'foreign-')), 'saved'));
+  runFixture(join(dir, setup), ['/S']);
+  removeFixture(dir);
 }
 for (const indices of [[0], [0, 1]]) {
   occupy(indices);

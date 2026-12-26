@@ -39,6 +39,11 @@ LangString Running ${LANG_SIMPCHINESE} "OpenDesign 正在运行。请先退出 O
 LangString Failed ${LANG_ENGLISH} "Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry."
 LangString Failed ${LANG_SIMPCHINESE} "无法验证或安装 OpenDesign。请检查程序目录和快捷方式后重试。"
 
+LangString Preserved ${LANG_ENGLISH} "OpenDesign was installed. Your previous folder was saved under $LOCALAPPDATA\Programs as ${INTERNAL} - Saved files followed by a unique ID."
+LangString Preserved ${LANG_SIMPCHINESE} "OpenDesign 已安装。原文件夹已保留在 $LOCALAPPDATA\Programs 下，名称以 ${INTERNAL} - Saved files 开头。"
+LangString Conflict ${LANG_ENGLISH} "Setup found files it cannot verify. Move the folder ${ROOT} to a safe location and run Setup again."
+LangString Conflict ${LANG_SIMPCHINESE} "安装目录中有无法确认归属的文件。请将 ${ROOT} 文件夹移至安全位置，再重新安装。"
+
 ; Never leave a failed install on NSIS's default Completed screen.
 Var Failure
 Page instfiles
@@ -75,6 +80,9 @@ FunctionEnd
     MessageBox MB_ICONINFORMATION "$(Kept)" /SD IDOK
     Goto done
   !else
+    StrCmp $0 14 0 +3
+    MessageBox MB_ICONINFORMATION "$(Preserved)" /SD IDOK
+    Goto done
     StrCmp $0 11 0 failed
     MessageBox MB_YESNO|MB_ICONINFORMATION "$(AlreadyInstalled)" /SD IDNO IDNO done
     Exec '"${ROOT}\${INTERNAL}.exe"'
@@ -94,6 +102,9 @@ failed:
     Quit
   !else
     StrCpy $Failure "$(Failed)"
+    StrCmp $0 15 0 +3
+    SetErrorLevel 15
+    StrCpy $Failure "$(Conflict)"
     StrCmp $0 12 0 +2
     StrCpy $Failure "$(NewerInstalled)"
     StrCmp $0 13 0 +2

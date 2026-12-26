@@ -129,11 +129,41 @@ function Set-InstalledActivation($state, [bool]$remove) {
     Set-BetaActivation $remove
 }
 
+# Never merge an unregistered tree into executable search paths. Keep its
+# directory identity and all contents together in a fresh sibling instead.
+function Confirm-Leftovers {
+    Confirm-Directory $root
+    $reserved = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($file in $entries) { [void]$reserved.Add($file.Replace('/', '\')) }
+    $queue = [Collections.Generic.Queue[string]]::new()
+    $queue.Enqueue($root)
+    while ($queue.Count) {
+        foreach ($path in [IO.Directory]::GetFileSystemEntries($queue.Dequeue())) {
+            $attr = [IO.File]::GetAttributes($path)
+            $relative = $path.Substring($root.Length + 1).Replace('/', '\')
+            if (($attr -band [IO.FileAttributes]::ReparsePoint) -or $reserved.Contains($relative)) {
+                throw 'Unowned installation files'
+            }
+            if ($attr -band [IO.FileAttributes]::Directory) { $queue.Enqueue($path) }
+        }
+    }
+}
+
 function Complete-Install($state) {
     $incoming = Get-Incoming $state
     if (Test-Path -LiteralPath $incoming) {
         if ((Get-DirectoryId $incoming) -cne $state.directory) { throw 'Staging directory changed' }
         Confirm-Tree $incoming $state.version $state.digest
+        if ($state.leftovers -and !(Test-Missing $root)) {
+            if ((Test-Path -LiteralPath $key) -or (Get-DirectoryId $root) -cne $state.leftovers) {
+                throw 'Unowned installation files'
+            }
+            Confirm-Leftovers
+            $saved = Join-Path $programs "$name - Saved files $([guid]::NewGuid())"
+            [IO.Directory]::Move($root, $saved)
+            if ((Get-DirectoryId $saved) -cne $state.leftovers) { throw 'Different saved directory' }
+            Set-Phase 'preserved'
+        }
         [IO.Directory]::Move($incoming, $root)
     }
     Set-Phase 'promoted'
@@ -143,14 +173,17 @@ function Complete-Install($state) {
     Set-Phase 'verified'
     Set-InstalledActivation $state $false
     [IO.File]::Delete($journal)
+    if ($state.leftovers) { $script:preservedFiles = $true }
 }
 
 function Install-Beta($state) {
-    $upgrade = Test-Path -LiteralPath $root
+    $upgrade = Test-Path -LiteralPath $key
     if ($upgrade) {
+        if (Test-Missing $root) { throw 'Registration exists' }
         $record = Get-UpgradeBase
-    } elseif (Test-Path -LiteralPath $key) {
-        throw 'Registration exists'
+    } elseif (!(Test-Missing $root)) {
+        $leftovers = Get-DirectoryId $root
+        Confirm-Leftovers
     }
     if (!$state) {
         $state = @{ id = [guid]::NewGuid().ToString('N'); setup = Get-Digest $Source; version = $identity.version }
@@ -171,6 +204,7 @@ function Install-Beta($state) {
         # A failed or interrupted switch must leave the previous handler intact.
         Set-InstalledActivation $state $false
     } else {
+        $state.leftovers = $leftovers
         Save-Intent $state 'prepared'
         Set-Phase 'prepared'
         Complete-Install $state
@@ -252,7 +286,7 @@ function Complete-Removal($state) {
         if (![IO.Directory]::GetFileSystemEntries($root).Length) { [IO.Directory]::Delete($root) }
     }
     [IO.File]::Delete($journal)
-    if ($state.changed) { exit 10 }
+    if ($state.changed -and $Action -ne 'install') { exit 10 }
 }
 
 function Uninstall-Beta {
@@ -271,6 +305,7 @@ try {
     [void][IO.Directory]::CreateDirectory($programs)
     Confirm-Directory $programs
     Invoke-Setup $Action
+    if ($preservedFiles) { exit 14 }
 } catch {
     # Only a fully verified same-version installation can offer to launch.
     switch -CaseSensitive ($_.Exception.Message) {
@@ -279,6 +314,7 @@ try {
         'Application running' { exit 13 }
     }
     Write-SetupFailure $_
+    if ($_.Exception.Message -ceq 'Unowned installation files') { exit 15 }
     exit 1
 } finally {
     if ($held) { $mutex.ReleaseMutex() }
