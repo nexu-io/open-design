@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { app, BrowserWindow, dialog, Notification, session } from "electron";
-import { once } from "node:events";
 import { join } from "node:path";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -19,12 +18,14 @@ const { login, activity, draft } = axes;
 const count = Number(axes.windows);
 const dirty = draft === "unsent";
 const jobs = activity === "jobs";
+const grant = jobs || login === "switched";
 const expected = login === "switched" ? "B" : "A";
 const step = (name, status = "pass") => appendFileSync(join(root, "steps"), JSON.stringify({ name, status, shot: null }) + "\n");
 let phase = "start local HTTPS fixture";
 const exit = app.exit.bind(app);
+const requestQuit = app.quit.bind(app);
 function fail(error) {
-  const line = error?.stack?.match(/case\.mjs:(\d+)/)?.[1];
+  const line = error?.stack?.split("\n").find(frame => frame.includes("case.mjs:") && !frame.includes("at until "))?.match(/case\.mjs:(\d+)/)?.[1];
   step(phase + (line ? " (case.mjs line " + line + ")" : ""), "fail");
   exit(1);
 }
@@ -34,7 +35,7 @@ const state = await fixture();
 const upgrades = new WeakMap();
 // The unpackaged shell has no feed or job grant. Inject those two test inputs
 // at the same boundary as project-windows-smoke without changing production.
-globalThis.risk = { upgrades, source: jobs ? state.source : null };
+globalThis.risk = { upgrades, source: grant ? state.source : null };
 registerHooks({
   resolve(name, context, next) {
     if (context.parentURL?.endsWith("/account-windows.js") && ["./updater.js", "./desktop-jobs.js"].includes(name)) {
@@ -60,7 +61,8 @@ const terminated = Promise.withResolvers();
 const metadata = join(root, "studio-profiles.json");
 const marker = join(root, "installed");
 const route = i => jobs && i === count - 1 ? taskPage : studio + "editor/p" + i;
-const text = i => dirty ? "unsent-" + i + "-草稿" : "";
+// In two-window cases the only draft is in the sibling, beyond a clean primary.
+const text = i => dirty && (count !== 2 || i === 1) ? "unsent-" + i + "-草稿" : "";
 async function until(test) {
   for (let n = 0; n < 400; ++n) {
     if (await test()) return;
@@ -113,7 +115,7 @@ async function identity(win, user) {
   assert.ok(cookies[0].value.startsWith("fixture-" + user + "-"));
   assert.equal(await js(win, "localStorage.owner"), user);
 }
-async function inspect(group, user, filled = true) {
+async function inspect(group, user) {
   assert.deepEqual(live().map(w => w.id), group.map(w => w.id));
   assert.equal(BrowserWindow.getAllWindows().length, group.length);
   for (const [i, win] of group.entries()) {
@@ -121,13 +123,12 @@ async function inspect(group, user, filled = true) {
     assert.equal(win.webContents.getURL(), route(i));
     assert.equal(win.webContents.session, group[0].webContents.session);
     await identity(win, user);
-    assert.equal(await js(win, "document.querySelector('textarea').value"), filled ? text(i) : "");
+    assert.equal(await js(win, "document.querySelector('textarea').value"), text(i));
     assert.equal(await js(win, "document.querySelector('textarea').focus(); document.activeElement.tagName"), "TEXTAREA");
   }
 }
 async function loginFrom(win, user, switching, mode) {
   state.next = user;
-  state.refreshing = true;
   choice = mode;
   const before = state.browsers;
   const asked = questions.length;
@@ -135,7 +136,6 @@ async function loginFrom(win, user, switching, mode) {
   await until(() => win.isDestroyed() || bound.get(win).ready());
   if (switching) assert.deepEqual(questions.slice(asked), [[win.id, "Switch Account"]]);
   assert.equal(state.browsers - before, mode === "decline" ? 0 : 1);
-  state.refreshing = false;
 }
 async function switchTo(win, user) {
   const old = live(), profile = win.webContents.session;
@@ -149,7 +149,6 @@ async function switchTo(win, user) {
   assert.equal(await js(next, "document.querySelector('textarea').value"), "");
   await js(next, "localStorage.owner = document.body.dataset.user");
   await identity(next, user);
-  state.expired = false;
   return next;
 }
 async function groupFor(first) {
@@ -164,7 +163,7 @@ async function groupFor(first) {
   assert.equal(group.length, count);
   for (const [i, win] of group.entries()) {
     await loaded(win, route(i));
-    if (dirty) {
+    if (text(i)) {
       await js(win, "document.querySelector('textarea').focus()");
       await win.webContents.insertText(text(i));
     }
@@ -172,7 +171,7 @@ async function groupFor(first) {
   return group;
 }
 async function expire(group) {
-  state.expired = true;
+  state.expired = state.serial;
   for (const win of group) assert.equal(await js(win, "fetch('/studio/auth/me').then(r=>r.status)"), 401);
   await inspect(group, expected);
 }
@@ -181,13 +180,15 @@ async function reauthenticate(group, actor) {
   const before = state.serial;
   await loginFrom(actor, expected, false, "keep");
   assert.equal(state.serial, before + 1);
-  state.expired = false;
   for (const [i, win] of group.entries()) {
     await loaded(win, route(i));
     assert.equal(await js(win, "fetch('/studio/auth/me').then(r=>r.status)"), 200);
   }
-  assert.equal(prompts.length - start, dirty ? count : 0);
+  assert.equal(prompts.length - start, group.filter((_, i) => text(i)).length);
   await inspect(group, expected);
+}
+function discards(group) {
+  return group.filter((_, i) => text(i)).map(win => [win.id, "Discard and leave"]);
 }
 async function quit(group, actor) {
   const attempt = async mode => {
@@ -195,7 +196,7 @@ async function quit(group, actor) {
     const start = prompts.length;
     actor.focus();
     await until(() => actor.isFocused());
-    app.emit("before-quit", { preventDefault() {} });
+    requestQuit();
     await until(() => runtime.getState().quit.phase === (mode === "quit" ? "Terminated" : "Idle"));
     return prompts.slice(start);
   };
@@ -205,11 +206,12 @@ async function quit(group, actor) {
   step(phase);
   phase = "confirm quit only after individual discard consent";
   const actual = await attempt("quit");
-  assert.deepEqual(actual, [...(dirty ? group.map(win => [win.id, "Discard and leave"]) : []), [group[0].id, "Quit"]]);
+  assert.deepEqual(actual, [...discards(group), [group[0].id, "Quit"]]);
   await terminated.promise;
   assert.equal(live().length, 0);
 }
 async function update(group, actor) {
+  step("Simulated macOS feed and installer, real shell restart checks");
   const feed = await loopback(Buffer.from("fixture"), "1.0.0-beta.10");
   const target = { platform: "darwin", arch: process.arch, version: "1.0.0-beta.9" };
   let installs = 0;
@@ -260,9 +262,9 @@ async function download(group, actor) {
   choice = "wait";
   const start = prompts.length;
   actor.focus();
-  app.emit("before-quit", { preventDefault() {} });
+  requestQuit();
   await until(() => runtime.getState().quit.phase === "Idle");
-  assert.equal(prompts.length - start, (dirty ? count : 0) + 1);
+  assert.deepEqual(prompts.slice(start, -1), discards(group));
   assert.equal(prompts.at(-1)[1], "Cancel downloads and quit");
   await inspect(group, expected);
   state.release.resolve();
@@ -295,7 +297,7 @@ async function finishJob(win) {
   assert.equal(clicks, 1);
   await js(win, "history.pushState({},'', '/studio/editor/retired')");
   await until(() => js(win, "!window.odJobsV1"));
-  assert.equal(await js(win, "report('RUNNING',2).then(r=>r.ok)"), false);
+  assert.equal(await js(win, `channel.report({jobId:"opengame/image/other",state:"RUNNING",seq:0}).then(r=>r.ok)`), false);
   notes[0].emit("click");
   assert.equal(clicks, 1);
   assert.equal(state.generates, 1);
@@ -313,10 +315,11 @@ async function run() {
     const guest = crypto.randomUUID();
     const save = (file, data) => writeFileSync(file, JSON.stringify({ writerVersion: 1, minReaderVersion: 1, data }));
     save(metadata, { guest, active: "A", owner: deriveAccountKey("A") });
-    save(join(root, "preferences.json"), { taskNotifications: jobs, downloadNotifications: false });
+    save(join(root, "preferences.json"), { taskNotifications: grant, downloadNotifications: false });
     await session.fromPartition("persist:studio-v2-guest-" + guest).cookies.set({ url: studio, name: "om_session",
       value: "fixture-A-0", path: "/studio", secure: true, httpOnly: true, expirationDate: Date.now() / 1000 + 3600 });
   }
+  if (restart && login === "expired") state.expired = 0;
   await openAccountWindows(root, runtime, create);
   let first = windows[0];
   await loaded(first, studio);
@@ -324,6 +327,12 @@ async function run() {
     phase = "fresh Electron process reopens correct profile and usable editor";
     assert.equal(readFileSync(marker, "utf8"), "installed");
     await identity(first, expected);
+    if (login === "expired") {
+      assert.equal(await js(first, "fetch('/studio/auth/me').then(r=>r.status)"), 401);
+      await loginFrom(first, expected, false, "keep");
+      await loaded(first, studio);
+    }
+    assert.equal(await js(first, "fetch('/studio/auth/me').then(r=>r.status)"), 200);
     await first.loadURL(route(0));
     await js(first, "document.querySelector('textarea').focus()");
     await first.webContents.insertText("ready");
@@ -334,12 +343,28 @@ async function run() {
   await identity(first, "A");
   if (login === "switched") {
     phase = "initial switch isolates storage and retires original windows";
+    // Observe an existing task (no generation request). The old account's
+    // progress must clear before any replacement document starts loading.
+    const bars = [];
+    first.setProgressBar = value => bars.push(value);
+    await first.loadURL(taskPage);
+    await until(() => js(first, "!!window.odJobsV1"));
+    assert.ok(await js(first, `odJobsV1.report({jobId:"opengame/image/existing",state:"RUNNING",seq:0}).then(r=>r.ok)`));
+    assert.equal(bars.at(-1), 2);
+    let cleared;
+    first.webContents.on("did-start-navigation", event => {
+      if (event.isMainFrame && event.url.startsWith("data:")) cleared = bars.at(-1);
+    });
     first = await switchTo(first, "B");
+    assert.equal(cleared, -1);
+    assert.equal(notes.length, 0);
+    assert.equal(state.generates, 0);
+    step("Outgoing task progress cleared before editor replacement");
   }
   step(phase);
   phase = "create distinct project windows and verify all unsent text";
   const group = await groupFor(first);
-  const actor = group.at(-1);
+  const actor = !jobs && count === 3 && login === "valid" ? first : group.at(-1);
   await inspect(group, expected);
   step(phase);
   if (jobs) {
@@ -374,7 +399,7 @@ async function run() {
     phase = "confirm switch after explicit consent and verify account isolation";
     const start = prompts.length;
     await switchTo(actor, user);
-    assert.deepEqual(prompts.slice(start), dirty ? group.map(win => [win.id, "Discard and leave"]) : []);
+    assert.deepEqual(prompts.slice(start), discards(group));
   } else if (activity === "quit") await quit(group, actor);
   else if (activity === "update") await update(group, actor);
   else if (activity === "download") {
@@ -382,6 +407,19 @@ async function run() {
     await download(group, actor);
     await inspect(group, expected);
   } else if (jobs) {
+    if (login === "expired") {
+      phase = "revoke running task on cookie expiry without notifying";
+      await actor.webContents.session.cookies.remove(studio, "om_session");
+      await until(() => js(actor, "!window.odJobsV1"));
+      assert.equal(await js(actor, "report('RUNNING',1).then(r=>r.ok)"), false);
+      assert.equal(notes.length, 0);
+      assert.equal(state.generates, 1);
+      for (const [i, win] of group.entries()) {
+        assert.equal(win.webContents.getURL(), route(i));
+        assert.equal(await js(win, "document.querySelector('textarea').value"), text(i));
+      }
+      return;
+    }
     if (login === "reauth") {
       phase = "retire pre-refresh channel without resubmission";
       if (dirty) {
@@ -402,5 +440,6 @@ async function run() {
 run().then(() => {
   step(phase);
   writeFileSync(join(root, restart ? "reopened" : "complete"), "ok");
-  exit(0);
+  if (runtime.getState().quit.phase === "Terminated") requestQuit();
+  else exit(0);
 }).catch(fail);

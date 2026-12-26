@@ -38,10 +38,10 @@ export async function fixture() {
   const cert = pem.subarray(pem.indexOf("-----BEGIN CERTIFICATE"));
   const pin = createHash("sha256").update(new X509Certificate(cert).publicKey.export({ type: "spki", format: "der" })).digest("base64");
   const grant = policy();
-  const state = { source: grant.source, next: "A", expired: false, generates: 0, browsers: 0, serial: 0,
+  const state = { source: grant.source, next: "A", expired: -1, generates: 0, browsers: 0, serial: 0,
     download: Promise.withResolvers(), release: Promise.withResolvers() };
   const server = createServer({ cert, key: pem }, async (req, res) => {
-    const id = req.headers.cookie?.match(/om_session=fixture-([AB])-\d+/)?.[1];
+    const [, id, serial] = req.headers.cookie?.match(/om_session=fixture-([AB])-(\d+)/) ?? [];
     res.setHeader("Cache-Control", "no-store");
     const json = value => res.setHeader("Content-Type", "application/json").end(JSON.stringify(value));
     if (req.url === "/jobs") return json(grant.data);
@@ -50,7 +50,7 @@ export async function fixture() {
       return json({ ok: true, user: { id: state.next }, workspaceId: "workspace" });
     }
     if (req.url === "/studio/auth/me") {
-      if (!id || (state.expired && !state.refreshing)) return res.writeHead(401).end();
+      if (!id || Number(serial) === state.expired) return res.writeHead(401).end();
       return json({ authenticated: true, user: { id }, activeWorkspaceId: "workspace" });
     }
     if (req.url === "/studio/export") {
