@@ -1,5 +1,4 @@
-// Decreasing likelihood × impact. The first four use a real renderer or real
-// Electron lifecycle. The other probes isolate the failing transition.
+// Stable execution order for sharding. See risk.md for impact, likelihood and evidence.
 export const ranked = [
   ["popup", "project", "同站帮助链接要求另开标签时，原窗口可见草稿仍在"],
   ["remount", "quit", "布局切换重建输入框并保留文字后，取消离开能保住文字"],
