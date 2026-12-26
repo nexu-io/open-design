@@ -28,11 +28,14 @@ export function phases() {
   const result = [];
   for (const file of readdirSync(packaging).filter(x => x.endsWith('.ps1'))) {
     const source = readFileSync(join(packaging, file), 'utf8');
-    for (const [, phase] of source.matchAll(/^\s*Set-Phase\s+['"]([\w-]+)['"]/gm)) {
-      const action = ['switching','backup','promote','switch-registration'].includes(phase) ? 'upgrade'
-        : /^(uninstall|removing|payload-removed|unregister|unregistered|receipt-removed|uninstaller-removed)$/.test(phase)
-          ? 'uninstall' : 'install';
-      result.push({ phase, action });
+    let fn = '';
+    for (const line of source.split(/\r?\n/)) {
+      fn = line.match(/^function\s+([\w-]+)/i)?.[1] ?? fn;
+      const phase = line.match(/^\s*Set-Phase\s+['"]([\w-]+)['"]/i)?.[1];
+      if (!phase) continue;
+      const action = /Upgrade-Beta|Restore-Interrupted/.test(fn) ? 'upgrade'
+        : /^(Remove-|Complete-Removal|Uninstall-|Unregister-)/.test(fn) ? 'uninstall' : 'install';
+      result.push(phase === 'preserved' ? {phase,action:'reinstall',condition:'document'} : { phase, action });
     }
   }
   return result;

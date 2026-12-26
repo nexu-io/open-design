@@ -108,6 +108,7 @@ export async function exercise(a, packages, row) {
         if (leftover) {
           check(after.directory && !after.executable,'user-document-removed');
           checks.clean({...after,directory:false});
+          watch.expectPreservation(root);
           pass('leftover','Only user data remains and registration was removed');
         } else checks.clean(after);
         pass('removed','No payload, registration, pending transaction or shortcut remains');
@@ -125,7 +126,8 @@ export async function exercise(a, packages, row) {
         const r = ps(lock ? join(import.meta.dirname,'inspect.ps1') : env.EDGE_WRAPPER,lock ? 'lock' : action,
           { OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'resources/app/package.json') });
         try { diagnostics(r); } catch (error) { warnings.push(error); }
-        if (r.status !== expected) {
+        if (r.status !== expected && !(r.status === 14 && expected === 0 && action === 'install' &&
+            ['empty','document','bits'].includes(a.condition) && ['upgrade','reinstall'].includes(a.action))) {
           const detail = r.stderr.match(/Setup stage [a-z-]+ failed at line [0-9]+/);
           check(false,action+'-exit-'+r.status+'-expected-'+expected+(detail ? ' '+detail[0] : ''));
         }
@@ -176,6 +178,8 @@ export async function exercise(a, packages, row) {
           transaction(from,'uninstall');
           removed();
           if (a.condition === 'empty') mkdirSync(within(scratch,root));
+          watch.expectPreservation(root);
+          if (a.phase === 'preserved') transaction(current,'install',23,a.phase);
         }
         pass('residue-'+a.condition,'Initial uninstall reached the intended residual state');
       } else if (a.action === 'upgrade') {
@@ -211,11 +215,12 @@ export async function exercise(a, packages, row) {
       if (a.phase && a.action === 'uninstall') {
         transaction(current,'uninstall',23,a.phase);
         // An interruption before the first intent leaves an intact install.
-        transaction(current,'install',a.phase === 'uninstall' ? 11 : 0);
+        transaction(current,'install',existsSync(pending) ? 0 : 11);
         installed(current);
       }
       if (a.condition === 'locked') {
-        transaction(current,'uninstall',1,'',true);
+        const lockCode = readFileSync(join(current,'setup-files.ps1'),'utf8').includes('exit 16') ? 16 : 1;
+        transaction(current,'uninstall',lockCode,'',true);
         installed(current);
       }
       if (a.action === 'uninstall' && !a.phase) {

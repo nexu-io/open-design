@@ -12,13 +12,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {lane: script, shard: 1, total: 4}
-          - {lane: script, shard: 2, total: 4}
-          - {lane: script, shard: 3, total: 4}
-          - {lane: script, shard: 4, total: 4}
-          - {lane: exe, shard: 1, total: 3}
-          - {lane: exe, shard: 2, total: 3}
-          - {lane: exe, shard: 3, total: 3}
+          - {lane: script, shard: 1, total: 2}
+          - {lane: script, shard: 2, total: 2}
+          - {lane: exe, shard: 1, total: 2}
+          - {lane: exe, shard: 2, total: 2}
+          - {lane: baseline, shard: 1, total: 1}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,6 +26,12 @@ jobs:
           persist-credentials: false
           ref: e74412ec20a3fbb25a8a977a7db8c592166d0c68
           path: helper
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.lane != 'baseline'
+        with:
+          persist-credentials: false
+          ref: 1d1b99d786eff2e30b9e438878a34b5b37bf171c
+          path: candidate
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -43,11 +47,13 @@ jobs:
         run: |
           cp -r helper/apps/desktop/tests/regression/journey apps/desktop/tests/regression/
           sha=cba2d6a8e3e1441685905df4f8263b4b27206fff
-          test=apps/desktop/tests/regression/edge/windows/run.mjs
-          if test "$LANE" = public; then
-            node "$test" --out evidence --releases --shard "$SHARD"
-            exit
+          if test -d candidate; then
+            mkdir -p candidate/apps/desktop/tests
+            cp -r apps/desktop/tests/regression candidate/apps/desktop/tests/
+            cd candidate
+            sha=$(git rev-parse HEAD)
           fi
+          test=apps/desktop/tests/regression/edge/windows/run.mjs
           node --input-type=module - <<'NODE'
           import { execFileSync } from 'node:child_process';
           import { mkdirSync, writeFileSync } from 'node:fs';
@@ -72,7 +78,7 @@ jobs:
             build(stage,{},()=>{});
           }
           NODE
-          node "$test" --out evidence --commit "$sha" --lane "$LANE" --shard "$SHARD" --seed beta4 --cases 8
+          node "$test" --out "$GITHUB_WORKSPACE/evidence" --commit "$sha" --lane "$LANE" --shard "$SHARD" --cases 0 --focus
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

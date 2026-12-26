@@ -77,3 +77,34 @@ test('fixture copies bind the script to the test root and keep the packaged inpu
     assert.deepEqual(readFileSync(join(dir,'registration.ps1')),readFileSync(join(packaging,'registration.ps1')));
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+import { renameSync, mkdirSync, cpSync } from 'node:fs';
+import { split } from './plan.mjs';
+test('preservation requires the same directory and original file, even if a copy matches the digest', () => {
+  for (const copy of [true,false]) {
+    const root = mkdtempSync(join(tmpdir(),'edge-save-'));
+    try {
+      const install = join(root,'app');
+      const saved = join(root,'OpenDesign Next Test - Saved files 01234567-8901-2345-6789-012345678901');
+      const watch = sentinels(root);
+      watch.put(install,'document');
+      watch.expectPreservation(install);
+      if (copy) {
+        cpSync(install,saved,{recursive:true});
+        assert.throws(watch.verify,/saved-directory-replaced/);
+      } else {
+        renameSync(install,saved); mkdirSync(install);
+        watch.verify();
+        writeFileSync(join(saved,'unowned.txt'),'changed');
+        assert.throws(watch.verify,/sentinel-document/);
+      }
+    } finally { rmSync(root,{recursive:true,force:true}); }
+  }
+});
+test('release plan adds 1000 samples and actual runtimes rebalance shards', () => {
+  const r = plan('release',1000,false);
+  assert.equal(r.length-plan('20261226',8,false).length,1000);
+  const groups = split(r,8,{'script.install':12000});
+  assert.equal(new Set(groups.flatMap(x=>x.rows)).size,r.length);
+  assert.ok(Math.max(...groups.map(x=>x.ms))-Math.min(...groups.map(x=>x.ms)) < 60000);
+});
