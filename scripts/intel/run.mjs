@@ -1,5 +1,5 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { command, diagnose, install, launch, quarantine, stop } from './launch.mjs';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, watch, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -33,21 +33,38 @@ function record(key, status, evidence, ...screenshots) {
   result.checks[key] = { status, time: now(), evidence, screenshots };
   save();
 }
-function capture(name) { try { return [shot(name)]; } catch { console.error('No app window available for failure capture'); return []; } }
+let failed = false;
+function capture(name) {
+  try { return [shot(name)]; }
+  catch { console.error('No app window available for failure capture'); return []; }
+}
 async function step(key, work) {
+  const started = Date.now();
+  console.log('BEGIN', key);
   record(key, 'fail', 'Started but did not complete');
   try {
     const [evidence, ...screenshots] = await work();
     record(key, 'pass', evidence, ...screenshots);
   } catch (error) {
     const reason = ['UI deadline exceeded', 'ZIP digest mismatch', 'Feed changed during check', 'Polling deadline exceeded',
-      'Missing verified digest'].includes(error.message) ? error.message : 'Required check failed';
-    record(key, 'fail', reason, ...capture(key + '-failure'));
+      'Missing verified digest', 'Launch failed', 'osascript timeout', 'osascript failed', 'xattr failed',
+      'Gatekeeper rejected OpenDesign', 'AppTranslocation detected', 'Unexpected installed bundle or executable path']
+      .find(message => [error.message, error.stderr?.trim()].includes(message)) ?? 'Required check failed';
+    const firstFailure = !failed;
+    failed = true;
+    record(key, 'fail', reason);
     console.error('Failed check', key, reason);
+    if (firstFailure && ['install', 'firstOpen'].includes(key)) diagnose();
+    else if (firstFailure && oldPid) record(key, 'fail', reason, ...capture(key + '-failure'));
     throw error;
+  } finally {
+    const ms = Date.now() - started;
+    result.checks[key].ms = ms;
+    save();
+    console.log('END', key, result.checks[key].status, ms, 'ms');
   }
 }
-const cmd = (tool, ...args) => execFileSync(tool, args, { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const cmd = (tool, ...args) => command(tool, args, 90000);
 function version(path = app) {
   const pkg = read(join(path, 'Contents/Resources/app/package.json'));
   assert.equal(pkg.name, 'opendesign-next-test');
@@ -81,15 +98,10 @@ const folders = () => readdirSync('/Applications').filter(name => name.startsWit
 const stages = () => readdirSync(profile).filter(name => name.startsWith('od-update-'));
 const value = text => wait(() => { ui('value', text); return true; }, 10);
 async function start() {
-  const child = spawn('open', [app], { stdio: 'ignore' });
-  oldPid = await wait(() => {
-    if (child.exitCode) throw Error('Launch failed');
-    ui('gatekeeper');
-    return ui('pid');
-  }, 60);
-  await sleep(6000);
+  const info = await launch();
+  oldPid = info.pid;
   unchanged();
-  return [{ version: before, pid: oldPid }, shot('guest'), await about(before, 'about999')];
+  return [{ version: before, ...info }, shot('guest'), await about(before, 'about999')];
 }
 let hasText = false;
 async function setup() {
@@ -248,14 +260,11 @@ async function run() {
     cmd('ditto', '-x', '-k', zip, join(dir, 'unpacked'));
     return verify(unpacked, before);
   });
-  await step('install', () => {
-    assert.ok(!existsSync(app));
-    cmd('ditto', unpacked, app);
-    const flag = '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';IntelRehearsal;' + randomUUID();
-    cmd('xattr', '-w', 'com.apple.quarantine', flag, app);
-    assert.equal(cmd('xattr', '-p', 'com.apple.quarantine', app), flag);
+  await step('install', async () => {
+    quarantine(unpacked);
+    const installation = await install(unpacked);
     initial = statSync(app).ino;
-    return [{ path: app, quarantine: true, inode: initial, ...verify(app, before)[0] }];
+    return [{ ...installation, inode: initial, ...verify(app, before)[0] }];
   });
   for (const state of ['empty', 'expired', 'paused']) await negative(state);
   await step('valid', async () => [await phase('valid', upgrade)]);
@@ -271,9 +280,14 @@ catch {
       assert.equal(version(), before);
       let running;
       try { running = ui('pid'); } catch (error) { if (error.status !== 2) throw error; }
-      if (!running) cmd('open', app);
-      const pid = await wait(() => ui('pid'));
+      const pid = running || (await launch(20)).pid;
       return [{ version: before, pid, observation: running ? 'Still open, no forced restart' : 'Opened once after failure' }, shot('recovery')];
     }).catch(() => console.error('Could not confirm recovery'));
   }
-} finally { if (!init || process.exitCode) cleanup(dir); }
+} finally {
+  console.log('BEGIN cleanup');
+  if (!init && process.exitCode) stop();
+  if (!init || process.exitCode) cleanup(dir);
+  console.log('END cleanup');
+  process.exit(process.exitCode ?? 0);
+}

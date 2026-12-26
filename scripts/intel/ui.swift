@@ -67,6 +67,18 @@ if action == "inventory" {
     exit(0)
 }
 guard AXIsProcessTrusted() else { fail("Runner lacks Accessibility access") }
+if action == "finderCopy" || action == "finderMove" {
+    guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" else { fail("Finder is not active") }
+    if action == "finderCopy" {
+        key(8, .maskCommand)
+        usleep(500000)
+        let files = NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        guard files?.count == 1, files?.first?.standardizedFileURL.path == args[2] else { fail("Unexpected Finder selection") }
+    } else {
+        key(9, [.maskCommand, .maskAlternate])
+    }
+    exit(0)
+}
 if ["gatekeeper", "inspect", "approve"].contains(action) {
     for agent in agents {
         let agentRoot = AXUIElementCreateApplication(agent.processIdentifier)

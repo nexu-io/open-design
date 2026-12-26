@@ -29,7 +29,7 @@ export function prepare(dir) {
   mkdirSync(join(dir, 'public'), { mode: 0o700 });
   execFileSync('openssl', ['req', '-newkey', 'rsa:3072', '-x509', '-sha256', '-noenc',
     '-days', '1', '-subj', '/CN=Ephemeral Intel receiver', '-addext', 'subjectKeyIdentifier=hash',
-    '-keyout', 'receiver.key', '-out', 'public/receiver.pem'], { cwd: dir, stdio: 'ignore' });
+    '-keyout', 'receiver.key', '-out', 'public/receiver.pem'], { cwd: dir, stdio: 'ignore', timeout: 30000, killSignal: 'SIGKILL' });
   writeFileSync(join(dir, 'public/filename'), randomBytes(16).toString('hex') + '\n');
 }
 export function cleanup(dir) {
@@ -69,7 +69,7 @@ export async function receive(dir, hash, base = source.url, budget = 1500000, in
     }, budget, interval);
     execFileSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-in', 'package.cms',
       '-recip', 'public/receiver.pem', '-inkey', 'receiver.key', '-out', 'initial.zip'],
-    { cwd: dir, stdio: 'ignore', timeout: 120000 });
+    { cwd: dir, stdio: 'ignore', timeout: 90000, killSignal: 'SIGKILL' });
   } finally { rmSync(key, { force: true }); }
   const digest = createHash('sha256');
   for await (const chunk of createReadStream(zip)) digest.update(chunk);

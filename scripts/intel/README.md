@@ -1,6 +1,12 @@
 # Intel update exercise
 
-Only pushes to `heggria/beta4-intel-rehearsal` run this workflow. An ordinary push runs static checks and loopback tests. A head commit containing `[intel-smoke]` also exercises a disposable internal beta. It uses the GitHub update channel, with no test feed, Developer ID or notarization. It checks the About panel, a native setting, Help → Check for updates… and an OK button. Review the separate Create result. Smoke cannot establish a signed update, install consent, Gatekeeper behavior, a successful download, or an application restart.
+Only pushes to `heggria/beta4-intel-rehearsal` run this workflow. An ordinary push runs static checks and loopback tests. A head commit containing `[intel-smoke]` downloads the public Intel beta.3 DMG and SHA256SUMS anonymously. The published digest must match both the pinned value and the downloaded image. The smoke verifies the bundle, uses Finder to copy from the quarantined read-only image, checks the installed quarantine attribute and opens the installed app. It checks About, a native setting, the signed-out Create editor and Help → Check for updates… against GitHub. It never accepts an update. The public run cannot prove that the rehearsal ZIP opens, that unsent text pauses an install, or that the app updates and restarts.
+
+## First launch and failure evidence
+
+Both jobs require the reviewed bundle ID, bundle URL and executable under `/Applications/OpenDesign.app`. The first window has a 180-second deadline. A normal Gatekeeper Open prompt is captured before clicking Open. Never remove quarantine, override a denial, or work around unavailable Finder automation. A rejection or damage alert is a package failure. If public beta.3 opens and the rehearsal package cannot open with the same checks, classify the rehearsal package as failed and investigate it before another attempt.
+
+On a fresh runner with no account or receiver key, first-launch failures include a desktop capture, window owners, process names and paths, CoreServicesUIAgent controls, mounts, quarantine, assessment and the last five minutes of policy logs. Check the application executable and bundle URL together with any AppTranslocation mount. A surviving process alone does not identify the cause. The evidence directory excludes packages, profiles and receiver material. Each check logs its start, outcome and elapsed time. The launcher terminates outstanding children on failure and exits explicitly before artifact upload.
 
 ## Signed run
 

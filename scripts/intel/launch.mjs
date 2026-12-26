@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -19,19 +19,35 @@ export function quarantine(path) {
   command('xattr', ['-w', 'com.apple.quarantine', flag, path]);
   assert.equal(command('xattr', ['-p', 'com.apple.quarantine', path]), flag);
 }
-export function install(source) {
+export async function install(source) {
   assert.ok(!existsSync(app));
+  const stage = join(realpathSync(temp), 'finder-copy');
+  mkdirSync(stage, { mode: 0o700 });
+  const staged = join(stage, 'OpenDesign.app');
   const script = `on run argv
     set origin to (POSIX file (item 1 of argv)) as alias
-    set destination to (POSIX file "/Applications") as alias
+    set destination to (POSIX file (item 2 of argv)) as alias
     with timeout of 80 seconds
-      tell application "Finder" to duplicate origin to destination
+      tell application "Finder"
+        set copied to duplicate origin to destination
+        activate
+        reveal copied
+        select copied
+      end tell
     end timeout
   end run`;
-  command('osascript', ['-e', script, source], 90000);
+  command('osascript', ['-e', script, source, stage], 90000);
+  await sleep(1500);
+  ui('finderCopy', staged);
+  command('osascript', ['-e', 'tell application "Finder" to open (POSIX file "/Applications" as alias)']);
+  await sleep(1500);
+  const target = command('osascript', ['-e', 'tell application "Finder" to POSIX path of (target of front Finder window as alias)']);
+  assert.equal(target, '/Applications/');
+  ui('finderMove');
+  await wait(() => !existsSync(staged) && existsSync(app), 45);
   const flag = command('xattr', ['-p', 'com.apple.quarantine', app]);
   assert.match(flag, /^[0-9a-f]+;/i);
-  return { method: 'Finder duplicate', path: app, quarantineFlags: flag.split(';')[0] };
+  return { method: 'Finder duplicate and Move Item Here', path: app, quarantineFlags: flag.split(';')[0] };
 }
 function desktop(name) {
   assert.ok(!existsSync(key));
@@ -52,7 +68,7 @@ export function diagnose() {
       'process IN {"syspolicyd", "CoreServicesUIAgent", "XprotectService", "XProtectService", "AppleSystemPolicy"} OR subsystem CONTAINS[c] "AppleSystemPolicy" OR senderImagePath CONTAINS[c] "AppleSystemPolicy"']],
   };
   for (const [name, [tool, args]] of Object.entries(commands)) {
-    const r = spawnSync(tool, args, { timeout: name === 'policy' ? 12000 : 4000, killSignal: 'SIGKILL',
+    const r = spawnSync(tool, args, { timeout: name === 'assessment' ? 45000 : name === 'policy' ? 12000 : 4000, killSignal: 'SIGKILL',
       encoding: 'utf8', maxBuffer: 8388608 });
     const text = [r.stdout, r.stderr].join('\n')
       .replace(/https?:\/\/[^\s]+/gi, '[url]').replace(/[a-z0-9_+-]{48,}/gi, '[redacted]');
