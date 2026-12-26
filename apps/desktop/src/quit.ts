@@ -8,7 +8,7 @@ import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
-import type { Editors } from "./window-downloads.js";
+import { retainTransfers, type Editors } from "./window-downloads.js";
 import type { Downloads } from "./downloads.js";
 
 const now = (): number => Math.round(performance.now());
@@ -168,6 +168,7 @@ export function attachQuit(
         return;
       }
       own.closing = true;
+      retainTransfers(group.editors, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
       win.destroy();
     } finally { group.closingOne = false; }
