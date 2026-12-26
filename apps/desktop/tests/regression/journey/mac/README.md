@@ -15,11 +15,29 @@ node --test "$d/checks.test.mjs"
 - For automation the equivalent environment variables are `OD_MAC_DMG`, `OD_MAC_ELECTRON` and `OD_MAC_SHA256`. Use the verified stock Electron executable from the same build's runtime ZIP for the test host. The DMG can be created with the repository's existing rehearsal buildDmg helper using the internal build payload and an empty seal callback. No release channel is involved.
 - For a signed release add `--sha256 "$EXPECTED_SHA256"` from the independently supplied release metadata. The digest is checked before mounting. To test a beta upgrade add `--new-zip "$NEW_ZIP" --new-version "$NEW_VERSION"`. The local adapter rehearsal uses the existing loopback fixture and requires a newer same-architecture beta. The production updater verifies both bundles, their team, notarization and the rollback record. No feed configuration is changed. Without a signed pair the upgrade remains blocked.
 
+## Signed release inputs
+
+Use a fresh destination per path. Check each download against the exact filename in its public release SHA256SUMS. The runner checks the supplied digests again before mounting. The commit identifies the starting release. Record the target tag and commit with the report.
+
+```sh
+node "$d/expected.mjs" --mode replace --out "$PAIR_PLAN"
+node "$d/run.mjs" --out "$PAIR_RESULTS" --commit "$OLD_SHA" --shard 1/1 \
+  --dmg "$OLD_DMG" --sha256 "$OLD_DIGEST" --old-version 1.0.0-beta.2 \
+  --new-dmg "$NEW_DMG" --new-sha256 "$NEW_DIGEST" --new-version 1.0.0-beta.3
+
+node "$d/expected.mjs" --mode feed --platform darwin-x64 --out "$FEED_PLAN"
+node "$d/run.mjs" --out "$FEED_RESULTS" --commit "$OLD_SHA" --shard 1/1 \
+  --dmg "$OLD_DMG" --sha256 "$OLD_DIGEST" --old-version 1.0.0-beta.2 \
+  --online-version 1.0.0-beta.3
+```
+
+Both modes run only the signed installation chain. They require the correct team, bundle ID, app version, architecture, deep signature validation and system assessment. They never start the editor fixture. Replacement moves the previous temporary copy aside before copying the verified app into the same location. The explicit online mode invokes the old installed bundle's updater modules under Node with their original pinned source and no transport override. It accepts only the requested version and checks the rollback record. This covers the updater adapter, not the graphical update timer, prompt or consent. Both paths restart the copied app with the same guest profile.
+
 ## Evidence boundaries
 
 The installation, offline first window, offline restart with the same guest partition and removal use the real copied app. The internal build has only its ad-hoc seal. A signed app must pass system assessment. Only the reviewed offline entry (including its beta label variant) may launch. A different entry stays blocked.
 
-The packaged offline probe quits after its first frame. For internal builds only, a separate stock Electron host imports the installed modules with its own profile. This section has Electron evidence. A local browser handoff uses the actual default browser and application callback. Identity exchange, project catalog, generation, network availability and file choices are fixtures. Chromium writes the actual bytes. The image stress test enables Electron accessibility and opens twelve native menus. Screenshots capture the renderer after the menu closes. The continuation test reopens the recent project through the desktop API and reads the saved draft from the shell store in a second process. The fixture supplies editor save and restore bindings. It does not validate the cloud editor or an OS-level network outage.
+The packaged offline probe quits after its first frame. For internal builds only, a separate stock Electron host imports the installed modules with its own profile. This section has Electron evidence. A local browser handoff uses the actual default browser and application callback. Identity exchange, project catalog, generation and file choices are fixtures. The network test closes all connections and stops the loopback listener. A third project receives a genuine Chromium connection refusal. Its three scheduled retries must finish before the server reopens, so they cannot mask a broken manual retry. A left click on the recovery page must produce exactly one request for the original project and a usable editor. A failed manual retry is recorded without ending the remaining checks. Chromium writes the actual bytes. The image stress test enables Electron accessibility and opens twelve native menus. Screenshots capture the renderer after the menu closes. The continuation test reopens the recent project through the desktop API and reads the saved draft from the shell store in a second process. The fixture supplies editor save and restore bindings. It does not validate the cloud editor or an OS-level network outage.
 
 ## Manual checklist for blocked builds
 

@@ -1,5 +1,5 @@
-import { expected } from "./expected.mjs";
-import { checkIdentity, checkProfile, checkDigest } from "./checks.mjs";
+import { expected, editorAxes } from "./expected.mjs";
+import { checkIdentity, checkProfile, checkDigest, observed } from "./checks.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -61,8 +61,10 @@ function record(name, status, reason, ms = 0, evidence = "packaged") {
   const row = { v: 1, ...cases[name],
     axes: pair ? { arch: process.arch, signing: "developer-id", backend: mode,
       from: values["old-version"], to: values["new-version"] ?? values["online-version"] } :
-      { arch: process.arch, signing, backend: (usesStudio(name) || name === "continue" || name === "upgrade") ? "loopback" : "offline" },
+      { ...(usesStudio(name) || name === "continue" ? editorAxes(name) : {}), arch: process.arch, signing, backend: (usesStudio(name) || name === "continue" || name === "upgrade") ? "loopback" : "offline" },
     status, evidence, commit, ms, attempt, steps: [{ name, status, shot }], reason };
+  if (status === "pass") row.steps[0].assertion = observed(name, row.axes);
+  if (status === "fail" && name === "retry") row.steps[0].assertion = reason;
   rows.set(name, row);
   appendFileSync(file, JSON.stringify(row) + "\n");
   console.log(name, status, reason ?? "");

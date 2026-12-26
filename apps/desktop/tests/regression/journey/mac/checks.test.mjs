@@ -2,7 +2,7 @@ import { expected } from "./expected.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkIdentity, checkProfile, checkProjects, checkDigest } from "./checks.mjs";
+import { checkIdentity, checkProfile, checkProjects, checkDigest, observed } from "./checks.mjs";
 
 // Mutate only in-memory copies of the actual built modules. No working-tree edits.
 async function product(file, from, replacement) {
@@ -46,4 +46,21 @@ test("reject a substituted image before mounting it", () => {
   checkDigest(Buffer.from("abc"), digest);
   assert.throws(() => checkDigest(Buffer.from("abd"), digest));
   assert.throws(() => checkDigest(Buffer.from("abc"), digest.slice(1)));
+});
+
+test("signed replacements and live updates have separate six-step plans without a login", () => {
+  for (const platform of ["darwin-arm64", "darwin-x64"]) {
+    const plan = ["replace", "feed"].flatMap(mode => expected(platform, mode));
+    assert.equal(new Set(plan.map(item => item.id)).size, 12);
+    assert.deepEqual([...new Set(plan.map(item => item.flow))], ["install", "update", "quit", "uninstall"]);
+    assert.equal(plan.filter(item => item.flow === "update").length, 2);
+  }
+});
+
+test("each verified step has a concrete assertion description", () => {
+  for (const mode of ["standard", "replace", "feed"]) {
+    for (const item of expected("darwin-x64", mode)) {
+      assert(observed(item.id.split(".").at(-2), { arch: "x64" }).length > 10);
+    }
+  }
 });
