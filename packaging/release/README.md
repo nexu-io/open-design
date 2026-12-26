@@ -16,7 +16,7 @@ GitHub 在[创建](https://docs.github.com/en/rest/releases/releases#create-a-re
 发布人通过 PR 把本目录的 `beta.json` 改成下面的形式。初始 `{}` 会在访问发布 API 前失败。只发苹果用 `["apple"]`，包含 Apple 芯片和 Intel。只发 Windows 用 `["windows"]`，生成 x64 NSIS 安装器。选择两个平台时缺任何一个都不能公开。若 Windows 尚未就绪，先用苹果单独发版，之后用新版本补发 Windows。版本必须是没有前导零的 `X.Y.Z-beta.N`，每段最多六位。安装包名、清单和 tag 都由代码生成。
 
 ```json
-{"version":"1.0.0-beta.1","platforms":["apple","windows"]}
+{"version":"1.0.0-beta.4","platforms":["apple","windows"]}
 ```
 
 发布人同时审阅本目录的 `NOTES.md`，确认说明与所选安装包一致。发布说明只用英文撰写。工作流从事件提交读取说明，缺失或空白时在创建草稿前停止。正文在说明后空一行，附完整提交和运行编号。
@@ -166,7 +166,7 @@ gh api --method DELETE "repos/$repo/releases/$stale"
 ### 范围与版本
 
 - 固定地址为 `https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/`。每个文件只允许一次 302 到 `https://release-assets.githubusercontent.com/`。清单上限 16 KiB，包上限 1 GiB。客户端核对 Ed25519 签名、时间、目标、递增版本、长度和 SHA-256，再核对平台签名。清单返回 404 时，手动检查提示「暂无可用更新」。安装包返回 404、离线、清单过期或校验失败时，手动检查提示失败。以上情况均继续使用原版本，自动检查不弹错误。每次打开应用自动检查一次。
-- 真升级测试用 `1.0.0-beta.999`，永不正式发布，只在隔离账号和本地假 GitHub 用。每批按获批平台清单分配唯一版本，Windows 未通过时留待后续版本。发布计划和更新清单工具均拒绝演练版。Windows 验收见[隔离升级步骤](../rehearsal/README.md#windows-11-x64-隔离升级验收)。测试结束恢复隔离环境快照，不能把 .999 自动降版。禁止同平台同版本换包。Mac 用 Homebrew OpenSSL 和匹配架构的 Node 跑 `PATH="$(brew --prefix openssl@3)/bin:$PATH" node apps/desktop/tests/update-mac.mjs "$OLD_ZIP" 1.0.0-beta.1 "$TEST_ZIP" 1.0.0-beta.999`，仅影响临时目录，验证草稿和旧包恢复。
+- Mac 隔离升级演练从 `1.0.0-beta.999` 升到 `1.0.0-beta.1000`，Windows 演练仍只打 .999。两个版本永不正式发布。每批按获批平台清单分配唯一版本，Windows 未通过时留待后续版本。发布计划和更新清单工具均拒绝演练版。Windows 验收见[隔离升级步骤](../rehearsal/README.md#windows-11-x64-隔离升级验收)。测试结束恢复隔离环境快照，不能把演练版自动降版。禁止同平台同版本换包。Mac 用 Homebrew OpenSSL 和匹配架构的 Node 跑 `PATH="$(brew --prefix openssl@3)/bin:$PATH" node apps/desktop/tests/update-mac.mjs "$OLD_ZIP" 1.0.0-beta.999 "$TEST_ZIP" 1.0.0-beta.1000`，仅影响临时目录，验证草稿和旧包恢复。
 - 复核了 main@9b62052db1 和 next@6689a812a5 的 56 和 4 个工作流。上表之外增加了仅匹配 next-beta-publish 分支的同名工作流。两边都没有 release、create 或匹配本标签的 push。规则 30412919 只禁止更新、删除 desktop-next-v*，本标签创建和删除均未覆盖。保护规则与发布权限须在操作前重新确认。
 - 必须是 prerelease 且 latest=false。旧客户端默认读取上文独立 metadata，main 的 apps/web/src/providers/registry.ts 经 daemon 只取 releases/latest，tools/release/src/metadata/prepare-stable.ts 枚举后排除预发布。仓外下载页若直接列举 releases 仍可看到它，发布前须由官网负责人核对过滤规则。
 

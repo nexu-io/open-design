@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, createReadStream, openSync, readFileSync, st
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { rehearsalVersion } from '../rehearsal/version.mjs';
+import { rehearsalVersions } from '../rehearsal/version.mjs';
 
 const repo = 'repos/nexu-io/open-design/';
 const branch = 'next-beta-publish';
@@ -28,7 +28,7 @@ export function plan(data) {
   check(Object.keys(data).length === 2 && typeof version === 'string' &&
     /^(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}-beta\.(?:0|[1-9][0-9]{0,5})$/.test(version),
     'Expected only version X.Y.Z-beta.N and platforms');
-  check(version !== rehearsalVersion, 'Rehearsal builds are never public');
+  check(!rehearsalVersions.includes(version), 'Rehearsal builds are never public');
   check(Array.isArray(selected) && new Set(selected).size === selected.length &&
     selected.every(group => group === 'apple' || group === 'windows'), 'Invalid platform selection');
   const files = platforms.filter(p => selected.includes(p.group)).map(p => ({

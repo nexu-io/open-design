@@ -42,7 +42,7 @@ OPENSSL=${OPENSSL:-openssl}
 
 只交付公开证书。管理员独立运行最后一条命令，通过另一条可信渠道与接收人逐字核对指纹，确认后才提交 public.json 供评审。CI 在签名前检查 RSA 位数、有效期、指纹，并试封装一个无敏感内容的文件，确认支持 SKI。CMS 用 `-keyid` 标识接收方，不写入颁发者 DN。
 
-下载并解开对应平台的 Actions 附件后，在同一临时卷中执行。Windows 将 `package` 换为 `OpenDesign-Setup.exe`。解密失败立即停用输出，禁止运行未通过完整性校验的文件。
+Mac 每个架构各有 `OpenDesign-rehearsal-<target>-1.0.0-beta.999` 和 `OpenDesign-rehearsal-<target>-1.0.0-beta.1000` 两份附件。分目录解密，安装 .999，用 .1000 的原始 ZIP 做隔离升级。两个版本均禁止正式发布。下载并解开对应平台的 Actions 附件后，在同一临时卷中执行。Windows 将 `package` 换为 `OpenDesign-Setup.exe`。解密失败立即停用输出，禁止运行未通过完整性校验的文件。
 
 ```sh
 package=OpenDesign.zip
