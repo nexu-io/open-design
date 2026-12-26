@@ -278,6 +278,30 @@ for (const action of ["close", "quit", "switch"]) it(action + " asks about edits
   assert.equal(cancelled, 2);
 });
 
+it("closes the last Mac editor to the background and preserves the session until explicit quit", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  const win = f.window();
+  let cancelled = 0;
+  f.download(() => cancelled++);
+  const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const messages: string[] = [];
+  dialog.showMessageBoxSync = (_, options) => { messages.push(options.message); return 1; };
+  const hidden = once(f.events, "hidden");
+  Object.defineProperty(process, "platform", { ...original, value: "darwin" });
+  try { win.emit("close", { preventDefault() {} }); }
+  finally { Object.defineProperty(process, "platform", original); }
+  await hidden;
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /unsent/);
+  assert.equal(cancelled, 0);
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  f.quit();
+  assert.equal(await f.exited, 0);
+  assert.equal(cancelled, 1);
+});
+
 it("does not apply quit consent to a replacement download with the same count", budget, async t => {
   const f = await setup(t);
   await f.attempt("A");
