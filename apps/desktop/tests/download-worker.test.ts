@@ -1,7 +1,7 @@
-import { downloadIdentity } from "../dist/download-identity.js";
+import { createDownloadPart } from "@open-design/desktop-adapters";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,7 +19,8 @@ for (const [kind, headers, total] of [
   it("reports " + kind + " worker bytes at 100 ms intervals and on known completion", async t => {
     const root = mkdtempSync(join(tmpdir(), "worker-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = join(root, "part");
+    const part = await createDownloadPart(join(root, "fixture"));
+    const { path } = part;
     const messages: unknown[] = [];
     const port = Object.assign(new EventEmitter(), { postMessage: (data: unknown) => messages.push(data) });
     Object.assign(process, { parentPort: port });
@@ -41,9 +42,7 @@ for (const [kind, headers, total] of [
     });
     try { await import("../dist/download-worker.js?" + kind); }
     finally { hooks.deregister(); }
-    writeFileSync(path, "", { flag: "wx" });
-    const fileId = downloadIdentity(statSync(path, { bigint: true }));
-    port.emit("message", { data: { url: "https://assets.invalid/file", path, fileId } });
+    port.emit("message", { data: { url: "https://assets.invalid/file", ...part } });
     assert.equal(await exited.promise, 0);
     assert.equal(readFileSync(path, "utf8"), "xxxx");
     assert.deepEqual(messages.pop(), { result: "completed" });

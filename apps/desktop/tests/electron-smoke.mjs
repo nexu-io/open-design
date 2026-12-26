@@ -1,8 +1,8 @@
-import { downloadIdentity } from "../dist/download-identity.js";
+import { createDownloadPart } from "@open-design/desktop-adapters";
 // Run with Electron after building. No account or external requests.
 import { app, session, utilityProcess, dialog } from "electron";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -66,12 +66,10 @@ app.once("browser-window-created", (_, win) => {
       await once(server, "listening");
       const url = "http://127.0.0.1:" + server.address().port + "/";
       await options.session.cookies.set({ url, name: "fixture", value: "private" });
-      const path = join(root, "fixture-download");
-      rmSync(path, { force: true });
-      writeFileSync(path, "", { flag: "wx" });
-      const fileId = downloadIdentity(statSync(path, { bigint: true }));
+      const part = await createDownloadPart(join(root, "fixture-download"));
+      const { path } = part;
       const transfer = fork("../dist/download-worker.js");
-      transfer.once("spawn", () => transfer.postMessage({ url, path, fileId }));
+      transfer.once("spawn", () => transfer.postMessage({ url, ...part }));
       assert.deepEqual(await once(transfer, "exit"), [0]);
       const { overwriteSmoke } = await import("./download-smoke.mjs");
       await overwriteSmoke(root, url);

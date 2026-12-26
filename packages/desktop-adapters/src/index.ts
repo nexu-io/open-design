@@ -1,3 +1,4 @@
+export { createDownloadPart, openDownloadPart, publishDownload, removePart, type DownloadPart } from "./transfer/download-part.js";
 export { AsyncSecretStore } from "./os-security/safe-storage.js";
 export type {
   DecryptedSecretResult,
