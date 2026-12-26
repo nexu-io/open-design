@@ -8,6 +8,7 @@ export const state = {
   workspace: "North",
   expired: true,
   counts: { image: 0, video: 0 },
+  projects: [],
   jobs: [],
   assets: [],
 };
@@ -58,6 +59,45 @@ export async function start(port) {
     } catch {}
     const args = body.arguments ?? {},
       action = args.action;
+    if (url.endsWith("/projects") && req.method === "POST") {
+      const id = state.projects.length
+        ? "22222222-2222-4222-8222-222222222222"
+        : "11111111-1111-4111-8111-111111111111";
+      state.projects.push({
+        id,
+        title: state.projects.length ? "Violet" : "Dawn",
+        updatedAt: Date.now(),
+      });
+    }
+    if (
+      url.includes("/sessions/") ||
+      url.endsWith("/projects") ||
+      url.endsWith("/project/status") ||
+      url.endsWith("/preview/open")
+    ) {
+      const wanted = new URL(req.url, "http://localhost").searchParams.get("projectId");
+      const sessions = state.projects.map(({ id, title }) => ({
+        id,
+        title,
+        mode: "motion",
+        artifacts: [{ id: "art-" + id, title, projectId: id, kind: "motion-project" }],
+        activeArtifactId: "art-" + id,
+        messages: [],
+      }));
+      const current =
+        sessions.find((s) => s.id === wanted || url.endsWith("/" + s.id)) ?? sessions.at(-1);
+      return send({
+        ...current,
+        projectTitle: current?.title,
+        projects: state.projects,
+        activeId: current?.id,
+        projectId: current?.id,
+        sessionId: current?.id,
+        artifact: current?.artifacts[0],
+        revision: "v1",
+        sessions,
+      });
+    }
     if (url === "/auth/me" || url.endsWith("/account/summary")) {
       if (state.expired) return res.writeHead(401).end("{}");
       const activeWorkspace = { id: state.workspace, name: state.workspace, role: "owner" };

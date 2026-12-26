@@ -1,4 +1,13 @@
-import { app, BrowserWindow, dialog, shell, nativeTheme } from "electron";
+import {
+  app,
+  Menu,
+  clipboard,
+  nativeImage,
+  BrowserWindow,
+  dialog,
+  shell,
+  nativeTheme,
+} from "electron";
 import { join, resolve } from "node:path";
 import fs from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
@@ -7,7 +16,7 @@ import { bootstrapDesktopShell } from "../../../dist/main.js";
 import { guardClose, confirmLeave } from "../../../dist/close.js";
 import { hasUnsent } from "../../../dist/unsent.js";
 import { JOB_REPORT_DOCUMENTS } from "@open-design/bridge-contract";
-import { state, start } from "./fixture.mjs";
+import { state, png, start } from "./fixture.mjs";
 const { OUTPUT, PROFILE, LOCALE, THEME, WEB_SHA, CLIENT_SHA } = process.env;
 const port = Number(process.env.PORT || 18780);
 const zh = LOCALE === "zh-CN";
@@ -69,6 +78,12 @@ function windowFor(partition) {
     profile.protocol.handle("http", () => Response.error());
   }
   guardClose(win, runtime, () => win.destroy());
+  registerEditor(runtime, {
+    win,
+    idle: () => true,
+    switching: () => false,
+    retire: () => win.destroy(),
+  });
   attachStudio(win, zh, () => {
     logins++;
   });
@@ -118,36 +133,59 @@ async function configure() {
 }
 async function type(sel, value) {
   await js(field(sel) + ".focus()");
+  if (sel === media) await js(field(sel) + ".select()");
   await win.webContents.insertText(value);
   await wait(220);
   check((await read(sel)) === value, "editor value");
 }
 const read = (sel) => js("(" + field(sel) + ".value??" + field(sel) + ".innerText).trim()");
-let steps, id;
+import { evidence } from "./evidence.mjs";
+let steps, id, dimensions;
 async function shot(name, target = win) {
   await wait(180);
   const file = id + "-" + name + ".png";
-  const bitmap = await target.webContents.capturePage();
+  target.moveTop();
+  let bitmap;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      bitmap = await target.webContents.capturePage();
+      break;
+    } catch (e) {
+      if (e.message !== "UnknownVizError" || attempt === 2) throw e;
+      await wait(300);
+    }
+  }
   check(!bitmap.isEmpty(), "empty capture");
   fs.writeFileSync(join(root, file), bitmap.toPNG());
-  steps.push({ name, status: "pass", shot: prefix + "/" + file });
+  steps.push({
+    name,
+    status: name === "failure" ? "fail" : "pass",
+    assertion:
+      name === "failure"
+        ? "The expected screen or value was missing."
+        : evidence(id, name, dimensions).assertion,
+    shot: prefix + "/" + file,
+  });
 }
 async function run(flow, key, fn, axes = {}) {
   const begin = Date.now();
+  dimensions = axes;
   id = key;
   steps = [];
   function record(status, reason) {
     const row = {
       v: 1,
-      id: "studio." + prefix + "." + key,
+      features: [evidence(key, "result", axes).feature],
+      id: "studio." + process.platform + "-" + process.arch + "." + prefix + "." + key,
       suite: "journey",
       flow,
       axes: {
+        language: zh ? "zh" : "en",
         locale: LOCALE,
         theme: THEME,
         webCommit: WEB_SHA,
         backend: "local",
-        login: "simulated",
+        authentication: "simulated",
         ...axes,
       },
       status,
@@ -168,7 +206,7 @@ async function run(flow, key, fn, axes = {}) {
   }, 30000);
   try {
     await fn();
-    await shot("result");
+    if (!key.startsWith("pair-")) await shot("result");
     record("pass");
   } catch (e) {
     failed = true;
@@ -182,11 +220,332 @@ async function run(flow, key, fn, axes = {}) {
     clearTimeout(timer);
   }
 }
+import { attachDownloads } from "../../../dist/downloads.js";
+import { attachContextMenu } from "../../../dist/context-menu.js";
+async function pointer(selector, button = "left") {
+  const pos = await js(
+    `(()=>{const el=[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>e.getBoundingClientRect().width>0);if(!el)return null;el.scrollIntoView({block:"center"});const r=el.getBoundingClientRect();return {x:Math.floor(r.left+r.width/2),y:Math.floor(r.top+r.height/2)}})()`,
+  );
+  check(pos, "click target");
+  win.focus();
+  win.webContents.focus();
+  await wait(180);
+  for (const type of ["mouseMove", "mouseDown", "mouseUp"])
+    win.webContents.sendInputEvent({ type, ...pos, button, clickCount: 1 });
+}
+const picture = 'img[src*="/assets/picture/"]';
+async function transfers() {
+  let items;
+  const w = win.webContents;
+  const downloads = attachDownloads(win, []);
+  attachContextMenu(win, zh, []);
+  Menu.prototype.popup = function () {
+    items = this.items;
+  };
+  let file;
+  w.session.on("will-download", (e, item, source) => {
+    if (source === w && !e.defaultPrevented && file) item.setSavePath(file);
+  });
+  async function action(label) {
+    items = undefined;
+    await pointer(picture, "right");
+    await until(() => items, "no native menu", 2300);
+    const item = items.find((i) => i.label === label);
+    check(item?.enabled, "menu item");
+    item.click();
+  }
+  await run("download", "copy", async () => {
+    await until(() => js(field(picture) + "?.naturalWidth===240"), "gallery preview");
+    await action(zh ? "复制图片" : "Copy Image");
+    await until(async () => {
+      if (!(await clipboard.has("image/png"))) return false;
+      const image = await (await clipboard.read())[0].getType("image/png");
+      return nativeImage
+        .createFromBuffer(Buffer.from(await image.arrayBuffer()))
+        .toBitmap()
+        .equals(nativeImage.createFromBuffer(png).toBitmap());
+    }, "clipboard pixels");
+  });
+  for (const method of ["save", "download"])
+    await run("download", method, async () => {
+      file = join(PROFILE, method + ".png");
+      if (method === "save") await action(zh ? "图片另存为…" : "Save Image As…");
+      else {
+        await page(studio + "create/text-to-image", media);
+        const link = 'a[download][href*="/assets/picture/"]';
+        await until(() => js("!!" + field(link)), "download link");
+        await js(field(link) + ".click()");
+      }
+      await until(() => fs.existsSync(file) && downloads.directCount === 0, "download completion");
+      check(fs.readFileSync(file).equals(png), "download bytes");
+    });
+  await run("native", "pricing", async () => {
+    await pointer('a[href*="/pricing"]');
+    await until(() => opened.length === 1, "browser handoff");
+    check(/\/pricing\/?$/.test(new URL(opened[0]).pathname), "pricing destination");
+  });
+}
+
+async function createProject() {
+  await page(studio + "motion", ".om-studio-new-project-button");
+  await shot("new");
+  const number = state.projects.length;
+  await pointer(".om-studio-new-project-button");
+  await until(() => state.projects.length === number + 1, "new project request");
+  const project = state.projects.at(-1);
+  await until(() => js('location.pathname.endsWith("/editor/' + project.id + '")'), "editor route");
+  await until(
+    () =>
+      js(
+        '[...document.querySelectorAll("button")].some(b=>/Ask Agent|交给 Agent/.test(b.innerText))',
+      ),
+    "project controls",
+  );
+  await shot("editor");
+  await js(
+    '[...document.querySelectorAll("button")].find(b=>/Ask Agent|交给 Agent/.test(b.innerText)).click()',
+  );
+  await until(() => visible(rich), "project prompt");
+  await type(rich, "Orchid " + project.title);
+  check(await hasUnsent(win.webContents), "project draft");
+}
+async function recovery() {
+  await run("recover", "offline", async () => {
+    state.offline = true;
+    try {
+      await win.loadURL(studio).catch(() => {});
+      await until(
+        () => js('location.protocol==="data:" && !!document.querySelector("main a")'),
+        "offline retry",
+      );
+      await shot("disconnected");
+    } finally {
+      state.offline = false;
+    }
+    await pointer("main a");
+    await until(() => visible(rich), "retry editor");
+  });
+  await run("login", "reauth", async () => {
+    await page(studio + "create/text-to-image", media);
+    await type(media, "Unsent orchid");
+    state.expired = true;
+    try {
+      check(
+        (await js('fetch("/studio/motion-api/account/summary").then(r=>r.status)')) === 401,
+        "expiry response",
+      );
+      await shot("unauthorized");
+      const before = logins;
+      await js('window.open("/studio/auth/login")');
+      await until(() => logins === before + 1, "reauth handoff");
+    } finally {
+      state.expired = false;
+    }
+    resumeExpiredStudio(win.webContents);
+    check(
+      await js(
+        'fetch("/studio/motion-api/account/summary").then(r=>r.json()).then(r=>r.user.name==="Amber")',
+      ),
+      "session resume",
+    );
+    check(
+      (await read(media)) === "Unsent orchid" && (await hasUnsent(win.webContents)),
+      "reauth draft",
+    );
+  });
+}
+import { matrix } from "./matrix.mjs";
+import { registerEditor, prepareRestart } from "../../../dist/update-restart.js";
+async function second() {
+  const original = win;
+  win = windowFor("persist:studio");
+  try {
+    await createProject();
+    check(state.projects.length === 2, "project count");
+    check((await read(rich)) === "Orchid Violet", "second project");
+    check(
+      (await js(field(rich) + ".innerText.trim()", original)) === "Orchid Dawn",
+      "cross-window draft",
+    );
+    await shot("original", original);
+  } finally {
+    const other = win;
+    win = original;
+    other.destroy();
+  }
+}
+async function identity() {
+  const original = win;
+  await run("account", "switch", async () => {
+    state.user = "Blue";
+    state.assets = [];
+    state.jobs = [];
+    win = windowFor("persist:blue");
+    await configure();
+    await until(
+      () =>
+        js(
+          '[...document.querySelectorAll(".om-avatar")].some(el=>el.innerText.trim()==="B" && el.getBoundingClientRect().width>0)',
+        ),
+      "account avatar",
+    );
+    await until(
+      () =>
+        js(
+          'fetch("/studio/motion-api/account/summary").then(r=>r.json()).then(a=>a.user.name==="Blue")',
+        ),
+      "account label",
+    );
+    check(!(await read(rich)), "foreign text");
+    check((await js(field(media) + ".value", original)) === "Unsent orchid", "old account draft");
+  });
+  if (win !== original) original.destroy();
+  await run("account", "workspace", async () => {
+    state.workspace = "South";
+    await page(studio + "assets");
+    check(
+      await js(
+        'fetch("/studio/motion-api/account/summary").then(r=>r.json()).then(a=>a.activeWorkspace.id==="South")',
+      ),
+      "workspace id",
+    );
+    check(
+      !(await js(
+        'document.body.innerText.includes("Sunset")||document.body.innerText.includes("Orbit")',
+      )),
+      "foreign gallery",
+    );
+  });
+}
+async function risk(row, index) {
+  const { login, activity, draft, windows } = row;
+  const dirty = draft === "unsent";
+  const partition = "pair-" + index;
+  const group = [];
+  state.expired = false;
+  state.user = "Amber";
+  state.jobs = [];
+  try {
+    for (let n = 0; n < Number(windows); n++) {
+      win = windowFor(partition);
+      group.push(win);
+      if (n === 0) await configure();
+      else await page(studio + "create/text-to-video", media);
+    }
+    const primary = group[0];
+    win = primary;
+    win.focus();
+    win.webContents.focus();
+    if (activity === "download" || activity === "jobs")
+      await page(studio + "create/text-to-image", media);
+    const sel = activity === "download" || activity === "jobs" ? media : rich;
+    if (activity === "jobs") {
+      state.finish = false;
+      const before = state.counts.image;
+      await type(media, "Cloud");
+      await js('document.querySelector("button.om-creation-submit-button").click()');
+      await until(() => visible(".om-gen-card[data-state=running]"), "job visibility");
+      check(state.counts.image === before + 1, "job count");
+      await js(field(media) + ".focus();" + field(media) + ".select()");
+      win.webContents.delete();
+      await until(async () => (await read(sel)) === "", "empty prompt");
+    }
+    if (login === "switched") {
+      state.user = "Blue";
+      await page(studio, rich);
+      await until(
+        () =>
+          js(
+            '[...document.querySelectorAll(".om-avatar")].some(el=>el.innerText.trim()==="B" && el.getBoundingClientRect().width>0)',
+          ),
+        "account avatar",
+      );
+      await until(
+        () =>
+          js(
+            'fetch("/studio/motion-api/account/summary").then(r=>r.json()).then(a=>a.user.name==="Blue")',
+          ),
+        "switched identity",
+      );
+      await shot("blue");
+      await page(sel === media ? studio + "create/text-to-image" : studio, sel);
+    }
+    if (dirty) await type(sel, "Unsent " + index);
+    if (login === "expired" || login === "reauth") {
+      state.expired = true;
+      check(
+        (await js('fetch("/studio/motion-api/account/summary").then(r=>r.status)')) === 401,
+        "account expiry",
+      );
+      if (login === "reauth") {
+        state.expired = false;
+        resumeExpiredStudio(win.webContents);
+        check(
+          (await js('fetch("/studio/motion-api/account/summary").then(r=>r.status)')) === 200,
+          "account restored",
+        );
+      }
+    }
+    if (activity === "download") {
+      const output = join(PROFILE, "pair-" + index + ".png");
+      const downloads = attachDownloads(win, []);
+      win.webContents.session.once("will-download", (e, item) => {
+        if (!e.defaultPrevented) item.setSavePath(output);
+      });
+      const link = 'a[download][href*="/assets/picture/"]';
+      await until(() => js("!!" + field(link)), "download link");
+      await js(field(link) + ".click()");
+      await until(
+        () => fs.existsSync(output) && downloads.directCount === 0,
+        "download completion",
+      );
+      check(fs.readFileSync(output).equals(png), "download bytes");
+    }
+    check(group.length === BrowserWindow.getAllWindows().length, "window count");
+    for (const sibling of group.slice(1)) {
+      check((await js(field(media) + ".value", sibling)) === "", "sibling text");
+      check(!(await hasUnsent(sibling.webContents)), "sibling dirty");
+    }
+    const raw = await win.webContents.executeJavaScriptInIsolatedWorld(999, [
+      { code: "window.hasUnsent?.()" },
+    ]);
+    check(raw === dirty && (await hasUnsent(win.webContents)) === dirty, "draft classification");
+    if (["switch", "quit", "update"].includes(activity)) {
+      const before = prompts;
+      const update = activity === "update";
+      const decision = await confirmLeave(win, undefined, undefined, update);
+      check(decision === (dirty ? "cancel" : "allow"), "leave decision");
+      check(prompts - before === Number(dirty && !update), "prompt count");
+    }
+    check((await read(sel)) === (dirty ? "Unsent " + index : ""), "text preservation");
+    await shot("checked");
+  } finally {
+    for (const other of group.slice(1)) other.destroy();
+    state.expired = false;
+  }
+}
 async function main() {
   await start(port);
   runtime = bootstrapDesktopShell(PROFILE);
   nativeTheme.themeSource = THEME;
-  win = windowFor("persist:studio");
+  win = windowFor(process.env.PHASE ? "persist:blue" : "persist:studio");
+  if (process.env.PHASE) {
+    state.expired = false;
+    state.user = "Blue";
+    state.workspace = "South";
+    const update = process.env.PHASE === "updated";
+    await run(update ? "update" : "quit", process.env.PHASE, async () => {
+      await page(studio, rich);
+      check(await js('localStorage.getItem("studio-resume")==="South"'), "profile continuity");
+      await type(rich, "After restart");
+      check(await hasUnsent(win.webContents), "reopened editor");
+    });
+    win.webContents.session.flushStorageData();
+    win.destroy();
+    if (runtime.shutdown() !== "complete") failed = true;
+    app.exit(failed ? 1 : 0);
+    return;
+  }
   await run("login", "open", async () => {
     await win.loadURL(studio).catch(() => {});
     await until(
@@ -202,7 +561,6 @@ async function main() {
     resumeExpiredStudio(win.webContents);
     await until(() => visible(rich), "login resume");
   });
-  await until(() => !win.webContents.isLoadingMainFrame(), "navigation settled");
   state.expired = false;
   await run("project", "home", configure);
   await run("project", "draft", async () => {
@@ -211,6 +569,8 @@ async function main() {
     check((await confirmLeave(win)) === "cancel" && prompts === 1, "missing consent");
     check((await read(rich)) === "Orchid", "draft lost");
   });
+  await run("project", "new", createProject);
+  await run("project", "second", second);
   for (const kind of ["image", "video"])
     await run("generate", kind, async () => {
       state.finish = false;
@@ -253,6 +613,14 @@ async function main() {
       "gallery assets",
     );
   });
+  await run("generate", "totals", async () =>
+    check(state.counts.image === 1 && state.counts.video === 1, "late duplicate submit"),
+  );
+  await transfers();
+  await recovery();
+  const generated = state.assets.slice();
+  await identity();
+  state.assets = generated;
   check(routes.length === 18, "route count");
   for (const url of routes)
     await run("generate", url.slice(studio.length).replace("/", "-"), async () => {
@@ -263,7 +631,29 @@ async function main() {
       );
       check(await visible(media), "media selector");
     });
-  runtime.appScope.dispose();
+  await run("update", "prepare", async () => {
+    await page(studio, rich);
+    await js('localStorage.setItem("studio-resume","South")');
+    let committed = false;
+    check(
+      (await prepareRestart(
+        runtime,
+        win,
+        async () => () => {},
+        () => {
+          committed = true;
+        },
+      )) && committed,
+      "update consent",
+    );
+  });
+  win.destroy();
+  for (const [index, row] of matrix.entries()) {
+    if (index % 4 !== Number(process.env.SHARD ?? 0)) continue;
+    await run("project", "pair-" + index, () => risk(row, index), row);
+    if (!win.isDestroyed()) win.destroy();
+  }
+  if (runtime.shutdown() !== "complete") failed = true;
   app.exit(failed ? 1 : 0);
 }
 app
