@@ -1,0 +1,111 @@
+name: Desktop regression cross-suite integration
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-regression-integration.yml]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-lanes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    name: ${{ matrix.suite }} / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, macos-15-intel, windows-2025]
+        suite: [risk, journey, native]
+        exclude:
+          - {os: ubuntu-latest, suite: journey}
+          - {os: ubuntu-latest, suite: native}
+        include:
+          - {os: windows-2025, suite: edge-windows}
+          - {os: macos-15, suite: edge-mac}
+          - {os: macos-15-intel, suite: edge-mac}
+          - {os: ubuntu-latest, suite: edge-files}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      VERIFIED: ''
+      SHARD: 1/1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Stage pinned test producers for the integration sample
+        shell: bash
+        env:
+          LANE: ${{ matrix.suite }}
+        run: |
+          stage() {
+            git fetch --no-tags --depth=1 https://github.com/nexu-io/open-design.git "$1"
+            git restore --source="$1" --worktree -- "apps/desktop/tests/regression/$2"
+          }
+          case "$LANE" in
+            risk) stage 6946bf87bde7b68e9ec14c79da257444267e7c4c risk ;;
+            edge-files) stage a9b67d0c45683af7c8347a7aa0e167d68fb012e4 edge/files ;;
+            *)
+              if [[ "$RUNNER_OS" == Windows ]]; then
+                stage e74412ec20a3fbb25a8a977a7db8c592166d0c68 journey/windows
+                if [[ "$LANE" == native ]]; then stage da56aae5bd25c036801b238d1e7f6afeef2a2b30 native/windows; fi
+                if [[ "$LANE" == edge-windows ]]; then stage be0ac36e5a00b45ef18a93bcc5edc562d79c2ca8 edge/windows; fi
+              else
+                stage 88038bac9dbaf39eb58286eea993646bc50d4674 journey/mac
+                if [[ "$LANE" == native ]]; then stage 2fb0a053635d91c0d2b6bcde7b8ee71d26ad0f97 native/mac; fi
+                if [[ "$LANE" == edge-mac ]]; then stage 6f985a1a31e68c5ee0fd5bfb0fce65b94cb68069 edge/mac; fi
+              fi ;;
+          esac
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Set up isolated Linux display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth openbox libgtk-3-0t64 libnss3 libasound2t64
+      - name: Prepare pinned NSIS compiler
+        if: runner.os == 'Windows' && (matrix.suite == 'journey' || matrix.suite == 'native' || matrix.suite == 'edge-windows') && !env.VERIFIED
+        id: nsis
+        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
+      - name: Check out the native Mac comparison baseline
+        if: runner.os == 'macOS' && matrix.suite == 'native'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: bc1b0b5a47565790ae7e85a04c0277e97ca2d68f
+          path: prior
+      - name: Build baseline for native Mac comparison
+        if: runner.os == 'macOS' && matrix.suite == 'native'
+        working-directory: prior
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          export OD_INTERNAL_OUT
+          OD_INTERNAL_OUT="$PWD/$(node packaging/internal/output.mjs)"
+          node packaging/internal/build.mjs "darwin-$(node -p process.arch)"
+          echo "OD_BEFORE_OUT=$OD_INTERNAL_OUT" >> "$GITHUB_ENV"
+      - name: Run desktop cases
+        if: "!env.VERIFIED"
+        shell: bash
+        env:
+          COMPILER: ${{ steps.nsis.outputs.compiler }}
+          SUITE: ${{ matrix.suite }}
+        run: |
+          ci=apps/desktop/tests/regression/ci
+          run=(node)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            run=(xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash "$ci/linux.sh")
+          fi
+          "${run[@]}" scripts/regression/run.mjs "$SUITE" evidence "$SHARD" "$GITHUB_SHA"
+      - if: always() && !env.VERIFIED
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: regression-data-${{ matrix.os }}-${{ matrix.suite }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5

@@ -73,7 +73,7 @@ jobs:
           echo "REAL_CODEX=$dest/node_modules/@openai/codex/vendor/x86_64-unknown-linux-musl/bin/codex" >> "$GITHUB_ENV"
           echo "REAL_CLAUDE=$dest/node_modules/@anthropic-ai/claude-code-linux-x64/claude" >> "$GITHUB_ENV"
       - name: Prepare pinned NSIS compiler
-        if: runner.os == 'Windows' && (matrix.suite == 'journey' || matrix.suite == 'native') && !env.VERIFIED
+        if: runner.os == 'Windows' && (matrix.suite == 'journey' || matrix.suite == 'native' || matrix.suite == 'edge-windows') && !env.VERIFIED
         id: nsis
         run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
       - name: Check out the native Mac comparison baseline

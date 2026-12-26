@@ -39,9 +39,9 @@ async function main() {
   if (!existsSync(runner)) return blocked("Missing " + folder + "/run.mjs");
   const args = [runner, "--out", out, "--shard", shard, "--commit", commit];
   if (edge) args.push("--seed", String(seed), "--cases", String(cases));
-  if (journey || suite === "native") {
+  if (journey || suite === "native" || suite === "edge-windows" || suite === "edge-mac") {
     try {
-      args.push(...await installer(platform, suite === "native"));
+      args.push(...await installer(platform, suite === "native", edge));
       if (journey && process.platform === "darwin" && !process.env.OD_PACKAGE_PATH) args.push("--electron", createRequire(runner)("electron"));
     } catch (error) {
       const code = error.code ?? error.status ?? "error";
@@ -59,8 +59,14 @@ async function main() {
       summarize("not-run", "Incomplete edge case plan or results");
       process.exitCode = 1;
     }
-    for (const row of rows) if (!["pass", "invalid"].includes(row.status))
-      summarize(row.id, row.minimalRepro ?? row.reason);
+    for (const row of rows) {
+      if (["pass", "invalid"].includes(row.status)) continue;
+      const trace = join(out, "failures", row.id + ".json");
+      const detail = /^[a-z0-9_.-]+$/i.test(row.id) && existsSync(trace)
+        ? JSON.parse(readFileSync(trace, "utf8")) : {};
+      const minimal = detail.parts ?? detail.axes ?? row.minimalRepro;
+      summarize(row.id, [row.reason, minimal && JSON.stringify(minimal)].filter(Boolean).join(" "));
+    }
   }
   if (journey && process.env.OD_PACKAGE_PATH) {
     if (!rows.some(row => row.evidence === "signed" && row.flow === "install" && row.status === "pass"))

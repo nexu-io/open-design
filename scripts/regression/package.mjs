@@ -15,10 +15,10 @@ export async function verify(root, { path, sha256 }) {
   return file;
 }
 
-export async function installer(target, native = false) {
+export async function installer(target, native = false, edge = false) {
   const mac = process.platform === "darwin";
-  const supplied = !native && process.env.OD_PACKAGE_PATH;
-  if (supplied || (!native && process.env.OD_PACKAGE_SHA256)) {
+  const supplied = !native && !edge && process.env.OD_PACKAGE_PATH;
+  if (supplied || (!native && !edge && process.env.OD_PACKAGE_SHA256)) {
     const path = await verify("out/rehearsal", { path: supplied, sha256: process.env.OD_PACKAGE_SHA256 });
     return [mac ? "--dmg" : "--exe", path];
   }
@@ -36,6 +36,10 @@ export async function installer(target, native = false) {
     buildDmg({ app: join(stage, "payload/OpenDesign.app"), image, work: out, arch: process.arch,
       version: JSON.parse(readFileSync("apps/desktop/package.json")).version, seal() {},
       run: (cmd, ...args) => execFileSync(cmd, args, { encoding: "utf8", timeout: 180000 }) });
+    if (edge) {
+      process.env.OD_MAC_DMG = image;
+      return [];
+    }
     return ["--dmg", image];
   }
   const { prepare, build } = await import("../../packaging/rehearsal/windows.mjs");
@@ -55,5 +59,10 @@ export async function installer(target, native = false) {
     unsigned(previous, "1.0.0-beta.3");
   }
   unsigned(stage, "1.0.0-beta.4");
-  return native ? [] : ["--fixture", "--mutations", "--smoke"];
+  if (native || edge) return [];
+  // The installer build already checked this archive against the pinned Electron digest.
+  const stock = join(out, "stock");
+  execFileSync("7z.exe", ["x", "-y", join(out, "runtime/electron.zip"), "-o" + stock],
+    { timeout: 60000, stdio: "ignore" });
+  return ["--fixture", "--mutations", "--smoke", "--electron", join(stock, "electron.exe")];
 }
