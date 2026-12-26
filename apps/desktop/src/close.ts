@@ -1,4 +1,4 @@
-import type { KernelEffect } from "@open-design/desktop-core";
+import { unchangedEditor, type KernelEffect } from "@open-design/desktop-core";
 import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
@@ -47,9 +47,26 @@ const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promis
 export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
   return probing.get(view)?.url === url;
 }
+export function lockEditor(win: BrowserWindow): void {
+  cancelLeave(win);
+  win.setEnabled(false);
+}
+
+export async function revision(win: BrowserWindow, includeDraft = false): Promise<number | null> {
+  const code = includeDraft ? "window.editRevision?.(true)" : "window.editRevision?.()";
+  const value: unknown = await win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code }]);
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw Error("Unknown editor revision");
+  return value;
+}
+
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, updating = false): Promise<Decision> {
+export function confirmLeave(
+  win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal,
+  mode: "probe" | "lock" | "update" = "probe",
+): Promise<Decision> {
+  const updating = mode === "update";
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -70,6 +87,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       view.off("render-process-gone", confirmClose);
       win.off("closed", cancel);
       signal?.removeEventListener("abort", cancel);
+      if (mode === "lock" && decision !== "cancel") lockEditor(win);
       resolve(decision);
     }
     win.once("closed", cancel);
@@ -145,6 +163,9 @@ export function guardClose(
   const view = win.webContents;
   trackEdits(view);
   const windows = () => group?.windows() ?? [win];
+  const resume = onCancel ?? (() => {
+    for (const editor of windows()) if (!editor.isDestroyed()) editor.setEnabled(true);
+  });
   let pending = false;
   function request(event: Electron.Event, local = false): void {
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
@@ -153,6 +174,7 @@ export function guardClose(
     const reason = update?.requested() ? "auto-update" : "user-quit";
     if (group?.busy()) return;
     if (local && group && windows().length > 1 && reason === "user-quit") return group.closeOne();
+    for (const editor of windows()) cancelLeave(editor);
     begin(reason, reason === "user-quit" && !update?.restarting?.() && options().confirmQuit);
   }
   function confirmQuit(): boolean {
@@ -171,7 +193,7 @@ export function guardClose(
       type: "QUIT_REQUESTED", reason, webContentsIds: ids, monotonicNowMs: now(),
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
-    if (!prompt) return onCancel?.();
+    if (!prompt) return resume();
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
     async function consent(): Promise<Decision> {
@@ -180,10 +202,9 @@ export function guardClose(
         if (editor.isDestroyed() || runtime.getState().quit.attempt !== attempt) return "cancel";
         // Earlier probes can consume the entire attempt. A sibling still needs
         // its own probe budget. The kernel deadline is checked again below.
-        const decision = await confirmLeave(editor, editor === editors[0] ? consentDeadlineMs ?? now() : undefined);
+        const decision = await confirmLeave(editor, editor === editors[0] ? consentDeadlineMs ?? now() : undefined, undefined, "lock");
         if (decision === "cancel" || editor.isDestroyed()) return "cancel";
         if (decision === "discard") result = decision;
-        if (editors.length > 1) editor.setEnabled(false);
       }
       return result;
     }
@@ -191,7 +212,7 @@ export function guardClose(
       pending = false;
       const quit = runtime.getState().quit;
       if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) {
-        if (quit.phase === "Idle" && !win.isDestroyed()) onCancel?.();
+        if (quit.phase === "Idle" && !win.isDestroyed()) resume();
         return;
       }
       // Keep the editor intact until all requested decisions succeed.
@@ -209,25 +230,25 @@ export function guardClose(
         });
         if (vetoed) break;
       }
-      if (vetoed) return onCancel?.();
+      if (vetoed) return resume();
       // The renderer deadline cannot expire a human decision. Retire the old
       // attempt and start a fresh flush only after explicit discard.
       if (runtime.getState().quit.phase === "BeforeUnload" &&
           quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
-        if (runtime.getState().quit.phase !== "Idle") return onCancel?.();
+        if (runtime.getState().quit.phase !== "Idle") return resume();
         // Refresh the clean editor check after slow native prompts. Reuse
         // consent only for the same downloads, never for an update.
         if (decision === "allow" && reason === "user-quit" && approved === undefined && (askQuit || revision)) {
           return begin(reason, false, revision);
         }
-        if (decision !== "discard") return onCancel?.();
-        if (reason === "auto-update" && !update?.idle()) return onCancel?.();
+        if (decision !== "discard") return resume();
+        if (reason === "auto-update" && !update?.idle()) return resume();
         effects = runtime.dispatch({
           type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: started,
         });
       }
-      if (runtime.getState().quit.phase !== "FlushDrafts") return onCancel?.();
+      if (runtime.getState().quit.phase !== "FlushDrafts") return resume();
       onConsent(flushDeadline(effects, started));
     });
   }
@@ -239,4 +260,89 @@ export function guardClose(
   win.once("closed", () => {
     app.off("before-quit", quit);
   });
+}
+
+let nextLeave = 0;
+const moving = new WeakMap<BrowserWindow, () => void>();
+
+export function cancelLeave(win: BrowserWindow): void {
+  moving.get(win)?.();
+}
+
+// Start observing in the isolated world before Chromium starts loading. Once
+// loading begins a new executeJavaScript call may wait for the next document.
+export async function navigateEditor(
+  win: BrowserWindow, valid: () => boolean, start: () => void | Promise<void>,
+  signal?: AbortSignal, approved?: "allow" | "discard",
+): Promise<boolean> {
+  const view = win.webContents;
+  if (moving.has(win) || signal?.aborted || win.isDestroyed()) return false;
+  const from = view.getURL();
+  const token = ++nextLeave;
+  const settled = Promise.withResolvers<boolean>();
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const until = AbortSignal.any([controller.signal, AbortSignal.timeout(15000), ...(signal ? [signal] : [])]);
+  let started = false, watching = false;
+  const allow = (event: Electron.Event) => event.preventDefault();
+  const done = () => settled.resolve(true);
+  const stopped = () => settled.resolve(false);
+  const inPage = (_: Electron.Event, _url: string, main: boolean) => { if (main) done(); };
+  function failed(_: Electron.Event, _code: number, _message: string, url: string, main: boolean): void {
+    if (main && !isCloseProbe(view, url)) stopped();
+  }
+  function abort(): void {
+    stopped();
+    if (started && !win.isDestroyed() && !view.isDestroyed()) view.stop();
+  }
+  // An account handoff already holds the editor lock. A cancelled quit must
+  // let its local interim document finish loading.
+  moving.set(win, approved ? () => {} : cancel);
+  win.once("closed", cancel);
+  until.addEventListener("abort", abort, { once: true });
+  try {
+    const sample = (includeDraft: boolean) =>
+      Promise.race([revision(win, includeDraft), settled.promise.then(() => null)]);
+    const initial = !approved && from && !view.isCrashed() && !view.isLoadingMainFrame()
+      ? await sample(true) : undefined;
+    if (until.aborted || win.isDestroyed() || view.getURL() !== from) return false;
+    const decision = approved ?? await confirmLeave(win, undefined, until);
+    if (decision === "cancel" || until.aborted || win.isDestroyed()) return false;
+    if (!approved && from && !view.isCrashed()) {
+      const before = initial ?? await sample(true);
+      if (before === null || until.aborted || win.isDestroyed()) return false;
+      watching = true;
+      // Chromium rejects outstanding isolated-world calls when the old
+      // context goes away. Only a positive edit signal may stop a live load.
+      void view.executeJavaScriptInIsolatedWorld(999, [{ code: `window.watchLeave(${before},${token})` }])
+        .then(edited => { if (edited && moving.get(win) === cancel) cancel(); }, () => { if (!started) cancel(); });
+      const after = await sample(decision === "discard");
+      if (!unchangedEditor(before, after)) return false;
+    }
+    if (until.aborted || win.isDestroyed() || view.getURL() !== from || !valid()) return false;
+    if (decision === "discard") view.once("will-prevent-unload", allow);
+    view.once("did-stop-loading", stopped);
+    view.once("render-process-gone", stopped);
+    view.on("did-fail-load", failed);
+    view.once("did-navigate", done);
+    view.on("did-navigate-in-page", inPage);
+    started = true;
+    const loading = start();
+    if (loading) void loading.then(done, stopped);
+    return await settled.promise;
+  } catch { return false; }
+  finally {
+    moving.delete(win);
+    until.removeEventListener("abort", abort);
+    win.off("closed", cancel);
+    view.off("will-prevent-unload", allow);
+    view.off("did-stop-loading", stopped);
+    view.off("render-process-gone", stopped);
+    view.off("did-fail-load", failed);
+    view.off("did-navigate", done);
+    view.off("did-navigate-in-page", inPage);
+    if (watching && !win.isDestroyed() && !view.isDestroyed()) {
+      void view.executeJavaScriptInIsolatedWorld(999, [{ code: `window.releaseLeave?.(${token})` }]).catch(() => {});
+    }
+  }
 }

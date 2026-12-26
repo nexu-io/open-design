@@ -1,7 +1,7 @@
 import { projectsFor } from "./project-windows.js";
 import { app, BrowserWindow, net } from "electron";
 import { retryTarget, clearStudioRecovery } from "./studio-recovery.js";
-import { confirmLeave } from "./close.js";
+import { navigateEditor, cancelLeave } from "./close.js";
 import type { Action } from "./desktop-menu.js";
 import { isStudioSite, recoveryPage, studio } from "./studio.js";
 
@@ -9,16 +9,11 @@ import { isStudioSite, recoveryPage, studio } from "./studio.js";
 const pages = { new: "explore", settings: "settings/general", help: "settings/help" };
 
 type Destination = Action | { id: string };
-const pending = new WeakMap<BrowserWindow, AbortController>();
-
-export function cancelMenuNavigation(win: BrowserWindow): void {
-  pending.get(win)?.abort();
-}
 
 export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () => boolean): (action: Destination) => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
-  const cancel = (): void => cancelMenuNavigation(win);
+  const cancel = (): void => cancelLeave(win);
   app.on("before-quit", cancel);
   win.on("close", cancel);
   win.once("closed", () => { cancel(); app.off("before-quit", cancel); });
@@ -46,46 +41,23 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     if (entry && isStudioSite(entry.url)) return entry.url;
   }
 
-  async function leave(action: Destination, signal: AbortSignal): Promise<void> {
+  async function leave(action: Destination): Promise<void> {
     const from = view.getURL();
     const destination = target(action);
     if (!destination || projectsFor(win)?.duplicate(destination)) return;
-    const decision = await confirmLeave(win, undefined, signal);
-    if (decision === "cancel" || signal.aborted || win.isDestroyed() || !ready() ||
-        view.getURL() !== from || target(action) !== destination || projectsFor(win)?.duplicate(destination)) return;
-
-    const settled = Promise.withResolvers<void>();
-    const allow = (event: Electron.Event): void => event.preventDefault();
-    // reload and history traversal return void. Bound the override even if
-    // Chromium rejects a request or traverses within the same document.
-    function cleanup(): void {
-      clearTimeout(timer);
-      view.off("will-prevent-unload", allow);
-      view.off("did-stop-loading", cleanup);
-      view.off("did-navigate", cleanup);
-      view.off("did-navigate-in-page", cleanup);
-      signal.removeEventListener("abort", cleanup);
-      settled.resolve();
-    }
-    const timer = setTimeout(cleanup, 5000);
-    signal.addEventListener("abort", cleanup, { once: true });
-    if (decision === "discard") view.once("will-prevent-unload", allow);
-    view.once("did-stop-loading", cleanup);
-    view.once("did-navigate", cleanup);
-    view.once("did-navigate-in-page", cleanup);
-    try {
+    await navigateEditor(win, () => ready() && target(action) === destination &&
+      !projectsFor(win)?.duplicate(destination), () => {
       if (action === "back" || action === "forward") view.navigationHistory.goToOffset(action === "back" ? -1 : 1);
       else if (action === "reload" && isStudioSite(from)) view.reload();
       else {
         if (action === "reload") clearStudioRecovery(view);
-        void view.loadURL(destination).catch(cleanup);
+        return view.loadURL(destination);
       }
-      await settled.promise;
-    } catch { cleanup(); } // attachStudio handles failed loads.
+    });
   }
 
   function navigate(action: Destination): void {
-    if (pending.has(win) || win.isDestroyed() || !ready()) return;
+    if (win.isDestroyed() || !ready()) return;
     const focused = BrowserWindow.getFocusedWindow();
     if (!focused && win.isVisible()) return;
     if (focused && focused !== win) {
@@ -97,9 +69,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     }
     if (action === "new-window") return projectsFor(win)?.open();
     if (action === "reload" && win.getChildWindows().some(child => child.webContents.getURL() === recovery)) return;
-    const request = new AbortController();
-    pending.set(win, request);
-    void leave(action, request.signal).catch(() => undefined).finally(() => { pending.delete(win); });
+    void leave(action).catch(() => undefined);
   }
 
   const mac = process.platform === "darwin";

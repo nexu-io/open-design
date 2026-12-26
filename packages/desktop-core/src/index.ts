@@ -83,3 +83,4 @@ export {
   admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
   type HealthBudget, type HealthFault,
 } from "./health.js";
+export { unchangedEditor } from "./leave.js";

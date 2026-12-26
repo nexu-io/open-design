@@ -15,8 +15,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
-import { cancelMenuNavigation } from "./menu-navigation.js";
-import { confirmLeave } from "./close.js";
+import { confirmLeave, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
@@ -121,7 +120,7 @@ export async function openAccountWindows(
     attachUpdater(win, runtime, quitForUpdate);
     function login(switchAccount = false): void {
       if (!ready() || win.isDestroyed()) return;
-      for (const editor of editors.keys()) cancelMenuNavigation(editor);
+      for (const editor of editors.keys()) cancelLeave(editor);
       signingIn = new AbortController();
       win.once("close", cancel);
       fireAndLog(change(signingIn.signal, switchAccount).catch(() => {
@@ -169,23 +168,15 @@ export async function openAccountWindows(
           const current = view.getURL();
           if (!isStudioSite(current)) return resumeExpiredStudio(view);
           if (current !== url) return;
-          const decision = await confirmLeave(editor, undefined, signal);
-          if (decision === "cancel" || signal.aborted || !idle() || editor.isDestroyed() || view.getURL() !== url) return;
-          if (decision === "discard") {
-            const allow = (event: Electron.Event): void => event.preventDefault();
-            view.once("will-prevent-unload", allow);
-            view.once("did-stop-loading", () => view.off("will-prevent-unload", allow));
-          }
-          view.reload();
+          await navigateEditor(editor, idle, () => view.reload(), signal);
         }));
         return;
       }
       const decisions = new Map<BrowserWindow, "allow" | "discard">();
       for (const editor of editors.keys()) {
-        const decision = await confirmLeave(editor, undefined, signal);
+        const decision = await confirmLeave(editor, undefined, signal, "lock");
         if (decision === "cancel" || signal.aborted || !idle()) return;
         decisions.set(editor, decision);
-        if (editors.size > 1) editor.setEnabled(false);
       }
       const returning = group.suspendedAccount === candidate.accountId;
       if (!returning && !confirmDownloads(win, downloads, true)) return;
@@ -209,11 +200,8 @@ export async function openAccountWindows(
 
         // Revoke the outgoing editor without losing the guest tab's sessionStorage.
         // The local document also keeps quit and recovery available during commit.
-        const allow = (event: Electron.Event): void => event.preventDefault();
         for (const [editor, decision] of decisions) {
-          if (decision === "discard") editor.webContents.once("will-prevent-unload", allow);
-          try { await editor.loadURL(interim); }
-          finally { if (!editor.isDestroyed()) editor.webContents.off("will-prevent-unload", allow); }
+          await navigateEditor(editor, () => true, () => editor.loadURL(interim), undefined, decision);
           if (editor.isDestroyed()) return;
           if (editor.webContents.getURL() !== interim) throw Error("Editor still active");
           editor.webContents.navigationHistory.clear();

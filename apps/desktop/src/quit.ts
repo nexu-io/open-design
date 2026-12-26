@@ -4,7 +4,7 @@ import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
-import { guardClose, confirmLeave } from "./close.js";
+import { guardClose, confirmLeave, cancelLeave } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
@@ -126,7 +126,7 @@ export function attachQuit(
   }
   function resume(): void {
     clearIntent();
-    if (group && !group.switching) for (const editor of windows()) editor.setEnabled(true);
+    if (!group?.switching) for (const editor of windows()) editor.setEnabled(true);
     runtime.reports?.pause(false);
     login?.resume();
   }
@@ -162,7 +162,8 @@ export function attachQuit(
     if (!group || !own || group.closingOne) return;
     group.closingOne = true;
     try {
-      if (await confirmLeave(win) === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
+      cancelLeave(win);
+      if (await confirmLeave(win, undefined, undefined, "lock") === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       try { profile.flushStorageData(); }
       catch {
@@ -173,7 +174,10 @@ export function attachQuit(
       retainTransfers(group.editors, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
       win.destroy();
-    } finally { group.closingOne = false; }
+    } finally {
+      group.closingOne = false;
+      if (!win.isDestroyed() && !group.switching) win.setEnabled(true);
+    }
   }
   registerEditor(runtime, {
     win, switching: () => !!group?.closingOne || !!group?.switching || closing || !!intent || !!login?.switching?.(), idle: idleForUpdate,

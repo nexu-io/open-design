@@ -67,6 +67,7 @@ app.whenReady().then(async () => {
     assert.deepEqual(prompts.splice(0), expected);
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.equal(approvals, 0);
+    assert.ok(win.isEnabled(), "cancelled quit must restore input");
     assert.equal(await win.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
   }
   win.close();

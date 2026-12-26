@@ -4,9 +4,11 @@
 // mark page nodes.
 const edited = new WeakSet<Element>();
 let revision = 0;
+let watching: { token: number; resolve: (edited: boolean) => void } | undefined;
 
 function rememberEdit(event: Event): void {
   revision++;
+  if (event.isTrusted) watching?.resolve(true);
   if (!event.isTrusted || !(event.target instanceof Node)) return;
   const target = event.target instanceof Element ? event.target : event.target.parentElement;
   if (!target) return;
@@ -77,7 +79,17 @@ function hasPreviewText(doc: Document): boolean {
 }
 
 Object.assign(window, {
-  editRevision: () => hasUnsent(document, true) ? null : revision,
+  editRevision: (includeDraft = false) => !includeDraft && hasUnsent(document, true) ? null : revision,
+  watchLeave: (expected: number, token: number) => new Promise<boolean>(resolve => {
+    watching?.resolve(false);
+    watching = { token, resolve };
+    if (revision !== expected) resolve(true);
+  }),
+  releaseLeave: (token: number) => {
+    if (watching?.token !== token) return;
+    watching.resolve(false);
+    watching = undefined;
+  },
   hasUnsent: (updating = false) => hasUnsent(document, updating),
   hasPreviewText: () => hasPreviewText(document),
 });

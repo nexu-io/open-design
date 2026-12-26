@@ -1,7 +1,7 @@
 import projectText from "./project-text.json" with { type: "json" };
 import { dialog, type BrowserWindow } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
-import { confirmLeave } from "./close.js";
+import { navigateEditor } from "./close.js";
 import { projectId, studio } from "./project-route.js";
 
 type Routing = {
@@ -63,23 +63,7 @@ export function attachProjectWindows(
 
   async function leaveDuplicate(url: string) {
     if (!ready()) return;
-    const decision = await confirmLeave(win);
-    if (decision === "cancel" || win.isDestroyed() || !ready() ||
-        view.getURL() !== url || !duplicate(url)) return;
-    if (decision !== "discard") return view.loadURL(studio);
-    const allow = (event: Electron.Event) => event.preventDefault();
-    function cleanup() {
-      clearTimeout(timer);
-      view.off("will-prevent-unload", allow);
-      view.off("did-navigate", cleanup);
-      view.off("did-navigate-in-page", cleanup);
-    }
-    const timer = setTimeout(cleanup, 5000);
-    view.once("will-prevent-unload", allow);
-    view.once("did-navigate", cleanup);
-    view.once("did-navigate-in-page", cleanup);
-    try { await view.loadURL(studio); }
-    finally { cleanup(); }
+    await navigateEditor(win, () => ready() && view.getURL() === url && duplicate(url), () => view.loadURL(studio));
   }
 
   function committed(url: string, inPage: boolean) {

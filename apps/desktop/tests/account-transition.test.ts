@@ -73,6 +73,11 @@ async function setup(t: TestContext, withStudio = false) {
     let destroyed = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
+        async executeJavaScriptInIsolatedWorld(_, [{ code }]) {
+          if (code.includes("editRevision")) return 0;
+          if (code.includes("watchLeave")) return new Promise(() => {});
+          return true;
+        },
         setWindowOpenHandler(handler) { this.popup = handler; },
         reload() { log.push("reload:" + url); },
         async loadURL(next: string) { url = next; log.push("load:" + next); },
@@ -658,7 +663,8 @@ async function pair(t: TestContext) {
   const popup = async (win, id) => {
     const url = studio + "editor/" + id;
     const view = win.webContents;
-    view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
+    view.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) => code.includes("editRevision") ? 0 :
+      code.includes("watchLeave") ? new Promise(() => {}) : { href: url };
     const decision = view.popup({ url, referrer: { url: view.getURL() } });
     await tick();
     return decision;
@@ -912,6 +918,7 @@ it("retains an expired destination until the sibling owning it closes", budget, 
   assert.equal(b.getURL(), expiredPage);
   await tick();
   f.first.destroy();
+  await tick();
   await refresh();
   assert.equal(b.getURL(), target);
 });
@@ -973,7 +980,7 @@ it("blocks a surviving editor's update until the closed sibling worker and save 
       isLoadingMainFrame: () => false, isDestroyed: () => destroyed,
     });
     const win = Object.assign(new EventEmitter(), {
-      webContents: view, isDestroyed: () => destroyed,
+      webContents: view, isDestroyed: () => destroyed, setEnabled() {},
       destroy() { destroyed = true; editors.delete(win); win.emit("closed"); },
     });
     editors.set(win, { children: new Set(), directCount: 0, saveCount: 0 });
@@ -1025,3 +1032,44 @@ it("gives a clean sibling a fresh probe after the first editor consumes the quit
   assert.equal(prompts, 0);
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
+
+for (const cause of ["edit", "request failure", "timeout", "close", "revision change"]) {
+  it("releases only the affected navigation after " + cause, budget, async t => {
+    const { navigateEditor } = await import("../dist/close.js");
+    const { first, second } = await pair(t);
+    const view = first.webContents;
+    const deadline = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, "timeout", ms => ms === 15000 ? deadline.signal : timeout(ms));
+    const changed = Promise.withResolvers<boolean>();
+    let stopped = 0, started = 0, samples = 0;
+    view.isLoadingMainFrame = () => false;
+    view.stop = () => { stopped++; };
+    view.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) => {
+      if (code.includes("watchLeave")) return changed.promise;
+      if (code.includes("editRevision")) return cause === "revision change" ? ++samples : 0;
+      return true;
+    };
+    const previous = view.getURL();
+    const listeners = ["did-navigate", "did-stop-loading", "did-navigate-in-page", "will-prevent-unload"];
+    const counts = () => listeners.map(event => view.listenerCount(event));
+    const before = counts();
+    const pending = navigateEditor(first, () => true, () => {
+      started++;
+      if (cause === "request failure") return Promise.reject(Error("offline"));
+      if (cause === "edit") changed.resolve(true);
+      if (cause === "timeout") deadline.abort();
+      if (cause === "close") first.destroy();
+    });
+    assert.equal(await navigateEditor(first, () => true, assert.fail), false);
+    assert.equal(await pending, false);
+    assert.equal(started, Number(cause !== "revision change"));
+    assert.equal(stopped, Number(cause === "edit" || cause === "timeout"));
+    if (!first.isDestroyed()) {
+      assert.equal(view.getURL(), previous);
+      assert.deepEqual(counts(), before);
+    }
+    assert.equal(second.isDestroyed(), false);
+    assert.equal(second.webContents.getURL(), studio + "editor/two");
+  });
+}
