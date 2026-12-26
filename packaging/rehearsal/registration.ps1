@@ -25,13 +25,11 @@ $values = [ordered]@{
 # The signed package identity is checked against Authenticode by Confirm-Tree.
 if (!$identity.fixture) { $values.Publisher = $identity.publisher }
 Add-Type -Path (Join-Path $stage 'link.cs')
-$shell = New-Object -ComObject WScript.Shell
 
 function Test-BetaLink($path) {
     try {
         if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return $false }
-        $shortcut = $shell.CreateShortcut($path)
-        return $shortcut.TargetPath -ieq $exe -and !$shortcut.Arguments -and [BetaLink]::AppId($path, '') -ceq $id
+        return [BetaLink]::Targets($path, $exe) -and [BetaLink]::AppId($path, '') -ceq $id
     } catch { return $false } # Unreadable links are never ours.
 }
 
@@ -111,10 +109,8 @@ function Confirm-Registration($version = $identity.version, $digest = (Get-FileH
 function Add-BetaLink($link) {
     $temp = Join-Path $stage ("$([guid]::NewGuid()).lnk")
     try {
-        $shortcut = $shell.CreateShortcut($temp)
-        $shortcut.TargetPath = $exe
-        $shortcut.WorkingDirectory = $root
-        $shortcut.Save()
+        Set-Phase 'shortcut-save'
+        [BetaLink]::Save($temp, $exe, $root)
         [void][BetaLink]::AppId($temp, $id)
         [IO.File]::Move($temp, $link)
         Set-Phase 'shortcut'

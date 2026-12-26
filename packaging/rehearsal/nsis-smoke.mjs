@@ -103,6 +103,7 @@ function occupy(indices) {
   shortcuts(older, `
     if ((Test-Path $primary) -or (Test-Path $fallback)) { throw 'Expected clean runner' }
     if ($i -notin @(${indices.join(',')})) { continue }
+    $shell = New-Object -ComObject WScript.Shell
     $foreign = $shell.CreateShortcut($primary)
     $foreign.TargetPath = if ($i) { Join-Path $snapshots 'client.exe' } else { $exe }
     $foreign.Save()
@@ -293,6 +294,7 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   New-ItemProperty -LiteralPath $key -Name Foreign -Value 'keep' | Out-Null
   function Set-Phase($phase) {}
   [IO.File]::Delete($links[1])
+  $shell = New-Object -ComObject WScript.Shell
   $shortcut = $shell.CreateShortcut($links[0])
   $shortcut.TargetPath = $copy
   $shortcut.Save()

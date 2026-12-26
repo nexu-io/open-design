@@ -1,10 +1,60 @@
-// WScript.Shell writes the target. The shell property store owns System.AppUserModel.ID.
 using System;
 using System.IO;
+using System.Text;
+using System.Runtime.InteropServices.ComTypes;
 using Microsoft.Win32.SafeHandles;
 using System.Runtime.InteropServices;
 
 public static class BetaLink {
+    // IShellLinkW methods in vtable order through SetPath. Never resolve a
+    // missing target: uninstall also checks links after removing the executable.
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ShellLink {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr data, uint flags);
+        void GetIDList(out IntPtr list);
+        void SetIDList(IntPtr list);
+        void GetDescription(IntPtr text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory(IntPtr path, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder args, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string args);
+        void GetHotkey(out ushort key);
+        void SetHotkey(ushort key);
+        void GetShowCmd(out int command);
+        void SetShowCmd(int command);
+        void GetIconLocation(IntPtr path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr window, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
+
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class Shortcut {}
+
+    public static void Save(string path, string target, string directory) {
+        var link = (ShellLink)new Shortcut();
+        try {
+            link.SetPath(target);
+            link.SetWorkingDirectory(directory);
+            ((IPersistFile)link).Save(path, true);
+        } finally { Marshal.FinalReleaseComObject(link); }
+    }
+
+    public static bool Targets(string path, string target) {
+        var link = (ShellLink)new Shortcut();
+        try {
+            ((IPersistFile)link).Load(path, 0); // STGM_READ
+            var file = new StringBuilder(32768);
+            var args = new StringBuilder(32768);
+            link.GetPath(file, file.Capacity, IntPtr.Zero, 4); // SLGP_RAWPATH
+            link.GetArguments(args, args.Capacity);
+            return args.Length == 0 && String.Equals(file.ToString(), target, StringComparison.OrdinalIgnoreCase);
+        } finally { Marshal.FinalReleaseComObject(link); }
+    }
+
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface Store {
