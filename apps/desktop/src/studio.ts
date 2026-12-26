@@ -11,6 +11,7 @@ import { net, BrowserWindow, session, shell, dialog, type WebContents } from "el
 import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
 
 export { studio };
+export { resumeExpiredStudio } from "./studio-recovery.js";
 const trustedViews = new WeakSet<WebContents>();
 
 export function isStudioSite(raw: string): boolean {
@@ -92,12 +93,6 @@ export async function openInBrowser(view: WebContents, raw: string, zh: boolean,
   }
 }
 
-const expiredViews = new WeakMap<WebContents, { page: string; resume(): void }>();
-
-export function resumeExpiredStudio(view: WebContents): void {
-  expiredViews.get(view)?.resume();
-}
-
 // Chromium on macOS can crash during accessibility layout on image mouse-down
 // when the offscreen footer uses content-visibility: auto. Remove this workaround
 // once Chromium ships the upstream fix.
@@ -166,19 +161,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   const failed = attachStudioRecovery(win, destination =>
     ready() && !projectsFor(win)?.duplicate(destination, false), load);
   function destinationFor(raw: string): string {
-    const url = URL.parse(raw);
-    const project = url && raw.startsWith(studio) && isStudioSite(raw) &&
-      /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
-    return project ? studio + project[1] : studio;
-  }
-  function remember(page: string, destination: string): void {
-    expiredViews.set(view, { page, resume() {
-      if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
-      // Focusing a sibling leaves this document expired and eligible for a later refresh.
-      if (projectsFor(win)?.duplicate(destination)) return;
-      expiredViews.delete(view);
-      load(destination);
-    } });
+    // projectId validates the route. Never replay a query, fragment or arbitrary return URL.
+    if (!raw.startsWith(studio) || !projectId(raw)) return studio;
+    const url = new URL(raw);
+    return url.origin + url.pathname.replace(/\/$/, "");
   }
   function recover(url = view.getURL(), code = 0): void {
     if (view.isDestroyed()) return;
@@ -186,8 +172,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const page = recoveryPage(zh, false, false, failure.cause, failure.detail);
     if (view.getURL() === page && !code) return;
     const destination = failure.cause === "denied" ? studio : destinationFor(url);
-    if (failure.resumeAfterLogin) remember(page, destination);
-    failed.remember(page, destination, failure.retryOnline);
+    failed.remember(page, destination, failure);
     checkpoint();
     load(page);
   }
@@ -267,7 +252,6 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     if (main && code !== -3 && !url.startsWith("data:")) loadFailed(url, code);
   });
   view.on("did-navigate", (_, url, status) => {
-    if (url !== expiredViews.get(view)?.page) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
       if (status >= 400 && isStudioSite(url)) loadFailed(url, status);
       else initial = false;
@@ -276,8 +260,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     if (initial) reports?.record("studio.load");
     initial = false;
 
-    // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
-    remember(expired, destinationFor(url));
+    failed.remember(expired, destinationFor(url), "expired");
     checkpoint();
     load(expired);
   });
@@ -315,7 +298,6 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
   let firstOpen = launch;
   return (url = studio) => {
-    expiredViews.delete(view);
     clearStudioRecovery(view);
     const first = firstOpen;
     firstOpen = undefined;
