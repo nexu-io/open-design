@@ -1,0 +1,28 @@
+name: Desktop diagnostics loopback
+on:
+  push:
+    branches: [heggria/diagnostics-upload]
+    paths:
+      - 'packages/desktop-adapters/**'
+      - 'apps/desktop/**'
+      - '.github/workflows/diagnostics-validation.yml'
+permissions:
+  contents: read
+jobs:
+  loopback:
+    if: github.event.deleted == false
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm guard --json
+      - run: node --test apps/desktop/tests/diagnostics-upload.test.ts packages/desktop-adapters/tests/diagnostics-upload.real.test.ts packages/desktop-adapters/tests/health.real.test.ts packages/desktop-adapters/tests/consent.real.test.ts
