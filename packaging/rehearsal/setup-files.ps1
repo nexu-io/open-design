@@ -1,5 +1,10 @@
 param([ValidateSet('install','uninstall')]$Action, [string]$Source)
 $ErrorActionPreference = 'Stop'
+$tempPath = if ($env:TMP) { $env:TMP } else { $env:TEMP }
+if ($tempPath.Length -ge 260) {
+    [Console]::Error.WriteLine('Setup stage temporary-directory failed Win32=206. The temporary path is too long. Set TMP and TEMP to a shorter private folder and retry.')
+    exit 206
+}
 # Do not inherit a PowerShell 7 module path from the caller.
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
 $stage = $PSScriptRoot

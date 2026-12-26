@@ -251,6 +251,11 @@ const unicodeStage = makeFixture('1.0.0-beta.16');
 const originalTemp = process.env.TEMP;
 const originalTmp = process.env.TMP;
 try {
+  process.env.TMP = join(runnerTemp, 'deep/folder/'.repeat(24), 'end');
+  mkdirSync(process.env.TMP, { recursive: true });
+  const tooLong = spawnSync(join(unicodeStage, setup), ['/S'], { timeout: 15000 });
+  assert.equal(tooLong.status, 206, tooLong.error?.message);
+  assert.ok(!existsSync(root));
   process.env.TEMP = process.env.TMP = unicodeTemp;
   interruptInstall(unicodeStage, 'shortcut-save');
   assert.ok(existsSync(join(root, main)));

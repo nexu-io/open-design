@@ -12,6 +12,8 @@ RequestExecutionLevel user
 Name "${DISPLAY}"
 !define ROOT "$LOCALAPPDATA\Programs\${INTERNAL}"
 
+LangString LongTemp ${LANG_ENGLISH} "The temporary path is too long. Set TMP and TEMP to a shorter private folder and retry."
+LangString LongTemp ${LANG_SIMPCHINESE} "临时目录路径过长。请将 TMP 和 TEMP 设为较短的个人专用目录后重试。"
 !ifdef GENERATE
 LangString RemovePrompt ${LANG_ENGLISH} "Uninstall OpenDesign? This removes the app and keeps your local projects and settings in:$\r$\n$APPDATA\${INTERNAL}"
 LangString RemovePrompt ${LANG_SIMPCHINESE} "要卸载 OpenDesign 吗？将删除程序，保留本机的项目和设置，位置如下：$\r$\n$APPDATA\${INTERNAL}"
@@ -50,6 +52,24 @@ Page instfiles
 
 ; Both operations run the copy embedded in this executable, never installed scripts.
 !macro RunSetup action
+  ; Check the original value before extracting plugins or starting PowerShell.
+  ReadEnvStr $0 TMP
+  StrCmp $0 "" 0 +2
+  ReadEnvStr $0 TEMP
+  StrLen $0 $0
+  IntCmp $0 260 tooLong tempOK tooLong
+tooLong:
+  SetErrorLevel 206
+  GetTempFileName $2 "$LOCALAPPDATA"
+  IfErrors notify
+  FileOpen $3 "$2" w
+  FileWriteUTF16LE /BOM $3 "Setup stage temporary-directory failed Win32=206. $(LongTemp)"
+  FileClose $3
+  Rename "$2" "$2.OpenDesign-Setup.log"
+notify:
+  MessageBox MB_ICONSTOP "$(LongTemp)" /SD IDOK
+  Quit
+tempOK:
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
   File "identity.json"
