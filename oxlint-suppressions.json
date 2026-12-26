@@ -641,11 +641,8 @@
     }
   },
   "packaging/rehearsal/nsis-smoke.mjs": {
-    "od/no-cjk-literal": {
-      "count": 1
-    },
     "od/no-process-env": {
-      "count": 15
+      "count": 10
     }
   },
   "packaging/rehearsal/signing.test.mjs": {

@@ -6,6 +6,7 @@ import { digest } from '../internal/output.mjs';
 import { displayName, internalName, appId, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory, isNative } from '../internal/inventory.mjs';
 
+const systemRoot = process.env.SystemRoot;
 export const runnerEnvironment = process.env.RUNNER_ENVIRONMENT;
 export const main = internalName + '.exe';
 export const uninstall = 'Uninstall ' + main;
@@ -99,7 +100,7 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
   if (digest(join(root, 'link.cs')) !== sourceHash) throw Error('Unexpected helper source');
   // Windows PowerShell 5.1's CodeDOM compiler can fail before setup starts
   // when TEMP cannot round-trip through the system ANSI code page.
-  checked(join(process.env.SystemRoot ?? '', 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
+  checked(join(systemRoot ?? '', 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
     ['/nologo', '/target:library', '/out:link.dll', 'link.cs']);
   const helper = { source: 'link.cs', sourceHash, output: 'link.dll', sha256: digest(join(root, 'link.dll')) };
   writeFileSync(join(root, 'identity.json'), JSON.stringify({
@@ -185,7 +186,7 @@ if (import.meta.main) {
       CERTUM_EMAIL: process.env.CERTUM_EMAIL,
       CERTUM_OTP: process.env.CERTUM_OTP,
       CERTUM_TOKEN: process.env.CERTUM_TOKEN,
-      SystemRoot: process.env.SystemRoot,
+      SystemRoot: systemRoot,
     };
     delete process.env.CERTUM_EMAIL;
     delete process.env.CERTUM_OTP;
