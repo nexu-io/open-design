@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15-intel]
+        os: [windows-2025, ubuntu-latest, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -24,9 +24,19 @@ jobs:
       - run: pnpm run build
       - if: runner.os == 'Windows'
         run: node --test --test-name-pattern="Windows directory aliases" packages/desktop-adapters/tests/legacy-offline.real.test.ts
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb openbox libgtk-3-0t64 libnss3 libasound2t64
       - shell: bash
         working-directory: apps/desktop
         run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            export DISPLAY=:88
+            Xvfb :88 -screen 0 1600x1000x24 &
+            sleep 1
+            openbox &
+          fi
           node --input-type=module <<'NODE'
           import electron from 'electron';
           import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
@@ -42,16 +52,15 @@ jobs:
             const file='tests/probe.mjs';
             writeFileSync(file,change(readFileSync('tests/'+name+'-smoke.mjs','utf8')));
             const env={...process.env,OD_SMOKE_ROOT:root,HOME:home,USERPROFILE:home,APPDATA:home,LOCALAPPDATA:home};
-            const r=spawnSync(electron,[...(gpu?['--disable-gpu']:[]),'--user-data-dir='+root,file,...args],{env,timeout:35000,encoding:'utf8'});
-            console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-2300),r.stderr.slice(-1700));
+            const r=spawnSync(electron,[...(process.platform==='linux'?['--no-sandbox','--disable-gpu']:process.platform==='darwin'&&process.arch==='x64'?['--disable-gpu']:[]),'--user-data-dir='+root,file,...args],{env,timeout:35000,encoding:'utf8'});
+            console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-2100),r.stderr.slice(-1600));
             if(r.status!==0)process.exitCode=1;
           }
-          {
-            run('electron',[],s=>s.replace('const root =', 'app.setAsDefaultProtocolClient = assert.fail; const root ='));
-            run('window-state',[],s=>s.replace('x: 90, y: 80, width: 900, height: 640','x: 40, y: 50, width: 900, height: 560').replace('x: 140, y: 120','x: 60, y: 65').replace('attach(win);',`for(const e of ['maximize','unmaximize','enter-full-screen','leave-full-screen','show','close'])win.on(e,()=>console.log(e,win.id,win.isMaximized(),win.isFullScreen(),win.getBounds()));attach(win);`));
-            for(const visible of [false,true])run('context-menu',[],s=>s.replace('show: false','show: '+visible).replace('attachContextMenu(win,', 'view.on("context-menu",(_,p)=>console.log("spell",p.misspelledWord,p.dictionarySuggestions.length));attachContextMenu(win,'));
-          }
-          for(let i=0;i<3;i++)run('payment',[],s=>s.replace('started: result?.started','buttonAllowed: result?.button, started: result?.started'));
+          if(win)run('support');
+          run('download-feedback',[],s=>s,!win);
+          run('support',['--quit-before-paint','--renderer-crash','--recovery-paint']);
+          run('project-windows',['preview']);
+          run('project-windows');
+          for(let i=0;i<5;i++)run('payment');
           run('browser-login');
-          if(!win&&process.arch==='x64')for(const gpu of [false,true])for(const name of ['project-windows','window-theme','payment'])run(name,[],s=>s,true,gpu);
           NODE
