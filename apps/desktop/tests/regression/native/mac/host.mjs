@@ -2,7 +2,7 @@
 // Guest only. Use the loopback Studio translation from journey/mac/editor.mjs.
 import { createServer } from "node:http";
 import { checkProgress, checkSave } from "./checks.mjs";
-import { app, BrowserWindow, Menu, screen, nativeImage } from "electron";
+import { app, BrowserWindow, Menu, screen, nativeImage, Notification, shell } from "electron";
 import { realpathSync, mkdirSync, appendFileSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -18,6 +18,7 @@ const art =
   '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120"><rect width="260" height="120" fill="#cef"/><circle cx="185" cy="44" r="28" fill="orange"/><path d="M0 110L70 32L160 120H0" fill="#276"/></svg>';
 const page =
   '<!doctype html><meta charset="utf-8"><style>body{margin:42px;font:20px system-ui;color:#18413a}textarea,img,a{display:block;margin:18px 0}footer{margin-top:3000px;content-visibility:auto}</style><h1>Explore</h1><textarea>Blue landscape</textarea><img alt="Landscape" src="https://open-design.ai/landscape.svg"><a href="https://example.org/">Reference</a><footer class="om-capability-index">More</footer>';
+journal({ stage: "module" });
 const server = createServer((req, res) => {
   const image = req.url === "/landscape.svg";
   res.writeHead(200, { "Content-Type": image ? "image/svg+xml" : "text/html; charset=utf-8" });
@@ -69,11 +70,13 @@ function fatal(error) {
 }
 const watchdog = setTimeout(() => fatal(Error("boot deadline")), 25000);
 await load("electron");
+journal({ stage: "entry loaded" });
 if (process.env.OD_SECOND) setTimeout(() => app.exit(3), 8000);
 // Electron waits for the main ESM module to settle before it signals ready.
 app.whenReady().then(exercise).catch(fatal);
 async function exercise() {
   if (process.env.OD_SECOND) await new Promise(() => {});
+  journal({ stage: "ready" });
   let win;
   async function wait(test, timeout = 6000) {
     const end = Date.now() + timeout;
@@ -93,6 +96,7 @@ async function exercise() {
       js("document.querySelector('img')?.naturalWidth===260"),
     15000,
   );
+  journal({ stage: "paint" });
   clearTimeout(watchdog);
   app.focus({ steal: true });
   win.focus();
@@ -127,19 +131,20 @@ async function exercise() {
     assert(!image.isEmpty() && image.toPNG().length > 1024);
     writeFileSync(shot(name), image.toPNG());
   }
-  async function step(name, fn) {
+  async function step(name, fn, simulated = false) {
     const start = Date.now();
     journal({ name, start });
     const timer = setTimeout(() => app.exit(2), 22000);
     try {
       const detail = await fn();
       if (!existsSync(shot(name))) await capture(name);
-      journal({ name, status: "pass", ms: Date.now() - start, detail });
+      journal({ name, simulated, status: "pass", ms: Date.now() - start, detail });
       return true;
     } catch (error) {
       const blocked = error instanceof Blocked;
       journal({
         name,
+        simulated,
         status: blocked ? "blocked" : "fail",
         reason: blocked ? error.message : "Check failed at host.mjs line " + line(error),
         ms: Date.now() - start,
@@ -149,10 +154,12 @@ async function exercise() {
       clearTimeout(timer);
     }
   }
-  let popup;
+  let popup,
+    autoClose = false;
   const show = Menu.prototype.popup;
   Menu.prototype.popup = function (options) {
     popup = this;
+    if (autoClose) setTimeout(() => this.closePopup(win), 120);
     return show.call(this, options);
   };
   async function context(selector) {
@@ -167,9 +174,133 @@ async function exercise() {
     for (const type of ["mouseDown", "mouseUp"])
       view.sendInputEvent({ type, button: "right", ...point, clickCount: 1 });
     await wait(() => shown && popup);
-    await delay(350);
+    await delay(autoClose ? 235 : 350);
     assert(!view.isCrashed());
   }
+  if (phase === "environment") {
+    await step("startup", async () => {
+      const { loginItem } = await load("login-item");
+      const registration = loginItem(app, process.platform, process.execPath);
+      assert.equal(registration.set(true), "install");
+      throw new Blocked("loginItem.set(true) returned install. The isolated stock host is not an installed bundle");
+    });
+    await step("displays", async () => {
+      const displays = screen.getAllDisplays();
+      if (displays.length < 2)
+        throw new Blocked("NSScreen reports " + displays.length + " display. A second display is required");
+      throw new Blocked("A physical monitor disconnect cannot be triggered on a hosted runner");
+    });
+  }
+  if (phase === "external")
+    await step(
+      "external",
+      async () => {
+        let observed,
+          requested = false;
+        server.on("request", (req) => {
+          if (req.url === "/external") requested = true;
+        });
+        const { openInBrowser } = await load("studio");
+        const original = shell.openExternal.bind(shell);
+        shell.openExternal = async (url) => {
+          observed = url;
+          return original(local() + "/external");
+        };
+        try {
+          await openInBrowser(view, "https://example.org/", false);
+          assert.equal(observed, "https://example.org/");
+          await wait(() => requested, 9000);
+          return "External URL dispatch and loopback GET via default browser. Destination substituted";
+        } finally {
+          shell.openExternal = original;
+        }
+      },
+      true,
+    );
+  if (phase === "links") {
+    const { attachLinks } = await load("deep-links");
+    const target = "opendesign-next://open";
+    for (const mode of ["cold", "warm"])
+      await step(
+        mode,
+        async () => {
+          const editor = new BrowserWindow({ show: false, width: 740, height: 490 });
+          try {
+            const bind = attachLinks(mode === "cold", "opendesign-next");
+            bind(
+              { getState: () => ({ boot: {}, session: { phase: "SignedOut" }, quit: { phase: "Idle" } }) },
+              editor,
+              () => true,
+            );
+            await editor.loadURL("data:text/html,<textarea>Second draft</textarea>");
+            if (mode === "warm") {
+              editor.show();
+              editor.minimize();
+              await wait(() => editor.isMinimized());
+              app.emit("open-url", { preventDefault() {} }, target);
+            }
+            await wait(() => editor.isVisible() && !editor.isMinimized() && editor.isFocused());
+            assert.equal(
+              await editor.webContents.executeJavaScript("document.querySelector('textarea').value"),
+              "Second draft",
+            );
+            assert.equal(await js("document.querySelector('textarea').value"), "Blue landscape");
+            return (
+              "Simulated " +
+              mode +
+              " activation restored the correct editor and both drafts. Internal build omits CFBundleURLTypes"
+            );
+          } finally {
+            editor.destroy();
+          }
+        },
+        true,
+      );
+  }
+  if (phase === "notification") {
+    const file = join(dir, "landscape.svg");
+    writeFileSync(file, art);
+    const { attachDownloadFeedback } = await load("download-feedback");
+    const feedback = attachDownloadFeedback(win);
+    let notice,
+      status = "no event";
+    const show = Notification.prototype.show;
+    Notification.prototype.show = function () {
+      notice = this;
+      this.once("failed", () => (status = "failed"));
+      this.once("show", () => (status = "show"));
+      return show.call(this);
+    };
+    await step("notification", async () => {
+      win.minimize();
+      await wait(() => !win.isFocused());
+      const transfer = feedback.start(feedback.generation);
+      transfer.progress(100, 100);
+      transfer.finish({ state: "completed", path: file });
+      await delay(1800);
+      if (!notice)
+        throw new Blocked(
+          "Notification.isSupported=" + Notification.isSupported() + ", no notification delivered to AppKit",
+        );
+      await ax("find", "AXWindow", "");
+      throw new Blocked(
+        "Electron notification event " + status + " without an independently observable Notification Center alert",
+      );
+    });
+    for (const name of ["permission", "denied", "return", "reveal"])
+      await step(name, async () => {
+        throw new Blocked(
+          "Notification.show observed=" +
+            !!notice +
+            ", event=" +
+            status +
+            ". Hosted consent cannot be granted, denied or clicked programmatically",
+        );
+      });
+    feedback.retireNotices();
+    Notification.prototype.show = show;
+  }
+
   if (phase === "dock") {
     const { nativeProgress } = await load("job-feedback");
     const progress = nativeProgress(win);
@@ -238,13 +369,16 @@ async function exercise() {
       await wait(() => ax("find", "AXSheet", ""));
       return "AppKit directory picker presented";
     });
-    if (open)
-      await step("folder", async () => {
-        const { options } = await load("native-options");
-        await select("");
-        await wait(() => options().directory && realpathSync(options().directory) === realpathSync(dir));
-        return "Chosen directory persisted";
-      });
+    await step("folder", async () => {
+      if (!open) {
+        await ax("find", "AXWindow", "");
+        assert.fail("Picker did not open");
+      }
+      const { options } = await load("native-options");
+      await select("");
+      await wait(() => options().directory && realpathSync(options().directory) === realpathSync(dir));
+      return "Chosen directory persisted";
+    });
     await step("diagnostics", async () => {
       await press("Export diagnostics");
       const file = await select("diagnostics.zip");
@@ -307,6 +441,11 @@ async function exercise() {
       win.unmaximize();
       await wait(() => !win.isMaximized());
     });
+  }
+  if (phase === "space") {
+    win.setBounds({ x: 40, y: 65, width: 740, height: 495 });
+    await delay(800);
+    const original = frames()[0];
     await step("fullscreen", async () => {
       const bounds = screen.getPrimaryDisplay().bounds;
       win.setFullScreen(true);
@@ -354,6 +493,8 @@ async function exercise() {
       key(13, "cmd");
       await wait(() => frames().length === count);
     });
+  }
+  if (phase === "pasteboard") {
     await step("copyText", async () => {
       await js("document.querySelector('textarea').select()");
       view.copy();
@@ -368,6 +509,8 @@ async function exercise() {
       await wait(() => observe("image") === "260 120");
       return "NSPasteboard image dimensions 260 x 120";
     });
+  }
+  if (phase === "context") {
     for (const [name, selector, label] of [
       ["text", "textarea", "Select All"],
       ["link", "a", "Copy Link"],
@@ -390,11 +533,15 @@ async function exercise() {
       const css = await js("getComputedStyle(document.querySelector('footer')).contentVisibility");
       assert.equal(css, phase.startsWith("before") ? "auto" : "visible");
       await capture(phase);
-      await context("img");
-      assert(popup.items.some((i) => i.label === "Save Image As…" && i.enabled));
+      autoClose = true;
+      for (let n = 1; n <= 7; n++) {
+        await context("img");
+        assert(popup.items.some((i) => i.label === "Save Image As…" && i.enabled));
+        assert.equal(await js("document.querySelector('textarea').value"), "Blue landscape");
+        journal({ stage: "right-click " + n });
+      }
       assert(frames().length > 0);
-      assert.equal(await js("document.querySelector('textarea').value"), "Blue landscape");
-      return "Accessibility enabled, footer " + css + ", image right-click survived";
+      return "Accessibility enabled, footer " + css + ", 7/7 native image menus dismissed, draft intact";
     });
     if (ok)
       await step(phase + "save", async () => {
@@ -405,7 +552,7 @@ async function exercise() {
           // Keep exercising the real Chromium download even when no user can
           // accept the sheet. This never turns a missing native save into a pass.
           const menu = popup;
-          menu.closePopup(win);
+
           const file = join(dir, "fallback.svg");
           view.session.once("will-download", (event, item) => {
             assert(!event.defaultPrevented);
@@ -419,6 +566,8 @@ async function exercise() {
             "No Accessibility permission for save sheet. Scripted destination wrote exact SVG and preserved draft",
           );
         }
+        autoClose = false;
+        await context("img");
         assert(await ax("press", "AXMenuItem", "Save Image As…"));
         await wait(() => ax("find", "AXSheet", ""));
         key(36);
@@ -448,6 +597,8 @@ async function exercise() {
   if (phase === "close" || phase === "quit") {
     await step(phase, async () => {
       await capture(phase);
+      app.once("will-quit", () => journal({ stage: "will-quit" }));
+      win.once("closed", () => journal({ stage: "closed" }));
       if (phase === "quit") app.quit();
       else win.close();
       await wait(() => !frames().length);

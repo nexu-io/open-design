@@ -1,4 +1,4 @@
-import { assertions, before, expected, manual } from "./expected.mjs";
+import { groups, assertions, before, expected, manual } from "./expected.mjs";
 import {
   appendFileSync,
   existsSync,
@@ -60,7 +60,7 @@ const home = join(root, "home");
 mkdirSync(home);
 const env = { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" };
 const completed = new Set();
-function record(name, status, reason, ms = 0, detail = "") {
+function record(name, status, reason, ms = 0, detail = "", simulated = false) {
   if (completed.has(name)) return;
   const item = plan.find((p) => p.id.split(".")[1] === name);
   assert(item);
@@ -78,7 +78,7 @@ function record(name, status, reason, ms = 0, detail = "") {
     ms,
     status,
     reason,
-    evidence: "packaged",
+    evidence: simulated ? "simulated" : "packaged",
     axes: {
       backend: "offline-fixture",
       host: name === "install" ? "internal" : "stock-electron",
@@ -86,10 +86,10 @@ function record(name, status, reason, ms = 0, detail = "") {
     },
     steps: [
       {
-        name: "native " + name + " " + detail,
+        name: (simulated ? "simulated " : "native ") + name + " " + detail,
         status,
         shot,
-        assertion: ["pass", "fail"].includes(status) ? assertions[name] : undefined,
+        assertion: ["pass", "fail"].includes(status) ? detail || assertions[name] : undefined,
       },
     ],
   };
@@ -121,24 +121,29 @@ function phase(name, dist) {
     [join(import.meta.dirname, "host.mjs"), "--user-data-dir=" + profile],
     {
       ...options,
-      timeout: 90000,
+      timeout: 45000,
+      stdio: "ignore",
       env: { ...env, OD_DIST: dist, OD_SHOTS: shots, OD_PHASE: name, OD_JOURNAL: journal },
     },
   );
   let active,
-    started = false;
+    stage = "process launch";
   if (existsSync(journal))
     for (const line of readFileSync(journal, "utf8").trim().split("\n").filter(Boolean)) {
       const row = JSON.parse(line);
+      if (row.stage) {
+        stage = row.stage;
+        continue;
+      }
       if (row.debug) {
         console.log("host", row.debug, row.kind);
         continue;
       }
       if (row.start) {
         active = row.name;
-        started = true;
+        stage = active;
       } else {
-        record(row.name, row.status, row.reason, row.ms, row.detail);
+        record(row.name, row.status, row.reason, row.ms, row.detail, row.simulated);
         active = undefined;
       }
     }
@@ -153,7 +158,17 @@ function phase(name, dist) {
       Date.now() - start,
     );
   } else if (child.status !== 0) process.exitCode = 1;
-  if (!started) throw Error("Fixture did not reach first probe");
+  for (const key of groups[name])
+    if (!completed.has(key)) {
+      const exited = key === "reopen" && active === "close" && child.status === 0;
+      record(
+        key,
+        exited ? "blocked" : "fail",
+        exited
+          ? "Application exited with status 0 after last window closed, no live Dock tile"
+          : "Probe group stopped at " + stage + " (" + (child.signal || child.status || "incomplete") + ")",
+      );
+    }
 }
 try {
   const current = process.env.OD_INTERNAL_OUT;
@@ -169,25 +184,17 @@ try {
     stdio: "inherit",
   });
   const dist = join(contents, "Resources/app/dist");
-  for (const name of [
-    "windows",
-    "dock",
-    "single",
-    "gpu",
-    "theme",
-    "controls",
-    "dialogs",
-    "crash",
-    "close",
-    "quit",
-    "after1",
-    "after2",
-    "after3",
-  ])
-    phase(name, dist);
-  if (process.env.OD_BEFORE_OUT) {
-    const prior = install(process.env.OD_BEFORE_OUT, "baseline");
-    for (const name of ["before1", "before2", "before3"]) phase(name, join(prior, "Resources/app/dist"));
+  const baseline = process.env.OD_BEFORE_OUT
+    ? join(install(process.env.OD_BEFORE_OUT, "baseline"), "Resources/app/dist")
+    : null;
+  for (const [name, keys] of Object.entries(groups)) {
+    const source = name.startsWith("before") ? baseline : dist;
+    if (!source) continue;
+    try {
+      phase(name, source);
+    } catch {
+      for (const key of keys) record(key, "fail", "Group " + name + " failed to collect its journal");
+    }
   }
 } catch (error) {
   console.log("Setup failed", error.code ?? error.status ?? "assertion");

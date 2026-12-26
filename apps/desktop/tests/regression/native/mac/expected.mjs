@@ -1,25 +1,25 @@
-export const before = "bc1b0b5a47565790ae7e85a04c0277e97ca2d68f";
+export const before = "4044cb239262a4f4537b43b46c7cd9bc20534c19";
 export const manual = {
-  notification: ["notify", "User notification consent and a real notification center are required"],
-  return: ["return", "Requires a delivered alert and a second editor"],
-  denied: ["notification-center", "Requires user denial in System Settings"],
   badge: ["dock-taskbar", "No badge producer in this desktop build"],
   dragIn: ["drag", "Requires a Finder drag source and an editor drop target"],
   dragOut: ["drag", "No native file drag source in the local editor"],
-  reveal: ["feedback", "Requires Finder selection after download notification"],
-  cold: ["protocol", "Internal identity has no isolated LaunchServices handler"],
-  warm: ["links", "Cannot route to a stock fixture by production scheme"],
-  external: ["external", "External browsing disabled in isolated run"],
-  startup: ["startup", "Login item requires installed identity and a fresh login session"],
-  displays: ["bounds", "Requires a second independent display and disconnect"],
   wake: ["health", "Hosted runner cannot safely suspend its own session"],
   unlock: ["health", "Unlock requires an interactive user"],
   network: ["offline", "Switching interfaces would disconnect the hosted runner"],
   proxy: ["offline", "No isolated system proxy or second network service"],
   agent: ["agent", "No authorized Agent account on disposable runner"],
-  permission: ["notification-center", "Consent must be decided by the user"],
 };
 export const probes = {
+  reveal: "feedback",
+  external: "external",
+  displays: "bounds",
+  startup: "startup",
+  warm: "links",
+  cold: "protocol",
+  permission: "notification-center",
+  denied: "notification-center",
+  return: "return",
+  notification: "notify",
   install: "install",
   minimize: "chrome",
   maximize: "chrome",
@@ -64,6 +64,16 @@ export function expected(platform) {
 }
 
 export const assertions = {
+  notification: "Download completion posts a visible notification in Notification Center",
+  return: "Notification click restores the original minimized editor",
+  reveal: "Finder selects the completed file after the notification click",
+  denied: "The editor remains usable with notification delivery denied",
+  permission: "System permission state is observable",
+  startup: "Login registration round trip is observable in System Settings",
+  cold: "Cold activation restores the minimized first editor after it is ready",
+  warm: "Warm activation restores the same minimized editor with its draft",
+  external: "Default browser requests the loopback target",
+  displays: "A second display is available and the moved window is restored",
   install: "Ad-hoc bundle verifies and produces a nonempty offline guest frame",
   minimize: "WindowServer loses the minimized window and restores exactly one",
   maximize: "WindowServer width increases and zoom can be reversed",
@@ -97,3 +107,29 @@ for (const key of Object.keys(probes).filter((k) => /^(before|after)/.test(k))) 
     ? "Save sheet writes the exact image and retains the draft"
     : "Expected footer style, accessible image menu and intact draft after right-click";
 }
+
+export const groups = {
+  close: ["close", "reopen"],
+  quit: ["quit"],
+  pasteboard: ["copyText", "copyImage"],
+  windows: ["minimize", "maximize"],
+  space: ["fullscreen", "restore"],
+  after1: ["after1", "after1save"],
+  before1: ["before1", "before1save"],
+  dock: ["jobs", "downloads"],
+  notification: ["notification", "permission", "denied", "return", "reveal"],
+  links: ["cold", "warm"],
+  single: ["single"],
+  environment: ["startup", "displays"],
+  controls: ["tree", "language", "menu", "shortcut", "about"],
+  context: ["text", "link", "image"],
+  dialogs: ["open", "folder", "diagnostics"],
+  theme: ["theme"],
+  gpu: ["acceleration"],
+  crash: ["crash"],
+  after2: ["after2", "after2save"],
+  before2: ["before2", "before2save"],
+  after3: ["after3", "after3save"],
+  before3: ["before3", "before3save"],
+  external: ["external"],
+};

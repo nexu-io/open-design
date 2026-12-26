@@ -31,3 +31,8 @@ test("reject a truncated image or a discarded draft", () => {
 test("each executable probe has a named user-facing assertion", () => {
   assert.deepEqual(Object.keys(assertions).sort(), Object.keys(probes).sort());
 });
+import { groups } from "./expected.mjs";
+test("every runnable case belongs to exactly one bounded host", () => {
+  assert.deepEqual(["install", ...Object.values(groups).flat()].sort(), Object.keys(probes).sort());
+  assert(Object.values(groups).every((group) => group.length <= 5));
+});
