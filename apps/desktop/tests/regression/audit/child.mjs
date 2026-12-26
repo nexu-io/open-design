@@ -16,6 +16,7 @@ try {
   } else await exercise(key, root, flow);
 } catch (error) {
   const location = /audit[\\/]([a-z-]+\.mjs:\d+)/.exec(error.stack)?.[1];
-  console.log(JSON.stringify({ failure: error.code === "ERR_ASSERTION" ? "assertion" : "unexpected error", location }));
+  console.log(JSON.stringify({ failure: Number.isInteger(error.exit) ? "folder preflight " + error.exit
+    : error.code === "ERR_ASSERTION" ? "assertion" : error.code === "ETIMEDOUT" ? "timeout" : "unexpected error", location }));
   process.exitCode = 1;
 }

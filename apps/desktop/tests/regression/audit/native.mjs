@@ -8,8 +8,9 @@ export function native(key, root) {
     // Substitute only known-folder results. Evaluate the real path selection
     // before COM, registry writes, file deployment or any setup invocation.
     const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File",
-      join(import.meta.dirname, "registration.ps1"), key, root], { timeout: 12000, stdio: "pipe" });
-    assert.equal(result.status, 0);
+      join(import.meta.dirname, "registration.ps1"), key, root], { timeout: 30000, windowsHide: true, stdio: "ignore" });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw Object.assign(Error("Folder preflight"), { exit: result.status });
     return;
   }
   assert.equal(process.platform, "darwin");

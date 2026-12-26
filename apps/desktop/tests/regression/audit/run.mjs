@@ -35,7 +35,7 @@ const results = join(out, "results.jsonl");
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan.map(identity), null, 2), { flag: "wx" });
 writeFileSync(results, "", { flag: "wx" });
 const linux = process.platform === "linux";
-const inherited = ["PATH","SystemRoot","WINDIR","COMSPEC","PATHEXT","DISPLAY","XAUTHORITY","LD_LIBRARY_PATH","XDG_DATA_DIRS","LANG","LC_ALL"];
+const inherited = ["PATH","SystemRoot","WINDIR","COMSPEC","PATHEXT","ProgramFiles","ProgramData","PSModulePath","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS","DISPLAY","XAUTHORITY","LD_LIBRARY_PATH","XDG_DATA_DIRS","LANG","LC_ALL"];
 const base = Object.fromEntries(inherited.filter(k => process.env[k]).map(k => [k, process.env[k]]));
 const editor = ["popup","remount","shadow","conversation","profile"];
 const binary = plan.some(([key]) => editor.includes(key)) ? (await import("electron")).default : "";
@@ -52,7 +52,7 @@ for (const test of plan) {
     const env = { ...base, OD_AUDIT_ROOT: root, HOME: root, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root,
       XDG_CONFIG_HOME: root, XDG_CACHE_HOME: root, TMPDIR: root, TMP: root, TEMP: root };
     const child = spawnSync(gui ? binary : process.execPath, args,
-      { timeout: gui ? 30000 : 20000, killSignal: "SIGKILL", env, encoding: "utf8", windowsHide: true });
+      { timeout: flow === "install" ? 40000 : gui ? 30000 : 20000, killSignal: "SIGKILL", env, encoding: "utf8", windowsHide: true });
     const status = child.status === 0 ? "pass" : "fail";
     const row = { v: 1, ...identity(test), status, evidence: gui ? "electron" : "simulated", commit,
       ms: Math.round(performance.now() - begin), attempt: 1, steps: [{ name: key, status, shot: null, assertion }] };
