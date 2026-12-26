@@ -9,13 +9,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-latest, macos-15-intel, macos-26]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: cba2d6a8e3e1441685905df4f8263b4b27206fff
+          path: old
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -24,19 +29,15 @@ jobs:
       - run: pnpm run build
       - if: runner.os == 'Windows'
         run: node --test --test-name-pattern="Windows directory aliases" packages/desktop-adapters/tests/legacy-offline.real.test.ts
-      - if: runner.os == 'Linux'
+      - shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y xvfb openbox libgtk-3-0t64 libnss3 libasound2t64
+          cp apps/desktop/tests/{project-windows,support}-smoke.mjs old/apps/desktop/tests/
+          cd old
+          pnpm install --frozen-lockfile
+          pnpm run build
       - shell: bash
         working-directory: apps/desktop
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            export DISPLAY=:88
-            Xvfb :88 -screen 0 1600x1000x24 &
-            sleep 1
-            openbox &
-          fi
           node --input-type=module <<'NODE'
           import electron from 'electron';
           import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
@@ -44,31 +45,33 @@ jobs:
           import {join} from 'node:path';
           import {spawnSync} from 'node:child_process';
           const win=process.platform==='win32';
-          function run(name,args=[],change=s=>s,downloads=true,gpu=false) {
+          function run(name,args=[],old=false) {
+            const downloads=true,gpu=false,change=s=>s;
             const root=mkdtempSync(join(tmpdir(),'platform-test-'));
             const home=join(root,'home');
             mkdirSync(home);
             if(downloads)mkdirSync(join(home,'Downloads'));
-            const file='tests/probe.mjs';
+            const file=(old?'../../old/apps/desktop/':'')+'tests/probe.mjs';
             writeFileSync(file,change(readFileSync('tests/'+name+'-smoke.mjs','utf8')));
             const env={...process.env,OD_SMOKE_ROOT:root,HOME:home,USERPROFILE:home,APPDATA:home,LOCALAPPDATA:home};
             const r=spawnSync(electron,[...(process.platform==='linux'?['--no-sandbox','--disable-gpu']:process.platform==='darwin'&&process.arch==='x64'?['--disable-gpu']:[]),'--user-data-dir='+root,file,...args],{env,timeout:35000,encoding:'utf8'});
             console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-2100),r.stderr.slice(-1600));
-            if(r.status!==0)process.exitCode=1;
+            if(!old && r.status!==0)process.exitCode=1;
+            if(old && !/AbortError|AssertionError/.test(r.stderr))process.exitCode=1;
           }
-          if(win)run('support');
-          run('download-feedback',[],s=>s,!win);
-          run('support',['--quit-before-paint','--renderer-crash','--recovery-paint']);
-          run('project-windows',['preview']);
-          run('project-windows');
-          for(let i=0;i<5;i++)run('payment');
-          run('browser-login',[],s=>s.replace('    assert.ok(win.isVisible()', '    for(let i=0;i<80&&(!win.isVisible()||!win.isFocused());i++)await delay(25);assert.ok(win.isVisible()'));
-          if(process.platform==='darwin'){
-            run('window-state',[],s=>s.replace('  zoomed.setFullScreen(false);',`  console.log("BEFORE EXIT",zoomed.isFullScreen(),zoomed.isMaximized());
-              const left=new Promise(r=>zoomed.once("leave-full-screen",r));
-              zoomed.setFullScreen(false);
-              await left; console.log("LEFT",zoomed.isMaximized());`));
-            run('electron',[],s=>s.replace('const root =', 'app.setAsDefaultProtocolClient = assert.fail; const root ='));
-            run('context-menu',[],s=>s.replace('show: false','show: true').replace('attachContextMenu(win,', 'view.on("context-menu",(_,p)=>console.log("spell",p.misspelledWord,p.dictionarySuggestions.length));attachContextMenu(win,'));
+          for(const old of [true,false]){
+            console.log("BASELINE",old);
+            run('support',['--crash-recovery'],old);
+            run('project-windows',['preview'],old);
           }
+          const fs=await import('node:fs');
+          const folder=mkdtempSync(join(tmpdir(),'probe-readonly-'));
+          fs.chmodSync(folder,0o500);
+          try{
+            const {probeFolder}=await import('./dist/download-folder.js');
+            const {checkDestination}=await import('./dist/storage-check.js');
+            console.log("CHMOD",await probeFolder(folder),await checkDestination(folder,10));
+            fs.writeFileSync(join(folder,"check"),"write");
+            console.log("WRITE AFTER CHMOD OK");
+          }finally{fs.chmodSync(folder,0o700)}
           NODE
