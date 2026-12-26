@@ -44,8 +44,14 @@ jobs:
             console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-3000),r.stderr.slice(-1600));
             if(r.status!==0)process.exitCode=1;
           }
-          run('context-menu',[],s=>s.replace('show: false','show: true').replace('<textarea>', '<textarea lang="en-US" spellcheck="true">').replace('attempt < 10','attempt < 25'));
-          run('window-state',[],s=>s.replace('    attach(win);',`    attach(win);
-            for(const event of ['show','maximize','unmaximize','enter-full-screen','leave-full-screen','close'])win.on(event,()=>console.log(event,win.id,win.isMaximized(),win.isFullScreen(),win.getBounds()));`).replace('  for (const mode of ["maximized", "fullscreen"])','  for (const mode of [])').replaceAll('900','800').replaceAll('640','530').replace('  stacked.setFullScreen(true);',`  const entering=new Promise(r=>stacked.once("enter-full-screen",r));
-            stacked.setFullScreen(true); await entering; console.log("STACKED",stacked.isMaximized());`).replace('  zoomed.show();',`  const entered=new Promise(r=>zoomed.once("enter-full-screen",r)); zoomed.show(); await entered; console.log("ENTERED",zoomed.isMaximized());`).replace('  zoomed.setFullScreen(false);',`  const left=new Promise(r=>zoomed.once("leave-full-screen",r)); zoomed.setFullScreen(false); await left; console.log("LEFT",zoomed.isMaximized());`));
+          for (const mode of ["cold","warm"]) run('context-menu',[mode],s=>s.replace('show: false','show: true').replace('<textarea>', '<textarea lang="en-US" spellcheck="true">')
+            .replace('attachContextMenu(win,', 'const logSpell=(_,p)=>console.log("spell",p.misspelledWord,p.dictionarySuggestions.length);view.on("context-menu",logSpell);attachContextMenu(win,')
+            .replace('win.destroy();','view.off("context-menu",logSpell);win.destroy();')
+            .replace('attempt < 10','attempt < 25')
+            .replace('        await delay(200);',`        if (attempt===10) {
+                      console.log("RETYPE",win.isFocused(),view.isFocused());
+                      await run("document.querySelector('textarea').select()");
+                      for (const keyCode of "wrod ") {view.sendInputEvent({type:"char",keyCode});await delay(50);}
+                    }
+                    await delay(200);`));
           NODE
