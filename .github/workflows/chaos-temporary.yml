@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, windows-2025]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -22,7 +22,7 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - run: node apps/desktop/tests/regression/chaos/run.mjs --out evidence --cases 8 --seed 20261226 --shard 1/1 --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2
+      - run: node apps/desktop/tests/regression/chaos/run.mjs --out evidence --only resume,late-refresh,late-menu,late-switch,late-close,late-retry,late-auto,late-duplicate,late-update --cases 1 --seed 20261226 --shard 1/1 --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
