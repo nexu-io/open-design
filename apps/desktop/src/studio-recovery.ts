@@ -25,14 +25,14 @@ export function clearStudioRecovery(view: WebContents): void {
   failures.delete(view);
 }
 
-export function attachStudioRecovery(win: BrowserWindow, ready: () => boolean, load: (url: string) => void): {
+export function attachStudioRecovery(win: BrowserWindow, ready: (destination: string) => boolean, load: (url: string) => void): {
   retry(): void; remember(page: string, destination: string, code: number): void;
 } {
   const view = win.webContents;
   function retry(): void {
     const failure = failures.get(view);
-    if (!failure?.remaining || view.isDestroyed() || !ready() || view.isLoadingMainFrame() ||
-        !retryTarget(view) || !electron.net.isOnline()) return;
+    if (!failure?.remaining || view.isDestroyed() || view.isLoadingMainFrame() ||
+        !retryTarget(view) || !electron.net.isOnline() || !ready(failure.destination)) return;
     failure.remaining--;
     load(failure.destination);
   }

@@ -122,7 +122,7 @@ function launchDesktop(): void {
     });
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
-      ready, [preferencesMenu(win, zh, forcedOff, reports)]);
+      ready, [preferencesMenu(win, zh, forcedOff, reports)], runtime);
     const open = attachStudio(win, zh, login, safeMode, reports, launch, ready);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
