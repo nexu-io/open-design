@@ -8,6 +8,8 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  rmdirSync,
+  unlinkSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -167,7 +169,7 @@ function cleanupOrphanedProbeDirs(dbPath: string): void {
   if (!existsSync(dir)) return;
   const tag = resolveDbTag(dbPath);
   const prefix = `.od-sqlite-probe-${tag}-`;
-  const pidPattern = new RegExp(`^\\.od-sqlite-probe-${tag}-([1-9]\\d*)-[0-9a-f]+$`);
+  const pidPattern = new RegExp(`^\\.od-sqlite-probe-${tag}-([1-9]\\d*)-[0-9a-f]{8}$`);
 
   let entries: string[];
   try {
@@ -185,7 +187,14 @@ function cleanupOrphanedProbeDirs(dbPath: string): void {
       continue;
     }
     try {
-      rmSync(join(dir, entry), { recursive: true, force: true });
+      const probe = join(dir, entry);
+      if (!lstatSync(probe).isDirectory()) continue;
+      const files = readdirSync(probe, { withFileTypes: true });
+      // A matching name alone does not establish ownership of arbitrary contents.
+      if (!files.every(file => file.isFile() &&
+          DB_GROUP_SUFFIXES.some(suffix => file.name === basename(dbPath) + suffix))) continue;
+      for (const file of files) unlinkSync(join(probe, file.name));
+      rmdirSync(probe);
     } catch {
       // Best-effort cleanup of dead process probe directory.
     }

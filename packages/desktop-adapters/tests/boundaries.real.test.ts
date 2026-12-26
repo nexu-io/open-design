@@ -887,3 +887,25 @@ it("prevents concurrent cross-account outbox field mixing on first insert (O1)",
     for (const w of workers) w.disconnect();
   }
 });
+
+it("preserves unknown contents and links in orphaned SQLite probes", async () => {
+  using dir = temp();
+  const { createHash } = await import("node:crypto");
+  const db = join(dir.path, "db");
+  const tag = createHash("sha256").update(db).digest("hex").slice(0, 12);
+  const dead = spawnSync(process.execPath, ["-e", "process.exit(0)"]);
+  assert.equal(dead.status, 0);
+  const prefix = join(dir.path, ".od-sqlite-probe-" + tag + "-" + dead.pid + "-");
+  const known = prefix + "12345678", mixed = prefix + "23456789", linked = prefix + "34567890";
+  mkdirSync(known);
+  for (const suffix of ["", "-wal", "-shm", "-journal"]) writeFileSync(join(known, "db" + suffix), "");
+  mkdirSync(mixed);
+  writeFileSync(join(mixed, "db"), "keep");
+  mkdirSync(join(mixed, "other"));
+  writeFileSync(join(mixed, "other", "notes"), "notes");
+  symlinkSync(mixed, linked, "junction");
+  HardenedSqliteStore.open(db).close();
+  assert.ok(!existsSync(known));
+  assert.equal(readFileSync(join(mixed, "other", "notes"), "utf8"), "notes");
+  assert.equal(readFileSync(join(linked, "db"), "utf8"), "keep");
+});
