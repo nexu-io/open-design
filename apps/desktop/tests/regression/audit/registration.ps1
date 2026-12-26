@@ -1,8 +1,8 @@
 param([string]$Scenario, [string]$Scratch)
 $ErrorActionPreference = 'Stop'
 $identity = @{ display = 'OpenDesign'; internalName = 'Fixture'; appId = 'fixture' }
-$start = Join-Path $Scratch ([char]0x83dc + ' menu')
-$desktop = Join-Path $Scratch ([char]0x684c + ' desktop')
+$start = Join-Path $Scratch ([string][char]0x83dc + ' menu')
+$desktop = Join-Path $Scratch ([string][char]0x684c + ' desktop')
 function Read-Folder([string]$folder) {
     if ($folder -eq 'DesktopDirectory') {
         if ($Scenario -eq 'desktop-absent') { return '' }

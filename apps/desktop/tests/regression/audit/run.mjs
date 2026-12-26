@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { native, ranked } from "./plan.mjs";
+import { rules } from "./checks.mjs";
 import { sequence } from "./random.mjs";
 
 const { values } = parseArgs({ options: Object.fromEntries(
@@ -21,7 +22,8 @@ const controls = [
 ];
 const generated = Array.from({ length: +cases }, (_, i) =>
   ["sequence-" + seed + "-" + i, "native", "每次保存、故障和重开后，读回的设置都与最近成功版本相同", sequence(seed, i)]);
-const plan = [...ranked, ...controls, ...native[process.platform] ?? [], ...generated]
+const staticCases = Object.entries(rules).map(([id, assertion]) => ["check-" + id, "native", assertion]);
+const plan = [...ranked, ...controls, ...(native[process.platform] ?? []), ...staticCases, ...generated]
   .filter((_, i) => i % total === part - 1);
 if (!plan.length) throw Error("Empty shard");
 const identity = ([key, flow, , ops]) => ({
