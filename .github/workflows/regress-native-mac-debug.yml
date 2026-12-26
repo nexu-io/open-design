@@ -1,0 +1,49 @@
+name: regress-native-mac-debug
+on:
+  push:
+    branches: [heggria/regress-native-mac]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.ref == 'refs/heads/heggria/regress-native-mac'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: bc1b0b5a47565790ae7e85a04c0277e97ca2d68f
+          path: prior
+      - name: Build both ad-hoc internal bundles and run native probes
+        shell: bash
+        run: |
+          set -eu
+          build_internal() {
+            pnpm install --frozen-lockfile --ignore-scripts
+            pnpm run build
+            node packaging/internal/build.mjs "darwin-$(node -p process.arch)"
+          }
+          export OD_INTERNAL_OUT="$PWD/$(node packaging/internal/output.mjs)"
+          build_internal
+          export OD_BEFORE_OUT="$PWD/prior/$(cd prior && node packaging/internal/output.mjs)"
+          (cd prior && export OD_INTERNAL_OUT="$OD_BEFORE_OUT" && build_internal)
+          node apps/desktop/tests/regression/native/mac/run.mjs --out results --shard 1/1 --commit cba2d6a8e3e1441685905df4f8263b4b27206fff
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: native-${{ matrix.os }}
+          path: results
+          retention-days: 1
