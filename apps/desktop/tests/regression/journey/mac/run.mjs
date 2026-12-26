@@ -1,18 +1,13 @@
+import { expected } from "./expected.mjs";
 import { checkIdentity, checkProfile } from "./checks.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 
-const cases = {
-  mount: "install", copy: "install", launch: "install", login: "login", project: "project",
-  type: "project", generate: "generate", download: "download", save: "download", windows: "project",
-  offline: "recover", online: "recover", expired: "account", relogin: "login", image: "native",
-  upgrade: "update", restart: "quit", continue: "project", uninstall: "uninstall",
-};
 const { values } = parseArgs({ options: Object.fromEntries(
   ["out", "shard", "commit", "dmg", "electron", "new-zip", "new-version", "sha256"].map(key => [key, { type: "string" }])) });
 const { commit, shard = "1/1" } = values;
@@ -28,6 +23,12 @@ appendFileSync(file, "");
 if (index !== 1) process.exit(0);
 const platform = process.platform + "-" + process.arch;
 assert(["darwin-x64", "darwin-arm64"].includes(platform), "A native Mac runner is required");
+const plan = expected(platform);
+const cases = Object.fromEntries(plan.map(item => [item.id.split(".")[1], item]));
+writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2) + "\n");
+function usesStudio(name) {
+  return !["mount", "copy", "launch", "upgrade", "restart", "continue", "uninstall"].includes(name);
+}
 const previous = readFileSync(file, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
 const attempt = 1 + Math.max(0, ...previous.filter(r => r.platform === platform).map(r => r.attempt));
 const prefix = platform + "-" + attempt;
@@ -52,9 +53,9 @@ function record(name, status, reason, ms = 0, evidence = "packaged") {
     status = "blocked";
     reason = "Missing screenshot. Check Screen Recording and Finder automation access.";
   }
-  const row = { v: 1, id: "mac." + name, suite: "journey", flow: cases[name],
-    axes: { arch: process.arch, signing, backend: evidence === "electron" ? "loopback" : "offline" },
-    status, evidence, platform, commit, ms, attempt, steps: [{ name, status, shot }], reason };
+  const row = { v: 1, ...cases[name],
+    axes: { arch: process.arch, signing, backend: (usesStudio(name) || name === "continue" || name === "upgrade") ? "loopback" : "offline" },
+    status, evidence, commit, ms, attempt, steps: [{ name, status, shot }], reason };
   rows.set(name, row);
   appendFileSync(file, JSON.stringify(row) + "\n");
   console.log(name, status, reason ?? "");
@@ -157,7 +158,7 @@ function journey() {
   if (!step("launch", () => launch(false))) return;
   const complete = !signed && interactive("login");
   if (signed) {
-    for (const name of Object.keys(cases).slice(3, 15)) {
+    for (const name of Object.keys(cases).filter(usesStudio)) {
       record(name, "blocked", "Signed app has no local Studio override. Follow the manual checklist.", 0, "signed");
     }
     if (values["new-zip"] && values["new-version"]) {

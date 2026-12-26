@@ -32,3 +32,11 @@ test("reject a new guest or a foreign active session on restart", () => {
   assert.throws(() => checkProfile({ ...data, guest: crypto.randomUUID() }, guest));
   assert.throws(() => checkProfile({ ...data, active: "other" }, guest));
 });
+
+import { expected } from "./expected.mjs";
+test("the Mac manifest has independent IDs even when both architectures are aggregated", () => {
+  const ids = new Set(["darwin-arm64", "darwin-x64"].flatMap(expected).map(row => row.id));
+  assert.equal(ids.size, 38);
+  assert(ids.has("mac.upgrade.darwin-x64"));
+  assert(ids.has("mac.image.darwin-arm64"));
+});

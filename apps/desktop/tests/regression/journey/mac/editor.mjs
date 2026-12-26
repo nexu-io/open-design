@@ -3,7 +3,7 @@ import { checkProjects } from "./checks.mjs";
 // Use installed modules without changing the app bundle or its trust settings.
 import { app, BrowserWindow, dialog, Menu, net, shell } from "electron";
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -45,11 +45,20 @@ async function step(name, action) {
   timer = setTimeout(() => fail("deadline"), ["login", "relogin"].includes(name) ? 60000 : 35000);
   journal({ name, start });
   const win = await action();
-  await delay(180);
+  // did-stop-loading can precede the first compositor frame on a hosted desktop.
+  // Poll only for the image. Never replay the user action or its assertions.
   point = "capture";
-  const image = await win.webContents.capturePage();
-  assert(!image.isEmpty());
-  writeFileSync(join(OD_SHOTS, name + ".png"), image.toPNG());
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await delay(250);
+    assert(!win.isDestroyed() && !win.webContents.isCrashed());
+    const image = await win.webContents.capturePage().catch(() => null);
+    if (!image || image.isEmpty()) continue;
+    const pixels = image.toBitmap();
+    if (!pixels.some((v, i) => i % 4 === 0 && Math.abs(v - pixels[0]) > 32)) continue;
+    writeFileSync(join(OD_SHOTS, name + ".png"), image.toPNG());
+    break;
+  }
+  assert(existsSync(join(OD_SHOTS, name + ".png")));
   clearTimeout(timer);
   journal({ name, ms: Date.now() - start, status: "pass" });
 }
