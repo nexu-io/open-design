@@ -1,5 +1,6 @@
+import { studioFailure, type StudioCause } from "@open-design/desktop-core";
 import hints from "./i18n/recovery.json" with { type: "json" };
-import { attachStudioRecovery, retryTarget, clearStudioRecovery, studioCause, type Cause } from "./studio-recovery.js";
+import { attachStudioRecovery, retryTarget, clearStudioRecovery } from "./studio-recovery.js";
 import { displayName } from "./next-identity.js";
 import { isCloseProbe } from "./close.js";
 import { attachProfileScript } from "./profile-scripts.js";
@@ -48,7 +49,7 @@ function t(zh: boolean, en: string, cn: string): string {
   return zh ? cn : en;
 }
 
-export function recoveryPage(zh: boolean, safe = false, expired = false, cause: Cause = "network", detail = ""): string {
+export function recoveryPage(zh: boolean, safe = false, expired = false, cause: StudioCause = "network", detail = ""): string {
   const title = expired ? t(zh, "Your session has expired. Please sign in again.", "登录已过期，请重新登录")
     : safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio");
   const action = expired ? t(zh, "Sign in again", "重新登录")
@@ -91,10 +92,10 @@ export async function openInBrowser(view: WebContents, raw: string, zh: boolean,
   }
 }
 
-const expiredViews = new WeakMap<WebContents, () => void>();
+const expiredViews = new WeakMap<WebContents, { page: string; resume(): void }>();
 
 export function resumeExpiredStudio(view: WebContents): void {
-  expiredViews.get(view)?.();
+  expiredViews.get(view)?.resume();
 }
 
 // Chromium on macOS can crash during accessibility layout on image mouse-down
@@ -170,29 +171,23 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
       /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
     return project ? studio + project[1] : studio;
   }
-  let rememberedPage: string | undefined;
-  function remember(page: string, url: string): void {
-    rememberedPage = page;
-    const destination = destinationFor(url);
-    expiredViews.set(view, () => {
+  function remember(page: string, destination: string): void {
+    expiredViews.set(view, { page, resume() {
       if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
       // Focusing a sibling leaves this document expired and eligible for a later refresh.
       if (projectsFor(win)?.duplicate(destination)) return;
       expiredViews.delete(view);
       load(destination);
-    });
+    } });
   }
   function recover(url = view.getURL(), code = 0): void {
     if (view.isDestroyed()) return;
-    // Non-Studio addresses are display-only. Never replay an arbitrary URL.
-    const source = code && !isStudioSite(url) ? URL.parse(url) : null;
-    const detail = source && ["http:", "https:"].includes(source.protocol)
-      ? source.origin + source.pathname + " (" + code + ")" : "";
-    const page = recoveryPage(zh, false, false, studioCause(code), detail);
+    const failure = studioFailure(url, code, isStudioSite(url));
+    const page = recoveryPage(zh, false, false, failure.cause, failure.detail);
     if (view.getURL() === page && !code) return;
-    // A guest request can return 404 before the same account finishes signing in.
-    if (code === 404 || studioCause(code) === "network") remember(page, url);
-    failed.remember(page, code === 403 ? studio : destinationFor(url), code);
+    const destination = failure.cause === "denied" ? studio : destinationFor(url);
+    if (failure.resumeAfterLogin) remember(page, destination);
+    failed.remember(page, destination, failure.retryOnline);
     checkpoint();
     load(page);
   }
@@ -272,7 +267,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     if (main && code !== -3 && !url.startsWith("data:")) loadFailed(url, code);
   });
   view.on("did-navigate", (_, url, status) => {
-    if (url !== rememberedPage) expiredViews.delete(view);
+    if (url !== expiredViews.get(view)?.page) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
       if (status >= 400 && isStudioSite(url)) loadFailed(url, status);
       else initial = false;
@@ -282,7 +277,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     initial = false;
 
     // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
-    remember(expired, url);
+    remember(expired, destinationFor(url));
     checkpoint();
     load(expired);
   });

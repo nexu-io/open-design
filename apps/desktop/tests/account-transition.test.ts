@@ -917,9 +917,9 @@ for (const [status, hint, english] of [[404, /找不到/, /not found/i], [408, /
   it("explains HTTP " + status + " in both languages without replay", budget, async t => {
     const f = await expired(t, "project/p", status);
     const { recoveryPage } = await import("../dist/studio.js");
-    const { studioCause } = await import("../dist/studio-recovery.js");
+    const { studioFailure } = await import("@open-design/desktop-core");
     assert.match(decodeURIComponent(f.page), hint);
-    assert.match(decodeURIComponent(recoveryPage(false, false, false, studioCause(status))), english);
+    assert.match(decodeURIComponent(recoveryPage(false, false, false, studioFailure(studio, status, true).cause)), english);
     powerMonitor.emit("resume");
     assert.equal(f.view.getURL(), f.page);
   });
