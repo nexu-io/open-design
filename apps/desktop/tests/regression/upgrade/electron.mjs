@@ -16,22 +16,29 @@ app.on('session-created', (ses) =>
   ses.webRequest.onBeforeRequest({ urls: ['https://*/*', 'http://*/*'] }, (_, done) => done({ cancel: true })),
 );
 const url = 'https://local.invalid/';
-let stage = 'initialize';
-try {
+// Electron delays ready until the entry module finishes evaluating.
+let stage;
+function progress(name) {
+  stage = name;
+  writeFileSync(join(dir, 'result'), 'stalled at ' + name);
+}
+async function run() {
+  progress('initialize');
   const api = await build(source === '4' ? current : source);
+  progress('ready');
   await app.whenReady();
   const partitions = users.map((id, i) =>
     session.fromPartition('persist:studio-v2-' + (i ? api.deriveAccountKey(id) : 'guest-' + guest)),
   );
   if (mode === 'seed') {
-    stage = 'write';
+    progress('write');
     seed(api, root, dir);
     for (const [i, profile] of partitions.entries()) {
       await profile.cookies.set({ url, name: 'mock', value: String(i), expirationDate: Date.now() / 1000 + 3600 });
       await profile.cookies.flushStore();
     }
   }
-  stage = 'restore';
+  progress('restore');
   const runtime = api.bootstrapDesktopShell(root);
   let window, loaded;
   await api.openAccountWindows(root, runtime, (profile) => {
@@ -45,18 +52,18 @@ try {
     };
   });
   await loaded;
-  stage = 'visible';
+  progress('visible');
   assert(window.isVisible());
   assert.equal(await window.webContents.executeJavaScript('document.body.innerText.trim()'), 'Local workspace');
   assert.equal(runtime.getState().session.activeAccountId, users[1]);
   assert.equal(runtime.shellStore.getDraft('unsent').payloadJson, draft('shell').payloadJson);
-  stage = 'partitions';
+  progress('partitions');
   for (const [i, profile] of partitions.entries()) {
     const values = (await profile.cookies.get({ url, name: 'mock' })).map((row) => row.value);
     assert.deepEqual(values, mode === 'missing' ? [] : [String(i)]);
   }
   if (mode === 'missing') {
-    stage = 'reauth';
+    progress('reauth');
     const { attachStudio, studio } = await import('../../../dist/studio.js');
     attachStudio(window, false, () => {});
     const done = once(window.webContents, 'did-finish-load');
@@ -66,7 +73,8 @@ try {
   }
   writeFileSync(join(dir, 'result'), 'ok');
   app.exit(0);
-} catch (error) {
+}
+void run().catch((error) => {
   writeFileSync(
     join(dir, 'result'),
     stage +
@@ -88,4 +96,4 @@ try {
         .join(' '),
   );
   app.exit(1);
-}
+});
