@@ -1,0 +1,43 @@
+name: Windows recovery quit consecutive samples
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-regression-quit-samples.yml]
+env:
+  PRODUCT: c1f08c18ef76adc1db366470c68ea1d895f77d45
+permissions:
+  contents: read
+concurrency:
+  group: next-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sample:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Run twenty consecutive clean profiles without retries
+        shell: bash
+        run: |
+          failed=0
+          for sample in {1..20}; do
+            node scripts/regression/run.mjs smoke "evidence/$sample" 93/116 "$PRODUCT" || failed=1
+          done
+          exit "$failed"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: recovery-samples
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5
