@@ -1,5 +1,7 @@
 {
   "zh": {
+    "hide": "可能还有未发送的内容或未保存的更改。仍要关闭窗口并在后台运行吗？",
+    "hideButtons": ["取消", "关闭窗口"],
     "resume": "继续上次的项目",
     "signIn": "请先正常启动并登录。",
     "empty": "没有最近打开的项目。",
@@ -10,6 +12,8 @@
     "limit": "已打开 8 个窗口。请先关闭一个窗口。"
   },
   "en": {
+    "hide": "You may have unsent text or unsaved changes. Close the window and keep running in the background?",
+    "hideButtons": ["Cancel", "Close Window"],
     "resume": "Continue Last Project",
     "signIn": "Start normally and sign in first.",
     "empty": "No recent project.",

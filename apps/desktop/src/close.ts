@@ -1,3 +1,4 @@
+import projectText from "./project-text.json" with { type: "json" };
 import { windowCloseAction, type KernelEffect } from "@open-design/desktop-core";
 import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
@@ -85,14 +86,15 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       view.off("render-process-gone", confirmClose);
       if (updating) return cancel();
       const zh = useChinese();
+      const text = zh ? projectText.zh : projectText.en;
       let choice: number;
       try {
         choice = dialog.showMessageBoxSync(win, {
           type: "none", defaultId: 0, cancelId: 0,
           message: mode === "hide"
-            ? (zh ? "可能还有未发送的内容或未保存的更改。仍要关闭窗口并在后台运行吗？" : "You may have unsent text or unsaved changes. Close the window and keep running in the background?")
+            ? text.hide
             : zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
-          buttons: mode === "hide" ? (zh ? ["取消", "关闭窗口"] : ["Cancel", "Close Window"])
+          buttons: mode === "hide" ? text.hideButtons
             : zh ? ["取消", "放弃更改并离开"] : ["Cancel", "Discard and leave"],
         });
       } catch { return cancel(); }

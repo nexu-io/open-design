@@ -1,4 +1,4 @@
-import { app, dialog, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { dialog, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { join } from "node:path";
 import { exportDiagnosticBundle, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";

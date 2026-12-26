@@ -32,24 +32,9 @@ app.whenReady().then(async () => {
   dialog.showMessageBoxSync = win => { prompts.push(win.id); return choice; };
   if (mode !== "mac-editor") dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
   const destination = studio + "editor/two?temporary=1#selection";
-  let popupSeen, previewDocument;
+  let popupSeen;
   const server = createServer((req, res) => {
-    if (previewDocument && req.url === "/studio/api/projects/one/preview-url?file=preview.html") {
-      assert.ok(req.headers.cookie?.includes("editor=fixture"));
-      res.setHeader("Content-Type", "application/json").end(JSON.stringify({
-        url: "/api/projects/one/preview/fixture-scope/preview.html", opaqueOrigin: true,
-      }));
-    } else if (previewDocument && req.url.startsWith("/studio/api/projects/one/preview/fixture-scope/")) {
-      assert.equal(req.headers.cookie, undefined);
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      if (req.url.endsWith("app.js")) return res.setHeader("Content-Type", "text/javascript").end("window.asset = 42");
-      if (req.url.endsWith("app.css")) return res.setHeader("Content-Type", "text/css").end("body{color:rgb(12,34,56)}");
-      if (req.url.endsWith("pic.svg")) return res.setHeader("Content-Type", "image/svg+xml")
-        .end('<svg xmlns="http://www.w3.org/2000/svg" width="27" height="12"/>');
-      res.setHeader("Content-Type", "text/html").end(previewDocument);
-    } else if (req.url === "/api/private") {
-      assert.fail("preview API request reached the server");
-    } else if (req.url.endsWith("auth/me") || req.url.endsWith("api/projects")) {
+    if (req.url.endsWith("auth/me") || req.url.endsWith("api/projects")) {
       reads.push(req.url);
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(req.url.endsWith("auth/me") ? { authenticated: true, user: { id: "fixture" } }
@@ -118,12 +103,7 @@ app.whenReady().then(async () => {
     let upgrade;
     for (let i = 0; i < 2; ++i) {
       const win = new BrowserWindow({ show: false });
-      if (mode === "mac-editor") {
-      bind(runtime, win, ready);
-      state(win);
-    }
-    installStudioPermissions(view);
-    windows.push(win);
+      windows.push(win);
       group.editors.set(win, { directCount: 0, saveCount: 0, children: new Set(), disposeFeedback() {} });
       win.once("closed", () => group.editors.delete(win));
       upgrade = attachQuit(win, runtime, totals, undefined, group);
@@ -139,7 +119,7 @@ app.whenReady().then(async () => {
       return checkpoint(budget);
     };
     let blocked = 0;
-    if (mode !== "mac-editor") dialog.showMessageBox = async () => { blocked++; };
+    dialog.showMessageBox = async () => { blocked++; };
     group.editors.get(windows[0]).directCount = 1;
     assert.equal(await upgrade(assert.fail, fresh, false), false);
     assert.equal(blocked, 1);
@@ -214,71 +194,32 @@ app.whenReady().then(async () => {
   };
   await source.capturePage();
   if (mode === "preview") {
-    const target = studio + "api/projects/one/raw/preview.html?theme=1#part";
-    const external = "https://example.org/read";
+    const root = studio + "api/projects/one/";
     const opened = [];
     shell.openExternal = async url => { opened.push(url); };
-    const scoped = local + "api/projects/one/preview/fixture-scope/preview.html?theme=1#part";
-    await source.session.cookies.set({ url: local, name: "editor", value: "fixture", path: "/", sameSite: "lax" });
-    await source.executeJavaScript('localStorage.account = "fixture"');
-    previewDocument = `<title>Project document</title>
-      <link href="app.css" rel="stylesheet"><script src="app.js"></script>
-      <style>body{margin:0}a{display:block;width:160px;height:50px}</style>
-      <script>document.title="script ran"</script>
-      <a href="${destination}" target="_blank">Editor</a>
-      <a href="${external}" target="_blank">External</a><img src="pic.svg"><img src="/api/private">
-      <script>
-        window.probe = (async () => {
-          function blocked(read) { try { read(); return false; } catch { return true; } }
-          const api = await fetch("/api/private", {credentials:"include"}).then(()=>false,()=>true);
-          const popup = window.open("${destination}") === null;
-          window.tryNavigate = () => top.location.href = "/studio/editor/two";
-          return [api, popup, blocked(()=>document.cookie), blocked(()=>localStorage.account),
-            blocked(()=>new Worker("app.js")), window.asset, getComputedStyle(document.body).color];
-        })();
-      </script>`;
-    // Use the same isolated HTTP server and preload filters as the editor.
-    app.once("browser-window-created", (_, preview) => {
-      const load = preview.loadURL.bind(preview);
-      preview.loadURL = url => {
-        assert.equal(url, scoped.replace(local, studio));
-        return load(url.replace(studio, local));
-      };
-    });
-    const created = once(app, "browser-window-created");
-    await source.executeJavaScript(`document.querySelector("button").onclick = () => window.open("${target}");
-      document.body.insertAdjacentHTML("beforeend","<textarea></textarea>");true`);
+    await source.executeJavaScript(`
+      document.body.insertAdjacentHTML("beforeend","<textarea></textarea>");
+      window.addEventListener("beforeunload", () => { window.unloading = true; });
+      true`);
     await edit(first);
-    await popup(70);
-    const [, preview] = await created;
-    assert.ok(preview && preview !== first);
-    await once(preview.webContents, "did-finish-load");
-    assert.equal(preview.webContents.getURL(), scoped);
-    assert.notEqual(preview.webContents.session, source.session);
-    assert.equal(preview.webContents.getTitle(), "script ran");
-    assert.deepEqual(await preview.webContents.executeJavaScript("window.probe"),
-      [true, true, true, true, true, 42, "rgb(12, 34, 56)"]);
-    assert.equal(await preview.webContents.executeJavaScript("document.images[0].naturalWidth"), 27);
-    await focus(preview);
-    const child = preview.webContents;
-    await child.executeJavaScript("window.tryNavigate(); true");
-    assert.equal(await child.executeJavaScriptInIsolatedWorld(999, [{
-      code: "typeof window.hasUnsent + ':' + typeof window.takeLinkClick",
-    }]), "undefined:undefined");
-    const { setTimeout: delay } = await import("node:timers/promises");
-    for (const y of [20, 70]) {
-      child.sendInputEvent({ type: "mouseMove", x: 20, y });
-      await delay(120);
-      for (const type of ["mouseDown", "mouseUp"]) child.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
-      await delay(150);
+    for (const [file, target] of [["raw/preview.html", "_self"], ["powered/index.html", "_blank"],
+      ["raw?path=notes.html", "_blank"], ["powered/slides.html", "_self"]]) {
+      await source.executeJavaScript(`Object.assign(document.querySelector("a"),
+        { href: "${root + file}#discard", target: "${target}" }); true`);
+      await popup(20);
+      assert.equal(opened.at(-1), root + file);
     }
-    assert.deepEqual(opened, [external]);
-    assert.equal(child.getURL(), scoped);
-    assert.equal(windows.length, 1);
-    assert.equal(BrowserWindow.getAllWindows().length, 2);
+    for (const [file, action] of [["raw/demo.html", "window.open"], ["powered/demo.html", "location.assign"]]) {
+      await source.executeJavaScript(`document.querySelector("button").onclick = () => ${action}("${root + file}"); true`);
+      await popup(70);
+      assert.equal(opened.at(-1), root + file);
+    }
+    assert.equal(opened.length, 6);
+    assert.equal(await source.executeJavaScript("!!window.unloading"), false);
+    assert.equal(BrowserWindow.getAllWindows().length, 1);
     assert.equal(source.getURL(), studio + "editor/one");
     assert.equal(await source.executeJavaScript("document.querySelector('textarea').value"), "draft");
-    console.log("PASS scoped preview loaded private assets, blocked API, storage, workers and navigation, retained draft");
+    console.log("PASS raw and powered same-tab links, new tabs and button used browser and retained editor draft");
     return exit(0);
   }
   await popup();

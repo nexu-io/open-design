@@ -4,7 +4,7 @@ import { displayName } from "./next-identity.js";
 import { isCloseProbe } from "./close.js";
 import { attachProfileScript } from "./profile-scripts.js";
 import { projectsFor } from "./project-windows.js";
-import { isStudioSite, projectId, studio, studioRole } from "./project-route.js";
+import { isStudioSite, projectId, studio } from "./project-route.js";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
@@ -215,7 +215,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
     const button = popupReferrer === undefined ? undefined : activeButton;
-    const sibling = popupReferrer !== undefined && studioRole(raw) ? projectsFor(win) : undefined;
+    const sibling = popupReferrer !== undefined && isStudioSite(raw) ? projectsFor(win) : undefined;
     const target = sibling ? { url: raw, billing: false } : browserTarget(raw);
     const source = view.getURL();
     if (!target || !isStudioSite(source) || (target.billing && !source.startsWith(studio))) return;
@@ -316,8 +316,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     // Only a successful Studio navigation resets the crash budget. Reuse
     // the existing recovery record, including its destination and retries.
     if (++rebuilds > 3) {
-      if (rebuilds === 4) dialog.showErrorBox(displayName, t(zh,
-        "The page keeps crashing. Quit and reopen OpenDesign.", "页面反复崩溃，请退出并重新打开 OpenDesign。"));
+      if (rebuilds === 4) dialog.showErrorBox(displayName, hints.crash[zh ? 0 : 1]!);
       return;
     }
     const page = view.getURL() || safePage;

@@ -158,6 +158,36 @@ function fixture(t: import("node:test").TestContext) {
   return { opened, click, anchor, open, navigate, context };
 }
 
+it("hands project files to the browser only after a matching click and without session parameters", async t => {
+  const f = fixture(t);
+  for (const base of [studio, "https://apps.open-design.ai/"]) {
+    const project = base + "api/projects/one/";
+    const file = project + "raw?path=folder%2Fa.html";
+    const raw = file + "&ticket=discard#discard";
+    const powered = project + "powered/demo.html";
+    f.anchor.href = raw;
+    f.open(raw);
+    f.click();
+    f.open(powered);
+    await setImmediate();
+    assert.ok(!f.opened.includes(powered));
+    assert.ok(!f.opened.includes(file));
+    f.click();
+    f.open(raw);
+    await setImmediate();
+    assert.equal(f.opened.at(-1), file);
+    f.anchor.href = powered;
+    f.click();
+    f.navigate(powered);
+    await setImmediate();
+    assert.equal(f.opened.at(-1), powered);
+    assert.equal(browserTarget(powered + "?path=discard&token=discard")?.url, powered);
+    assert.equal(browserTarget(project + "preview/fixture/index.html"), undefined);
+    assert.equal(browserTarget(project + "raw/../editor"), undefined);
+  }
+  assert.equal(f.opened.length, 4);
+});
+
 it("matches the final anchor href and shares a cooldown with the native menu and billing", async t => {
   const f = fixture(t);
   f.click();

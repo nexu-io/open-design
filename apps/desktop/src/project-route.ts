@@ -25,7 +25,9 @@ export function studioRole(raw: string): "editor" | "preview" | undefined {
   try {
     path = decodeURIComponent(path).replace(/^\/+/, "/").toLowerCase();
     if (!preview.test(path) && !/^\/api\/projects\/[^/]+\/preview\//.test(path) && !/^\/auth(?:\/|$)/.test(path)) return "editor";
-  } catch { /* Reject malformed paths. */ }
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+  }
   return;
 }
 

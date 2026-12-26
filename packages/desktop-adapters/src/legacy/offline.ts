@@ -83,6 +83,7 @@ function sameWindowsDirectories(raw: string, real: string): boolean {
     }
     return true;
   } catch {
+    // fail-open: leave the legacy data untouched when directory identity cannot be verified.
     return false;
   }
 }

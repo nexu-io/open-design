@@ -19,7 +19,9 @@ export function systemFolder(key: "appData" | "downloads" | "documents" | "home"
   try {
     const path = app.getPath(key);
     if (isAbsolute(path)) return path;
-  } catch { /* Windows known folders can be absent or redirected offline. */ }
+  } catch {
+    // fail-open: redirected known folders can be offline. Try the next Save As location.
+  }
   return undefined;
 }
 

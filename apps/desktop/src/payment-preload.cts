@@ -55,12 +55,19 @@ if (window === window.top) {
   window.navigation.addEventListener("navigate", event => {
     if (!event.isTrusted || !event.cancelable || event.downloadRequest !== null || event.formData) return;
     const destination = new URL(event.destination.url);
-    if (destination.protocol !== "https:" || destination.hostname === "apps.open-design.ai") return;
-    // Leave Studio navigation, sign-in and billing to their existing handlers.
-    if (destination.hostname === "open-design.ai" &&
-        /^\/(?:studio(?:\/|$)|(?:[^/]+\/)?pricing\/?$)/i.test(destination.pathname)) return;
+    if (destination.protocol !== "https:") return;
+    // Stop same-tab file links before beforeunload. The main process still
+    // decides which Studio destinations can leave the editor.
+    const file = (destination.hostname === "apps.open-design.ai" || destination.hostname === "open-design.ai") &&
+      /^\/(?:studio\/)?api\/projects\/[^/]+\/(?:raw|powered)(?:\/|$)/.test(destination.pathname);
+    if (!file) {
+      if (destination.hostname === "apps.open-design.ai") return;
+      if (destination.hostname === "open-design.ai" &&
+          /^\/(?:studio(?:\/|$)|(?:[^/]+\/)?pricing\/?$)/i.test(destination.pathname)) return;
+    }
     event.preventDefault();
-    if (click?.anchor?.href === destination.href && performance.now() - click.at < 1000) {
+    if (click && performance.now() - click.at < 1000 &&
+        (click.anchor?.href === destination.href || (file && !click.anchor && click.button === undefined))) {
       window.open(destination.href, "_blank", "noopener,noreferrer");
     }
   });

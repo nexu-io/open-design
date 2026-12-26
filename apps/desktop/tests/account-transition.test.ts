@@ -15,25 +15,7 @@ const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = new EventEmitter(), powerMonitor = new EventEmitter();
   export const Menu = {}, dialog = {}, shell = {}, session = {}, net = {}, utilityProcess = {}, powerSaveBlocker = {};
-  export class BrowserWindow extends EventEmitter {
-    constructor(options) {
-      super();
-      app.preview = this;
-      this.options = options;
-      this.webContents = Object.assign(new EventEmitter(), {
-        session: Object.assign(new EventEmitter(), {
-          webRequest: { onHeadersReceived(fn) { this.headers = fn; }, onBeforeRequest() {} },
-          setPermissionCheckHandler(fn) { this.check = fn; },
-          setPermissionRequestHandler(fn) { this.request = fn; },
-        }), getURL: () => this.url,
-        setWindowOpenHandler(handler) { this.popup = handler; }, isDestroyed: () => false,
-      });
-    }
-    isDestroyed() { return !!this.destroyed; }
-    destroy() { this.destroyed = true; this.emit("closed"); }
-    isFocused() { return true; }
-    async loadURL(url) { this.url = url; }
-  }
+  export class BrowserWindow extends EventEmitter {}
   export class Notification extends EventEmitter {
     static isSupported() { return true; }
     show() { app.note = this; }
@@ -48,7 +30,7 @@ const hooks = registerHooks({
 });
 const { BrowserWindow, app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
-const { attachStudio, installStudioPermissions, studio } = await import("../dist/studio.js");
+const { attachStudio, studio } = await import("../dist/studio.js");
 const { attachMenuNavigation } = await import("../dist/menu-navigation.js");
 const { desktopMenu } = await import("../dist/desktop-menu.js");
 const { attachLinks } = await import("../dist/deep-links.js");
@@ -309,13 +291,11 @@ it("closes the last Mac editor to the background and preserves the session until
   const win = f.window();
   let cancelled = 0;
   f.download(() => cancelled++);
-  const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+  mac(t);
   const messages: string[] = [];
   dialog.showMessageBoxSync = (_, options) => { messages.push(options.message); return 1; };
   const hidden = once(f.events, "hidden");
-  Object.defineProperty(process, "platform", { ...original, value: "darwin" });
-  try { win.emit("close", { preventDefault() {} }); }
-  finally { Object.defineProperty(process, "platform", original); }
+  win.emit("close", { preventDefault() {} });
   await hidden;
   assert.equal(messages.length, 1);
   assert.match(messages[0], /unsent/);
@@ -727,87 +707,6 @@ async function pair(t: TestContext) {
   assert.equal(first.webContents.session, second.webContents.session);
   return { ...f, first, second, popup };
 }
-
-for (const file of ["raw?path=preview.html#section", "raw/nested/preview.html?theme=1#part", "powered/index.html"])
-it("keeps project content out of the editor group: " + file, budget, async t => {
-  const { first, second, window } = await pair(t);
-  const view = first.webContents;
-  const url = studio + "api/projects/one/" + file;
-  app.preview = undefined;
-  let check, requestPermission;
-  view.session.setPermissionCheckHandler = handler => { check = handler; };
-  view.session.setPermissionRequestHandler = handler => { requestPermission = handler; };
-  installStudioPermissions(view);
-  const path = file === "powered/index.html" ? "index.html" : file.startsWith("raw/") ? "nested/preview.html" : "preview.html";
-  const scoped = "/api/projects/one/preview/fixture-scope/" + path;
-  view.session.fetch = async (endpoint, options) => {
-    assert.equal(endpoint, studio + "api/projects/one/preview-url?file=" + encodeURIComponent(path));
-    assert.equal(options.credentials, "include");
-    assert.equal(options.redirect, "error");
-    return Response.json({ url: scoped, opaqueOrigin: true });
-  };
-  const request = { url, referrer: { url: view.getURL() } };
-  view.executeJavaScriptInIsolatedWorld = async () => undefined;
-  view.popup(request);
-  await tick();
-  assert.equal(window(), second);
-  view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
-  view.popup({ ...request, postBody: {} });
-  await tick();
-  assert.equal(window(), second);
-  assert.equal(app.preview, undefined);
-  view.popup(request);
-  await tick();
-  const preview = app.preview;
-  assert.equal(window(), second);
-  assert.notEqual(preview.options.webPreferences.javascript, false);
-  assert.match(preview.options.webPreferences.partition, /^preview-/);
-  assert.equal(preview.options.webPreferences.preload, undefined);
-  assert.equal(preview.options.parent, first);
-  const child = preview.webContents;
-  const details = { isMainFrame: true, requestingUrl: url };
-  assert.equal(check(child, "clipboard-sanitized-write", new URL(studio).origin, details), false);
-  requestPermission(child, "clipboard-sanitized-write", allowed => assert.equal(allowed, false), details);
-  assert.equal(child.popup({ url: studio + "editor/three" }).action, "deny");
-  assert.equal(window(), second);
-  const expected = new URL(url);
-  expected.pathname = "/studio" + scoped;
-  expected.searchParams.delete("path");
-  assert.equal(child.getURL(), expected.href);
-  assert.notEqual(child.session, view.session);
-  assert.equal(child.session.check(child, "geolocation"), false);
-  child.session.request(child, "notifications", allowed => assert.equal(allowed, false));
-  child.session.webRequest.headers({ url: expected.href, resourceType: "mainFrame", responseHeaders: {
-    "content-security-policy": ["default-src 'self'"],
-  } }, ({ responseHeaders }) => {
-    const policy = responseHeaders["content-security-policy"];
-    assert.equal(policy[0], "default-src 'self'");
-    assert.match(policy[1], /sandbox allow-scripts;/);
-    assert.match(policy[1], /connect-src 'none'/);
-  });
-  assert.equal(view.getURL(), studio + "editor/one");
-  first.destroy();
-  assert.ok(preview.isDestroyed());
-});
-
-it("closes the preview without falling back to raw HTML on a mismatched scope", budget, async t => {
-  const { first } = await pair(t);
-  const view = first.webContents;
-  const url = studio + "api/projects/one/raw/index.html";
-  view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
-  let failures = 0;
-  dialog.showErrorBox = () => { failures++; };
-  for (const [path, opaqueOrigin] of [["two/preview/fixture-scope/index.html", true],
-    ["one/preview/fixture-scope/other.html", true], ["one/preview/fixture-scope/index.html", false]]) {
-    view.session.fetch = async () => Response.json({ url: "/api/projects/" + path, opaqueOrigin });
-    view.popup({ url, referrer: { url: view.getURL() } });
-    await tick();
-    assert.ok(app.preview.isDestroyed());
-    assert.equal(app.preview.webContents.getURL(), undefined);
-  }
-  assert.equal(failures, 3);
-  assert.equal(view.getURL(), studio + "editor/one");
-});
 
 it("focuses duplicate project requests including pending loads and closes only one sibling", budget, async t => {
   const { first, second, popup, events, runtime } = await pair(t);

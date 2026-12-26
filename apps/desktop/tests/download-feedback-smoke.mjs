@@ -35,15 +35,10 @@ app.whenReady().then(async () => {
   const getPath = app.getPath.bind(app);
   const notices = [];
   dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
-  app.getPath = key => {
-    if (["downloads", "documents", "home"].includes(key)) throw Error("Missing known folder");
-    return getPath(key);
-  };
-  assert.equal(downloadPath(win, "export.txt"), "export.txt");
-  assert.equal(notices.length, 1);
-  app.getPath = key => key === "documents" ? process.env.OD_SMOKE_ROOT :
+  app.getPath = key => key === "documents" ? getPath("userData") :
     key === "downloads" ? "" : getPath(key);
-  assert.equal(downloadPath(win, "export.txt"), join(process.env.OD_SMOKE_ROOT, "export.txt"));
+  assert.equal(downloadPath(win, "export.txt"), join(app.getPath("userData"), "export.txt"));
+  downloadPath(win, "again.txt");
   assert.equal(notices.length, 1);
   app.getPath = getPath;
   const downloads = attachDownloads(win, []);

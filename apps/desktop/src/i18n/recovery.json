@@ -1,4 +1,5 @@
 {
+  "crash": ["页面反复崩溃，请退出并重新打开 OpenDesign。", "The page keeps crashing. Quit and reopen OpenDesign."],
   "date": [
     "证书可能尚未生效或已过期。请核对系统日期，开启自动对时后重试。若日期正确，请联系网站管理员。",
     "The certificate may have expired or may not be valid yet. Check the system date, enable automatic time sync and retry. If the date is correct, contact the site administrator."
