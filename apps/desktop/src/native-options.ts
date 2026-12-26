@@ -15,7 +15,7 @@ export function useChinese(): boolean {
   return language === "system" ? app.getLocale().startsWith("zh") : language === "zh";
 }
 
-function systemFolder(key: "downloads" | "documents" | "home"): string | undefined {
+export function systemFolder(key: "appData" | "downloads" | "documents" | "home"): string | undefined {
   try {
     const path = app.getPath(key);
     if (isAbsolute(path)) return path;
