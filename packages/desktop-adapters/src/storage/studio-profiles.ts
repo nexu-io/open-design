@@ -13,20 +13,18 @@ const schema = z.strictObject({
 });
 
 interface Profiles { guest: string; owner: string | null; active: string | null }
-const newGuest = (): Profiles => ({ guest: randomUUID(), owner: null, active: null });
 const indexPath = (root: string) => join(root, "studio-profiles.json");
 
-export function studioProfiles(root: string): SafeJsonFile<Profiles> & { load(): Profiles } {
-  const filePath = indexPath(root);
-  const file = new SafeJsonFile({ filePath, schema, currentReaderVersion: 1, currentWriterVersion: 1 });
-  return Object.assign(file, { load() {
-    return file.read()?.data ?? file.write(newGuest()).data;
-  } });
+export function studioProfiles(root: string, repair = false): { file: SafeJsonFile<Profiles>; initial: Profiles } {
+  const file = new SafeJsonFile({ filePath: indexPath(root), schema, currentReaderVersion: 1, currentWriterVersion: 1 });
+  if (repair) file.quarantineCorrupt();
+  const saved = file.read() ?? file.writeIfMissing({ guest: randomUUID(), owner: null, active: null });
+  return { file, initial: saved.data };
 }
 
 // A directory name is never proof of a login. A verified account can reclaim
 // its exact keyed partition. A guest UUID without an owner cannot be inferred.
-export function studioPartition(root: string, mapping: Profiles, key: string | null): string {
+export function studioPartition(root: string, mapping: Profiles, key: string | null): { name: string; owner: string | null } {
   let id = "guest-" + mapping.guest;
   if (key && key !== mapping.owner) {
     if (!/^[0-9a-f]{24}$/.test(key)) throw Error("Invalid partition key");
@@ -36,7 +34,7 @@ export function studioPartition(root: string, mapping: Profiles, key: string | n
     if (existing && !existing.isDirectory()) throw Error("Invalid partition directory");
     if (mapping.owner || mapping.active || existing) id = key;
   }
-  return "persist:studio-v2-" + id;
+  return { name: "persist:studio-v2-" + id, owner: id === key ? mapping.owner : key ?? mapping.owner };
 }
 
 export function startupRepair(root: string, error: JsonStorageError): {
@@ -47,10 +45,6 @@ export function startupRepair(root: string, error: JsonStorageError): {
     return { reason: "layoutDamage", repair: () => repairDesktopDataLayout(root) };
   }
   if (error.filePath === indexPath(root)) {
-    return { reason: "profileDamage", repair() {
-      const file = studioProfiles(root);
-      file.quarantineCorrupt();
-      file.writeIfMissing(newGuest());
-    } };
+    return { reason: "profileDamage", repair: () => studioProfiles(root, true) };
   }
 }

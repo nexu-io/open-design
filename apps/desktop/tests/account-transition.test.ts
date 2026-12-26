@@ -524,7 +524,7 @@ for (const [code, detail] of [["ENOSPC", "space"], ["EROFS", "read-only"], ["EAC
       assert.equal(options.cancelId, 1);
       return prompts++;
     };
-    t.mock.method(SafeJsonFile.prototype, "write", () => { throw Object.assign(Error("private"), { code }); });
+    t.mock.method(SafeJsonFile.prototype, "writeIfMissing", () => { throw Object.assign(Error("private"), { code }); });
     await assert.rejects(openAccountWindows(root, runtime, assert.fail), { code });
     assert.equal(prompts, 2);
   });

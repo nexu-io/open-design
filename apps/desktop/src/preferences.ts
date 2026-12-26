@@ -12,11 +12,10 @@ const schema = z.object({
   downloadNotifications: z.boolean().catch(true),
   taskNotifications: z.boolean().catch(false),
 });
-const preferencePath = () => join(dirname(app.getPath("userData")), "preferences.json");
 
 function storage() {
   return new SafeJsonFile({
-    filePath: preferencePath(), schema,
+    filePath: join(dirname(app.getPath("userData")), "preferences.json"), schema,
     currentReaderVersion: 1, currentWriterVersion: 1,
   });
 }
@@ -24,7 +23,7 @@ function storage() {
 function read() {
   try {
     const saved = storage().read();
-    if (saved?.writerVersion === 1) return saved.data;
+    if (saved) return saved.data;
   } catch { /* Preferences must never block boot. */ }
   return schema.parse({});
 }
@@ -74,7 +73,6 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       let current;
       try { current = file.read(); }
       catch { file.quarantineCorrupt(); }
-      if (current && current.writerVersion !== 1) throw Error("Unknown preferences version");
       file.write({ ...(current?.data ?? schema.parse({})), [key]: item.checked });
     } catch {
       item.checked = read()[key];

@@ -23,19 +23,13 @@ export function desktopOptions(root: string): {
   save(change: Partial<DesktopOptions>): DesktopOptions;
 } {
   // Older shells rewrite preferences.json with a stripping schema.
-  const filePath = join(root, "desktop-options.json");
-  const file = new SafeJsonFile({ filePath, schema, currentReaderVersion: 1, currentWriterVersion: 1 });
-  function load() {
-    const saved = file.read();
-    if (saved && saved.writerVersion !== 1) throw Error("Unknown desktop options version");
-    return saved?.data ?? schema.parse({});
-  }
+  const file = new SafeJsonFile({ filePath: join(root, "desktop-options.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1 });
   function read() {
-    try { return load(); } catch { return schema.parse({}); }
+    try { return file.read()?.data ?? schema.parse({}); } catch { return schema.parse({}); }
   }
   function save(change: Partial<DesktopOptions>) {
     let current;
-    try { current = load(); }
+    try { current = file.read()?.data; }
     catch { file.quarantineCorrupt(); }
     return file.write(schema.parse({ ...current, ...change })).data;
   }

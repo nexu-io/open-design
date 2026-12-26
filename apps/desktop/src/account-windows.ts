@@ -1,7 +1,7 @@
 import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
-import { app, type BrowserWindow, dialog, session, type Session } from "electron";
+import { app, type BrowserWindow, dialog, session as browserSession, type Session } from "electron";
 import { EventEmitter, once } from "node:events";
 import { deriveAccountKey, fireAndLog, studioProfiles, studioPartition } from "@open-design/desktop-adapters";
 import type { KernelEffect } from "@open-design/desktop-core";
@@ -28,16 +28,16 @@ export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
   createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean) => { win: BrowserWindow; open: (url?: string) => void },
 ): Promise<void> {
-  const file = studioProfiles(root);
-  let initial;
+  let profiles;
   for (;;) {
     try {
-      initial = file.load();
+      profiles = studioProfiles(root);
       break;
     } catch (error) {
       if (!await retryStartup(error, root)) throw error;
     }
   }
+  const { file, initial } = profiles;
   const zh = useChinese();
   const recovery = localPage(zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.");
   const interim = localPage(zh ? "正在登录…" : "Signing in…");
@@ -66,10 +66,6 @@ export async function openAccountWindows(
       win.once("closed", settle);
       lifecycle.once("resume", settle);
     });
-  }
-
-  function profileFor(key: string | null): Session {
-    return session.fromPartition(studioPartition(root, file.read()!.data, key));
   }
 
   async function hydrate(effects: readonly KernelEffect[], id: string, win: BrowserWindow): Promise<boolean> {
@@ -227,7 +223,8 @@ export async function openAccountWindows(
           if (!deferDisconnect) await profile.closeAllConnections();
           if (!await waitForIdle(win)) return;
         }
-        const destination = profileFor(target);
+        const { name, owner } = studioPartition(root, file.read()!.data, target);
+        const destination = browserSession.fromPartition(name);
         win.setEnabled(true);
         committing = candidate.commit(destination);
         try { await committing; }
@@ -242,8 +239,7 @@ export async function openAccountWindows(
         };
         if (destination !== profile && !downloads.directCount && !downloads.pending) replace();
         if (!await hydrate(effects, candidate.accountId, next.win)) return;
-        const mapping = file.read()!.data;
-        file.write({ ...mapping, owner: mapping.owner ?? (destination === profileFor(null) ? target : null), active: candidate.accountId });
+        file.write({ ...file.read()!.data, owner, active: candidate.accountId });
         if (returning) {
           downloads.restore();
           for (const editor of editors.keys()) if (editor !== win) {
@@ -287,7 +283,8 @@ export async function openAccountWindows(
     return { win, open };
   }
 
-  const profile = profileFor(initial.active ? deriveAccountKey(initial.active) : null);
+  const key = initial.active ? deriveAccountKey(initial.active) : null;
+  const profile = browserSession.fromPartition(studioPartition(root, initial, key).name);
   const effects = initial.active ? start(initial.active) : [];
   const first = create(profile);
   first.win.show();

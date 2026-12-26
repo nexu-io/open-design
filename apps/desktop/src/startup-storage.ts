@@ -22,30 +22,23 @@ export async function retryStartup(error: unknown, root: string): Promise<boolea
   const issue = startupIssue(error);
   if (!issue) return false;
   const text = chinese() ? copy.zh : copy.en;
-  if (issue === "future" || issue === "corrupt" || issue === "database") {
-    const repairable = error instanceof JsonStorageError ? startupRepair(root, error) : undefined;
-    const choice = dialog.showMessageBoxSync({
-      type: "error", message: text.startup,
-      detail: repairable ? text[repairable.reason] : text[issue],
-      buttons: repairable ? [text.repairButtons[repairable.reason], text.startupButtons[1]!] : [text.startupButtons[1]!],
-      defaultId: 0, cancelId: repairable ? 1 : 0, noLink: true,
-    });
-    if (!repairable || choice !== 0) return false;
-    try { repairable.repair(); return true; }
-    catch (failure) {
-      if (startupIssue(failure) && startupIssue(failure) !== "corrupt") {
-        return retryStartup(failure, root);
-      }
-      dialog.showMessageBoxSync({ type: "error", message: text.startup, detail: text.startupReason.open });
-      return false;
-    }
+  const fix = error instanceof JsonStorageError ? startupRepair(root, error) : undefined;
+  const reason = issue === "open" ? await checkDestination(root, 1) ?? issue : issue;
+  const fatal = issue === "future" || issue === "corrupt" || issue === "database";
+  const quit = text.startupButtons[1]!;
+  const buttons = fix ? [text.repairButtons[fix.reason], quit] : fatal ? [quit] : text.startupButtons;
+  const choice = dialog.showMessageBoxSync({
+    type: "error", message: text.startup, detail: text.startupReason[fix?.reason ?? reason],
+    buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true,
+  });
+  if (choice !== 0 || !fix) return choice === 0 && !fatal;
+  try { fix.repair(); return true; }
+  catch (failure) {
+    const next = startupIssue(failure);
+    if (next && next !== "corrupt") return retryStartup(failure, root);
+    dialog.showMessageBoxSync({ type: "error", message: text.startup, detail: text.startupReason.open });
+    return false;
   }
-  const reason = issue === "open" ? await checkDestination(root, 1) ?? "open" : issue;
-  return dialog.showMessageBoxSync({
-    type: "error", message: text.startup,
-    detail: text.startupReason[reason], defaultId: 0, cancelId: 1, noLink: true,
-    buttons: text.startupButtons,
-  }) === 0;
 }
 
 // Profile setup and SQLite can fail before dialogs are available. Restart
