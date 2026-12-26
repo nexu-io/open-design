@@ -33,7 +33,7 @@ jobs:
           mkdir -p out/rehearsal
           node packaging/internal/build.mjs win32-x64
           dir=apps/desktop/tests/regression/journey/windows
-          node --input-type=module <<'NODE'
+          node --input-type=module - <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           import { join, resolve } from 'node:path';
           import { inventory } from './packaging/internal/inventory.mjs';

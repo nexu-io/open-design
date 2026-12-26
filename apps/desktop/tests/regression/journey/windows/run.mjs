@@ -5,12 +5,12 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readd
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { internalName, appId } from '../../../../src/next-identity.ts';
+import { clean, installed, removedHandler } from './checks.mjs';
+import { smoke } from './smoke.mjs';
 
 const setup = 'OpenDesign-Setup.exe';
 const uninstall = 'Uninstall ' + internalName + '.exe';
 const receipt = 'next-beta-files.json';
-import { clean, installed, removedHandler } from './checks.mjs';
-import { smoke } from './smoke.mjs';
 
 const { values: options } = parseArgs({ options: {
   out: { type: 'string' }, commit: { type: 'string' }, shard: { type: 'string', default: '1/1' },
@@ -53,6 +53,16 @@ env.OD_SOURCE = source;
 const signed = available && ps('signature') === 'Valid';
 assert(!options.fixture || (!signed && !options.exe && !process.env.OD_WINDOWS_EXE));
 let baseline;
+let guest;
+function checkProfile() {
+  const dir = join(process.env.APPDATA, internalName, 'unified-v1');
+  const { data } = JSON.parse(readFileSync(join(dir, 'studio-profiles.json')));
+  assert.match(data.guest, /^[a-f0-9-]{36}$/, 'invalid guest profile');
+  assert(data.active === null && data.owner === null, 'unexpected account');
+  assert(existsSync(join(dir, 'profile', 'Partitions', 'studio-v2-guest-' + data.guest)), 'missing partition');
+  guest ??= data.guest;
+  assert(data.guest === guest, 'guest profile changed');
+}
 function step(name, flow, action, evidence = signed ? 'signed' : 'packaged', enabled = available) {
   const start = Date.now();
   let status = 'pass', reason, shot = null;
@@ -108,6 +118,7 @@ function launch(action) {
   assert.equal(state().running, false, 'unexpected process');
   ps(action);
   ps('ready');
+  checkProfile();
 }
 function quit() {
   ps('quit');
@@ -152,7 +163,7 @@ try {
     verify();
   });
   step('uninstall', 'uninstall', uninstallApp);
-  available = step('cleanup', 'uninstall', () => clean(state()));
+  available = step('cleanup', 'uninstall', () => { clean(state()); if (guest) checkProfile(); });
   available = step('reinstall', 'install', () => { run(installer, ['/S']); verify(); });
   step('wake', 'native', signed ? () => launch('wake') : 'Unsigned NSIS omits activation. Reinstall signed beta and open opendesign-next://open.');
   step('final-remove', 'uninstall', () => {
@@ -200,6 +211,15 @@ function fixtureCases() {
     transaction(older, 'install');
     installed(state(), true);
   });
+  simulated('running-upgrade', 'update', () => {
+    launch('wake');
+    try {
+      transaction(newer, 'install', 13);
+      installed(state(), true);
+      ps('ready');
+      checkProfile();
+    } finally { quit(); }
+  });
   simulated('rollback', 'update', () => {
     const rejected = join(scratch, 'promoted');
     const old = readFileSync(join(root, receipt));
@@ -230,14 +250,14 @@ function fixtureCases() {
     verify();
   });
   simulated('shell-wake', 'native', () => launch('wake'));
-  if (available && state().window) quit();
+  simulated('shell-quit', 'quit', quit);
   if (options.mutations) simulated('mutations', 'native', () => {
     const file = join(newer, 'registration.ps1');
     const original = readFileSync(file, 'utf8');
     const toggle = remove => transaction(newer, 'activation', 0, { OD_REMOVE_HANDLER: remove ? '1' : '0' });
     function broken(remove) {
       const code = original.replace('function Set-BetaActivation([bool]$remove) {',
-        'function Set-BetaActivation([bool]$remove) {\n    return');
+        'function Set-BetaActivation([bool]$remove) {\n    if (' + (remove ? '$remove' : '!$remove') + ') { return }');
       assert.notEqual(code, original);
       try { writeFileSync(file, code); toggle(remove); }
       finally { writeFileSync(file, original); }
