@@ -4,385 +4,466 @@ import { createServer } from "node:http";
 import { checkProgress, checkSave } from "./checks.mjs";
 import { app, BrowserWindow, Menu, screen, nativeImage } from "electron";
 import { realpathSync, mkdirSync, appendFileSync, existsSync, writeFileSync, readFileSync } from "node:fs";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 
-const {OD_DIST,OD_JOURNAL,OD_SHOTS,OD_PHASE:phase}=process.env;
-const load=name=>import(pathToFileURL(join(OD_DIST,name+".js")));
-const journal=row=>appendFileSync(OD_JOURNAL,JSON.stringify(row)+"\n");
-const shot=name=>join(OD_SHOTS,name+".png");
-const art='<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120"><rect width="260" height="120" fill="#cef"/><circle cx="185" cy="44" r="28" fill="orange"/><path d="M0 110L70 32L160 120H0" fill="#276"/></svg>';
-const page='<!doctype html><meta charset="utf-8"><style>body{margin:42px;font:20px system-ui;color:#18413a}textarea,img,a{display:block;margin:18px 0}footer{margin-top:3000px;content-visibility:auto}</style><h1>Explore</h1><textarea>Blue landscape</textarea><img alt="Landscape" src="https://open-design.ai/landscape.svg"><a href="https://example.org/">Reference</a><footer class="om-capability-index">More</footer>';
-const server=createServer((req,res)=>{
-  const image=req.url==="/landscape.svg";
-  res.writeHead(200,{"Content-Type":image?"image/svg+xml":"text/html; charset=utf-8"});
-  res.end(image?art:page);
+const { OD_DIST, OD_JOURNAL, OD_SHOTS, OD_PHASE: phase } = process.env;
+const load = (name) => import(pathToFileURL(join(OD_DIST, name + ".js")));
+const journal = (row) => appendFileSync(OD_JOURNAL, JSON.stringify(row) + "\n");
+const shot = (name) => join(OD_SHOTS, name + ".png");
+const art =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120"><rect width="260" height="120" fill="#cef"/><circle cx="185" cy="44" r="28" fill="orange"/><path d="M0 110L70 32L160 120H0" fill="#276"/></svg>';
+const page =
+  '<!doctype html><meta charset="utf-8"><style>body{margin:42px;font:20px system-ui;color:#18413a}textarea,img,a{display:block;margin:18px 0}footer{margin-top:3000px;content-visibility:auto}</style><h1>Explore</h1><textarea>Blue landscape</textarea><img alt="Landscape" src="https://open-design.ai/landscape.svg"><a href="https://example.org/">Reference</a><footer class="om-capability-index">More</footer>';
+const server = createServer((req, res) => {
+  const image = req.url === "/landscape.svg";
+  res.writeHead(200, { "Content-Type": image ? "image/svg+xml" : "text/html; charset=utf-8" });
+  res.end(image ? art : page);
 });
-server.listen(0,"127.0.0.1");
-const local=()=>"http://127.0.0.1:"+server.address().port;
-const origin="https://open-design.ai";
-app.commandLine.appendSwitch("host-resolver-rules","MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
-app.on("session-created",profile=>{
-  profile.webRequest.onBeforeRequest({urls:["http://*/*","https://*/*"]},({url},respond)=>{
-    if(url===origin+"/landscape.svg") respond({redirectURL:local()+"/landscape.svg"});
-    else respond({cancel:new URL(url).origin!==local()});
+server.listen(0, "127.0.0.1");
+const local = () => "http://127.0.0.1:" + server.address().port;
+const origin = "https://open-design.ai";
+app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
+app.on("session-created", (profile) => {
+  profile.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, ({ url }, respond) => {
+    if (url === origin + "/landscape.svg") respond({ redirectURL: local() + "/landscape.svg" });
+    else respond({ cancel: new URL(url).origin !== local() });
   });
   // Mirror only the fixture origin as in context-menu-smoke. Chromium owns
   // the file transfer and save panel, including cancellation and overwrite.
-  profile.prependListener("will-download",(_,item)=>{
-    if(item.getURL()!==local()+"/landscape.svg"||item.getInitiatorOrigin()!==local()) return;
-    item.getURL=()=>origin+"/landscape.svg";
-    item.getInitiatorOrigin=()=>origin;
+  profile.prependListener("will-download", (_, item) => {
+    if (item.getURL() !== local() + "/landscape.svg" || item.getInitiatorOrigin() !== local()) return;
+    item.getURL = () => origin + "/landscape.svg";
+    item.getInitiatorOrigin = () => origin;
   });
 });
-app.on("browser-window-created",(_,window)=>{
-  const contents=window.webContents;
-  const current=contents.getURL.bind(contents);
-  const navigate=contents.loadURL.bind(contents);
-  contents.getURL=()=>current().replace(local(),origin);
-  contents.loadURL=(url,...args)=>navigate(url.replace(origin+"/studio/",local()+"/studio/"),...args);
+app.on("browser-window-created", (_, window) => {
+  const contents = window.webContents;
+  const current = contents.getURL.bind(contents);
+  const navigate = contents.loadURL.bind(contents);
+  contents.getURL = () => current().replace(local(), origin);
+  contents.loadURL = (url, ...args) => navigate(url.replace(origin + "/studio/", local() + "/studio/"), ...args);
 });
-const dir=join(process.cwd(),phase);
-if(phase==="gpu") {
-  mkdirSync(join(dir,"unified-v1"),{recursive:true});
-  writeFileSync(join(dir,"unified-v1/preferences.json"),JSON.stringify({minReaderVersion:1,writerVersion:1,data:{hardwareAcceleration:false}}));
+const dir = join(process.cwd(), phase);
+if (phase === "gpu") {
+  mkdirSync(join(dir, "unified-v1"), { recursive: true });
+  writeFileSync(
+    join(dir, "unified-v1/preferences.json"),
+    JSON.stringify({ minReaderVersion: 1, writerVersion: 1, data: { hardwareAcceleration: false } }),
+  );
 }
-app.setPath("userData",dir);
-app.once("ready",()=>{
-  app.setPath("downloads",dir);
+app.setPath("userData", dir);
+app.once("ready", () => {
+  app.setPath("downloads", dir);
   app.setAccessibilitySupportEnabled(true);
 });
-process.on("uncaughtException",error=>fatal(error));
-process.on("unhandledRejection",error=>fatal(error));
-const line=e=>e?.stack?.match(/host\.mjs:(\d+)/)?.[1]??"unknown";
+process.on("uncaughtException", (error) => fatal(error));
+process.on("unhandledRejection", (error) => fatal(error));
+const line = (e) => e?.stack?.match(/host\.mjs:(\d+)/)?.[1] ?? "unknown";
 function fatal(error) {
-  journal({debug:line(error),kind:error?.code??error?.name});
+  journal({ debug: line(error), kind: error?.code ?? error?.name });
   app.exit(1);
 }
-const watchdog=setTimeout(()=>fatal(Error("boot deadline")),25000);
+const watchdog = setTimeout(() => fatal(Error("boot deadline")), 25000);
 await load("electron");
-if(process.env.OD_SECOND) setTimeout(()=>app.exit(3),8000);
+if (process.env.OD_SECOND) setTimeout(() => app.exit(3), 8000);
 // Electron waits for the main ESM module to settle before it signals ready.
 app.whenReady().then(exercise).catch(fatal);
 async function exercise() {
-if(process.env.OD_SECOND) await new Promise(()=>{});
-let win;
-async function wait(test,timeout=6000) {
-  const end=Date.now()+timeout;
-  do {
-    if(await test()) return;
-    await delay(120);
-  } while(Date.now()<end);
-  throw Error("deadline");
-}
-await wait(()=>!!(win=BrowserWindow.getAllWindows()[0]),15000);
-const view=win.webContents;
-const js=code=>view.executeJavaScript(code);
-await wait(()=>view.getURL().startsWith("https://")&&!view.isLoading()&&js("document.querySelector('img')?.naturalWidth===260"),15000);
-clearTimeout(watchdog);
-app.focus({steal:true});
-win.focus();
-view.focus();
-await delay(600);
-class Blocked extends Error {}
-function observe(...args) {
-  const result=spawnSync("./observer",[String(process.pid),...args],{encoding:"utf8",timeout:3500});
-  if(result.status===77) throw new Blocked("Runner lacks Accessibility permission");
-  if(result.status===78) throw new Blocked("Dock tile or screen capture is unavailable");
-  if(result.status===1) return false;
-  assert.equal(result.status,0);
-  return result.stdout.trim()||true;
-}
-const frames=()=>JSON.parse(observe("windows"));
-const key=(code,modifier="none")=>observe("key",String(code),modifier);
-async function capture(name) {
-  await delay(250);
-  const image=await view.capturePage();
-  assert(!image.isEmpty()&&image.toPNG().length>1024);
-  writeFileSync(shot(name),image.toPNG());
-}
-async function step(name,fn) {
-  const start=Date.now();
-  journal({name,start});
-  const timer=setTimeout(()=>app.exit(2),22000);
-  try {
-    const detail=await fn();
-    if(!existsSync(shot(name))) await capture(name);
-    journal({name,status:"pass",ms:Date.now()-start,detail});
-    return true;
-  } catch(error) {
-    const blocked=error instanceof Blocked;
-    journal({name,status:blocked?"blocked":"fail",reason:blocked?error.message:"Check failed at host.mjs line "+line(error),ms:Date.now()-start});
-    return false;
-  } finally {clearTimeout(timer);}
-}
-let popup;
-const show=Menu.prototype.popup;
-Menu.prototype.popup=function(options) {
-  popup=this;
-  return show.call(this,options);
-};
-async function context(selector) {
-  popup=undefined;
-  const point=await js("(()=>{const r=document.querySelector('"+selector+"').getBoundingClientRect();return {x:Math.round(r.left+20),y:Math.round(r.top+15)}})()");
-  let shown=false;
-  view.once("context-menu",()=>shown=true);
-  for(const type of ["mouseDown","mouseUp"]) view.sendInputEvent({type,button:"right",...point,clickCount:1});
-  await wait(()=>shown && popup);
-  await delay(350);
-  assert(!view.isCrashed());
-}
-if(phase==="dock") {
-  const {nativeProgress}=await load("job-feedback");
-  const progress=nativeProgress(win);
-  for(const kind of ["jobs","downloads"]) await step(kind,async()=>{
-    const rect=observe("dock");
-    const tile=async suffix=>{
-      await delay(900);
-      assert.equal(observe("dock"),rect);
-      const path=shot(kind+suffix);
-      const result=spawnSync("screencapture",["-x","-R"+rect,path],{timeout:3000});
-      if(result.status!==0) throw new Blocked("Screen capture unavailable");
-      return nativeImage.createFromPath(path);
-    };
-    const set=n=>kind==="jobs"?progress.jobs(n<0?[]:[n]):progress.downloads(n);
-    try {
-      const idle=await tile("-idle");
-      set(.25);
-      const low=await tile("-25");
-      set(.75);
-      const high=await tile("");
-      set(-1);
-      const cleared=await tile("-clear");
-      const {width,height}=idle.getSize();
-      checkProgress(...[idle,low,high,cleared].map(i=>i.toBitmap()),width,height);
-      return "Dock tile changed at 25%, 75% then cleared";
-    } finally {set(-1);}
-  });
-}
-if(phase==="single") await step("single",async()=>{
-  win.minimize();
-  await wait(()=>!frames().length);
-  let second=false;
-  app.once("second-instance",()=>second=true);
-  const other=spawn(process.execPath,[process.argv[1],"--user-data-dir="+dir],{stdio:"ignore",env:{...process.env,OD_SECOND:"1"}});
-  try {
-    await wait(()=>second && other.exitCode===0 && frames().length===1,12000);
-    assert.equal(BrowserWindow.getAllWindows().length,1);
-    assert.equal(await js("document.querySelector('textarea').value"),"Blue landscape");
-    return "Second process exited, original window restored";
-  } finally {if(other.exitCode===null) other.kill();}
-});
-if(phase==="dialogs") {
-  const select=async path=>{
-    // Only synthetic paths in this isolated home. Do not capture a Finder sheet.
-    const target=join(dir,path);
-    await wait(()=>observe("find","AXSheet",""));
-    assert(observe("path",target));
-    await delay(750);
-    key(36);
-    await delay(750);
-    key(36);
-    return target;
-  };
-  const press=title=>assert(observe("press","AXMenuItem",title));
-  const open=await step("open",async()=>{
-    press("Choose folder…");
-    await wait(()=>observe("find","AXSheet",""));
-    return "AppKit directory picker presented";
-  });
-  if(open) await step("folder",async()=>{
-    const {options}=await load("native-options");
-    await select("");
-    await wait(()=>options().directory && realpathSync(options().directory)===realpathSync(dir));
-    return "Chosen directory persisted";
-  });
-  await step("diagnostics",async()=>{
-    press("Export diagnostics");
-    const file=await select("diagnostics.zip");
-    await wait(()=>existsSync(file));
-    const data=JSON.parse(execFileSync("unzip",["-p",file,"diagnostics.json"],{encoding:"utf8",timeout:2000}));
-    assert(Object.keys(data).length && !JSON.stringify(data).includes(dir));
-    key(36);
-    return "Exported parseable diagnostics.json in ZIP";
-  });
-}
-if(phase==="gpu") await step("acceleration",async()=>{
-  assert.equal(app.isHardwareAccelerationEnabled(),false);
-  const status=app.getGPUFeatureStatus();
-  assert.match(status.gpu_compositing,/disabled|software/);
-  assert(frames().length);
-  return "Persisted off preference, GPU compositing disabled";
-});
-if(phase==="theme") await step("theme",async()=>{
-  const script=statement=>execFileSync("osascript",["-e",'tell application "System Events" to tell appearance preferences to '+statement],
-    {stdio:"pipe",timeout:3500,encoding:"utf8"}).trim();
-  // Do not request Automation permission. Only operate on pre-authorized runners.
-  if(!observe("automation")) throw new Blocked("No pre-authorized System Events access");
-  const initial=script("get dark mode")==="true";
-  try {
-    for(const dark of [!initial,initial]) {
-      script("set dark mode to "+dark);
-      await wait(()=>win.getBackgroundColor().toLowerCase()===(dark?"#0c0d0e":"#f4f4f4"));
-      assert.equal(script("get dark mode"),String(dark));
-      await capture(dark?"theme-dark":"theme-light");
-    }
-  } finally {script("set dark mode to "+initial);}
-});
-
-if(phase==="windows") {
-  win.setBounds({x:40,y:65,width:740,height:495});
-  await delay(700);
-  const original=frames()[0];
-  await step("minimize",async()=>{
-    assert(original);
-    win.minimize();
-    await wait(()=>win.isMinimized()&&!frames().length);
-    win.restore();
-    await wait(()=>!win.isMinimized()&&frames().length===1);
-    return "WindowServer hidden then restored";
-  });
-  await step("maximize",async()=>{
-    win.maximize();
-    await wait(()=>win.isMaximized()&&frames()[0]?.Width>original.Width);
-    await capture("maximize");
-    win.unmaximize();
-    await wait(()=>!win.isMaximized());
-  });
-  await step("fullscreen",async()=>{
-    const bounds=screen.getPrimaryDisplay().bounds;
-    win.setFullScreen(true);
-    await wait(()=>win.isFullScreen()&&frames().some(f=>f.Width===bounds.width&&f.Height===bounds.height));
-    await delay(700);
-    await capture("fullscreen");
-    win.setFullScreen(false);
-    await wait(()=>!win.isFullScreen()&&frames()[0]?.Width===original.Width);
-    return "WindowServer display-sized Space and return";
-  });
-  await step("restore",async()=>{
-    await delay(900);
-    const state=JSON.parse(readFileSync(join(dir,"unified-v1/window-state.json"))).data;
-    assert.equal(state.fullscreen,false);
-    assert.equal(state.bounds.width,original.Width);
-    assert.equal(state.bounds.height,original.Height);
-    assert.equal(frames()[0].X,state.bounds.x);
-    return "On-disk normal bounds match WindowServer after leaving Space";
-  });
-}
-if(phase==="controls") {
-  await step("tree",async()=>assert(observe("find","AXWebArea","")&&observe("find","AXTextArea","")));
-  await step("language",async()=>{
-    const zh=execFileSync("defaults",["read","-g","AppleLanguages"],{encoding:"utf8"}).split('"')[1]?.startsWith("zh")??false;
-    assert(observe("find","AXMenuBarItem",zh?"文件":"File"));
-  });
-  await step("menu",async()=>assert(observe("find","AXMenuItem","Close Window")));
-  await step("shortcut",async()=>{
-    const zoom=view.getZoomLevel();
-    key(24,"cmd");
-    await wait(()=>view.getZoomLevel()>zoom);
-    await capture("shortcut");
-    key(29,"cmd");
-    await wait(()=>view.getZoomLevel()===zoom);
-  });
-  await step("about",async()=>{
-    const count=frames().length;
-    assert(observe("press","AXMenuItem","About OpenDesign"));
-    await wait(()=>frames().length>count);
-    key(13,"cmd");
-    await wait(()=>frames().length===count);
-  });
-  await step("copyText",async()=>{
-    await js("document.querySelector('textarea').select()");
-    view.copy();
-    await wait(()=>execFileSync("pbpaste",{encoding:"utf8"})==="Blue landscape");
-    return "NSPasteboard text matches selection";
-  });
-  await step("copyImage",async()=>{
-    const [x,y]=await js("(()=>{const r=document.querySelector('img').getBoundingClientRect();return [Math.round(r.x+12),Math.round(r.y+12)]})()");
-    view.copyImageAt(x,y);
-    await wait(()=>observe("image")==="260 120");
-    return "NSPasteboard image dimensions 260 x 120";
-  });
-  for(const [name,selector,label] of [["text","textarea","Select All"],["link","a","Copy Link"],["image","img","Copy Image"]]) {
-    await step(name,async()=>{
-      observe("find","AXWindow","");
-      try {
-        await context(selector);
-        assert(observe("find","AXMenuItem",label));
-      } finally {key(53);}
+  if (process.env.OD_SECOND) await new Promise(() => {});
+  let win;
+  async function wait(test, timeout = 6000) {
+    const end = Date.now() + timeout;
+    do {
+      if (await test()) return;
+      await delay(120);
+    } while (Date.now() < end);
+    throw Error("deadline");
+  }
+  await wait(() => !!(win = BrowserWindow.getAllWindows()[0]), 15000);
+  const view = win.webContents;
+  const js = (code) => view.executeJavaScript(code);
+  await wait(
+    () =>
+      view.getURL().startsWith("https://") &&
+      !view.isLoading() &&
+      js("document.querySelector('img')?.naturalWidth===260"),
+    15000,
+  );
+  clearTimeout(watchdog);
+  app.focus({ steal: true });
+  win.focus();
+  view.focus();
+  await delay(600);
+  class Blocked extends Error {}
+  function observe(...args) {
+    const result = spawnSync("./observer", [String(process.pid), ...args], { encoding: "utf8", timeout: 3500 });
+    if (result.status === 77) throw new Blocked("Runner lacks Accessibility permission");
+    if (result.status === 78) throw new Blocked("Dock tile or screen capture is unavailable");
+    if (result.status === 1) return false;
+    assert.equal(result.status, 0);
+    return result.stdout.trim() || true;
+  }
+  // AX queries to our own windows require the AppKit event loop to keep pumping.
+  async function ax(...args) {
+    return new Promise((resolve, reject) => {
+      execFile("./observer", [String(process.pid), ...args], { timeout: 4500 }, (error) => {
+        if (!error) resolve(true);
+        else if (error.code === 1) resolve(false);
+        else if (error.code === 77) reject(new Blocked("Runner lacks Accessibility permission"));
+        else if (error.code === 78) reject(new Blocked("Dock tile unavailable"));
+        else reject(error);
+      });
     });
   }
-}
-if(/^(before|after)/.test(phase)) {
-  const ok=await step(phase,async()=>{
-    assert(app.isAccessibilitySupportEnabled());
-    const css=await js("getComputedStyle(document.querySelector('footer')).contentVisibility");
-    assert.equal(css,phase.startsWith("before")?"auto":"visible");
-    await capture(phase);
-    await context("img");
-    assert(popup.items.some(i=>i.label==="Save Image As…"&&i.enabled));
-    assert(frames().length>0);
-    assert.equal(await js("document.querySelector('textarea').value"),"Blue landscape");
-    return "Accessibility enabled, footer "+css+", image right-click survived";
-  });
-  if(ok) await step(phase+"save",async()=>{
-    try {observe("find","AXWindow","");}
-    catch(error) {
-      if(!(error instanceof Blocked)) throw error;
-      // Keep exercising the real Chromium download even when no user can
-      // accept the sheet. This never turns a missing native save into a pass.
-      const menu=popup;
-      menu.closePopup(win);
-      const file=join(dir,"fallback.svg");
-      view.session.once("will-download",(event,item)=>{
-        assert(!event.defaultPrevented);
-        item.setSavePath(file);
+  const frames = () => JSON.parse(observe("windows"));
+  const key = (code, modifier = "none") => observe("key", String(code), modifier);
+  async function capture(name) {
+    await delay(250);
+    const image = await view.capturePage();
+    assert(!image.isEmpty() && image.toPNG().length > 1024);
+    writeFileSync(shot(name), image.toPNG());
+  }
+  async function step(name, fn) {
+    const start = Date.now();
+    journal({ name, start });
+    const timer = setTimeout(() => app.exit(2), 22000);
+    try {
+      const detail = await fn();
+      if (!existsSync(shot(name))) await capture(name);
+      journal({ name, status: "pass", ms: Date.now() - start, detail });
+      return true;
+    } catch (error) {
+      const blocked = error instanceof Blocked;
+      journal({
+        name,
+        status: blocked ? "blocked" : "fail",
+        reason: blocked ? error.message : "Check failed at host.mjs line " + line(error),
+        ms: Date.now() - start,
       });
-      menu.items.find(i=>i.label==="Save Image As…").click();
-      await wait(()=>existsSync(file)&&readFileSync(file,"utf8").length>0);
-      checkSave(readFileSync(file,"utf8"),art,await js("document.querySelector('textarea').value"));
-      await capture(phase+"save");
-      throw new Blocked("No Accessibility permission for save sheet. Scripted destination wrote exact SVG and preserved draft");
+      return false;
+    } finally {
+      clearTimeout(timer);
     }
-    assert(observe("press","AXMenuItem","Save Image As…"));
-    await wait(()=>observe("find","AXSheet",""));
-    key(36);
-    await wait(()=>existsSync(join(dir,"landscape.svg")));
-    checkSave(readFileSync(join(dir,"landscape.svg"),"utf8"),art,await js("document.querySelector('textarea').value"));
-    return "Save sheet and exact SVG bytes";
-  });
-}
-if(phase==="crash") await step("crash",async()=>{
-  view.forcefullyCrashRenderer();
-  await wait(()=>view.getURL().startsWith("data:")&&!view.isLoading());
-  await js("document.querySelector('a').click()");
-  await wait(()=>view.getURL().startsWith("https:")&&!view.isLoading()&&js("!!document.querySelector('textarea')"));
-  await js("document.querySelector('textarea').focus()");
-  await view.insertText("Recovered ");
-  assert.match(await js("document.querySelector('textarea').value"),/Recovered/);
-  assert(frames().length);
-  return "Renderer terminated, retried and accepted text";
-});
-if(phase==="close"||phase==="quit") {
-  await step(phase,async()=>{
-    await capture(phase);
-    if(phase==="quit") app.quit(); else win.close();
-    await wait(()=>!frames().length);
-    await delay(2000);
-    assert.equal(phase,"close");
-    assert.equal(BrowserWindow.getAllWindows().length,0);
-  });
-  if(phase==="close") await step("reopen",async()=>{
-    assert(observe("reopen"));
-    await wait(()=>frames().length===1);
-    win=BrowserWindow.getAllWindows()[0];
-    const image=await win.webContents.capturePage();
-    assert(!image.isEmpty());
-    writeFileSync(shot("reopen"),image.toPNG());
-  });
-}
-app.exit(0);
+  }
+  let popup;
+  const show = Menu.prototype.popup;
+  Menu.prototype.popup = function (options) {
+    popup = this;
+    return show.call(this, options);
+  };
+  async function context(selector) {
+    popup = undefined;
+    const point = await js(
+      "(()=>{const r=document.querySelector('" +
+        selector +
+        "').getBoundingClientRect();return {x:Math.round(r.left+20),y:Math.round(r.top+15)}})()",
+    );
+    let shown = false;
+    view.once("context-menu", () => (shown = true));
+    for (const type of ["mouseDown", "mouseUp"])
+      view.sendInputEvent({ type, button: "right", ...point, clickCount: 1 });
+    await wait(() => shown && popup);
+    await delay(350);
+    assert(!view.isCrashed());
+  }
+  if (phase === "dock") {
+    const { nativeProgress } = await load("job-feedback");
+    const progress = nativeProgress(win);
+    for (const kind of ["jobs", "downloads"])
+      await step(kind, async () => {
+        const rect = observe("dock");
+        const tile = async (suffix) => {
+          await delay(900);
+          assert.equal(observe("dock"), rect);
+          const path = shot(kind + suffix);
+          const result = spawnSync("screencapture", ["-x", "-R" + rect, path], { timeout: 3000 });
+          if (result.status !== 0) throw new Blocked("Screen capture unavailable");
+          return nativeImage.createFromPath(path);
+        };
+        const set = (n) => (kind === "jobs" ? progress.jobs(n < 0 ? [] : [n]) : progress.downloads(n));
+        try {
+          const idle = await tile("-idle");
+          set(0.25);
+          const low = await tile("-25");
+          set(0.75);
+          const high = await tile("");
+          set(-1);
+          const cleared = await tile("-clear");
+          const { width, height } = idle.getSize();
+          checkProgress(...[idle, low, high, cleared].map((i) => i.toBitmap()), width, height);
+          return "Dock tile changed at 25%, 75% then cleared";
+        } finally {
+          set(-1);
+        }
+      });
+  }
+  if (phase === "single")
+    await step("single", async () => {
+      win.minimize();
+      await wait(() => !frames().length);
+      let second = false;
+      app.once("second-instance", () => (second = true));
+      const other = spawn(process.execPath, [process.argv[1], "--user-data-dir=" + dir], {
+        stdio: "ignore",
+        env: { ...process.env, OD_SECOND: "1" },
+      });
+      try {
+        await wait(() => second && other.exitCode === 0 && frames().length === 1, 12000);
+        assert.equal(BrowserWindow.getAllWindows().length, 1);
+        assert.equal(await js("document.querySelector('textarea').value"), "Blue landscape");
+        return "Second process exited, original window restored";
+      } finally {
+        if (other.exitCode === null) other.kill();
+      }
+    });
+  if (phase === "dialogs") {
+    const select = async (path) => {
+      // Only synthetic paths in this isolated home. Do not capture a Finder sheet.
+      const target = join(dir, path);
+      await wait(() => ax("find", "AXSheet", ""));
+      assert(observe("path", target));
+      await delay(750);
+      key(36);
+      await delay(750);
+      key(36);
+      return target;
+    };
+    const press = async (title) => assert(await ax("press", "AXMenuItem", title));
+    const open = await step("open", async () => {
+      await press("Choose folder…");
+      await wait(() => ax("find", "AXSheet", ""));
+      return "AppKit directory picker presented";
+    });
+    if (open)
+      await step("folder", async () => {
+        const { options } = await load("native-options");
+        await select("");
+        await wait(() => options().directory && realpathSync(options().directory) === realpathSync(dir));
+        return "Chosen directory persisted";
+      });
+    await step("diagnostics", async () => {
+      await press("Export diagnostics");
+      const file = await select("diagnostics.zip");
+      await wait(() => existsSync(file));
+      const data = JSON.parse(
+        execFileSync("unzip", ["-p", file, "diagnostics.json"], { encoding: "utf8", timeout: 2000 }),
+      );
+      assert(Object.keys(data).length && !JSON.stringify(data).includes(dir));
+      key(36);
+      return "Exported parseable diagnostics.json in ZIP";
+    });
+  }
+  if (phase === "gpu")
+    await step("acceleration", async () => {
+      assert.equal(app.isHardwareAccelerationEnabled(), false);
+      const status = app.getGPUFeatureStatus();
+      assert.match(status.gpu_compositing, /disabled|software/);
+      assert(frames().length);
+      return "Persisted off preference, GPU compositing disabled";
+    });
+  if (phase === "theme")
+    await step("theme", async () => {
+      const script = (statement) =>
+        execFileSync(
+          "osascript",
+          ["-e", 'tell application "System Events" to tell appearance preferences to ' + statement],
+          { stdio: "pipe", timeout: 3500, encoding: "utf8" },
+        ).trim();
+      // Do not request Automation permission. Only operate on pre-authorized runners.
+      if (!observe("automation")) throw new Blocked("No pre-authorized System Events access");
+      const initial = script("get dark mode") === "true";
+      try {
+        for (const dark of [!initial, initial]) {
+          script("set dark mode to " + dark);
+          await wait(() => win.getBackgroundColor().toLowerCase() === (dark ? "#0c0d0e" : "#f4f4f4"));
+          assert.equal(script("get dark mode"), String(dark));
+          await capture(dark ? "theme-dark" : "theme-light");
+        }
+      } finally {
+        script("set dark mode to " + initial);
+      }
+    });
+
+  if (phase === "windows") {
+    win.setBounds({ x: 40, y: 65, width: 740, height: 495 });
+    await delay(700);
+    const original = frames()[0];
+    await step("minimize", async () => {
+      assert(original);
+      win.minimize();
+      await wait(() => win.isMinimized() && !frames().length);
+      win.restore();
+      await wait(() => !win.isMinimized() && frames().length === 1);
+      return "WindowServer hidden then restored";
+    });
+    await step("maximize", async () => {
+      win.maximize();
+      await wait(() => win.isMaximized() && frames()[0]?.Width > original.Width);
+      await capture("maximize");
+      win.unmaximize();
+      await wait(() => !win.isMaximized());
+    });
+    await step("fullscreen", async () => {
+      const bounds = screen.getPrimaryDisplay().bounds;
+      win.setFullScreen(true);
+      await wait(
+        () => win.isFullScreen() && frames().some((f) => f.Width === bounds.width && f.Height === bounds.height),
+      );
+      await delay(700);
+      await capture("fullscreen");
+      win.setFullScreen(false);
+      await wait(() => !win.isFullScreen() && frames()[0]?.Width === original.Width);
+      return "WindowServer display-sized Space and return";
+    });
+    await step("restore", async () => {
+      await delay(900);
+      const state = JSON.parse(readFileSync(join(dir, "unified-v1/window-state.json"))).data;
+      assert.equal(state.fullscreen, false);
+      assert.equal(state.bounds.width, original.Width);
+      assert.equal(state.bounds.height, original.Height);
+      assert.equal(frames()[0].X, state.bounds.x);
+      return "On-disk normal bounds match WindowServer after leaving Space";
+    });
+  }
+  if (phase === "controls") {
+    await step("tree", async () => assert((await ax("find", "AXWebArea", "")) && (await ax("find", "AXTextArea", ""))));
+    await step("language", async () => {
+      const zh =
+        execFileSync("defaults", ["read", "-g", "AppleLanguages"], { encoding: "utf8" })
+          .split('"')[1]
+          ?.startsWith("zh") ?? false;
+      assert(await ax("find", "AXMenuBarItem", zh ? "文件" : "File"));
+    });
+    await step("menu", async () => assert(await ax("find", "AXMenuItem", "Close Window")));
+    await step("shortcut", async () => {
+      const zoom = view.getZoomLevel();
+      key(24, "cmd");
+      await wait(() => view.getZoomLevel() > zoom);
+      await capture("shortcut");
+      key(29, "cmd");
+      await wait(() => view.getZoomLevel() === zoom);
+    });
+    await step("about", async () => {
+      const count = frames().length;
+      assert(await ax("press", "AXMenuItem", "About OpenDesign"));
+      await wait(() => frames().length > count);
+      key(13, "cmd");
+      await wait(() => frames().length === count);
+    });
+    await step("copyText", async () => {
+      await js("document.querySelector('textarea').select()");
+      view.copy();
+      await wait(() => execFileSync("pbpaste", { encoding: "utf8" }) === "Blue landscape");
+      return "NSPasteboard text matches selection";
+    });
+    await step("copyImage", async () => {
+      const [x, y] = await js(
+        "(()=>{const r=document.querySelector('img').getBoundingClientRect();return [Math.round(r.x+12),Math.round(r.y+12)]})()",
+      );
+      view.copyImageAt(x, y);
+      await wait(() => observe("image") === "260 120");
+      return "NSPasteboard image dimensions 260 x 120";
+    });
+    for (const [name, selector, label] of [
+      ["text", "textarea", "Select All"],
+      ["link", "a", "Copy Link"],
+      ["image", "img", "Copy Image"],
+    ]) {
+      await step(name, async () => {
+        await ax("find", "AXWindow", "");
+        try {
+          await context(selector);
+          assert(await ax("find", "AXMenuItem", label));
+        } finally {
+          key(53);
+        }
+      });
+    }
+  }
+  if (/^(before|after)/.test(phase)) {
+    const ok = await step(phase, async () => {
+      assert(app.isAccessibilitySupportEnabled());
+      const css = await js("getComputedStyle(document.querySelector('footer')).contentVisibility");
+      assert.equal(css, phase.startsWith("before") ? "auto" : "visible");
+      await capture(phase);
+      await context("img");
+      assert(popup.items.some((i) => i.label === "Save Image As…" && i.enabled));
+      assert(frames().length > 0);
+      assert.equal(await js("document.querySelector('textarea').value"), "Blue landscape");
+      return "Accessibility enabled, footer " + css + ", image right-click survived";
+    });
+    if (ok)
+      await step(phase + "save", async () => {
+        try {
+          await ax("find", "AXWindow", "");
+        } catch (error) {
+          if (!(error instanceof Blocked)) throw error;
+          // Keep exercising the real Chromium download even when no user can
+          // accept the sheet. This never turns a missing native save into a pass.
+          const menu = popup;
+          menu.closePopup(win);
+          const file = join(dir, "fallback.svg");
+          view.session.once("will-download", (event, item) => {
+            assert(!event.defaultPrevented);
+            item.setSavePath(file);
+          });
+          menu.items.find((i) => i.label === "Save Image As…").click();
+          await wait(() => existsSync(file) && readFileSync(file, "utf8").length > 0);
+          checkSave(readFileSync(file, "utf8"), art, await js("document.querySelector('textarea').value"));
+          await capture(phase + "save");
+          throw new Blocked(
+            "No Accessibility permission for save sheet. Scripted destination wrote exact SVG and preserved draft",
+          );
+        }
+        assert(await ax("press", "AXMenuItem", "Save Image As…"));
+        await wait(() => ax("find", "AXSheet", ""));
+        key(36);
+        await wait(() => existsSync(join(dir, "landscape.svg")));
+        checkSave(
+          readFileSync(join(dir, "landscape.svg"), "utf8"),
+          art,
+          await js("document.querySelector('textarea').value"),
+        );
+        return "Save sheet and exact SVG bytes";
+      });
+  }
+  if (phase === "crash")
+    await step("crash", async () => {
+      view.forcefullyCrashRenderer();
+      await wait(() => view.getURL().startsWith("data:") && !view.isLoading());
+      await js("document.querySelector('a').click()");
+      await wait(
+        () => view.getURL().startsWith("https:") && !view.isLoading() && js("!!document.querySelector('textarea')"),
+      );
+      await js("document.querySelector('textarea').focus()");
+      await view.insertText("Recovered ");
+      assert.match(await js("document.querySelector('textarea').value"), /Recovered/);
+      assert(frames().length);
+      return "Renderer terminated, retried and accepted text";
+    });
+  if (phase === "close" || phase === "quit") {
+    await step(phase, async () => {
+      await capture(phase);
+      if (phase === "quit") app.quit();
+      else win.close();
+      await wait(() => !frames().length);
+      await delay(2000);
+      assert.equal(phase, "close");
+      assert.equal(BrowserWindow.getAllWindows().length, 0);
+    });
+    if (phase === "close")
+      await step("reopen", async () => {
+        assert(await ax("reopen"));
+        await wait(() => frames().length === 1);
+        win = BrowserWindow.getAllWindows()[0];
+        const image = await win.webContents.capturePage();
+        assert(!image.isEmpty());
+        writeFileSync(shot("reopen"), image.toPNG());
+      });
+  }
+  app.exit(0);
 }

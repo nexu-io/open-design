@@ -1,107 +1,205 @@
 import { assertions, before, expected, manual } from "./expected.mjs";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  copyFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import assert from "node:assert/strict";
 
-const {values:{out,commit,shard="1/1"}}=parseArgs({options:{
-  out:{type:"string"},commit:{type:"string"},shard:{type:"string"},
-}});
-assert.match(commit,/^[0-9a-f]{40}$/);
-assert.match(shard,/^[1-9]\d*\/[1-9]\d*$/);
-const [index,count]=shard.split("/").map(Number);
-assert(index<=count);
-assert(process.platform==="darwin" && process.env.RUNNER_ENVIRONMENT==="github-hosted" && process.env.GITHUB_ACTIONS==="true");
-const platform="darwin-"+process.arch;
-const plan=index===1?expected(platform):[];
-mkdirSync(out,{recursive:true});
-writeFileSync(join(out,"expected.json"),JSON.stringify(plan,null,2)+"\n");
-const log=join(out,"results.jsonl");
-appendFileSync(log,"");
+const {
+  values: { out, commit, shard = "1/1" },
+} = parseArgs({
+  options: {
+    out: { type: "string" },
+    commit: { type: "string" },
+    shard: { type: "string" },
+  },
+});
+assert.match(commit, /^[0-9a-f]{40}$/);
+assert.match(shard, /^[1-9]\d*\/[1-9]\d*$/);
+const [index, count] = shard.split("/").map(Number);
+assert(index <= count);
+assert(
+  process.platform === "darwin" &&
+    process.env.RUNNER_ENVIRONMENT === "github-hosted" &&
+    process.env.GITHUB_ACTIONS === "true",
+);
+const platform = "darwin-" + process.arch;
+const plan = index === 1 ? expected(platform) : [];
+mkdirSync(out, { recursive: true });
+writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2) + "\n");
+const log = join(out, "results.jsonl");
+appendFileSync(log, "");
 if (!plan.length) process.exit(0);
-const attempt=1+Math.max(0,...readFileSync(log,"utf8").trim().split("\n").filter(Boolean)
-  .map(line=>JSON.parse(line)).filter(r=>r.platform===platform).map(r=>r.attempt));
-const prefix=platform+"-"+attempt;
-const shots=resolve(out,prefix);
+const attempt =
+  1 +
+  Math.max(
+    0,
+    ...readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .filter((r) => r.platform === platform)
+      .map((r) => r.attempt),
+  );
+const prefix = platform + "-" + attempt;
+const shots = resolve(out, prefix);
 mkdirSync(shots);
-const root=mkdtempSync(join(tmpdir(),"od-native-"));
-const home=join(root,"home");
+const root = mkdtempSync(join(tmpdir(), "od-native-"));
+const home = join(root, "home");
 mkdirSync(home);
-const env={HOME:home,CFFIXED_USER_HOME:home,TMPDIR:root,PATH:"/usr/bin:/bin:/usr/sbin:/sbin"};
-const completed=new Set();
-function record(name,status,reason,ms=0,detail="") {
+const env = { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" };
+const completed = new Set();
+function record(name, status, reason, ms = 0, detail = "") {
   if (completed.has(name)) return;
-  const item=plan.find(p=>p.id.split(".")[1]===name);
+  const item = plan.find((p) => p.id.split(".")[1] === name);
   assert(item);
-  const shot=existsSync(join(shots,name+".png"))?prefix+"/"+name+".png":null;
-  if (status==="pass"&&!shot) {status="blocked";reason="No screenshot available";}
-  completed.add(name);
-  const row={...item,v:1,commit,attempt,ms,status,reason,evidence:"packaged",
-    axes:{backend:"offline-fixture",host:name==="install"?"internal":"stock-electron",source:name.startsWith("before")?before:commit},
-    steps:[{name:"native "+name+" "+detail,status,shot,assertion:["pass","fail"].includes(status)?assertions[name]:undefined}]};
-  appendFileSync(log,JSON.stringify(row)+"\n");
-  console.log(name,status,reason??"",detail);
-  if(status==="fail") process.exitCode=1;
-}
-const options={cwd:root,env,timeout:90000,killSignal:"SIGKILL",stdio:"pipe"};
-const run=(tool,...args)=>execFileSync(tool,args,options);
-function install(path,name) {
-  const app=join(root,name,"OpenDesign.app");
-  run("ditto",resolve(path,"installer/payload/OpenDesign.app"),app);
-  run("codesign","--verify","--deep","--strict",app);
-  assert.equal(run("plutil","-extract","CFBundleIdentifier","raw","-o","-",join(app,"Contents/Info.plist")).toString().trim(),"io.open-design.desktop.next.test");
-  return join(app,"Contents");
-}
-function phase(name,dist) {
-  const journal=join(root,name+".jsonl");
-  const profile=join(root,name);
-  mkdirSync(profile);
-  const start=Date.now();
-  const child=spawnSync(join(root,"runtime/Electron.app/Contents/MacOS/Electron"),
-    [join(import.meta.dirname,"host.mjs"),"--user-data-dir="+profile],
-    {...options,timeout:90000,env:{...env,OD_DIST:dist,OD_SHOTS:shots,OD_PHASE:name,OD_JOURNAL:journal}});
-  let active, started=false;
-  if(existsSync(journal)) for(const line of readFileSync(journal,"utf8").trim().split("\n").filter(Boolean)) {
-    const row=JSON.parse(line);
-    if(row.debug) {console.log("host",row.debug,row.kind);continue;}
-    if(row.start) {active=row.name; started=true;}
-    else {record(row.name,row.status,row.reason,row.ms,row.detail); active=undefined;}
+  const shot = existsSync(join(shots, name + ".png")) ? prefix + "/" + name + ".png" : null;
+  if (status === "pass" && !shot) {
+    status = "blocked";
+    reason = "No screenshot available";
   }
-  console.log("phase",name,child.status,child.signal,Date.now()-start);
-  if(active) {
-    const clean=child.status===0;
-    const success=clean && active==="quit";
-    record(active,success?"pass":"fail",success?undefined:clean?"Last window closed and process exited":"Host exited or timed out during probe",Date.now()-start);
-  } else if(child.status!==0) process.exitCode=1;
-  if(!started) throw Error("Fixture did not reach first probe");
+  completed.add(name);
+  const row = {
+    ...item,
+    v: 1,
+    commit,
+    attempt,
+    ms,
+    status,
+    reason,
+    evidence: "packaged",
+    axes: {
+      backend: "offline-fixture",
+      host: name === "install" ? "internal" : "stock-electron",
+      source: name.startsWith("before") ? before : commit,
+    },
+    steps: [
+      {
+        name: "native " + name + " " + detail,
+        status,
+        shot,
+        assertion: ["pass", "fail"].includes(status) ? assertions[name] : undefined,
+      },
+    ],
+  };
+  appendFileSync(log, JSON.stringify(row) + "\n");
+  console.log(name, status, reason ?? "", detail);
+  if (status === "fail") process.exitCode = 1;
+}
+const options = { cwd: root, env, timeout: 90000, killSignal: "SIGKILL", stdio: "pipe" };
+const run = (tool, ...args) => execFileSync(tool, args, options);
+function install(path, name) {
+  const app = join(root, name, "OpenDesign.app");
+  run("ditto", resolve(path, "installer/payload/OpenDesign.app"), app);
+  run("codesign", "--verify", "--deep", "--strict", app);
+  assert.equal(
+    run("plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", join(app, "Contents/Info.plist"))
+      .toString()
+      .trim(),
+    "io.open-design.desktop.next.test",
+  );
+  return join(app, "Contents");
+}
+function phase(name, dist) {
+  const journal = join(root, name + ".jsonl");
+  const profile = join(root, name);
+  mkdirSync(profile);
+  const start = Date.now();
+  const child = spawnSync(
+    join(root, "runtime/Electron.app/Contents/MacOS/Electron"),
+    [join(import.meta.dirname, "host.mjs"), "--user-data-dir=" + profile],
+    {
+      ...options,
+      timeout: 90000,
+      env: { ...env, OD_DIST: dist, OD_SHOTS: shots, OD_PHASE: name, OD_JOURNAL: journal },
+    },
+  );
+  let active,
+    started = false;
+  if (existsSync(journal))
+    for (const line of readFileSync(journal, "utf8").trim().split("\n").filter(Boolean)) {
+      const row = JSON.parse(line);
+      if (row.debug) {
+        console.log("host", row.debug, row.kind);
+        continue;
+      }
+      if (row.start) {
+        active = row.name;
+        started = true;
+      } else {
+        record(row.name, row.status, row.reason, row.ms, row.detail);
+        active = undefined;
+      }
+    }
+  console.log("phase", name, child.status, child.signal, Date.now() - start);
+  if (active) {
+    const clean = child.status === 0;
+    const success = clean && active === "quit";
+    record(
+      active,
+      success ? "pass" : "fail",
+      success ? undefined : clean ? "Last window closed and process exited" : "Host exited or timed out during probe",
+      Date.now() - start,
+    );
+  } else if (child.status !== 0) process.exitCode = 1;
+  if (!started) throw Error("Fixture did not reach first probe");
 }
 try {
-  const current=process.env.OD_INTERNAL_OUT;
-  const contents=install(current,"candidate");
-  const start=Date.now();
-  run(join(contents,"MacOS/OpenDesign"),"--internal-install-smoke");
-  assert(readFileSync(join(root,"installed.png")).length>1024);
-  copyFileSync(join(root,"installed.png"),join(shots,"install.png"));
-  record("install","pass",undefined,Date.now()-start,"isolated guest launch");
-  run("ditto","-x","-k",resolve(current,"runtime/electron.zip"),join(root,"runtime"));
-  execFileSync("xcrun",["swiftc",join(import.meta.dirname,"Observer.swift"),"-o",join(root,"observer")],{timeout:120000,stdio:"inherit"});
-  const dist=join(contents,"Resources/app/dist");
-  for(const name of ["windows","dock","single","gpu","theme","controls","dialogs","crash","close","quit","after1","after2","after3"]) phase(name,dist);
-  if(process.env.OD_BEFORE_OUT) {
-    const prior=install(process.env.OD_BEFORE_OUT,"baseline");
-    for(const name of ["before1","before2","before3"]) phase(name,join(prior,"Resources/app/dist"));
+  const current = process.env.OD_INTERNAL_OUT;
+  const contents = install(current, "candidate");
+  const start = Date.now();
+  run(join(contents, "MacOS/OpenDesign"), "--internal-install-smoke");
+  assert(readFileSync(join(root, "installed.png")).length > 1024);
+  copyFileSync(join(root, "installed.png"), join(shots, "install.png"));
+  record("install", "pass", undefined, Date.now() - start, "isolated guest launch");
+  run("ditto", "-x", "-k", resolve(current, "runtime/electron.zip"), join(root, "runtime"));
+  execFileSync("xcrun", ["swiftc", join(import.meta.dirname, "Observer.swift"), "-o", join(root, "observer")], {
+    timeout: 120000,
+    stdio: "inherit",
+  });
+  const dist = join(contents, "Resources/app/dist");
+  for (const name of [
+    "windows",
+    "dock",
+    "single",
+    "gpu",
+    "theme",
+    "controls",
+    "dialogs",
+    "crash",
+    "close",
+    "quit",
+    "after1",
+    "after2",
+    "after3",
+  ])
+    phase(name, dist);
+  if (process.env.OD_BEFORE_OUT) {
+    const prior = install(process.env.OD_BEFORE_OUT, "baseline");
+    for (const name of ["before1", "before2", "before3"]) phase(name, join(prior, "Resources/app/dist"));
   }
-} catch(error) {
-  console.log("Setup failed",error.code??error.status??"assertion");
-  if(!completed.has("install")) record("install","fail","Internal bundle verification or launch failed");
-  process.exitCode=1;
+} catch (error) {
+  console.log("Setup failed", error.code ?? error.status ?? "assertion");
+  if (!completed.has("install")) record("install", "fail", "Internal bundle verification or launch failed");
+  process.exitCode = 1;
 } finally {
-  for(const item of plan) {
-    const name=item.id.split(".")[1];
-    const reason=manual[name]?.[1]??(name==="reopen"&&completed.has("close")?"No resident app for Dock activation":undefined);
-    record(name,reason?"blocked":"not-run",reason??"Probe did not execute. Check setup and phase exit.");
+  for (const item of plan) {
+    const name = item.id.split(".")[1];
+    const reason =
+      manual[name]?.[1] ??
+      (name === "reopen" && completed.has("close") ? "No resident app for Dock activation" : undefined);
+    record(name, reason ? "blocked" : "not-run", reason ?? "Probe did not execute. Check setup and phase exit.");
   }
-  rmSync(root,{recursive:true,force:true});
+  rmSync(root, { recursive: true, force: true });
 }
