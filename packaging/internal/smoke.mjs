@@ -210,28 +210,18 @@ if (mac) {
   console.log('Installed window PNG matches source SHA256', png);
   // Shortcuts without a custom icon inherit the target EXE's first icon group.
   const shortcut = join(cwd, 'OpenDesign.lnk');
-  const saved = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command', `
+  execFileSync('pwsh', ['-NoProfile', '-Command', `
     $ErrorActionPreference = 'Stop'
-    $shell = New-Object -ComObject WScript.Shell
-    $link = $shell.CreateShortcut($env:CHECK_LINK)
-    $link.TargetPath = $env:CHECK_EXE
-    $link.Save()
-    $saved = $shell.CreateShortcut($env:CHECK_LINK)
-    [Console]::OutputEncoding = [Text.Encoding]::UTF8
-    [Console]::WriteLine((@{
-      target = [Environment]::ExpandEnvironmentVariables($saved.TargetPath)
-      icon = [string]$saved.IconLocation
-    } | ConvertTo-Json -Compress))
-  `], { env: { ...env, CHECK_EXE: exe, CHECK_LINK: shortcut }, encoding: 'utf8' }).trim());
-  // WScript can expand a short TEMP path. Compare the actual files, then check
-  // MS-SHLLINK LinkFlags directly for an icon override, independent of COM formatting.
+    Add-Type -LiteralPath $env:CHECK_HELPER
+    [BetaLink]::Save($env:CHECK_LINK, $env:CHECK_EXE, [IO.Path]::GetDirectoryName($env:CHECK_EXE))
+    if (![BetaLink]::Targets($env:CHECK_LINK, $env:CHECK_EXE)) { throw 'Unexpected shortcut target' }
+  `], { env: { ...env, CHECK_EXE: realpathSync.native(exe), CHECK_LINK: shortcut,
+    CHECK_HELPER: join(import.meta.dirname, '../rehearsal/link.cs') } });
+  // Check MS-SHLLINK LinkFlags directly, independent of COM formatting.
   const link = readFileSync(shortcut);
   assert.equal(link.readUInt32LE(0), 0x4c, 'Invalid Shell Link header');
   const flags = link.readUInt32LE(0x14);
-  const targetMatches = realpathSync.native(saved.target) === realpathSync.native(exe);
-  console.log('Shortcut target matches:', targetMatches, 'literal path matches:', saved.target === exe,
-    'IconLocation:', JSON.stringify(saved.icon), 'LinkFlags:', flags.toString(16));
-  assert.ok(targetMatches, 'Shortcut must target the verified installed EXE');
+  console.log('Shortcut target matches:', true, 'LinkFlags:', flags.toString(16));
   // HasIconLocation and HasExpIcon select a separate icon path or environment block.
   assert.equal(flags & (0x40 | 0x4000), 0, 'Shortcut overrides the installed executable icon');
   assert.equal(link.readInt32LE(0x38), 0, 'Shortcut must use the first icon group');

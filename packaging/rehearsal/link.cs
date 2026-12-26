@@ -1,10 +1,60 @@
-// WScript.Shell writes the target. The shell property store owns System.AppUserModel.ID.
 using System;
 using System.IO;
+using System.Text;
+using System.Runtime.InteropServices.ComTypes;
 using Microsoft.Win32.SafeHandles;
 using System.Runtime.InteropServices;
 
 public static class BetaLink {
+    // IShellLinkW methods in vtable order through SetPath. Never resolve a
+    // missing target: uninstall also checks links after removing the executable.
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ShellLink {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr data, uint flags);
+        void GetIDList(out IntPtr list);
+        void SetIDList(IntPtr list);
+        void GetDescription(IntPtr text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory(IntPtr path, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder args, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string args);
+        void GetHotkey(out ushort key);
+        void SetHotkey(ushort key);
+        void GetShowCmd(out int command);
+        void SetShowCmd(int command);
+        void GetIconLocation(IntPtr path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr window, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
+
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class Shortcut {}
+
+    public static void Save(string path, string target, string directory) {
+        var link = (ShellLink)new Shortcut();
+        try {
+            link.SetPath(target);
+            link.SetWorkingDirectory(directory);
+            ((IPersistFile)link).Save(path, true);
+        } finally { Marshal.FinalReleaseComObject(link); }
+    }
+
+    public static bool Targets(string path, string target) {
+        var link = (ShellLink)new Shortcut();
+        try {
+            ((IPersistFile)link).Load(path, 0); // STGM_READ
+            var file = new StringBuilder(32768);
+            var args = new StringBuilder(32768);
+            link.GetPath(file, file.Capacity, IntPtr.Zero, 4); // SLGP_RAWPATH
+            link.GetArguments(args, args.Capacity);
+            return args.Length == 0 && String.Equals(file.ToString(), target, StringComparison.OrdinalIgnoreCase);
+        } finally { Marshal.FinalReleaseComObject(link); }
+    }
+
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface Store {
@@ -105,8 +155,9 @@ public static class SetupDirectory {
             // GENERIC_READ | DELETE, FILE_SHARE_READ, OPEN_REPARSE_POINT
             using (var file = CreateFile(path, 0x80010000, 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero)) {
                 if (file.IsInvalid) {
-                    if (Marshal.GetLastWin32Error() == 2) return true;
-                    throw new IOException("Cannot open removal candidate");
+                    int error = Marshal.GetLastWin32Error();
+                    if (error == 2) return true;
+                    throw new System.ComponentModel.Win32Exception(error);
                 }
                 if (!GetFileInformationByHandle(file, out info) || (info.attributes & 0x410) != 0)
                     throw new IOException("Unsafe removal candidate");
@@ -115,7 +166,7 @@ public static class SetupDirectory {
                     if (!String.Equals(actual, digest, StringComparison.OrdinalIgnoreCase)) return false;
                     byte delete = 1; // FileDispositionInfo
                     if (!SetFileInformationByHandle(file, 4, ref delete, 1))
-                        throw new IOException("Cannot remove verified file");
+                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
                     return true;
                 }
             }
@@ -124,14 +175,35 @@ public static class SetupDirectory {
         }
     }
 
+    static string Identity(SafeFileHandle handle) {
+        Info info;
+        if (handle.IsInvalid || !GetFileInformationByHandle(handle, out info) ||
+            (info.attributes & 0x410) != 0x10 || (info.indexLow | info.indexHigh) == 0)
+            throw new IOException("Cannot identify directory");
+        return String.Format("{0:X8}:{1:X8}{2:X8}", info.volume, info.indexHigh, info.indexLow);
+    }
+
     public static string Identity(string path) {
-        // OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT
-        using (var handle = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
-            Info info;
-            if (handle.IsInvalid || !GetFileInformationByHandle(handle, out info) ||
-                (info.attributes & 0x410) != 0x10 || (info.indexLow | info.indexHigh) == 0)
-                throw new System.IO.IOException("Cannot identify directory");
-            return String.Format("{0:X8}:{1:X8}{2:X8}", info.volume, info.indexHigh, info.indexLow);
+        using (var handle = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero))
+            return Identity(handle);
+    }
+
+    // FILE_RENAME_INFO, ReplaceIfExists = false. Pin the parent and rename
+    // the verified directory handle itself, never a second lookup by name.
+    public static void Preserve(string path, string destination, string expected) {
+        string parent = Path.GetDirectoryName(path);
+        if (Path.GetDirectoryName(destination) != parent) throw new IOException("Different parent");
+        using (var pin = CreateFile(parent, 0, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero))
+        using (var dir = CreateFile(path, 0x10000, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
+            Identity(pin);
+            if (Identity(dir) != expected) throw new IOException("Directory changed");
+            byte[] name = Encoding.Unicode.GetBytes(destination);
+            int lengthOffset = 2 * IntPtr.Size; // aligned RootDirectory followed by FileNameLength
+            byte[] data = new byte[lengthOffset + 4 + name.Length + 2];
+            BitConverter.GetBytes(name.Length).CopyTo(data, lengthOffset);
+            name.CopyTo(data, lengthOffset + 4);
+            if (!SetFileInformationByHandle(dir, 3, ref data[0], (uint)data.Length))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         }
     }
 }

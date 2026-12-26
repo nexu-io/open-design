@@ -1,3 +1,4 @@
+import { isNative } from './inventory.mjs';
 import { checkText } from './contents.mjs';
 import { scan } from './public-scan.mjs';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
@@ -13,9 +14,6 @@ export function checkAddition(path) {
   }
   if (!stat.isFile()) throw Error('Unexpected link or special file: ' + path);
   const bytes = readFileSync(path);
-  const magic = bytes.subarray(0, 4).toString('hex');
-  if (/^(4d5a|7f454c46|feedfac[ef]|c[ef]faedfe|cafebab[ef]|b[ef]bafeca)/.test(magic)) {
-    throw Error('Unexpected native binary: ' + path);
-  }
+  if (isNative(bytes)) throw Error('Unexpected native binary: ' + path);
   checkText(bytes, scan);
 }

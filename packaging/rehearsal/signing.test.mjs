@@ -406,7 +406,8 @@ for (const missing of [main, uninstall, setup, 'elevate.exe', 'test.dll', 'addon
     if (!existsSync(new URL('../internal/icons/icon.ico', import.meta.url)))
       assert.throws(() => prepare(root, 'compiler'), /Missing packaging\/internal\/icons\/icon.ico/);
     prepare(root, 'compiler', (tool, args) => {
-      if (tool !== 'compiler') writeFileSync(join(root, uninstall), 'uninstaller');
+      if (tool.endsWith('csc.exe')) writeFileSync(join(root, 'link.dll'), 'MZfixture');
+      else if (tool !== 'compiler') writeFileSync(join(root, uninstall), 'uninstaller');
       else if (!args.includes('/DGENERATE')) writeFileSync(join(root, setup), 'stub');
       return { status: 0 };
     }, { fixture: true });
