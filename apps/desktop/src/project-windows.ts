@@ -62,9 +62,24 @@ export function attachProjectWindows(
   let lastPath: string | undefined;
 
   async function leaveDuplicate(url: string) {
-    if (!ready() || await confirmLeave(win) === "cancel" || win.isDestroyed() || !ready() ||
+    if (!ready()) return;
+    const decision = await confirmLeave(win);
+    if (decision === "cancel" || win.isDestroyed() || !ready() ||
         view.getURL() !== url || !duplicate(url)) return;
-    await view.loadURL(studio);
+    if (decision !== "discard") return view.loadURL(studio);
+    const allow = (event: Electron.Event) => event.preventDefault();
+    function cleanup() {
+      clearTimeout(timer);
+      view.off("will-prevent-unload", allow);
+      view.off("did-navigate", cleanup);
+      view.off("did-navigate-in-page", cleanup);
+    }
+    const timer = setTimeout(cleanup, 5000);
+    view.once("will-prevent-unload", allow);
+    view.once("did-navigate", cleanup);
+    view.once("did-navigate-in-page", cleanup);
+    try { await view.loadURL(studio); }
+    finally { cleanup(); }
   }
 
   function committed(url: string, inPage: boolean) {

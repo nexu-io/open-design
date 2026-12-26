@@ -941,3 +941,87 @@ for (const change of ["double click", "close", "new document", "new target", "na
     assert.ok(!f.log.includes("load:" + studio + "project/other"));
   });
 }
+
+it("honors an accepted discard when a committed duplicate vetoes leaving", budget, async t => {
+  const { first, second } = await pair(t);
+  const view = second.webContents;
+  const target = first.webContents.getURL();
+  await view.loadURL(target);
+  const load = view.loadURL.bind(view);
+  view.loadURL = async url => {
+    let discard = false;
+    view.emit("will-prevent-unload", { preventDefault() { discard = true; } });
+    if (discard) await load(url);
+  };
+  dialog.showMessageBoxSync = () => 1;
+  view.emit("did-navigate", {}, target, 200);
+  await tick();
+  assert.equal(view.getURL(), studio);
+  assert.equal(view.listenerCount("will-prevent-unload"), 0);
+});
+
+it("blocks a surviving editor's update until the closed sibling worker and save cleanup settle", budget, async t => {
+  const { attachQuit } = await import("../dist/quit.js");
+  const { allDownloads } = await import("../dist/window-downloads.js");
+  const { runtime } = await setup(t);
+  const editors = new Map();
+  const group = { editors, closingOne: false, switching: false };
+  function editor(id: number) {
+    let destroyed = false;
+    const view = Object.assign(new EventEmitter(), {
+      id, session: { flushStorageData() {} }, getURL: () => "", isCrashed: () => false,
+      isLoadingMainFrame: () => false, isDestroyed: () => destroyed,
+    });
+    const win = Object.assign(new EventEmitter(), {
+      webContents: view, isDestroyed: () => destroyed,
+      destroy() { destroyed = true; editors.delete(win); win.emit("closed"); },
+    });
+    editors.set(win, { children: new Set(), directCount: 0, saveCount: 0 });
+    const upgrade = attachQuit(win, runtime, allDownloads(editors), undefined, group);
+    return { win, upgrade };
+  }
+  const { win } = editor(1001);
+  const { upgrade } = editor(1002);
+  const child = new EventEmitter();
+  const cleaned = Promise.withResolvers<void>();
+  const own = editors.get(win);
+  own.children.add(child);
+  own.pending = cleaned.promise;
+  own.saveCount = 1;
+  dialog.showMessageBoxSync = () => 1;
+  dialog.showMessageBox = async () => ({ response: 0 });
+  const closed = once(win, "closed");
+  win.emit("close", { preventDefault() {} });
+  await closed;
+  const totals = allDownloads(editors);
+  assert.ok(totals.pending);
+  assert.equal(await upgrade(assert.fail, assert.fail), false);
+  child.emit("exit", 0);
+  await tick();
+  assert.ok(totals.pending);
+  assert.equal(await upgrade(assert.fail, assert.fail), false);
+  cleaned.resolve();
+  await totals.pending;
+  assert.equal(totals.pending, undefined);
+});
+
+it("gives a clean sibling a fresh probe after the first editor consumes the quit budget", budget, async t => {
+  const { first, second, runtime } = await pair(t);
+  let clock = performance.now();
+  t.mock.method(performance, "now", () => clock);
+  for (const win of [first, second]) {
+    win.webContents.isLoadingMainFrame = () => false;
+    win.webContents.getURL = () => "";
+  }
+  first.setEnabled = enabled => {
+    if (!enabled) clock = runtime.getState().quit.consentDeadlineMs + 1;
+  };
+  let prompts = 0;
+  dialog.showMessageBoxSync = () => { prompts++; return 0; };
+  app.emit("before-quit", { preventDefault() {} });
+  await tick();
+  await tick();
+  await tick();
+  assert.equal(prompts, 0);
+  assert.equal(runtime.getState().quit.phase, "Idle");
+});
