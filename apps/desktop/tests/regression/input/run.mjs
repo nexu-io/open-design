@@ -43,6 +43,16 @@ for (const variant of ["tiny", "font", "zoom", "rtl", "long"])
   add("layout", "native", variant, "Recovery action remains focusable and hit-testable after scrolling");
 for (const variant of ["large", "transparent", "animated", "svg", "cross-origin", "busy"])
   add("picture", "native", variant, "Context copy preserves image dimensions or reports clipboard contention");
+let state = Number(seed) >>> 0;
+function random(limit) {
+  state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+  return Math.floor(state / 4294967296 * limit);
+}
+for (let i = 0; i < Number(cases); i++) {
+  const edits = Array.from({ length: 2 + random(4) }, () => random(3) + "-" + ["text", "rtl", "space", "emoji", "clear"][random(5)]);
+  add("sequence", "project", seed + "-" + i, "Dirty state matches visible editor contents after all edits",
+    "electron", { seed, edits: edits.join(",") });
+}
 const rows = plan.filter((_, i) => i % count === index - 1);
 if (!rows.length) throw Error("Empty shard");
 mkdirSync(out, { recursive: true });
@@ -53,7 +63,7 @@ try {
   writeFileSync(join(root, "plan.json"), JSON.stringify({ rows, commit, results }));
   writeFileSync(results, "", { flag: "wx" });
   const binary = createRequire(import.meta.url)("electron");
-  const child = spawnSync(binary, [...(process.platform === "linux" ? ["--ozone-platform=headless"] : []),
+  const child = spawnSync(binary, [
     join(import.meta.dirname, "electron.mjs")], { stdio: "inherit", timeout: 600000, env: { ...process.env, OD_INPUT_ROOT: root } });
   const records = readFileSync(results, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
   const failures = records.filter(r => r.status !== "pass");

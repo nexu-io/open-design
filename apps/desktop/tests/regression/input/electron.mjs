@@ -30,11 +30,6 @@ async function draft({ kind, guard }, flow) {
       multiple: 'document.querySelector("input")', rich: 'document.querySelector("div")', image: 'document.querySelector("div")',
     })[kind] ?? 'document.querySelector("textarea")';
     await run('window.field = ' + selector + '; field.focus()');
-    if (kind === "rich") await view.executeJavaScriptInIsolatedWorld(999, [{code: `
-      window.initial=document.querySelector("div");
-      window.trace=[];
-      for(const type of ["input","beforeinput","paste"]) window.addEventListener(type,e=>trace.push([type,e.isTrusted,e.target.tagName,e.target===initial,e.target.isContentEditable]),true);
-      true`}]);
     let expected = "草稿";
     let read = "field.value";
     if (kind in composition) {
@@ -70,8 +65,7 @@ async function draft({ kind, guard }, flow) {
     }
     if (await run(read) !== expected) throw Error("fixture");
     if (guard) await view.executeJavaScript('window.addEventListener("beforeunload", e => {e.preventDefault(); e.returnValue=true})', true);
-    if (kind === "rich") console.log("rich probe", await run("[field.isContentEditable,field.innerText.length,field.offsetHeight,field.checkVisibility()]"),
-      JSON.stringify(await view.executeJavaScriptInIsolatedWorld(999, [{ code: `[window.trace,window.hasUnsent(),initial.isConnected,initial.isContentEditable,initial.innerText.length,initial.innerText.trim().length,initial.offsetWidth,initial.offsetHeight,initial.matches("[contenteditable]"),initial.checkVisibility({opacityProperty:true,visibilityProperty:true}),window.editRevision(),document.activeElement.tagName]` }])));
+    if (!await run("field.offsetWidth>0 && field.offsetHeight>0")) throw Error("geometry");
     let allowed;
     if (flow === "update") {
       const runtime = { getState: () => ({ session: { phase: "Active" }, boot: {}, quit: { phase: "Idle" } }),
@@ -87,7 +81,8 @@ async function draft({ kind, guard }, flow) {
 import { config, link, drag } from "./local.mjs";
 import { filename, transfer } from "./download.mjs";
 import { startup, login, layout, picture } from "./native.mjs";
-const handlers = { startup, login, layout, picture, draft, config, link, drag, filename, transfer };
+import { sequence } from "./combinations.mjs";
+const handlers = { sequence, startup, login, layout, picture, draft, config, link, drag, filename, transfer };
 app.whenReady().then(async () => {
   for (const { assertion, ...row } of rows) {
     const start = performance.now();
@@ -100,7 +95,7 @@ app.whenReady().then(async () => {
       const reason = await handlers[row.axes.group](row.axes, row.flow, root);
       record(reason ? "fail" : "pass", reason);
     } catch (error) {
-      record("blocked", ["fixture","composition"].includes(error.message) ? error.message + " input missing" : "fixture error " + error.name + " " + (error.stack?.match(/[\w-]+\.mjs:\d+/)?.[0] ?? ""));
+      record("blocked", ["fixture","composition","geometry"].includes(error.message) ? error.message + " input missing" : "fixture error " + error.name + " " + (error.stack?.match(/[\w-]+\.mjs:\d+/)?.[0] ?? ""));
     } finally { clearTimeout(timer); }
   }
   app.exit(0);

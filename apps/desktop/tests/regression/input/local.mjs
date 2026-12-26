@@ -57,7 +57,7 @@ export async function config({ variant, kind }, _, root) {
     saved = true;
   } catch { /* Verify the preserved bytes independently of the exception. */ }
   finally { if (mode === "readonly" && existsSync(path)) chmodSync(path, 0o600); }
-  if (linked && (saved || calls)) return "shared config edited";
+  if (linked && (saved || calls)) return readFileSync(target, "utf8") !== text ? "linked target changed" : "shared path replaced without refusal";
   if (mode === "normal" && !saved) return "ordinary change failed";
   if (mode === "interrupted" && (saved || calls !== 2)) return "failed add not compensated";
   if (kind === "agent" || linked || mode === "readonly") {
