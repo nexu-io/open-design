@@ -1,0 +1,98 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+export const packaging = resolve(import.meta.dirname, '../../../../../../packaging/rehearsal');
+export const journey = resolve(import.meta.dirname, '../../journey/windows');
+export const platform = 'win32-x64';
+export const names = {
+  plain: 'plain', zh: '中文', ja: '日本語', ko: '한글', ar: 'عربي', emoji: '📁',
+  nfc: 'é', nfd: 'e\u0301', leading: ' space', trailing: 'space ', spaces: 'a   b',
+  quote: "a'b", symbols: '& % ! ^ ( ) [ ] $ ` ; #', dot: '.hidden', endDot: 'end.',
+  case: 'OpenDESIGN', max: 'a'.repeat(255), long: 'deep/folder/'.repeat(24) + 'end',
+  double: 'a"b', con: 'CON', nul: 'NUL', com: 'COM1', illegal: 'a<>?|*b',
+};
+export const limitations = {
+  short: '8.3 alias generation depends on volume policy',
+  unc: 'No disposable SMB server', mapped: 'No isolated mapped share',
+  full: 'No quota-limited test volume', eject: 'No detachable volume',
+  cloud: 'No disposable cloud sync provider', denied: 'No isolated restricted token',
+  account: 'No provisioned disposable interactive Windows profile',
+  double: 'Win32 rejects double quotes', illegal: 'Win32 rejects this component',
+  con: 'Reserved DOS device', nul: 'Reserved DOS device', com: 'Reserved DOS device',
+  trailing: 'Win32 normalizes trailing spaces', endDot: 'Win32 normalizes trailing dots',
+};
+export const defaults = { action: 'install', folder: 'plain', temp: 'plain', tmp: 'plain',
+  profile: 'plain', source: 'plain', condition: 'normal', phase: '', mode: 'script', acp: 'host' };
+export function phases() {
+  const result = [];
+  for (const file of readdirSync(packaging).filter(x => x.endsWith('.ps1'))) {
+    const source = readFileSync(join(packaging, file), 'utf8');
+    for (const [, phase] of source.matchAll(/^\s*Set-Phase\s+['"]([\w-]+)['"]/gm)) {
+      const action = ['switching','backup','promote','switch-registration'].includes(phase) ? 'upgrade'
+        : /^(uninstall|removing|payload-removed|unregister|unregistered|receipt-removed|uninstaller-removed)$/.test(phase)
+          ? 'uninstall' : 'install';
+      result.push({ phase, action });
+    }
+  }
+  return result;
+}
+const conditions = ['normal','collision','redirect','junction','symlink','hardlink','readonly',
+  'running','locked','stale','file','absent','coexist'];
+const actions = ['install','upgrade','downgrade','uninstall','reinstall'];
+const dimensions = ['folder','temp','tmp','profile','source'];
+const hash = x => createHash('sha256').update(x).digest('hex');
+function canonical(input) {
+  const axes = { ...defaults, ...input };
+  const allowed = { action: actions, phase: ['', ...phases().map(p => p.phase)],
+    condition: [...conditions, ...Object.keys(limitations)], mode: ['script','silent','ui','public'],
+    acp: ['host','1252','936','65001'] };
+  for (const [k,v] of Object.entries(axes)) {
+    if (!(dimensions.includes(k) ? Object.hasOwn(names,v) : Object.hasOwn(allowed,k) && allowed[k].includes(v)))
+      throw Error('Invalid replay axis');
+  }
+  return axes;
+}
+export function plan(seed, count, releases, history = []) {
+  const rows = new Map();
+  function add(input) {
+    const axes = canonical(input);
+    const id = 'edge.windows.' + axes.action + '.' + (axes.phase || axes.mode) + '.' +
+      hash(JSON.stringify(axes)).slice(0,16) + '.' + platform;
+    rows.set(id, { id, axes, platform, suite: 'journey', flow: axes.action === 'uninstall' ? 'uninstall' : 'install' });
+  }
+  for (const input of history) if ((input.mode === 'public') === releases) add(input);
+  const mode = releases ? 'public' : 'silent';
+  add({ mode });
+  add({ mode, source: 'zh', action: 'reinstall' });
+  add({ mode, temp: 'zh', tmp: 'zh' });
+  if (releases) return [...rows.values()];
+  add({ mode: 'ui', source: 'spaces' });
+  for (const p of phases()) add(p);
+  for (const action of actions) add({ action });
+  for (const condition of [...conditions,...Object.keys(limitations)])
+    add({ condition, action: condition === 'running' ? 'upgrade' : 'uninstall' });
+  for (const acp of ['1252','936','65001']) add({ acp, temp: 'zh', tmp: 'zh' });
+  for (const [i,value] of Object.keys(names).entries()) add({ [dimensions[i % dimensions.length]]: value });
+  for (const profile of ['zh','spaces']) add({ profile, condition: 'redirect' });
+  for (const s of new Set(['20261226', seed])) {
+    let n = 0;
+    const pick = xs => xs[parseInt(hash(s + '/' + n++).slice(0,8),16) % xs.length];
+    const paths = Object.keys(names).filter(x => !Object.hasOwn(limitations,x));
+    for (let i = 0; i < count; ++i) {
+      const action = pick(actions);
+      const condition = pick(['normal','redirect','collision','coexist']);
+      add({ action, condition, ...Object.fromEntries(dimensions.map(k => [k,pick(paths)])) });
+    }
+  }
+  return [...rows.values()];
+}
+export function blocked(a) {
+  for (const k of ['condition', ...dimensions]) if (Object.hasOwn(limitations,a[k])) return limitations[a[k]];
+}
+export function shard(rows, spec) {
+  if (!/^[1-9]\d*\/[1-9]\d*$/.test(spec)) throw Error('Expected --shard i/n');
+  const [i,n] = spec.split('/').map(Number);
+  if (i > n) throw Error('Shard out of bounds');
+  return rows.filter((_,index) => index % n === i - 1);
+}
