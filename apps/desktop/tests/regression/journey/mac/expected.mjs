@@ -14,16 +14,19 @@ const plan = {
   continue: ["project", "resume", "draft"], uninstall: ["uninstall", "uninstall"],
 };
 
-export function expected(platform) {
+export function expected(platform, mode = "standard") {
   assert(platforms.includes(platform));
-  return Object.entries(plan).map(([name, [flow, ...features]]) => ({
-    id: "mac." + name + "." + platform, suite: "journey", flow, platform, features,
+  assert(["standard", "replace", "feed"].includes(mode));
+  const selected = mode === "standard" ? Object.entries(plan) :
+    ["mount", "copy", "launch", "upgrade", "restart", "uninstall"].map(name => [name, plan[name]]);
+  return selected.map(([name, [flow, ...features]]) => ({
+    id: "mac." + (mode === "standard" ? "" : mode + ".") + name + "." + platform, suite: "journey", flow, platform, features,
   }));
 }
 
 if (import.meta.main) {
-  const { values } = parseArgs({ options: { out: { type: "string" }, platform: { type: "string" } } });
-  const rows = values.platform ? expected(values.platform) : platforms.flatMap(expected);
+  const { values } = parseArgs({ options: { out: { type: "string" }, platform: { type: "string" }, mode: { type: "string" } } });
+  const rows = (values.platform ? [values.platform] : platforms).flatMap(platform => expected(platform, values.mode));
   mkdirSync(values.out, { recursive: true });
   writeFileSync(join(values.out, "expected.json"), JSON.stringify(rows, null, 2) + "\n");
 }

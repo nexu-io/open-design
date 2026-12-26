@@ -35,7 +35,7 @@ test("reject a new guest or a foreign active session on restart", () => {
 });
 
 test("the Mac manifest has independent IDs even when both architectures are aggregated", () => {
-  const ids = new Set(["darwin-arm64", "darwin-x64"].flatMap(expected).map(row => row.id));
+  const ids = new Set(["darwin-arm64", "darwin-x64"].flatMap(platform => expected(platform)).map(row => row.id));
   assert.equal(ids.size, 38);
   assert(ids.has("mac.upgrade.darwin-x64"));
   assert(ids.has("mac.image.darwin-arm64"));

@@ -2,13 +2,13 @@ import { expected } from "./expected.mjs";
 import { checkIdentity, checkProfile, checkDigest } from "./checks.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({ options: Object.fromEntries(
-  ["out", "shard", "commit", "dmg", "electron", "new-zip", "new-version", "sha256"].map(key => [key, { type: "string" }])) });
+  ["out", "shard", "commit", "dmg", "electron", "new-zip", "new-version", "sha256", "new-sha256", "new-dmg", "old-version", "online-version"].map(key => [key, { type: "string" }])) });
 const { commit, shard = "1/1" } = values;
 assert.match(commit, /^[a-f0-9]{40}$/);
 assert.match(shard, /^[1-9]\d*\/[1-9]\d*$/);
@@ -22,15 +22,21 @@ appendFileSync(file, "");
 if (index !== 1) process.exit(0);
 const platform = process.platform + "-" + process.arch;
 assert(["darwin-x64", "darwin-arm64"].includes(platform), "A native Mac runner is required");
-const plan = expected(platform);
-const cases = Object.fromEntries(plan.map(item => [item.id.split(".")[1], item]));
+const mode = values["new-dmg"] ? "replace" : values["online-version"] ? "feed" : "standard";
+const pair = mode !== "standard";
+if (pair) {
+  assert(values.sha256 && values["old-version"]);
+  assert(mode !== "replace" || (values["new-sha256"] && values["new-version"]));
+}
+const plan = expected(platform, mode);
+const cases = Object.fromEntries(plan.map(item => [item.id.split(".").at(-2), item]));
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2) + "\n");
 function usesStudio(name) {
   return !["mount", "copy", "launch", "upgrade", "restart", "continue", "uninstall"].includes(name);
 }
 const previous = readFileSync(file, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
-const attempt = 1 + Math.max(0, ...previous.filter(r => r.platform === platform).map(r => r.attempt));
-const prefix = platform + "-" + attempt;
+const attempt = 1 + Math.max(0, ...previous.filter(r => r.id === plan[0].id).map(r => r.attempt));
+const prefix = (pair ? mode + "-" : "") + platform + "-" + attempt;
 const shots = join(out, prefix);
 mkdirSync(shots);
 const root = mkdtempSync(join(realpathSync(tmpdir()), "od-journey-"));
@@ -53,7 +59,9 @@ function record(name, status, reason, ms = 0, evidence = "packaged") {
     reason = "Missing screenshot. Check Screen Recording and Finder automation access.";
   }
   const row = { v: 1, ...cases[name],
-    axes: { arch: process.arch, signing, backend: (usesStudio(name) || name === "continue" || name === "upgrade") ? "loopback" : "offline" },
+    axes: pair ? { arch: process.arch, signing: "developer-id", backend: mode,
+      from: values["old-version"], to: values["new-version"] ?? values["online-version"] } :
+      { arch: process.arch, signing, backend: (usesStudio(name) || name === "continue" || name === "upgrade") ? "loopback" : "offline" },
     status, evidence, commit, ms, attempt, steps: [{ name, status, shot }], reason };
   rows.set(name, row);
   appendFileSync(file, JSON.stringify(row) + "\n");
@@ -118,6 +126,53 @@ function offlineEntry() {
   return pkg.main === "internal.mjs" && pkg.name === "opendesign-next-test" &&
     (source === reviewed || source === beta);
 }
+function verify(appPath, version) {
+    const location = join(appPath, "Contents");
+    const plist = join(location, "Info.plist");
+    const id = exec("plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", plist);
+    checkIdentity(id);
+    assert(exec("lipo", "-archs", join(location, "MacOS/OpenDesign")).split(" ").includes(process.arch === "x64" ? "x86_64" : "arm64"));
+    exec("codesign", "--verify", "--deep", "--strict", appPath);
+    const display = spawnSync("codesign", ["-dv", appPath], { encoding: "utf8", timeout: 15000 });
+    assert.equal(display.status, 0);
+    const info = display.stderr;
+    const verified = !info.includes("Signature=adhoc");
+    if (pair) assert(verified);
+    if (verified) {
+      exec("codesign", "--verify", "--strict", "--deep", "-R", '=anchor apple generic and identifier "io.open-design.desktop.next.test" and certificate leaf[subject.OU] = "236R69AWW2"', appPath);
+      assert(info.includes("TeamIdentifier=236R69AWW2"));
+      exec("spctl", "--assess", "--type", "execute", appPath);
+    }
+    if (version) assert.equal(JSON.parse(readFileSync(join(location, "Resources/app/package.json"))).version, version);
+    return verified;
+}
+
+function upgradePair() {
+  if (!step("upgrade", () => {
+    if (mode === "replace") {
+      const image = realpathSync(values["new-dmg"]);
+      checkDigest(readFileSync(image), values["new-sha256"]);
+      exec("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, image);
+      mounted = true;
+      const candidate = join(mount, "OpenDesign.app");
+      assert.equal(realpathSync(candidate), candidate);
+      verify(candidate, values["new-version"]);
+      renameSync(bundle, join(root, "previous.app"));
+      exec("ditto", candidate, bundle);
+      exec("hdiutil", "detach", mount);
+      mounted = false;
+    } else {
+      execFileSync(process.execPath, [join(import.meta.dirname, "online.mjs"), bundle,
+        join(root, "smoke-profile/unified-v1"), values["online-version"]],
+        { env, cwd: root, timeout: 240000, killSignal: "SIGKILL", stdio: "pipe" });
+    }
+    verify(bundle, values["new-version"] ?? values["online-version"]);
+    finder(apps, "upgrade");
+  })) return;
+  if (!offlineEntry()) return record("restart", "blocked", "Unreviewed updated entry.", 0, "signed");
+  step("restart", () => launch(true));
+}
+
 function journey() {
   if (!dmg) return record("mount", "blocked", "Supply a trusted OpenDesign DMG with --dmg", 0, "simulated");
   if (!step("mount", () => {
@@ -128,26 +183,14 @@ function journey() {
     exec("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, realpathSync(dmg));
     mounted = true;
     assert.equal(realpathSync(join(mount, "OpenDesign.app")), join(mount, "OpenDesign.app"));
+    if (pair) signed = verify(join(mount, "OpenDesign.app"), values["old-version"]);
     finder(mount, "mount");
   })) return;
   if (!step("copy", () => {
     exec("ditto", join(mount, "OpenDesign.app"), bundle);
     exec("hdiutil", "detach", mount);
     mounted = false;
-    const plist = join(contents, "Info.plist");
-    const id = exec("plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", plist);
-    checkIdentity(id);
-    assert(exec("lipo", "-archs", join(contents, "MacOS/OpenDesign")).split(" ").includes(process.arch === "x64" ? "x86_64" : "arm64"));
-    exec("codesign", "--verify", "--deep", "--strict", bundle);
-    const display = spawnSync("codesign", ["-dv", bundle], { encoding: "utf8", timeout: 15000 });
-    assert.equal(display.status, 0);
-    const info = display.stderr;
-    signed = !info.includes("Signature=adhoc");
-    if (signed) {
-      exec("codesign", "--verify", "--strict", "--deep", "-R", '=anchor apple generic and identifier "io.open-design.desktop.next.test" and certificate leaf[subject.OU] = "236R69AWW2"', bundle);
-      assert(info.includes("TeamIdentifier=236R69AWW2"));
-      exec("spctl", "--assess", "--type", "execute", bundle);
-    }
+    signed = verify(bundle, values["old-version"]);
     signing = signed ? "developer-id" : "ad-hoc";
     finder(apps, "copy");
   })) return;
@@ -156,6 +199,7 @@ function journey() {
     return;
   }
   if (!step("launch", () => launch(false))) return;
+  if (pair) return upgradePair();
   const complete = !signed && interactive("login");
   if (signed) {
     for (const name of Object.keys(cases).filter(usesStudio)) {
