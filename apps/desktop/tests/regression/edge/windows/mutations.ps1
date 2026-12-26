@@ -10,6 +10,9 @@ foreach ($script in 'setup-files.ps1','registration.ps1') {
     foreach ($fn in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] },$true)) {
         if ($fn.Name -notin 'Install-Links','Remove-OwnedLink','Expand-Payload','Confirm-Directory') { continue }
         $code = $fn.Extent.Text
+        # Keep the real owner decision on either side of the native helper
+        # refactor. Replace only the final handle-based test operations.
+        $code = $code.Replace('[SetupDirectory]::LinkStamp($stream)', '(Get-LinkStamp $stream)')
         switch ($Mutation) {
             owner { $code = $code.Replace('if (!(Test-BetaLink $path)) { return }','') }
             encoding { $code = $code.Replace('$path = Join-Path $target $relative',
@@ -25,6 +28,7 @@ function Remove-StampedLink($path) {
     if ($path -cne $foreign) { throw 'Unexpected path' }
     [IO.File]::Delete($path)
 }
+function Remove-VerifiedFile($path) { Remove-StampedLink $path }
 function Get-OwnedLinks {}
 function Add-BetaLink($path) { [IO.File]::WriteAllText($path,'new') }
 function Set-Phase {}

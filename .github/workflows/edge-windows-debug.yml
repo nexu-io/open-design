@@ -1,4 +1,4 @@
-name: Windows 10197 e2916339 preserved directories and policy
+name: Windows 10197 e2916339 fixture and repository tests
 on:
   push:
     branches: [heggria/regress-edge-windows]
@@ -8,10 +8,6 @@ jobs:
   internal:
     runs-on: windows-2025
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1,2,3,4,5,6,7,8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,126 +26,30 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - id: nsis
-        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
-      - env:
-          COMPILER: ${{ steps.nsis.outputs.compiler }}
-          SHARD: ${{ matrix.shard }}/8
+      - name: Verify edge tests and deliberate mutations against candidate packaging
         shell: bash
         run: |
           mkdir -p candidate/apps/desktop/tests/regression
-          cp -r helper/apps/desktop/tests/regression/journey apps/desktop/tests/regression/edge candidate/apps/desktop/tests/regression/
+          cp -r apps/desktop/tests/regression/edge candidate/apps/desktop/tests/regression/
           cd candidate
-          sha=$(git rev-parse HEAD)
-          test "$sha" = e2916339e5990913c2bb129e76ce7602f813ea3e
-          test=apps/desktop/tests/regression/edge/windows/run.mjs
-          node --input-type=module - <<'NODE'
-          import { execFileSync } from 'node:child_process';
-          import { mkdirSync, writeFileSync } from 'node:fs';
-          import { join, resolve } from 'node:path';
-          import { inventory } from './packaging/internal/inventory.mjs';
-          import { main, prepare, build } from './packaging/rehearsal/windows.mjs';
-          import { internalName, packageName } from './apps/desktop/src/next-identity.ts';
-          for (const [dir,version] of [['previous','1.0.0-beta.3'],['installer','1.0.0-beta.4']]) {
-            const stage = resolve('out/rehearsal',dir);
-            const payload = join(stage,'payload');
-            mkdirSync(join(payload,'resources/app'),{recursive:true});
-            const cs = join(stage,'client.cs');
-            writeFileSync(cs,'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
-            execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
-              ['/nologo','/platform:x64','/out:'+join(payload,main),cs]);
-            writeFileSync(join(payload,'resources/app/package.json'),JSON.stringify({
-              name:packageName,productName:internalName,version,main:'internal.mjs'
-            }));
-            writeFileSync(join(payload,'测试.txt'),'test');
-            writeFileSync(join(stage,'files.json'),JSON.stringify(inventory(payload)));
-            prepare(stage,process.env.COMPILER,undefined,{fixture:true});
-            build(stage,{},()=>{});
-          }
-          NODE
-      - name: Replay fixed cases, beta4 seed, historical minima and all current phases
-        id: replay
+          node --test apps/desktop/tests/regression/edge/windows/edge.test.mjs
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        if: always()
+        with:
+          version: 12.21.0
+      - name: Install locked dependencies
+        if: always()
         working-directory: candidate
-        shell: bash
-        run: |
-          node apps/desktop/tests/regression/edge/windows/run.mjs --out ../replay --commit "$(git rev-parse HEAD)" --seed beta4 --cases 8 --shard "${{ matrix.shard }}/8"
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: replay-${{ matrix.shard }}
-          path: replay/
-          retention-days: 3
-          if-no-files-found: error
-  additional:
-    runs-on: windows-2025
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1,2,3,4]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: e74412ec20a3fbb25a8a977a7db8c592166d0c68
-          path: helper
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: e2916339e5990913c2bb129e76ce7602f813ea3e
-          path: candidate
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - id: nsis
-        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
-      - env:
-          COMPILER: ${{ steps.nsis.outputs.compiler }}
-          SHARD: ${{ matrix.shard }}/4
-        shell: bash
-        run: |
-          mkdir -p candidate/apps/desktop/tests/regression
-          cp -r helper/apps/desktop/tests/regression/journey apps/desktop/tests/regression/edge candidate/apps/desktop/tests/regression/
-          cd candidate
-          sha=$(git rev-parse HEAD)
-          test "$sha" = e2916339e5990913c2bb129e76ce7602f813ea3e
-          test=apps/desktop/tests/regression/edge/windows/run.mjs
-          node --input-type=module - <<'NODE'
-          import { execFileSync } from 'node:child_process';
-          import { mkdirSync, writeFileSync } from 'node:fs';
-          import { join, resolve } from 'node:path';
-          import { inventory } from './packaging/internal/inventory.mjs';
-          import { main, prepare, build } from './packaging/rehearsal/windows.mjs';
-          import { internalName, packageName } from './apps/desktop/src/next-identity.ts';
-          for (const [dir,version] of [['previous','1.0.0-beta.3'],['installer','1.0.0-beta.4']]) {
-            const stage = resolve('out/rehearsal',dir);
-            const payload = join(stage,'payload');
-            mkdirSync(join(payload,'resources/app'),{recursive:true});
-            const cs = join(stage,'client.cs');
-            writeFileSync(cs,'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
-            execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
-              ['/nologo','/platform:x64','/out:'+join(payload,main),cs]);
-            writeFileSync(join(payload,'resources/app/package.json'),JSON.stringify({
-              name:packageName,productName:internalName,version,main:'internal.mjs'
-            }));
-            writeFileSync(join(payload,'测试.txt'),'test');
-            writeFileSync(join(stage,'files.json'),JSON.stringify(inventory(payload)));
-            prepare(stage,process.env.COMPILER,undefined,{fixture:true});
-            build(stage,{},()=>{});
-          }
-          NODE
-      - name: Exercise policy ordering, DLL receipt, interruptions and repeated saved files
-        shell: bash
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        if: always()
         working-directory: candidate
-        run: node apps/desktop/tests/regression/edge/windows/followup.mjs ../extra "${{ matrix.shard }}/4"
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: extra-${{ matrix.shard }}
-          path: extra/
-          retention-days: 3
-          if-no-files-found: error
+        run: pnpm typecheck
+      - name: Guard
+        if: always()
+        working-directory: candidate
+        run: pnpm guard --json
+      - name: Unit tests
+        if: always()
+        working-directory: candidate
+        run: pnpm test

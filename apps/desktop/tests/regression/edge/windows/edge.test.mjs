@@ -83,7 +83,7 @@ test('fixture copies bind the script to the test root and keep the packaged inpu
     assert.match(script,/if \(\$env:OD_FIXTURE_STOP/);
     assert.match(script,/EDGE_TRACE,'setup-entry'/);
     assert.match(script,/EDGE_TRACE,'transaction'\); Invoke-Setup/);
-    assert.match(registration,/EDGE_TRACE,'add-type'\); Add-Type .*EDGE_TRACE,'helper-loaded'/);
+    assert.match(registration,/EDGE_TRACE,'add-type'\); +Add-Type .*EDGE_TRACE,'helper-loaded'/);
     for (const name of ['registration.ps1','setup-files.ps1']) {
       assert.equal(readFileSync(join(copy,name),'utf8').split('\n').length,
         readFileSync(join(dir,name),'utf8').split('\n').length);
@@ -95,24 +95,26 @@ test('fixture copies bind the script to the test root and keep the packaged inpu
 import { renameSync, mkdirSync, cpSync } from 'node:fs';
 import { split } from './plan.mjs';
 test('preservation requires the same directory and original file, even if a copy matches the digest', () => {
-  for (const copy of [true,false]) {
-    const root = mkdtempSync(join(tmpdir(),'edge-save-'));
-    try {
-      const install = join(root,'app');
-      const saved = join(root,'OpenDesign Next Test - Saved files 01234567-8901-2345-6789-012345678901');
-      const watch = sentinels(root);
-      watch.put(install,'document');
-      watch.expectPreservation(install);
-      if (copy) {
-        cpSync(install,saved,{recursive:true});
-        assert.throws(watch.verify,/saved-directory-replaced/);
-      } else {
-        renameSync(install,saved); mkdirSync(install);
-        watch.verify();
-        writeFileSync(join(saved,'unowned.txt'),'changed');
-        assert.throws(watch.verify,/sentinel-document/);
-      }
-    } finally { rmSync(root,{recursive:true,force:true}); }
+  for (const suffix of ['01234567-8901-2345-6789-012345678901','0123456789abcdef0123456789abcdef']) {
+    for (const copy of [true,false]) {
+      const root = mkdtempSync(join(tmpdir(),'edge-save-'));
+      try {
+        const install = join(root,'app');
+        const saved = join(root,'OpenDesign Next Test - Saved files '+suffix);
+        const watch = sentinels(root);
+        watch.put(install,'document');
+        watch.expectPreservation(install);
+        if (copy) {
+          cpSync(install,saved,{recursive:true});
+          assert.throws(watch.verify,/saved-directory-replaced/);
+        } else {
+          renameSync(install,saved); mkdirSync(install);
+          watch.verify();
+          writeFileSync(join(saved,'unowned.txt'),'changed');
+          assert.throws(watch.verify,/sentinel-document/);
+        }
+      } finally { rmSync(root,{recursive:true,force:true}); }
+    }
   }
 });
 test('release plan adds 1000 samples and actual runtimes rebalance shards', () => {
