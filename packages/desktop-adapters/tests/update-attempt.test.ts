@@ -116,3 +116,28 @@ it("a delayed acknowledgement cannot consume another handoff to the same version
   await second.acknowledge();
   assert.equal(readUpdateAttempt(root), undefined);
 });
+
+it("retries sharing violations only and records a receipt for permanent failures", async t => {
+  const { default: fs } = await import("node:fs");
+  const { handOffUpdate } = await import("../dist/updater/recovery.js");
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "update-retry-")));
+  mkdirSync(join(root, "profile"));
+  const path = join(root, "update-recovery.json");
+  const unlink = fs.unlinkSync;
+  let code = "EBUSY", attempts = 0;
+  t.mock.method(fs, "unlinkSync", file => {
+    if (file !== path) return unlink(file);
+    attempts++;
+    throw Object.assign(Error(), { code });
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); rmSync(root, { recursive: true, force: true }); });
+  for (const failure of ["EBUSY", "EROFS"]) {
+    await handOffUpdate(root, "1.0.0-beta.9", "1.0.0-beta.10", "win32", async () => {});
+    code = failure;
+    attempts = 0;
+    await readUpdateAttempt(root)!.acknowledge();
+    assert.equal(attempts, code === "EBUSY" ? 3 : 1);
+    assert.equal(readUpdateAttempt(root), undefined);
+  }
+});

@@ -10,7 +10,7 @@ const retained = new WeakMap<DesktopShellRuntime, Set<Promise<void>>>();
 export function retainTransfer(runtime: DesktopShellRuntime, task: Promise<void>): void {
   const pending = retained.get(runtime) ?? new Set<Promise<void>>();
   retained.set(runtime, pending);
-  const done = task.then(() => {}, () => {});
+  const done = Promise.allSettled([task]).then(() => {});
   pending.add(done);
   void done.then(() => pending.delete(done));
 }

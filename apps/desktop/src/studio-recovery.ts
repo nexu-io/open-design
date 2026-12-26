@@ -1,23 +1,20 @@
+import { projectsFor } from "./project-windows.js";
 import * as electron from "electron";
 import type { BrowserWindow, WebContents } from "electron";
 
-export type Cause = "network" | "server" | "certificate" | "date" | "proxy" | "denied";
-
-export function studioCause(code: number): Cause {
-  if (code === -201) return "date";
-  // Chromium reserves -200 through -299 for certificate errors.
-  if (code <= -200 && code > -300) return "certificate";
-  if (code >= 500 && code < 600) return "server";
-  if ([-111, -115, -127, -130, -136, -140, 407].includes(code)) return "proxy";
-  return code === 403 ? "denied" : "network";
-}
-
-interface Failure { page: string; destination: string; remaining: number }
+type Recovery = "expired" | { retryOnline: boolean; resumeAfterLogin: boolean };
+interface Failure { page: string; destination: string; remaining: number; recovery: Recovery; resume(): void }
 const failures = new WeakMap<WebContents, Failure>();
 
 export function retryTarget(view: WebContents): string | undefined {
   const failure = failures.get(view);
-  return failure && view.getURL() === failure.page ? failure.destination : undefined;
+  return failure && failure.recovery !== "expired" && view.getURL() === failure.page ? failure.destination : undefined;
+}
+
+export function resumeExpiredStudio(view: WebContents): void {
+  const failure = failures.get(view);
+  if (!failure || view.isDestroyed() || view.isLoadingMainFrame() || view.getURL() !== failure.page) return;
+  failure.resume();
 }
 
 // Clear before a confirmed manual load so even the same project starts a new chain.
@@ -26,7 +23,7 @@ export function clearStudioRecovery(view: WebContents): void {
 }
 
 export function attachStudioRecovery(win: BrowserWindow, ready: (destination: string) => boolean, load: (url: string) => void): {
-  retry(): void; remember(page: string, destination: string, code: number): void;
+  retry(): void; remember(page: string, destination: string, recovery: Recovery): void;
 } {
   const view = win.webContents;
   function retry(): void {
@@ -46,13 +43,16 @@ export function attachStudioRecovery(win: BrowserWindow, ready: (destination: st
   });
   return {
     retry,
-    remember(page: string, destination: string, code: number) {
-      const previous = failures.get(view);
-      // Only transient transport failures. Never replay HTTP denials, TLS or proxy failures.
-      const transient = [-7, -21, -100, -101, -102, -105, -106, -109, -118, -137].includes(code);
+    remember(page: string, destination: string, recovery: Recovery) {
       // Redirects can change the destination without starting a new chain.
-      const remaining = previous?.remaining ?? 3;
-      failures.set(view, { page, destination, remaining: transient ? remaining : 0 });
+      const remaining = recovery !== "expired" && recovery.retryOnline ? failures.get(view)?.remaining ?? 3 : 0;
+      failures.set(view, { page, destination, remaining, recovery, resume() {
+        if (recovery !== "expired" && !recovery.resumeAfterLogin) return;
+        // Focusing a sibling leaves this document eligible for a later refresh.
+        if (projectsFor(win)?.duplicate(destination)) return;
+        clearStudioRecovery(view);
+        load(destination);
+      } });
     },
   };
 }

@@ -1,6 +1,6 @@
-import { storageFailure } from "./storage-errors.js";
+import { openDownloadPart } from "@open-design/desktop-adapters";
+import { storageFailure } from "@open-design/desktop-core";
 import { net } from "electron";
-import { createWriteStream } from "node:fs";
 import { lstat, statfs } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -43,8 +43,6 @@ process.parentPort.once("message", async ({ data }) => {
            (response.headers.has("content-length") && length !== partial.total - offset))) {
         return finish("interrupted");
       }
-      const file = await lstat(path);
-      if (!file.isFile() || file.size !== offset || file.nlink !== 1) throw Error("Partial changed");
     }
     if (response.status !== (partial ? 206 : 200) || !response.body) throw Error("Download failed");
     total = partial?.total ?? (!encoded && Number.isSafeInteger(length) && length > 0 ? length : 0);
@@ -78,8 +76,11 @@ process.parentPort.once("message", async ({ data }) => {
         network = true;
       }
     }
-    network = true;
-    await pipeline(response.body, stream, createWriteStream(path, { flags: partial ? "a" : "wx", mode: 0o600 }));
+    const handle = await openDownloadPart(data, offset);
+    try {
+      network = true;
+      await pipeline(response.body, stream, handle.createWriteStream({ start: offset }));
+    } finally { await handle.close(); }
     if (total && received !== total) throw Error("Incomplete body");
     finish("completed");
   } catch (error) {

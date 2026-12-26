@@ -6,21 +6,41 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { appId, internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
+import fixtureNames from './nsis-fixture-names.json' with { type: 'json' };
 import { inventory } from '../internal/inventory.mjs';
-import { build, main, prepare, setup, uninstall } from './windows.mjs';
+import { build, main, prepare, runnerEnvironment, setup, uninstall } from './windows.mjs';
 
-assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
+assert.equal(runnerEnvironment, 'github-hosted');
 assert.equal(process.platform, 'win32');
 const root = join(process.env.LOCALAPPDATA, 'Programs', internalName);
 assert.ok(!existsSync(root));
 const runnerTemp = process.env.RUNNER_TEMP;
+// The installer inherits its normal Windows environment. Scope these three
+// fixture switches to the synchronous child, including expected failures.
+function withFixtureEnv(overrides, run) {
+  const saved = new Map();
+  try {
+    for (const [key, value] of Object.entries(overrides)) {
+      assert.ok(['TMP', 'TEMP', 'OD_FIXTURE_STOP'].includes(key));
+      saved.set(key, process.env[key]);
+      process.env[key] = value;
+    }
+    return run();
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+function setFixture(dir) { process.env.FIXTURE = dir; }
 function makeFixture(version, executable) {
   const stage = mkdtempSync(join(runnerTemp, 'nsis-smoke-'));
   const payload = join(stage, 'payload');
   mkdirSync(join(payload, 'nested folder'), { recursive: true });
   if (executable) copyFileSync(executable, join(payload, main));
   else writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
-  writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
+  writeFileSync(join(payload, 'nested folder', fixtureNames.payload), 'OpenDesign');
   writeFileSync(join(payload, 'empty'), '');
   mkdirSync(join(payload, 'resources/app'), { recursive: true });
   writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
@@ -90,7 +110,7 @@ function withRegistration(script, options = {}) {
   `], { timeout: 60000, ...options });
 }
 function shortcuts(dir, script) {
-  process.env.FIXTURE = dir;
+  setFixture(dir);
   withRegistration(`
     function Set-Phase($phase) {}
     $snapshots = '${scratch.replaceAll("'", "''")}'
@@ -139,10 +159,10 @@ function removeFixture(dir) {
   assert.ok(!existsSync(root));
   checkCollision(dir, true);
 }
-function interruptInstall(dir, phase) {
-  process.env.OD_FIXTURE_STOP = phase;
-  assert.throws(() => execFileSync(join(dir, setup), ['/S'], { timeout: 60000 }), { status: 23 });
-  delete process.env.OD_FIXTURE_STOP;
+function interruptInstall(dir, phase, paths = {}) {
+  withFixtureEnv({ ...paths, OD_FIXTURE_STOP: phase }, () => {
+    assert.throws(() => execFileSync(join(dir, setup), ['/S'], { timeout: 60000 }), { status: 23 });
+  });
 }
 // A completed uninstall drops the registration but deliberately keeps
 // foreign files. Exercise both the same installer and a newer one.
@@ -152,7 +172,7 @@ for (const dir of [older, newer]) {
   removeFixture(dir);
 
   runFixture(join(older, setup), ['/S']);
-  const note = '用户 notes.txt';
+  const note = fixtureNames.foreign;
   writeFileSync(join(root, note), 'keep me');
   const copy = join(scratch, 'uninstall-with-notes.exe');
   copyFileSync(join(root, uninstall), copy);
@@ -228,7 +248,7 @@ for (const dir of [older, newer]) {
   writeFileSync(file, JSON.stringify({ ...metadata, fixture: false, publisher: fixturePublisher }));
 }
 function installVersion(dir, status) {
-  process.env.FIXTURE = dir;
+  setFixture(dir);
   const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
     function Get-AuthenticodeSignature {
       $cert = [pscustomobject]@{ Issuer = 'Certum fixture' }
@@ -241,7 +261,7 @@ function installVersion(dir, status) {
   assert.equal(result.status, status, result.stderr);
 }
 function checkPublisher(upgraded) {
-  process.env.FIXTURE = upgraded ? newer : older;
+  setFixture(upgraded ? newer : older);
   withRegistration(`
     Confirm-Registration
     if ((Get-ItemProperty -LiteralPath $key).Publisher -cne ${upgraded ? "'Unsigned CI fixture'" : '$null'}) {
@@ -276,10 +296,10 @@ checkPublisher(true);
 removeFixture(newer);
 
 // Exercise both the embedded PowerShell bootstrap and shortcut staging.
-const unicodeTemp = mkdtempSync(join(runnerTemp, '用户 临时-日本語🚀-'));
+const unicodeTemp = mkdtempSync(join(runnerTemp, fixtureNames.tempPrefix));
 const unicodeStage = makeFixture('1.0.0-beta.16');
 // Process-only policies exercise the actual bootstrap without editing Windows settings.
-process.env.FIXTURE = unicodeStage;
+setFixture(unicodeStage);
 withRegistration(`
   $setup = Join-Path $stage 'OpenDesign-Setup.exe'
   foreach ($policy in 'AllSigned','Restricted') {
@@ -316,23 +336,15 @@ try {
 } finally {
   writeFileSync(metadataPath, metadataBytes);
 }
-const originalTemp = process.env.TEMP;
-const originalTmp = process.env.TMP;
-try {
-  process.env.TMP = join(runnerTemp, 'deep/folder/'.repeat(24), 'end');
-  mkdirSync(process.env.TMP, { recursive: true });
-  const tooLong = spawnSync(join(unicodeStage, setup), ['/S'], { timeout: 15000 });
-  assert.equal(tooLong.status, 206, tooLong.error?.message);
-  assert.ok(!existsSync(root));
-  process.env.TEMP = process.env.TMP = unicodeTemp;
-  interruptInstall(unicodeStage, 'shortcut-save');
-  assert.ok(existsSync(join(root, main)));
-  runFixture(join(unicodeStage, setup), ['/S']);
-} finally {
-  process.env.TEMP = originalTemp;
-  process.env.TMP = originalTmp;
-  delete process.env.OD_FIXTURE_STOP;
-}
+const longTemp = join(runnerTemp, 'deep/folder/'.repeat(24), 'end');
+mkdirSync(longTemp, { recursive: true });
+const tooLong = withFixtureEnv({ TMP: longTemp }, () => spawnSync(join(unicodeStage, setup), ['/S'], { timeout: 15000 }));
+assert.equal(tooLong.status, 206, tooLong.error?.message);
+assert.ok(!existsSync(root));
+const paths = { TEMP: unicodeTemp, TMP: unicodeTemp };
+interruptInstall(unicodeStage, 'shortcut-save', paths);
+assert.ok(existsSync(join(root, main)));
+withFixtureEnv(paths, () => runFixture(join(unicodeStage, setup), ['/S']));
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(unicodeStage, 'files.json'))));
 shortcuts(unicodeStage, `
   if (!(Test-BetaLink $primary)) { throw 'Missing Unicode shortcut' }
@@ -347,7 +359,7 @@ for (const phase of ['extracting', 'prepared', 'promoted', 'shortcut', 'registra
 }
 runFixture(join(stage, setup), ['/S']);
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(stage, 'files.json'))));
-process.env.FIXTURE = stage;
+setFixture(stage);
 process.env.INSTALLED = root;
 function checkInstalled() {
   withRegistration(`
@@ -370,14 +382,14 @@ copyFileSync(join(root, uninstall), copy);
 // A new Setup must resume the old uninstaller even if the registration, receipt
 // or uninstaller has already gone away. Use a copy to observe real exit codes.
 for (const phase of ['removing', 'payload-removed', 'unregister', 'unregistered', 'receipt-removed', 'uninstaller-removed']) {
-  process.env.OD_FIXTURE_STOP = phase;
-  assert.throws(() => execFileSync(copy, ['/S', '_?=' + root], {
-    windowsVerbatimArguments: true, timeout: 60000,
-  }), { status: 23 });
-  delete process.env.OD_FIXTURE_STOP;
+  withFixtureEnv({ OD_FIXTURE_STOP: phase }, () => {
+    assert.throws(() => execFileSync(copy, ['/S', '_?=' + root], {
+      windowsVerbatimArguments: true, timeout: 60000,
+    }), { status: 23 });
+  });
   if (phase === 'unregistered') {
     stage = makeFixture('1.0.0-beta.18');
-    process.env.FIXTURE = stage;
+    setFixture(stage);
     copy = join(stage, 'remove-test.exe');
     copyFileSync(join(stage, uninstall), copy);
   }

@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { sqlitePath } from "./sqlite-path.js";
 import { isAsyncFunction } from "node:util/types";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 
@@ -39,7 +40,7 @@ export function withFileLock<T>(
     if (stat && !stat.isFile()) throw new Error(`Refusing non-regular storage lock file: ${path}`);
   }
 
-  using db = new DatabaseSync(dbPath);
+  using db = new DatabaseSync(sqlitePath(dbPath));
   const key = realpathSync.native(dbPath);
   const previous = heldLockPath;
   if (previous !== undefined && key <= previous) {
@@ -56,7 +57,7 @@ export function withFileLock<T>(
     const code = (err as { errcode?: number }).errcode;
     const primary = typeof code === "number" ? code & 0xff : undefined;
     if (primary === SQLITE_BUSY || primary === SQLITE_LOCKED) {
-      throw new Error(timeoutMessage, { cause: err });
+      throw Object.assign(new Error(timeoutMessage, { cause: err }), { code: "EBUSY" });
     }
     throw err;
   }
@@ -64,7 +65,7 @@ export function withFileLock<T>(
   heldLockPath = key;
   try {
     // SQLite counts requested sleep time. Scheduling can delay a successful retry.
-    if (budget > 0 && performance.now() >= deadline) throw new Error(timeoutMessage);
+    if (budget > 0 && performance.now() >= deadline) throw Object.assign(new Error(timeoutMessage), { code: "EBUSY" });
     const result = fn();
     if (typeof (result as { then?: unknown } | null)?.then === "function") {
       throw new TypeError("Storage lock callback must be synchronous");

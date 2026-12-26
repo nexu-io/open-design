@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { coordinateKernel } from "../dist/reducer/coordinate-kernel.js";
 import {
-  checkKernelInvariants, createInitialKernelState, type KernelInput,
+  checkKernelInvariants, createInitialKernelState, windowCloseAction, type KernelInput,
 } from "@open-design/desktop-core";
 
 const request = {
@@ -241,3 +241,10 @@ for (const settled of [false, true]) {
     assert.deepEqual(s.finish(1), [settled]);
   });
 }
+
+it("keeps the last Mac editor alive without changing sibling or Windows closes", () => {
+  for (const platform of ["darwin", "win32", "linux"]) {
+    assert.equal(windowCloseAction(platform, 2), "close");
+    assert.equal(windowCloseAction(platform, 1), platform === "darwin" ? "hide" : "quit");
+  }
+});

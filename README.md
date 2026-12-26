@@ -12,6 +12,10 @@ pnpm guard --json
 pnpm dev:demo
 ```
 
+## Project previews
+
+Project file links (`raw` and `powered`) open in the system browser and leave the editor and its draft in place. The browser uses its own sign-in. If the website asks you to sign in or denies access, check that the browser is signed in to the account that owns the project.
+
 ## Workspace Topology (4 Real Boundaries)
 
 - `packages/bridge-contract` (T0): Cross-boundary Zod v4 schemas, 10 algebraic error families + 7 `WellKnownSubcode`s, `jobs.v1` (`NEEDS_RESOLUTION`), `CallerPrincipal`, `DistributionManifest`, and `defineCapability()`.

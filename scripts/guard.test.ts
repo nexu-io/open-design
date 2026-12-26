@@ -81,6 +81,12 @@ const cases: Record<string, Record<string, string>> = {
     "pnpm-workspace.yaml": 'packages: ["products/*"]',
   },
   F2: {
+    [shell + "/downloads.ts"]: 'import {rm as cleanup} from "node:fs/promises"',
+    [shell + "/download-worker.ts"]: 'fs.promises.unlink(path)',
+    [adapters + "/updater/feed.ts"]: 'const { rmdir: clean } = await import("node:fs/promises")',
+    [adapters + "/storage/safe-json-file.ts"]: 'import {unlinkSync} from "node:fs"',
+    [adapters + "/legacy/offline.ts"]: 'import {rmSync} from "node:fs"',
+    [adapters + "/storage/sqlite-store.ts"]: 'fs["rm" + "Sync"](dir, {recursive:true})',
     [shell + "/tests/foo.mts"]: 'import {ipcMain as bus} from "electron"',
     [shell + "/ipc-transport.ts"]: 'export {ipcMain as bus} from "electron"',
     [shell + "/a.cjs"]: 'el["ipc"+"Main"]',

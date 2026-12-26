@@ -50,7 +50,8 @@ app.once("browser-window-created", (_, win) => {
       const count = () => JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
       const history = count() - 1;
       if (history >= 3) assert.equal(app.isHardwareAccelerationEnabled(), false);
-      app.once("quit", () => {
+      app.once("quit", (_, code) => {
+        assert.equal(code, 0);
         const expected = history + Number(gpu || renderer);
         console.log("boot history", history, "disk", count(), "expected", expected);
         assert.equal(count(), expected);
@@ -72,6 +73,18 @@ app.once("browser-window-created", (_, win) => {
       assert.match(await view.executeJavaScript("document.body.innerText"), /Safe mode.*|安全模式/);
       assert.deepEqual(requests, []);
       console.log("PASS safe mode, disabled GPU, healthy reset");
+      return app.exit(0);
+    }
+    if (process.argv.includes("--crash-recovery")) {
+      const original = view.getURL();
+      const loaded = once(view, "did-finish-load", { signal: AbortSignal.timeout(8000) });
+      const gone = once(view, "render-process-gone");
+      view.forcefullyCrashRenderer();
+      await gone;
+      await loaded;
+      assert.equal(view.getURL(), original);
+      assert.match(await view.executeJavaScript("document.body.innerText"), /Studio is unavailable|暂时无法打开 Studio/);
+      console.log("PASS offline renderer rebuilt after a real crash");
       return app.exit(0);
     }
     let focused = 0;

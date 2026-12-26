@@ -1,21 +1,16 @@
-import { createHash, randomBytes } from "node:crypto";
+import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
+import { publishFile } from "../storage/publish-file.js";
+import { createHash } from "node:crypto";
 import {
   closeSync,
   constants,
   fstatSync,
-  fsyncSync,
-  linkSync,
   lstatSync,
   openSync,
   opendirSync,
   readdirSync,
-  readFileSync,
   readSync,
   realpathSync,
-  renameSync,
-  rmSync,
-  unlinkSync,
-  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -27,7 +22,6 @@ import {
   readLegacyCatalog,
   UNSAFE_TEXT_CHARS_RE,
   validProjectId,
-  WINDOWS_RESERVED_DEVICE_RE,
   type LegacyProject,
   type SkippedLegacyProject,
 } from "../storage/legacy-catalog.js";
@@ -60,8 +54,37 @@ function getErrnoCode(err: unknown): string | undefined {
   return undefined;
 }
 
+// Windows may expand an 8.3 name or correct casing anywhere in a local
+// path. Compare every directory identity, including ancestors: matching just
+// the leaf would also accept a junction leading to the same directory.
+function sameWindowsDirectories(raw: string, real: string): boolean {
+  if (!/^[a-z]:\\/i.test(raw) || !/^[a-z]:\\/i.test(real) ||
+      raw.slice(0, 3).toUpperCase() !== real.slice(0, 3).toUpperCase()) return false;
+  const parts = raw.slice(3).split("\\");
+  const resolved = real.slice(3).split("\\");
+  if (parts.length !== resolved.length) return false;
+  let left = raw.slice(0, 3);
+  let right = real.slice(0, 3);
+  try {
+    for (const [index, part] of parts.entries()) {
+      if (!part || /[/:]|[. ]$/.test(part)) return false;
+      left = join(left, part);
+      right = join(right, resolved[index]!);
+      const a = lstatSync(left, { bigint: true });
+      const b = lstatSync(right, { bigint: true });
+      if (!a.isDirectory() || !b.isDirectory() || a.isSymbolicLink() || b.isSymbolicLink() ||
+          a.ino === 0n || a.dev !== b.dev || a.ino !== b.ino) return false;
+    }
+    return true;
+  } catch {
+    // fail-open: leave the legacy data untouched when directory identity cannot be verified.
+    return false;
+  }
+}
+
 function isCanonicalPathMatch(rawPath: string, realPath: string): boolean {
   if (realPath === rawPath) return true;
+  if (process.platform === "win32") return sameWindowsDirectories(rawPath, realPath);
   return (
     process.platform === "darwin" &&
     (rawPath === "/var" ||
@@ -950,9 +973,9 @@ export function verifyOffline(bytes: Buffer, expectedSha256: string): boolean {
 }
 
 /**
- * Atomically persists a verified OfflinePackage to `targetPath` without
+ * Persists a verified OfflinePackage to `targetPath` without
  * overwriting any existing file or following symlinks:
- * write sibling temp file (0600) -> fsync -> re-read & verifyOffline -> atomic link/rename.
+ * write sibling temp file (0600) -> fsync -> re-read & verifyOffline -> exclusive link or no-clobber copy.
  * On any error (including ENOSPC), deletes the temporary file and classifies disk-full cleanly.
  */
 export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackage): void {
@@ -1003,62 +1026,20 @@ export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackag
     throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
   }
 
-  const tmpPath = join(canonicalParent, `.od-offline-${randomBytes(8).toString("hex")}.tmp`);
-  let fd: number | null = null;
   try {
-    fd = openSync(
-      tmpPath,
-      constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    let offset = 0;
-    while (offset < pkg.bytes.length) {
-      const written = writeSync(fd, pkg.bytes, offset, pkg.bytes.length - offset);
-      if (written <= 0) {
-        throw new LegacyAdapterError("DISK_FULL", "Short write while writing offline export package");
-      }
-      offset += written;
-    }
-    fsyncSync(fd);
-    closeSync(fd);
-    fd = null;
-
-    const reread = readFileSync(tmpPath);
-    if (!verifyOffline(reread, pkg.sha256)) {
-      throw new LegacyAdapterError("INVALID_PACKAGE", "Offline export verification failed after write");
-    }
-
-    try {
-      linkSync(tmpPath, canonicalTarget);
-      unlinkSync(tmpPath);
-    } catch (linkErr) {
-      const linkCode =
-        linkErr && typeof linkErr === "object" && "code" in linkErr
-          ? (linkErr as { code?: unknown }).code
-          : undefined;
-      if (linkCode === "EEXIST") {
-        throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
-      }
-      if (linkCode === "EPERM" || linkCode === "ENOSYS" || linkCode === "EXDEV") {
-        if (lstatSync(canonicalTarget, { throwIfNoEntry: false }) !== undefined) {
-          throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
+    publishFile(canonicalTarget, pkg.bytes, {
+      kind: "export",
+      verify(bytes) {
+        if (!verifyOffline(bytes, pkg.sha256)) {
+          throw new LegacyAdapterError("INVALID_PACKAGE", "Offline export verification failed after write");
         }
-        renameSync(tmpPath, canonicalTarget);
-      } else {
-        throw linkErr;
-      }
-    }
+      },
+    });
   } catch (err) {
-    if (fd !== null) {
-      try {
-        closeSync(fd);
-      } catch {
-        // Ignore close errors during cleanup.
-      }
-      fd = null;
-    }
-    rmSync(tmpPath, { force: true });
     if (err instanceof LegacyAdapterError) throw err;
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
+    }
     const classified = classifyFsError(err, "writing offline export package");
     if (classified !== null) throw classified;
     throw new LegacyAdapterError("TEMP_IO_ERROR", "Failed to write offline export package");

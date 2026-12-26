@@ -31,7 +31,57 @@ app.whenReady().then(async () => {
     await view.insertText("private-marker-724");
     assert.ok(await run(`(${target}.value ?? ${target}.textContent).includes('private-marker-724')`));
   };
-  if (mode === "paste" || mode === "beforeinput") {
+  if (mode === "synthetic" || mode === "synthetic-frame") {
+    const target = mode === "synthetic" ? "window" : "frames[0]";
+    const revision = () => view.executeJavaScriptInIsolatedWorld(999, [{ code: "window.editRevision(true)" }]);
+    const initial = await revision();
+    await run(`
+      const child = ${target};
+      const fire = () => {
+        for (const type of ["input", "beforeinput", "paste"]) {
+          child.document.querySelector("textarea").dispatchEvent(new child.Event(type, { bubbles: true }));
+        }
+      };
+      window.addEventListener("beforeunload", fire);
+      for (let i = 0; i < 100; i++) fire();
+      true`);
+    assert.equal(await revision(), initial);
+    const closed = once(win, "closed");
+    app.quit();
+    await closed;
+    assert.equal(prompts, 0);
+  } else if (["drop", "composition", "undo"].includes(mode)) {
+    const revision = () => view.executeJavaScriptInIsolatedWorld(999, [{ code: "window.editRevision(true)" }]);
+    win.show();
+    view.focus();
+    const { x, y } = await run(`
+      const field = document.querySelector("textarea");
+      field.focus();
+      const rect = field.getBoundingClientRect();
+      window.seen = [];
+      for (const type of ["beforeinput", "input", "drop", "compositionstart"]) {
+        field.addEventListener(type, event => { if (event.isTrusted) seen.push(event.inputType || type); });
+      }
+      ({ x: rect.x + 10, y: rect.y + 10 })`);
+    if (mode === "undo") await view.insertText("extra");
+    const before = await revision();
+    view.debugger.attach();
+    if (mode === "composition") {
+      await view.debugger.sendCommand("Input.imeSetComposition", { text: "ni", selectionStart: 2, selectionEnd: 2 });
+    } else if (mode === "drop") {
+      const data = { items: [{ mimeType: "text/plain", data: "drop-text" }], dragOperationsMask: 1 };
+      for (const type of ["dragEnter", "dragOver", "drop"]) {
+        await view.debugger.sendCommand("Input.dispatchDragEvent", { type, x, y, data });
+      }
+    } else view.undo();
+    view.debugger.detach();
+    const expected = { drop: "drop", composition: "compositionstart", undo: "historyUndo" }[mode];
+    for (let i = 0; i < 100 && !(await run("seen")).includes(expected); i++) await tick();
+    assert.ok((await run("seen")).includes(expected), JSON.stringify(await run("seen")));
+    assert.ok(await revision() > before);
+    assert.equal(await confirmLeave(win), "cancel");
+    assert.equal(prompts, 1);
+  } else if (mode === "paste" || mode === "beforeinput") {
     await run(`
       const host = document.querySelector("div");
       host.innerHTML = "<p><br></p>";

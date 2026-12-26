@@ -1,3 +1,4 @@
+import { setEditorFullScreen } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import type { MenuItemConstructorOptions as Item } from "electron";
 import { displayName } from "./next-identity.js";
@@ -92,6 +93,6 @@ function macShortcuts(zh: boolean): Item[] {
       visible: false, acceleratorWorksWhenHidden: true },
     { label: zh ? "切换全屏" : "Toggle Full Screen", accelerator: "Ctrl+Cmd+F",
       visible: false, acceleratorWorksWhenHidden: true,
-      click: (_, win) => { if (win && !win.isDestroyed()) win.setFullScreen(!win.isFullScreen()); } },
+      click: (_, win) => { if (win && !win.isDestroyed()) setEditorFullScreen(win, !win.isFullScreen()); } },
   ];
 }

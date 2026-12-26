@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { setImmediate as tick } from "node:timers/promises";
+import { app, cleanDocument, dialog, pair, studio } from "./account-fixture.ts";
+
+const budget = { timeout: 7000 };
+for (const action of ["close", "switch"]) for (const replace of [false, true]) {
+  it(`asks about the latest download before ${action}, replacement=${replace}`, budget, async t => {
+    const f = await pair(t);
+    const view = f.first.webContents;
+    cleanDocument(view, true);
+    f.first.transitions.length = 0;
+    let reads = 0, cancelled = 0, arrived = false;
+    const start = () => f.download(() => cancelled++, f.first);
+    const old = replace ? start() : undefined;
+    const execute = view.executeJavaScriptInIsolatedWorld;
+    view.executeJavaScriptInIsolatedWorld = async (world, scripts) => {
+      if (scripts[0].code.includes("editRevision") && ++reads === (action === "close" ? 2 : 3)) {
+        await tick();
+        old?.emit("done", {}, "completed");
+        start();
+        arrived = true;
+      }
+      return execute(world, scripts);
+    };
+    const prompts = [];
+    dialog.showMessageBoxSync = (_, options) => {
+      if (!options.noLink) return 1;
+      prompts.push([arrived, options.message]);
+      return arrived ? options.cancelId : 1;
+    };
+    if (action === "switch") {
+      app.candidate = { accountId: "B", commit: assert.fail };
+      f.second.webContents.emit("will-navigate", { url: studio + "auth/login", preventDefault() {} });
+    } else f.first.emit("close", { preventDefault() {} });
+    for (let i = 0; i < 6; i++) await tick();
+    assert.equal(arrived, true);
+    assert.deepEqual(prompts, [[true, "1 download still pending."]]);
+    assert.equal(cancelled, 0);
+    assert.equal(f.first.isEnabled(), true);
+    assert.deepEqual(f.first.transitions, [false, true]);
+    assert.ok(!f.first.isDestroyed() && !f.second.isDestroyed());
+    assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  });
+}
+
+for (const action of ["close", "quit", "flush", "cancel", "new document", "watch and read fail"]) {
+  it("offers an explicit choice on repeated edit vetoes: " + action, budget, async t => {
+    const f = await pair(t);
+    const view = f.first.webContents;
+    cleanDocument(view);
+    cleanDocument(f.second.webContents);
+    const execute = view.executeJavaScriptInIsolatedWorld;
+    let revision = 0, watch;
+    view.executeJavaScriptInIsolatedWorld = async (world, scripts) => {
+      const { code } = scripts[0];
+      if (action === "flush" && code.includes("watchLeave")) {
+        watch = Promise.withResolvers();
+        return watch.promise;
+      }
+      if (action === "watch and read fail" && (code.includes("watchLeave") || (code.includes("editRevision") && revision++))) {
+        throw Error("unavailable");
+      }
+      if (action !== "flush" && code.includes("editRevision")) return ++revision;
+      return execute(world, scripts);
+    };
+    if (action === "flush") view.session.cookies.flushStore = async () => { watch?.resolve(true); await tick(); };
+    const prompts = [];
+    dialog.showMessageBoxSync = (_, options) => { prompts.push(options); return action === "cancel" ? options.cancelId : 1; };
+    const quit = action === "quit" || action === "flush";
+    const request = async () => {
+      if (quit) f.quit();
+      else f.first.emit("close", { preventDefault() {} });
+      await tick(); await tick(); await tick();
+    };
+    await request();
+    if (action !== "watch and read fail") {
+      assert.ok(!f.first.isDestroyed());
+      assert.equal(prompts.length, 0);
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+      if (action === "new document") view.emit("did-navigate", {}, view.getURL(), 200);
+      await request();
+      if (action === "new document") {
+        assert.equal(prompts.length, 0);
+        assert.ok(!f.first.isDestroyed());
+        return;
+      }
+    }
+    assert.equal(prompts.length, 1);
+    assert.equal(prompts[0].cancelId, 0);
+    assert.equal(prompts[0].buttons[1], action === "watch and read fail" ? "Force close" : "Discard and leave");
+    assert.equal(f.first.isDestroyed(), action !== "cancel");
+    assert.equal(f.second.isDestroyed(), quit);
+  });
+}
+
+for (const action of ["disk full", "retry", "switch", "update", "other sheet"]) {
+  it("balances Mac editor sheets on cancellation: " + action, budget, async t => {
+    const f = await pair(t);
+    const editors = [f.first, f.second];
+    for (const win of editors) {
+      cleanDocument(win.webContents, action === "switch" && win === f.second);
+      win.transitions.length = 0;
+    }
+    if (action === "switch") {
+      dialog.showMessageBoxSync = (win, options) => {
+        assert.equal(win, f.second);
+        f.events.emit("cancel");
+        return options.cancelId;
+      };
+      await f.attempt("B", "cancel");
+    } else if (action === "update") {
+      const { prepareRestart } = await import("../dist/update-restart.js");
+      const result = await prepareRestart(f.runtime, f.first, async () => {
+        assert.ok(editors.every(win => !win.isEnabled()));
+        f.second.webContents.emit("did-navigate");
+        return assert.fail;
+      }, assert.fail);
+      assert.equal(result, false);
+    } else {
+      if (action === "other sheet") f.second.setEnabled(false);
+      const atFlush = [], atDialog = [];
+      f.runtime.shellStore.checkpointWal = () => {
+        atFlush.push(editors.map(win => win.isEnabled()));
+        throw Object.assign(Error("disk full"), { code: "ENOSPC" });
+      };
+      const kept = Promise.withResolvers<void>();
+      dialog.showMessageBoxSync = (_, options) => {
+        atDialog.push([options.buttons[0], ...editors.map(win => win.isEnabled())]);
+        if (action === "retry" && atDialog.length === 1) return 1;
+        kept.resolve();
+        return 0;
+      };
+      f.quit();
+      f.quit();
+      await kept.promise;
+      await tick();
+      const rounds = action === "retry" ? 2 : 1;
+      assert.deepEqual(atFlush, Array(rounds).fill([false, false]));
+      assert.deepEqual(atDialog, Array(rounds).fill(["Keep editing", true, false]));
+    }
+    assert.equal(f.runtime.getState().quit.phase, "Idle");
+    assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+    assert.equal(f.first.isEnabled(), true);
+    assert.equal(f.second.isEnabled(), action !== "other sheet");
+    assert.deepEqual(f.first.transitions, action === "retry" ? [false, true, false, true] : [false, true]);
+    assert.deepEqual(f.second.transitions, action === "switch" ? [] : action === "other sheet" ? [false] : [false, true]);
+  });
+}

@@ -1,7 +1,9 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
+import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { pathToFileURL } from "node:url";
+import { createSiblingDirectory } from "./staging.js";
+import { sqlitePath } from "./sqlite-path.js";
 
 export type LegacyErrorCode =
   | "UNSUPPORTED_VERSION"
@@ -59,9 +61,6 @@ export interface LegacyCatalogResult {
   readonly projects: readonly LegacyProject[];
   readonly skipped: readonly SkippedLegacyProject[];
 }
-
-export const WINDOWS_RESERVED_DEVICE_RE: RegExp =
-  /^(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(\.|$)/i;
 
 export const UNSAFE_TEXT_CHARS_RE: RegExp =
   /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffd]/;
@@ -195,7 +194,7 @@ function validate027ProjectsSchema(db: DatabaseSync): { hasMetadataJson: boolean
 }
 
 function openReadOnlyImmutable(file: string): DatabaseSync {
-  const db = new DatabaseSync(`${pathToFileURL(file).href}?immutable=1`, {
+  const db = new DatabaseSync(sqlitePath(file, "immutable"), {
     readOnly: true,
     allowExtension: false,
   });
@@ -235,7 +234,7 @@ export function readLegacyCatalog(
 
   let dir: string | null = null;
   try {
-    dir = mkdtempSync(join(scratch, "od-catalog-"));
+    dir = createSiblingDirectory(join(scratch, "od-catalog-"));
     try {
       chmodSync(dir, 0o700);
     } catch {
@@ -266,7 +265,7 @@ export function readLegacyCatalog(
     }
 
     if (hasWal || hasJournal) {
-      const recoveryDb = new DatabaseSync(file, { readOnly: false, allowExtension: false });
+      const recoveryDb = new DatabaseSync(sqlitePath(file), { readOnly: false, allowExtension: false });
       try {
         recoveryDb.exec("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY");
         if (hasWal) {

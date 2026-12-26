@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "node:net";
+import { studioRole } from "./project-route.js";
 import { paymentUrl } from "./payment.js";
 
 // URL parsing canonicalizes shorthand, integer and hexadecimal IPv4 addresses.
@@ -60,21 +61,27 @@ export function browserTarget(raw: string): BrowserTarget | undefined {
   if (billing) return { url: billing, billing: true };
   if (raw.length > 2048 || !/^https:\/\//i.test(raw) || /[\\\x00-\x20\x7f]/.test(raw) || /^https:\/\/[^/?#]*@/i.test(raw)) return;
   const url = URL.parse(raw);
-  if (!url || url.username || url.password || url.href.length > 2048 || !publicHost(url.hostname) ||
-      url.hostname === "apps.open-design.ai" || (url.hostname === "open-design.ai" && !publicWebsitePage(raw, url))) return;
+  if (!url || url.username || url.password || url.href.length > 2048 || !publicHost(url.hostname)) return;
+  if (studioRole(raw) === "preview" && safeWebsitePath(raw)) {
+    // The browser signs in independently. Only the file selector may cross.
+    const file = url.pathname.endsWith("/raw") && url.searchParams.get("path");
+    url.search = "";
+    url.hash = "";
+    if (file) url.searchParams.set("path", file);
+    return { url: url.href, billing: false };
+  }
+  if (url.hostname === "apps.open-design.ai" || (url.hostname === "open-design.ai" && !publicWebsitePage(raw, url))) return;
   return { url: url.href, billing: false };
 }
 
 export interface LinkClick {
   href?: string;
   websiteHref?: string;
-  button: boolean;
-  started: number;
-  taskEnd?: number;
+  button?: number;
   finished?: number;
 }
 
-export function matchesClick(target: BrowserTarget, click: LinkClick | undefined, popupAt: number | undefined,
+export function matchesClick(target: BrowserTarget, click: LinkClick | undefined, activeButton: number | undefined,
   noReferrer: boolean, ambiguousAt?: number): boolean {
   if (!click) return false;
   if (target.billing) {
@@ -89,6 +96,5 @@ export function matchesClick(target: BrowserTarget, click: LinkClick | undefined
   if (click.websiteHref !== undefined && !safeWebsitePath(click.websiteHref)) return false;
   if (click.href !== undefined) return browserTarget(click.href)?.url === target.url;
   // window.open reaches the main process synchronously during dispatch.
-  return click.button && popupAt !== undefined && popupAt >= click.started &&
-    click.taskEnd !== undefined && popupAt <= click.taskEnd;
+  return activeButton !== undefined && click.button === activeButton;
 }

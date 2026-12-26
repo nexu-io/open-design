@@ -90,10 +90,13 @@ app.whenReady().then(async () => {
     assert.equal(await view.executeJavaScript("document.title"), "trusted");
     assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "edited");
   }
+  const closed = once(win, "closed");
   app.quit();
   assert.equal(prompts, 1, "before-quit must return before opening a dialog");
   assert.ok(!win.isDestroyed());
-  await delay(wait);
+  // The blocking human prompt can outlast an already scheduled timer.
+  // Give the post-dialog renderer revision check one turn to complete.
+  await Promise.race([closed, delay(wait + (mode === "human" ? 5100 : 0))]);
   assert.equal(prompts, 2);
   assert.equal(approvals, 1, mode + " must honor discard");
   assert.ok(win.isDestroyed());

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { link, lstat, open, readlink, realpath, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
 import { crc32 } from "node:zlib";
-import type { KernelState } from "@open-design/desktop-core";
+import { downloadName, type KernelState } from "@open-design/desktop-core";
 import { count, shellVersion, summaryJson } from "./summary.js";
 import type { HardenedSqliteStore } from "../storage/sqlite-store.js";
 
@@ -110,6 +110,9 @@ export async function exportDiagnosticBundle(
     throw new Error("Diagnostic bundle path must be an absolute file path");
   }
 
+  // A native picker can return a typed name. Never silently rewrite a chosen path.
+  const { base } = parse(filePath);
+  if (downloadName(base) !== base) throw Object.assign(Error("Invalid file name"), { code: "INVALID_FILENAME" });
   const targetPath = resolve(filePath);
   const parentDir = dirname(targetPath);
   const parentIdentity = await assertSafeParentDirectory(parentDir);

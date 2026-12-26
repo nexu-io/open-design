@@ -1,4 +1,4 @@
-import { startDesktop } from "./startup-storage.js";
+import { startDesktop, notifyDatabaseRecovery } from "./startup-storage.js";
 import { bundledReportSource } from "./report-policy.js";
 import { trackMainWindows } from "./window-health.js";
 import { useChinese } from "./native-options.js";
@@ -48,6 +48,7 @@ function launchDesktop(): void {
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { reports, startup });
+  if (runtime.shellStore.openReport.quarantinedFromPath) app.once("ready", notifyDatabaseRecovery);
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
   function recordStartupCrash(): void {

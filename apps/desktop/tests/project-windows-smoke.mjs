@@ -5,17 +5,18 @@ import { once } from "node:events";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setImmediate as tick } from "node:timers/promises";
-import { app, BrowserWindow, dialog, Menu } from "electron";
+import { app, BrowserWindow, dialog, Menu, shell } from "electron";
 import { deriveAccountKey } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { openAccountWindows } from "../dist/account-windows.js";
 import { installMenu } from "../dist/menu.js";
-import { attachStudio, studio } from "../dist/studio.js";
+import { attachStudio, installStudioPermissions, studio } from "../dist/studio.js";
 import { attachQuit } from "../dist/quit.js";
 import { allDownloads } from "../dist/window-downloads.js";
 
 const exit = app.exit.bind(app);
-setTimeout(() => exit(1), 20000).unref();
+dialog.showErrorBox = (_, message) => { console.error(message); exit(1); };
+setTimeout(() => exit(1), process.argv.includes("mac-editor") ? 65000 : 20000).unref();
 
 app.whenReady().then(async () => {
   const root = app.getPath("userData");
@@ -29,7 +30,7 @@ app.whenReady().then(async () => {
   const prompts = [];
   let choice = 0;
   dialog.showMessageBoxSync = win => { prompts.push(win.id); return choice; };
-  dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
+  if (mode !== "mac-editor") dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
   const destination = studio + "editor/two?temporary=1#selection";
   let popupSeen;
   const server = createServer((req, res) => {
@@ -49,13 +50,17 @@ app.whenReady().then(async () => {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const local = "http://127.0.0.1:" + server.address().port + "/studio/";
+  let signIn;
   const create = (profile, login, ready) => {
+    signIn = login;
     if (!windows.length) {
       profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] },
         ({ url }, done) => done({ cancel: !url.startsWith(local) }));
       const register = profile.registerPreloadScript.bind(profile);
-      profile.registerPreloadScript = options => register(options.matches
-        ? { ...options, matches: ["http://127.0.0.1/studio/*"] } : options);
+      const loopback = patterns => patterns?.map(pattern => pattern.replace(studio, "http://127.0.0.1/studio/"));
+      profile.registerPreloadScript = options => register({
+        ...options, matches: loopback(options.matches), excludeMatches: loopback(options.excludeMatches),
+      });
       const fetch = profile.fetch.bind(profile);
       profile.fetch = (url, options) => fetch(url.replace(studio, local), options);
     }
@@ -76,6 +81,11 @@ app.whenReady().then(async () => {
     view.on = (name, handler) => name === "did-navigate" || name === "did-navigate-in-page"
       ? on(name, (event, url, ...args) => handler(event, url.replace(local, studio), ...args))
       : on(name, handler);
+    if (mode === "mac-editor") {
+      bind(runtime, win, ready);
+      state(win);
+    }
+    installStudioPermissions(view);
     windows.push(win);
     installMenu(win, login, false, [], ready, [], runtime);
     return { win, open: attachStudio(win, false, login) };
@@ -135,7 +145,12 @@ app.whenReady().then(async () => {
     return exit(0);
   }
 
-  if (mode !== "reopen") writeFileSync(profiles, JSON.stringify({
+  const { attachLinks } = await import("../dist/deep-links.js");
+  const { createWindowState } = await import("../dist/window-state.js");
+  const hidden = mode === "hidden-editor";
+  const bind = mode === "mac-editor" && attachLinks(false, "opendesign-next");
+  const state = mode === "mac-editor" && createWindowState(root);
+  if (!hidden && mode !== "reopen" && mode !== "mac-editor") writeFileSync(profiles, JSON.stringify({
     writerVersion: 1, minReaderVersion: 1, data: {
       guest: crypto.randomUUID(), owner: deriveAccountKey("fixture"), active: "fixture",
     },
@@ -144,6 +159,12 @@ app.whenReady().then(async () => {
   const [first] = windows;
   await once(first.webContents, "did-finish-load");
   const click = id => Menu.getApplicationMenu().getMenuItemById(id).click();
+  if (hidden || mode === "mac-editor") {
+    choice = 1;
+    await verifyMacEditor(first, click, signIn, runtime, hidden);
+    assert.deepEqual(windows, [first]);
+    return exit(0);
+  }
   if (mode === "reopen") {
     assert.equal(first.webContents.getURL(), studio);
     assert.deepEqual(reads, []);
@@ -173,6 +194,35 @@ app.whenReady().then(async () => {
     await source.executeJavaScriptInIsolatedWorld(999, [{ code: "true" }]);
   };
   await source.capturePage();
+  if (mode === "preview") {
+    const root = studio + "api/projects/one/";
+    const opened = [];
+    shell.openExternal = async url => { opened.push(url); };
+    await source.executeJavaScript(`
+      document.body.insertAdjacentHTML("beforeend","<textarea></textarea>");
+      window.addEventListener("beforeunload", () => { window.unloading = true; });
+      true`);
+    await edit(first);
+    for (const [file, target] of [["raw/preview.html", "_self"], ["powered/index.html", "_blank"],
+      ["raw?path=notes.html", "_blank"], ["powered/slides.html", "_self"]]) {
+      await source.executeJavaScript(`Object.assign(document.querySelector("a"),
+        { href: "${root + file}#discard", target: "${target}" }); true`);
+      await popup(20);
+      assert.equal(opened.at(-1), root + file);
+    }
+    for (const [file, action] of [["raw/demo.html", "window.open"], ["powered/demo.html", "location.assign"]]) {
+      await source.executeJavaScript(`document.querySelector("button").onclick = () => ${action}("${root + file}"); true`);
+      await popup(70);
+      assert.equal(opened.at(-1), root + file);
+    }
+    assert.equal(opened.length, 6);
+    assert.equal(await source.executeJavaScript("!!window.unloading"), false);
+    assert.equal(BrowserWindow.getAllWindows().length, 1);
+    assert.equal(source.getURL(), studio + "editor/one");
+    assert.equal(await source.executeJavaScript("document.querySelector('textarea').value"), "draft");
+    console.log("PASS raw and powered same-tab links, new tabs and button used browser and retained editor draft");
+    return exit(0);
+  }
   await popup();
   assert.equal(windows.length, 1, "a preview cannot spawn a project editor");
   await popup(20);
@@ -294,3 +344,114 @@ app.whenReady().then(async () => {
     : "PASS quit checked both drafts and retired both windows");
   exit(0);
 }).catch(error => { console.error(error); exit(1); });
+
+async function verifyMacEditor(win, click, signIn, runtime, portable) {
+  // Exercise only the Mac close/menu policy on Linux. AppKit sheets and
+  // Space transitions stay in the native mac-editor run.
+  function macAction(run) {
+    if (!portable) return run();
+    const original = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { ...original, value: "darwin" });
+    try { return run(); }
+    finally { Object.defineProperty(process, "platform", original); }
+  }
+  const { setEditorFullScreen } = await import("../dist/editor-visibility.js");
+  const { confirmRevealBackup } = await import("../dist/updater.js");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const view = win.webContents;
+  async function hide() {
+    // AppKit emits hide while entering and leaving a Space, even when
+    // isVisible() stays true. Observe the application ordering the window out.
+    const hidden = Promise.withResolvers();
+    const original = win.hide;
+    win.hide = () => {
+      original.call(win);
+      hidden.resolve();
+    };
+    try {
+      macAction(() => win.close());
+      await hidden.promise;
+      assert.ok(!win.isDestroyed() && !win.isVisible());
+    } finally { win.hide = original; }
+  }
+  for (const [id, path] of [["new", "explore"], ["settings", "settings/general"], ["help", "settings/help"]]) {
+    await hide();
+    const loaded = once(view, "did-finish-load");
+    macAction(() => click(id));
+    await loaded;
+    assert.equal(view.getURL(), studio + path);
+    assert.ok(win.isVisible());
+    console.log("PASS hidden menu", id);
+  }
+  if (!portable) {
+    const stop = new AbortController();
+    await hide();
+    const began = once(win, "sheet-begin"), ended = once(win, "sheet-end");
+    const prompt = confirmRevealBackup(win, "fixture", false, stop.signal);
+    await began;
+    assert.ok(win.isVisible());
+    stop.abort();
+    await ended;
+    assert.equal(await prompt, false);
+    console.log("PASS visible update recovery sheet and cancellation");
+  }
+
+  // The verified response is local. The browser uses a real loopback callback.
+  app.on("session-created", profile => {
+    profile.webRequest.onBeforeRequest(({ url }, done) => done({ cancel: !url.startsWith("http://127.0.0.1:") }));
+    profile.fetch = async url => {
+      if (url.endsWith("/exchange")) {
+        await profile.cookies.set({ url: studio, name: "om_session", value: "fixture", httpOnly: true, secure: true, path: "/studio" });
+        return Response.json({ ok: true, user: { id: "A" }, workspaceId: "W" });
+      }
+      return Response.json({ authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" });
+    };
+  });
+  const tab = new BrowserWindow({ show: false, webPreferences: { partition: "browser-fixture" } });
+  for (const slow of portable ? [false] : [false, true]) {
+    const launched = Promise.withResolvers();
+    shell.openExternal = async raw => launched.resolve(new URL(raw));
+    signIn();
+    const start = await launched.promise;
+    await hide();
+    if (slow) {
+      await once(win, "sheet-begin");
+      assert.ok(win.isVisible());
+    }
+    const target = new URL(start.searchParams.get("redirect_uri"));
+    target.searchParams.set("code", "fixture");
+    target.searchParams.set("state", start.searchParams.get("state"));
+    const dismissed = slow && once(win, "sheet-end");
+    const shown = !slow && once(win, "show");
+    await tab.loadURL(target.href);
+    await Promise.all([dismissed, shown]);
+    for (let i = 0; i < 100 && (view.getURL() !== studio || view.isLoading()); i++) await delay(50);
+    assert.ok(win.isVisible());
+    assert.equal(view.getURL(), studio);
+    assert.equal(runtime.getState().session.activeAccountId, "A");
+    console.log("PASS hidden login callback, native waiting sheet", slow);
+  }
+  tab.destroy();
+  if (portable) return;
+  for (const mode of ["normal", "entering", "zoomed"]) {
+    win.setBounds({ x: 80, y: 70, width: 800, height: 530 });
+    if (mode === "zoomed") win.maximize();
+    await delay(400);
+    const events = [];
+    for (const event of ["enter-full-screen", "leave-full-screen"]) win.once(event, () => events.push(event));
+    const entered = once(win, "enter-full-screen");
+    setEditorFullScreen(win, true);
+    if (mode !== "entering") await entered;
+    await hide();
+    assert.deepEqual(events, ["enter-full-screen", "leave-full-screen"]);
+    if (mode === "zoomed") assert.ok(win.isMaximized());
+    app.emit("activate");
+    await delay(700);
+    assert.ok(win.isVisible() && !win.isFullScreen());
+    if (mode === "zoomed") assert.ok(win.isMaximized());
+    await view.executeJavaScript("document.querySelector('textarea').focus()");
+    await view.insertText(mode);
+    assert.ok((await view.executeJavaScript("document.querySelector('textarea').value")).includes(mode));
+    console.log("PASS fullscreen hide, activate and edit", mode);
+  }
+}
