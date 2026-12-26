@@ -1,9 +1,10 @@
+import { openProjectPreview } from "./project-preview.js";
 import { revealEditor } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { dialog, type BrowserWindow } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import { confirmLeave } from "./close.js";
-import { isStudioSite, projectId, studio } from "./project-route.js";
+import { projectId, studio, studioRole } from "./project-route.js";
 
 type Routing = {
   open(url?: string): void;
@@ -34,8 +35,10 @@ export function attachProjectWindows(
   }
   function open(url?: string) {
     if (win.isDestroyed() || !ready()) return;
+    const role = url && studioRole(url);
+    if (url && role === "preview") return openProjectPreview(win, url);
     const id = url && projectId(url);
-    if (url && (!isStudioSite(url) || (id && focus(id, true)))) return;
+    if (url && (!role || (id && focus(id, true)))) return;
     // Bound popup fan-out even when a page loops window.open.
     if (owners.size >= 8) {
       if (!url) fireAndLog(dialog.showMessageBox(win, {

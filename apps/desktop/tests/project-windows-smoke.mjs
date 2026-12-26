@@ -10,7 +10,7 @@ import { deriveAccountKey } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { openAccountWindows } from "../dist/account-windows.js";
 import { installMenu } from "../dist/menu.js";
-import { attachStudio, studio } from "../dist/studio.js";
+import { attachStudio, installStudioPermissions, studio } from "../dist/studio.js";
 import { attachQuit } from "../dist/quit.js";
 import { allDownloads } from "../dist/window-downloads.js";
 
@@ -31,9 +31,11 @@ app.whenReady().then(async () => {
   dialog.showMessageBoxSync = win => { prompts.push(win.id); return choice; };
   if (mode !== "mac-editor") dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
   const destination = studio + "editor/two?temporary=1#selection";
-  let popupSeen;
+  let popupSeen, previewDocument;
   const server = createServer((req, res) => {
-    if (req.url.endsWith("auth/me") || req.url.endsWith("api/projects")) {
+    if (previewDocument && req.url === "/studio/api/projects/one/raw/preview.html?theme=1") {
+      res.setHeader("Content-Type", "text/html").end(previewDocument);
+    } else if (req.url.endsWith("auth/me") || req.url.endsWith("api/projects")) {
       reads.push(req.url);
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(req.url.endsWith("auth/me") ? { authenticated: true, user: { id: "fixture" } }
@@ -56,8 +58,10 @@ app.whenReady().then(async () => {
       profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] },
         ({ url }, done) => done({ cancel: !url.startsWith(local) }));
       const register = profile.registerPreloadScript.bind(profile);
-      profile.registerPreloadScript = options => register(options.matches
-        ? { ...options, matches: ["http://127.0.0.1/studio/*"] } : options);
+      const loopback = patterns => patterns?.map(pattern => pattern.replace(studio, "http://127.0.0.1/studio/"));
+      profile.registerPreloadScript = options => register({
+        ...options, matches: loopback(options.matches), excludeMatches: loopback(options.excludeMatches),
+      });
       const fetch = profile.fetch.bind(profile);
       profile.fetch = (url, options) => fetch(url.replace(studio, local), options);
     }
@@ -82,6 +86,7 @@ app.whenReady().then(async () => {
       bind(runtime, win, ready);
       state(win);
     }
+    installStudioPermissions(view);
     windows.push(win);
     installMenu(win, login, false, [], ready, [], runtime);
     return { win, open: attachStudio(win, false, login) };
@@ -103,6 +108,7 @@ app.whenReady().then(async () => {
       bind(runtime, win, ready);
       state(win);
     }
+    installStudioPermissions(view);
     windows.push(win);
       group.editors.set(win, { directCount: 0, saveCount: 0, children: new Set(), disposeFeedback() {} });
       win.once("closed", () => group.editors.delete(win));
@@ -194,16 +200,50 @@ app.whenReady().then(async () => {
   };
   await source.capturePage();
   if (mode === "preview") {
-    const target = studio + "api/projects/one/raw?path=preview.html#part";
+    const target = studio + "api/projects/one/raw/preview.html?theme=1#part";
+    const external = "https://example.org/read";
+    const opened = [];
+    shell.openExternal = async url => { opened.push(url); };
+    previewDocument = `<title>Project document</title>
+      <style>body{margin:0}a{display:block;width:160px;height:50px}</style>
+      <script>document.title="script ran"</script>
+      <a href="${destination}" target="_blank">Editor</a>
+      <a href="${external}" target="_blank">External</a>`;
+    // Use the same isolated HTTP server and preload filters as the editor.
+    app.once("browser-window-created", (_, preview) => {
+      const load = preview.loadURL.bind(preview);
+      preview.loadURL = url => {
+        assert.equal(url, target);
+        return load(url.replace(studio, local));
+      };
+    });
+    const created = once(app, "browser-window-created");
     await source.executeJavaScript(`document.querySelector("button").onclick = () => window.open("${target}");
       document.body.insertAdjacentHTML("beforeend","<textarea></textarea>");true`);
     await edit(first);
     await popup(70);
-    const preview = windows[1];
+    const [, preview] = await created;
     assert.ok(preview && preview !== first);
     if (preview.webContents.isLoading()) await once(preview.webContents, "did-stop-loading");
-    assert.equal(preview.webContents.getURL(), target);
+    assert.equal(preview.webContents.getURL(), target.replace(studio, local));
     assert.equal(preview.webContents.session, source.session);
+    assert.equal(preview.webContents.getTitle(), "Project document");
+    await focus(preview);
+    const child = preview.webContents;
+    assert.equal(await child.executeJavaScriptInIsolatedWorld(999, [{
+      code: "typeof window.hasUnsent + ':' + typeof window.takeLinkClick",
+    }]), "undefined:undefined");
+    const { setTimeout: delay } = await import("node:timers/promises");
+    for (const y of [20, 70]) {
+      child.sendInputEvent({ type: "mouseMove", x: 20, y });
+      await delay(120);
+      for (const type of ["mouseDown", "mouseUp"]) child.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
+      await delay(150);
+    }
+    assert.deepEqual(opened, [external]);
+    assert.equal(child.getURL(), target.replace(studio, local));
+    assert.equal(windows.length, 1);
+    assert.equal(BrowserWindow.getAllWindows().length, 2);
     assert.equal(source.getURL(), studio + "editor/one");
     assert.equal(await source.executeJavaScript("document.querySelector('textarea').value"), "draft");
     console.log("PASS preview opened with the same session and retained the editor draft");

@@ -14,7 +14,22 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = new EventEmitter(), powerMonitor = new EventEmitter();
-  export const Menu = {}, dialog = {}, shell = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export const Menu = {}, dialog = {}, shell = {}, session = {}, net = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export class BrowserWindow extends EventEmitter {
+    constructor(options) {
+      super();
+      app.preview = this;
+      this.options = options;
+      this.webContents = Object.assign(new EventEmitter(), {
+        session: options.webPreferences.session, getURL: () => this.url,
+        setWindowOpenHandler(handler) { this.popup = handler; }, isDestroyed: () => false,
+      });
+    }
+    isDestroyed() { return !!this.destroyed; }
+    destroy() { this.destroyed = true; this.emit("closed"); }
+    isFocused() { return true; }
+    async loadURL(url) { this.url = url; }
+  }
   export class Notification extends EventEmitter {
     static isSupported() { return true; }
     show() { app.note = this; }
@@ -29,7 +44,7 @@ const hooks = registerHooks({
 });
 const { BrowserWindow, app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
-const { attachStudio, studio } = await import("../dist/studio.js");
+const { attachStudio, installStudioPermissions, studio } = await import("../dist/studio.js");
 const { attachMenuNavigation } = await import("../dist/menu-navigation.js");
 const { desktopMenu } = await import("../dist/desktop-menu.js");
 const { attachLinks } = await import("../dist/deep-links.js");
@@ -56,7 +71,7 @@ async function setup(t: TestContext, withStudio = false) {
   dialog.showErrorBox = () => events.emit("error", Error("Unexpected sign-in failure"));
   session.fromPartition = (name: string) => {
     if (!profiles.has(name)) profiles.set(name, Object.assign(new EventEmitter(), {
-      name, registerPreloadScript() {}, webRequest: { onHeadersReceived() {} },
+      name, registerPreloadScript() {}, unregisterPreloadScript() {}, webRequest: { onHeadersReceived() {} },
       cookies: { async remove() {}, async flushStore() {} },
       flushStorageData() {}, async closeAllConnections() {},
     }));
@@ -83,7 +98,7 @@ async function setup(t: TestContext, withStudio = false) {
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
-      isDestroyed: () => destroyed, destroy() { destroyed = true; win.emit("closed"); },
+      isDestroyed: () => destroyed, destroy() { destroyed = true; win.webContents.emit("destroyed"); win.emit("closed"); },
       isFullScreen: () => false, isSimpleFullScreen: () => false, isEnabled: () => true,
       isVisible: () => visible, show() { visible = true; win.emit("show"); },
       hide() { visible = false; win.emit("hide"); events.emit("hidden"); }, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
@@ -709,10 +724,16 @@ async function pair(t: TestContext) {
   return { ...f, first, second, popup };
 }
 
-it("opens a trusted Studio preview in a sibling without navigating the editor", budget, async t => {
+for (const file of ["raw?path=preview.html#section", "raw/nested/preview.html?theme=1#part", "powered/index.html"])
+it("keeps project content out of the editor group: " + file, budget, async t => {
   const { first, second, window } = await pair(t);
   const view = first.webContents;
-  const url = studio + "api/projects/one/raw?path=preview.html#section";
+  const url = studio + "api/projects/one/" + file;
+  app.preview = undefined;
+  let check, requestPermission;
+  view.session.setPermissionCheckHandler = handler => { check = handler; };
+  view.session.setPermissionRequestHandler = handler => { requestPermission = handler; };
+  installStudioPermissions(view);
   const request = { url, referrer: { url: view.getURL() } };
   view.executeJavaScriptInIsolatedWorld = async () => undefined;
   view.popup(request);
@@ -722,13 +743,25 @@ it("opens a trusted Studio preview in a sibling without navigating the editor", 
   view.popup({ ...request, postBody: {} });
   await tick();
   assert.equal(window(), second);
+  assert.equal(app.preview, undefined);
   view.popup(request);
   await tick();
-  const preview = window();
-  assert.notEqual(preview, second);
+  const preview = app.preview;
+  assert.equal(window(), second);
+  assert.equal(preview.options.webPreferences.javascript, false);
+  assert.equal(preview.options.webPreferences.preload, undefined);
+  assert.equal(preview.options.parent, first);
+  const child = preview.webContents;
+  const details = { isMainFrame: true, requestingUrl: url };
+  assert.equal(check(child, "clipboard-sanitized-write", new URL(studio).origin, details), false);
+  requestPermission(child, "clipboard-sanitized-write", allowed => assert.equal(allowed, false), details);
+  assert.equal(child.popup({ url: studio + "editor/three" }).action, "deny");
+  assert.equal(window(), second);
   assert.equal(preview.webContents.getURL(), url);
   assert.equal(preview.webContents.session, view.session);
   assert.equal(view.getURL(), studio + "editor/one");
+  first.destroy();
+  assert.ok(preview.isDestroyed());
 });
 
 it("focuses duplicate project requests including pending loads and closes only one sibling", budget, async t => {
@@ -1112,14 +1145,19 @@ for (const action of ["none", "cancel", "hide", "quit", "cancel quit", "destroy"
     if (commits) assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
   });
 }
-it("missing Downloads",budget,async t=>{
-  const f=await setup(t);
-  const original=app.getPath;
-  const notices=[];
-  dialog.showMessageBox=async (_,x)=>notices.push(x.message);
-  for (const allow of ["documents","home","none"]) {
-    app.getPath=key=>{if(key==="userData")return original();if(key===allow)return join(tmpdir(),key);throw Error("missing")};
-    assert.equal(downloadPath(f.window(),"out.txt"),allow==="none"?"out.txt":join(tmpdir(),allow,"out.txt"));
+
+it("suggests documents, home, then a bare filename when Downloads is unavailable", budget, async t => {
+  const f = await setup(t);
+  const original = app.getPath;
+  const notices = [];
+  dialog.showMessageBox = async (_, options) => notices.push(options.message);
+  for (const allow of ["documents", "home", "none"]) {
+    app.getPath = key => {
+      if (key === "userData") return original();
+      if (key === allow) return join(tmpdir(), key);
+      throw Error("missing");
+    };
+    assert.equal(downloadPath(f.window(), "out.txt"), allow === "none" ? "out.txt" : join(tmpdir(), allow, "out.txt"));
   }
-  assert.equal(notices.length,1);
+  assert.equal(notices.length, 1);
 });

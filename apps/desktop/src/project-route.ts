@@ -9,14 +9,26 @@ export function projectId(raw: string): string | undefined {
   return match ? match[1] : undefined;
 }
 
-export function isStudioSite(raw: string): boolean {
+// These endpoints serve the project's own bytes, including arbitrary HTML.
+export const previewPatterns: string[] = [studio, "https://apps.open-design.ai/"].flatMap(base =>
+  ["raw", "powered"].map(route => base + "api/projects/*/" + route + "*"));
+
+export function studioRole(raw: string): "editor" | "preview" | undefined {
   const url = URL.parse(raw);
-  if (!url || url.username || url.password || /%2f|%5c/i.test(url.pathname)) return false;
+  if (!url || url.username || url.password || /%2f|%5c/i.test(url.pathname)) return;
   let path = url.pathname;
-  if (url.origin === new URL(studio).origin && path.startsWith("/studio/")) {
-    path = path.slice("/studio".length);
-  } else if (url.origin !== "https://apps.open-design.ai") return false;
+  if (url.href.startsWith(studio)) path = path.slice("/studio".length);
+  else if (url.origin !== "https://apps.open-design.ai") return;
+  // Only canonical preview routes match the partition preload exclusions.
+  const preview = /^\/api\/projects\/[^/]+\/(?:raw|powered)(?:\/|$)/;
+  if (preview.test(path)) return "preview";
   try {
-    return !/^\/+auth(?:\/|$)/i.test(decodeURIComponent(path));
-  } catch { return false; }
+    path = decodeURIComponent(path).replace(/^\/+/, "/").toLowerCase();
+    if (!preview.test(path) && !/^\/auth(?:\/|$)/.test(path)) return "editor";
+  } catch { /* Reject malformed paths. */ }
+  return;
+}
+
+export function isStudioSite(raw: string): boolean {
+  return studioRole(raw) === "editor";
 }

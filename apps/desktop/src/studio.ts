@@ -4,7 +4,7 @@ import { displayName } from "./next-identity.js";
 import { isCloseProbe } from "./close.js";
 import { attachProfileScript } from "./profile-scripts.js";
 import { projectsFor } from "./project-windows.js";
-import { isStudioSite, projectId, studio } from "./project-route.js";
+import { isStudioSite, projectId, studio, studioRole } from "./project-route.js";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
@@ -215,7 +215,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
     const button = popupReferrer === undefined ? undefined : activeButton;
-    const sibling = popupReferrer !== undefined && isStudioSite(raw) ? projectsFor(win) : undefined;
+    const sibling = popupReferrer !== undefined && studioRole(raw) ? projectsFor(win) : undefined;
     const target = sibling ? { url: raw, billing: false } : browserTarget(raw);
     const source = view.getURL();
     if (!target || !isStudioSite(source) || (target.billing && !source.startsWith(studio))) return;
