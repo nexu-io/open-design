@@ -8,7 +8,7 @@ import { fixtures, hosted } from './fixtures.mjs';
 import { exercise } from './exercise.mjs';
 
 const text = { type:'string' };
-const { values } = parseArgs({options:{'samples-only':{type:'boolean'},profiles:{type:"boolean"},timings:text,minutes:text,lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
+const { values } = parseArgs({options:{'after-entry':{type:'boolean'},'samples-only':{type:'boolean'},profiles:{type:"boolean"},timings:text,minutes:text,lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
   releases:{type:'boolean',default:false},history:text}});
 const out = resolve(values.out ?? 'edge-windows-results');
 const quick = process.env.GITHUB_EVENT_NAME === 'pull_request';
@@ -28,7 +28,11 @@ if (values['samples-only'] && (values.releases || !count)) throw Error('Expected
 const all = values['samples-only'] ? complete.slice(-count) : complete;
 const times = values.timings ? JSON.parse(readFileSync(resolve(values.timings),'utf8')) : {};
 if (values.lane && !['script','exe'].includes(values.lane)) throw Error('Unknown Windows lane');
-const selectedRows = all.filter(({axes:a}) => values.profiles ? ['short','account'].includes(a.condition) :
+// Incremental comparison only. Keep prior pre-entry results under their
+// original SHA. Never use this selection for a full release run.
+const eligible = values['after-entry'] ? all.filter(({axes:a}) =>
+  a.mode !== 'script' || ![a.source,a.tmp].some(key => ['long','max'].includes(key))) : all;
+const selectedRows = eligible.filter(({axes:a}) => values.profiles ? ['short','account'].includes(a.condition) :
   !values.lane || (values.lane === 'script' ? a.mode === 'script' : a.mode !== 'script'));
 if (values.shard === 'auto') {
   const budget = Number(values.minutes ?? 25)*60000;

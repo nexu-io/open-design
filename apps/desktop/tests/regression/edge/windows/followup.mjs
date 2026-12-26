@@ -31,13 +31,18 @@ for (const {phase,action} of phases()) {
 }
 for (const phase of ['prepared','preserved']) add('lost-'+phase,{...base,phase,loss:'yes'});
 add('three-installs',{...base,rounds:'3'});
-if (selection === 'moves') {
+if (selection === 'recovery') {
+  for (let k=cases.length-1;k>=0;k--) if (cases[k].axes.check==='policy') cases.splice(k,1);
+} else if (selection === 'moves') {
   cases.length = 0;
   for (const {phase,action} of phases()) {
     if (action !== 'install' && phase !== 'preserved') continue;
     // Before the new folder exists, move a saved folder from the preceding
     // successful install. Later stops move the current transaction's folder.
     const early = ['target-path','source-open','preflight','extract','extracting','prepared'].includes(phase);
+    if (!early) for (const resume of ['install','uninstall']) {
+      add('replace-'+phase+'-'+resume,{...base,phase,move:'move',replacement:'yes',resume});
+    }
     for (const move of ['move','rename']) {
       for (const resume of early ? ['install'] : ['install','upgrade','uninstall','interrupt']) {
         add([move,phase,resume].join('-'),{...base,phase,move,resume,

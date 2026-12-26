@@ -27,6 +27,7 @@ export function verifyRecovery({a,watch,programs,root,id,pending,current,scratch
       const intent = read(join(programs,file));
       const name = leaf(intent);
       check(file === '.'+id+'.'+intent.id+'.saved.json' && expected.has(name),'wrong-receipt');
+      if (moved.has(name) && !a.historical) check(intent.savedLocation === 'unconfirmed','stale-saved-location');
       const doc = within(scratch,join(moved.get(name) ?? join(programs,name),'my notes.txt'));
       check(readFileSync(doc,'utf8') === expected.get(name),'wrong-document');
     }
@@ -56,7 +57,19 @@ export function verifyRecovery({a,watch,programs,root,id,pending,current,scratch
         const name = leaf(intent);
         relocate(name);
         expected.set(name,'private:'+label);
-        if (a.resume === 'interrupt') transaction(stage('again'),'install',23,'verified');
+        if (a.resume === 'interrupt') {
+          transaction(stage('again'),'install',23,'verified');
+          const intentAgain = read(pending);
+          check(leaf(intentAgain) === name && intentAgain.savedLocation === 'unconfirmed','lost-move-on-interrupt');
+        }
+        if (a.replacement) {
+          const old = within(scratch,join(programs,name));
+          watch.put(old,'unrelated','unrelated.txt');
+          const refusal = transaction(stage('conflict'),a.resume,18);
+          check(/saved folder was replaced.*retry/i.test(refusal.stderr) && existsSync(pending),'unclear-conflict');
+          watch.moveSaved(old,join(scratch,'replacement'));
+          pass('foreign-folder','Replacement rejected with code 18 and advice, foreign file unchanged');
+        }
         const next = stage('after-user-move');
         if (a.resume === 'uninstall') {
           transaction(next,'uninstall');
