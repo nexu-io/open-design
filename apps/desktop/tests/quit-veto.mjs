@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow } from "electron";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { attachQuit } from "../dist/quit.js";
-import { observeDialogs } from "./quit-dialog.mjs";
+import { observeDialogs, requireEditorReady } from "./quit-dialog.mjs";
 
 const mode = process.argv.at(-1);
 assert.ok(["force", "force-edit", "discard-edit", "ordinary"].includes(mode));
@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
     assert.equal(await view.executeJavaScript("document.title"), await read());
     assert.ok((await read()).endsWith(value));
   }
-  assert.ok(await view.executeJavaScript("document.activeElement === document.querySelector('textarea')"));
+  await requireEditorReady(view);
   let witnessed = false, hung = false, writes = 0;
   if (!force) await type("draft");
   const run = view.executeJavaScriptInIsolatedWorld.bind(view);

@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { observeDialogs } from "./quit-dialog.mjs";
+import { observeDialogs, requireEditorReady } from "./quit-dialog.mjs";
 import { app, BrowserWindow } from "electron";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
  const ready=once(v,'did-finish-load');
  open(source); await ready;
  if(v.isLoadingMainFrame()) await once(v,'did-stop-loading');
- assert.ok(await v.executeJavaScript('document.activeElement === document.querySelector("textarea")'));
+ await requireEditorReady(v);
  await v.insertText("draft");
  assert.equal(await v.executeJavaScript("document.title"),"draft");
  assert.equal(v.getURL(),local+"editor/offline");

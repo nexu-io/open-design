@@ -26,3 +26,15 @@ export function observeDialogs(expected = "leave") {
   };
   return { prompts, notices, cancelled: text.en.leaveCancelled };
 }
+
+// The load event can precede autofocus. Observe the browser's focus event
+// without activating the window, changing selection or extending its deadline.
+export async function requireEditorReady(view) {
+  const ready = await view.executeJavaScript(`new Promise(resolve => {
+    const field = document.querySelector("textarea[autofocus]");
+    if (!field || document.activeElement === field) return resolve(!!field);
+    field.addEventListener("focus", () => resolve(document.activeElement === field), { once: true });
+  })`, false);
+  assert.ok(ready);
+  assert.ok(await view.executeJavaScript("document.activeElement === document.querySelector('textarea')", false));
+}
