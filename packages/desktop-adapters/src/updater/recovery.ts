@@ -87,6 +87,11 @@ function clearAttempt(root: string, id: string): void {
   else unlinkSync(filePath);
 }
 
+function busy(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return code === "EBUSY" || (process.platform === "win32" && (code === "EPERM" || code === "EACCES"));
+}
+
 async function acknowledge(root: string, id: string): Promise<void> {
   for (const wait of [0, 25, 75]) {
     if (wait) await delay(wait);
@@ -94,17 +99,20 @@ async function acknowledge(root: string, id: string): Promise<void> {
       // A dialog or retry timer may outlive the original attempt.
       clearAttempt(root, id);
       return;
-    } catch { /* Retry transient sharing violations without blocking the GUI. */ }
+    } catch (error) {
+      if (!busy(error)) break;
+    }
   }
-  try { receipt(root).write(id); }
-  catch {
-    // The fallback profile lock can itself be briefly busy. Never overwrite
-    // a newer handoff's receipt while waiting for it.
-    await delay(25);
+  for (const wait of [0, 25]) {
+    if (wait) await delay(wait);
     try {
       if (identity(root) === id) receipt(root).write(id);
-    } catch { console.warn("Unable to persist update notice acknowledgement"); }
+      return;
+    } catch (error) {
+      if (!busy(error)) break;
+    }
   }
+  console.warn("Unable to persist update notice acknowledgement");
 }
 
 export function readUpdateAttempt(root: string): UpdateAttempt | undefined {

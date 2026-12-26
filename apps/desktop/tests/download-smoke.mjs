@@ -18,7 +18,7 @@ export async function overwriteSmoke(root, localUrl) {
       webContents: view, isDestroyed: () => false, isFocused: () => true,
       setProgressBar(value) { bars.push(value); },
     });
-    const downloads = attachDownloads(win, ["https://assets.open-design.ai"]);
+    const downloads = attachDownloads(win, ["https://assets.open-design.ai"], {});
     for (const mode of ["new", "just-created", "existing", "changed", "during"]) {
       bars.length = 0;
       const target = join(folder, mode + ".txt");

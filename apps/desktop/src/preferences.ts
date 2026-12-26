@@ -3,7 +3,7 @@ import { nativeOptions } from "./native-options.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { type HealthReports, quarantineCorruptFile, SafeJsonFile } from "@open-design/desktop-adapters";
+import { type HealthReports, SafeJsonFile } from "@open-design/desktop-adapters";
 import { loginItem } from "./login-item.js";
 import { requestRestart } from "./quit.js";
 
@@ -12,11 +12,10 @@ const schema = z.object({
   downloadNotifications: z.boolean().catch(true),
   taskNotifications: z.boolean().catch(false),
 });
-const preferencePath = () => join(dirname(app.getPath("userData")), "preferences.json");
 
 function storage() {
   return new SafeJsonFile({
-    filePath: preferencePath(), schema,
+    filePath: join(dirname(app.getPath("userData")), "preferences.json"), schema,
     currentReaderVersion: 1, currentWriterVersion: 1,
   });
 }
@@ -24,7 +23,7 @@ function storage() {
 function read() {
   try {
     const saved = storage().read();
-    if (saved?.writerVersion === 1) return saved.data;
+    if (saved) return saved.data;
   } catch { /* Preferences must never block boot. */ }
   return schema.parse({});
 }
@@ -73,8 +72,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       const file = storage();
       let current;
       try { current = file.read(); }
-      catch { quarantineCorruptFile(preferencePath(), schema); }
-      if (current && current.writerVersion !== 1) throw Error("Unknown preferences version");
+      catch { file.quarantineCorrupt(); }
       file.write({ ...(current?.data ?? schema.parse({})), [key]: item.checked });
     } catch {
       item.checked = read()[key];

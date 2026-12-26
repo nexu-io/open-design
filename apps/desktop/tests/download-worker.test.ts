@@ -1,6 +1,7 @@
+import { createDownloadPart } from "@open-design/desktop-adapters";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +19,8 @@ for (const [kind, headers, total] of [
   it("reports " + kind + " worker bytes at 100 ms intervals and on known completion", async t => {
     const root = mkdtempSync(join(tmpdir(), "worker-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = join(root, "part");
+    const part = await createDownloadPart(join(root, "fixture"));
+    const { path } = part;
     const messages: unknown[] = [];
     const port = Object.assign(new EventEmitter(), { postMessage: (data: unknown) => messages.push(data) });
     Object.assign(process, { parentPort: port });
@@ -40,7 +42,7 @@ for (const [kind, headers, total] of [
     });
     try { await import("../dist/download-worker.js?" + kind); }
     finally { hooks.deregister(); }
-    port.emit("message", { data: { url: "https://assets.invalid/file", path } });
+    port.emit("message", { data: { url: "https://assets.invalid/file", ...part } });
     assert.equal(await exited.promise, 0);
     assert.equal(readFileSync(path, "utf8"), "xxxx");
     assert.deepEqual(messages.pop(), { result: "completed" });
@@ -49,11 +51,12 @@ for (const [kind, headers, total] of [
 }
 
 for (const [kind, expected] of [
-  ["full", "failed"], ["offline", "interrupted"], ["ignored range", "interrupted"], ["missing", "failed"],
+  ["full", "failed"], ["offline", "interrupted"], ["ignored range", "interrupted"], ["missing", "failed"], ["replaced", "failed"],
 ]) it("returns a clean worker outcome for " + kind + " without changing partial bytes", async t => {
   const root = mkdtempSync(join(tmpdir(), "worker-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = join(root, "part");
+  const ref = await createDownloadPart(join(root, "fixture"));
+  const { path } = ref;
   writeFileSync(path, "ab");
   const partial = { etag: '"v1"', total: 4, offset: 2 };
   const messages: unknown[] = [];
@@ -65,6 +68,12 @@ for (const [kind, expected] of [
   net.fetch = async () => {
     if (kind === "full") return { status: 200, headers: new Headers({ "content-length": String(Number.MAX_SAFE_INTEGER) }), body: [] };
     if (kind === "offline") throw Error("offline");
+    if (kind === "replaced") {
+      renameSync(path, path + ".old");
+      writeFileSync(path, "ab");
+      const headers = new Headers({ etag: partial.etag, "content-range": "bytes 2-3/4" });
+      return { status: 206, headers, body: [Buffer.from("cd")] };
+    }
     return { status: kind === "missing" ? 404 : 200, headers: new Headers() };
   };
   const hooks = registerHooks({
@@ -74,7 +83,7 @@ for (const [kind, expected] of [
   });
   try { await import("../dist/download-worker.js?" + kind); }
   finally { hooks.deregister(); }
-  port.emit("message", { data: { url: "https://assets.invalid/file", path, partial: kind === "full" ? undefined : partial } });
+  port.emit("message", { data: { url: "https://assets.invalid/file", ...ref, partial: kind === "full" ? undefined : partial } });
   assert.equal(await exited.promise, 0);
   assert.deepEqual(messages, [kind === "full" ? { result: "failed", reason: "full" } : kind === "offline" ? { result: "interrupted", partial } : { result: expected }]);
   assert.equal(readFileSync(path, "utf8"), "ab");

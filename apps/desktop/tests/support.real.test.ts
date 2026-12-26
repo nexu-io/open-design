@@ -39,6 +39,11 @@ for (const [label, bytes] of Object.entries({
     writeFileSync(path, bytes);
     const start = () => armStartup(root, "test");
     assert.equal(start().crashes, 1);
+    if (label === "future") {
+      assert.equal(readFileSync(path, "utf8"), bytes);
+      assert.ok(!readdirSync(root).some(name => name.includes(".corrupt-")));
+      return;
+    }
     const [backup] = readdirSync(root).filter(name => name.startsWith("boot-sentinel.json.corrupt-"));
     assert.ok(backup);
     assert.equal(readFileSync(join(root, backup), "utf8"), bytes);

@@ -1,6 +1,7 @@
 // Use an isolated Electron profile. No network, installer or login-item writes.
 import { app, BrowserWindow, dialog } from "electron";
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -97,6 +98,7 @@ app.whenReady().then(async () => {
   const attempt = runtime.getState().quit.attempt;
   runtime.dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: Math.round(performance.now()) });
   await win.loadURL("data:text/html,<p>clean</p>");
+  if (win.webContents.isLoadingMainFrame()) await once(win.webContents, "did-stop-loading");
   const approved = Promise.withResolvers();
   dialog.showMessageBoxSync = (_, { message }) => {
     prompts.push(message.includes("OpenDesign") ? "ordinary" : "draft");

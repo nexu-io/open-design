@@ -67,6 +67,7 @@ app.whenReady().then(async () => {
     const result = await attempt;
     const success = ["success", "slow-exchange", "slow-browser"].includes(mode);
     assert.equal(result?.accountId, success ? "A" : undefined);
+    if (!win.isFocused()) await once(win, "focus", { signal: AbortSignal.timeout(1500) });
     assert.ok(win.isVisible() && win.isFocused());
     if (mode === "cancel" || mode === "slow-browser") assert.match(notices[0], /Waiting for browser sign-in/);
     else if (mode === "timeout") assert.match(notices[0], /timed out/);

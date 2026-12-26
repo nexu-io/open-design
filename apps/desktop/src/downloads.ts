@@ -3,33 +3,22 @@ import type { DesktopShellRuntime } from "./main.js";
 import storageCopy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
 import { probeFolder } from "./download-folder.js";
-import { storageFailure, type StorageFailure } from "./storage-errors.js";
+import { downloadName as suggestion, storageFailure, type StorageFailure } from "@open-design/desktop-core";
 import type { windowProgress } from "./job-feedback.js";
 import type { PartialDownload } from "./download-worker.js";
 import { useChinese as chinese, downloadPath, options } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
-import { link, lstat, mkdtemp, rm, rmdir } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fireAndLog } from "@open-design/desktop-adapters";
+import { createDownloadPart, removePart, publishDownload, fireAndLog } from "@open-design/desktop-adapters";
 import { attachDownloadFeedback } from "./download-feedback.js";
 import { isStudioSite } from "./studio.js";
 
 class SaveFailure extends Error {
   readonly reason: StorageFailure;
   constructor(reason: StorageFailure) { super(); this.reason = reason; }
-}
-
-// A retry can save into this directory while the previous cleanup is stalled.
-// Remove only this attempt's part and let the filesystem enforce emptiness.
-async function removePart(path: string): Promise<void> {
-  await rm(path, { force: true });
-  try { await rmdir(dirname(path)); }
-  catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== "ENOTEMPTY" && code !== "EEXIST" && code !== "ENOENT") throw error;
-  }
 }
 
 async function waitForCleanup(removal: Promise<void>): Promise<void> {
@@ -58,13 +47,6 @@ export interface Downloads {
   disposeFeedback(): void;
 }
 
-function suggestion(raw: string): string {
-  const name = raw.replace(/[\\/:*?"<>|\p{Bidi_Control}\p{Cc}]/gu, "_").replace(/[. ]+$/, "");
-  if (!name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "download";
-  if (Buffer.byteLength(name) <= 240) return name;
-  const suffix = /\.[a-z0-9]{1,12}$/i.exec(name)?.[0] ?? "";
-  return Array.from(name).slice(0, 56).join("") + suffix;
-}
 
 type DownloadHandler = (event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents) => void;
 const sources = new WeakMap<Electron.Session, { handlers: Map<Electron.WebContents, DownloadHandler>; route: DownloadHandler }>();
@@ -94,7 +76,7 @@ function attachDownloadSource(win: BrowserWindow, handler: DownloadHandler): () 
   };
 }
 
-export function attachDownloads(win: BrowserWindow, origins: readonly string[], runtime?: DesktopShellRuntime, bar?: ReturnType<typeof windowProgress>): Downloads {
+export function attachDownloads(win: BrowserWindow, origins: readonly string[], runtime: DesktopShellRuntime, bar?: ReturnType<typeof windowProgress>): Downloads {
   const refreshFolder = () => {
     const directory = options().directory;
     if (directory) void probeFolder(directory);
@@ -389,12 +371,11 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
       });
       if (choice.response !== 1 || stale()) return;
     }
-    const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
-    let path = join(directory, "part");
+    const target = result.filePath;
+    let part = await createDownloadPart(target);
     let transfer: ReturnType<typeof feedback.start> | undefined;
     try {
       let partial: PartialDownload | undefined;
-      let attempt = 0;
       for (;;) {
         await waitForEditor();
         if (stale()) return;
@@ -415,7 +396,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
         });
         const code = await new Promise<number>(resolve => {
           child.once("exit", code => { children.delete(child); resolve(code); });
-          child.once("spawn", () => child.postMessage({ url, path, partial }));
+          child.once("spawn", () => child.postMessage({ url, partial, ...part }));
         });
         // A clean exit alone cannot authorize publishing a partial file.
         if (code !== 0) throw Error("Worker exited unexpectedly");
@@ -431,8 +412,8 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
         if (response !== 0 || stale()) return;
         partial = next;
         if (!partial) {
-          await rm(path, { force: true });
-          path = join(directory, "part-" + ++attempt);
+          await removePart(part);
+          part = await createDownloadPart(target);
         }
       }
       // Link is exclusive even if another editor saves immediately before publication.
@@ -441,7 +422,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
         if (stale()) return;
         const destination = index ? join(dir, `${name} (${index})${ext}`) : result.filePath;
         try {
-          await link(path, destination);
+          await publishDownload(part, destination);
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code === "EEXIST" && index < 999) continue;
           throw error;
@@ -458,8 +439,8 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
       if (stale()) transfer?.finish({ state: "cancelled" });
       // The queue may move on after 250 ms. Installation waits for the
       // actual removal, even when it starts after this editor was retired.
-      const removal = removePart(path);
-      if (runtime) retainTransfer(runtime, removal);
+      const removal = removePart(part);
+      retainTransfer(runtime, removal);
       const cleanup = waitForCleanup(removal);
       cleaning.add(cleanup);
       void cleanup.then(() => cleaning.delete(cleanup));

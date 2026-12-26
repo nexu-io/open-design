@@ -1,9 +1,10 @@
 import { createHash, createPublicKey } from "node:crypto";
-import { mkdtemp, open, readdir, rm, rmdir, statfs, unlink } from "node:fs/promises";
+import { open, readdir, statfs } from "node:fs/promises";
 import { get as httpGet, type IncomingMessage } from "node:http";
 import { get as httpsGet } from "node:https";
 import { join } from "node:path";
 import { verifySignedEnvelope } from "@open-design/desktop-core";
+import { createPrivateStage, fileId, reclaimStage } from "../storage/staging.js";
 import { UpdateFailure, updateFailureKind } from "./failure.js";
 import { z } from "zod";
 
@@ -121,18 +122,15 @@ async function receive(
   return total;
 }
 
-// Only reclaim the exact download layout. Never recursively sweep a user
-// directory or an adjacent Mac rollback bundle, which may be the only copy.
+// The layout selects candidates. Only an intact receipt authorizes cleanup.
 export async function cleanUpdateStaging(parent: string): Promise<void> {
   for (const entry of await readdir(parent, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^od-update-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
     const dir = join(parent, entry.name);
     try {
       const files = await readdir(dir, { withFileTypes: true });
-      if (files.length === 1 && files[0]!.isFile() && /^[a-f0-9]{64}\.(zip|exe)$/.test(files[0]!.name)) {
-        await unlink(join(dir, files[0]!.name));
-      }
-      await rmdir(dir);
+      const blob = files.find(file => file.isFile() && /^[a-f0-9]{64}\.(zip|exe)$/.test(file.name));
+      if (blob && files.length === 2) reclaimStage(dir, [blob.name]);
     } catch { /* Locked by a helper, or contains unrelated data. */ }
   }
 }
@@ -187,13 +185,18 @@ export async function downloadRelease(
   // Match the local rehearsal's reserve for expansion and storage checkpoints.
   const space = await statfs(parent);
   if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw new UpdateFailure("disk", "Insufficient update space");
-  const dir = await mkdtemp(join(parent, "od-update-"));
-  const dispose = (): Promise<void> => rm(dir, { recursive: true, force: true });
+  const stage = createPrivateStage(join(parent, "od-update-"));
+  async function dispose(): Promise<void> {
+    try { stage.dispose(); }
+    catch { console.warn("Update cleanup deferred"); }
+  }
   try {
     const filename = item.sha256 + (item.platform === "darwin" ? ".zip" : ".exe");
-    const file = join(dir, filename);
+    const file = join(stage.dir, filename);
     const handle = await open(file, "wx", 0o600);
     try {
+      stage.add(filename, fileId(await handle.stat({ bigint: true })));
+      stage.seal();
       const hash = createHash("sha256");
       const length = await receive("package", url, item.size, signal, async chunk => {
         hash.update(chunk);

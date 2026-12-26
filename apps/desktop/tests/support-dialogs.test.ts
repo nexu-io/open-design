@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,24 +36,28 @@ function fixture(t: TestContext) {
   return { root, runtime, win };
 }
 
-for (const exists of [true, false]) {
-  it(`diagnostics explain ${exists ? "refused overwrite" : "write failure"} without legacy instructions`, async t => {
+for (const [name, hint, zh] of [
+  ["diagnostics.zip", /already exists/i, false], ["missing/diagnostics.zip", /diagnostics/i, false],
+  ["CON.zip", /different file name/i, false], ["aux.zip", /更换文件名/, true],
+] as const) {
+  it("explains refused diagnostic exports for " + name, async t => {
     const f = fixture(t);
-    const path = join(f.root, exists ? "diagnostics.zip" : "missing/diagnostics.zip");
+    const path = join(f.root, name);
+    const exists = name === "diagnostics.zip";
     if (exists) writeFileSync(path, "preserve");
-    let title = "";
+    const result = Promise.withResolvers<string>();
     dialog.showSaveDialog = async (_win, options) => {
-      title = options.title;
+      assert.match(options.title, zh ? /新文件/ : /new file/i);
       return { canceled: false, filePath: path };
     };
-    const failure = Promise.withResolvers<string>();
-    dialog.showErrorBox = (_title, message) => failure.resolve(message);
-    supportMenu(f.win, false, f.runtime).find(item => item.label === "Export diagnostics").click();
-    const message = await failure.promise;
-    assert.match(title, /new file/i);
+    dialog.showErrorBox = (_title, message) => result.resolve(message);
+    dialog.showMessageBox = () => result.resolve("unexpected success");
+    supportMenu(f.win, zh, f.runtime).find(item => item.label === (zh ? "导出诊断信息" : "Export diagnostics")).click();
+    const message = await result.promise;
     assert.doesNotMatch(message, /legacy/i);
-    assert.match(message, exists ? /already exists/i : /diagnostics/i);
+    assert.match(message, hint);
     if (exists) assert.equal(readFileSync(path, "utf8"), "preserve");
+    else assert.equal(existsSync(path), false);
   });
 }
 
@@ -219,15 +223,32 @@ for (const mode of ["blocked cleanup", "busy receipt", "temporary lock", "destro
       t.mock.method(SafeJsonFile.prototype, "write", function (data) {
         if (busy && typeof data === "string") {
           busy = false;
-          throw Error("Storage lock busy");
+          throw Object.assign(Error("Storage lock busy"), { code: "EBUSY" });
         }
         return write.call(this, data);
       });
     }
-    if (blocked && (process.platform === "win32" || process.getuid?.() === 0)) return t.skip("requires POSIX permissions");
-    if (blocked) chmodSync(root, 0o500);
+    const denied = blocked && mode !== "temporary lock";
+    if (mode === "temporary lock") {
+      // chmod produces a permanent EACCES on POSIX. Model a single sharing
+      // violation, then let the retry remove the real handoff.
+      const { default: fs } = await import("node:fs");
+      const { syncBuiltinESMExports } = await import("node:module");
+      const unlink = fs.unlinkSync;
+      let busy = true;
+      t.mock.method(fs, "unlinkSync", file => {
+        if (busy && file === path) {
+          busy = false;
+          throw Object.assign(Error("Sharing violation"), { code: "EBUSY" });
+        }
+        return unlink(file);
+      });
+      syncBuiltinESMExports();
+      t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+    }
+    if (denied && (process.platform === "win32" || process.getuid?.() === 0)) return t.skip("requires POSIX permissions");
+    if (denied) chmodSync(root, 0o500);
     try {
-      if (mode === "temporary lock") setTimeout(() => chmodSync(root, 0o700), 10);
       await launch().catch(error => assert.match(error.message, /no dialog/));
       assert.equal(shown, Number(blocked));
       assert.equal(checks, 0);
@@ -238,7 +259,7 @@ for (const mode of ["blocked cleanup", "busy receipt", "temporary lock", "destro
       await launch();
       assert.equal(shown, 1);
       assert.equal(checks, blocked ? 2 : 1);
-    } finally { chmodSync(root, 0o700); }
+    } finally { if (denied) chmodSync(root, 0o700); }
     save();
     await launch();
     assert.equal(shown, 2, "another attempt at the same version has its own notice");

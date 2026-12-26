@@ -1,5 +1,5 @@
 import { access, constants, statfs } from "node:fs/promises";
-import { storageFailure, type StorageFailure } from "./storage-errors.js";
+import { storageFailure, type StorageFailure } from "@open-design/desktop-core";
 
 // A timeout cannot cancel libuv work. Keep both the slot and the shared
 // result until the actual I/O finishes, leaving threads free for Save As.

@@ -42,9 +42,9 @@ export function probeFolder(path: string): Promise<FolderResult> {
     return Promise.resolve("unchecked");
   }
   latest = path;
-  const result = work.catch(() => {
-    // fail-open: suggest the system folder if this directory cannot be checked.
-    return false;
+  const result = work.catch((error: NodeJS.ErrnoException) => {
+    // A transient or unknown failure does not prove the folder is unusable.
+    return ["ENOENT", "ENOTDIR", "EACCES", "EPERM", "EROFS"].includes(error.code ?? "") ? false : undefined;
   }).then<FolderResult>(ok => {
     pending.delete(path);
     const status = ok === undefined ? "unchecked" : ok ? "verified" : "unavailable";

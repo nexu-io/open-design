@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempDisposableSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -140,7 +140,7 @@ it("retains normal bounds when native fullscreen and maximized frames replace th
 
 const normal = { x: 90, y: 80, width: 900, height: 640 };
 
-it("replaces truncated, empty, headerless and invalid preferences on the next save", () => {
+it("backs up truncated, empty, headerless and invalid preferences on the next save", () => {
   const { open, path, disk } = fixture();
   for (const raw of ["{", "", "null", "{}", '{"minReaderVersion":1,"writerVersion":1,"data":{}}']) {
     writeFileSync(path, raw);
@@ -150,6 +150,8 @@ it("replaces truncated, empty, headerless and invalid preferences on the next sa
     win.emit("close");
     win.emit("closed");
     assert.deepEqual(disk().bounds, normal);
+    assert.ok(readdirSync(dirname(path)).some(name =>
+      name.startsWith("window-state.json.corrupt-") && readFileSync(join(dirname(path), name), "utf8") === raw));
     const reopened = open();
     assert.deepEqual(reopened.bounds, normal);
     reopened.emit("closed");

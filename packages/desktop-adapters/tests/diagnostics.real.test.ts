@@ -85,6 +85,10 @@ it("rejects parent symlinks, relative paths, and honors AbortSignal cancellation
   try {
     await assert.rejects(exportDiagnosticBundle("relative-diagnostics.zip", state, store));
 
+    for (const name of ["CON.zip", "nUl.backup.zip", "LPT9.zip", "com¹.zip", "bad.zip.", "x".repeat(241)]) {
+      await assert.rejects(exportDiagnosticBundle(join(dir, name), state, store), { code: "INVALID_FILENAME" });
+    }
+
     // AbortSignal cancellation leaves no output and no temp files
     const cancelledPath = join(dir, "cancelled.zip");
     const controller = new AbortController();

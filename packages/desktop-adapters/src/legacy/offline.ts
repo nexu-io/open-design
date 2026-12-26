@@ -1,21 +1,16 @@
-import { createHash, randomBytes } from "node:crypto";
+import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
+import { publishFile } from "../storage/publish-file.js";
+import { createHash } from "node:crypto";
 import {
   closeSync,
   constants,
   fstatSync,
-  fsyncSync,
-  linkSync,
   lstatSync,
   openSync,
   opendirSync,
   readdirSync,
-  readFileSync,
   readSync,
   realpathSync,
-  renameSync,
-  rmSync,
-  unlinkSync,
-  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -27,7 +22,6 @@ import {
   readLegacyCatalog,
   UNSAFE_TEXT_CHARS_RE,
   validProjectId,
-  WINDOWS_RESERVED_DEVICE_RE,
   type LegacyProject,
   type SkippedLegacyProject,
 } from "../storage/legacy-catalog.js";
@@ -979,9 +973,9 @@ export function verifyOffline(bytes: Buffer, expectedSha256: string): boolean {
 }
 
 /**
- * Atomically persists a verified OfflinePackage to `targetPath` without
+ * Persists a verified OfflinePackage to `targetPath` without
  * overwriting any existing file or following symlinks:
- * write sibling temp file (0600) -> fsync -> re-read & verifyOffline -> atomic link/rename.
+ * write sibling temp file (0600) -> fsync -> re-read & verifyOffline -> exclusive link or no-clobber copy.
  * On any error (including ENOSPC), deletes the temporary file and classifies disk-full cleanly.
  */
 export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackage): void {
@@ -1032,62 +1026,20 @@ export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackag
     throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
   }
 
-  const tmpPath = join(canonicalParent, `.od-offline-${randomBytes(8).toString("hex")}.tmp`);
-  let fd: number | null = null;
   try {
-    fd = openSync(
-      tmpPath,
-      constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    let offset = 0;
-    while (offset < pkg.bytes.length) {
-      const written = writeSync(fd, pkg.bytes, offset, pkg.bytes.length - offset);
-      if (written <= 0) {
-        throw new LegacyAdapterError("DISK_FULL", "Short write while writing offline export package");
-      }
-      offset += written;
-    }
-    fsyncSync(fd);
-    closeSync(fd);
-    fd = null;
-
-    const reread = readFileSync(tmpPath);
-    if (!verifyOffline(reread, pkg.sha256)) {
-      throw new LegacyAdapterError("INVALID_PACKAGE", "Offline export verification failed after write");
-    }
-
-    try {
-      linkSync(tmpPath, canonicalTarget);
-      unlinkSync(tmpPath);
-    } catch (linkErr) {
-      const linkCode =
-        linkErr && typeof linkErr === "object" && "code" in linkErr
-          ? (linkErr as { code?: unknown }).code
-          : undefined;
-      if (linkCode === "EEXIST") {
-        throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
-      }
-      if (linkCode === "EPERM" || linkCode === "ENOSYS" || linkCode === "EXDEV") {
-        if (lstatSync(canonicalTarget, { throwIfNoEntry: false }) !== undefined) {
-          throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
+    publishFile(canonicalTarget, pkg.bytes, {
+      kind: "export",
+      verify(bytes) {
+        if (!verifyOffline(bytes, pkg.sha256)) {
+          throw new LegacyAdapterError("INVALID_PACKAGE", "Offline export verification failed after write");
         }
-        renameSync(tmpPath, canonicalTarget);
-      } else {
-        throw linkErr;
-      }
-    }
+      },
+    });
   } catch (err) {
-    if (fd !== null) {
-      try {
-        closeSync(fd);
-      } catch {
-        // Ignore close errors during cleanup.
-      }
-      fd = null;
-    }
-    rmSync(tmpPath, { force: true });
     if (err instanceof LegacyAdapterError) throw err;
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
+    }
     const classified = classifyFsError(err, "writing offline export package");
     if (classified !== null) throw classified;
     throw new LegacyAdapterError("TEMP_IO_ERROR", "Failed to write offline export package");

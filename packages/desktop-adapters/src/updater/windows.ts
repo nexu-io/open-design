@@ -54,34 +54,28 @@ function CheckInstaller {
 }
 `;
 const install = String.raw`
+# Leave cleanup to the next update check, which verifies the staging receipt.
+$parent = Get-Process -Id ([int]$env:OD_PARENT) -ErrorAction SilentlyContinue
+if ($parent -and !$parent.WaitForExit(30000)) { throw 'Application still running' }
+$publisher = CheckInstaller
 try {
-  $parent = Get-Process -Id ([int]$env:OD_PARENT) -ErrorAction SilentlyContinue
-  if ($parent -and !$parent.WaitForExit(30000)) { throw 'Application still running' }
-  $publisher = CheckInstaller
+  if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
+  $child = Start-Process -FilePath $env:OD_SETUP -ArgumentList '/S' -Wait -PassThru
+  if ($child.ExitCode -ne 0) { throw 'Install failed' }
+  CheckVersion $env:OD_VERSION
+  if ((Publisher $exe) -cne $publisher) { throw 'Wrong publisher' }
+  $stream = [IO.File]::OpenRead($exe)
   try {
-    if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
-    $child = Start-Process -FilePath $env:OD_SETUP -ArgumentList '/S' -Wait -PassThru
-    if ($child.ExitCode -ne 0) { throw 'Install failed' }
-    CheckVersion $env:OD_VERSION
-    if ((Publisher $exe) -cne $publisher) { throw 'Wrong publisher' }
-    $stream = [IO.File]::OpenRead($exe)
-    try {
-      $reader = [IO.BinaryReader]::new($stream)
-      $stream.Position = 60
-      $stream.Position = $reader.ReadInt32()
-      if ($reader.ReadUInt32() -ne 17744 -or $reader.ReadUInt16() -ne 34404) { throw 'Not x64' }
-    } finally { $stream.Dispose() }
-  } catch {
-    CheckVersion $env:OD_CURRENT_VERSION
-    if ((Publisher $exe) -cne $publisher) { throw 'Invalid restored app' }
-  }
-  Start-Process -FilePath $exe -WorkingDirectory $root
-} finally {
-  CheckPath $stage
-  CheckPath $env:OD_SETUP
-  [IO.File]::Delete($env:OD_SETUP)
-  [IO.Directory]::Delete($stage)
+    $reader = [IO.BinaryReader]::new($stream)
+    $stream.Position = 60
+    $stream.Position = $reader.ReadInt32()
+    if ($reader.ReadUInt32() -ne 17744 -or $reader.ReadUInt16() -ne 34404) { throw 'Not x64' }
+  } finally { $stream.Dispose() }
+} catch {
+  CheckVersion $env:OD_CURRENT_VERSION
+  if ((Publisher $exe) -cne $publisher) { throw 'Invalid restored app' }
 }
+Start-Process -FilePath $exe -WorkingDirectory $root
 `;
 
 export async function prepareWindowsUpdate(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<(expires?: number) => Promise<void>> {
