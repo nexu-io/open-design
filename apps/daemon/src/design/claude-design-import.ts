@@ -20,7 +20,7 @@ type ZipEntry = {
   isDirectory: boolean;
 };
 
-type ImportedFile = { rawPath: string; targetPath: string; body: Buffer };
+type ImportedFile = { index: number; rawPath: string; targetPath: string; body: Buffer };
 
 const WINDOWS_INVALID_CHARS = /[<>:"|?*]/g;
 const EXTERNAL_REF_SCHEME = /^(?:https?|data|mailto|tel|javascript|blob|ftp|file|about):/i;
@@ -60,6 +60,7 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
       ? sanitizeWindowsPath(rawPath)
       : rawPath;
     files.push({
+      index: files.length,
       rawPath,
       targetPath,
       body: normalizeImportedClaudeDesignFile(targetPath, body),
@@ -94,7 +95,7 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
   // Reserve every original destination path before allocating collision siblings
   // so a duplicate or case-colliding entry never steals a later real file's name
   // (e.g. docs/a.txt + docs/a.txt + docs/a-2.txt).
-  const written: Array<{ rawPath: string; writtenPath: string; target: string; body: Buffer }> = [];
+  const written: Array<{ index: number; rawPath: string; writtenPath: string; target: string; body: Buffer }> = [];
   const writtenPaths = new Set<string>();
   const renames = new Map<string, string>();
   const deferredFiles: ImportedFile[] = [];
@@ -109,6 +110,7 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
         renames.set(f.rawPath, f.targetPath);
       }
       written.push({
+        index: f.index,
         rawPath: f.rawPath,
         writtenPath: f.targetPath,
         target,
@@ -130,12 +132,17 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
       renames.set(f.rawPath, result.relPath);
     }
     written.push({
+      index: f.index,
       rawPath: f.rawPath,
       writtenPath: result.relPath,
       target: result.target,
       body: f.body,
     });
   }
+
+  // Restore original ZIP entry order so entryFile and returned files preserve
+  // the archive's ordering even when files were sanitized or deferred.
+  written.sort((a, b) => a.index - b.index);
 
   if (renames.size > 0) {
     for (const file of written) {
@@ -207,34 +214,41 @@ function rewriteRenamedReferences(
   const isCss = /\.css$/i.test(fromRawFile);
   if (!isHtml && !isCss) return body;
 
-  const source = body.toString('utf8');
+  // Operate on 1:1 latin1 bytes so non-UTF-8 files (e.g. windows-1252) keep
+  // arbitrary bytes outside rewritten references intact.
+  const source = body.toString('latin1');
   let result = source;
+  const rewriteMatchedRef = (latin1Ref: string): string | null => {
+    const utf8Ref = Buffer.from(latin1Ref, 'latin1').toString('utf8');
+    const next = rewriteSingleRef(utf8Ref, fromRawFile, fromWrittenFile, renames);
+    return next === utf8Ref ? null : Buffer.from(next, 'utf8').toString('latin1');
+  };
   if (isHtml) {
     result = result.replace(
       HTML_ATTR_REF,
       (match, attr: string, eq: string, quote: string, ref: string) => {
-        const next = rewriteSingleRef(ref, fromRawFile, fromWrittenFile, renames);
-        return next === ref ? match : `${attr}${eq}${quote}${next}${quote}`;
+        const next = rewriteMatchedRef(ref);
+        return next === null ? match : `${attr}${eq}${quote}${next}${quote}`;
       },
     );
   }
   result = result.replace(
     CSS_URL_REF,
     (match, quote: string, ref: string) => {
-      const next = rewriteSingleRef(ref, fromRawFile, fromWrittenFile, renames);
-      return next === ref ? match : `url(${quote}${next}${quote})`;
+      const next = rewriteMatchedRef(ref);
+      return next === null ? match : `url(${quote}${next}${quote})`;
     },
   );
   if (isCss) {
     result = result.replace(
       CSS_IMPORT_REF,
       (match, prefix: string, quote: string, ref: string) => {
-        const next = rewriteSingleRef(ref, fromRawFile, fromWrittenFile, renames);
-        return next === ref ? match : `${prefix}${quote}${next}${quote}`;
+        const next = rewriteMatchedRef(ref);
+        return next === null ? match : `${prefix}${quote}${next}${quote}`;
       },
     );
   }
-  return result === source ? body : Buffer.from(result, 'utf8');
+  return result === source ? body : Buffer.from(result, 'latin1');
 }
 
 function rewriteSingleRef(
@@ -281,9 +295,15 @@ function rewriteSingleRef(
     nextRelPath = `./${nextRelPath}`;
   }
   const encodedNext = hasPercentEncoding
-    ? nextRelPath.split('/').map((segment) => encodeURIComponent(segment)).join('/')
+    ? nextRelPath.split('/').map(encodePathSegment).join('/')
     : nextRelPath;
   return `${encodedNext}${suffix}`;
+}
+
+function encodePathSegment(segment: string): string {
+  return encodeURIComponent(segment).replace(/[!'()*]/g, (ch) =>
+    `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
 }
 
 function normalizeImportedClaudeDesignFile(relPath: string, body: Buffer): Buffer {

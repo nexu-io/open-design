@@ -560,4 +560,60 @@ function DCViewport() {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(process.platform !== 'win32')('preserves ZIP entry order for entryFile and files when entries are sanitized (#10107)', async () => {
+    const zip = buildZip([
+      { name: 'Q1: overview.html', body: Buffer.from('<title>Overview</title>') },
+      { name: 'Notes.html', body: Buffer.from('<title>Notes</title>') },
+    ]);
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'cd-import-order-'));
+    const zipPath = path.join(tmp, 'order.zip');
+    const projectDir = path.join(tmp, 'proj');
+    writeFileSync(zipPath, zip);
+    try {
+      const result = await importClaudeDesignZip(zipPath, projectDir);
+      expect(result.entryFile).toBe('Q1_ overview.html');
+      expect(result.files).toEqual(['Q1_ overview.html', 'Notes.html']);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform !== 'win32')('preserves non-UTF-8 bytes outside rewritten links and escapes apostrophes/brackets (#10107)', async () => {
+    // Windows-1252 byte 0xE9 ('é') must not be corrupted into UTF-8 U+FFFD (EF BF BD).
+    const win1252Html = Buffer.concat([
+      Buffer.from('<html><p>caf', 'ascii'),
+      Buffer.from([0xe9]),
+      Buffer.from(
+        '</p><a href=\'Q1%3A%20Bob%27s%20%281%29.html\'>plan</a>' +
+        '<link rel="stylesheet" href="styles.css"></html>',
+        'ascii',
+      ),
+    ]);
+    const zip = buildZip([
+      { name: 'index.html', body: win1252Html },
+      {
+        name: 'styles.css',
+        body: Buffer.from('.bg { background: url(Q1%3A%20icon%20%281%29.svg); }'),
+      },
+      { name: "Q1: Bob's (1).html", body: Buffer.from('<title>Plan</title>') },
+      { name: 'Q1: icon (1).svg', body: Buffer.from('<svg />') },
+    ]);
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'cd-import-latin1-'));
+    const zipPath = path.join(tmp, 'latin1.zip');
+    const projectDir = path.join(tmp, 'proj');
+    writeFileSync(zipPath, zip);
+    try {
+      await importClaudeDesignZip(zipPath, projectDir);
+      const writtenHtml = readFileSync(path.join(projectDir, 'index.html'));
+      expect(writtenHtml.includes(Buffer.from([0xe9]))).toBe(true);
+      expect(writtenHtml.includes(Buffer.from([0xef, 0xbf, 0xbd]))).toBe(false);
+      expect(writtenHtml.toString('latin1')).toContain("href='Q1_%20Bob%27s%20%281%29.html'");
+
+      const writtenCss = readFileSync(path.join(projectDir, 'styles.css'), 'utf8');
+      expect(writtenCss).toContain('url(Q1_%20icon%20%281%29.svg)');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
