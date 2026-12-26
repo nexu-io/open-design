@@ -1,7 +1,8 @@
+import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -35,7 +36,15 @@ export async function openAccountWindows(
   const file = new SafeJsonFile({
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
   });
-  const initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
+  let initial;
+  for (;;) {
+    try {
+      initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
+      break;
+    } catch (error) {
+      if (!await retryStartup(error, root)) throw error;
+    }
+  }
   const zh = useChinese();
   const recovery = localPage(zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.");
   const interim = localPage(zh ? "正在登录…" : "Signing in…");
@@ -132,9 +141,35 @@ export async function openAccountWindows(
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
-        if (!signal.aborted && idle()) {
-          for (const editor of editors.keys()) resumeExpiredStudio(editor.webContents);
-        }
+        await Promise.all([...editors.keys()].map(async editor => {
+          if (signal.aborted || !idle() || editor.isDestroyed()) return;
+          const view = editor.webContents;
+          const url = view.getURL();
+          // An old-cookie request can navigate again to local recovery. Bound the
+          // entire wait so a stalled document cannot block another sign-in.
+          if (view.isLoadingMainFrame()) {
+            const until = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
+            editor.once("closed", cancel);
+            try {
+              do {
+                await once(view, "did-stop-loading", { signal: until });
+                if (until.aborted || !idle() || editor.isDestroyed()) return;
+              } while (view.isLoadingMainFrame());
+            } catch { return; }
+            finally { editor.off("closed", cancel); }
+          }
+          const current = view.getURL();
+          if (!isStudioSite(current)) return resumeExpiredStudio(view);
+          if (current !== url) return;
+          const decision = await confirmLeave(editor, undefined, signal);
+          if (decision === "cancel" || signal.aborted || !idle() || editor.isDestroyed() || view.getURL() !== url) return;
+          if (decision === "discard") {
+            const allow = (event: Electron.Event): void => event.preventDefault();
+            view.once("will-prevent-unload", allow);
+            view.once("did-stop-loading", () => view.off("will-prevent-unload", allow));
+          }
+          view.reload();
+        }));
         return;
       }
       const decisions = new Map<BrowserWindow, "allow" | "discard">();

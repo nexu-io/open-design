@@ -1,5 +1,6 @@
 import { projectsFor } from "./project-windows.js";
 import { app, BrowserWindow, net } from "electron";
+import { retryTarget, clearStudioRecovery } from "./studio-recovery.js";
 import { confirmLeave } from "./close.js";
 import type { Action } from "./desktop-menu.js";
 import { isStudioSite, recoveryPage, studio } from "./studio.js";
@@ -24,9 +25,12 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
 
   function target(action: Destination): string | undefined {
     const url = view.getURL();
-    if (url === recovery && action === "reload") return studio;
-    if (url === recovery && typeof action === "object") return studio + "editor/" + action.id;
-    if (!isStudioSite(url) || action === "new-window") return;
+    if (!isStudioSite(url)) {
+      if (action === "reload") return retryTarget(view) ?? (url === recovery ? studio : undefined);
+      if (typeof action === "object" && (url === recovery || retryTarget(view))) return studio + "editor/" + action.id;
+      return;
+    }
+    if (action === "new-window") return;
     if (typeof action === "object") return studio + "editor/" + action.id;
     if (action === "reload") return url;
     if (action !== "back" && action !== "forward") {
@@ -71,8 +75,11 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     view.once("did-navigate-in-page", cleanup);
     try {
       if (action === "back" || action === "forward") view.navigationHistory.goToOffset(action === "back" ? -1 : 1);
-      else if (action === "reload" && from !== recovery) view.reload();
-      else void view.loadURL(destination).catch(cleanup);
+      else if (action === "reload" && isStudioSite(from)) view.reload();
+      else {
+        if (action === "reload") clearStudioRecovery(view);
+        void view.loadURL(destination).catch(cleanup);
+      }
       await settled.promise;
     } catch { cleanup(); } // attachStudio handles failed loads.
   }
