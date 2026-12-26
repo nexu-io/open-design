@@ -17,21 +17,26 @@ const signed = {
 };
 const failed = new Set(), passed = new Set();
 const cases = discover();
+const replays = [];
 for (const [runner, platform] of Object.entries(runners)) {
   const smoke = manifest(cases, platform);
   excluded.push(...smoke.excluded);
-  for (const suite of ["smoke", "risk", "pairs", "journey", "native"]) {
+  const edge = platform === "linux-x64" ? "edge-files" : platform === "win32-x64" ? "edge-windows" : "edge-mac";
+  for (const suite of ["smoke", "risk", "pairs", "journey", "native", edge]) {
     if ((suite === "journey" || suite === "native") && platform === "linux-x64") continue;
     const folder = "regression-data-" + runner + "-" + suite;
     const dir = join(root, folder);
     const file = join(dir, "results.jsonl");
+    const replay = join(dir, "replay.txt");
+    if (suite === edge && existsSync(replay))
+      replays.push(...readFileSync(replay, "utf8").trim().split("\n").map(line => "    " + line));
     const expected = join(dir, "expected.json");
     const raw = existsSync(expected) ? read(expected) : [];
     const list = suite === "smoke" ? smoke.expected : raw.cases ?? raw;
     if (!list.length || !existsSync(expected) || !existsSync(file)) errors.push("Missing plan or results for " + folder);
     if (suite === "risk" && list.length !== 144) errors.push("Incomplete risk matrix on " + platform);
     if (list.length) plan.push(...list);
-    else plan.push({ id: folder + ".missing", suite: suite === "native" ? "journey" : suite, platform });
+    else plan.push({ id: folder + ".missing", suite: suite === edge ? "smoke" : suite === "native" ? "journey" : suite, platform });
     if (!existsSync(file)) continue;
     if (existsSync(join(dir, "runner-failed"))) errors.push("Runner failed in " + folder);
     if (suite === "journey" && signed[platform]) {
@@ -44,7 +49,7 @@ for (const [runner, platform] of Object.entries(runners)) {
     const applicable = [];
     const mutex = new Map((suite === "smoke" ? smoke.excluded : []).map(c => [c.id, c.reason]));
     for (const row of rows) {
-      if (row.suite !== (suite === "native" ? "journey" : suite) || row.platform !== platform || row.commit !== commit) errors.push("Mismatched " + folder);
+      if ((suite !== edge && row.suite !== (suite === "native" ? "journey" : suite)) || row.platform !== platform || row.commit !== commit) errors.push("Mismatched " + folder);
       // Incompatible host/fixture pairs are still displayed. Never accept a runtime skip as an exclusion.
       if (mutex.has(row.id) && row.status === "invalid" && mutex.get(row.id) === row.reason) {
         mutex.delete(row.id);
@@ -81,13 +86,15 @@ const counts = Object.entries(summary.counts).map(([key, n]) => key + " " + n).j
 if (gate !== 0) errors.push(...read(join(out, "gate.json")).errors);
 const coverage = read(join(out, "feature-coverage.json"));
 const missingFeatures = new Set(coverage.missing.map(row => row.feature));
+if (!process.env.OD_PREVIOUS) errors.push("Missing previous desktop-next-v* release tag");
 const changes = process.env.OD_PREVIOUS ? read(join(out, "changes.json")).changes : [];
 const added = changes.filter(change => change.kind === "added");
 const witnessed = added.filter(change => !missingFeatures.has(change.key) &&
   features.some(f => f.key === change.key && f.executed.length));
-const lines = ["## Desktop regression", counts,
+const lines = ["## Desktop regression since " + (process.env.OD_PREVIOUS || "unknown release"),
   "New features with assertion evidence " + (process.env.OD_PREVIOUS ? witnessed.length + "/" + added.length : "baseline unavailable"),
   "New features without full evidence " + (added.filter(c => !witnessed.includes(c)).map(c => c.key).join(", ") || "none"),
+  counts, ...replays,
   "Failed cases " + ([...failed].slice(0, 30).join(", ") || "none"),
   "Features exercised " + (features.length - gaps.length) + "/" + features.length,
   "Uncovered features " + (gaps.join(", ") || "none"),

@@ -1,7 +1,7 @@
 name: Next desktop regression
 on:
   push:
-    branches: [next]
+    branches: [next, next-regression-manual]
   pull_request:
     branches: [next]
   workflow_dispatch:
@@ -29,10 +29,11 @@ jobs:
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
-      max-parallel: 18
+      max-parallel: 22
       matrix:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15","macos-15-intel","windows-2025"]') }}
         suite: ${{ fromJSON(github.event_name == 'pull_request' && '["smoke","risk"]' || '["smoke","risk","pairs","journey","native"]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","suite":"edge-files"},{"os":"windows-2025","suite":"edge-windows"},{"os":"macos-15","suite":"edge-mac"}]' || '[{"os":"ubuntu-latest","suite":"edge-files"},{"os":"windows-2025","suite":"edge-windows"},{"os":"macos-15","suite":"edge-mac"},{"os":"macos-15-intel","suite":"edge-mac"}]') }}
         exclude:
           - os: ubuntu-latest
             suite: journey
@@ -148,7 +149,7 @@ jobs:
             export OD_PREVIOUS
             OD_PREVIOUS="$(git rev-parse "$previous^{commit}")"
           else
-            echo "::warning::No previous desktop beta tag in this history"
+            echo "::error::Missing previous desktop-next-v* release tag"
           fi
           node apps/desktop/tests/regression/ci/report.mjs evidence summary "$GITHUB_SHA"
       - if: always()

@@ -24,6 +24,10 @@ const platform = process.platform + "-" + process.arch;
 const { expected, excluded } = manifest(cases, platform);
 writeFileSync(join(out, "expected.json"), JSON.stringify(expected));
 writeFileSync(join(out, "excluded.json"), JSON.stringify(excluded));
+// Use the shared catalog in integrated trees. Standalone smoke logs retain
+// fixture and mode selectors so the report can resolve them after collection.
+const catalog = new URL("../model/features.ts", import.meta.url);
+const featureKeys = existsSync(catalog) ? (await import(catalog)).featureKeys : null;
 const electron = (await import("electron")).default;
 const inherited = ["PATH", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT", "DISPLAY", "XAUTHORITY",
   "LD_LIBRARY_PATH", "XDG_DATA_DIRS", "LANG", "LC_ALL", "REAL_CODEX", "REAL_CLAUDE"];
@@ -67,6 +71,7 @@ async function run(c) {
   const row = { v: 1, id, suite: "smoke", flow: c.flow, axes: { fixture: c.name, mode: c.mode,
     services: "local substitutes", sandbox: linux ? "disabled" : "default" },
     evidence: "electron", platform, commit, attempt: 1, steps };
+  if (featureKeys) row.features = [...featureKeys(row)];
   const invalid = incompatible(c, platform);
   if (invalid) return { ...row, status: "invalid", reason: invalid, ms: 0 };
   if (linux && !process.env.DISPLAY || c.name === "local-agents" &&
