@@ -46,6 +46,10 @@ LangString Preserved ${LANG_SIMPCHINESE} "OpenDesign 已安装。原文件夹已
 LangString Conflict ${LANG_ENGLISH} "Setup found files it cannot verify. Move the folder ${ROOT} to a safe location and run Setup again."
 LangString Conflict ${LANG_SIMPCHINESE} "安装目录中有无法确认归属的文件。请将 ${ROOT} 文件夹移至安全位置，再重新安装。"
 
+LangString MissingFolder ${LANG_ENGLISH} "Installed. A Desktop or Start menu folder was unavailable. Open the app from its installation folder."
+LangString MissingFolder ${LANG_SIMPCHINESE} "已安装。桌面或开始菜单目录不可用，部分快捷方式未创建。可从安装目录打开程序。"
+Var Completion
+CompletedText "$Completion"
 Var Failure
 Page instfiles
 !endif
@@ -80,6 +84,11 @@ tempOK:
   nsExec::ExecToStack '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\setup-files.ps1" ${action} "$EXEPATH"'
   Pop $0
   Pop $1
+  !ifndef GENERATE
+    StrCpy $Completion "$(^Completed)"
+    StrCmp $1 "MissingShortcutFolder" 0 +2
+    StrCpy $Completion "$(MissingFolder)"
+  !endif
   StrCmp $0 0 done
   !ifdef GENERATE
     StrCmp $0 10 0 failed

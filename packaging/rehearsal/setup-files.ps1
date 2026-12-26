@@ -345,6 +345,7 @@ try {
     [void][IO.Directory]::CreateDirectory($programs)
     Confirm-Directory $programs
     Invoke-Setup $Action
+    if ($Action -eq 'install' -and $links.Count -lt 2) { [Console]::Out.Write('MissingShortcutFolder') }
     if ($preservedFiles) { exit 14 }
 } catch {
     # Only a fully verified same-version installation can offer to launch.

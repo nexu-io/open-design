@@ -243,7 +243,7 @@ test('Setup reports failure in the install section and exits without a Completed
   assert.match(nsis, /MessageBox MB_ICONSTOP\|MB_OK .*\$Failure" \/SD IDOK\s+Quit/);
   assert.doesNotMatch(nsis, /Page custom ShowFailure/);
   assert.doesNotMatch(nsis, /MessageBox .*\$1/);
-  for (const id of ['NotInstalled', 'Conflict', 'Preserved', 'Busy', 'AlreadyInstalled', 'NewerInstalled', 'Running']) {
+  for (const id of ['NotInstalled', 'Conflict', 'Preserved', 'MissingFolder', 'LongTemp', 'Busy', 'AlreadyInstalled', 'NewerInstalled', 'Running']) {
     for (const language of ['ENGLISH', 'SIMPCHINESE']) assert.ok(nsis.includes('LangString ' + id + ' ${LANG_' + language + '}'));
   }
 });
@@ -315,11 +315,31 @@ test('uninstall and retry retain a junction desktop shortcut and finish cleanup'
     $target = New-Item -ItemType Directory -Path (Join-Path $stage Redirected)
     $desktop = Join-Path $company Desktop
     New-Item -ItemType Junction -Path $desktop -Target $target.FullName | Out-Null
-    $links = @((Join-Path $start.FullName OpenDesign.lnk), (Join-Path $desktop OpenDesign.lnk))
+    function Get-TestLinks {
+        ${registration.slice(registration.indexOf('$links ='), registration.indexOf('$receipt ='))
+          .replace('([Environment]::GetFolderPath($folder))', '$folders[$folder]')}
+        $links
+    }
+    $folders = @{ Programs = $start.FullName; DesktopDirectory = $desktop }
+    $links = @(Get-TestLinks)
     ${registration.slice(registration.indexOf('$receipt ='))}
     . (Join-Path $stage transaction.ps1)
     ${setupScript.slice(setupScript.indexOf('function Get-SetupErrorCode'), setupScript.indexOf('trap {'))}
     ${setupScript.slice(setupScript.indexOf('$entries ='), setupScript.indexOf('$mutex ='))}
+    $both = $folders
+    foreach ($folders in @(@{ Programs = $start.FullName }, @{ DesktopDirectory = $start.FullName }, @{})) {
+        $links = @(Get-TestLinks)
+        if ($links.Count -ne $folders.Count) { throw 'Missing known folder' }
+        $Source = Join-Path $stage 'OpenDesign-Setup.exe'
+        Invoke-Setup install
+        Confirm-Registration
+        $Source = Join-Path $stage "Uninstall $name.exe"
+        Invoke-Setup uninstall
+        if ((Test-Path $key) -or (Test-Path $root) -or (Test-Path $journal) -or
+            (Get-ChildItem $start.FullName)) { throw 'Optional shortcut cleanup' }
+    }
+    $folders = $both
+    $links = @(Get-TestLinks)
     $Source = Join-Path $stage 'OpenDesign-Setup.exe'
     Invoke-Setup install
     Confirm-Registration

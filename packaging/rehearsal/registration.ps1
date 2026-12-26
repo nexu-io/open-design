@@ -8,9 +8,12 @@ $exe = Join-Path $root "$name.exe"
 $uninstall = Join-Path $root "Uninstall $name.exe"
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$links = foreach ($folder in 'Programs','DesktopDirectory') {
-    Join-Path ([Environment]::GetFolderPath($folder)) "$($identity.display).lnk"
-}
+$links = @(foreach ($folder in 'Programs','DesktopDirectory') {
+    $directory = ([Environment]::GetFolderPath($folder))
+    if ($directory -and [IO.Directory]::Exists($directory)) {
+        Join-Path $directory "$($identity.display).lnk"
+    }
+})
 $receipt = Join-Path $root $identity.receipt
 $values = [ordered]@{
     InstallLocation = $root
