@@ -239,7 +239,7 @@ function interactive(phase) {
   const failed = result.status !== 0 || !entries.some(row => row.name === current && row.status);
   for (const row of entries) {
     if (row.status && !(failed && row.name === current)) {
-      record(row.name, row.status, row.status === "fail" ? "Renderer screenshot unavailable" : undefined, row.ms, "electron");
+      record(row.name, row.status, row.reason, row.ms, "electron");
     }
   }
   if (failed) {

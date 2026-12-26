@@ -9,7 +9,7 @@ const plan = {
   login: ["login", "browser"], project: ["project", "navigate"], type: ["project", "draft"],
   generate: ["generate", "generate"], download: ["download", "download"], save: ["download", "context", "download"],
   windows: ["project", "windows"], offline: ["recover", "offline"], online: ["recover", "offline", "draft"],
-  expired: ["account", "expiry"], relogin: ["login", "browser", "expiry"], image: ["native", "context"],
+  retry: ["recover", "offline"], expired: ["account", "expiry"], relogin: ["login", "browser", "expiry"], image: ["native", "context"],
   upgrade: ["update", "update", "restart"], restart: ["quit", "quit"],
   continue: ["project", "resume", "draft"], uninstall: ["uninstall", "uninstall"],
 };

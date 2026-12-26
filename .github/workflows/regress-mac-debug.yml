@@ -22,30 +22,42 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - name: Verify public releases on an isolated Mac
+      - name: Run isolated internal journey
         shell: bash
         run: |
           set -eu
           d=apps/desktop/tests/regression/journey/mac
-          arch=$(node -p process.arch)
-          for n in 2 3; do
-            file="OpenDesign-1.0.0-beta.$n-darwin-$arch.dmg"
-            url="https://github.com/nexu-io/open-design/releases/download/desktop-next-v1.0.0-beta.$n"
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$n.sums" "$url/SHA256SUMS"
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$n.dmg" "$url/$file"
-            digest[$n]=$(awk -v f="$file" '$2 == f { print $1 }' "$RUNNER_TEMP/$n.sums")
-            test "${digest[$n]}" = "$(shasum -a 256 "$RUNNER_TEMP/$n.dmg" | cut -d ' ' -f 1)"
-          done
-          base=(node "$d/run.mjs" --shard 1/1 --commit c156cee1877ee384715120a86f56b0a9ecb975db --dmg "$RUNNER_TEMP/2.dmg" --sha256 "${digest[2]}" --old-version 1.0.0-beta.2)
+          export OD_INTERNAL_OUT="$(node packaging/internal/output.mjs)"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          node packaging/internal/build.mjs "darwin-$(node -p process.arch)"
+          node --input-type=module - "$RUNNER_TEMP/test.dmg" <<'JS'
+          import { execFileSync } from "node:child_process";
+          import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+          import { join, resolve } from "node:path";
+          import { tmpdir } from "node:os";
+          import { buildDmg } from "./packaging/rehearsal/dmg.mjs";
+
+          const work = mkdtempSync(join(tmpdir(), "od-image-"));
+          try {
+            buildDmg({
+              app: resolve(process.env.OD_INTERNAL_OUT, "installer/payload/OpenDesign.app"),
+              image: resolve(process.argv[2]), work, arch: process.arch,
+              version: JSON.parse(readFileSync("apps/desktop/package.json")).version,
+              run: (tool, ...args) => execFileSync(tool, args, { encoding: "utf8", timeout: 120000 }),
+              seal() {},
+            });
+          } finally { rmSync(work, { recursive: true, force: true }); }
+          JS
+          ditto -x -k "$OD_INTERNAL_OUT/runtime/electron.zip" "$RUNNER_TEMP/runtime"
           result=0
-          "${base[@]}" --out results/replace --new-dmg "$RUNNER_TEMP/3.dmg" --new-sha256 "${digest[3]}" --new-version 1.0.0-beta.3 || result=1
-          if [[ $arch == x64 ]]; then
-            "${base[@]}" --out results/feed --online-version 1.0.0-beta.3 || result=1
-          fi
+          for attempt in 1 2; do
+            node "$d/run.mjs" --out results --shard 1/1 --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --dmg "$RUNNER_TEMP/test.dmg" --electron "$RUNNER_TEMP/runtime/Electron.app/Contents/MacOS/Electron" || result=1
+          done
           exit "$result"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: signed-${{ matrix.os }}
+          name: mac-journey-${{ matrix.os }}
           path: results
-          retention-days: 2
+          retention-days: 1

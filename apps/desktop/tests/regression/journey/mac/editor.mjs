@@ -1,7 +1,7 @@
 import { checkProjects } from "./checks.mjs";
 // Separate stock Electron host, only for the repository's internal test build.
 // Use installed modules without changing the app bundle or its trust settings.
-import { app, BrowserWindow, dialog, Menu, net, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, shell } from "electron";
 import assert from "node:assert/strict";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,7 +23,8 @@ const text = "Unsent blue landscape";
 const project = studio + "editor/one";
 const asset = "https://open-design.ai/landscape.svg";
 const art = '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120"><rect width="260" height="120" fill="#cef"/><circle cx="185" cy="44" r="28" fill="orange"/><path d="M0 110L70 32L160 120H0" fill="#276"/></svg>';
-let local, offline = false, expired = false, submissions = 0, exchanges = 0, callbacks = 0;
+let local, projectRequests = 0, expired = false, submissions = 0, exchanges = 0, callbacks = 0;
+let retryFailure;
 let stage = "bootstrap", timer, point = "start";
 const journal = row => appendFileSync(OD_PHASE + ".jsonl", JSON.stringify(row) + "\n");
 const wait = async test => {
@@ -60,8 +61,9 @@ async function step(name, action) {
   }
   clearTimeout(timer);
   // A capture failure remains red, but it does not invalidate the editor state.
-  const status = existsSync(join(OD_SHOTS, name + ".png")) ? "pass" : "fail";
-  journal({ name, ms: Date.now() - start, status });
+  const reason = !existsSync(join(OD_SHOTS, name + ".png")) ? "Renderer screenshot unavailable" :
+    name === "retry" ? retryFailure : undefined;
+  journal({ name, ms: Date.now() - start, status: reason ? "fail" : "pass", reason });
 }
 const server = createServer((req, res) => {
   const url = new URL(req.url, local);
@@ -77,7 +79,7 @@ const server = createServer((req, res) => {
     callback.searchParams.set("code", "fixture");
     return res.writeHead(302, { Location: callback.href }).end();
   }
-  if (offline) return res.destroy();
+  if (url.pathname === "/studio/editor/retry") projectRequests++;
   if (url.pathname === "/landscape.svg" && submissions === 1) {
     return res.writeHead(200, { "Content-Type": "image/svg+xml" }).end(art);
   }
@@ -157,7 +159,7 @@ async function main() {
   const runtime = bootstrapDesktopShell(app.getPath("userData"));
   const editors = [];
   const translate = url => url.replace(local, studio);
-  net.isOnline = () => !offline;
+
   await openAccountWindows(app.getPath("userData"), runtime, (profile, login, ready) => {
     const win = new BrowserWindow({ width: 820, height: 670, webPreferences: { session: profile, sandbox: true } });
     const view = win.webContents;
@@ -166,7 +168,9 @@ async function main() {
     view.getURL = () => translate(original());
     view.loadURL = url => navigate(url.replace(studio, local));
     const on = view.on.bind(view);
-    view.on = (name, handler) => name === "did-navigate"
+    view.on = (name, handler) => name === "did-fail-load"
+      ? on(name, (event, code, description, url, ...args) => handler(event, code, description, translate(url), ...args))
+      : name === "did-navigate"
       ? on(name, (event, url, ...args) => handler(event, translate(url), ...args)) : on(name, handler);
     const open = attachStudio(win, false, login);
     attachContextMenu(win, false, []);
@@ -268,26 +272,67 @@ async function main() {
       return other;
     });
     const other = editors[1].win;
+    const retryUrl = studio + "editor/retry";
+    const port = server.address().port;
+    let probe, refused = 0;
     await step("offline", async () => {
-      offline = true;
-      point = "wait-panel";
-      await wait(() => win.getChildWindows().some(child => child.webContents.getURL().startsWith("data:")));
-      point = "wait-document";
-      const panel = win.getChildWindows().find(child => child.webContents.getURL().startsWith("data:"));
-      await wait(() => !panel.webContents.isLoading());
-      point = "panel-text";
-      assert.match(await run(panel, "document.body.innerText"), /Studio is unavailable/);
-      point = "unsent";
+      point = "stop-server";
+      const closed = once(server, "close");
+      server.close();
+      server.closeAllConnections();
+      await closed;
+      assert.equal(await js("fetch('/ping').then(()=>false,()=>true)"), true);
+      projectsFor(win).open(retryUrl);
+      probe = editors[2].win;
+      const target = probe.webContents;
+      target.on("did-fail-load", (_, code, description, url, main) => {
+        if (main && code === -102 && url === retryUrl) refused++;
+      });
+      point = "connection-refused";
+      await wait(() => refused && !target.isLoading() && target.getURL().startsWith("data:"));
+      assert.equal(await run(probe, "document.querySelector('a').innerText"), "Try again");
       assert.equal(await value(win), text);
-      return panel;
+      assert.equal(await value(other), "Second project");
+      return probe;
     });
     await step("online", async () => {
-      offline = false;
-      await wait(() => !win.getChildWindows().length && !other.getChildWindows().length);
+      // Exhaust all three automatic retries with the service still stopped.
+      // Only the user's click may trigger the next project request.
+      point = "automatic-retries";
+      await wait(() => refused === 4 && !probe.webContents.isLoading() && probe.webContents.getURL().startsWith("data:"));
+      server.listen(port, "127.0.0.1");
+      await once(server, "listening");
+      assert.equal(await js("fetch('/ping').then(r=>r.status)"), 200);
       assert.equal(await value(win), text);
       assert.equal(await value(other), "Second project");
       return win;
     });
+    await step("retry", async () => {
+      probe.show();
+      probe.focus();
+      const target = probe.webContents;
+      assert.equal(projectRequests, 0);
+      let clicks = 0, loading = false;
+      target.on("will-navigate", e => {
+        if (e.url === studio) { clicks++; loading = target.isLoadingMainFrame(); }
+      });
+      const { x, y } = await run(probe, "(()=>{const r=document.querySelector('a').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()");
+      for (const type of ["mouseDown", "mouseUp"]) target.sendInputEvent({ type, x, y, button: "left", clickCount: 1 });
+      await wait(() => clicks > 0);
+      const until = Date.now() + 5000;
+      while (Date.now() < until && (target.isLoading() || target.getURL() !== retryUrl)) await delay(60);
+      if (clicks !== 1 || projectRequests !== 1 || target.isLoading() || target.getURL() !== retryUrl ||
+          !await run(probe, "!!document.querySelector('textarea')")) {
+        retryFailure = "Try again did not restore project after 4 refused connections. clicks=" + clicks +
+          " loadingAtClick=" + loading + " projectRequests=" + projectRequests;
+      }
+      assert.equal(await value(win), text);
+      assert.equal(await value(other), "Second project");
+      return probe;
+    });
+    probe.destroy();
+    other.show();
+    other.focus();
     await step("expired", async () => {
       expired = true;
       await other.webContents.loadURL(studio + "editor/two").catch(() => {});
