@@ -42,9 +42,9 @@ app.whenReady().then(async () => {
   note("listening");
   const address = "127.0.0.1:" + server.address().port;
   const profile = session.fromPartition("desktop-update", { cache: false });
-  // Separate diagnostic arm: initialize Chromium's system proxy service before
-  // overriding it, and measure the selected route. No sleeps or request retries.
-  const routeProbe = trace && process.env.OD_PROXY_ROUTE_PROBE === "1";
+  // Initialize Chromium before installing the fixture proxy. Only the explicit
+  // cold-start comparison omits this step. Never retry the update request.
+  const routeProbe = process.env.OD_PROXY_ROUTE_PROBE !== "0";
   if (routeProbe) {
     await profile.resolveProxy("http://127.0.0.1/");
     note("initialized");

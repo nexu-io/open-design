@@ -13,7 +13,8 @@ for (let round = 1; round <= 10; round++) {
       const child = spawnSync(process.execPath, ["apps/desktop/tests/regression/env/run.mjs", "--commit", commit,
         "--out", out, "--shard", shard + "/55"], {
         cwd: join(process.env.RUNNER_TEMP, commit), timeout: 45000, stdio: "ignore",
-        env: { ...process.env, OD_PROXY_TRACE: join(out, "trace.jsonl"), OD_PROXY_RECOVERY: "1" },
+        env: { ...process.env, OD_PROXY_ROUTE_PROBE: process.env.OD_PROXY_ROUTE_PROBE ?? "0",
+          OD_PROXY_TRACE: join(out, "trace.jsonl"), OD_PROXY_RECOVERY: "1" },
       });
       try {
         const row = JSON.parse(readFileSync(join(out, "results.jsonl"), "utf8"));
