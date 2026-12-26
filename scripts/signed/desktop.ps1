@@ -62,8 +62,16 @@ function Quit($mode,$iteration) {
     $errors = @()
     $loopback = $false
     $studio = $false
+    # Keep the exit result even when the network log is still being released.
+    $names = @(Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+    Record @{ exit=$mode; iteration=$iteration; ms=$elapsed; code=$code; dialogs=[DesktopUI]::Seen.Count; remaining=$left; ids=$names }
     if (Test-Path $log) {
-        $raw = [IO.File]::ReadAllText($log)
+        $raw = $null
+        for ($try = 1; $try -le 40; $try++) {
+            try { $raw = [IO.File]::ReadAllText($log); break }
+            catch { $reason = $_.Exception.GetBaseException().HResult; if ($try -eq 40) { throw }; Start-Sleep -Milliseconds 250 }
+        }
+        if ($try -gt 1) { Record @{ logRetries=($try - 1); hresult=$reason; iteration=$iteration; remaining=@(Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue).Count } }
         $loopback = $raw.Contains('127.0.0.1:443')
         $studio = $raw.Contains('open-design.ai/studio/')
         $errors = @([regex]::Matches($raw,'"net_error":\s*(-\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
