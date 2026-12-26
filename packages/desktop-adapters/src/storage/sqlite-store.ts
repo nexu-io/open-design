@@ -343,7 +343,7 @@ function inspectDbFiles(dbPath: string): InspectedDbFiles {
 function quarantineCorruptDb(dbPath: string, expectedMain: FileIdentity): string {
   assertDbGroupNoSymlinks(dbPath);
   const currentMain = statRegularIdentityOrNull(dbPath);
-  if (currentMain === null || currentMain.dev !== expectedMain.dev || currentMain.ino !== expectedMain.ino) {
+  if (!sameMainIdentity(currentMain, expectedMain)) {
     throw new ProbeFileSetChangedError("Database file changed before quarantine");
   }
 
@@ -562,11 +562,11 @@ export class HardenedSqliteStore {
               "Empty or missing main database with non-empty rollback journal",
             );
           }
-          break;
+          if (files.mainSize === null) break;
         }
 
         try {
-          let verdict = preflightExistingDb(dbPath, files, readerVersion);
+          let verdict = files.mainSize === 0 ? "corrupt" : preflightExistingDb(dbPath, files, readerVersion);
           if (verdict === "needs-rollback-probe") {
             verdict = preflightHotRollbackJournalCopy(dbPath, files, readerVersion);
           }
@@ -577,7 +577,7 @@ export class HardenedSqliteStore {
               latest.walSize !== files.walSize ||
               latest.journalSize !== files.journalSize
             ) {
-              continue;
+              throw new ProbeFileSetChangedError("Database changed before quarantine");
             }
             quarantinedFromPath = quarantineCorruptDb(dbPath, files.main!);
           }

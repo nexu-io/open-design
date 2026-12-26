@@ -2,7 +2,7 @@ import { downloadName as suggestion } from "@open-design/desktop-core";
 import storageCopy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
 import { probeFolder } from "./download-folder.js";
-import { storageFailure, type StorageFailure } from "./storage-errors.js";
+import { storageFailure, type StorageFailure } from "@open-design/desktop-core";
 import type { windowProgress } from "./job-feedback.js";
 import type { PartialDownload } from "./download-worker.js";
 import { useChinese as chinese, downloadPath, options } from "./native-options.js";

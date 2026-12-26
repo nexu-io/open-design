@@ -14,3 +14,16 @@ export function storageFailure(error: unknown): StorageFailure | undefined {
       }
   }
 }
+
+export function startupFailure(error: unknown): StorageFailure | "busy" | "conflict" | "open" | undefined {
+  const e = error as { code?: string; errcode?: number } | null;
+  if (e?.code === "ENOTDIR" || e?.code === "EEXIST") return "conflict";
+  if (e?.code === "EBUSY") return "busy";
+  if (e?.code === "ERR_SQLITE_ERROR") {
+    switch ((e.errcode ?? 0) & 255) {
+      case 5: case 6: return "busy";
+      case 14: return "open";
+    }
+  }
+  return storageFailure(error);
+}

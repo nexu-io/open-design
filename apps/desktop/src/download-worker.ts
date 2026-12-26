@@ -1,5 +1,5 @@
 import { openDownloadPart } from "@open-design/desktop-adapters";
-import { storageFailure } from "./storage-errors.js";
+import { storageFailure } from "@open-design/desktop-core";
 import { net } from "electron";
 import { lstat, statfs } from "node:fs/promises";
 import { dirname } from "node:path";

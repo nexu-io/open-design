@@ -1028,3 +1028,17 @@ it("repairs a truncated profile index without assigning an unknown guest or gues
     assert.equal(readFileSync(join(root, "profile", "Partitions", "studio-v2-" + id, "marker"), "utf8"), id);
   }
 });
+
+for (const [error, hint] of [
+  [{ code: "ERR_SQLITE_ERROR", errcode: 5 }, /in use|占用/],
+  [{ code: "ERR_SQLITE_ERROR", errcode: 261 }, /in use|占用/],
+  [{ code: "ENOTDIR" }, /file|文件/], [{ code: "EEXIST" }, /file|文件/],
+] as const) it("offers a retry without repair for " + JSON.stringify(error), async () => {
+  const { retryStartup } = await import("../dist/startup-storage.js");
+  dialog.showMessageBoxSync = options => {
+    assert.match(options.detail, hint);
+    assert.equal(options.buttons.length, 2);
+    return 0;
+  };
+  assert.equal(await retryStartup(error, tmpdir()), true);
+});

@@ -1,42 +1,49 @@
 import copy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
-import { JsonStorageError, startupRepair } from "@open-design/desktop-adapters";
+import { IncompatibleSqliteSchemaError, SqliteRecoveryRequiredError, JsonStorageError, startupRepair } from "@open-design/desktop-adapters";
 import { dirname } from "node:path";
 import { app, dialog } from "electron";
 import { useChinese as chinese } from "./native-options.js";
-import { storageFailure } from "./storage-errors.js";
+import { startupFailure } from "@open-design/desktop-core";
 
-function cannotOpen(error: unknown): boolean {
-  const e = error as { code?: string; errcode?: number } | null;
-  return e?.code === "ERR_SQLITE_ERROR" && ((e.errcode ?? 0) & 255) === 14;
+function startupIssue(error: unknown) {
+  if (error instanceof IncompatibleSqliteSchemaError) return "future";
+  if (error instanceof SqliteRecoveryRequiredError) return "database";
+  if (error instanceof JsonStorageError) return error.kind;
+  return startupFailure(error);
+}
+
+export function notifyDatabaseRecovery(): void {
+  const text = chinese() ? copy.zh : copy.en;
+  dialog.showMessageBoxSync({ type: "warning", message: text.rebuilt, detail: text.backup });
 }
 
 export async function retryStartup(error: unknown, root: string): Promise<boolean> {
-  if (error instanceof JsonStorageError) {
-    const text = chinese() ? copy.zh : copy.en;
-    const repairable = startupRepair(root, error);
+  const issue = startupIssue(error);
+  if (!issue) return false;
+  const text = chinese() ? copy.zh : copy.en;
+  if (issue === "future" || issue === "corrupt" || issue === "database") {
+    const repairable = error instanceof JsonStorageError ? startupRepair(root, error) : undefined;
     const choice = dialog.showMessageBoxSync({
       type: "error", message: text.startup,
-      detail: repairable ? text[repairable.reason] : text[error.kind],
+      detail: repairable ? text[repairable.reason] : text[issue],
       buttons: repairable ? [text.repairButtons[repairable.reason], text.startupButtons[1]!] : [text.startupButtons[1]!],
       defaultId: 0, cancelId: repairable ? 1 : 0, noLink: true,
     });
     if (!repairable || choice !== 0) return false;
     try { repairable.repair(); return true; }
     catch (failure) {
-      if (failure instanceof JsonStorageError && failure.kind === "future" || storageFailure(failure)) {
+      if (startupIssue(failure) && startupIssue(failure) !== "corrupt") {
         return retryStartup(failure, root);
       }
       dialog.showMessageBoxSync({ type: "error", message: text.startup, detail: text.startupReason.open });
       return false;
     }
   }
-  const reason = storageFailure(error) ?? (cannotOpen(error) ? await checkDestination(root, 1) : undefined);
-  if (!reason && !cannotOpen(error)) return false;
-  const text = chinese() ? copy.zh : copy.en;
+  const reason = issue === "open" ? await checkDestination(root, 1) ?? "open" : issue;
   return dialog.showMessageBoxSync({
     type: "error", message: text.startup,
-    detail: text.startupReason[reason ?? "open"], defaultId: 0, cancelId: 1, noLink: true,
+    detail: text.startupReason[reason], defaultId: 0, cancelId: 1, noLink: true,
     buttons: text.startupButtons,
   }) === 0;
 }
@@ -46,7 +53,7 @@ export async function retryStartup(error: unknown, root: string): Promise<boolea
 export function startDesktop(start: () => void): void {
   try { start(); }
   catch (error) {
-    if (!(error instanceof JsonStorageError) && !storageFailure(error) && !cannotOpen(error)) throw error;
+    if (!startupIssue(error)) throw error;
     void app.whenReady().then(async () => {
       try {
         if (await retryStartup(error, dirname(app.getPath("userData")))) {

@@ -909,3 +909,16 @@ it("preserves unknown contents and links in orphaned SQLite probes", async () =>
   assert.equal(readFileSync(join(mixed, "other", "notes"), "utf8"), "notes");
   assert.equal(readFileSync(join(linked, "db"), "utf8"), "keep");
 });
+
+it("preserves an existing empty database before initializing its replacement", () => {
+  using dir = temp();
+  const path = join(dir.path, "shell-state.sqlite");
+  writeFileSync(path, "");
+  const store = HardenedSqliteStore.open(path);
+  try {
+    const backup = store.openReport.quarantinedFromPath;
+    assert.ok(backup);
+    assert.equal(readFileSync(backup).length, 0);
+    assert.ok(readFileSync(path).length > 0);
+  } finally { store.close(); }
+});
