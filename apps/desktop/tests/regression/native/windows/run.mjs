@@ -1,4 +1,5 @@
 import { protocolFixture } from './protocol.mjs';
+import { assertions } from './checks.mjs';
 import { manual } from './manual.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -18,9 +19,12 @@ const cases = {
   text: 'clipboard', contextText: 'context', contextLink: 'context', close: 'close', quit: 'quit',
   bounds: 'bounds', crash: 'health', about: 'help', startup: 'startup', folder: 'folder',
   reserved: 'save', diagnostics: 'diagnostics', scale125: 'accessibility', scale150: 'accessibility', scale200: 'accessibility',
-  activationFixture: 'protocol', jobProbe: 'dock-taskbar', downloadProbe: 'dock-taskbar', toastProbe: 'notification-center',
+  activationFixture: 'protocol', jobProbe: 'dock-taskbar', downloadProbe: 'dock-taskbar', toastProbe: 'notification-center', gpuOption: 'acceleration',
   ...Object.fromEntries(Object.entries(manual).map(([k, [feature]]) => [k, feature])),
 };
+for (const key of Object.keys(cases)) {
+  if (!manual[key] && !assertions[key]) throw Error('Missing assertion description for ' + key);
+}
 const plan = Object.entries(cases).filter((_, i) => i % total === index - 1).map(([scenario, feature]) => ({
   id: 'native.' + scenario + '.win32-x64', suite: 'journey', flow: 'native', platform: 'win32-x64',
   axes: { scenario, os: 'windows-2025', package: 'unsigned-internal' }, features: [feature],
@@ -35,7 +39,8 @@ writeFileSync(join(out, 'manual.md'), [
 ].join('\n'));
 const results = join(out, 'results.jsonl');
 writeFileSync(results, '', { flag: 'wx' });
-const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
+const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted' &&
+  /^win25/.test(process.env.ImageOS ?? '');
 const installer = resolve('out/rehearsal/installer/OpenDesign-Setup.exe');
 const observer = resolve(process.env.OD_JOURNEY ?? join(import.meta.dirname, '../../journey/windows'), 'observe.ps1');
 const env = { ...process.env, OD_NAME: internalName, OD_ID: appId, OD_OBSERVER: observer, OD_RULE: 'native-' + randomUUID() };
@@ -73,11 +78,12 @@ try {
     const scale = name.startsWith('scale');
     const feedback = name.endsWith('Probe');
     const simulated = scale || feedback || name === 'activationFixture';
+    const label = simulated ? 'simulated input ' : 'native ';
     if (manual[name]) {
       const [, why, check] = manual[name];
       status = why ? 'blocked' : 'invalid';
       reason = why ?? check;
-    } else if (!installed) { status = 'not-run'; reason = problem ?? 'Requires GitHub-hosted Windows x64'; }
+    } else if (!installed || problem) { status = 'not-run'; reason = problem ?? 'Requires GitHub-hosted windows-2025 x64'; }
     else try {
       if (feedback) {
         if (state().running) ps('quit');
@@ -106,7 +112,8 @@ try {
       try {
         if (state().running) ps('quit');
       } catch {
-        ps('reset', join(import.meta.dirname, 'reset.ps1'));
+        try { ps('reset', join(import.meta.dirname, 'reset.ps1')); }
+        catch { problem = 'Failed to close the isolated test client'; process.exitCode = 1; }
       }
       if (feedback && e.message === '7' && !existsSync(env.OD_SHOT)) {
         status = 'blocked';
@@ -119,7 +126,8 @@ try {
     }
     const shot = existsSync(env.OD_SHOT) ? name + '.png' : null;
     const row = { ...item, v: 1, status, reason, evidence: !manual[name] && installed && !simulated ? 'packaged' : 'simulated',
-      commit, ms: Date.now() - start, attempt: 1, steps: [{ name: (simulated ? 'simulated input ' : 'native ') + name, status, shot }] };
+      commit, ms: Date.now() - start, attempt: 1, steps: [{ name: label + name, status, shot,
+        assertion: status === 'pass' ? assertions[name] : undefined }] };
     appendFileSync(results, JSON.stringify(row) + '\n');
     console.log(name, status, row.ms, reason ?? '');
   }

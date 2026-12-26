@@ -24,8 +24,7 @@ const observe = async phase => {
     join(import.meta.dirname, 'shell.ps1'), phase], { timeout: 12000 });
   return stdout.trim();
 };
-try {
-  await app.whenReady();
+app.whenReady().then(async () => {
   const { nativeProgress } = await moduleAt('job-feedback');
   const { attachDownloadFeedback } = await moduleAt('download-feedback');
   const win = new BrowserWindow({ width: 480, height: 360, webPreferences: { sandbox: true } });
@@ -55,4 +54,4 @@ try {
   feedback.reset();
   feedback.retireNotices();
   app.exit(0);
-} catch (e) { app.exit(e.code === 7 ? 7 : 2); }
+}).catch(e => app.exit(e.code === 7 ? 7 : 2));

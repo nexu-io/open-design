@@ -165,6 +165,32 @@ switch ($Case) {
         DialogKeys '{ESC}'
     }
     startup { CheckStartup }
+    gpuOption {
+        Pick 'File'
+        Pick 'Desktop Options'
+        Pick 'Hardware acceleration'
+        Pick 'Restart now'
+        Check ($p.WaitForExit(12000)) 'restart'
+        $until = [DateTime]::UtcNow.AddSeconds(20)
+        do {
+            Start-Sleep -Milliseconds 500
+            $next = Window
+        } while (!$next -and [DateTime]::UtcNow -lt $until)
+        Check ($next -and $next.Id -ne $p.Id) 'new-client'
+        $p = $next
+        $h = $p.MainWindowHandle
+        $ui = [Windows.Automation.AutomationElement]::FromHandle($h)
+        Start-Sleep -Seconds 2
+        $path = Join-Path $env:APPDATA "$name\unified-v1\preferences.json"
+        $prefs = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+        Check ($prefs.data.hardwareAcceleration -eq $false) 'gpu-setting'
+        Pick 'File'
+        Pick 'Desktop Options'
+        $toggle = (FindItem 'Hardware acceleration').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+        Check ($toggle.Current.ToggleState -eq [Windows.Automation.ToggleState]::Off) 'unchecked'
+        DialogKeys '{ESC}'
+        DialogKeys '{ESC}'
+    }
     folder { CheckFolder }
     diagnostics { ExportFile $false }
     reserved { ExportFile $true }
