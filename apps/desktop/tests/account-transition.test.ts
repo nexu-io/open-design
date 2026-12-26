@@ -608,6 +608,7 @@ it("keeps manual retry on the canonical project and never replays a subframe", b
   let prevented = false;
   f.view.emit("will-navigate", { url: studio, preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
+  await tick();
   assert.equal(f.view.getURL(), project);
 });
 
@@ -626,6 +627,7 @@ for (const initial of ["certificate", "exhausted"]) {
     }
     f.log.length = 0;
     f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+    await tick();
     assert.equal(f.view.getURL(), project);
     for (let i = 0; i < 4; i++) {
       fail(-106);
@@ -821,10 +823,12 @@ it("keeps one project owner across automatic and manual recovery in a sibling", 
   assert.deepEqual(focused, []);
   const retry = () => view.emit("will-navigate", { url: studio, preventDefault() {} });
   retry();
+  await tick();
   assert.deepEqual(focused, [first]);
   assert.equal(view.getURL(), recovery);
   first.destroy();
   retry();
+  await tick();
   assert.equal(view.getURL(), studio + "project/one");
 });
 
@@ -838,7 +842,7 @@ for (const action of ["sign-in", "resume", "manual"]) {
     } else {
       f.view.emit("did-fail-load", {}, -106, "", other, true);
       if (action === "resume") powerMonitor.emit("resume");
-      else f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+      else { f.view.emit("will-navigate", { url: studio, preventDefault() {} }); await tick(); }
     }
     assert.equal(f.view.getURL(), studio);
   });
@@ -911,3 +915,29 @@ it("retains an expired destination until the sibling owning it closes", budget, 
   await refresh();
   assert.equal(b.getURL(), target);
 });
+
+for (const change of ["double click", "close", "new document", "new target", "navigation", "switch account"]) {
+  it("rechecks a deferred Studio retry after " + change, budget, async t => {
+    const f = await expired(t, "project/p", 200);
+    const project = studio + "project/p";
+    f.view.emit("did-fail-load", {}, -201, "", project, true);
+    const retry = () => f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+    f.log.length = 0;
+    f.view.isLoadingMainFrame = () => true;
+    retry();
+    if (change === "double click") {
+      retry();
+      await tick();
+      assert.equal(f.log.length, 0);
+    }
+    if (change === "close") f.window().destroy();
+    if (change === "new document") f.view.emit("did-navigate", {}, f.view.getURL(), -1);
+    if (change === "new target") f.view.emit("did-fail-load", {}, -201, "", studio + "project/other", true);
+    if (change !== "navigation") f.view.isLoadingMainFrame = () => false;
+    if (change === "switch account") await f.attempt("B");
+    if (change === "double click") f.view.emit("did-stop-loading");
+    await tick();
+    assert.equal(f.log.filter(line => line === "load:" + project).length, change === "double click" ? 1 : 0);
+    assert.ok(!f.log.includes("load:" + studio + "project/other"));
+  });
+}
