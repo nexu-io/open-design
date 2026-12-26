@@ -267,6 +267,30 @@ for (const [reason, limit] of [['abortedUpload', 3], ['HTTP status code: 401', 1
   });
 }
 
+test('Apple process errors override exit codes without losing notary submission tracking', t => {
+  for (const step of ['codesign', 'Accepted', 'Invalid']) {
+    for (const status of [0, 16]) {
+      const env = mac(temp(t));
+      const calls = [];
+      const run = fakeApple((tool, args) => {
+        const error = Object.assign(Error('private arguments'), { code: 'ETIMEDOUT' });
+        if (step === 'codesign' && tool === '/usr/bin/codesign') return { status, error };
+        if (args[0] !== 'notarytool') return;
+        calls.push(args[1]);
+        if (args[1] === 'submit') return { status, error, stdout: JSON.stringify({ status: step, id: submission }) };
+        return { status: 0, stdout: '{"issues":[]}' };
+      });
+      assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), error => {
+        assert.notEqual(error.status, 16);
+        assert.doesNotMatch(error.message, /private arguments/);
+        if (step !== 'codesign') assert.ok(error.message.includes(submission));
+        return true;
+      });
+      assert.deepEqual(calls, step === 'codesign' ? [] : step === 'Invalid' ? ['submit', 'log'] : ['submit']);
+    }
+  }
+});
+
 test('a rejected submission is never resubmitted even with a transient warning', t => {
   const env = mac(temp(t));
   const calls = [];

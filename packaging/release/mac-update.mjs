@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import childProcess from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, createReadStream, linkSync, lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -16,8 +16,9 @@ async function digest(path) {
 
 function system(tool, ...args) {
   const bin = tool === 'spctl' ? '/usr/sbin/' : tool === 'sleep' ? '/bin/' : '/usr/bin/';
-  const result = spawnSync(bin + tool, args, { encoding: 'utf8', timeout: 300000,
+  const result = childProcess.spawnSync(bin + tool, args, { encoding: 'utf8', timeout: 300000,
     env: { HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LC_ALL: 'C' } });
+  if (result.error) throw Error(tool + ' failed to run');
   if (result.status !== 0) throw Object.assign(Error(tool + ' failed'), { status: result.status });
   return tool === 'spctl' ? result.stderr : result.stdout;
 }

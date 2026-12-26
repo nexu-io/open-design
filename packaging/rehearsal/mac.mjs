@@ -40,6 +40,7 @@ function tools(env, run, secrets) {
       });
     } catch { throw Error(name + ' failed to start'); }
     if (name === 'notarytool' && args[1] === 'submit') return result;
+    if (result.error) throw Error(name + ' failed to run');
     if (result.status !== 0) {
       const detail = name === 'stapler'
         ? diagnostic([result.stderr, result.stdout].filter(Boolean).join('\n'), secrets)
@@ -63,9 +64,10 @@ function submit(bundle, credentials, checked, secrets) {
     try { response = JSON.parse(result.stdout); } catch { /* Upload failures can be plain text. */ }
     status = response?.status;
     id = response?.id;
+    const known = typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
+    if (['Invalid', 'Rejected'].includes(status) && known) break;
+    if (result.error) throw Error('notarytool failed to run' + (known ? ', submission ' + id : ''));
     if (status === 'Accepted' && result.status === 0) return;
-    if (['Invalid', 'Rejected'].includes(status) && typeof id === 'string' &&
-        /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) break;
     // Never resubmit a known submission or retry a cancelled process.
     if (!id && !status && result.status > 0 && attempt < 3 &&
         (transient.test(result.stderr) || transient.test(result.stdout))) {
