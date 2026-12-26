@@ -463,6 +463,12 @@ function renderLanguageSettingsDialog(initialLocale: Parameters<typeof I18nProvi
   return { onPersist, onClose };
 }
 
+async function advanceSettingsTime(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
 async function waitForPersist(
   onPersist: ReturnType<typeof vi.fn>,
   expectedConfig: unknown,
@@ -626,6 +632,7 @@ describe('SettingsDialog privacy settings interactions', () => {
 describe('SettingsDialog execution settings BYOK interactions', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -1531,6 +1538,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
   });
 
   it('does not fetch provider models while the API key edit is still uncommitted', async () => {
+    vi.useFakeTimers();
     renderSettingsDialog({
       apiProtocol: 'openai',
       baseUrl: 'https://api.openai.com/v1',
@@ -1543,12 +1551,13 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
       target: { value: 'sk-partial' },
     });
 
-    await new Promise((resolve) => window.setTimeout(resolve, 350));
+    await advanceSettingsTime(350);
 
     expect(fetchProviderModelsMock).not.toHaveBeenCalled();
   });
 
   it('loads provider models automatically only after required fields are committed', async () => {
+    vi.useFakeTimers();
     fetchProviderModelsMock.mockResolvedValueOnce({
       ok: true,
       kind: 'success',
@@ -1571,7 +1580,10 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     });
     fireEvent.blur(screen.getByLabelText('API key'));
 
-    expect(await screen.findByText(/✓ Loaded \d+ models(?: from your account)?\./)).toBeTruthy();
+    await advanceSettingsTime(299);
+    expect(fetchProviderModelsMock).not.toHaveBeenCalled();
+    await advanceSettingsTime(1);
+    expect(screen.getByText(/✓ Loaded \d+ models(?: from your account)?\./)).toBeTruthy();
     expect(fetchProviderModelsMock).toHaveBeenCalledWith(
       expect.objectContaining({
         protocol: 'openai',
@@ -1612,7 +1624,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
 
     fetchProviderModelsMock.mockClear();
     fireEvent.click(screen.getByRole('tab', { name: 'Xiaomi MiMo' }));
-    await new Promise((resolve) => window.setTimeout(resolve, 350));
+    await advanceSettingsTime(350);
 
     expect(fetchProviderModelsMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Fetch models' })).toBeNull();
@@ -2404,6 +2416,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
   });
 
   it('shows API key and Base URL errors together for mistyped first-party URLs', async () => {
+    vi.useFakeTimers();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (input.toString() === '/api/memory') {
         return new Response(
@@ -2433,7 +2446,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Ready to test')).toBeNull();
 
-    await new Promise((resolve) => window.setTimeout(resolve, 600));
+    await advanceSettingsTime(600);
     const testConnectionCalls = fetchMock.mock.calls.filter(
       ([input]) => input.toString() === '/api/test/connection',
     );
@@ -2441,6 +2454,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
   });
 
   it('blocks mistyped first-party URLs with a valid key before auto-testing', async () => {
+    vi.useFakeTimers();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (input.toString() === '/api/memory') {
         return new Response(
@@ -2471,7 +2485,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
     expect(screen.queryByText('Ready to test')).toBeNull();
 
-    await new Promise((resolve) => window.setTimeout(resolve, 600));
+    await advanceSettingsTime(600);
     const testConnectionCalls = fetchMock.mock.calls.filter(
       ([input]) => input.toString() === '/api/test/connection',
     );
@@ -2837,6 +2851,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
 describe('SettingsDialog execution settings Local CLI interactions', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -3909,6 +3924,7 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
   });
 
   it('cancels an in-flight AMR sign-in and returns to Authorize after a brief canceled state', async () => {
+    vi.useFakeTimers();
     let statusStage: 'pending' | 'signed-out' = 'pending';
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = input.toString();
@@ -3969,11 +3985,13 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Local CLI.*1 installed/i }));
     const amrCard = screen.getByTestId('settings-agent-select-amr').closest('.agent-card') as HTMLElement;
-    expect(await screen.findByText('Signing in…')).toBeTruthy();
+    await advanceSettingsTime(0);
+    expect(within(amrCard).getByText('Signing in…')).toBeTruthy();
 
-    fireEvent.click(await within(amrCard).findByRole('button', { name: 'Cancel' }));
-
-    expect(await screen.findByText('Canceled')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(amrCard).getByRole('button', { name: 'Cancel' }));
+    });
+    expect(screen.getByText('Canceled')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/integrations/vela/login/cancel',
       expect.objectContaining({
@@ -3982,9 +4000,10 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
       }),
     );
 
-    await waitFor(() => {
-      expect(within(amrCardElement()).getByRole('button', { name: 'Sign up / Sign in' })).toBeTruthy();
-    }, { timeout: 3000 });
+    await advanceSettingsTime(1_499);
+    expect(screen.getByText('Canceled')).toBeTruthy();
+    await advanceSettingsTime(1);
+    expect(within(amrCardElement()).getByRole('button', { name: 'Sign up / Sign in' })).toBeTruthy();
     expect(screen.queryByText('Canceled')).toBeNull();
   });
 
@@ -3997,6 +4016,7 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
   // into `Signing in…` polling and surface the timeout/error path even
   // though the user already canceled.
   it('does not bounce back to Signing in… when daemon /status still reports loginInFlight after a local cancel (#3158)', async () => {
+    vi.useFakeTimers();
     let cancelReceived = false;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = input.toString();
@@ -4049,25 +4069,22 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Local CLI.*1 installed/i }));
     const amrCard = screen.getByTestId('settings-agent-select-amr').closest('.agent-card') as HTMLElement;
-    expect(await screen.findByText('Signing in…')).toBeTruthy();
+    await advanceSettingsTime(0);
+    expect(within(amrCard).getByText('Signing in…')).toBeTruthy();
 
-    fireEvent.click(await within(amrCard).findByRole('button', { name: 'Cancel' }));
-
-    expect(await screen.findByText('Canceled')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(amrCard).getByRole('button', { name: 'Cancel' }));
+    });
+    expect(screen.getByText('Canceled')).toBeTruthy();
     expect(cancelReceived).toBe(true);
 
-    // Give the listener event handler — plus any rogue polling tick — a
-    // generous window to misfire. Under the buggy code path the pill would
-    // call /status again, see loginInFlight:true, setPending('login'), and
-    // restart polling, flipping the UI back to 'Signing in…'.
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // Check the listener, the end of the canceled state and the first
+    // would-be polling tick separately, so a transient bounce is visible.
+    await advanceSettingsTime(400);
     expect(screen.queryByText('Signing in…')).toBeNull();
-
-    // Eventually the Canceled UI window times out and Authorize re-appears.
-    await waitFor(() => {
-      expect(within(amrCardElement()).getByRole('button', { name: 'Sign up / Sign in' })).toBeTruthy();
-    }, { timeout: 3000 });
-    // And still no bounce back to Signing in…
+    await advanceSettingsTime(1_100);
+    expect(within(amrCardElement()).getByRole('button', { name: 'Sign up / Sign in' })).toBeTruthy();
+    await advanceSettingsTime(500);
     expect(screen.queryByText('Signing in…')).toBeNull();
   });
 
