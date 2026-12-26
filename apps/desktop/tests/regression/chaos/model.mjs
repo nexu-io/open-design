@@ -64,3 +64,13 @@ export function verifyGeneration(trace) {
   }
   return phases[step];
 }
+
+export function operations(seed) {
+  const random = rng(seed);
+  const actions = ["open", "input", "clear", "close", "quit", "switch", "refresh", "reload", "link",
+    "minimize", "fullscreen", "sleep", "offline", "ipc", "generate", "download", "update"];
+  const sequence = [];
+  while (actions.length) sequence.push(actions.splice(random(actions.length), 1)[0]);
+  for (let i = 0; i < 10; i++) sequence.push(sequence[random(sequence.length)]);
+  return sequence.map(op => [op, random(65536), random(25)]);
+}

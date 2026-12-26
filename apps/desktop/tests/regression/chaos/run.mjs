@@ -1,13 +1,14 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import electron from "electron";
-import { generation, verifyGeneration, shrink } from "./model.mjs";
+import { operations, generation, verifyGeneration, shrink } from "./model.mjs";
 
 const { values } = parseArgs({ options: Object.fromEntries(
   ["out", "shard", "commit", "seed", "cases", "soak", "only", "replay"].map(k => [k, { type: "string" }])) });
@@ -71,8 +72,54 @@ for (const [name, flow, script, mode, assertion] of [
   ["flush", "quit", "quit-flush", "throw", "WAL exception returns editor to idle before successful retry"],
 ]) add(name, flow, assertion, () => isolated(root => check(root, script + "-smoke", mode ? [mode] : [])));
 
+const sequenceTest = "regression/chaos/sequence";
+for (const [name, flow, actions, assertion] of [
+  ["quota", "quit", ["open", "full", "slow", "input", "quit"], "ENOSPC and slow busy checkpoint preserve two enabled editors through cancellation and retry"],
+  ["feed", "update", ["open", "input", "update", "update", "update", "update", "quit"], "Two windows plus double clicks issue one request per failure; 5xx, oversized, malformed and stalled feeds never reach installation"],
+  ["handoff", "account", ["open", "switch", "open", "input", "refresh", "switch", "quit", "ipc", "reload"], "Concurrent login, refresh, reversed IPC and duplicate quit keep the new owner's draft"],
+]) add(name, flow, assertion, () => isolated(root => check(root, sequenceTest, [],
+  { CHAOS_TRACE: JSON.stringify(actions.map((op, i) => [op, i, 0])) })));
+
+const processTest = "regression/chaos/process";
+const jitter = { CHAOS_JITTER: String(50 + Math.abs(seed % 151)) };
+for (const fault of ["gpu", "network", "renderer"]) {
+  add(fault, "recover", "Killed " + fault + " process recovers, committed draft readable, normal exit",
+    () => isolated(root => check(root, processTest, [fault], jitter)));
+}
+add("main", "recover", "SIGKILL after durable commit permits relaunch with the same profile, lock and draft",
+  () => isolated(async root => {
+    const crash = await launch(root, processTest, ["main"], jitter);
+    assert.ok(existsSync(join(root, "chaos-committed")));
+    assert.ok(crash.signal === "SIGKILL" || process.platform === "win32" && crash.code !== 0 && crash.reason !== "timeout");
+    await check(root, processTest, ["restart"]);
+  }));
+add("dual", "native", "Second launch forwards to the sole editor without changing its draft; the lock is reusable after exit",
+  () => isolated(async root => {
+    const first = launch(root, processTest, ["dual"], jitter, 30000);
+    const deadline = performance.now() + 10000;
+    while (!existsSync(join(root, "chaos-ready")) && performance.now() < deadline) await delay(20);
+    const second = existsSync(join(root, "chaos-ready")) ? await launch(root, processTest, ["secondary"], {}, 15000) : undefined;
+    const owner = await first;
+    if (owner.reason || second?.reason !== "") throw Error(owner.reason || second?.reason || "missing owner");
+    await check(root, processTest, ["restart"]);
+  }));
+
 for (let i = 0; i < cases; i++) {
   const index = seed + i;
+  add("sequence", "project", "Every action preserves expected owner, DOM text, window count, downloaded bytes and idle quit state before a clean exit", async () => {
+    const trace = values.replay ? JSON.parse(readFileSync(values.replay, "utf8")) : operations(index);
+    const replay = steps => isolated(root => launch(root, sequenceTest, [], { CHAOS_TRACE: JSON.stringify(steps) }));
+    const first = await replay(trace);
+    if (!first.reason) return;
+    const path = join(out, "sequence-" + index + ".json");
+    writeFileSync(path, JSON.stringify(trace));
+    if (first.reason !== "timeout" && !values.replay) {
+      const until = performance.now() + 90000;
+      const minimal = await shrink(trace, async candidate => performance.now() < until && (await replay(candidate)).reason === first.reason);
+      writeFileSync(join(out, "minimal-" + index + ".json"), JSON.stringify(minimal));
+    }
+    throw Error(first.reason);
+  }, "electron", index);
   add("generate", "generate", "Exactly one outbox start, at most one upload commit and successful binding for the owner", async () => {
     const trace = generation(index);
     try { assert.equal(verifyGeneration(trace), "SUCCEEDED"); }
