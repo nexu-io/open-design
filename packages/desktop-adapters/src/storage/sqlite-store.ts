@@ -167,6 +167,7 @@ function parseStrictPositiveInt(raw: unknown, key: string): number {
 function readAndValidateExistingSchemaMeta(
   db: DatabaseSync,
   readerVersion: number,
+  probe = false,
 ): {
   readonly minReaderVersion: number | null;
   readonly writerVersion: number | null;
@@ -187,7 +188,7 @@ function readAndValidateExistingSchemaMeta(
 
   const readRequiredKey = (key: string): number => {
     const row = db
-      .prepare("SELECT value FROM schema_meta WHERE key = ?")
+      .prepare(`SELECT value FROM schema_meta${probe ? " NOT INDEXED" : ""} WHERE key = ?`)
       .get(key) as { value?: unknown } | undefined;
     if (row === undefined) {
       throw new Error(`Incomplete SQLite schema_meta: missing required version key '${key}'`);
@@ -363,7 +364,7 @@ function preflightExistingDb(
     using probeDb = new DatabaseSync(sqlitePath(targetPath), { readOnly: mode === "read-only", timeout: DEFAULT_BUSY_TIMEOUT_MS });
     probeDb.exec(`PRAGMA busy_timeout = ${String(DEFAULT_BUSY_TIMEOUT_MS)};`);
     // A damaged table never authorizes this reader to replace a newer store.
-    readAndValidateExistingSchemaMeta(probeDb, readerVersion);
+    readAndValidateExistingSchemaMeta(probeDb, readerVersion, true);
     if (!verifyIntegrityOrDetectCorruption(probeDb)) return "corrupt";
     return "ok";
   } catch (error) {

@@ -233,3 +233,27 @@ it("only offers an upgrade notice for an incompatible SQLite store", async () =>
   assert.equal(await retryStartup(new IncompatibleSqliteSchemaError(1, 2), tmpdir()), false);
   assert.equal(prompts, 1);
 });
+
+it("refuses a newer profile with invalid UTF-8 without offering repair", budget, async t => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "profile-future-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { initial } = studioProfiles(root);
+  const index = join(root, "studio-profiles.json");
+  const bytes = Buffer.from(JSON.stringify({ minReaderVersion: 2, writerVersion: 2,
+    data: { ...initial, owner: deriveAccountKey("A"), active: "broken" } }));
+  bytes[bytes.indexOf("broken")] = 255;
+  writeFileSync(index, bytes);
+  const dir = join(root, "profile", "Partitions", "studio-v2-guest-" + initial.guest);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "marker"), "A");
+  const prompts = [];
+  await assert.rejects(setup(t, false, () => {
+    dialog.showMessageBoxSync = options => { prompts.push(options); return 0; };
+  }, root), { kind: "future" });
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0].detail, /update/i);
+  assert.deepEqual(prompts[0].buttons, ["Quit"]);
+  assert.deepEqual(readFileSync(index), bytes);
+  assert.equal(readFileSync(join(dir, "marker"), "utf8"), "A");
+  assert.ok(!readdirSync(root).some(name => name.startsWith("studio-profiles.json.corrupt-")));
+});

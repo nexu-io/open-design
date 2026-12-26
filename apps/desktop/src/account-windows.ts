@@ -14,7 +14,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
-import { allValid, lockForLeave, type Permission, navigateEditor, cancelLeave } from "./close.js";
+import { allValid, lockForLeave, unlockEditor, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
@@ -102,12 +102,7 @@ export async function openAccountWindows(
     const quitForUpdate = attachQuit(win, runtime, downloads, {
       switching: () => !!signingIn || !!committing,
       async settle() { cancel(); await committing; },
-      resume() {
-        if (!win.isDestroyed()) {
-          win.setEnabled(true);
-          lifecycle.emit("resume");
-        }
-      },
+      resume() { if (!win.isDestroyed()) lifecycle.emit("resume"); },
     }, group);
     attachUpdater(win, runtime, quitForUpdate);
     function login(switchAccount = false): void {
@@ -122,7 +117,7 @@ export async function openAccountWindows(
         win.off("closed", cancel);
         signingIn = undefined;
         group.switching = false;
-        if (idle()) for (const editor of editors.keys()) editor.setEnabled(true);
+        if (idle()) for (const editor of editors.keys()) unlockEditor(editor);
       }), "sign-in");
     }
 
@@ -220,7 +215,7 @@ export async function openAccountWindows(
         }
         const { name, owner } = studioPartition(root, file.read()!.data, target);
         const destination = browserSession.fromPartition(name);
-        win.setEnabled(true);
+        unlockEditor(win);
         committing = candidate.commit(destination);
         try { await committing; }
         finally { committing = undefined; }
@@ -279,7 +274,6 @@ export async function openAccountWindows(
         if (mapping.active) file.write({ ...mapping, active: null });
       } finally {
         if (!retired && !group.suspendedAccount) downloads.restore();
-        if (!next.win.isDestroyed() && idle()) next.win.setEnabled(true);
       }
     }
     return { win, open };

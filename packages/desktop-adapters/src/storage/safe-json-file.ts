@@ -74,21 +74,19 @@ export class SafeJsonFile<T> {
 
     const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
     const fd = openSync(this.opts.filePath, flags);
-    let content: string;
+    let bytes: Buffer;
     try {
       const fdStat = fstatSync(fd);
       if (!fdStat.isFile()) {
         throw new Error(`Pre-Ready JSON target is not a regular file: ${this.opts.filePath}`);
       }
-      const bytes = readFileSync(fd);
-      if (!isUtf8(bytes)) throw new JsonStorageError("corrupt", this.opts.filePath);
-      content = bytes.toString("utf8");
+      bytes = readFileSync(fd);
     } finally {
       closeSync(fd);
     }
 
     let raw: Partial<VersionedJsonEnvelope<unknown>> | null;
-    try { raw = JSON.parse(content); }
+    try { raw = JSON.parse(bytes.toString("utf8")); }
     catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
       throw new JsonStorageError("corrupt", this.opts.filePath);
@@ -99,7 +97,7 @@ export class SafeJsonFile<T> {
         (newer && !allowCompatibleWriter)) {
       throw new JsonStorageError("future", this.opts.filePath);
     }
-    if (typeof minReaderVersion !== "number" || !Number.isSafeInteger(minReaderVersion) || minReaderVersion < 1 ||
+    if (!isUtf8(bytes) || typeof minReaderVersion !== "number" || !Number.isSafeInteger(minReaderVersion) || minReaderVersion < 1 ||
         typeof writerVersion !== "number" || !Number.isSafeInteger(writerVersion) || writerVersion < 1) {
       throw new JsonStorageError(newer ? "future" : "corrupt", this.opts.filePath);
     }

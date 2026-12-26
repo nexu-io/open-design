@@ -9,8 +9,8 @@ for (const action of ["close", "switch"]) for (const replace of [false, true]) {
     const f = await pair(t);
     const view = f.first.webContents;
     cleanDocument(view, true);
-    let reads = 0, cancelled = 0, arrived = false, enabled = true;
-    f.first.setEnabled = value => { enabled = value; };
+    f.first.transitions.length = 0;
+    let reads = 0, cancelled = 0, arrived = false;
     const start = () => f.download(() => cancelled++, f.first);
     const old = replace ? start() : undefined;
     const execute = view.executeJavaScriptInIsolatedWorld;
@@ -37,7 +37,8 @@ for (const action of ["close", "switch"]) for (const replace of [false, true]) {
     assert.equal(arrived, true);
     assert.deepEqual(prompts, [[true, "1 download still pending."]]);
     assert.equal(cancelled, 0);
-    assert.equal(enabled, true);
+    assert.equal(f.first.isEnabled(), true);
+    assert.deepEqual(f.first.transitions, [false, true]);
     assert.ok(!f.first.isDestroyed() && !f.second.isDestroyed());
     assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
   });
@@ -90,5 +91,59 @@ for (const action of ["close", "quit", "flush", "cancel", "new document", "watch
     assert.equal(prompts[0].buttons[1], action === "watch and read fail" ? "Force close" : "Discard and leave");
     assert.equal(f.first.isDestroyed(), action !== "cancel");
     assert.equal(f.second.isDestroyed(), quit);
+  });
+}
+
+for (const action of ["disk full", "retry", "switch", "update", "other sheet"]) {
+  it("balances Mac editor sheets on cancellation: " + action, budget, async t => {
+    const f = await pair(t);
+    const editors = [f.first, f.second];
+    for (const win of editors) {
+      cleanDocument(win.webContents, action === "switch" && win === f.second);
+      win.transitions.length = 0;
+    }
+    if (action === "switch") {
+      dialog.showMessageBoxSync = (win, options) => {
+        assert.equal(win, f.second);
+        f.events.emit("cancel");
+        return options.cancelId;
+      };
+      await f.attempt("B", "cancel");
+    } else if (action === "update") {
+      const { prepareRestart } = await import("../dist/update-restart.js");
+      const result = await prepareRestart(f.runtime, f.first, async () => {
+        assert.ok(editors.every(win => !win.isEnabled()));
+        f.second.webContents.emit("did-navigate");
+        return assert.fail;
+      }, assert.fail);
+      assert.equal(result, false);
+    } else {
+      if (action === "other sheet") f.second.setEnabled(false);
+      const atFlush = [], atDialog = [];
+      f.runtime.shellStore.checkpointWal = () => {
+        atFlush.push(editors.map(win => win.isEnabled()));
+        throw Object.assign(Error("disk full"), { code: "ENOSPC" });
+      };
+      const kept = Promise.withResolvers<void>();
+      dialog.showMessageBoxSync = (_, options) => {
+        atDialog.push([options.buttons[0], ...editors.map(win => win.isEnabled())]);
+        if (action === "retry" && atDialog.length === 1) return 1;
+        kept.resolve();
+        return 0;
+      };
+      f.quit();
+      f.quit();
+      await kept.promise;
+      await tick();
+      const rounds = action === "retry" ? 2 : 1;
+      assert.deepEqual(atFlush, Array(rounds).fill([false, false]));
+      assert.deepEqual(atDialog, Array(rounds).fill(["Keep editing", true, false]));
+    }
+    assert.equal(f.runtime.getState().quit.phase, "Idle");
+    assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+    assert.equal(f.first.isEnabled(), true);
+    assert.equal(f.second.isEnabled(), action !== "other sheet");
+    assert.deepEqual(f.first.transitions, action === "retry" ? [false, true, false, true] : [false, true]);
+    assert.deepEqual(f.second.transitions, action === "switch" ? [] : action === "other sheet" ? [false] : [false, true]);
   });
 }

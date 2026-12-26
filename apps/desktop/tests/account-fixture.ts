@@ -31,7 +31,8 @@ const intercept = () => registerHooks({
 const hooks = intercept();
 export const { BrowserWindow, app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 export const { openAccountWindows } = await import("../dist/account-windows.js");
-export const { attachStudio, studio } = await import("../dist/studio.js");
+const { attachStudio, studio } = await import("../dist/studio.js");
+export { studio };
 export const { attachMenuNavigation } = await import("../dist/menu-navigation.js");
 export const { desktopMenu } = await import("../dist/desktop-menu.js");
 export const { attachLinks } = await import("../dist/deep-links.js");
@@ -90,7 +91,7 @@ export async function setup(t: TestContext, withStudio = false, prepare?: (root:
   await shell.openAccountWindows(root, runtime, (profile, signIn, ready) => {
     login = signIn;
     log.push("window:" + state().phase);
-    let destroyed = false, visible = false, url = "";
+    let destroyed = false, visible = false, url = "", sheets = 0;
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
         async executeJavaScriptInIsolatedWorld(_, [{ code }]) {
@@ -106,9 +107,15 @@ export async function setup(t: TestContext, withStudio = false, prepare?: (root:
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
       isDestroyed: () => destroyed, destroy() { destroyed = true; win.webContents.emit("destroyed"); win.emit("closed"); },
-      isFullScreen: () => false, isSimpleFullScreen: () => false, isEnabled: () => true,
+      isFullScreen: () => false, isSimpleFullScreen: () => false, isEnabled: () => sheets === 0,
+      // AppKit queues one sheet per disable. Enabling dismisses only one.
+      transitions: [] as boolean[],
+      setEnabled(enabled: boolean) {
+        sheets = enabled ? Math.max(0, sheets - 1) : sheets + 1;
+        this.transitions.push(enabled);
+      },
       isVisible: () => visible, show() { visible = true; win.emit("show"); },
-      hide() { visible = false; win.emit("hide"); events.emit("hidden"); }, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
+      hide() { visible = false; win.emit("hide"); events.emit("hidden"); }, isMinimized: () => false, focus() { events.emit("focused", win); },
       async loadURL(next: string) {
         url = next;
         if (decodeURIComponent(url).includes("Signing in")) events.emit("interim");

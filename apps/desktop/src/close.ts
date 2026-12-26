@@ -49,9 +49,19 @@ const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promis
 export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
   return probing.get(view)?.url === url;
 }
+
+// Each disable queues a sheet on macOS. Reuse our lock through flush and
+// release only sheets we installed, never another dialog's disabled state.
+const lockedEditors = new WeakSet<BrowserWindow>();
 export function lockEditor(win: BrowserWindow): void {
   cancelLeave(win);
+  if (!win.isEnabled()) return;
   win.setEnabled(false);
+  lockedEditors.add(win);
+}
+
+export function unlockEditor(win: BrowserWindow): void {
+  if (lockedEditors.delete(win) && !win.isDestroyed()) win.setEnabled(true);
 }
 
 type Decision = "cancel" | "allow" | "discard";
@@ -262,7 +272,7 @@ export function guardClose(
   trackEdits(view);
   const windows = () => group?.windows() ?? [win];
   const resume = onCancel ?? (() => {
-    for (const editor of windows()) if (!editor.isDestroyed()) editor.setEnabled(true);
+    for (const editor of windows()) unlockEditor(editor);
   });
   let pending = false;
   function request(event: Electron.Event, local = false): void {

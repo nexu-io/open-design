@@ -119,11 +119,14 @@ it("refreshes a verified active account without retiring a non-Studio document",
   await f.attempt("A");
   const win = f.window();
   f.log.length = 0;
+  win.webContents.isLoadingMainFrame = () => false;
+  win.transitions.length = 0;
   dialog.showMessageBoxSync = () => { f.log.push("prompt"); return 1; };
   f.events.on("interim", () => f.log.push("retired"));
   f.events.on("open", () => f.log.push("opened"));
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.deepEqual(f.log, ["commit:Active"]);
+  assert.deepEqual(win.transitions, []);
   assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
   assert.equal(f.window(), win);
 });
@@ -880,7 +883,7 @@ for (const first of ["worker", "save"]) it("blocks updates across account groups
       isLoadingMainFrame: () => false, isDestroyed: () => destroyed,
     });
     const win = Object.assign(new EventEmitter(), {
-      webContents: view, isDestroyed: () => destroyed, setEnabled() {},
+      webContents: view, isDestroyed: () => destroyed, isEnabled: () => true, setEnabled() {},
       destroy() { destroyed = true; editors.delete(win); win.emit("closed"); },
     });
     editors.set(win, { children: new Set(), directCount: 0, saveCount: 0 });
@@ -1191,6 +1194,15 @@ for (const action of ["close-last", "quit-one", "quit-two", "final-hang", "final
       };
     }
     const view = f.first.webContents;
+    if (action === "close-last" && process.platform === "darwin") {
+      cleanDocument(view);
+      const hidden = once(f.first, "hide");
+      f.first.emit("close", { preventDefault() {} });
+      await hidden;
+      assert.ok(!f.first.isVisible() && !f.first.isDestroyed() && f.first.isEnabled());
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+      return;
+    }
     view.isLoadingMainFrame = () => false;
     view.mainFrame = {};
     view.mainFrame.framesInSubtree = [view.mainFrame];
