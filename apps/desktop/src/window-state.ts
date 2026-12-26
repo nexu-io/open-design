@@ -66,9 +66,10 @@ export function createWindowState(root: string) {
 
     win.setBounds(bounds);
     win.once("show", () => {
-      // Enter fullscreen directly. Restore zoom only after leaving the native Space.
+      // AppKit restores the window frame captured on entry to the Space.
+      // Recreate the zoomed frame first so leaving fullscreen restores it.
+      if (maximized && (!entering || process.platform === "darwin")) win.maximize();
       if (entering) win.setFullScreen(true);
-      else if (maximized) win.maximize();
     });
     win.on("enter-full-screen", () => { entering = false; });
     win.on("leave-full-screen", () => {
