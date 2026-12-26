@@ -40,16 +40,22 @@ app.whenReady().then(async () => {
     const result = await observe('toast');
     if (result !== 'visible') throw Error('toast');
   } else {
-    const before = await observe('before');
+    const before = JSON.parse(await observe('before'));
     const transfer = OD_CASE === 'downloadProbe' ? feedback.start(feedback.generation) : null;
+    if (transfer) transfer.progress(25, 100);
+    else progress.jobs([0.25]);
+    const quarter = JSON.parse(await observe('quarter'));
     if (transfer) transfer.progress(75, 100);
     else progress.jobs([0.75]);
-    const active = await observe('active');
+    const active = JSON.parse(await observe('active'));
     if (transfer) transfer.finish({ state: 'cancelled' });
     else progress.jobs([]);
-    const after = await observe('after');
-    if (![before, active, after].every(s => /^\d+$/.test(s)) ||
-        Number(active) < Math.max(Number(before), Number(after)) + 5) throw Error('progress');
+    const after = JSON.parse(await observe('after'));
+    writeFileSync(process.env.OD_SHOT + '.json', JSON.stringify({ before, quarter, active, after }));
+    const ratio = sample => sample.fill / (sample.fill + sample.track);
+    if (!(quarter.track > active.track && quarter.fill < active.fill && active.track > 0 &&
+          Math.abs(ratio(quarter) - 0.25) < 0.1 && Math.abs(ratio(active) - 0.75) < 0.1 &&
+          before.track === 0 && after.track === 0 && before.fill === after.fill)) throw Error('progress');
   }
   feedback.reset();
   feedback.retireNotices();

@@ -7,17 +7,10 @@ function ClickAt($x,$y,$right=$false) {
     Start-Sleep -Milliseconds 600
 }
 function Button($label) {
-    $r = $ui.Current.BoundingRectangle
-    $expected = @{ Minimize=8; Maximize=9; Restore=9; Close=20 }[$label]
-    $y = [int]$r.Top + 18
-    $hits = @()
-    for ($x=[int]$r.Right-12; $x -gt $r.Right-190; $x-=6) {
-        if ([Native]::SendMessage($h,132,0,($y*65536+$x)) -eq $expected) {
-            $hits += $x
-        }
-    }
-    Check ($hits.Count -gt 0) "hit-$label"
-    ClickAt $hits[[int][Math]::Floor($hits.Count / 2)] $y
+    $index = @{ Minimize=2; Maximize=3; Restore=3; Close=5 }[$label]
+    $rect = [Native]::ButtonRect($h,$index)
+    Check ($rect.right -gt $rect.left -and $rect.bottom -gt $rect.top) "caption-$label"
+    ClickAt ([int](($rect.left + $rect.right)/2)) ([int](($rect.top + $rect.bottom)/2))
 }
 function FindItem($label) {
     $condition = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty,$p.Id)
@@ -84,7 +77,8 @@ function CheckStartup {
         Pick 'Desktop Options'
         Pick 'Open at login'
         $run = Get-Item $keyPath
-        Check (($run.GetValue($id) -eq ('"' + $exe + '"')) -eq $enable) 'run-key'
+        if ($enable) { Check ($run.GetValue($id) -eq ('"' + $exe + '"')) 'run-key' }
+        else { Check ($run.GetValueNames() -notcontains $id) 'run-key-not-removed' }
     }
 }
 function CheckFolder {
@@ -99,8 +93,16 @@ function CheckFolder {
     DialogKeys '^v'
     DialogKeys '{ENTER}'
     [Windows.Forms.Clipboard]::Clear()
-    Pick 'Select Folder'
-    Start-Sleep -Seconds 1
+    $dialog = [Windows.Automation.AutomationElement]::FromHandle([Native]::GetForegroundWindow())
+    $button = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) |
+        Where-Object { $_.Current.Name -eq 'Select Folder' -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } |
+        Select-Object -First 1
+    Check ($button -and $dialog.Current.ProcessId -eq $p.Id) 'folder-confirm'
+    $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $prefs = Join-Path $env:APPDATA "$name\unified-v1\desktop-options.json"
+    for ($i=0; $i -lt 40 -and !(Test-Path -LiteralPath $prefs); $i++) { Start-Sleep -Milliseconds 200 }
+    Check ([Native]::GetForegroundWindow() -eq $h) 'folder-modal-still-open'
+    Check (Test-Path -LiteralPath $prefs) 'folder-not-persisted'
     $saved = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $env:APPDATA "$name\unified-v1\desktop-options.json") | ConvertFrom-Json
     Check ($saved.data.directory -eq $env:OD_SCRATCH) 'directory'
 }

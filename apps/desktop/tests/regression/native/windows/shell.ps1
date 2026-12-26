@@ -24,12 +24,19 @@ $g.Dispose()
 $path = if ($Phase -in 'active','toast') { $env:OD_SHOT } else { "$env:OD_SHOT.$Phase.png" }
 $bmp.Save($path,[Drawing.Imaging.ImageFormat]::Png)
 if ($Phase -eq 'toast') { 'visible'; exit }
-$green = 0
-for ($x=0;$x -lt $bmp.Width;$x++) {
-    for ($y=0;$y -lt $bmp.Height;$y++) {
+# Explorer on Server 2025 draws a blue fill over a gray track under
+# the app icon. Read the center scanline of the track, not the icon.
+$fill = 0
+$track = 0
+for ($y=$bmp.Height-10; $y -lt $bmp.Height-3; $y++) {
+    $blue = 0
+    $gray = 0
+    for ($x=4;$x -lt $bmp.Width-4;$x++) {
         $pixel = $bmp.GetPixel($x,$y)
-        if ($pixel.G -gt $pixel.R+18 -and $pixel.G -gt $pixel.B+8) { $green++ }
+        if ($pixel.B -gt 150 -and $pixel.B -gt $pixel.G+45 -and $pixel.G -gt $pixel.R+45) { $blue++ }
+        if ($pixel.R -eq $pixel.G -and $pixel.G -eq $pixel.B -and $pixel.R -ge 120 -and $pixel.R -le 160) { $gray++ }
     }
+    if ($blue + $gray -gt $fill + $track) { $fill=$blue; $track=$gray }
 }
 $bmp.Dispose()
-$green
+@{ fill=$fill; track=$track } | ConvertTo-Json -Compress

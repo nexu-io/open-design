@@ -6,7 +6,21 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public class Native {
- [DllImport("user32.dll")] public static extern int SendMessage(IntPtr h,int m,int w,int l);
+ [StructLayout(LayoutKind.Sequential)]
+ public struct Rect { public int left, top, right, bottom; }
+ [StructLayout(LayoutKind.Sequential)]
+ public struct Caption {
+   public int size;
+   public Rect title;
+   [MarshalAs(UnmanagedType.ByValArray, SizeConst=6)] public int[] state;
+   [MarshalAs(UnmanagedType.ByValArray, SizeConst=6)] public Rect[] buttons;
+ }
+ [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w, ref Caption l);
+ public static Rect ButtonRect(IntPtr h, int index) {
+   var c = new Caption { size = Marshal.SizeOf(typeof(Caption)), state = new int[6], buttons = new Rect[6] };
+   SendMessage(h,0x033F,IntPtr.Zero,ref c);
+   return c.buttons[index];
+ }
  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
  [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int i);
  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int t,bool r);
@@ -75,7 +89,7 @@ switch ($Case) {
             Capture
             Button 'Restore'
             Check (![Native]::IsZoomed($h)) 'restore'
-        } finally { [void][Native]::ShowWindow($h,9) }
+        } finally { if ([Native]::IsZoomed($h)) { [void][Native]::ShowWindow($h,9) } }
         exit
     }
     fullscreen {

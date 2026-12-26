@@ -1,4 +1,5 @@
 import { protocolFixture } from './protocol.mjs';
+import { assign } from './groups.mjs';
 import { assertions } from './checks.mjs';
 import { manual } from './manual.mjs';
 import { spawnSync } from 'node:child_process';
@@ -25,9 +26,10 @@ const cases = {
 for (const key of Object.keys(cases)) {
   if (!manual[key] && !assertions[key]) throw Error('Missing assertion description for ' + key);
 }
-const plan = Object.entries(cases).filter((_, i) => i % total === index - 1).map(([scenario, feature]) => ({
+const tasks = assign(cases, manual, index, total);
+const plan = tasks.map(({ name: scenario }) => ({
   id: 'native.' + scenario + '.win32-x64', suite: 'journey', flow: 'native', platform: 'win32-x64',
-  axes: { scenario, os: 'windows-2025', package: 'unsigned-internal' }, features: [feature],
+  axes: { scenario, os: 'windows-2025', package: 'unsigned-internal' }, features: [cases[scenario]],
 }));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'expected.json'), JSON.stringify(plan, null, 2), { flag: 'wx' });
@@ -69,7 +71,9 @@ try {
   }
 } catch (e) { problem = e.code ?? e.message; process.exitCode = 1; }
 try {
-  for (const item of plan) {
+  let activeGroup;
+  for (const [position, item] of plan.entries()) {
+    const { group } = tasks[position];
     const name = item.axes.scenario;
     const start = Date.now();
     let status = 'pass', reason;
@@ -85,6 +89,10 @@ try {
       reason = why ?? check;
     } else if (!installed || problem) { status = 'not-run'; reason = problem ?? 'Requires GitHub-hosted windows-2025 x64'; }
     else try {
+      if (group !== activeGroup) {
+        if (activeGroup && state().running) ps('quit');
+        activeGroup = group;
+      }
       if (feedback) {
         if (state().running) ps('quit');
         const runtime = join(env.OD_SCRATCH, 'runtime');
@@ -117,7 +125,7 @@ try {
       }
       if (feedback && e.message === '7' && !existsSync(env.OD_SHOT)) {
         status = 'blocked';
-        reason = 'Driver did not obtain a measurable Explorer button or toast. See manual acceptance steps.';
+        reason = 'UI Automation returned no Explorer button or test banner (shell.ps1 exit 7). Follow manual acceptance steps.';
       } else {
         status = 'fail';
         reason = e.code ?? e.message;
@@ -129,7 +137,7 @@ try {
       commit, ms: Date.now() - start, attempt: 1, steps: [{ name: label + name, status, shot,
         assertion: status === 'pass' ? assertions[name] : undefined }] };
     appendFileSync(results, JSON.stringify(row) + '\n');
-    console.log(name, status, row.ms, reason ?? '');
+    console.log(group, name, status, row.ms, reason ?? '');
   }
 } finally {
   try {
