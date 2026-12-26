@@ -115,8 +115,16 @@ async function main() {
     })()`);
   }
   async function shot(name) {
+    // First capture on Intel Mac can precede a composited frame.
+    if (process.platform === "darwin" && ["safe", "login"].includes(name)) {
+      await Promise.race([
+        js("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))"),
+        delay(3000).then(() => { throw Error("paint timed out"); }),
+      ]);
+    }
     await delay(65);
-    const image = await Promise.race([view.capturePage(undefined,{stayHidden:true,stayAwake:true}),
+    const image = await Promise.race([view.capturePage(undefined,{stayHidden:true,stayAwake:true})
+      .catch(() => { throw Error("capture failed"); }),
       delay(2000).then(()=>{ throw Error("capture timed out"); })]);
     assert.ok(!image.isEmpty());
     const path = id + "-" + name + ".png";

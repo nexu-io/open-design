@@ -1,0 +1,89 @@
+name: Desktop mac fixture verification
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-regression-mac-fixture.yml]
+env:
+  PRODUCT: c1f08c18ef76adc1db366470c68ea1d895f77d45
+permissions:
+  contents: read
+concurrency:
+  group: next-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    timeout-minutes: 65
+    steps:
+      - name: Wait for the preceding Mac matrix to release its runners
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          until [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51922833187" --jq .status)" == completed ]]; do
+            sleep 60
+          done
+          for state in queued in_progress; do
+            ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" --jq '.workflow_runs[].id')
+            for id in $ids; do
+              if [[ "$id" == "$GITHUB_RUN_ID" ]]; then continue; fi
+              busy=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '.jobs[]|select(.status!="completed" and any(.labels[]?; startswith("macos-")))|.id')
+              if [[ -n "$busy" ]]; then echo "Other Mac work has priority"; exit 1; fi
+            done
+          done
+  mac:
+    needs: capacity
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {"os": "macos-15", "suite": "native", "shard": "2/28", "artifact": "regression-data-macos-15-native"}
+          - {"os": "macos-15", "suite": "smoke", "shard": "61/116 62/116 63/116 68/116", "artifact": "regression-data-macos-15-smoke"}
+          - {"os": "macos-15", "suite": "chaos", "shard": "4/41", "artifact": "regression-data-macos-15-chaos"}
+          - {"os": "macos-15-intel", "suite": "native", "shard": "2/28", "artifact": "regression-data-macos-15-intel-native"}
+          - {"os": "macos-15-intel", "suite": "smoke", "shard": "61/116 62/116 63/116 68/116", "artifact": "regression-data-macos-15-intel-smoke"}
+          - {"os": "macos-15-intel", "suite": "chaos", "shard": "4/41", "artifact": "regression-data-macos-15-intel-chaos"}
+          - {"os": "macos-15-intel", "suite": "pairs", "shard": "1/1", "artifact": "regression-data-macos-15-intel-pairs"}
+    name: ${{ matrix.suite }} / ${{ matrix.os }} / ${{ matrix.shard }}
+    timeout-minutes: 55
+    env:
+      SHARD: ${{ matrix.shard }}
+      OD_EDGE_ONCE: '1'
+      VERIFIED: ''
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && contains(fromJSON('["input","edge-files","chaos","upgrade"]'), matrix.suite) && 'ubuntu-22.04' || matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Run affected cases once
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          run=(node)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            run=(xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash apps/desktop/tests/regression/ci/linux.sh)
+          fi
+          rc=0
+          for part in $SHARD; do
+            "${run[@]}" scripts/regression/run.mjs "$SUITE" "evidence/${part%/*}" "$part" "$PRODUCT" || rc=1
+          done
+          exit "$rc"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.artifact }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5
