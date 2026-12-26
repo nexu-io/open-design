@@ -92,7 +92,7 @@ try {
     foreach ($file in 'base.exe','target.exe') { Copy-Item "$private\$file" $work; Remove-Item "$private\$file" }
     . "$work\restore.ps1"
     $task = New-ScheduledTaskAction -Execute "$PSHOME\pwsh.exe" -Argument "-NoProfile -File $work\restore.ps1"
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(29)
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(34)
     Register-ScheduledTask -TaskName ODWinRestore -Action $task -Trigger $trigger -User SYSTEM -RunLevel Highest | Out-Null
     Record @{ watchdog=$true; session=[Diagnostics.Process]::GetCurrentProcess().SessionId; version=$version }
     & auditpol.exe /backup "/file:$work\audit.csv" | Out-Null
@@ -115,7 +115,24 @@ try {
     $upgrade = Invoke-Desktop '验收升级' upgrade 240
     $standard = Invoke-Desktop ODStandard standard 240
     $network = Invoke-Desktop ODNetwork network 1000
+    # Compile and run the optional observation independently, after all exit
+    # checks. No proxy setting is applied to the runner or other accounts.
+    try {
+        Copy-Item "$PSScriptRoot\progress.ps1","$PSScriptRoot\progress.cs" $work
+        & "$fx\csc.exe" /nologo /target:library "/out:$work\progress.dll" "/r:$work\ui.dll" "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll /codepage:65001 "$work\progress.cs"
+        if ($LASTEXITCODE) { throw 'progress helper' }
+        $progressCode = Invoke-Desktop ODProgress progress 260
+        if ($progressCode -eq 0) {
+            foreach ($frame in 'before','during1','during2','during3','after') {
+                $source = "$work\progress\$frame.png"
+                if (Test-Path $source) { Copy-Item $source "$out\icon-$frame.png" }
+            }
+        }
+    } catch {
+        Record @{ scenario='progress'; failed='optional'; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name }
+    }
     if ($network -or $standard -or ($version -eq 4 -and ($fresh -or $upgrade))) { exit 1 }
+    exit 0
 } catch {
     Record @{ failed='controller'; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
     exit 1

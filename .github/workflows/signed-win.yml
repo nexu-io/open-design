@@ -8,7 +8,7 @@ jobs:
   windows:
     if: github.run_attempt == 1
     runs-on: windows-2025
-    timeout-minutes: 72
+    timeout-minutes: 78
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,7 +30,7 @@ jobs:
         timeout-minutes: 32
         run: node scripts/signed/receive.mjs receive
       - name: Run standard-user desktop checks
-        timeout-minutes: 31
+        timeout-minutes: 36
         run: ./scripts/signed/controller.ps1
       - if: always()
         timeout-minutes: 2
@@ -43,6 +43,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: win-evidence
-          path: ${{ runner.temp }}/win-results/*.jsonl
+          path: |
+            ${{ runner.temp }}/win-results/*.jsonl
+            ${{ runner.temp }}/win-results/icon-before.png
+            ${{ runner.temp }}/win-results/icon-during[123].png
+            ${{ runner.temp }}/win-results/icon-after.png
           retention-days: 1
           if-no-files-found: error

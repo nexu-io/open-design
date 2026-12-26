@@ -200,7 +200,7 @@ try {
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
     $links = @('DesktopDirectory','Programs' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) 'OpenDesign.lnk' })
     if ((Test-Path $root) -or (Test-Path $key) -or (Test-Path $dataDir)) { throw 'dirty' }
-    if ($scenario -in 'fresh','network') {
+    if ($scenario -in 'fresh','network','progress') {
         Setup target 0
     } else {
         Setup base 0
@@ -215,6 +215,14 @@ try {
         Setup target 0
     }
     Inspect $version
+    if ($scenario -eq 'progress') {
+        . C:\ODWin\progress.ps1
+        if ($app -and !$app.HasExited) {
+            try { Quit progress 0 } catch { $app.Kill(); [void]$app.WaitForExit(5000) }
+        }
+        if (Test-Path $dataDir) { Remove-App }
+        exit 0
+    }
     Launch
     Quit installed 0
     if ($scenario -in 'upgrade','standard') {

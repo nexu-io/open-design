@@ -52,7 +52,15 @@ for (const mode of ['offline', 'refused', 'draft']) {
   });
 }
 check('cleanup', rows('cleanup').some(r => r.networkRestored && r.packagesRemoved && r.workRemoved));
+const progress = rows('progress');
+summary.push({
+  name: 'taskbar', optional: true,
+  status: progress.some(r => r.evidenceReady) ? 'inspect-icon-frames' : 'not-verified',
+  reason: progress.find(r => r.failed || r.notTested)?.failed ?? progress.find(r => r.notTested)?.notTested,
+  forwarded: progress.find(r => r.proxyRestored)?.forwarded,
+  saved: progress.some(r => r.saved), expectedImage: progress.some(r => r.expectedImage),
+});
 const lines = summary.map(r => JSON.stringify(r)).join('\n') + '\n';
 writeFileSync(join(dir, 'summary.jsonl'), lines);
 console.log(lines);
-if (summary.some(r => !r.pass && !r.expectedInRehearsal && !r.notTested)) process.exitCode = 1;
+if (summary.some(r => !r.optional && !r.pass && !r.expectedInRehearsal && !r.notTested)) process.exitCode = 1;
