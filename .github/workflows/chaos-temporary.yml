@@ -1,38 +1,43 @@
-name: Desktop chaos rehearsal
+name: Desktop arm64 leave diagnostics
 on:
   push:
     branches: [heggria/regress-chaos]
 permissions:
   contents: read
-concurrency:
-  group: regression-chaos-mac
-  cancel-in-progress: true
 jobs:
   exercise:
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - os: macos-15-intel
-            args: --cases 1 --only project,quota,late-refresh,late-menu,late-switch,late-close,late-retry,late-auto,late-duplicate,late-update
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    runs-on: macos-15
+    timeout-minutes: 8
+    env:
+      SHA: 70013728f6e09174c485549b8e6ba1434485d46d
+      C: apps/desktop/tests/regression/chaos
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 70013728f6e09174c485549b8e6ba1434485d46d
+          path: product
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run typecheck
-      - run: node apps/desktop/tests/regression/chaos/run.mjs --out evidence ${{ matrix.args }} --seed 20261226 --shard 1/1 --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2
+      - run: |
+          test "$(uname -m)" = arm64
+          mkdir -p "product/$C"
+          cp "$C"/*.mjs "$C/sheet.m" "product/$C/"
+          cd product
+          test "$(git rev-parse HEAD)" = "$SHA"
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          clang -bundle -undefined dynamic_lookup -fobjc-arc -fblocks -framework Cocoa -I"$(dirname "$(which node)")/../include/node" "$C/sheet.m" -o "$C/sheet.node"
+          node "$C/run.mjs" --out evidence --commit "$SHA" --only late-switch,late-close,quota-visible,quota-hidden,quota-dedup,quota-native
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: chaos-${{ matrix.os }}
-          path: evidence
+          name: arm64-10200
+          path: product/evidence
           retention-days: 2
           if-no-files-found: error

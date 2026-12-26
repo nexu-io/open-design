@@ -51,6 +51,7 @@ export async function duringNavigation(win, start) {
   } finally { release.resolve(); }
   await Promise.race([loaded, delay(1500)]);
   if (accepted) await retained(view);
+  if (accepted) console.log("WITNESS retained");
   return accepted;
 }
 
@@ -72,6 +73,7 @@ export async function duringConsent(win, start, settled) {
   const accepted = await measured.promise;
   await settled();
   if (accepted) await retained(view);
+  if (accepted) console.log("WITNESS retained");
   if (!view.isDestroyed()) view.executeJavaScriptInIsolatedWorld = execute;
   return accepted;
 }
