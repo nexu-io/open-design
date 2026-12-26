@@ -1,3 +1,4 @@
+import storageCopy from "./storage-copy.json" with { type: "json" };
 import { dialog, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { join } from "node:path";
 import { exportDiagnosticBundle, fireAndLog } from "@open-design/desktop-adapters";
@@ -59,7 +60,9 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
   }
 
   function diagnosticError(error: unknown): string {
-    return (error as NodeJS.ErrnoException | null)?.code === "EEXIST"
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === "INVALID_FILENAME") return (zh ? storageCopy.zh : storageCopy.en).invalidName;
+    return code === "EEXIST"
       ? t("文件已存在，未覆盖。请使用新的文件名。", "File already exists. Choose a new name. The original file was preserved.")
       : t("诊断信息导出失败。请检查目标目录的写入权限和可用空间。", "Could not export diagnostics. Check folder permissions and free space.");
   }

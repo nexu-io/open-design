@@ -398,7 +398,7 @@
       "count": 23
     },
     "od/no-swallowed-catch": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/desktop-adapters/src/os-security/agent-cli.ts": {
@@ -503,7 +503,7 @@
       "count": 1
     },
     "od/no-swallowed-catch": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/desktop-adapters/src/updater/windows.ts": {

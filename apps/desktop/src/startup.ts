@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, realpathSync, renameSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
-import { SafeJsonFile } from "@open-design/desktop-adapters";
+import { JsonStorageError, SafeJsonFile } from "@open-design/desktop-adapters";
 import { type PolicySnapshot, type KernelState, createInitialKernelState, dispatchKernel, evaluatePolicyCore } from "@open-design/desktop-core";
 import type { DistributionManifest } from "@open-design/bridge-contract";
 
@@ -42,17 +41,14 @@ export function armStartup(root: string, version: string): { crashes: number; cl
   let crashes = 0;
   try {
     const previous = file.read();
-    if (previous && previous.writerVersion !== 1) throw Error("Unknown sentinel version");
     if (previous?.data.version === version) crashes = previous.data.crashes;
-  } catch {
+  } catch (error) {
     // Treat unreadable evidence as one unfinished launch. Only move a regular
     // file in the lock owner's directory. Never follow or replace a link.
     crashes = 1;
     try {
-      if (realpathSync.native(root) !== resolve(root) || !lstatSync(filePath).isFile()) {
-        throw Error("Unsafe sentinel");
-      }
-      renameSync(filePath, filePath + ".corrupt-" + randomUUID());
+      if (!(error instanceof JsonStorageError) || error.kind !== "corrupt") throw error;
+      file.quarantineCorrupt();
     } catch {
       console.warn("Startup sentinel unavailable, leaving it untouched");
       return { crashes, clear() {}, restore() {} };

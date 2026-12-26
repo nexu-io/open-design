@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -70,10 +71,23 @@ it("never stages updates in the browser profile", async t => {
   assert.equal(app.sessionData, profile);
   const runtime = bootstrapDesktopShell(root);
   t.after(() => runtime.shutdown());
-  const stale = mkdtempSync(join(root, "od-update-"));
+  // Leave a real stage behind in another process. A lookalike alone is not ours.
+  const orphan = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { loopback } from "./update-source.mjs";
+    import { stageUpdate } from "@open-design/desktop-adapters";
+    const feed = await loopback(Buffer.from("previous"), "1.0.0-beta.2");
+    const stage = await stageUpdate(feed.source, { platform: "darwin", arch: process.arch, version: "1.0.0-beta.1" },
+      process.argv[1], new AbortController().signal, () => true);
+    console.log(stage.file);
+    feed.close();
+  `, root], { cwd: import.meta.dirname, encoding: "utf8", timeout: 10000 });
+  assert.equal(orphan.status, 0, orphan.stderr);
+  const stale = dirname(orphan.stdout.trim());
+  assert.equal(dirname(stale), root);
+  assert.ok(existsSync(stale));
   const untouched = mkdtempSync(join(profile, "od-update-"));
   const name = "a".repeat(64) + ".zip";
-  for (const dir of [stale, untouched]) writeFileSync(join(dir, name), "partial");
+  writeFileSync(join(untouched, name), "partial");
   const feed = await loopback(Buffer.from("package"), "1.0.0-beta.2");
   t.after(() => feed.close());
   const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });

@@ -41,7 +41,7 @@ app.whenReady().then(async () => {
   downloadPath(win, "again.txt");
   assert.equal(notices.length, 1);
   app.getPath = getPath;
-  const downloads = attachDownloads(win, []);
+  const downloads = attachDownloads(win, [], {});
   const trigger = () => win.webContents.executeJavaScript(`
     (() => {
       const a = document.createElement("a");

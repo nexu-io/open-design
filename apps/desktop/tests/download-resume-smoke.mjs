@@ -12,9 +12,12 @@ import { desktopOptions } from "@open-design/desktop-adapters";
 import { attachDownloads } from "../dist/downloads.js";
 
 const root = mkdtempSync(join(tmpdir(), "resume-"));
-app.setPath("userData", join(root, "profile"));
+// Windows keeps the Chromium profile locked until Electron exits. The runner
+// owns --user-data-dir and can remove it after the process closes.
+const profileRoot = app.commandLine.hasSwitch("user-data-dir") ? app.getPath("userData") : root;
+app.setPath("userData", join(profileRoot, "profile"));
 app.getLocale = () => "zh-CN";
-desktopOptions(root).save({ language: "en" });
+desktopOptions(profileRoot).save({ language: "en" });
 const original = Buffer.from(Array.from({ length: 524288 }, (_, i) => (i * 17 + (i >> 9)) % 251));
 const replacement = Buffer.from(original.map(byte => byte ^ 0xaa));
 async function exercise(mode, native) {
@@ -48,7 +51,7 @@ async function exercise(mode, native) {
       const win = Object.assign(new EventEmitter(), {
         webContents: view, isDestroyed: () => false, isFocused: () => true, setProgressBar() {},
       });
-      const downloads = attachDownloads(win, []);
+      const downloads = attachDownloads(win, [], {});
       dialog.showErrorBox = (_, message) => errors.push(message);
       dialog.showMessageBox = async (_, options) => { prompts.push(options); return { response: options.defaultId }; };
       const finished = Promise.withResolvers();
@@ -100,7 +103,7 @@ async function exercise(mode, native) {
       const win = Object.assign(new EventEmitter(), {
         webContents: view, isDestroyed: () => false, isFocused: () => true, setProgressBar() {},
       });
-      const downloads = attachDownloads(win, ["https://assets.open-design.ai"]);
+      const downloads = attachDownloads(win, ["https://assets.open-design.ai"], {});
       view.session.emit("will-download", { preventDefault() {} }, {
         getInitiatorOrigin: () => "https://open-design.ai", getURL: () => "https://assets.open-design.ai/file",
         getFilename: () => mode,

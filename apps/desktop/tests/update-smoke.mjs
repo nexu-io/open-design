@@ -376,7 +376,7 @@ app.whenReady().then(async () => {
     await assert.rejects(change, /fixture/);
     console.log("PASS pending compensation alone vetoes restart");
 
-    const live = attachDownloads(win, []);
+    const live = attachDownloads(win, [], runtime);
     Object.defineProperty(downloads, "directCount", { get: () => live.directCount });
     downloads.offerInterruptedDownload = live.offerInterruptedDownload;
     const item = Object.assign(new EventEmitter(), {

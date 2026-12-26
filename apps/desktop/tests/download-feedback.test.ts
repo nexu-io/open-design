@@ -57,12 +57,12 @@ function setup(t: TestContext) {
   const runtime = {};
   const downloads = attachDownloads(win as unknown as Electron.BrowserWindow, ["https://assets.open-design.ai"], runtime);
   t.after(() => downloads.disposeFeedback());
-  function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai") {
+  function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai", name = "export.txt") {
     const item = Object.assign(new EventEmitter(), {
       setSaveDialogOptions(options) { this.dialogOptions = options; },
       getInitiatorOrigin: () => origin, isPaused: () => false, prevented: false, cancelled: false,
       cancel() { this.cancelled = true; },
-      getURL: () => url, getFilename: () => "export.txt", getSavePath: () => path,
+      getURL: () => url, getFilename: () => name, getSavePath: () => path,
       getTotalBytes: () => total, getReceivedBytes: () => received,
     });
     view.session.emit("will-download", { preventDefault() { item.prevented = true; } }, item, view);
@@ -703,6 +703,23 @@ it("reports only the cleanup category when publication succeeded", async t => {
   assert.equal(await fs.readFile(path, "utf8"), "published");
 });
 
+it("distinguishes an unknown folder probe failure from a confirmed missing folder", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { probeFolder, folderStatus, selectedFolder } = await import("../dist/download-folder.js");
+  const { path } = setup(t);
+  selectedFolder(path);
+  let code = "EIO";
+  t.mock.method(fs, "lstat", async () => { throw Object.assign(Error(), { code }); });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  assert.equal(await probeFolder(path), "unchecked");
+  assert.equal(folderStatus(path), "unchecked");
+  code = "ENOENT";
+  assert.equal(await probeFolder(path), "unavailable");
+  assert.equal(folderStatus(path), "unavailable");
+});
+
 it("bounds folder probes, recovers after timeout and ignores older completions", async t => {
   const { default: fs } = await import("node:fs/promises");
   const { syncBuiltinESMExports } = await import("node:module");
@@ -865,6 +882,7 @@ for (const zh of [true, false]) it("keeps both save dialogs open when folder che
   assert.equal(file.read().directory, root);
   assert.match(notices[0], zh ? /暂时无法检查下载目录/ : /unable to check the download folder/i);
   assert.match(notices[1], zh ? /稍后重试/ : /try again later/i);
+  assert.match(notices[1], zh ? /这次可以用另存为选位置/ : /use Save As to choose.*this time/i);
   assert.equal(notices.length, 2);
   assert.equal(folderStatus(path), "unchecked");
   held.resolve();
@@ -877,4 +895,55 @@ for (const zh of [true, false]) it("keeps both save dialogs open when folder che
   await downloads.pending;
   assert.equal(suggested, join(path, "export.txt"));
   assert.equal(notices.length, 2);
+});
+
+for (const result of ["failed", "completed"])
+for (const replacement of ["file", "directory", "parent link"]) it("preserves a replaced download " + replacement + " during cleanup after " + result, async t => {
+  const { renameSync, readFileSync, linkSync, symlinkSync } = await import("node:fs");
+  const { begin, downloads, path } = setup(t);
+  let part: string;
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  utilityProcess.fork = () => {
+    const child = Object.assign(new EventEmitter(), { postMessage(data) {
+      part = data.path;
+      writeFileSync(part, "original");
+      if (replacement === "parent link") {
+        const directory = dirname(part);
+        renameSync(directory, directory + ".old");
+        mkdirSync(directory + ".user");
+        writeFileSync(join(directory + ".user", "part"), "replacement");
+        symlinkSync(directory + ".user", directory, "junction");
+      } else if (replacement === "directory") {
+        const directory = dirname(part);
+        renameSync(directory, directory + ".old");
+        mkdirSync(directory);
+        linkSync(join(directory + ".old", "part"), part);
+      } else {
+        renameSync(part, part + ".old");
+        writeFileSync(part, "replacement");
+      }
+      child.emit("message", { result });
+      child.emit("exit", 0);
+    } });
+    queueMicrotask(() => child.emit("spawn"));
+    return child;
+  };
+  begin(1, 0, "https://assets.open-design.ai/file");
+  await downloads.pending;
+  assert.equal(readFileSync(part!, "utf8"), replacement === "directory" ? "original" : "replacement");
+  assert.equal(existsSync(path), false);
+});
+
+it("truncates download names at grapheme boundaries and trims the new Windows tail", t => {
+  const { begin } = setup(t);
+  for (const name of ["x".repeat(55) + "." + "y".repeat(185), "x".repeat(239) + ".  xxx",
+    "x".repeat(235) + "👩‍💻.png", "x".repeat(235) + "é.pdf", "👩‍💻".repeat(60) + ".zip"]) {
+    const leaf = begin(1, 0, undefined, undefined, name).dialogOptions.defaultPath.split(/[\\/]/).at(-1);
+    assert.ok(Buffer.byteLength(leaf) <= 240 && leaf.length <= 240);
+    assert.doesNotMatch(leaf, /[. ]$/);
+    if (/\.[a-z]{3}$/.test(name)) {
+      assert.ok(leaf.endsWith(name.slice(-4)));
+      assert.match(leaf.slice(0, -4), /^(?:x|👩‍💻|é)+$/u);
+    }
+  }
 });

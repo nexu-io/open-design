@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { createServer } from "node:http";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { checkDestination } from "../dist/storage-check.js";
@@ -40,11 +40,12 @@ app.whenReady().then(async () => {
   console.log("PASS first profile write denied, retry and quit");
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const win = new BrowserWindow({ show: false });
-  await win.loadURL("data:text/html,<p>export</p>");
   const view = win.webContents;
   view.getURL = () => "https://open-design.ai/studio/";
   win.isFocused = () => true;
-  const downloads = attachDownloads(win, ["https://assets.open-design.ai"]);
+  const downloads = attachDownloads(win, ["https://assets.open-design.ai"], runtime);
+  attachQuit(win, runtime, downloads);
+  await win.loadURL("data:text/html,<p>export</p>");
   const fork = utilityProcess.fork;
   const denied = join(root, "denied");
   mkdirSync(denied, { mode: 0o500 });
@@ -72,12 +73,14 @@ app.whenReady().then(async () => {
   const access = fs.access;
   const offline = [join(root, "offline-a"), join(root, "offline-b")];
   const reconnect = Promise.withResolvers();
+  const settled = Promise.withResolvers();
   let outstanding = 0;
   fs.access = async (path, ...args) => {
     if (!offline.includes(path)) return access(path, ...args);
     outstanding++;
     await reconnect.promise;
-    return access(path, ...args);
+    try { return await access(path, ...args); }
+    finally { if (!--outstanding) settled.resolve(); }
   };
   syncBuiltinESMExports();
   for (let i = 0; i < 6; i++) await Promise.all(offline.map(path => checkDestination(path, 1)));
@@ -129,6 +132,8 @@ app.whenReady().then(async () => {
     console.log("PASS", mode, prompts[0], "retry saved 6 bytes, wait retained export");
   }
   reconnect.resolve();
+  await settled.promise;
+  await new Promise(resolve => setImmediate(resolve));
   fs.access = access;
   syncBuiltinESMExports();
   console.log("PASS Save As completed while both diagnostic slots were occupied");
@@ -146,7 +151,6 @@ app.whenReady().then(async () => {
     return new Promise(() => {});
   };
   syncBuiltinESMExports();
-  attachQuit(win, runtime, downloads);
   const start = performance.now();
   const exit = app.exit.bind(app);
   const timer = setTimeout(() => exit(1), selected ? 6000 : 3000);
@@ -161,6 +165,7 @@ app.whenReady().then(async () => {
   };
   dialog.showSaveDialog = selected ? async () => ({ canceled: false, filePath: mount }) : assert.fail;
   begin();
+  if (!selected) assert.equal(probes, 1);
   win.close();
   await waited.promise;
   assert.equal(downloads.saveCount, 1);
@@ -179,13 +184,11 @@ app.whenReady().then(async () => {
     app.quit();
     return;
   }
-  const quit = app.quit.bind(app);
-  app.quit = () => {
-    if (runtime.getState().quit.phase !== "Terminated") return quit();
+  app.once("will-quit", () => {
+    assert.equal(runtime.getState().quit.phase, "Terminated");
     assert.equal(questions, 2);
     clearTimeout(timer);
-    console.log("PASS stalled mount, wait on close, cancel on quit", Math.round(performance.now() - start), "ms");
-    quit();
-  };
+    writeSync(1, `PASS stalled mount, wait on close, cancel on quit ${Math.round(performance.now() - start)} ms\n`);
+  });
   app.quit();
 }).catch(error => { console.error(error); app.exit(1); });
