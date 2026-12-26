@@ -1,7 +1,14 @@
 # Desktop regression
 
 On a PR to next the advisory matrix runs Linux smoke and the feature inventory,
-risk shard 1/5 and three small edge batches. Each PR matrix job has a 15 minute limit.
+risk shard 1/5, three small edge batches and one Linux static audit.
+Every PR to next runs `node --test apps/desktop/tests/regression/audit/checks.test.mjs`
+without a desktop build or display. The audit checks loading state after
+navigation cancellation, ignored save failures, existence-only installation
+checks and ANSI path APIs. Its artifact contains the redacted test log.
+Full runs use audit/run.mjs on all platforms, including these four rules,
+the runtime scenarios and the generated sequences. Environment tests also
+run only in the full matrix. Each PR matrix job has a 15 minute limit.
 The full matrix runs on next pushes, workflow calls and manual dispatches.
 GitHub requires a workflow on the default branch for dispatch. Until then,
 pushing the exact candidate to the dedicated next-regression-manual branch

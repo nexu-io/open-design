@@ -29,6 +29,11 @@ test("shards retain unique platform IDs, stateful steps and explicit platform ex
     }
   }
   assert.deepEqual(cases.find(c => c.name === "project-windows" && c.mode === "continue").stages, [["continue"], ["reopen"]]);
+  const support = cases.filter(c => c.name === "support");
+  assert.deepEqual(support.find(c => c.mode === "--renderer-crash").stages,
+    [["--quit-before-paint", "--renderer-crash", "--recovery-paint"]]);
+  assert.deepEqual(support.find(c => c.mode === "--crash-recovery").stages, [["--crash-recovery"]]);
+  assert.ok(cases.some(c => c.name === "project-windows" && c.mode === "preview"));
   assert.equal(ids.size, 4 * cases.length);
 });
 

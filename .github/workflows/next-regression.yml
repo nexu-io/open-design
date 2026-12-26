@@ -78,10 +78,10 @@ jobs:
       - name: Check navigation, save errors, installation evidence and ANSI paths
         if: matrix.suite == 'audit-static'
         run: |
+          set -o pipefail
           mkdir -p evidence
-          node --test --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=junit --test-reporter-destination=evidence/audit.xml \
-            apps/desktop/tests/regression/audit/checks.test.mjs
+          node --test apps/desktop/tests/regression/audit/checks.test.mjs 2>&1 |
+            sed "s|$GITHUB_WORKSPACE/||g" | tee evidence/audit.log
       - if: matrix.suite != 'audit-static'
         run: pnpm run typecheck
       - name: Detect unregistered desktop features

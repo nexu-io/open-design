@@ -51,19 +51,28 @@ app.whenReady().then(async () => {
     else if (url.startsWith(local)) done({});
     else blockExternal({}, done);
   });
-  const win = new BrowserWindow({ show: false, webPreferences: { session: profile, spellcheck: process.platform === "darwin" } });
+  const mac = process.platform === "darwin";
+  const win = new BrowserWindow({ show: mac, webPreferences: { session: profile, spellcheck: process.platform === "darwin" } });
   const view = win.webContents;
   attachDownloads(win, []);
   attachContextMenu(win, false, []);
-  let menu;
+  let menu, context;
   Menu.prototype.popup = function () { menu = this.items.filter(item => item.type !== "separator"); };
   const opened = [];
   shell.openExternal = async url => { opened.push(url); };
   await view.loadURL(local);
   // Substitute only the top-level source URL as in payment-smoke.mjs.
   view.getURL = () => "https://open-design.ai/studio/";
+  if (mac) {
+    await view.executeJavaScript("Object.assign(document.querySelector('textarea'), {lang:'en-US', spellcheck:true}); true");
+    win.focus();
+  }
   view.focus();
   await delay(150);
+  if (mac) {
+    for (let i = 0; i < 100 && !(win.isFocused() && view.isFocused()); i++) await delay(20);
+    assert.ok(win.isVisible() && win.isFocused() && view.isFocused());
+  }
   const rightClick = async (index, expectMenu = true) => {
     menu = undefined;
     const { x, y } = await view.executeJavaScript(`(() => {
@@ -72,7 +81,7 @@ app.whenReady().then(async () => {
     })()`);
     const ready = expectMenu ? once(view, "context-menu", { signal: AbortSignal.timeout(3000) }) : undefined;
     for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, button: "right", x, y, clickCount: 1 });
-    if (ready) await ready;
+    if (ready) [, context] = await ready;
     else await delay(150);
     return menu?.map(item => item.label) ?? [];
   };
@@ -99,22 +108,33 @@ app.whenReady().then(async () => {
     assert.equal(await run(text), expected, label);
     if (label === "Copy" || label === "Cut") assert.equal(await clipboard.readText(), "edit me");
   }
-  const mac = process.platform === "darwin";
   if (mac) {
     const checkWord = async () => {
       await run("document.querySelector('textarea').select()");
       await view.insertText("wrod ");
-      let labels;
-      for (let attempt = 0; attempt < 10; attempt++) {
+      for (let attempt = 0; attempt < 25; attempt++) {
+        // A cold NSSpellServer may ignore insertText. Deliver one keyboard edit
+        // only if the OS has not marked a word, never to retry a menu failure.
+        if (attempt === 10) {
+          assert.ok(win.isFocused() && view.isFocused());
+          await run("document.querySelector('textarea').select()");
+          for (const keyCode of "wrod ") {
+            view.sendInputEvent({ type: "char", keyCode });
+            await delay(50);
+          }
+        }
         await delay(200);
-        labels = await rightClick(0);
-        if (labels.includes("Add to Dictionary")) break;
+        const labels = await rightClick(0);
+        if (!context.misspelledWord) continue;
+        assert.equal(context.misspelledWord, "wrod");
+        const suggestions = context.dictionarySuggestions.slice(0, 5);
+        assert.deepEqual(labels.slice(0, suggestions.length + 1), [...suggestions, "Add to Dictionary"]);
+        return suggestions;
       }
-      const count = labels.indexOf("Add to Dictionary");
-      assert.ok(count > 0 && count <= 5, JSON.stringify(labels));
-      return labels[0];
+      assert.fail("macOS did not flag wrod after keyboard input");
     };
-    const replacement = await checkWord();
+    const [replacement] = await checkWord();
+    assert.ok(replacement, "replacement requires a native suggestion");
     await click(replacement);
     assert.equal((await run(text)).trim(), replacement);
     await checkWord();
