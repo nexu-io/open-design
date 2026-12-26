@@ -160,3 +160,11 @@ test("structured PASS receipts must match the registered case, attempt and total
   writeFileSync(join(dir, "passes.log"), "PASS 1 first\nPASS 1 first\n");
   assert.throws(() => verifyReceipts(dir, rows), /Duplicate/);
 });
+
+test("file probes register every nested login and download assertion before EDGE_OK", async () => {
+  const { expectedMarkers } = await import("./regression/edge/files/launch.mjs");
+  assert.equal(expectedMarkers("login").length, 14);
+  assert.equal(expectedMarkers("save").length, 6);
+  assert.equal(expectedMarkers("save").at(-1), "PASS EDGE_OK");
+  assert.deepEqual(expectedMarkers("switch"), ["PASS real Studio account menu switch"]);
+});

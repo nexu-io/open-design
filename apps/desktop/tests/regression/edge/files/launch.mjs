@@ -2,6 +2,14 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join, dirname } from "node:path";
 import { check } from "./probes.mjs";
+export function expectedMarkers(mode) {
+  if (mode === "switch") return ["PASS real Studio account menu switch"];
+  const lines = mode === "login"
+    ? ["503", "disconnect", "interrupted", "success", "replay", "state", "account", "workspace", "missing", "503", "interrupted", "timeout", "success"]
+        .map(name => "PASS login " + name + " and closed callback listener")
+    : mode === "save" ? ["new", "just-created", "existing", "changed", "during"].map(name => "PASS download " + name) : [];
+  return [...lines, "PASS EDGE_OK"];
+}
 export function launch({ root, protect }, mode) {
   if (process.platform === "linux" && !process.env.DISPLAY) return { blocked: "Electron requires DISPLAY" };
   let binary;
@@ -42,7 +50,7 @@ export function launch({ root, protect }, mode) {
     /No usable sandbox|SUID sandbox|Failed to move to new namespace|Missing X server|error while loading shared libraries/i,
   );
   if (unavailable) return { blocked: "Electron unavailable " + unavailable[0] };
-  const marker = account ? "PASS real Studio account menu switch" : "PASS EDGE_OK";
+  const marker = expectedMarkers(mode).join("\n");
   const detail =
     child.stderr?.match(/EDGE_ERROR [\w]+ \d+/)?.[0] ?? child.error?.code ?? child.signal ?? child.status;
   check(!child.error && !child.signal && child.status === 0 && child.stdout.split(/\r?\n/).filter(line => line.startsWith("PASS ")).join("\n") === marker, "Electron " + mode + " incomplete " + detail);
