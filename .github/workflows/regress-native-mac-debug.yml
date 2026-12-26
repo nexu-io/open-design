@@ -2,6 +2,9 @@ name: regress-native-mac-debug
 on:
   push:
     branches: [heggria/regress-native-mac]
+concurrency:
+  group: regress-native-mac-debug
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -12,7 +15,7 @@ jobs:
       matrix:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 28
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: e7a0fc8833d506748db0be8e9a2a58739860ce40
+          ref: 96937d7433a8691ef228cff9ab2ee613bc3643c2
           path: candidate
       - name: Build both ad-hoc internal bundles and run native probes
         shell: bash

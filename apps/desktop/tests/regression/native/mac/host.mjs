@@ -2,7 +2,18 @@
 // Guest only. Use the loopback Studio translation from journey/mac/editor.mjs.
 import { createServer } from "node:http";
 import { checkProgress, checkSave } from "./checks.mjs";
-import { app, BrowserWindow, Menu, screen, nativeImage, Notification, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  screen,
+  nativeImage,
+  Notification,
+  shell,
+  net,
+  powerMonitor,
+  dialog,
+} from "electron";
 import { realpathSync, mkdirSync, appendFileSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -193,6 +204,82 @@ async function exercise() {
     await delay(autoClose ? 235 : 350);
     assert(!view.isCrashed());
   }
+  // Exercise product recovery like studio-recovery-smoke, without changing
+  // machine networking or suspending the remote runner.
+  if (phase === "network")
+    await step(
+      "network",
+      async () => {
+        const online = net.isOnline;
+        try {
+          await js("document.querySelector('textarea').value='Unsent offline'");
+          net.isOnline = () => false;
+          await wait(() => win.getChildWindows().some((w) => w.webContents.getURL().startsWith("data:")));
+          await capture("network-offline");
+        } finally {
+          net.isOnline = online;
+        }
+        await wait(() => !win.getChildWindows().length, 7500);
+        assert.equal(await js("document.querySelector('textarea').value"), "Unsent offline");
+        return "Simulated offline status showed one recovery panel and restored the same unsent text";
+      },
+      true,
+    );
+  if (phase === "recovery") {
+    await step(
+      "wake",
+      async () => {
+        view.emit("did-fail-load", {}, -102, "", origin + "/studio/", true);
+        await wait(() => view.getURL().startsWith("data:") && !view.isLoading());
+        assert.match(await js("document.body.innerText"), /Studio is unavailable/);
+        powerMonitor.emit("resume");
+        await wait(
+          () => view.getURL().startsWith("https:") && !view.isLoading() && js("!!document.querySelector('textarea')"),
+        );
+        return "Simulated resume after connection refusal reloaded Studio";
+      },
+      true,
+    );
+    await step(
+      "proxy",
+      async () => {
+        view.emit("did-fail-load", {}, -130, "", origin + "/studio/", true);
+        await wait(() => view.getURL().startsWith("data:") && !view.isLoading());
+        assert.match(await js("document.body.innerText"), /Could not connect through the proxy/);
+        powerMonitor.emit("resume");
+        await delay(600);
+        assert(view.getURL().startsWith("data:"));
+        return "Simulated proxy failure displayed proxy guidance and was not replayed on resume";
+      },
+      true,
+    );
+  }
+  if (phase === "agent")
+    await step(
+      "agent",
+      async () => {
+        const find = (menu) => menu.items.flatMap((i) => (i.submenu ? find(i.submenu) : [i]));
+        const item = find(Menu.getApplicationMenu()).find((i) => i.label === "Connect a local agent");
+        assert(item?.enabled);
+        let missing;
+        const original = dialog.showMessageBox;
+        dialog.showMessageBox = async (_, options) => {
+          missing = options.detail.includes("Claude Code — Not found") && options.detail.includes("Codex — Not found");
+          return { response: 0 };
+        };
+        try {
+          await item.click();
+          await wait(() => missing !== undefined);
+        } finally {
+          dialog.showMessageBox = original;
+        }
+        if (missing)
+          throw new Blocked("Desktop discovery in isolated HOME returned Claude Code and Codex both Not found");
+        throw new Blocked("Agent discovery returned a program but no approved offline OAuth fixture is installed");
+      },
+      true,
+    );
+
   if (phase === "environment") {
     await step("startup", async () => {
       const { loginItem } = await load("login-item");
@@ -274,52 +361,108 @@ async function exercise() {
       );
   }
   if (phase === "notification") {
-    const file = join(dir, "landscape.svg");
+    const file = join(dir, "OD-native-landscape.svg");
     writeFileSync(file, art);
     const { attachDownloadFeedback } = await load("download-feedback");
     const feedback = attachDownloadFeedback(win);
     let notice,
-      status = "no event";
-    const show = Notification.prototype.show;
+      status = "no event",
+      delivered = false,
+      posted = false;
+    const original = Notification.prototype.show;
     Notification.prototype.show = function () {
       notice = this;
       this.once("failed", () => (status = "failed"));
       this.once("show", () => (status = "show"));
-      return show.call(this);
+      return original.call(this);
     };
-    await step("notification", async () => {
-      win.minimize();
-      await wait(() => !win.isFocused());
+    const finish = () => {
       const transfer = feedback.start(feedback.generation);
       transfer.progress(100, 100);
       transfer.finish({ state: "completed", path: file });
+    };
+    await step("notification", async () => {
+      await capture("notification");
+      win.minimize();
+      await wait(() => !win.isFocused());
+      finish();
       await delay(1800);
-      if (!notice)
+      posted = !!notice;
+      if (!posted)
         throw new Blocked(
           "Notification.isSupported=" + Notification.isSupported() + ", no notification delivered to AppKit",
         );
-      await ax("find", "AXWindow", "");
-      throw new Blocked(
-        "Electron notification event " + status + " without an independently observable Notification Center alert",
-      );
-    });
-    for (const name of ["permission", "denied", "return", "reveal"])
-      await step(name, async () => {
+      delivered = await ax("alert");
+      if (!delivered)
         throw new Blocked(
-          "Notification.show observed=" +
-            !!notice +
-            ", event=" +
-            status +
-            ". Hosted consent cannot be granted, denied or clicked programmatically",
+          "Notification.show event=" + status + ", Notification Center AX tree has no matching file alert",
         );
-      });
+      return "Notification Center shows the synthetic file name";
+    });
+    await step("permission", async () => {
+      if (!(await ax("consent")))
+        throw new Blocked(
+          "No Electron notification permission prompt in Notification Center AX tree. No consent granted",
+        );
+      await capture("permission");
+      return "System notification request visible, left unanswered";
+    });
+    await step(
+      "return",
+      async () => {
+        if (!notice) throw new Blocked("AppKit notification unavailable for click");
+        let focused = false;
+        win.once("focus", () => {
+          focused = true;
+        });
+        if (delivered) assert(await ax("openAlert"));
+        else notice.emit("click");
+        await wait(() => focused && !win.isMinimized() && frames().length >= 1);
+        assert.equal(await js("document.querySelector('textarea').value"), "Blue landscape");
+        return (delivered ? "System" : "Synthetic") + " click restored original window with draft";
+      },
+      !delivered,
+    );
+    await step(
+      "reveal",
+      async () => {
+        await delay(1300);
+        if (!(await ax("finderFile")))
+          throw new Blocked("Finder has no AXSelected file matching OD-native-landscape.svg after notification click");
+        assert.equal(readFileSync(file, "utf8"), art);
+        return "Finder selected the expected file, exact bytes retained";
+      },
+      !delivered,
+    );
+    await step(
+      "denied",
+      async () => {
+        if (!Notification.isSupported()) throw new Blocked("Notification.isSupported returned false");
+        if (win.isFocused()) win.minimize();
+        await wait(() => !win.isFocused());
+        let rejected = false;
+        Notification.prototype.show = function () {
+          rejected = true;
+          this.emit("failed", {}, "fixture denial");
+        };
+        finish();
+        assert(rejected);
+        win.restore();
+        win.focus();
+        await wait(() => !win.isMinimized());
+        assert.equal(await js("document.querySelector('textarea').value"), "Blue landscape");
+        return "Simulated failed delivery left editor and draft usable";
+      },
+      true,
+    );
     feedback.retireNotices();
-    Notification.prototype.show = show;
+    Notification.prototype.show = original;
   }
-
   if (phase === "dock") {
     const { nativeProgress } = await load("job-feedback");
     const progress = nativeProgress(win);
+    const { attachDownloadFeedback } = await load("download-feedback");
+    const feedback = attachDownloadFeedback(win, progress);
     for (const kind of ["jobs", "downloads"])
       await step(kind, async () => {
         const rect = observe("dock");
@@ -331,7 +474,13 @@ async function exercise() {
           if (result.status !== 0) throw new Blocked("Screen capture unavailable");
           return nativeImage.createFromPath(path);
         };
-        const set = (n) => (kind === "jobs" ? progress.jobs(n < 0 ? [] : [n]) : progress.downloads(n));
+        let transfer;
+        function set(n) {
+          if (kind === "jobs") return progress.jobs(n < 0 ? [] : [n]);
+          if (n < 0) return transfer?.finish({ state: "cancelled" });
+          transfer ??= feedback.start(feedback.generation);
+          transfer.progress(n * 4096, 4096);
+        }
         try {
           const idle = await tile("-idle");
           set(0.25);

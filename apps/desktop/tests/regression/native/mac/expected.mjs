@@ -1,15 +1,24 @@
 export const before = "4044cb239262a4f4537b43b46c7cd9bc20534c19";
 export const manual = {
-  badge: ["dock-taskbar", "No badge producer in this desktop build"],
-  dragIn: ["drag", "Requires a Finder drag source and an editor drop target"],
-  dragOut: ["drag", "No native file drag source in the local editor"],
-  wake: ["health", "Hosted runner cannot safely suspend its own session"],
-  unlock: ["health", "Unlock requires an interactive user"],
-  network: ["offline", "Switching interfaces would disconnect the hosted runner"],
-  proxy: ["offline", "No isolated system proxy or second network service"],
-  agent: ["agent", "No authorized Agent account on disposable runner"],
+  badge: ["dock-taskbar", "No Dock badge producer (setBadge or setBadgeCount) in apps/desktop/src"],
+  dragIn: [
+    "drag",
+    "No register-drop receiver in the installed guest. packaging/internal/stage.mjs excludes the generic preload bridge",
+  ],
+  dragOut: [
+    "drag",
+    "No exporting handle or native startDrag in the installed guest. packaging/internal/stage.mjs excludes the generic preload bridge",
+  ],
+  unlock: [
+    "health",
+    "Hosted session cannot be unlocked without interactive login. No login credentials are available to this test",
+  ],
 };
 export const probes = {
+  agent: "agent",
+  proxy: "offline",
+  network: "offline",
+  wake: "health",
   reveal: "feedback",
   external: "external",
   displays: "bounds",
@@ -64,6 +73,10 @@ export function expected(platform) {
 }
 
 export const assertions = {
+  wake: "Simulated resume reloads a transient failure",
+  proxy: "Proxy error guidance survives resume",
+  network: "Offline panel clears and draft remains",
+  agent: "Agent discovery finds a compatible local program",
   notification: "Download completion posts a visible notification in Notification Center",
   return: "Notification click restores the original minimized editor",
   reveal: "Finder selects the completed file after the notification click",
@@ -132,4 +145,7 @@ export const groups = {
   after3: ["after3", "after3save"],
   before3: ["before3", "before3save"],
   external: ["external"],
+  network: ["network"],
+  recovery: ["wake", "proxy"],
+  agent: ["agent"],
 };

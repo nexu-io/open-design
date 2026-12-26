@@ -34,6 +34,12 @@ assert(
     process.env.GITHUB_ACTIONS === "true",
 );
 const platform = "darwin-" + process.arch;
+const controlCommit = process.env.OD_BEFORE_OUT
+  ? execFileSync("git", ["-C", resolve(process.env.OD_BEFORE_OUT), "rev-parse", "HEAD"], {
+      encoding: "utf8",
+      timeout: 5000,
+    }).trim()
+  : before;
 const plan = index === 1 ? expected(platform) : [];
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2) + "\n");
@@ -82,7 +88,7 @@ function record(name, status, reason, ms = 0, detail = "", simulated = false) {
     axes: {
       backend: "offline-fixture",
       host: name === "install" ? "internal" : "stock-electron",
-      source: name.startsWith("before") ? before : commit,
+      source: name.startsWith("before") ? controlCommit : commit,
     },
     steps: [
       {
@@ -121,7 +127,7 @@ function phase(name, dist) {
     [join(import.meta.dirname, "host.mjs"), "--user-data-dir=" + profile],
     {
       ...options,
-      timeout: 45000,
+      timeout: ["controls", "dialogs", "notification"].includes(name) ? 38000 : 23500,
       stdio: "ignore",
       env: { ...env, OD_DIST: dist, OD_SHOTS: shots, OD_PHASE: name, OD_JOURNAL: journal },
     },
@@ -147,14 +153,18 @@ function phase(name, dist) {
         active = undefined;
       }
     }
-  console.log("phase", name, child.status, child.signal, Date.now() - start);
+  console.log("phase", name, child.status, child.signal, Date.now() - start, stage);
   if (active) {
     const clean = child.status === 0;
     const success = clean && active === "quit";
     record(
       active,
       success ? "pass" : "fail",
-      success ? undefined : clean ? "Last window closed and process exited" : "Host exited or timed out during probe",
+      success
+        ? undefined
+        : clean
+          ? "Last window closed and process exited at " + stage
+          : "Host exited or timed out during " + stage,
       Date.now() - start,
     );
   } else if (child.status !== 0) process.exitCode = 1;
