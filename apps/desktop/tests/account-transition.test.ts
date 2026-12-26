@@ -1032,6 +1032,8 @@ it("repairs a truncated profile index without assigning an unknown guest or gues
 for (const [error, hint] of [
   [{ code: "ERR_SQLITE_ERROR", errcode: 5 }, /in use|占用/],
   [{ code: "ERR_SQLITE_ERROR", errcode: 261 }, /in use|占用/],
+  [{ code: "ENOTSUP" }, /does not support|不支持/], [{ code: "EXDEV" }, /does not support|不支持/],
+  [{ code: "ENOSYS" }, /does not support|不支持/],
   [{ code: "ENAMETOOLONG" }, /too long|路径过长/],
   [{ code: "ENOTDIR" }, /file|文件/], [{ code: "EEXIST" }, /file|文件/],
 ] as const) it("offers a retry without repair for " + JSON.stringify(error), async () => {

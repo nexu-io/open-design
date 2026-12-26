@@ -15,8 +15,9 @@ export function storageFailure(error: unknown): StorageFailure | undefined {
   }
 }
 
-export function startupFailure(error: unknown): StorageFailure | "busy" | "conflict" | "longPath" | "open" | undefined {
+export function startupFailure(error: unknown): StorageFailure | "busy" | "conflict" | "longPath" | "unsupported" | "open" | undefined {
   const e = error as { code?: string; errcode?: number } | null;
+  if (e?.code === "ENOTSUP" || e?.code === "ENOSYS" || e?.code === "EXDEV") return "unsupported";
   if (e?.code === "ENAMETOOLONG") return "longPath";
   if (e?.code === "ENOTDIR" || e?.code === "EEXIST") return "conflict";
   if (e?.code === "EBUSY") return "busy";
