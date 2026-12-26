@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey } from "node:crypto";
 import { parseUpdateFeedV2, signPolicyEnvelope, verifySignedEnvelope, type UpdateFeedV2 } from "@open-design/desktop-core";
 import { z } from "zod";
+import { UpdateFailure } from "./failure.js";
 
 const envelope = z.strictObject({
   keyId: z.literal("primary"), payload: z.unknown(), canonicalJson: z.string(), signatureBase64: z.string(),
@@ -32,8 +33,8 @@ export function verifyUpdateFeedV2(bytes: Uint8Array, publicKeyPem: string, chan
       createPublicKey(publicKeyPem).asymmetricKeyType !== "ed25519" ||
       !verifySignedEnvelope(signed, publicKeyPem, "generic")) throw Error("Invalid feed signature");
   const feed = parseUpdateFeedV2(signed.payload);
-  if (feed.channel !== channel || !Number.isSafeInteger(now) ||
-      now < feed.notBeforeMs || now >= feed.notAfterMs) throw Error("Wrong channel or stale feed");
+  if (feed.channel !== channel || !Number.isSafeInteger(now)) throw Error("Wrong channel or invalid clock");
+  if (now < feed.notBeforeMs || now >= feed.notAfterMs) throw new UpdateFailure("date", "Future or stale feed");
   const digest = createHash("sha256").update(signed.canonicalJson).digest("hex");
   const { product, sequence } = feed;
   if (previous !== null) {

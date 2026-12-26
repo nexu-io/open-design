@@ -3,8 +3,10 @@
 // before first paint in the sandbox's isolated world. Retain no text and never
 // mark page nodes.
 const edited = new WeakSet<Element>();
+let revision = 0;
 
 function rememberEdit(event: Event): void {
+  revision++;
   if (!event.isTrusted || !(event.target instanceof Node)) return;
   const target = event.target instanceof Element ? event.target : event.target.parentElement;
   if (!target) return;
@@ -29,11 +31,11 @@ function visible(el: HTMLElement): boolean {
     Array.from(el.getClientRects()).some(rect => rect.width > 0 && rect.height > 0);
 }
 
-function hasUnsent(doc: Document): boolean {
+function hasUnsent(doc: Document, updating = false): boolean {
   const elements = Document.prototype.querySelectorAll.call(doc, "input,textarea,[contenteditable],iframe,frame");
   for (const el of elements as NodeListOf<HTMLElement>) {
     if (el.matches("iframe,frame")) {
-      if (!visible(el)) continue;
+      if (updating || !visible(el)) continue;
       const child = (el as HTMLIFrameElement).contentDocument;
       if (child && hasUnsent(child)) return true;
       continue;
@@ -57,4 +59,25 @@ function hasUnsent(doc: Document): boolean {
   return false;
 }
 
-Object.assign(window, { hasUnsent: () => hasUnsent(document) });
+// A preview can accept edits before load and synchronize its default value.
+// Report only the presence of visible editable text, including prefilled text.
+function hasPreviewText(doc: Document): boolean {
+  for (const frame of Document.prototype.querySelectorAll.call(doc, "iframe,frame") as NodeListOf<HTMLIFrameElement>) {
+    const child = frame.contentDocument;
+    if (!child || !visible(frame)) continue;
+    const fields = Document.prototype.querySelectorAll.call(child, "input:read-write,textarea:read-write,[contenteditable]:read-write");
+    for (const el of fields as NodeListOf<HTMLElement>) {
+      if (!visible(el) || el.closest('[inert],[aria-readonly="true"],[aria-disabled="true"]')) continue;
+      const text = el.matches("input,textarea") ? (el as HTMLInputElement | HTMLTextAreaElement).value : el.innerText;
+      if (text.trim()) return true;
+    }
+    if (hasPreviewText(child)) return true;
+  }
+  return false;
+}
+
+Object.assign(window, {
+  editRevision: () => hasUnsent(document, true) ? null : revision,
+  hasUnsent: (updating = false) => hasUnsent(document, updating),
+  hasPreviewText: () => hasPreviewText(document),
+});

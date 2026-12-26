@@ -26,6 +26,20 @@ export interface UpdateRelease extends UpdateTarget {
   readonly notBeforeMs: number;
   readonly notAfterMs: number;
 }
+export type UpdateReader = (
+  url: string, signal: AbortSignal, receive: (chunk: Uint8Array) => void | Promise<void>,
+) => Promise<void>;
+
+export class MissingUpdateError extends Error {}
+
+export function assetRedirect(location?: string): URL {
+  // Check raw authority too, since URL normalizes an explicit :443 away.
+  if (!location?.startsWith("https://release-assets.githubusercontent.com/")) throw new UpdateFailure("verification", "Invalid asset redirect");
+  const asset = new URL(location);
+  if (asset.hash) throw new UpdateFailure("verification", "Invalid asset redirect");
+  return asset;
+}
+
 export interface UpdateSource {
   readonly url: string;
   readonly publicKeyPem: string;
@@ -55,8 +69,25 @@ export function checkReleaseTime(item: UpdateRelease): void {
 
 async function receive(
   kind: "manifest" | "package", url: URL, limit: number, signal: AbortSignal,
-  write: (chunk: Uint8Array) => Promise<void>,
+  write: (chunk: Uint8Array) => Promise<void>, read?: UpdateReader,
 ): Promise<number | undefined> {
+  let total = 0;
+  async function consume(chunk: Uint8Array): Promise<void> {
+    signal.throwIfAborted();
+    total += chunk.byteLength;
+    if (total > limit) throw new UpdateFailure("verification", "Oversized update");
+    await write(chunk);
+  }
+  if (read) {
+    try {
+      await read(url.href, signal, consume);
+      signal.throwIfAborted();
+      return total;
+    } catch (error) {
+      if (kind === "manifest" && error instanceof MissingUpdateError) return;
+      throw error;
+    }
+  }
   const request = (url: URL) => new Promise<IncomingMessage>((resolve, reject) => {
     const get = url.protocol === "https:" ? httpsGet : httpGet;
     get(url, { signal, agent: false, rejectUnauthorized: true }, resolve).on("error", reject);
@@ -72,11 +103,7 @@ async function receive(
   let response = await connect(url);
   if (response.statusCode === 302 && url.href.startsWith(updateFeedUrl)) {
     response.destroy();
-    const location = response.headers.location;
-    // Check raw authority too, since URL normalizes an explicit :443 away.
-    if (!location?.startsWith("https://release-assets.githubusercontent.com/")) throw new UpdateFailure("verification", "Invalid asset redirect");
-    const asset = new URL(location);
-    if (asset.hash) throw new UpdateFailure("verification", "Invalid asset redirect");
+    const asset = assetRedirect(response.headers.location);
     // Fresh request with the original deadline. Never forward headers or follow a second hop.
     response = await connect(asset);
   }
@@ -85,13 +112,8 @@ async function receive(
     if (kind === "manifest" && response.statusCode === 404) return;
     throw new UpdateFailure("network", "Update unavailable");
   }
-  let total = 0;
   try {
-    for await (const chunk of response) {
-      total += chunk.byteLength;
-      if (total > limit) throw new UpdateFailure("verification", "Oversized update");
-      await write(chunk);
-    }
+    for await (const chunk of response) await consume(chunk);
   } catch (error) {
     if (signal.aborted && signal.reason?.name === "TimeoutError") throw new UpdateFailure("network", "Update timed out");
     throw error;
@@ -115,10 +137,9 @@ export async function cleanUpdateStaging(parent: string): Promise<void> {
   }
 }
 
-export async function stageUpdate(
-  source: UpdateSource, target: UpdateTarget, parent: string, abort: AbortSignal,
-  admit: (item: UpdateRelease) => boolean | Promise<boolean>,
-): Promise<{ item: UpdateRelease; file: string; dispose(): Promise<void> } | undefined> {
+export async function checkUpdateManifest(
+  source: UpdateSource, target: UpdateTarget, signal: AbortSignal, read?: UpdateReader,
+): Promise<UpdateRelease | undefined> {
   if (!source.url || !source.publicKeyPem) return;
   const url = new URL(source.url);
   if ((source.url !== updateFeedUrl && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) ||
@@ -126,11 +147,10 @@ export async function stageUpdate(
       !source.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----") ||
       createPublicKey(source.publicKeyPem).asymmetricKeyType !== "ed25519") throw new UpdateFailure("verification", "Invalid update source");
   const current = parts(target.version);
-  const signal = AbortSignal.any([abort, AbortSignal.timeout(600000)]);
   const chunks: Uint8Array[] = [];
   const name = target.platform + "-" + target.arch;
   const manifestSize = await receive("manifest", new URL(name + ".json", url), 16384,
-    AbortSignal.any([signal, AbortSignal.timeout(15000)]), async chunk => { chunks.push(chunk); });
+    AbortSignal.any([signal, AbortSignal.timeout(15000)]), async chunk => { chunks.push(chunk); }, read);
   if (manifestSize === undefined) return;
   let envelope;
   try { envelope = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
@@ -146,7 +166,24 @@ export async function stageUpdate(
       (item.platform === "win32" && item.arch !== "x64")) throw new UpdateFailure("verification", "Wrong update target");
   const next = parts(item.version);
   const index = next.findIndex((n, i) => n !== current[i]);
-  if (index < 0 || next[index]! < current[index]! || !await admit(item)) return;
+  if (index < 0 || next[index]! < current[index]!) return;
+  return item;
+}
+
+export async function stageUpdate(
+  source: UpdateSource, target: UpdateTarget, parent: string, abort: AbortSignal,
+  admit: (item: UpdateRelease) => boolean | Promise<boolean>, read?: UpdateReader,
+): Promise<{ item: UpdateRelease; file: string; dispose(): Promise<void> } | undefined> {
+  const signal = AbortSignal.any([abort, AbortSignal.timeout(600000)]);
+  const item = await checkUpdateManifest(source, target, signal, read);
+  if (!item || !await admit(item)) return;
+  const filename = item.sha256 + (item.platform === "darwin" ? ".zip" : ".exe");
+  return downloadRelease(item, new URL(filename, source.url), parent, signal, read);
+}
+
+export async function downloadRelease(
+  item: UpdateRelease, url: URL, parent: string, signal: AbortSignal, read?: UpdateReader,
+): Promise<{ item: UpdateRelease; file: string; dispose(): Promise<void> }> {
   // Match the local rehearsal's reserve for expansion and storage checkpoints.
   const space = await statfs(parent);
   if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw new UpdateFailure("disk", "Insufficient update space");
@@ -158,10 +195,10 @@ export async function stageUpdate(
     const handle = await open(file, "wx", 0o600);
     try {
       const hash = createHash("sha256");
-      const length = await receive("package", new URL(filename, url), item.size, signal, async chunk => {
+      const length = await receive("package", url, item.size, signal, async chunk => {
         hash.update(chunk);
         await handle.writeFile(chunk);
-      });
+      }, read);
       if (length !== item.size || hash.digest("hex") !== item.sha256) throw new UpdateFailure("verification", "Invalid update bytes");
       await handle.sync();
     } finally { await handle.close(); }

@@ -13,6 +13,7 @@ import { attachProjectWindows } from "./project-windows.js";
 import { allDownloads, retainTransfers, type Editors } from "./window-downloads.js";
 import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
+import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
 import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
@@ -54,7 +55,7 @@ export async function openAccountWindows(
   app.on("before-quit", cancel);
   runtime.appScope.addCleanup(() => { app.off("before-quit", cancel); });
   const lifecycle = new EventEmitter();
-  const idle = (): boolean => runtime.getState().quit.phase === "Idle";
+  const idle = (): boolean => !updateLocked(runtime) && runtime.getState().quit.phase === "Idle";
   const start = (targetAccountId: string | null) =>
     runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: now() });
   const drained = () => runtime.dispatch({ type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: now() });
@@ -108,6 +109,7 @@ export async function openAccountWindows(
       editors.delete(win);
     });
     const quitForUpdate = attachQuit(win, runtime, downloads, {
+      switching: () => !!signingIn || !!committing,
       async settle() { cancel(); await committing; },
       resume() {
         if (!win.isDestroyed()) {

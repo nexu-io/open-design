@@ -45,6 +45,12 @@ it("never stages updates in the browser profile", async t => {
   const base = realpathSync.native(mkdtempSync(join(tmpdir(), "update-layout-")));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const native = "data:text/javascript," + encodeURIComponent(`
+    import { request } from "node:http";
+    export const session = { fromPartition: () => ({ webRequest: { onErrorOccurred() {} } }) };
+    export const net = { requests: [], request({url}) {
+      this.requests.push(url);
+      return request(url);
+    } };
     export const app = { isReady: () => false, getLocale: () => "en",
       getPath(name) { return this[name]; }, setPath(name, path) { this[name] = path; } };
     export const dialog = { showMessageBox: async () => ({ response: 0 }) };
@@ -55,7 +61,7 @@ it("never stages updates in the browser profile", async t => {
     },
   });
   const { checkForUpdate } = await import("../dist/updater.js").finally(() => hooks.deregister());
-  const { app } = await import(native);
+  const { app, net } = await import(native);
   app.userData = base;
   const root = configureDesktopPaths(app);
   assert.equal(root, join(base, "unified-v1"));
@@ -77,6 +83,7 @@ it("never stages updates in the browser profile", async t => {
       location = realpathSync.native(staged.file);
       return { install: assert.fail, discard: staged.dispose };
     }, false, async () => {});
+  assert.equal(net.requests.length, 2, "both manifest and package must use Chromium");
   assert.ok(location);
   assert.equal(dirname(dirname(location)), root);
   assert.equal(existsSync(stale), false);
