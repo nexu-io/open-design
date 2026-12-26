@@ -1,3 +1,4 @@
+import { checkProjects } from "./checks.mjs";
 // Separate stock Electron host, only for the repository's internal test build.
 // Use installed modules without changing the app bundle or its trust settings.
 import { app, BrowserWindow, dialog, Menu, net, shell } from "electron";
@@ -22,7 +23,7 @@ const text = "Unsent blue landscape";
 const project = studio + "editor/one";
 const art = '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120"><rect width="260" height="120" fill="#cef"/><circle cx="185" cy="44" r="28" fill="orange"/><path d="M0 110L70 32L160 120H0" fill="#276"/></svg>';
 let local, offline = false, expired = false, submissions = 0, exchanges = 0, callbacks = 0;
-let stage = "bootstrap", timer;
+let stage = "bootstrap", timer, point = "start";
 const journal = row => appendFileSync(OD_PHASE + ".jsonl", JSON.stringify(row) + "\n");
 const wait = async test => {
   for (let i = 0; i < 200; i++) {
@@ -36,11 +37,13 @@ const value = win => run(win, "document.querySelector('textarea').value");
 const draft = win => run(win, "document.querySelector('textarea').focus()").then(() => win.webContents.insertText(text));
 async function step(name, action) {
   stage = name;
+  point = "action";
   const start = Date.now();
-  timer = setTimeout(() => app.exit(1), 30000);
+  timer = setTimeout(() => fail("deadline"), 35000);
   journal({ name, start });
   const win = await action();
   await delay(180);
+  point = "capture";
   const image = await win.webContents.capturePage();
   assert(!image.isEmpty());
   writeFileSync(join(OD_SHOTS, name + ".png"), image.toPNG());
@@ -98,7 +101,13 @@ dialog.showMessageBox = async (_, options) => {
   return { response: options.cancelId ?? 0 };
 };
 dialog.showMessageBoxSync = (_, options) => options.cancelId ?? 0;
-dialog.showErrorBox = () => app.exit(1);
+function fail(kind, error) {
+  journal({ failed: stage, kind, point, line: Number(error?.stack?.match(/editor\.mjs:(\d+)/)?.[1]) || 0 });
+  app.exit(1);
+}
+dialog.showErrorBox = () => fail("dialog");
+process.on("uncaughtException", error => fail("exception", error));
+process.on("unhandledRejection", error => fail("rejection", error));
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
 app.on("session-created", profile => {
   profile.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, ({ url }, done) =>
@@ -209,6 +218,8 @@ async function main() {
       projectsFor(win).open(studio + "editor/two");
       const other = editors[1].win;
       await wait(() => !other.webContents.isLoading() && other.webContents.getURL() === studio + "editor/two");
+      const { projectId } = await load("project-route");
+      checkProjects(projectId, view.getURL(), other.webContents.getURL());
       assert.equal(other.webContents.session, view.session);
       assert.equal(await value(other), "");
       await run(other, "document.querySelector('textarea').focus()");
@@ -222,10 +233,14 @@ async function main() {
     const other = editors[1].win;
     await step("offline", async () => {
       offline = true;
-      await wait(() => win.getChildWindows().length > 0);
-      const panel = win.getChildWindows()[0];
+      point = "wait-panel";
+      await wait(() => win.getChildWindows().some(child => child.webContents.getURL().startsWith("data:")));
+      point = "wait-document";
+      const panel = win.getChildWindows().find(child => child.webContents.getURL().startsWith("data:"));
       await wait(() => !panel.webContents.isLoading());
+      point = "panel-text";
       assert.match(await run(panel, "document.body.innerText"), /Studio is unavailable/);
+      point = "unsent";
       assert.equal(await value(win), text);
       return panel;
     });
@@ -281,7 +296,4 @@ async function main() {
   assert.equal(runtime.shutdown(), "complete");
   app.exit(0);
 }
-main().catch(error => {
-  journal({ failed: stage, line: Number(error.stack?.match(/editor\.mjs:(\d+)/)?.[1]) || 0 });
-  app.exit(1);
-});
+main().catch(error => fail("check", error));

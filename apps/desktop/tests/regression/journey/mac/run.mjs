@@ -1,8 +1,10 @@
+import { checkIdentity, checkProfile } from "./checks.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 
 const cases = {
@@ -12,7 +14,7 @@ const cases = {
   upgrade: "update", restart: "quit", continue: "project", uninstall: "uninstall",
 };
 const { values } = parseArgs({ options: Object.fromEntries(
-  ["out", "shard", "commit", "dmg", "electron", "new-zip"].map(key => [key, { type: "string" }])) });
+  ["out", "shard", "commit", "dmg", "electron", "new-zip", "new-version", "sha256"].map(key => [key, { type: "string" }])) });
 const { commit, shard = "1/1" } = values;
 assert.match(commit, /^[a-f0-9]{40}$/);
 assert.match(shard, /^[1-9]\d*\/[1-9]\d*$/);
@@ -47,7 +49,7 @@ function record(name, status, reason, ms = 0, evidence = "packaged") {
   assert(Object.hasOwn(cases, name) && !rows.has(name));
   const shot = existsSync(join(shots, name + ".png")) ? prefix + "/" + name + ".png" : null;
   const row = { v: 1, id: "mac." + name, suite: "journey", flow: cases[name],
-    axes: { arch: process.arch, backend: evidence === "electron" ? "loopback" : "offline" },
+    axes: { arch: process.arch, signing: signed ? "developer-id" : "ad-hoc", backend: evidence === "electron" ? "loopback" : "offline" },
     status, evidence, platform, commit, ms, attempt, steps: [{ name, status, shot }], reason };
   rows.set(name, row);
   appendFileSync(file, JSON.stringify(row) + "\n");
@@ -100,14 +102,25 @@ function launch(restart) {
   assert(readFileSync(png).length > 1024);
   copyFileSync(png, join(shots, restart ? "restart.png" : "launch.png"));
   const { data } = JSON.parse(readFileSync(join(root, "smoke-profile/unified-v1/studio-profiles.json")));
-  assert.equal(data.active, null);
-  assert.equal(data.owner, null);
-  if (restart) assert.equal(data.guest, guest);
-  else guest = data.guest;
+  guest = checkProfile(data, guest);
+}
+function offlineEntry() {
+  const entry = join(packaged, "internal.mjs");
+  if (!existsSync(entry)) return false;
+  const pkg = JSON.parse(readFileSync(join(packaged, "package.json")));
+  const source = readFileSync(entry, "utf8");
+  return pkg.main === "internal.mjs" && pkg.name === "opendesign-next-test" &&
+    source.includes("process.argv.includes('--internal-install-smoke')") &&
+    source.includes("respond({ cancel: true })");
 }
 function journey() {
-  if (!dmg) return record("mount", "blocked", "Supply a trusted OpenDesign DMG with --dmg");
+  if (!dmg) return record("mount", "blocked", "Supply a trusted OpenDesign DMG with --dmg", 0, "simulated");
   if (!step("mount", () => {
+    const expected = values.sha256 ?? process.env.OD_MAC_SHA256;
+    if (expected !== undefined) {
+      assert.match(expected, /^[0-9a-f]{64}$/i);
+      assert.equal(createHash("sha256").update(readFileSync(dmg)).digest("hex"), expected.toLowerCase());
+    }
     exec("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, realpathSync(dmg));
     mounted = true;
     assert.equal(realpathSync(join(mount, "OpenDesign.app")), join(mount, "OpenDesign.app"));
@@ -119,25 +132,41 @@ function journey() {
     mounted = false;
     const plist = join(contents, "Info.plist");
     const id = exec("plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", plist);
-    assert.equal(id, "io.open-design.desktop.next.test");
+    checkIdentity(id);
     assert(exec("lipo", "-archs", join(contents, "MacOS/OpenDesign")).split(" ").includes(process.arch === "x64" ? "x86_64" : "arm64"));
     exec("codesign", "--verify", "--deep", "--strict", bundle);
     const info = execFileSync("sh", ["-c", 'codesign -dv "$1" 2>&1', "verify", bundle], { encoding: "utf8", timeout: 15000 });
     signed = !info.includes("Signature=adhoc");
     if (signed) {
+      exec("codesign", "--verify", "--strict", "--deep", "-R", '=anchor apple generic and identifier "io.open-design.desktop.next.test" and certificate leaf[subject.OU] = "236R69AWW2"', bundle);
       assert(info.includes("TeamIdentifier=236R69AWW2"));
       exec("spctl", "--assess", "--type", "execute", bundle);
     }
     finder(apps, "copy");
   })) return;
-  if (signed || !existsSync(join(packaged, "internal.mjs"))) {
+  if (!offlineEntry()) {
     record("launch", "blocked", "No verified offline entry for this build. See manual checklist.");
     return;
   }
   if (!step("launch", () => launch(false))) return;
-  const complete = interactive("login");
+  const complete = !signed && interactive("login");
+  if (signed) {
+    for (const name of Object.keys(cases).slice(3, 15)) {
+      record(name, "blocked", "Signed app has no local Studio override. Follow the manual checklist.", 0, "signed");
+    }
+    if (values["new-zip"] && values["new-version"]) {
+      step("upgrade", () => {
+        execFileSync(process.execPath, [join(import.meta.dirname, "upgrade.mjs"), bundle,
+          resolve(values["new-zip"]), values["new-version"], join(root, "smoke-profile/unified-v1")],
+          { env, cwd: root, timeout: 240000, killSignal: "SIGKILL", stdio: "pipe" });
+        finder(apps, "upgrade");
+      });
+    }
+    record("continue", "blocked", "Signed smoke profile has no authenticated project.", 0, "signed");
+  }
   if (!rows.has("upgrade")) record("upgrade", "blocked", "A trusted signed upgrade pair is required.");
-  if (step("restart", () => launch(true)) && complete) interactive("continue");
+  if (!offlineEntry()) record("restart", "blocked", "Updated app lacks a reviewed offline entry.");
+  else if (step("restart", () => launch(true)) && complete) interactive("continue");
 }
 function interactive(phase) {
   const host = values.electron ?? process.env.OD_MAC_ELECTRON;
@@ -158,8 +187,9 @@ function interactive(phase) {
     if (row.status === "pass") record(row.name, "pass", undefined, row.ms, "electron");
   }
   if (result.status !== 0 || !rows.has(phase)) {
-    const line = entries.at(-1)?.line;
-    const reason = "Fixture failed at " + current + (line ? " editor.mjs line " + line : " (exit " + (result.signal ?? result.status) + ")");
+    const { line, kind, point } = entries.at(-1) ?? {};
+    const detail = kind ? " " + kind + " " + point : "";
+    const reason = "Fixture failed at " + current + detail + (line ? " editor.mjs line " + line : " (exit " + (result.signal ?? result.status) + ")");
     if (!rows.has(current)) record(current, "fail", reason, 0, "electron");
     else { console.log(reason); process.exitCode = 1; }
     return false;
@@ -171,7 +201,10 @@ finally {
   for (const name of Object.keys(cases)) {
     if (name !== "uninstall" && !rows.has(name)) record(name, "not-run", "Previous prerequisite unavailable");
   }
-  step("uninstall", () => {
+  if (!mounted && !existsSync(bundle)) {
+    rmSync(root, { recursive: true });
+    record("uninstall", "not-run", "No app was installed", 0, "simulated");
+  } else step("uninstall", () => {
     if (mounted) exec("hdiutil", "detach", mount);
     rmSync(bundle, { recursive: true, force: true });
     assert(!existsSync(bundle));
