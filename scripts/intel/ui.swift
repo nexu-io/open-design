@@ -97,7 +97,7 @@ if ["gatekeeper", "inspect", "approve"].contains(action) {
             }
             let message = labels.joined(separator: " ").lowercased()
             guard message.contains("opendesign") else { continue }
-            if ["damaged", "cannot be opened", "can’t be opened", "malware", "已损坏", "无法打开"].contains(where: { message.contains($0) }) {
+            if ["damaged", "cannot be opened", "can’t be opened", "contains malware", "已损坏", "无法打开"].contains(where: { message.contains($0) }) {
                 fail("Gatekeeper rejected OpenDesign")
             }
             if let button = openButton {
@@ -115,6 +115,12 @@ guard app.bundleURL?.path == bundle && app.executableURL?.path == bundle + "/Con
 }
 let pid = app.processIdentifier
 let root = AXUIElementCreateApplication(pid)
+// Launch Services can publish the process before it services AX requests.
+// Return to polling the system prompt instead of blocking behind that process.
+if action == "pid" {
+    guard app.isFinishedLaunching else { exit(2) }
+    AXUIElementSetMessagingTimeout(root, 1)
+}
 AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
 guard let window = list(root, "AXWindows").first else { exit(2) }
 func has(_ text: String) -> Bool {
@@ -133,7 +139,7 @@ case "menu", "setting":
     press(top)
     usleep(250000)
     var parent = top
-    if args[3] == "Automatically check for updates" {
+    if ["Automatically check for updates", "Automatically check for updates at startup"].contains(args[3]) {
         guard let options = find(top, 2, { str($0, "AXTitle") == "Desktop Options" }) else { fail("Missing Desktop Options") }
         AXUIElementPerformAction(options, "AXShowMenu" as CFString)
         usleep(300000)

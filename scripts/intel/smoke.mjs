@@ -62,8 +62,9 @@ try {
   await step('firstOpen', async () => ({ ...await launch(), screenshot: shot('home') }));
   await step('about', () => about(version, 'about'));
   await step('setting', async () => {
-    await toggle();
-    return shot('setting');
+    const label = 'Automatically check for updates at startup';
+    await toggle(label);
+    return { label, before: 'on', after: 'off', screenshot: shot('setting') };
   });
   await step('create', async () => {
     ui('escape');
@@ -87,7 +88,7 @@ try {
 } catch (error) {
   console.error('Smoke failure', error.code ?? error.status ?? error.name);
   if (error.stderr) console.error(String(error.stderr).slice(0, 300));
-  diagnose();
+  await diagnose();
 } finally {
   stop();
   if (mounted) {

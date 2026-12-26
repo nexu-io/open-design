@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -53,7 +53,7 @@ function desktop(name) {
   assert.ok(!existsSync(key));
   command('screencapture', ['-x', '-m', join(out, name)], 5000);
 }
-export function diagnose() {
+export async function diagnose() {
   if (existsSync(key)) return;
   console.log('BEGIN diagnostics');
   try { desktop('failure-desktop.png'); } catch { console.error('Desktop capture failed'); }
@@ -67,13 +67,17 @@ export function diagnose() {
     policy: ['/usr/bin/log', ['show', '--last', '5m', '--style', 'compact', '--info', '--predicate',
       'process IN {"syspolicyd", "CoreServicesUIAgent", "XprotectService", "XProtectService", "AppleSystemPolicy"} OR subsystem CONTAINS[c] "AppleSystemPolicy" OR senderImagePath CONTAINS[c] "AppleSystemPolicy"']],
   };
-  for (const [name, [tool, args]] of Object.entries(commands)) {
-    const r = spawnSync(tool, args, { timeout: name === 'assessment' ? 45000 : name === 'policy' ? 12000 : 4000, killSignal: 'SIGKILL',
-      encoding: 'utf8', maxBuffer: 8388608 });
-    const text = [r.stdout, r.stderr].join('\n')
-      .replace(/https?:\/\/[^\s]+/gi, '[url]').replace(/[a-z0-9_+-]{48,}/gi, '[redacted]');
-    writeFileSync(join(out, name + '.txt'), 'status=' + (r.status ?? r.error?.code) + '\n' + text);
-  }
+  await Promise.all(Object.entries(commands).map(([name, [tool, args]]) => new Promise(resolve => {
+    execFile(tool, args, { timeout: name === 'assessment' ? 45000 : 12000, killSignal: 'SIGKILL',
+      encoding: 'utf8', maxBuffer: 8388608 }, (error, stdout, stderr) => {
+      const text = [stdout, stderr].join('\n')
+        .replace(/https?:\/\/[^\s]+/gi, '[url]').replace(/[a-z0-9_+-]{48,}/gi, '[redacted]');
+      const status = error ? error.code ?? error.signal ?? 'failed' : 0;
+      try { writeFileSync(join(out, name + '.txt'), 'status=' + status + '\n' + text); }
+      catch { console.error('Could not persist', name); }
+      resolve();
+    });
+  })));
   console.log('END diagnostics');
 }
 let opener;

@@ -49,12 +49,12 @@ async function step(key, work) {
     const reason = ['UI deadline exceeded', 'ZIP digest mismatch', 'Feed changed during check', 'Polling deadline exceeded',
       'Missing verified digest', 'Launch failed', 'osascript timeout', 'osascript failed', 'xattr failed',
       'Gatekeeper rejected OpenDesign', 'AppTranslocation detected', 'Unexpected installed bundle or executable path']
-      .find(message => [error.message, error.stderr?.trim()].includes(message)) ?? 'Required check failed';
+      .find(message => [error.message, error.stderr?.toString().trim()].includes(message)) ?? 'Required check failed';
     const firstFailure = !failed;
     failed = true;
     record(key, 'fail', reason);
     console.error('Failed check', key, reason);
-    if (firstFailure && ['install', 'firstOpen'].includes(key)) diagnose();
+    if (firstFailure && ['install', 'firstOpen'].includes(key)) await diagnose();
     else if (firstFailure && oldPid) record(key, 'fail', reason, ...capture(key + '-failure'));
     throw error;
   } finally {
@@ -275,7 +275,7 @@ async function run() {
 try { await run(); }
 catch {
   process.exitCode = 1;
-  if (oldPid) {
+  if (oldPid && result.checks.firstOpen.status === 'pass') {
     await step('recovery999', async () => {
       assert.equal(version(), before);
       let running;

@@ -38,9 +38,9 @@ export async function about(version, name) {
   await sleep(700);
   return file;
 }
-export async function toggle() {
-  assert.equal(ui('setting', 'OpenDesign', setting), 'on');
-  menu(setting);
+export async function toggle(label = setting) {
+  assert.equal(ui('setting', 'OpenDesign', label), 'on');
+  menu(label);
   await sleep(500);
-  assert.equal(ui('setting', 'OpenDesign', setting), 'off');
+  assert.equal(ui('setting', 'OpenDesign', label), 'off');
 }

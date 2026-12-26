@@ -87,3 +87,22 @@ test('signed feed progression, drift, invalid signature, future start and timeou
   assert.throws(() => classify(feeds.valid, publicKey, now - 1), /Future/);
   assert.throws(() => classify(feeds.expired), /signature/);
 });
+
+test('a stuck tool is killed and receiver material blocks desktop diagnostics', t => {
+  const temp = mkdtempSync(join(tmpdir(), 'intel-guard-'));
+  t.after(() => cleanup(temp));
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+    import { join } from 'node:path';
+    import { command, diagnose } from './launch.mjs';
+    import { temp, out } from './ui.mjs';
+    mkdirSync(out);
+    mkdirSync(join(temp, 'intel-private'));
+    writeFileSync(join(temp, 'intel-private', 'receiver.key'), 'fixture');
+    await diagnose();
+    assert.deepEqual(readdirSync(out), []);
+    assert.throws(() => command(process.execPath, ['-e',
+      'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], 300), /timeout/);
+  `, 'probe', 'guard', temp], { cwd: import.meta.dirname, timeout: 5000, killSignal: 'SIGKILL' });
+});
