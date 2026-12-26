@@ -7,7 +7,7 @@ export function protocolFixture(env, installer, observer, ps, state) {
   const folder = join(env.OD_SCRATCH, 'activation');
   const stage = dirname(installer);
   mkdirSync(folder);
-  for (const name of ['registration.ps1', 'link.cs']) copyFileSync(join(stage, name), join(folder, name));
+  for (const name of ['registration.ps1', 'link.cs', 'link.dll']) copyFileSync(join(stage, name), join(folder, name));
   const identity = JSON.parse(readFileSync(join(stage, 'identity.json')));
   if (!identity.fixture || state().scheme) throw Error('Unexpected protocol owner');
   writeFileSync(join(folder, 'identity.json'), JSON.stringify({

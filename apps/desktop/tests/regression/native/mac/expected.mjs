@@ -113,7 +113,7 @@ export const assertions = {
   diagnostics: "The saved ZIP contains readable diagnostics without a profile path",
   crash: "Renderer recovery returns to an editable document",
   acceleration: "An off preference disables hardware compositing at launch",
-  close: "The app stays resident without a window after closing its last editor",
+  close: "Closing the last editor hides it and preserves its web contents",
   reopen: "Pressing the Dock tile restores a visible window",
   quit: "Explicit quit returns exit code zero",
 };

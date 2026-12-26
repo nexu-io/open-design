@@ -67,7 +67,14 @@ app.once("browser-window-created", (_, win) => {
         assert.equal(painted, false, "the injected crash must precede first paint");
         win.webContents.emit("render-process-gone", {}, { reason: "crashed" });
       }
-      if (recovery) await shown;
+      if (recovery) {
+        console.log("waiting for recovery paint");
+        await shown;
+        console.log("painted, requesting quit", win.webContents.isLoadingMainFrame());
+        app.on("before-quit", () => console.log("quit requested"));
+        app.on("will-quit", () => console.log("quit approved"));
+        win.once("closed", () => console.log("editor closed"));
+      }
       return app.quit();
     }
     const view = win.webContents;

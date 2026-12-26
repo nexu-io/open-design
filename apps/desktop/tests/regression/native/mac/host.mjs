@@ -930,13 +930,15 @@ async function exercise() {
       await wait(() => !frames().length);
       await delay(2000);
       assert.equal(phase, "close");
-      assert.equal(BrowserWindow.getAllWindows().length, 0);
+      assert.deepEqual(BrowserWindow.getAllWindows(), [win]);
+      assert(!win.isVisible() && !view.isDestroyed());
     });
     if (phase === "close")
       await step("reopen", async () => {
         assert(await ax("reopen"));
         await wait(() => frames().length === 1);
-        win = BrowserWindow.getAllWindows()[0];
+        assert.deepEqual(BrowserWindow.getAllWindows(), [win]);
+        assert(win.isVisible() && win.webContents === view);
         const image = await win.webContents.capturePage();
         assert(!image.isEmpty());
         writeFileSync(shot("reopen"), image.toPNG());

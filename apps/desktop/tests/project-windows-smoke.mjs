@@ -291,10 +291,22 @@ app.whenReady().then(async () => {
     phase = "activate editor " + windows.indexOf(win);
     if (process.platform === "darwin") app.focus({ steal: true });
     if (win.isFocused()) return;
-    const focused = once(win, "focus");
-    if (win.isVisible()) win.focus();
-    else win.show();
-    await focused;
+    if (process.platform === "darwin") {
+      // AppKit may still be dismissing the close sheet. Verify the actual key
+      // window after the sheet drains, even if focus changed between events.
+      const { setTimeout: delay } = await import("node:timers/promises");
+      for (let i = 0; i < 40 && !win.isEnabled(); i++) await delay(50);
+      assert.ok(win.isEnabled(), "editor stayed disabled after cancellation");
+      win.show();
+      win.focus();
+      for (let i = 0; i < 40 && !win.isFocused(); i++) await delay(50);
+      assert.ok(win.isFocused(), "editor did not regain keyboard focus");
+    } else {
+      const focused = once(win, "focus");
+      if (win.isVisible()) win.focus();
+      else win.show();
+      await focused;
+    }
   }
   await focus(second);
   click("new-window");

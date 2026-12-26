@@ -42,12 +42,17 @@ const controlCommit = process.env.OD_BEFORE_OUT
       timeout: 5000,
     }).trim()
   : before;
-const plan = index === 1 ? expected(platform) : [];
+// Keep related checks in the same Electron process, including close/reopen.
+const phases = Object.entries(groups).filter((_, i) => i % count === index - 1);
+const keysForShard = new Set(phases.flatMap(([, keys]) => keys));
+if (index === 1) for (const key of ["install", ...Object.keys(manual)]) keysForShard.add(key);
+const plan = expected(platform).filter(item => keysForShard.has(item.id.split(".")[1]));
+assert(plan.length, "Empty native Mac shard");
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2) + "\n");
 const log = join(out, "results.jsonl");
 appendFileSync(log, "");
-if (!plan.length) process.exit(0);
+
 const attempt =
   1 +
   Math.max(
@@ -237,7 +242,7 @@ try {
   run(join(contents, "MacOS/OpenDesign"), "--internal-install-smoke");
   assert(readFileSync(join(root, "installed.png")).length > 1024);
   copyFileSync(join(root, "installed.png"), join(shots, "install.png"));
-  record("install", "pass", undefined, Date.now() - start, "isolated guest launch");
+  if (index === 1) record("install", "pass", undefined, Date.now() - start, "isolated guest launch");
   run("ditto", "-x", "-k", resolve(current, "runtime/electron.zip"), join(root, "runtime"));
   execFileSync(
     "xcrun",
@@ -251,7 +256,7 @@ try {
   const baseline = process.env.OD_BEFORE_OUT
     ? join(install(process.env.OD_BEFORE_OUT, "baseline"), "Resources/app/dist")
     : null;
-  for (const [name, keys] of Object.entries(groups)) {
+  for (const [name, keys] of phases) {
     const source = name.startsWith("before") ? baseline : dist;
     if (!source) continue;
     try {
@@ -263,7 +268,7 @@ try {
   }
 } catch (error) {
   console.log("Setup failed", error.code ?? error.status ?? "assertion");
-  if (!completed.has("install")) record("install", "fail", "Internal bundle verification or launch failed");
+  if (index === 1 && !completed.has("install")) record("install", "fail", "Internal bundle verification or launch failed");
   process.exitCode = 1;
 } finally {
   for (const item of plan) {
