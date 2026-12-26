@@ -60,8 +60,36 @@ function getErrnoCode(err: unknown): string | undefined {
   return undefined;
 }
 
+// Windows may expand an 8.3 name or correct casing anywhere in a local
+// path. Compare every directory identity, including ancestors: matching just
+// the leaf would also accept a junction leading to the same directory.
+function sameWindowsDirectories(raw: string, real: string): boolean {
+  if (!/^[a-z]:\\/i.test(raw) || !/^[a-z]:\\/i.test(real) ||
+      raw.slice(0, 3).toUpperCase() !== real.slice(0, 3).toUpperCase()) return false;
+  const parts = raw.slice(3).split("\\");
+  const resolved = real.slice(3).split("\\");
+  if (parts.length !== resolved.length) return false;
+  let left = raw.slice(0, 3);
+  let right = real.slice(0, 3);
+  try {
+    for (const [index, part] of parts.entries()) {
+      if (!part || /[/:]|[. ]$/.test(part)) return false;
+      left = join(left, part);
+      right = join(right, resolved[index]!);
+      const a = lstatSync(left, { bigint: true });
+      const b = lstatSync(right, { bigint: true });
+      if (!a.isDirectory() || !b.isDirectory() || a.isSymbolicLink() || b.isSymbolicLink() ||
+          a.ino === 0n || a.dev !== b.dev || a.ino !== b.ino) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isCanonicalPathMatch(rawPath: string, realPath: string): boolean {
   if (realPath === rawPath) return true;
+  if (process.platform === "win32") return sameWindowsDirectories(rawPath, realPath);
   return (
     process.platform === "darwin" &&
     (rawPath === "/var" ||
