@@ -174,13 +174,13 @@ export function attachQuit(
       }
       const permission = await lockForLeave(win, undefined, true);
       if (!permission || win.isDestroyed() || getState().quit.phase !== "Idle") return;
-      if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       try { profile.flushStorageData(); }
       catch {
         await dialog.showMessageBox(win, { message: (zh ? projectText.zh : projectText.en).saveFailed });
         return;
       }
       if (!await permission.snapshot.valid(true, true) || getState().quit.phase !== "Idle") return;
+      if (!confirmDownloads(win, own, false, true) || !permission.snapshot.current() || getState().quit.phase !== "Idle") return;
       own.closing = true;
       retainTransfers(runtime, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");

@@ -326,6 +326,33 @@ it("bounds FLUSH_SQLITE checkpoint wait to effect.budgetMs and restores busy_tim
   }
 });
 
+function damageOutbox(path: string, version: 1 | 2, wal: boolean) {
+  const inspect = new DatabaseSync(path);
+  const rootPage = Number((inspect.prepare("SELECT rootpage FROM sqlite_schema WHERE name='telemetry_outbox'").get() as { rootpage?: number })?.rootpage);
+  const pageSize = Number((inspect.prepare("PRAGMA page_size").get() as { page_size?: number })?.page_size);
+  inspect.close();
+  if (wal) killWriterWithCommittedWal(path, version);
+  const mainBytes = readFileSync(path);
+  mainBytes[(rootPage - 1) * pageSize] = 0;
+  writeFileSync(path, mainBytes);
+  return mainBytes;
+}
+
+for (const wal of [false, true]) it("refuses a newer store before checking a damaged outbox, WAL=" + wal, () => {
+  using dir = temp();
+  const path = join(dir.path, "future.db");
+  const store = HardenedSqliteStore.open(path, { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 });
+  store.saveDraft({ draftId: "keep", revision: 1, payloadJson: '"unsent"', updatedAtMs: 1 });
+  store.close();
+  damageOutbox(path, 2, wal);
+  const snapshot = () => (wal ? ["", "-wal", "-shm"] : [""]).map(suffix => readFileSync(path + suffix));
+  const before = snapshot();
+  const names = readdirSync(dir.path);
+  assert.throws(() => HardenedSqliteStore.open(path).close(), IncompatibleSqliteSchemaError);
+  assert.deepEqual(readdirSync(dir.path), names);
+  assert.deepEqual(snapshot(), before);
+});
+
 it("leaves main, WAL, and SHM byte-identical on incompatible refusal and preserves WAL on quarantine (W2, C3)", () => {
   using dir = temp();
   const w2Path = join(dir.path, "w2.db");
@@ -349,14 +376,7 @@ it("leaves main, WAL, and SHM byte-identical on incompatible refusal and preserv
 
   const c3Path = join(dir.path, "c3.db");
   HardenedSqliteStore.open(c3Path).close();
-  const inspect = new DatabaseSync(c3Path);
-  const rootPage = Number((inspect.prepare("SELECT rootpage FROM sqlite_schema WHERE name='telemetry_outbox'").get() as { rootpage?: number })?.rootpage);
-  const pageSize = Number((inspect.prepare("PRAGMA page_size").get() as { page_size?: number })?.page_size);
-  inspect.close();
-  killWriterWithCommittedWal(c3Path, 1);
-  const mainBytes = readFileSync(c3Path);
-  mainBytes[(rootPage - 1) * pageSize] = 0;
-  writeFileSync(c3Path, mainBytes);
+  const mainBytes = damageOutbox(c3Path, 1, true);
   const walBytes = readFileSync(`${c3Path}-wal`);
 
   const quarantined = HardenedSqliteStore.open(c3Path);

@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { randomBytes } from "node:crypto";
 import {
   constants as fsConstants,
@@ -79,7 +80,9 @@ export class SafeJsonFile<T> {
       if (!fdStat.isFile()) {
         throw new Error(`Pre-Ready JSON target is not a regular file: ${this.opts.filePath}`);
       }
-      content = readFileSync(fd, "utf8");
+      const bytes = readFileSync(fd);
+      if (!isUtf8(bytes)) throw new JsonStorageError("corrupt", this.opts.filePath);
+      content = bytes.toString("utf8");
     } finally {
       closeSync(fd);
     }

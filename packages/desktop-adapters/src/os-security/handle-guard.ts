@@ -86,7 +86,7 @@ export function assertNoSymlinkPath(targetPath: string): void {
       const stat = lstatSync(current);
       if (stat.isSymbolicLink()) {
         if (current === absTarget || !isDarwinSystemRootSymlink(current)) {
-          throw new Error(`Refusing symlink in path: ${current}`);
+          throw Object.assign(new Error(`Refusing symlink in path: ${current}`), { code: "ELOOP" });
         }
       }
     } catch (err: unknown) {

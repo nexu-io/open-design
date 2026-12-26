@@ -362,8 +362,9 @@ function preflightExistingDb(
     stageProbeGroup(dbPath, targetPath, files, mode, stage);
     using probeDb = new DatabaseSync(sqlitePath(targetPath), { readOnly: mode === "read-only", timeout: DEFAULT_BUSY_TIMEOUT_MS });
     probeDb.exec(`PRAGMA busy_timeout = ${String(DEFAULT_BUSY_TIMEOUT_MS)};`);
-    if (!verifyIntegrityOrDetectCorruption(probeDb)) return "corrupt";
+    // A damaged table never authorizes this reader to replace a newer store.
     readAndValidateExistingSchemaMeta(probeDb, readerVersion);
+    if (!verifyIntegrityOrDetectCorruption(probeDb)) return "corrupt";
     return "ok";
   } catch (error) {
     if (isSqliteCorruptionError(error)) return "corrupt";

@@ -27,10 +27,15 @@ export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
   createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean) => { win: BrowserWindow; open: (url?: string) => void },
 ): Promise<void> {
-  let profiles;
+  let profiles, profile: Session;
   for (;;) {
     try {
       profiles = studioProfiles(root);
+      const { initial, file } = profiles;
+      const key = initial.active ? deriveAccountKey(initial.active) : null;
+      const { name, owner } = studioPartition(root, initial, key);
+      profile = browserSession.fromPartition(name);
+      if (owner !== initial.owner) profiles.initial = file.write({ ...initial, owner }).data;
       break;
     } catch (error) {
       if (!await retryStartup(error, root)) throw error;
@@ -169,8 +174,9 @@ export async function openAccountWindows(
         decisions.set(editor, decision);
       }
       const returning = group.suspendedAccount === candidate.accountId;
-      if (!returning && !confirmDownloads(win, downloads, true)) return;
       if (!await allValid([...decisions.values()].map(entry => entry.snapshot))) return;
+      if (signal.aborted || !idle() || win.isDestroyed()) return;
+      if (!returning && !confirmDownloads(win, downloads, true)) return;
       if (signal.aborted || !idle() || win.isDestroyed()) return;
       const previous = runtime.getState().session.activeAccountId;
       const target = deriveAccountKey(candidate.accountId);
@@ -279,8 +285,6 @@ export async function openAccountWindows(
     return { win, open };
   }
 
-  const key = initial.active ? deriveAccountKey(initial.active) : null;
-  const profile = browserSession.fromPartition(studioPartition(root, initial, key).name);
   const effects = initial.active ? start(initial.active) : [];
   const first = create(profile);
   first.win.show();
