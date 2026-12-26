@@ -15,9 +15,12 @@
   {"condition": "stale"},
   {"folder": "ar"},
   {"folder": "emoji"},
+  {"folder": "long"},
   {"folder": "max"},
   {"folder": "nfd"},
   {"profile": "ko"},
+  {"profile": "long"},
+  {"profile": "max"},
   {"profile": "zh"},
   {"source": "ar"},
   {"source": "ko"},
@@ -27,6 +30,7 @@
   {"tmp": "emoji"},
   {"tmp": "ja"},
   {"tmp": "long"},
+  {"tmp": "max"},
   {"tmp": "nfd"},
   {"tmp": "zh"}
 ]
