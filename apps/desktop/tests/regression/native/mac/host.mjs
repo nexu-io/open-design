@@ -1,8 +1,10 @@
 // Same stock runtime + installed dist boundary as journey/mac/editor.mjs.
-// No browser authentication. Intercept HTTPS in memory before the first guest navigation.
+// Guest only. Use the loopback Studio translation from journey/mac/editor.mjs.
+import { createServer } from "node:http";
+import { checkProgress, checkSave } from "./checks.mjs";
 import { app, BrowserWindow, Menu, screen, nativeImage } from "electron";
-import { appendFileSync, existsSync, writeFileSync, readFileSync } from "node:fs";
-import { execFileSync, spawnSync } from "node:child_process";
+import { realpathSync, mkdirSync, appendFileSync, existsSync, writeFileSync, readFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
@@ -13,18 +15,41 @@ const load=name=>import(pathToFileURL(join(OD_DIST,name+".js")));
 const journal=row=>appendFileSync(OD_JOURNAL,JSON.stringify(row)+"\n");
 const shot=name=>join(OD_SHOTS,name+".png");
 const art='<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120"><rect width="260" height="120" fill="#cef"/><circle cx="185" cy="44" r="28" fill="orange"/><path d="M0 110L70 32L160 120H0" fill="#276"/></svg>';
-const page='<!doctype html><meta charset="utf-8"><style>body{margin:42px;font:20px system-ui;color:#18413a}textarea,img,a{display:block;margin:18px 0}footer{margin-top:3000px;content-visibility:auto}</style><h1>Explore</h1><textarea>Blue landscape</textarea><img alt="Landscape" src="/landscape.svg"><a href="https://example.org/">Reference</a><footer class="om-capability-index">More</footer>';
-app.commandLine.appendSwitch("host-resolver-rules","MAP * ~NOTFOUND");
+const page='<!doctype html><meta charset="utf-8"><style>body{margin:42px;font:20px system-ui;color:#18413a}textarea,img,a{display:block;margin:18px 0}footer{margin-top:3000px;content-visibility:auto}</style><h1>Explore</h1><textarea>Blue landscape</textarea><img alt="Landscape" src="https://open-design.ai/landscape.svg"><a href="https://example.org/">Reference</a><footer class="om-capability-index">More</footer>';
+const server=createServer((req,res)=>{
+  const image=req.url==="/landscape.svg";
+  res.writeHead(200,{"Content-Type":image?"image/svg+xml":"text/html; charset=utf-8"});
+  res.end(image?art:page);
+});
+server.listen(0,"127.0.0.1");
+const local=()=>"http://127.0.0.1:"+server.address().port;
+const origin="https://open-design.ai";
+app.commandLine.appendSwitch("host-resolver-rules","MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
 app.on("session-created",profile=>{
-  profile.protocol.handle("http",()=>Response.error());
-  profile.protocol.handle("https",request=>{
-    const url=new URL(request.url);
-    if(url.origin!=="https://open-design.ai") return Response.error();
-    const image=url.pathname==="/landscape.svg";
-    return new Response(image?art:page,{headers:{"Content-Type":image?"image/svg+xml":"text/html; charset=utf-8"}});
+  profile.webRequest.onBeforeRequest({urls:["http://*/*","https://*/*"]},({url},respond)=>{
+    if(url===origin+"/landscape.svg") respond({redirectURL:local()+"/landscape.svg"});
+    else respond({cancel:new URL(url).origin!==local()});
+  });
+  // Mirror only the fixture origin as in context-menu-smoke. Chromium owns
+  // the file transfer and save panel, including cancellation and overwrite.
+  profile.prependListener("will-download",(_,item)=>{
+    if(item.getURL()!==local()+"/landscape.svg"||item.getInitiatorOrigin()!==local()) return;
+    item.getURL=()=>origin+"/landscape.svg";
+    item.getInitiatorOrigin=()=>origin;
   });
 });
+app.on("browser-window-created",(_,window)=>{
+  const contents=window.webContents;
+  const current=contents.getURL.bind(contents);
+  const navigate=contents.loadURL.bind(contents);
+  contents.getURL=()=>current().replace(local(),origin);
+  contents.loadURL=(url,...args)=>navigate(url.replace(origin+"/studio/",local()+"/studio/"),...args);
+});
 const dir=join(process.cwd(),phase);
+if(phase==="gpu") {
+  mkdirSync(join(dir,"unified-v1"),{recursive:true});
+  writeFileSync(join(dir,"unified-v1/preferences.json"),JSON.stringify({minReaderVersion:1,writerVersion:1,data:{hardwareAcceleration:false}}));
+}
 app.setPath("userData",dir);
 app.once("ready",()=>{
   app.setPath("downloads",dir);
@@ -38,7 +63,9 @@ function fatal(error) {
   app.exit(1);
 }
 await load("electron");
+if(process.env.OD_SECOND) setTimeout(()=>app.exit(3),8000);
 await app.whenReady();
+if(process.env.OD_SECOND) await new Promise(()=>{});
 let win;
 async function wait(test,timeout=6000) {
   const end=Date.now()+timeout;
@@ -88,15 +115,120 @@ async function step(name,fn) {
     return false;
   } finally {clearTimeout(timer);}
 }
+let popup;
+const show=Menu.prototype.popup;
+Menu.prototype.popup=function(options) {
+  popup=this;
+  return show.call(this,options);
+};
 async function context(selector) {
+  popup=undefined;
   const point=await js("(()=>{const r=document.querySelector('"+selector+"').getBoundingClientRect();return {x:Math.round(r.left+20),y:Math.round(r.top+15)}})()");
   let shown=false;
   view.once("context-menu",()=>shown=true);
   for(const type of ["mouseDown","mouseUp"]) view.sendInputEvent({type,button:"right",...point,clickCount:1});
-  await wait(()=>shown);
+  await wait(()=>shown && popup);
   await delay(350);
   assert(!view.isCrashed());
 }
+if(phase==="dock") {
+  const {nativeProgress}=await load("job-feedback");
+  const progress=nativeProgress(win);
+  for(const kind of ["jobs","downloads"]) await step(kind,async()=>{
+    const rect=observe("dock");
+    const tile=async suffix=>{
+      await delay(900);
+      assert.equal(observe("dock"),rect);
+      const path=shot(kind+suffix);
+      const result=spawnSync("screencapture",["-x","-R"+rect,path],{timeout:3000});
+      if(result.status!==0) throw new Blocked("Screen capture unavailable");
+      return nativeImage.createFromPath(path);
+    };
+    const set=n=>kind==="jobs"?progress.jobs(n<0?[]:[n]):progress.downloads(n);
+    try {
+      const idle=await tile("-idle");
+      set(.25);
+      const low=await tile("-25");
+      set(.75);
+      const high=await tile("");
+      set(-1);
+      const cleared=await tile("-clear");
+      const {width,height}=idle.getSize();
+      checkProgress(...[idle,low,high,cleared].map(i=>i.toBitmap()),width,height);
+      return "Dock tile changed at 25%, 75% then cleared";
+    } finally {set(-1);}
+  });
+}
+if(phase==="single") await step("single",async()=>{
+  win.minimize();
+  await wait(()=>!frames().length);
+  let second=false;
+  app.once("second-instance",()=>second=true);
+  const other=spawn(process.execPath,[process.argv[1],"--user-data-dir="+dir],{stdio:"ignore",env:{...process.env,OD_SECOND:"1"}});
+  try {
+    await wait(()=>second && other.exitCode===0 && frames().length===1,12000);
+    assert.equal(BrowserWindow.getAllWindows().length,1);
+    assert.equal(await js("document.querySelector('textarea').value"),"Blue landscape");
+    return "Second process exited, original window restored";
+  } finally {if(other.exitCode===null) other.kill();}
+});
+if(phase==="dialogs") {
+  const select=async path=>{
+    // Only synthetic paths in this isolated home. Do not capture a Finder sheet.
+    const target=join(dir,path);
+    await wait(()=>observe("find","AXSheet",""));
+    assert(observe("path",target));
+    await delay(750);
+    key(36);
+    await delay(750);
+    key(36);
+    return target;
+  };
+  const press=title=>assert(observe("press","AXMenuItem",title));
+  const open=await step("open",async()=>{
+    press("Choose folder…");
+    await wait(()=>observe("find","AXSheet",""));
+    return "AppKit directory picker presented";
+  });
+  if(open) await step("folder",async()=>{
+    const {options}=await load("native-options");
+    await select("");
+    await wait(()=>options().directory && realpathSync(options().directory)===realpathSync(dir));
+    return "Chosen directory persisted";
+  });
+  await step("diagnostics",async()=>{
+    press("Export diagnostics");
+    const file=await select("diagnostics.zip");
+    await wait(()=>existsSync(file));
+    const data=JSON.parse(execFileSync("unzip",["-p",file,"diagnostics.json"],{encoding:"utf8",timeout:2000}));
+    assert(Object.keys(data).length && !JSON.stringify(data).includes(dir));
+    key(36);
+    return "Exported parseable diagnostics.json in ZIP";
+  });
+}
+if(phase==="gpu") await step("acceleration",async()=>{
+  assert.equal(app.isHardwareAccelerationEnabled(),false);
+  const status=app.getGPUFeatureStatus();
+  assert.match(status.gpu_compositing,/disabled|software/);
+  assert(frames().length);
+  return "Persisted off preference, GPU compositing disabled";
+});
+if(phase==="theme") await step("theme",async()=>{
+  const script=statement=>execFileSync("osascript",["-e",'tell application "System Events" to tell appearance preferences to '+statement],
+    {stdio:"pipe",timeout:3500,encoding:"utf8"}).trim();
+  // Do not request Automation permission. Only operate on pre-authorized runners.
+  if(!observe("automation")) throw new Blocked("No pre-authorized System Events access");
+  const initial=script("get dark mode")==="true";
+  try {
+    for(const dark of [!initial,initial]) {
+      script("set dark mode to "+dark);
+      await wait(()=>win.getBackgroundColor().toLowerCase()===(dark?"#0c0d0e":"#f4f4f4"));
+      assert.equal(script("get dark mode"),String(dark));
+      await capture(dark?"theme-dark":"theme-light");
+    }
+  } finally {script("set dark mode to "+initial);}
+});
+
 if(phase==="windows") {
   win.setBounds({x:40,y:65,width:740,height:495});
   await delay(700);
@@ -187,16 +319,35 @@ if(/^(before|after)/.test(phase)) {
     assert.equal(css,phase.startsWith("before")?"auto":"visible");
     await capture(phase);
     await context("img");
+    assert(popup.items.some(i=>i.label==="Save Image As…"&&i.enabled));
     assert(frames().length>0);
+    assert.equal(await js("document.querySelector('textarea').value"),"Blue landscape");
     return "Accessibility enabled, footer "+css+", image right-click survived";
   });
   if(ok) await step(phase+"save",async()=>{
+    try {observe("find","AXWindow","");}
+    catch(error) {
+      if(!(error instanceof Blocked)) throw error;
+      // Keep exercising the real Chromium download even when no user can
+      // accept the sheet. This never turns a missing native save into a pass.
+      const menu=popup;
+      menu.closePopup(win);
+      const file=join(dir,"fallback.svg");
+      view.session.once("will-download",(event,item)=>{
+        assert(!event.defaultPrevented);
+        item.setSavePath(file);
+      });
+      menu.items.find(i=>i.label==="Save Image As…").click();
+      await wait(()=>existsSync(file)&&readFileSync(file,"utf8").length>0);
+      checkSave(readFileSync(file,"utf8"),art,await js("document.querySelector('textarea').value"));
+      await capture(phase+"save");
+      throw new Blocked("No Accessibility permission for save sheet. Scripted destination wrote exact SVG and preserved draft");
+    }
     assert(observe("press","AXMenuItem","Save Image As…"));
     await wait(()=>observe("find","AXSheet",""));
     key(36);
     await wait(()=>existsSync(join(dir,"landscape.svg")));
-    assert.equal(readFileSync(join(dir,"landscape.svg"),"utf8"),art);
-    assert.equal(await js("document.querySelector('textarea').value"),"Blue landscape");
+    checkSave(readFileSync(join(dir,"landscape.svg"),"utf8"),art,await js("document.querySelector('textarea').value"));
     return "Save sheet and exact SVG bytes";
   });
 }

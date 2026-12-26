@@ -87,7 +87,7 @@ try {
   run("ditto","-x","-k",resolve(current,"runtime/electron.zip"),join(root,"runtime"));
   execFileSync("xcrun",["swiftc",join(import.meta.dirname,"Observer.swift"),"-o",join(root,"observer")],{timeout:120000,stdio:"inherit"});
   const dist=join(contents,"Resources/app/dist");
-  for(const name of ["windows","controls","crash","close","quit","after1","after2","after3"]) phase(name,dist);
+  for(const name of ["windows","dock","single","gpu","theme","controls","dialogs","crash","close","quit","after1","after2","after3"]) phase(name,dist);
   if(process.env.OD_BEFORE_OUT) {
     const prior=install(process.env.OD_BEFORE_OUT,"baseline");
     for(const name of ["before1","before2","before3"]) phase(name,join(prior,"Resources/app/dist"));

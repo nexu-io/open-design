@@ -32,7 +32,25 @@ func search(_ item: AXUIElement, _ role: String, _ title: String, _ depth: Int =
     }
     return nil
 }
-if action == "key" {
+if action == "automation" {
+    let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.systemevents")
+    let result = AEDeterminePermissionToAutomateTarget(target.aeDesc, AEEventClass(typeWildCard), AEEventID(typeWildCard), false)
+    if result != noErr { exit(1) }
+} else if action == "path" {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { exit(2) }
+    for down in [true,false] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: 5, keyDown: down)!
+        event.flags = [.maskCommand,.maskShift]
+        event.postToPid(pid)
+    }
+    usleep(500000)
+    for down in [true,false] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)!
+        let chars = Array(args[3].utf16)
+        event.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
+        event.postToPid(pid)
+    }
+} else if action == "key" {
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { exit(2) }
     for down in [true,false] {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(args[3])!, keyDown: down)!
