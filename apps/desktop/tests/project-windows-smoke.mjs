@@ -283,8 +283,21 @@ app.whenReady().then(async () => {
   assert.deepEqual(prompts.splice(0), [second.id]);
   assert.equal(await draft(), "draft");
   console.log("PASS quit during local cancellation kept the draft and left reporting active");
+  const mac = process.platform === "darwin";
+  const closingId = first.id;
+  if (mac) {
+    phase = "prepare two distinct drafts";
+    await focus(first);
+    await source.executeJavaScript('document.body.insertAdjacentHTML("beforeend", "<textarea></textarea>")');
+    await edit(first);
+    await source.insertText("-discard");
+    assert.equal(await source.executeJavaScript("document.querySelector('textarea').value"), "draft-discard");
+    assert.equal(await draft(), "draft");
+    choice = 1;
+  }
   first.close();
   await once(first, "closed");
+  if (mac) assert.deepEqual(prompts.splice(0), [closingId]);
   assert.equal(await second.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
   console.log("PASS popup created two editors, duplicate reused its owner, first close retained sibling draft");
   async function focus(win) {
@@ -308,7 +321,25 @@ app.whenReady().then(async () => {
       await focused;
     }
   }
-  await focus(second);
+  async function afterClose(win, expected) {
+    if (!mac) return focus(win);
+    // Never bring the survivor forward here. A key window can still have
+    // an unfocused renderer, and targeted input alone can hide that defect.
+    phase = "natural keyboard focus after discard";
+    const { setTimeout: delay } = await import("node:timers/promises");
+    const view = win.webContents;
+    const ready = async () => win.isEnabled() && win.isFocused() && view.isFocused()
+      && await view.executeJavaScript("document.hasFocus() && document.activeElement === document.querySelector('textarea')", false);
+    for (let n = 0; n < 40 && !await ready(); n++) await delay(50);
+    assert.ok(await ready(), "surviving editor did not regain text input after discard");
+    if (expected === undefined) return;
+    const read = () => view.executeJavaScript("document.querySelector('textarea').value", false);
+    assert.equal(await read(), expected);
+    view.sendInputEvent({ type: "char", keyCode: "x" });
+    for (let n = 0; n < 20 && await read() === expected; n++) await delay(25);
+    assert.equal(await read(), expected + "x", "first character lost after discard");
+  }
+  await afterClose(second, "draft");
   click("new-window");
   phase = "load third window";
   const third = windows[2];
@@ -319,7 +350,7 @@ app.whenReady().then(async () => {
   second.close();
   await once(second, "closed");
   await tick();
-  await focus(third);
+  await afterClose(third);
   if (mode === "continue") {
     const resumed = once(third.webContents, "did-finish-load");
     click("continue-project");

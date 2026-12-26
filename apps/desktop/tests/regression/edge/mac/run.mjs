@@ -49,7 +49,7 @@ const all = [...corpus.values()].flatMap(c => {
   });
 });
 const timings = process.env.OD_EDGE_TIMINGS ? JSON.parse(readFileSync(process.env.OD_EDGE_TIMINGS)) : {};
-const selected = process.env.OD_EDGE_ONLY?.split(",");
+const selected = (process.env.OD_EDGE_ONLY || undefined)?.split(",");
 const filtered = selected ? all.filter(row => (selected.includes(row.axes.action) || selected.includes(row.id)) &&
   (process.env.OD_EDGE_MINIMAL !== "1" || !row.axes.pathParts)) : all;
 assert(filtered.length, "Empty edge selection");
