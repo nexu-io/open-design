@@ -48,6 +48,7 @@ export interface Downloads {
   offerInterruptedDownload(): boolean;
   children: Set<UtilityProcess>;
   pending: Promise<void> | undefined;
+  readonly cleaning?: ReadonlySet<Promise<void>>;
   closing: boolean;
   suspend(): void;
   restore(): void;
@@ -209,6 +210,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   const downloads: Downloads = {
     suspend, restore,
     get saveCount() { return saves.length; },
+    get cleaning() { return cleaning; },
     get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback,
   };
   const saves: { url: string; filename: string; owner: number; retry?: boolean }[] = [];

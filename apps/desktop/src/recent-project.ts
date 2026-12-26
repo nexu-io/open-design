@@ -30,7 +30,8 @@ export function attachRecentProject(
   });
   function remember() {
     const owner = account()?.activeAccountId;
-    const id = projectId(view.getURL());
+    const url = view.getURL();
+    const id = url.startsWith(studio) && projectId(url);
     if (!owner || !id) return;
     try { file(owner).write({ id, visited: Date.now() }); }
     catch { return; } // fail-open: optional history must never block editing or startup.
