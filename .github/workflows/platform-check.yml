@@ -1,0 +1,57 @@
+name: Platform diagnostics
+on:
+  push:
+    branches: [fix/beta4-platform]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - shell: bash
+        working-directory: apps/desktop
+        run: |
+          node --input-type=module <<'NODE'
+          import electron from 'electron';
+          import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          import {spawnSync} from 'node:child_process';
+          const win=process.platform==='win32';
+          function run(name,args=[],change=s=>s,downloads=true,gpu=false) {
+            const root=mkdtempSync(join(tmpdir(),'platform-test-'));
+            const home=join(root,'home');
+            mkdirSync(home);
+            if(downloads)mkdirSync(join(home,'Downloads'));
+            const file='tests/probe.mjs';
+            writeFileSync(file,change(readFileSync('tests/'+name+'-smoke.mjs','utf8')));
+            const env={...process.env,OD_SMOKE_ROOT:root,HOME:home,USERPROFILE:home,APPDATA:home,LOCALAPPDATA:home};
+            console.log("START",name,args); const r=spawnSync(electron,[...(process.platform==='linux'?['--no-sandbox','--disable-gpu']:process.platform==='darwin'&&process.arch==='x64'?['--disable-gpu']:[]),'--user-data-dir='+root,file,...args],{env,timeout:30000,killSignal:'SIGKILL',encoding:'utf8'});
+            console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-2100),r.stderr.slice(-1600));
+            if(r.status!==0)process.exitCode=1;
+          }
+          run('payment');
+          run('context-menu',[],s=>s.replace('show: false','show: true').replace('attachContextMenu(win,', 'view.on("context-menu",(_,p)=>console.log("spell",p.misspelledWord,p.dictionarySuggestions.length));attachContextMenu(win,').replace('<textarea>', '<textarea lang="en-US" spellcheck="true">').replace('attempt < 10','attempt < 25'));
+          run('electron',[],s=>{
+            s=s.replace('const root =', 'app.setAsDefaultProtocolClient = assert.fail; const root =');
+            s=s.slice(0,s.indexOf('    if (!first)'))+s.slice(s.indexOf('    await view.loadFile'));
+            s=s.slice(0,s.indexOf('      view.debugger.attach'))+`      await view.executeJavaScript('document.querySelector("textarea").value="test download"');\n`+s.slice(s.indexOf('    }',s.indexOf('      view.debugger.detach')));
+            return s.replace('win.close();\n          await hidden;', 'console.log("HIDE",event);win.close();\n          await hidden;console.log("HIDDEN",event);').replace('await shown;', 'await shown;console.log("SHOW",event);');
+          });
+          run('window-state',[],s=>s.replace('  const first = open(attach);','  const first = open(attach);').replace('  for (const mode of ["maximized", "fullscreen"])','  for (const mode of [])').replaceAll('900','800').replaceAll('640','530').replace('  stacked.setFullScreen(true);',`  const entering=new Promise(r=>stacked.once("enter-full-screen",r));
+            stacked.setFullScreen(true); await entering; console.log("STACKED",stacked.isMaximized());`).replace('  zoomed.show();',`  const entered=new Promise(r=>zoomed.once("enter-full-screen",r)); zoomed.show(); await entered; console.log("ENTERED",zoomed.isMaximized());`).replace('  zoomed.setFullScreen(false);',`  const left=new Promise(r=>zoomed.once("leave-full-screen",r)); zoomed.setFullScreen(false); await left; console.log("LEFT",zoomed.isMaximized());`));
+          NODE
