@@ -97,7 +97,14 @@ async function acknowledge(root: string, id: string): Promise<void> {
     } catch { /* Retry transient sharing violations without blocking the GUI. */ }
   }
   try { receipt(root).write(id); }
-  catch { console.warn("Unable to persist update notice acknowledgement"); }
+  catch {
+    // The fallback profile lock can itself be briefly busy. Never overwrite
+    // a newer handoff's receipt while waiting for it.
+    await delay(25);
+    try {
+      if (identity(root) === id) receipt(root).write(id);
+    } catch { console.warn("Unable to persist update notice acknowledgement"); }
+  }
 }
 
 export function readUpdateAttempt(root: string): UpdateAttempt | undefined {
