@@ -1,0 +1,94 @@
+// Render a lightweight, offline first-attempt summary even when the strict report rejects a producer.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+const groups = ["产品问题", "测试问题", "环境限制", "已知限制"];
+const labels = { smoke:"窗口与日常操作", risk:"账号、草稿与任务组合", pairs:"跨功能组合", "edge-files":"文件与下载",
+  "edge-windows":"安装路径", "windows-recovery":"安装中断恢复", "windows-moves":"移动保留目录", input:"文字、附件与粘贴",
+  chaos:"中断与长时间使用", audit:"保存、导航与安装检查", upgrade:"升级和回退", env:"系统环境",
+  native:"系统交互", journey:"安装到卸载", "edge-mac":"Mac 安装边界" };
+const states = { pass:"通过",fail:"失败",blocked:"受阻","not-run":"未运行",invalid:"不适用" };
+const escape = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const read = file => JSON.parse(readFileSync(file, "utf8"));
+export function classify(row) {
+  const reason = row.reason || "";
+  if (row.status === "blocked" && reason.startsWith("已知限制")) return [3,reason];
+  if (/sandbox|SIGTRAP|permission unavailable|missing display|No disposable|host ANSI|unable to isolate|requires native packaged|not available on|设备|独占|映射盘|限额卷/i.test(reason))
+    return [2,"运行机器缺少所需系统条件，或系统服务未能启动"];
+  if (/fixture|before-setup|ownership|未登记|Review file ownership|missing assertion|missing .*run.mjs|syntaxerror|typeerror/i.test(reason))
+    return [1,"测试准备、登记或取证不完整，需检查测试脚本"];
+  if (row.status === "blocked") return [2,"运行条件未满足，尚未取得可判定的结果"];
+  if (row.status === "not-run") return [1,"计划内没有收到结果，需检查作业日志"];
+  if (/wrong-content|lost draft|editor contents changed|user-document-removed|payload-mismatch|sentinel|unowned|未发送.*丢失/i.test(reason))
+    return [0,"文件、草稿或保存结果与预期不符，需优先核查数据是否完整"];
+  if (/Missing guidance|without relevant guidance|missing-.*advice/i.test(reason)) return [0,"操作失败后没有观察到预期的恢复提示"];
+  if (/check-navigation-turn|check-ansi-path|check-install-proof|check-silent-save/.test(reason))
+    return [0,"代码命中了已登记的导航、保存或安装风险规则"];
+  if (/timeout|timed out|^exit |^signal |^Electron |ERR_ASSERTION|未完成|no window|No results/i.test(reason))
+    return [1,"测试未能确认界面或进程结果，需要结合日志核实原因"];
+  return [0,"行为检查未通过，需对照实际操作和断言复核"];
+}
+export function overview(root,out,commit,jobs) {
+  const totals = Object.fromEntries(Object.keys(states).map(key=>[key,0]));
+  const buckets = groups.map(()=>[]), suites = new Map();
+  const platforms = new Set();
+  let flaky=0, missing=0;
+  for (const job of jobs) {
+    const { artifact, suite, os, platform }=job;
+    platforms.add(platform);
+    const host = platform.startsWith("win32") ? "Windows" : platform.startsWith("linux") ? "Linux" : platform.endsWith("arm64") ? "Mac 芯片版" : "Mac Intel";
+    const name = host+" · "+(labels[suite] || suite);
+    const count = suites.get(name) ?? Object.fromEntries(Object.keys(states).map(key=>[key,0]));
+    suites.set(name,count);
+    const bundle = join(root,"regression-data-"+os+"-bundle",artifact);
+    const dir=existsSync(bundle)?bundle:join(root,artifact);
+    const rows=new Map(), planned=new Set();
+    function issue(id,reason) { rows.set(id,{id,reason,status:"not-run"}); }
+    try {
+      const plan=read(join(dir,"expected.json"));
+      for(const p of plan.cases ?? plan) planned.add(p.id ?? p);
+      if(!planned.size) throw Error();
+    } catch { missing++; issue(artifact+".plan","未收到完整用例清单，本项代表一个作业"); }
+    const file=join(dir,"results.jsonl");
+    if(existsSync(file)) for(const line of readFileSync(file,"utf8").split("\n")) {
+      if(!line.trim()) continue;
+      try {
+        const row=JSON.parse(line);
+        if(row.commit!==commit || row.platform!==platform || !Object.hasOwn(states,row.status)) throw Error();
+        if(row.attempt===1 && !rows.has(row.id)) rows.set(row.id,{id:row.id,status:row.status,reason:row.reason});
+        else if(row.attempt>1 && rows.has(row.id)) {
+          const first=rows.get(row.id);
+          if(first.status==="fail" && row.status==="pass" && !first.flaky) { first.flaky=true; flaky++; }
+        } else throw Error();
+      } catch { issue(artifact+".invalid."+rows.size,"记录重复、损坏或版本不符"); }
+    }
+    for(const id of planned) if(!rows.has(id)) issue(id,"没有收到首轮结果");
+    for(const row of rows.values()) {
+      totals[row.status]++; count[row.status]++;
+      if(["pass","invalid"].includes(row.status)) continue;
+      const [g,why]=classify(row);
+      buckets[g].push([name,states[row.status],row.id,why,row.reason||"缺少原因",row.flaky?"重测通过，仍保留首次失败":""]);
+    }
+  }
+  mkdirSync(out,{recursive:true});
+  const sum=Object.values(totals).reduce((a,b)=>a+b,0);
+  const table=(headers,rows)=>'<table><thead><tr>'+headers.map(x=>'<th>'+escape(x)+'</th>').join("")+'</tr></thead><tbody>'+
+    rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+  const html=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenDesign 发版检查</title><style>body{font:16px/1.65 system-ui;color:#173042;background:#f5f7f9;max-width:1100px;margin:4vh auto;padding:0 4vw}header,details,section{background:white;padding:1em 1.4em;border-radius:14px;margin:1em 0;overflow:auto}h1{font-size:1.7em}b{color:#ad371c}summary{cursor:pointer;font-weight:bold}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:.55em;border-bottom:1px solid #e0e8ee;overflow-wrap:anywhere}td:first-child{min-width:9em}th{white-space:nowrap}small{overflow-wrap:anywhere}</style>
+<header>OpenDesign · beta.4<h1>${totals.fail+totals.blocked+totals["not-run"] ? "仍有问题，暂不能发版":"用例已完成，仍需核对完整门禁"}</h1>
+<p>共 ${sum} 项，${totals.pass} 项通过，<b>${totals.fail} 项失败</b>，${totals.blocked} 项受阻，${totals["not-run"]} 项未运行，${totals.invalid} 项不适用。</p>
+<p>重复检查后通过的 ${flaky} 项仍保留首次失败。${missing} 个作业缺少清单，每个以一项未运行占位。文件名随机检查数量较多，请按功能看结果。</p>
+<p>${[...platforms].some(p=>p.startsWith("darwin"))?"":"本轮未运行 Mac。"}真实 Studio 网页需内网单独验证。模拟账号、生成和内部安装包不能证明正式服务或签名可用。</p>
+<small>被测版本 ${escape(commit)}</small></header>
+<section><h2>各平台结果</h2>${table(["功能",...Object.values(states)],[...suites].map(([n,c])=>[n,...Object.values(c)]))}</section>
+<h2>需要处理的项目</h2><p>按首轮证据初分。产品问题为待复核线索，超时和退出码不足以判定产品缺陷。点击分类查看逐条原因。</p>
+${groups.map((g,i)=>'<details><summary>'+g+' · '+buckets[i].length+'</summary>'+table(["功能","状态","用例","初步归因","原始反馈","复测"],buckets[i])+'</details>').join("")}</html>`;
+  writeFileSync(join(out,"overview.html"),html);
+  writeFileSync(join(out,"triage.json"),JSON.stringify({commit,totals,flaky,missing,groups,items:buckets}));
+  return totals;
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const [root,out,commit,history]=process.argv.slice(2);
+  overview(root,out,commit,read(join(history,"jobs.json")));
+}

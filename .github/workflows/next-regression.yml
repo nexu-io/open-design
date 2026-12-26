@@ -174,6 +174,8 @@ jobs:
         with:
           name: regression-plan
           path: regression-history
+      - name: Build the Chinese release overview before strict validation
+        run: node apps/desktop/tests/regression/ci/overview.mjs evidence summary "$GITHUB_SHA" regression-history
       - name: Compare with the previous desktop beta and enforce the full gate
         run: |
           previous=$(git describe --tags --abbrev=0 --match 'desktop-next-v*' "$GITHUB_SHA^" || true)
