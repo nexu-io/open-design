@@ -31,7 +31,10 @@ const cases = {
     "switch",
     "The second profile showed B for Blue and its blank prompt did not replace the first draft.",
   ],
-  workspace: ["switch", "The active workspace was South and neither original asset was visible."],
+  workspace: [
+    "switch",
+    "South displayed Coral beach without Polar sky or the other account assets.",
+  ],
   prepare: ["restart", "The desktop restart checks allowed the clean editor and committed once."],
   updated: ["restart", "A new process read the saved profile marker and detected fresh input."],
   reopened: [
@@ -40,6 +43,7 @@ const cases = {
   ],
 };
 const intermediate = {
+  north: "The first workspace displayed Polar sky.",
   expired: "The desktop expiration page supplied a login link.",
   new: "The new project button was visible.",
   editor: "The opened project URL matched the created ID and Ask Agent was visible.",

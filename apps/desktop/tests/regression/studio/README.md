@@ -1,0 +1,20 @@
+# Studio regression on internal machines
+
+Use a disposable interactive account with an isolated clipboard and no credentials. The Electron entry points use ESM like the desktop smoke harness. They consume compiled desktop modules. No additional runtime package is required.
+
+Keep web source, build trees, fixture scripts, terminal output, screenshots and JSON on private storage. Never attach them to a public CI job or run untrusted pull requests on this host. The runner refuses GitHub Actions. A public check can consume an independently verified pass/fail decision for the exact desktop commit through an approved internal service. Without one, keep the check internal.
+
+## Inputs
+
+1. Select full reviewed commits for the desktop and web repositories. Use a fresh detached checkout for each web build. In that checkout run `npm ci --offline --ignore-scripts --no-audit` and `npm run build:studio`. A different web revision requires a fresh build and gateway process.
+2. Start the private merged-site fixture with that build. Its loopback gateway must listen on `PORT + 2`, forward backend requests to `PORT`, and serve home, agent, motion, library and all 18 creation documents and their static assets. Keep `PORT + 3` free for the per-process TLS relay. Pin the fixture revision in the internal job. Deny off-host network access. The internal runbook contains the fixture preparation scripts.
+3. In the desktop checkout use its pinned pnpm version and run `pnpm install --frozen-lockfile` and `pnpm typecheck`. Install the pinned Electron binary and OpenSSL 3 on PATH. Set `ELECTRON_BIN` to override the binary. Provide a fresh absolute `OUTPUT` directory outside the repository, `STUDIO_SOURCE` pointing at the web checkout, its full `WEB_SHA`, `STUDIO_INTERNAL=1` and the numeric base `PORT`.
+4. Run `node apps/desktop/tests/regression/studio/run.mjs`. Optional shard numbers 0–3 select English dark, English light, Chinese dark and Chinese light. Run all four to cover every pair. Use separate displays and ports for concurrent shards, with at most three Electron processes. Linux uses a disposable Xvfb display. For macOS use a signed-in GUI session and the native CPU architecture. For Windows use a logged-in desktop runner with the matching x64 binary. Both need an unlocked display large enough for a 1360 × 880 window. Do not use a service session.
+
+Each shard creates an expected manifest and `results.jsonl` with relative PNG paths. Keep all attempts. Retry into a fresh directory with `STUDIO_ATTEMPT=2` and pass both directories to the internal report reader, supplying each expected list once. Reject missing shards, nonzero exits, failed or unexecuted cases and mismatched commits. Never publish the report. Schedule a nightly run on approved branch heads and a pre-release run pinned to the candidate and deployed web revision. Invalidate the decision if either revision changes. Keep diagnostics under the same restricted access as the web source.
+
+## Evidence boundaries
+
+The test opens the actual Studio build in Electron and attaches desktop navigation, edit tracking, close consent, update preparation, native context menu and download handlers. Login callbacks, identities, workspace membership, generation and installer completion are local fixtures. The system browser is intercepted before handoff. The payment check makes no purchase. Window creation and account partitions are harness-controlled. The pairwise switch and quit cases exercise the common leave decision. Restart checks launch new processes with the same profile and verify usable input and storage continuity. These checks do not establish packaged installation, OS login, backend isolation or signed-update coverage.
+
+The matrix checks all pairs of four session states, three window counts, two draft states and six activities. A missing editor, malformed isolated-world result, changed route, missing native action or unexpected text fails explicitly. Desktop evidence requires the visible value as well as the isolated edit decision. The image fixture is synthetic. The video fixture returns a job and library metadata only.

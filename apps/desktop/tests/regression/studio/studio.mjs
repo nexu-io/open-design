@@ -1,3 +1,18 @@
+import { join, resolve } from "node:path";
+import fs from "node:fs";
+import { setTimeout as wait } from "node:timers/promises";
+import { attachStudio, studio, resumeExpiredStudio } from "../../../dist/studio.js";
+import { bootstrapDesktopShell } from "../../../dist/main.js";
+import { guardClose, confirmLeave } from "../../../dist/close.js";
+import { hasUnsent } from "../../../dist/unsent.js";
+import { JOB_REPORT_DOCUMENTS } from "@open-design/bridge-contract";
+import { state, png, start } from "./fixture.mjs";
+import { relay } from "./relay.mjs";
+import { evidence } from "./evidence.mjs";
+import { attachDownloads } from "../../../dist/downloads.js";
+import { attachContextMenu } from "../../../dist/context-menu.js";
+import { matrix } from "./matrix.mjs";
+import { registerEditor, prepareRestart } from "../../../dist/update-restart.js";
 import {
   app,
   Menu,
@@ -8,15 +23,6 @@ import {
   shell,
   nativeTheme,
 } from "electron";
-import { join, resolve } from "node:path";
-import fs from "node:fs";
-import { setTimeout as wait } from "node:timers/promises";
-import { attachStudio, studio, resumeExpiredStudio } from "../../../dist/studio.js";
-import { bootstrapDesktopShell } from "../../../dist/main.js";
-import { guardClose, confirmLeave } from "../../../dist/close.js";
-import { hasUnsent } from "../../../dist/unsent.js";
-import { JOB_REPORT_DOCUMENTS } from "@open-design/bridge-contract";
-import { state, png, start } from "./fixture.mjs";
 const { OUTPUT, PROFILE, LOCALE, THEME, WEB_SHA, CLIENT_SHA } = process.env;
 const port = Number(process.env.PORT || 18780);
 const zh = LOCALE === "zh-CN";
@@ -29,7 +35,6 @@ check(
 );
 check(!resolve(OUTPUT).startsWith(process.cwd()), "external output required");
 app.setPath("userData", PROFILE);
-import { relay } from "./relay.mjs";
 const listening = relay(port);
 app.commandLine.appendSwitch("disable-background-networking");
 app.commandLine.appendSwitch("no-proxy-server");
@@ -133,7 +138,6 @@ async function type(sel, value) {
   check((await read(sel)) === value, "editor value");
 }
 const read = (sel) => js("(" + field(sel) + ".value??" + field(sel) + ".innerText).trim()");
-import { evidence } from "./evidence.mjs";
 let steps, id, dimensions;
 async function shot(name, target = win) {
   await wait(180);
@@ -187,7 +191,7 @@ async function run(flow, key, fn, axes = {}) {
       platform: process.platform + "-" + process.arch,
       commit: CLIENT_SHA,
       ms: Date.now() - begin,
-      attempt: 1,
+      attempt: Number(process.env.STUDIO_ATTEMPT ?? 1),
       steps,
       reason,
     };
@@ -214,8 +218,6 @@ async function run(flow, key, fn, axes = {}) {
     clearTimeout(timer);
   }
 }
-import { attachDownloads } from "../../../dist/downloads.js";
-import { attachContextMenu } from "../../../dist/context-menu.js";
 async function pointer(selector, button = "left") {
   const pos = await js(
     `(()=>{const el=[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>e.getBoundingClientRect().width>0);if(!el)return null;el.scrollIntoView({block:"center"});const r=el.getBoundingClientRect();return {x:Math.floor(r.left+r.width/2),y:Math.floor(r.top+r.height/2)}})()`,
@@ -348,8 +350,6 @@ async function recovery() {
     );
   });
 }
-import { matrix } from "./matrix.mjs";
-import { registerEditor, prepareRestart } from "../../../dist/update-restart.js";
 async function second() {
   const original = win;
   win = windowFor("persist:studio");
@@ -369,6 +369,7 @@ async function second() {
   }
 }
 async function identity() {
+  const sample = state.assets.find((a) => a.modality === "image");
   const original = win;
   await run("account", "switch", async () => {
     state.user = "Blue";
@@ -395,6 +396,12 @@ async function identity() {
   });
   if (win !== original) original.destroy();
   await run("account", "workspace", async () => {
+    check(sample, "workspace sample");
+    state.assets = [{ ...sample, name: "Polar sky" }];
+    await page(studio + "assets");
+    await until(() => js('document.body.innerText.includes("Polar sky")'), "north gallery");
+    await shot("north");
+    state.assets = [{ ...sample, name: "Coral beach", id: "coral" }];
     state.workspace = "South";
     await page(studio + "assets");
     check(
@@ -403,9 +410,10 @@ async function identity() {
       ),
       "workspace id",
     );
+    await until(() => js('document.body.innerText.includes("Coral beach")'), "south gallery");
     check(
       !(await js(
-        'document.body.innerText.includes("Sunset")||document.body.innerText.includes("Orbit")',
+        'document.body.innerText.includes("Polar sky")||document.body.innerText.includes("Sunset")||document.body.innerText.includes("Orbit")',
       )),
       "foreign gallery",
     );
@@ -504,12 +512,30 @@ async function risk(row, index) {
       { code: "window.hasUnsent?.()" },
     ]);
     check(raw === dirty && (await hasUnsent(win.webContents)) === dirty, "draft classification");
-    if (["switch", "quit", "update"].includes(activity)) {
+    if (activity === "update") {
+      let committed = false;
+      const approved = await prepareRestart(
+        runtime,
+        win,
+        async () => () => {},
+        () => {
+          committed = true;
+        },
+      );
+      check(approved === !dirty && committed === !dirty, "restart permission");
+    } else if (activity === "quit" && dirty) {
       const before = prompts;
-      const update = activity === "update";
-      const decision = await confirmLeave(win, undefined, undefined, update);
+      win.close();
+      await until(
+        () => prompts === before + 1 && runtime.getState().quit.phase === "Idle",
+        "cancel dirty close",
+      );
+      check(!win.isDestroyed(), "editor closed");
+    } else if (activity === "switch" || activity === "quit") {
+      const before = prompts;
+      const decision = await confirmLeave(win);
       check(decision === (dirty ? "cancel" : "allow"), "leave decision");
-      check(prompts - before === Number(dirty && !update), "prompt count");
+      check(prompts - before === Number(dirty), "prompt count");
     }
     check((await read(sel)) === (dirty ? "Unsent " + index : ""), "text preservation");
     await shot("checked");
@@ -615,7 +641,6 @@ async function main() {
   await recovery();
   const generated = state.assets.slice();
   await identity();
-  state.assets = generated;
   check(routes.length === 18, "route count");
   for (const url of routes)
     await run("generate", url.slice(studio.length).replace("/", "-"), async () => {
@@ -643,6 +668,7 @@ async function main() {
     );
   });
   win.destroy();
+  state.assets = generated;
   for (const [index, row] of matrix.entries()) {
     if (index % 4 !== Number(process.env.SHARD ?? 0)) continue;
     await run("project", "pair-" + index, () => risk(row, index), row);

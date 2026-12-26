@@ -41,7 +41,7 @@ export async function start(port) {
       res
         .writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
         .end(JSON.stringify(data));
-    if (url.includes("/assets/picture/"))
+    if (url.includes("/assets/picture/") || url.includes("/assets/coral/"))
       return res
         .writeHead(200, {
           "content-type": "image/png",

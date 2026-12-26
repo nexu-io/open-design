@@ -11,13 +11,15 @@ import { evidence } from "./evidence.mjs";
 const { OUTPUT, STUDIO_SOURCE, WEB_SHA, PORT, ELECTRON_BIN } = process.env;
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 assert(!process.env.GITHUB_ACTIONS && process.env.STUDIO_INTERNAL === "1");
+const attempt = Number(process.env.STUDIO_ATTEMPT ?? 1);
+assert(Number.isSafeInteger(attempt) && attempt > 0);
 const root = git(process.cwd(), "rev-parse", "--show-toplevel");
 assert(/^[a-f0-9]{40}$/.test(WEB_SHA) && WEB_SHA === git(STUDIO_SOURCE, "rev-parse", "HEAD"));
 assert(fs.existsSync(join(STUDIO_SOURCE, "studio/build/index.html")));
 assert(!git(STUDIO_SOURCE, "status", "--porcelain", "--untracked-files=no"));
 assert(isAbsolute(OUTPUT) && Number(PORT) > 1024 && Number(PORT) < 65534);
 const rel = relative(root, fs.realpathSync(OUTPUT));
-assert(rel.startsWith("..") || isAbsolute(rel));
+assert(/^\.\.[/\\]/.test(rel) || isAbsolute(rel));
 const exe = ELECTRON_BIN ?? (await import("electron")).default;
 const CLIENT_SHA = git(root, "rev-parse", "HEAD");
 const platform = process.platform + "-" + process.arch;
@@ -106,6 +108,7 @@ for (const SHARD of process.argv.slice(2).length ? process.argv.slice(2) : ["0",
           flow,
           axes: {
             language: LOCALE.split("-")[0],
+            locale: LOCALE,
             theme: THEME,
             webCommit: WEB_SHA,
             backend: "local",
@@ -119,7 +122,7 @@ for (const SHARD of process.argv.slice(2).length ? process.argv.slice(2) : ["0",
           platform,
           commit: CLIENT_SHA,
           ms: 0,
-          attempt: 1,
+          attempt,
           steps: [],
         }) + "\n",
       );
