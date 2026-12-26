@@ -1,0 +1,77 @@
+import { parseArgs } from "node:util";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve, relative, isAbsolute } from "node:path";
+import { exceptions, manifest, merge, result, sha } from "./results.ts";
+import { html } from "./view.ts";
+
+function files(path) {
+  if (!statSync(path).isDirectory()) return [path];
+  return readdirSync(path, { recursive: true, withFileTypes: true })
+    .filter(e => e.isFile() && e.name === "results.jsonl").map(e => join(e.parentPath, e.name)).sort();
+}
+
+function image(root, path) {
+  if (/^(?:[a-z]:|[\\/])|(?:^|[\\/])\.\.(?:[\\/]|$)/i.test(path)) throw Error("截图路径越界");
+  const base = realpathSync(root);
+  const file = realpathSync(join(base, path.replaceAll("\\", "/")));
+  const local = relative(base, file);
+  if (isAbsolute(local) || local.startsWith("..") || !statSync(file).isFile()) throw Error("截图路径越界");
+  const bytes = readFileSync(file);
+  const magic = bytes.subarray(0, 8).toString("hex");
+  const type = magic === "89504e470d0a1a0a" ? "png" : magic.startsWith("ffd8ff") ? "jpeg" :
+    magic.startsWith("52494646") && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
+  if (!type) throw Error("截图格式无效");
+  return "data:image/" + type + ";base64," + bytes.toString("base64");
+}
+
+function main() {
+  const [mode, ...args] = process.argv.slice(2);
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    results: { type: "string", multiple: true }, expected: { type: "string", multiple: true },
+    commit: { type: "string" }, exceptions: { type: "string" }, out: { type: "string" },
+    shard: { type: "string", default: "1/1" },
+  } });
+  if (!["report", "gate"].includes(mode) || !sha.safeParse(v.commit).success || !v.out ||
+      v.shard !== "1/1" || (mode === "gate" && !v.expected))
+    throw Error("report|gate --out DIR --commit SHA --expected plan.json --results DIR|results.jsonl (汇总所有分片，使用 1/1)");
+  const read = file => JSON.parse(readFileSync(file, "utf8"));
+  const plan = (v.expected ?? []).flatMap(file => {
+    const raw = read(file);
+    return manifest.parse(raw.cases ?? raw);
+  });
+  const allowed = v.exceptions ? exceptions.parse(read(v.exceptions)) : [];
+  const paths = [...v.results ?? [], ...positionals];
+  const data = [];
+  const images = new Map();
+  for (const file of (paths.length ? paths : [v.out]).flatMap(files)) {
+    const lines = readFileSync(file, "utf8").split(/\r?\n/);
+    for (const [i, line] of lines.entries()) {
+      if (!line.trim()) continue;
+      try {
+        const row = result.parse(JSON.parse(line));
+        for (const step of row.steps) if (step.shot) images.set(step, image(dirname(file), step.shot));
+        data.push(row);
+      } catch (error) {
+        const reason = error.issues?.map(x => x.path.join(".")).join(", ") || "JSON 或截图无效";
+        throw Error(basename(file) + ":" + (i + 1) + " " + reason);
+      }
+    }
+  }
+  const report = merge(plan, data, allowed, v.commit);
+  mkdirSync(v.out, { recursive: true });
+  const write = (file, body) => writeFileSync(resolve(v.out, file), body);
+  const { cases, ...summary } = report;
+  if (mode === "report") {
+    write("index.html", html(report, images));
+    write("merged.jsonl", cases.flatMap(c => c.attempts.map(a => JSON.stringify(a) + "\n")).join(""));
+  }
+  write(mode + ".json", JSON.stringify(summary, null, 2) + "\n");
+  console.log(JSON.stringify(summary));
+  if (mode === "gate" && summary.errors.length) process.exitCode = 1;
+}
+
+try { main(); }
+catch (error) {
+  console.error(error.issues ? "清单格式错误 " + error.issues.map(x => x.path.join(".")) : error.code ?? error.message);
+  process.exitCode = 2;
+}
