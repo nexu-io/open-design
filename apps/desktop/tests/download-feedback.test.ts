@@ -859,6 +859,7 @@ for (const zh of [true, false]) it("keeps both save dialogs open when folder che
   assert.equal(file.read().directory, root);
   assert.match(notices[0], zh ? /暂时无法检查下载目录/ : /unable to check the download folder/i);
   assert.match(notices[1], zh ? /稍后重试/ : /try again later/i);
+  assert.match(notices[1], zh ? /这次可以用另存为选位置/ : /use Save As to choose.*this time/i);
   assert.equal(notices.length, 2);
   assert.equal(folderStatus(path), "unchecked");
   held.resolve();

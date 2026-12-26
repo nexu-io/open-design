@@ -83,7 +83,7 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
           if (path && status !== "verified") {
             path = undefined;
             if (!win.isDestroyed() && available()) notice(status === "unchecked"
-              ? t("暂时无法检查下载目录，请稍后重试。", "Unable to check the download folder right now. Try again later.")
+              ? t("暂时无法检查下载目录，请稍后重试。这次可以用另存为选位置。", "Unable to check the download folder right now. Try again later. You can use Save As to choose a location this time.")
               : folderError);
           }
         } catch { notice(folderError); }
