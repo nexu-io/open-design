@@ -56,6 +56,9 @@ test('watches actual disk bytes and rejects redirected parents, raw paths and si
     symlinkSync(dirname(root),join(root,'outside'),'junction');
     assert.throws(() => within(root,join(root,'outside','x')),/redirected-parent/);
     assert.throws(() => diagnostics({status:1,stderr:'Setup stage preflight'}),/recovery/);
+    assert.throws(() => diagnostics({status:17,stderr:'Retry setup.'}),/restoration/);
+    assert.throws(() => diagnostics({status:17,stderr:'Previous version restored.'}),/recovery/);
+    diagnostics({status:17,stderr:'Previous version restored. Retry setup.'});
     assert.throws(() => diagnostics({status:1,stderr:'retry C:\\example'}),/absolute/);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });

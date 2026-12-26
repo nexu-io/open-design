@@ -150,6 +150,12 @@ export async function exercise(a, packages, row) {
         const r = ps(lock ? join(import.meta.dirname,'inspect.ps1') : env.EDGE_WRAPPER,lock ? 'lock' : action,
           { EDGE_TRACE:join(scratch,randomUUID()),OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'resources/app/package.json') });
         try { diagnostics(r); } catch (error) { warnings.push(error); }
+        if (r.status === 206 && action === 'install' && /Setup stage target-path /.test(r.stderr)) {
+          diagnostics(r);
+          check(/installation path is too long.*retry/i.test(r.stderr),'missing-target-advice');
+          removed();
+          pass('target-path','Rejected the long destination before installation with code 206 and retry advice');
+        }
         if (r.status !== expected && !(r.status === 14 && expected === 0 && action === 'install' &&
             ['empty','document','bits'].includes(a.condition) && ['upgrade','reinstall'].includes(a.action))) {
           const detail = r.stderr.match(/Setup stage [a-z-]+ failed at line [0-9]+(?: HRESULT=-?\d+ Win32=\d+)?/);
