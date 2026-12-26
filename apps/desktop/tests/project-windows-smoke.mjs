@@ -15,7 +15,11 @@ import { attachQuit } from "../dist/quit.js";
 import { allDownloads } from "../dist/window-downloads.js";
 
 const exit = app.exit.bind(app);
-setTimeout(() => exit(1), 20000).unref();
+let phase = "startup";
+setTimeout(() => {
+  console.error("Project windows timed out", phase);
+  exit(1);
+}, 20000).unref();
 
 app.whenReady().then(async () => {
   const root = app.getPath("userData");
@@ -142,6 +146,7 @@ app.whenReady().then(async () => {
   }));
   await openAccountWindows(root, runtime, create);
   const [first] = windows;
+  phase = "home load";
   await once(first.webContents, "did-finish-load");
   const click = id => Menu.getApplicationMenu().getMenuItemById(id).click();
   if (mode === "reopen") {
@@ -157,11 +162,22 @@ app.whenReady().then(async () => {
     await finished.promise;
     return exit(0);
   }
+  phase = "first editor load";
   await first.loadURL(studio + "editor/one");
   const source = first.webContents;
   const popup = async y => {
+    phase = "activate source " + (y ?? "preview");
     await focus(first);
-    await source.executeJavaScript("new Promise(resolve => requestAnimationFrame(resolve))");
+    // Native focus can precede Chromium focus on Windows. Deliver the test
+    // click only once the source document can actually receive input.
+    await source.executeJavaScript(`new Promise(resolve => {
+      function ready() {
+        if (document.hasFocus()) resolve(true);
+        else requestAnimationFrame(ready);
+      }
+      requestAnimationFrame(ready);
+    })`);
+    phase = "popup " + (y ?? "preview");
     popupSeen = Promise.withResolvers();
     if (y) {
       for (const type of ["mouseDown", "mouseUp"]) source.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
@@ -172,6 +188,7 @@ app.whenReady().then(async () => {
     // Drain the isolated click check scheduled by the popup handler.
     await source.executeJavaScriptInIsolatedWorld(999, [{ code: "true" }]);
   };
+  phase = "capture first editor";
   await source.capturePage();
   await popup();
   assert.equal(windows.length, 1, "a preview cannot spawn a project editor");
@@ -184,6 +201,7 @@ app.whenReady().then(async () => {
   assert.ok(first.isFocused(), "a preview cannot focus an existing project editor");
   const reused = once(second, "focus");
   await popup(70);
+  phase = "existing editor focus";
   await reused;
   assert.equal(windows.length, 2);
   assert.ok(second.isFocused());
@@ -202,6 +220,7 @@ app.whenReady().then(async () => {
     });
     second.webContents.once("did-finish-load", restored.resolve);
     await second.webContents.executeJavaScript(`history.${method}({}, '', '/studio/editor/one')`);
+    phase = "duplicate " + method;
     await Promise.all([focused, restored.promise]);
     assert.deepEqual([await draft(), second.webContents.getURL(), prompts], ["draft", studio + "editor/two", []]);
     assert.ok(first.isFocused());
@@ -215,6 +234,7 @@ app.whenReady().then(async () => {
   runtime.reports = { pause: state => pauses.push(state) };
   second.close();
   quit();
+  phase = "local cancellation";
   await cancelled.promise;
   await tick();
   runtime.reports = undefined;
@@ -268,6 +288,7 @@ app.whenReady().then(async () => {
     await edit(fourth);
     ids.push(fourth.id);
   }
+  phase = "final quit";
   prompts.length = 0;
   quit();
   await finished.promise;
