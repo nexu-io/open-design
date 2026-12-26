@@ -44,10 +44,18 @@ export function stageCopy(from, to, id) {
   registration = replace(registration,'([Environment]::GetFolderPath($folder))','([Environment]::GetEnvironmentVariable("EDGE_$folder"))');
   registration = replace(registration,"$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
     '$runKey = "HKCU:\\Software\\$id\\Run"');
+  // Mark entry and helper loading in the disposable copy only. Keep line
+  // numbers unchanged so the observed failure maps to the product source.
+  const mark = name => "[IO.File]::WriteAllText($env:EDGE_TRACE,'" + name + "')";
+  registration = registration.replace(/^Add-Type .*$/m, line =>
+    mark('add-type') + '; ' + line + '; ' + mark('helper-loaded'));
   writeFileSync(join(to,'registration.ps1'),registration);
   // The fixture flag also disables upgrades. Enable just the existing phase
   // stop in this simulated copy, including the four switch phases.
-  writeFileSync(join(to,'setup-files.ps1'),replace(read('setup-files.ps1'),
+  const script = read('setup-files.ps1')
+    .replace('$stage = $PSScriptRoot', '$stage = $PSScriptRoot; ' + mark('setup-entry'))
+    .replace('Invoke-Setup $Action', mark('transaction') + '; Invoke-Setup $Action');
+  writeFileSync(join(to,'setup-files.ps1'),replace(script,
     'if ($identity.fixture -and $env:OD_FIXTURE_STOP','if ($env:OD_FIXTURE_STOP'));
   return to;
 }

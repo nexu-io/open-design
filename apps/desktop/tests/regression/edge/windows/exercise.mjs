@@ -46,9 +46,14 @@ export async function exercise(a, packages, row) {
   function call(file,args,extra={},verbatim=false) {
     check(Date.now() < deadline,'timeout');
     const r = spawnSync(file,args,{env:{...env,...extra},windowsVerbatimArguments:verbatim,
-      timeout:Math.max(1,Math.min(90000,deadline-Date.now())),encoding:'utf8'});
+      timeout:Math.max(1,Math.min(extra.EDGE_TRACE && env.TMP.length >= 260 ? 15000 : 90000,deadline-Date.now())),encoding:'utf8'});
     watch.verify();
-    check(r.status !== null,r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'process-start');
+    if (extra.EDGE_TRACE) {
+      const mark = existsSync(extra.EDGE_TRACE) ? readFileSync(extra.EDGE_TRACE,'utf8') : 'before-setup';
+      r.boundary = ['before-setup','setup-entry','add-type','helper-loaded','transaction'].includes(mark) ? mark : 'unknown';
+    }
+    check(r.status !== null,(r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'process-start') +
+      (r.boundary ? ' at '+r.boundary : ''));
     return r;
   }
   function inspect(action) {
@@ -143,12 +148,12 @@ export async function exercise(a, packages, row) {
         within(scratch,root);
         within(scratch,stage);
         const r = ps(lock ? join(import.meta.dirname,'inspect.ps1') : env.EDGE_WRAPPER,lock ? 'lock' : action,
-          { OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'resources/app/package.json') });
+          { EDGE_TRACE:join(scratch,randomUUID()),OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'resources/app/package.json') });
         try { diagnostics(r); } catch (error) { warnings.push(error); }
         if (r.status !== expected && !(r.status === 14 && expected === 0 && action === 'install' &&
             ['empty','document','bits'].includes(a.condition) && ['upgrade','reinstall'].includes(a.action))) {
-          const detail = r.stderr.match(/Setup stage [a-z-]+ failed at line [0-9]+/);
-          check(false,action+'-exit-'+r.status+'-expected-'+expected+(detail ? ' '+detail[0] : ''));
+          const detail = r.stderr.match(/Setup stage [a-z-]+ failed at line [0-9]+(?: HRESULT=-?\d+ Win32=\d+)?/);
+          check(false,r.boundary+' '+action+'-exit-'+r.status+'-expected-'+expected+(detail ? ' '+detail[0] : ''));
         }
         if (phase) pass('interrupt-'+phase,'Installer stopped at requested phase with code 23');
       }

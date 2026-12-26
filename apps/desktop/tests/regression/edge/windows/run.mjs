@@ -8,7 +8,7 @@ import { fixtures, hosted } from './fixtures.mjs';
 import { exercise } from './exercise.mjs';
 
 const text = { type:'string' };
-const { values } = parseArgs({options:{profiles:{type:"boolean"},timings:text,minutes:text,lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
+const { values } = parseArgs({options:{'samples-only':{type:'boolean'},profiles:{type:"boolean"},timings:text,minutes:text,lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
   releases:{type:'boolean',default:false},history:text}});
 const out = resolve(values.out ?? 'edge-windows-results');
 const quick = process.env.GITHUB_EVENT_NAME === 'pull_request';
@@ -23,7 +23,9 @@ if (values.history) histories.add(resolve(values.history));
 const history = [...histories].filter(existsSync).flatMap(dir => readdirSync(dir).sort()
   .filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir,f),'utf8')).axes));
 const permanent = JSON.parse(readFileSync(join(import.meta.dirname,'regressions.json'),'utf8'));
-const all = plan(seed,count,values.releases,[...permanent,...history]);
+const complete = plan(seed,count,values.releases,[...permanent,...history]);
+if (values['samples-only'] && (values.releases || !count)) throw Error('Expected internal samples');
+const all = values['samples-only'] ? complete.slice(-count) : complete;
 const times = values.timings ? JSON.parse(readFileSync(resolve(values.timings),'utf8')) : {};
 if (values.lane && !['script','exe'].includes(values.lane)) throw Error('Unknown Windows lane');
 const selectedRows = all.filter(({axes:a}) => values.profiles ? ['short','account'].includes(a.condition) :
@@ -76,7 +78,13 @@ async function attempt(item,attempt) {
   row.ms = Date.now()-start;
   return row;
 }
-function log(row) { appendFileSync(results,JSON.stringify(row)+'\n'); }
+// Distinct cases and their retries always run. Only share deterministic
+// subset probes within this shard, keyed by every axis of the input.
+const probes = new Map();
+function log(row) {
+  appendFileSync(results,JSON.stringify(row)+'\n');
+  if (row.attempt === 1) probes.set(JSON.stringify(row.axes),row.status === 'fail' ? row.reason : null);
+}
 try {
   for (const item of rows) {
     const first = await attempt(item,1);
@@ -94,8 +102,12 @@ try {
     trace.reproduced = retry.reason === first.reason && retry.status === 'fail';
     if (trace.reproduced && item.axes.mode === 'script') {
       trace.axes = await minimize(item.axes,async axes => {
-        const trial = await attempt({...item,axes},1);
-        return trial.status === 'fail' && trial.reason === first.reason;
+        const key = JSON.stringify(axes);
+        if (!probes.has(key)) {
+          const trial = await attempt({...item,axes},1);
+          probes.set(key,trial.status === 'fail' ? trial.reason : null);
+        }
+        return probes.get(key) === first.reason;
       });
     }
     save();
