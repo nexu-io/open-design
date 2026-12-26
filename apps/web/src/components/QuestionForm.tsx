@@ -925,6 +925,7 @@ export const QuestionFormView = forwardRef<QuestionFormHandle, Props>(function Q
 
               {q.type === 'text' ? (
                 <input
+                  aria-label={q.label}
                   type="text"
                   className="qf-input"
                   data-testid="qf-input"
@@ -936,6 +937,7 @@ export const QuestionFormView = forwardRef<QuestionFormHandle, Props>(function Q
               ) : null}
               {q.type === 'number' ? (
                 <input
+                  aria-label={q.label}
                   type="number"
                   className="qf-input"
                   data-testid="qf-input"
@@ -961,6 +963,7 @@ export const QuestionFormView = forwardRef<QuestionFormHandle, Props>(function Q
               ) : null}
               {q.type === 'date' || q.type === 'time' || q.type === 'datetime-local' ? (
                 <input
+                  aria-label={q.label}
                   type={q.type}
                   className="qf-input"
                   data-testid="qf-input"
@@ -985,6 +988,7 @@ export const QuestionFormView = forwardRef<QuestionFormHandle, Props>(function Q
               ) : null}
               {q.type === 'url' || q.type === 'email' || q.type === 'tel' ? (
                 <input
+                  aria-label={q.label}
                   type={q.type}
                   className="qf-input"
                   data-testid="qf-input"
@@ -997,6 +1001,7 @@ export const QuestionFormView = forwardRef<QuestionFormHandle, Props>(function Q
               {q.type === 'file' ? (
                 <div className="qf-file-wrap">
                   <input
+                    aria-label={q.label}
                     type="file"
                     className="qf-file"
                     multiple={q.multiple}
@@ -1017,6 +1022,7 @@ export const QuestionFormView = forwardRef<QuestionFormHandle, Props>(function Q
               {q.type === 'switch' ? (
                 <label className="qf-switch">
                   <input
+                    aria-label={q.label}
                     type="checkbox"
                     role="switch"
                     checked={value === 'true'}
@@ -1028,6 +1034,7 @@ export const QuestionFormView = forwardRef<QuestionFormHandle, Props>(function Q
               ) : null}
               {q.type === 'textarea' ? (
                 <textarea
+                  aria-label={q.label}
                   className="qf-textarea"
                   value={typeof value === 'string' ? value : ''}
                   placeholder={q.placeholder}
