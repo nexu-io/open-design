@@ -1,12 +1,12 @@
-name: Desktop wiring verification
+name: Desktop file producer contract
 on:
   push:
     branches: [heggria/regress-ci]
-    paths: [.github/workflows/next-regression-wiring.yml]
+    paths: [.github/workflows/next-regression-file-contract.yml]
 permissions:
   contents: read
 concurrency:
-  group: regression-wiring-${{ github.ref }}
+  group: regression-file-contract-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,9 +30,9 @@ jobs:
           import { matrix } from "./apps/desktop/tests/regression/ci/plan.mjs";
           import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
           const hosts = ["ubuntu-latest","windows-2025"];
-          const jobs = [...matrix(false).filter(j => hosts.includes(j.os) && ["smoke","env","audit","edge-files"].includes(j.suite)),
-            ...matrix(true).filter(j => ["audit-static","edge-windows"].includes(j.suite))];
-          if (jobs.length !== 10 || jobs.some(j => !hosts.includes(j.os))) throw Error("Unexpected plan");
+          const jobs = matrix(false, Object.fromEntries(hosts.map(h => [h + "-edge-files", 200])))
+            .filter(j => hosts.includes(j.os) && j.suite === "edge-files");
+          if (jobs.length !== 2) throw Error("Unexpected file plan");
           mkdirSync("regression-history",{ recursive:true });
           writeFileSync("regression-history/jobs.json", JSON.stringify(jobs));
           appendFileSync(process.env.GITHUB_OUTPUT, "jobs=" + JSON.stringify(jobs) + "\n");
@@ -73,52 +73,21 @@ jobs:
           }
           tests=apps/desktop/tests
           r=$tests/regression
-          stage 26ebdebd0994d5258a87b7b29f4dca5ecd6995df apps/desktop/src packages "$tests/electron-smoke.mjs" "$tests/download-feedback-smoke.mjs"
+          stage a956905574782f5dd6d59f0c46651e00d8bd4ca9 apps/desktop/src packages
           stage 85ca18b96a30d7ed963a9966f345f0a0e1756c20 "$r/model" "$r/report"
-          case "${{ matrix.suite }}" in
-            audit*) stage 973a252c9df4c1dd22a00e4e34ea80a568650887 "$r/audit" ;;
-            env) stage 80bb7e9d127f9584fec3f562d7367ba6062104a8 "$r/env" ;;
-            edge-files) stage 3557a3f9c8dea1f8c70fba95766dc23ffb68f6d5 "$r/edge/files" ;;
-            edge-windows)
-              stage e74412ec20a3fbb25a8a977a7db8c592166d0c68 "$r/journey/windows"
-              stage f4e9e5fe20a8820305a14d7ad8ad4397a84c1962 "$r/edge/windows" ;;
-          esac
+          stage 3557a3f9c8dea1f8c70fba95766dc23ffb68f6d5 "$r/edge/files"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check navigation, save errors, installation evidence and ANSI paths
-        if: matrix.suite == 'audit-static'
-        run: |
-          mkdir -p evidence
-          node --test --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=junit --test-reporter-destination=evidence/audit.xml \
-            apps/desktop/tests/regression/audit/checks.test.mjs
-      - if: matrix.suite != 'audit-static'
-        run: pnpm run typecheck
-      - name: Detect unregistered desktop features
-        id: catalog
-        if: matrix.suite == 'smoke' && runner.os == 'Linux'
-        continue-on-error: true
-        run: node apps/desktop/tests/regression/report/run.mjs features --commit "$GITHUB_SHA" --out evidence
+      - run: pnpm run typecheck
       - name: Set up isolated Linux display
         if: runner.os == 'Linux' && matrix.suite != 'audit-static'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb xauth openbox libgtk-3-0t64 libnss3 libasound2t64
-      - name: Install native CLI fixtures without executing package scripts
-        if: runner.os == 'Linux' && matrix.suite == 'smoke'
-        run: |
-          dest="$RUNNER_TEMP/fixtures"
-          npm install --prefix "$dest" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4-linux-x64 @anthropic-ai/claude-code-linux-x64@2.1.358
-          echo "REAL_CODEX=$dest/node_modules/@openai/codex/vendor/x86_64-unknown-linux-musl/bin/codex" >> "$GITHUB_ENV"
-          echo "REAL_CLAUDE=$dest/node_modules/@anthropic-ai/claude-code-linux-x64/claude" >> "$GITHUB_ENV"
-      - name: Prepare pinned NSIS compiler
-        if: runner.os == 'Windows' && (matrix.suite == 'journey' || matrix.suite == 'native' || matrix.suite == 'edge-windows') && !env.VERIFIED
-        id: nsis
-        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: startsWith(matrix.suite, 'edge-')
         with:
@@ -128,7 +97,6 @@ jobs:
         if: "!env.VERIFIED && matrix.suite != 'audit-static'"
         shell: bash
         env:
-          COMPILER: ${{ steps.nsis.outputs.compiler }}
           SUITE: ${{ matrix.suite }}
           HISTORY: regression-history/${{ matrix.key }}
         run: |
@@ -137,12 +105,7 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then
             run=(xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash "$ci/linux.sh")
           fi
-          if [[ "$SUITE" == edge-windows ]]; then export GITHUB_EVENT_NAME=pull_request; fi
-          "${run[@]}" scripts/regression/run.mjs "$SUITE" evidence "$SHARD" 26ebdebd0994d5258a87b7b29f4dca5ecd6995df
-      - if: always() && steps.catalog.outcome == 'failure'
-        run: |
-          echo "::error::Desktop feature registration check failed"
-          exit 1
+          "${run[@]}" scripts/regression/run.mjs "$SUITE" evidence "$SHARD" a956905574782f5dd6d59f0c46651e00d8bd4ca9
       - if: always() && !env.VERIFIED
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
