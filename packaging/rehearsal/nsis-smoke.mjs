@@ -184,6 +184,26 @@ for (const dir of [older, newer]) {
   runFixture(join(dir, setup), ['/S']);
   removeFixture(dir);
 }
+// Users may move the whole saved folder as soon as Setup reports it.
+for (const phase of ['preserved', 'registration']) {
+  mkdirSync(root);
+  writeFileSync(join(root, 'notes.txt'), 'mine');
+  interruptInstall(older, phase);
+  const journal = join(dirname(root), '.' + appId + '.pending');
+  const { id, savedName } = JSON.parse(readFileSync(journal));
+  const away = join(dirname(root), 'documents-' + id);
+  renameSync(join(dirname(root), savedName), away);
+  if (phase === 'preserved') {
+    interruptInstall(older, 'verified');
+    runFixture(join(older, setup), ['/S']);
+  }
+  removeFixture(older);
+  const record = JSON.parse(readFileSync(join(dirname(root), '.' + appId + '.' + id + '.saved.json')));
+  assert.equal(record.savedName, savedName);
+  assert.equal(record.savedLocation, 'unconfirmed');
+  assert.ok(!existsSync(journal));
+  assert.equal(readFileSync(join(away, 'notes.txt'), 'utf8'), 'mine');
+}
 for (const indices of [[0], [0, 1]]) {
   occupy(indices);
   runFixture(join(older, setup), ['/S']);
@@ -330,14 +350,12 @@ assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(stage, 'files.jso
 process.env.FIXTURE = stage;
 process.env.INSTALLED = root;
 function checkInstalled() {
-  execFileSync('pwsh', ['-NoProfile', '-Command',
-    `$ErrorActionPreference = 'Stop'; $stage = $env:FIXTURE
+  withRegistration(`
     . ./packaging/rehearsal/inventory.ps1
     Confirm-Inventory $stage $env:INSTALLED
-    . ./packaging/rehearsal/registration.ps1
     Confirm-Registration
-    if ([SetupDirectory]::Identity($root) -notmatch '^[0-9A-F]{8}:[0-9A-F]{16}$') { throw 'Bad file identity' }`],
-    { stdio: 'pipe', timeout: 30000 });
+    if ([SetupDirectory]::Identity($root) -notmatch '^[0-9A-F]{8}:[0-9A-F]{16}$') { throw 'Bad file identity' }
+  `, { timeout: 30000 });
 }
 checkInstalled();
 shortcuts(stage, `
@@ -371,7 +389,7 @@ withRegistration(`
   if ($cmd -cne ('"' + $uninstall + '" /S')) { throw 'Bad quiet command' }
   $p = Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /s /c "' + $cmd + '"') -Wait -PassThru
   if ($p.ExitCode -or (Test-Path $key)) { throw 'Registered uninstall failed' }
-`, { timeout: 60000 });
+`);
 assert.ok(!existsSync(root));
 
 // Release a real lock only after setup reports the first sharing violation.

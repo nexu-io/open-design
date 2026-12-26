@@ -12,6 +12,8 @@ RequestExecutionLevel user
 Name "${DISPLAY}"
 !define ROOT "$LOCALAPPDATA\Programs\${INTERNAL}"
 
+LangString SavedChanged ${LANG_ENGLISH} "The saved folder was replaced. Check the saved folder under Programs and retry."
+LangString SavedChanged ${LANG_SIMPCHINESE} "保存个人文件的目录已被替换。请检查 Programs 下的保存目录后重试。"
 LangString Policy ${LANG_ENGLISH} "This computer's management policy prevents Setup from running. Contact your administrator."
 LangString Policy ${LANG_SIMPCHINESE} "这台电脑的管理策略不允许安装程序运行，请联系管理员。"
 LangString LongTemp ${LANG_ENGLISH} "The temporary path is too long. Set TMP and TEMP to a shorter private folder and retry."
@@ -58,9 +60,9 @@ LangString MissingFolder ${LANG_ENGLISH} "Installed. Some shortcut folders were 
 LangString MissingFolder ${LANG_SIMPCHINESE} "已安装。部分快捷方式因目录不可用而跳过。"
 Var Completion
 CompletedText "$Completion"
-Var Failure
 Page instfiles
 !endif
+Var Failure
 
 ; Both operations run the copy embedded in this executable, never installed scripts.
 !macro SetupError code message result
@@ -149,13 +151,14 @@ failed:
   StrCmp $0 23 0 +2
   SetErrorLevel 23
   !ifdef GENERATE
-    StrCmp $0 16 0 +3
-    MessageBox MB_ICONSTOP "$(Busy)" /SD IDOK
-    Quit
-    MessageBox MB_ICONSTOP "$(RemoveFailed)" /SD IDOK
+    StrCpy $Failure "$(RemoveFailed)"
+    !insertmacro SetupError 16 Busy 1
+    !insertmacro SetupError 18 SavedChanged 1
+    MessageBox MB_ICONSTOP "$Failure" /SD IDOK
     Quit
   !else
     StrCpy $Failure "$(Failed)"
+    !insertmacro SetupError 18 SavedChanged 1
     !insertmacro SetupError 15 Conflict 15
     !insertmacro SetupError 32 SourceBusy 32
     !insertmacro SetupError 206 LongTarget 206

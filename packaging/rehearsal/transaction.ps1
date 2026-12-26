@@ -31,9 +31,8 @@ function Move-Leftovers($saved, $expected) {
 }
 
 function Close-Prepared($state) {
-    # Keep one durable relative-name receipt per preserved tree, even if
-    # the incoming directory disappeared and a new transaction must start.
-    if ($state.leftovers -and $script:preservedFiles -ceq $state.savedName) {
+    # Keep the original saved name even when the user has moved the folder.
+    if ($state.leftovers -and ($script:preservedFiles -ceq $state.savedName -or $state.savedLocation -eq 'unconfirmed')) {
         [IO.File]::Move($journal, (Join-Path $programs ".$id.$($state.id).saved.json"))
     } else { [IO.File]::Delete($journal) }
 }

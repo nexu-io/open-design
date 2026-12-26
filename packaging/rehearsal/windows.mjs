@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path';
 import { digest } from '../internal/output.mjs';
 
 import { displayName, internalName, appId, packageName } from '../../apps/desktop/src/next-identity.ts';
-import { inventory } from '../internal/inventory.mjs';
+import { inventory, isNative } from '../internal/inventory.mjs';
 
 export const main = internalName + '.exe';
 export const uninstall = 'Uninstall ' + main;
@@ -130,7 +130,7 @@ function checkHelpers(root, helper, generated = []) {
     if (['payload', 'link.dll', ...generated].includes(item.name)) continue;
     const path = join(root, item.name);
     if (item.isDirectory() ? Object.keys(inventory(path, true)).length :
-        !item.isFile() || readFileSync(path).subarray(0, 2).toString() === 'MZ') throw Error('Extra setup binary');
+        !item.isFile() || isNative(readFileSync(path))) throw Error('Extra setup binary');
   }
 }
 

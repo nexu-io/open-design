@@ -19,11 +19,17 @@ function Get-SetupErrorCode($exception) {
 function Test-RetryableIO($exception) {
     # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE
     $code = Get-SetupErrorCode $exception
-    # DELETE can also report access denied while an image is still mapped.
-    # Retry only the verified operation, without changing permissions.
+    # A mapped image can deny DELETE. Only retry the verified operation.
     return $code -in 32,33,1224 -or ($code -eq 5 -and $phase -eq 'verified-delete')
 }
-function Write-SetupFailure($failure, $hint = 'Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry.') {
+function Write-SetupNote($path, $bytes) {
+    try {
+        $stream = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
+        try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+    } catch {} # Optional diagnostics must not change the result.
+}
+$defaultHint = 'Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry.'
+function Write-SetupFailure($failure, $hint = $defaultHint) {
     # Exception text, command lines and paths can contain user data.
     $code = $failure.Exception.GetBaseException().HResult
     $native = Get-SetupErrorCode $failure.Exception
@@ -32,11 +38,7 @@ function Write-SetupFailure($failure, $hint = 'Setup could not verify or install
     [Console]::Error.WriteLine($message)
     try {
         $log = Join-Path ([IO.Path]::GetTempPath()) "OpenDesign-Setup-$([guid]::NewGuid()).log"
-        $stream = [IO.File]::Open($log, 'CreateNew', 'Write', 'None')
-        try {
-            $bytes = [Text.Encoding]::UTF8.GetBytes($message)
-            $stream.Write($bytes, 0, $bytes.Length)
-        } finally { $stream.Dispose() }
+        Write-SetupNote $log ([Text.Encoding]::UTF8.GetBytes($message))
     } catch {} # Diagnostics must not change the result.
 }
 trap { Write-SetupFailure $_; exit 1 }
@@ -179,21 +181,27 @@ function Complete-Install($state) {
         if ((Get-DirectoryId $incoming) -cne $state.directory) { throw 'Staging directory changed' }
         Confirm-Tree $incoming $state.version $state.digest
     }
+    $current = if (!(Test-Missing $root)) { Get-DirectoryId $root }
+    if ($current -and $current -cnotin $state.directory,$state.leftovers) { throw 'Different installation' }
+    if ($staged -and (Test-Path -LiteralPath $key)) { throw 'Registration exists' }
     if ($state.leftovers) {
-        $leaf = "$name - Saved files $($state.id)"
-        if ($leaf -cne $state.savedName) { throw 'Unexpected saved name' }
-        $saved = Join-Path $programs $leaf
-        if (Test-Missing $saved) {
-            if ((Get-LeftoverDirectory) -cne $state.leftovers) { throw 'Unowned installation files' }
+        if ($state.savedName -cne "$name - Saved files $($state.id)") { throw 'Unexpected saved name' }
+        $saved = Join-Path $programs $state.savedName
+        if ($current -ceq $state.leftovers) {
+            if ((Get-LeftoverDirectory) -cne $state.leftovers) { throw 'Different installation' }
             if (!$staged) { return $false }
             Move-Leftovers $saved $state.leftovers
         }
-        if ((Get-DirectoryId $saved) -cne $state.leftovers) { throw 'Different saved directory' }
-        $script:preservedFiles = $leaf
+        # A user may have taken the saved tree elsewhere after the rename.
+        $location = if (Test-Missing $saved) { 'unconfirmed' } else {
+            if ((Get-DirectoryId $saved) -cne $state.leftovers) { throw 'Different saved directory' }
+            $script:preservedFiles = $state.savedName
+        }
+        if ($location -ne $state.savedLocation) { $state.savedLocation = $location; Save-Intent $state 'prepared' }
         Set-Phase 'preserved'
     }
     if ($staged) { [IO.Directory]::Move($incoming, $root) }
-    elseif (Test-Missing $root) { return $false }
+    elseif (!$current) { return $false }
     Set-Phase 'promoted'
     if ((Get-DirectoryId $root) -cne $state.directory) { throw 'Different installation' }
     Confirm-Tree $root $state.version $state.digest
@@ -231,10 +239,8 @@ function Install-Beta($state) {
         # A failed or interrupted switch must leave the previous handler intact.
         Set-InstalledActivation $state $false
     } else {
-        if ($leftovers) {
-            $state.leftovers = $leftovers
-            $state.savedName = "$name - Saved files $($state.id)"
-        }
+        $state.leftovers = $leftovers
+        if ($leftovers) { $state.savedName = "$name - Saved files $($state.id)" }
         Save-Intent $state 'prepared'
         Set-Phase 'prepared'
         if (!(Complete-Install $state)) { throw 'Lost staging directory' }
@@ -374,7 +380,9 @@ try {
 } catch {
     $failure = $_
     $retryable = Test-RetryableIO $failure.Exception
-    $code, $hint = if ($Action -eq 'uninstall') {
+    $code, $hint = if ($failure.Exception.Message -ceq 'Different saved directory') {
+        18, 'The saved folder was replaced. Check the saved folder under Programs and retry.'
+    } elseif ($Action -eq 'uninstall') {
         if ($retryable) { 16, 'Files are in use or access is denied. Close OpenDesign, check permissions and retry.' }
         else { 1, 'OpenDesign could not be uninstalled. Quit OpenDesign and retry.' }
     } elseif ($phase -eq 'source-open' -and $retryable) {
@@ -389,22 +397,14 @@ try {
             'Newer version installed' { 12, 'A newer version of OpenDesign is installed. You cannot install an older version.' }
             'Application running' { 13, 'OpenDesign is running. Quit OpenDesign and try again.' }
             'Unowned installation files' { 15, 'Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry.' }
-            default { 1, 'Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry.' }
+            default { 1, $defaultHint }
         }
     }
     Write-SetupFailure $failure $hint
     exit $code
 } finally {
     if ($script:preservedFiles) {
-        # Keep the dialog separate from arbitrary process output. The durable
-        # record is the prepared journal or its archived saved.json receipt.
-        try {
-            $notice = [IO.File]::Open((Join-Path $stage 'saved.txt'), 'CreateNew', 'Write')
-            try {
-                $bytes = [Text.Encoding]::Unicode.GetBytes($script:preservedFiles)
-                $notice.Write($bytes, 0, $bytes.Length)
-            } finally { $notice.Dispose() }
-        } catch {}
+        Write-SetupNote (Join-Path $stage 'saved.txt') ([Text.Encoding]::Unicode.GetBytes($script:preservedFiles))
     }
     if ($sourceHandle) { $sourceHandle.Dispose() }
     if ($held) { $mutex.ReleaseMutex() }
