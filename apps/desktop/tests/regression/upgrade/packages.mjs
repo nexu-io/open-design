@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 const run = (bin, args) => execFileSync(bin, args, { timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
 export function extract(dir, n, platform = process.platform) {
   const win = platform === 'win32' && n === 3;
-  const suffix = win ? 'win32-x64.exe' : 'darwin-arm64.' + (n === 1 ? 'zip' : 'dmg');
+  const intel = platform === 'darwin' && process.arch === 'x64';
+  const suffix = win ? 'win32-x64.exe' : (intel ? 'darwin-x64.' : 'darwin-arm64.') + (n === 1 ? 'zip' : 'dmg');
   const version = '1.0.0-beta.' + n;
   const base = 'https://github.com/nexu-io/open-design/releases/download/desktop-next-v' + version + '/';
   const name = 'OpenDesign-' + version + '-' + suffix;
@@ -16,12 +17,19 @@ export function extract(dir, n, platform = process.platform) {
   // SHA256SUMS recorded from each public release. Offline reuse still verifies the entire archive.
   const pinned = win
     ? '6439fe8165645f82d35127aa5958afcee1508569c33c04450ecd3f98ef89e773'
-    : [
-        '',
-        '33709652a661f9185d854de13ca81ec1509c8107aff780916f0fd426a5e168b3',
-        'ee2281af079cdf41203dec40d241591c0fb88093b19858bd6697dee0c0c552d2',
-        '604cd5161aeb491857f040ac2bb29bc66f02d7cd05d688139dd1d5777d24fdc7',
-      ][n];
+    : intel
+      ? [
+          '',
+          'f53d1bcf1c9598c45f136387b82c7095439703906e62d04a0adcaa1d598b5c14',
+          'fef5c558873d8f7cee081ffca88c2bd2d8861cd6065daecfe67f68c3ab72b032',
+          '61befc2d7157ae24ec54afed01b03b5e0774612eed180f22e1ef9ca2862434c2',
+        ][n]
+      : [
+          '',
+          '33709652a661f9185d854de13ca81ec1509c8107aff780916f0fd426a5e168b3',
+          'ee2281af079cdf41203dec40d241591c0fb88093b19858bd6697dee0c0c552d2',
+          '604cd5161aeb491857f040ac2bb29bc66f02d7cd05d688139dd1d5777d24fdc7',
+        ][n];
   const sums = existsSync(archive) ? pinned + '  ' + name : String(run('curl', [...curl, base + 'SHA256SUMS']));
   const digest = sums
     .split(/\r?\n/)
