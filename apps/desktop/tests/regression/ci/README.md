@@ -1,7 +1,7 @@
 # Desktop regression
 
 On a PR to next the advisory matrix runs Linux smoke and the feature inventory,
-risk shard 1/5 and three small edge batches. Each job has a 15 minute limit.
+risk shard 1/5 and three small edge batches. Each PR matrix job has a 15 minute limit.
 The full matrix runs on next pushes, workflow calls and manual dispatches.
 GitHub requires a workflow on the default branch for dispatch. Until then,
 pushing the exact candidate to the dedicated next-regression-manual branch
@@ -29,17 +29,35 @@ one-based shards, a static expected.json and the shared results.jsonl contract.
 The edge/{mac,windows,files} runners also receive --seed N --cases N. Replay
 historical failures in the runner before generated cases. Return the shortest
 redacted failing sequence in reason. PRs use seed 20261226 and five cases.
-Full runs use the first seven SHA hex digits plus one and 100 cases. To replay
+Full runs use the first seven SHA hex digits plus one and 1,000 samples
+per platform. The files suite expands every draw into 100 pure checks.
+Mac policy checks run 100,000 draws. Additional env, upgrade, chaos, input
+and audit producers receive the same seed and retain their own sample defaults. Missing entrypoints
+are recorded as not-run. To replay
 use the same runner, seed, count and commit on the failing host. Missing runners
-and plans fail the gate. The three edge families run independently of smoke.
+and plans fail the gate. The three edge families run independently of smoke. Full file checks cover
+Linux, Windows and both Mac architectures. Edge packages use local internal
+fixtures, never a signed journey override.
+
+The planner freezes a regression-plan artifact before starting any shard.
+It contains jobs.json, per-host durations and prior minimized failure inputs.
+Each shard receives the same seed, case count, timings and replay data.
+The previous aggregate duration plus 25 percent headroom determines the
+number of 30-minute shards, capped at 24 per runner and family. First runs
+use estimates. Missing timing data from a failed run increases the estimate.
+Only the next branch saves history. The reviewed in-tree failure corpus
+remains available on cold cache starts. Keep long-lived reproducers in source
+control because Actions caches expire and are scoped by branch.
+
 Use the shared catalog's feature IDs and assertion text from real observations.
 
 Download all regression-data-* artifacts into separate directories under a
-common root and run the aggregator from a complete checkout with release tags.
+common root. Download regression-plan into regression-history and run the
+aggregator from a complete checkout with release tags.
 
 ```sh
 tag=$(git describe --tags --abbrev=0 --match 'desktop-next-v*' HEAD^)
-OD_PREVIOUS=$(git rev-parse "$tag^{commit}") node apps/desktop/tests/regression/ci/report.mjs evidence summary "$(git rev-parse HEAD)"
+OD_PREVIOUS=$(git rev-parse "$tag^{commit}") node apps/desktop/tests/regression/ci/report.mjs evidence summary "$(git rev-parse HEAD)" regression-history
 ```
 
 Open summary/index.html offline. A missing previous tag, incomplete evidence,

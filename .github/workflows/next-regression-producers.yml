@@ -1,0 +1,116 @@
+name: Desktop producer contract check
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-regression-producers.yml]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-producers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      jobs: ${{ steps.matrix.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: regression-history
+          key: desktop-corpus-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: desktop-corpus-v1-
+      - id: matrix
+        run: |
+          node --input-type=module - <<'JS'
+          import { matrix, extensions } from "./apps/desktop/tests/regression/ci/plan.mjs";
+          import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+          const jobs=matrix(false).filter(j => (j.os === "ubuntu-latest" && extensions.includes(j.suite)) ||
+            (j.os === "windows-2025" && j.suite === "native"));
+          mkdirSync("regression-history", {recursive:true});
+          writeFileSync("regression-history/jobs.json", JSON.stringify(jobs));
+          appendFileSync(process.env.GITHUB_OUTPUT, "jobs=" + JSON.stringify(jobs) + "\n");
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: regression-plan
+          path: regression-history/
+          retention-days: 5
+          if-no-files-found: error
+
+  regression:
+    needs: plan
+    name: ${{ matrix.suite }} / ${{ matrix.os }}
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 22
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 45 }}
+    env:
+      VERIFIED: ''
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Stage pinned producer inputs
+        shell: bash
+        env:
+          LANE: ${{ matrix.suite }}
+        run: |
+          stage() {
+            git fetch --no-tags --depth=1 https://github.com/nexu-io/open-design.git "$1"
+            git restore --source="$1" --worktree -- "apps/desktop/tests/regression/$2"
+          }
+          case "$LANE" in
+            audit) stage 4e54bd3147911b1a45ac5211d1d8c58957cc13ce audit ;;
+            env) stage b40fa56c932cca105f753bb72cc1ee635df41940 env ;;
+            input) stage 1f501cd7fe9384d4627648e0aa4e0be1c55997c2 input ;;
+            upgrade) stage f52ba49d21a331afcdab0bf693c75f65bf93faa1 upgrade ;;
+            chaos) stage 7654c75110bf6237e841bb28ab3ee31b20b786f5 chaos ;;
+            native) stage e74412ec20a3fbb25a8a977a7db8c592166d0c68 journey/windows; stage f36f3b7c679ea3610816dbbe2c1fa4ef464ca153 native/windows ;;
+          esac
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Set up isolated Linux display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth openbox libgtk-3-0t64 libnss3 libasound2t64
+      - name: Prepare pinned NSIS compiler
+        if: runner.os == 'Windows' && (matrix.suite == 'journey' || matrix.suite == 'native' || matrix.suite == 'edge-windows') && !env.VERIFIED
+        id: nsis
+        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
+      - name: Run desktop cases
+        if: "!env.VERIFIED"
+        shell: bash
+        env:
+          COMPILER: ${{ steps.nsis.outputs.compiler }}
+          SUITE: ${{ matrix.suite }}
+          HISTORY: regression-history/${{ matrix.key }}
+        run: |
+          ci=apps/desktop/tests/regression/ci
+          run=(node)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            run=(xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash "$ci/linux.sh")
+          fi
+          "${run[@]}" scripts/regression/run.mjs "$SUITE" evidence "$SHARD" "$GITHUB_SHA"
+      - if: always() && !env.VERIFIED
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.artifact }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5

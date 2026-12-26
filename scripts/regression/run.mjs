@@ -40,7 +40,8 @@ function summarize(id, reason) {
 async function main() {
   if (!existsSync(runner)) return blocked("Missing " + folder + "/run.mjs");
   const args = [runner, "--out", out, "--shard", shard, "--commit", commit];
-  if (sampled(suite)) args.push("--seed", String(seed), "--cases", String(cases));
+  if (sampled(suite)) args.push("--seed", String(seed));
+  if (edge) args.push("--cases", String(cases));
   const history = process.env.HISTORY;
   if (edge && history && existsSync(history + ".json")) {
     const timings = resolve(history + ".json");
@@ -68,7 +69,17 @@ async function main() {
   }
   const start = Date.now();
   const result = spawnSync(process.execPath, args, { stdio: "inherit" });
-  if (!existsSync(file) || !readFileSync(file, "utf8").trim()) return blocked("Runner returned no results");
+  if (!existsSync(file) || !readFileSync(file, "utf8").trim()) {
+    // Keep the independently generated plan when a child dies before its
+    // first row. The aggregator will mark every planned case not-run.
+    const plan = join(out, "expected.json");
+    if (!existsSync(plan)) return blocked("Runner returned no results");
+    if (!existsSync(file)) writeFileSync(file, "");
+    if (edge) summarize("not-run", "Runner stopped before its first result");
+    writeFileSync(join(out, "runner-failed"), "No results");
+    process.exitCode = 1;
+    return;
+  }
   const rows = readFileSync(file, "utf8").trim().split("\n").map(line => JSON.parse(line));
   if (edge) {
     const expected = join(out, "expected.json");
@@ -87,7 +98,7 @@ async function main() {
       const trace = join(out, "failures", row.id + ".json");
       const detail = /^[a-z0-9_@.-]+$/i.test(row.id) && existsSync(trace)
         ? JSON.parse(readFileSync(trace, "utf8")) : {};
-      const minimal = detail.parts ?? detail.axes ?? row.minimalRepro;
+      const minimal = detail.parts ?? detail.input ?? detail.axes ?? row.minimalRepro;
       summarize(row.id, [row.reason, minimal && JSON.stringify(minimal)].filter(Boolean).join(" "));
     }
   }
