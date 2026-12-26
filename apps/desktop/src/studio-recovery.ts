@@ -6,6 +6,10 @@ type Recovery = "expired" | { retryOnline: boolean; resumeAfterLogin: boolean };
 interface Failure { page: string; destination: string; remaining: number; recovery: Recovery; resume(): void }
 const failures = new WeakMap<WebContents, Failure>();
 
+export function isStudioRecovery(view: WebContents, url: string): boolean {
+  return !!url && failures.get(view)?.page === url;
+}
+
 export function retryTarget(view: WebContents): string | undefined {
   const failure = failures.get(view);
   return failure && failure.recovery !== "expired" && view.getURL() === failure.page ? failure.destination : undefined;
@@ -39,7 +43,7 @@ export function attachStudioRecovery(win: BrowserWindow, ready: (destination: st
     electron.powerMonitor.off("resume", retry);
   });
   view.on("did-navigate", (_, url) => {
-    if (url !== failures.get(view)?.page) clearStudioRecovery(view);
+    if (!isStudioRecovery(view, url)) clearStudioRecovery(view);
   });
   return {
     retry,

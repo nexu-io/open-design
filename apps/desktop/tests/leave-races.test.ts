@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
-import { app, cleanDocument, dialog, pair, studio } from "./account-fixture.ts";
+import { app, cleanDocument, dialog, pair, setup, studio } from "./account-fixture.ts";
 
 const budget = { timeout: 7000 };
 for (const action of ["close", "switch"]) for (const replace of [false, true]) {
@@ -145,5 +145,188 @@ for (const action of ["disk full", "retry", "switch", "update", "other sheet"]) 
     assert.equal(f.second.isEnabled(), action !== "other sheet");
     assert.deepEqual(f.first.transitions, action === "retry" ? [false, true, false, true] : [false, true]);
     assert.deepEqual(f.second.transitions, action === "switch" ? [] : action === "other sheet" ? [false] : [false, true]);
+  });
+}
+
+for (const stage of ["before", "during"]) for (const change of ["recovery", "editor", "other data", "editor then recovery", "sibling edit", "account change"]) {
+  it(`validates a confirmed quit across ${change} ${stage} flush`, budget, async t => {
+    const f = await pair(t);
+    const view = f.first.webContents, sibling = f.second.webContents;
+    cleanDocument(sibling);
+    const watch = Promise.withResolvers<boolean>();
+    const run = sibling.executeJavaScriptInIsolatedWorld;
+    sibling.executeJavaScriptInIsolatedWorld = (world, scripts) =>
+      scripts[0].code.includes("watchLeave") ? watch.promise : run(world, scripts);
+    let prompts = 0, writes = 0;
+    const notices = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    const commit = () => {
+      if (change.startsWith("editor")) view.emit("did-navigate", {}, view.getURL(), 200);
+      if (change !== "editor") {
+        view.emit("did-fail-load", {}, -105, "offline", studio, true);
+        if (change === "other data") void view.loadURL("data:text/html,<textarea>draft</textarea>");
+        view.mainFrame = {};
+        view.emit("did-navigate", {}, view.getURL(), 200);
+        view.isLoadingMainFrame = () => false;
+      }
+      if (change === "sibling edit") watch.resolve(true);
+      if (change === "account change") f.runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId: "B", monotonicNowMs: 10 });
+    };
+    dialog.showMessageBoxSync = (_, options) => {
+      assert.equal(options.buttons[1], "Discard and leave");
+      prompts++;
+      if (stage === "before") commit();
+      return 1;
+    };
+    view.session.cookies.flushStore = async () => {
+      writes++;
+      if (stage === "during") commit();
+      await tick();
+    };
+    f.quit();
+    for (let i = 0; i < 6; i++) await tick();
+    // After consent the kernel rejects ACCOUNT_SWITCH itself.
+    const blockedSwitch = change === "account change" && stage === "during";
+    if (blockedSwitch) assert.equal(f.state().activeAccountId, "A");
+    const exit = change === "recovery" || blockedSwitch;
+    assert.equal(prompts, 1);
+    assert.equal(writes, Number(exit || stage === "during"));
+    assert.equal(f.first.isDestroyed(), exit);
+    assert.equal(f.second.isDestroyed(), exit);
+    assert.equal(f.runtime.getState().quit.phase, exit ? "Terminated" : "Idle");
+    if (exit) assert.equal(await f.exited, 0);
+    else {
+      assert.ok(f.first.isEnabled() && f.second.isEnabled());
+      assert.equal(notices.length, 1);
+      assert.match(notices[0], /cancelled/i);
+    }
+  });
+}
+
+it("reports a stale discard when closing one project without locking its sibling", budget, async t => {
+  const f = await pair(t);
+  cleanDocument(f.second.webContents, true);
+  f.first.transitions.length = 0;
+  const notices = [];
+  dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+  dialog.showMessageBoxSync = () => {
+    const view = f.second.webContents;
+    view.emit("did-navigate", {}, view.getURL(), 200);
+    return 1;
+  };
+  f.second.emit("close", { preventDefault() {} });
+  for (let i = 0; i < 5; i++) await tick();
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /cancelled/i);
+  assert.deepEqual(f.first.transitions, []);
+  assert.ok(f.second.isEnabled() && !f.second.isDestroyed());
+});
+
+for (const mode of ["lost", "edited", "other page", "not committed", "read failed", "edited then read failed",
+  "recovery settling", "editor settling"]) {
+  it("checks the last editor watch at quit: " + mode, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view, true);
+    const commit = () => {
+      if (mode !== "other page" && mode !== "editor settling") view.emit("did-fail-load", {}, -105, "offline", studio, true);
+      if (mode === "not committed") return;
+      view.mainFrame = {};
+      view.emit("did-navigate", {}, view.getURL(), 200);
+    };
+    const settling = mode.endsWith("settling");
+    if (settling) {
+      commit();
+      view.isLoadingMainFrame = () => true;
+    }
+    const watch = Promise.withResolvers<boolean>();
+    let watches = 0, reads = 0;
+    const replace = async () => {
+      if (mode.startsWith("edited")) watch.resolve(true);
+      else watch.reject(Error("context destroyed"));
+      await tick(); // The old context disappears before did-navigate.
+      commit();
+    };
+    const run = view.executeJavaScriptInIsolatedWorld;
+    view.executeJavaScriptInIsolatedWorld = (world, scripts) => {
+      const code = scripts[0].code;
+      if (code.includes("watchLeave")) { watches++; return watch.promise; }
+      if (code.includes("editRevision") && ++reads === 2 && mode.endsWith("read failed")) {
+        return replace().then(() => { throw Error("context destroyed"); });
+      }
+      return run(world, scripts);
+    };
+    if (!settling && !mode.endsWith("read failed")) view.session.cookies.flushStore = replace;
+    const prompts = [], notices = [];
+    dialog.showMessageBoxSync = (_, options) => {
+      prompts.push(options.buttons[1]);
+      view.isLoadingMainFrame = () => false;
+      return 1;
+    };
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    f.quit();
+    for (let i = 0; i < 6; i++) await tick();
+    const exit = ["lost", "read failed", "recovery settling"].includes(mode);
+    assert.deepEqual(prompts, ["Discard and leave"]);
+    assert.equal(watches, settling ? 0 : 1);
+    assert.equal(win.isDestroyed(), exit);
+    assert.equal(notices.length, exit ? 0 : 1);
+    if (exit) assert.equal(await f.exited, 0);
+    else {
+      assert.match(notices[0], /cancelled/i);
+      assert.ok(win.isEnabled());
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+    }
+  });
+}
+
+for (const change of ["edit before confirmation", "edit during flush", "navigation during flush"]) {
+  it("scopes force close to the unresponsive document: " + change, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view, true);
+    const watch = Promise.withResolvers<boolean>();
+    const run = view.executeJavaScriptInIsolatedWorld;
+    const prompts = [], notices = [];
+    const cancelled = Promise.withResolvers<void>();
+    let reads = 0, watches = 0, writes = 0;
+    view.executeJavaScriptInIsolatedWorld = (world, scripts) => {
+      const code = scripts[0].code;
+      if (code.includes("watchLeave")) { watches++; return watch.promise; }
+      if (code.includes("editRevision") && ++reads === 2) return new Promise(() => {});
+      return run(world, scripts);
+    };
+    dialog.showMessageBoxSync = (_, options) => { prompts.push(options.buttons[1]); return 1; };
+    dialog.showMessageBox = async (_, options) => {
+      notices.push(options.message);
+      cancelled.resolve();
+      return { response: 0 };
+    };
+    view.session.cookies.flushStore = async () => {
+      writes++;
+      if (change === "edit during flush") watch.resolve(true);
+      if (change === "navigation during flush") view.emit("did-navigate", {}, studio + "editor/other", 200);
+      await tick();
+    };
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    f.quit();
+    await tick();
+    assert.deepEqual([reads, watches], [2, 1]);
+    if (change === "edit before confirmation") watch.resolve(true);
+    await tick();
+    assert.deepEqual(prompts, ["Discard and leave"]);
+    t.mock.timers.tick(5000);
+    await Promise.race([f.exited, cancelled.promise]);
+    assert.deepEqual(prompts, ["Discard and leave", "Force close"]);
+    const exit = change !== "navigation during flush";
+    assert.equal(win.isDestroyed(), exit);
+    assert.equal(writes, 1);
+    assert.equal(notices.length, exit ? 0 : 1);
+    if (exit) assert.equal(await f.exited, 0);
+    else {
+      assert.match(notices[0], /cancelled/i);
+      assert.ok(win.isEnabled());
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+    }
   });
 }
