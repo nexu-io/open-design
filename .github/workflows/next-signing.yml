@@ -88,6 +88,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        version: [1.0.0-beta.999, 1.0.0-beta.1000]
+        target: [darwin-arm64, darwin-x64]
         include:
           - os: macos-15
             target: darwin-arm64
@@ -126,6 +128,7 @@ jobs:
           node packaging/internal/guard-packaging.mjs
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
+          node packaging/rehearsal/version.mjs "${{ matrix.version }}"
           node packaging/internal/build.mjs ${{ matrix.target }}
       - name: Validate the reviewed signing identities and recipient
         id: reviewed
@@ -173,7 +176,7 @@ jobs:
             -out "$PACKAGE.cms" -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: OpenDesign-rehearsal-${{ matrix.target }}
+          name: OpenDesign-rehearsal-${{ matrix.target }}-${{ matrix.version }}
           path: out/rehearsal/OpenDesign.zip.cms
           if-no-files-found: error
           compression-level: 0

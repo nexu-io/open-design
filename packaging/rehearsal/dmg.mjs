@@ -8,13 +8,36 @@ import { inventory } from '../internal/inventory.mjs';
 
 const name = 'OpenDesign.app';
 
+// Finder can briefly retain either volume. Never force an unmount during layout.
+function detach(run, mount) {
+  const delays = [1, 2, 4, 8, 12];
+  const deadline = performance.now() + 30000;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      run('hdiutil', 'detach', mount);
+      return;
+    } catch (error) {
+      const seconds = delays[attempt - 1];
+      if (error?.status !== 16 || !seconds || performance.now() + seconds * 1000 > deadline) {
+        console.warn('hdiutil detach failed on attempt ' + attempt);
+        throw error;
+      }
+      console.warn('hdiutil detach busy on attempt ' + attempt + ', retrying in ' + seconds + 's');
+      run('sleep', String(seconds));
+    }
+  }
+}
+
 export function mounted(run, image, mount, mode, visit) {
   run('hdiutil', 'attach', '-nobrowse', '-noautoopen', mode, '-mountpoint', mount, image);
   try {
     visit(join(mount, name));
-  } finally {
-    run('hdiutil', 'detach', mount);
+  } catch (error) {
+    try { detach(run, mount); }
+    catch { console.warn('DMG cleanup also failed. Reporting the original visit error.'); }
+    throw error;
   }
+  detach(run, mount);
 }
 
 export function checkVersion(bundle, version, arch, run) {

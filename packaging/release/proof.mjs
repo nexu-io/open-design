@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { rehearsalVersions } from '../rehearsal/version.mjs';
 import { plan } from './beta.mjs';
 import { publicAssets } from './public-assets.mjs';
 import { checkStructure } from './cyclonedx.mjs';
@@ -55,7 +56,7 @@ export function reviewedRun() {
 
 export async function prepareProofs(run, prepare = stageSubjects) {
   assert.equal(run.plan.files.length, 3, 'Proof requires the full release matrix');
-  assert(!['1.0.0-beta.1', '1.0.0-beta.2', '1.0.0-beta.999'].includes(run.plan.version));
+  assert(!['1.0.0-beta.1', '1.0.0-beta.2', ...rehearsalVersions].includes(run.plan.version));
   // Complete both passes over the whole batch before touching any subjects.
   for (const { slot } of run.plan.files) checkStructure(run.signed[slot].bom);
   for (const file of run.plan.files) {

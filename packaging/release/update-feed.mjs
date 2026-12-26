@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { signPolicyEnvelope, verifySignedEnvelope } from "../../packages/desktop-core/dist/index.js";
 import { stageUpdate } from "../../packages/desktop-adapters/dist/index.js";
 
-import { rehearsalVersion } from "../rehearsal/version.mjs";
+import { rehearsalVersions } from "../rehearsal/version.mjs";
 
 async function main() {
   const [action, name, version, publicFile, ...args] = process.argv.slice(2);
   if (!["darwin-arm64", "darwin-x64", "win32-x64"].includes(name) ||
       !/^(?:(?:0|[1-9]\d{0,5})\.){2}(?:0|[1-9]\d{0,5})-beta\.(?:0|[1-9]\d{0,5})$/.test(version) ||
-      version === rehearsalVersion || version === "0.0.0-beta.0") throw Error();
+      rehearsalVersions.includes(version) || version === "0.0.0-beta.0") throw Error();
   const [platform, arch] = name.split("-");
   const publicKeyPem = readFileSync(publicFile, "utf8");
   if (!publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----")) throw Error();

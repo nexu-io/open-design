@@ -650,3 +650,22 @@ it("recovers when an earlier approved snapshot wins during journal takeover", as
     }
   }
 });
+
+it("rejects both reserved versions in the public feed signer", t => {
+  const dir = mkdtempSync(join(tmpdir(), "reserved-feed-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const pub = join(dir, "public.pem");
+  const file = join(dir, "app.zip");
+  writeFileSync(pub, publicKey.export({ type: "spki", format: "pem" }));
+  writeFileSync(file, "fixture");
+  for (const n of [998, 999, 1000]) {
+    const out = join(dir, v(n));
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./update-feed.mjs", import.meta.url)),
+      "sign", "darwin-arm64", v(n), pub, file, "24", out], {
+      input: privateKey.export({ type: "pkcs8", format: "pem" }),
+    });
+    assert.equal(result.status, n === 998 ? 0 : 1);
+    assert.equal(existsSync(out), n === 998);
+  }
+});

@@ -267,6 +267,30 @@ for (const [reason, limit] of [['abortedUpload', 3], ['HTTP status code: 401', 1
   });
 }
 
+test('Apple process errors override exit codes without losing notary submission tracking', t => {
+  for (const step of ['codesign', 'Accepted', 'Invalid']) {
+    for (const status of [0, 16]) {
+      const env = mac(temp(t));
+      const calls = [];
+      const run = fakeApple((tool, args) => {
+        const error = Object.assign(Error('private arguments'), { code: 'ETIMEDOUT' });
+        if (step === 'codesign' && tool === '/usr/bin/codesign') return { status, error };
+        if (args[0] !== 'notarytool') return;
+        calls.push(args[1]);
+        if (args[1] === 'submit') return { status, error, stdout: JSON.stringify({ status: step, id: submission }) };
+        return { status: 0, stdout: '{"issues":[]}' };
+      });
+      assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), error => {
+        assert.notEqual(error.status, 16);
+        assert.doesNotMatch(error.message, /private arguments/);
+        if (step !== 'codesign') assert.ok(error.message.includes(submission));
+        return true;
+      });
+      assert.deepEqual(calls, step === 'codesign' ? [] : step === 'Invalid' ? ['submit', 'log'] : ['submit']);
+    }
+  }
+});
+
 test('a rejected submission is never resubmitted even with a transient warning', t => {
   const env = mac(temp(t));
   const calls = [];
@@ -640,7 +664,7 @@ test('only exact selectors request one protected environment', () => {
   }
 });
 
-for (const fault of ['', 'create', 'attach', 'layout', 'detach', 'convert', 'sign', 'submit', 'staple',
+for (const fault of ['', 'busy once', 'create', 'attach', 'layout', 'detach', 'convert', 'sign', 'submit', 'staple',
   'validate', 'verify', 'assess', 'mount', 'shortcut', 'version', 'arch', 'app bytes', 'unmount']) {
   test('beta disk image gates: ' + (fault || 'success'), { skip: process.platform === 'win32' }, t => {
     const root = temp(t);
@@ -679,10 +703,19 @@ for (const fault of ['', 'create', 'attach', 'layout', 'detach', 'convert', 'sig
           }
         }
         if (args[0] === 'detach') {
+          if (fault === 'busy once' && !events.includes('busy')) {
+            events.push('busy');
+            return { status: 16 };
+          }
           rmSync(target, { recursive: true });
           return gate(events.includes('mount') ? 'unmount' : 'detach');
         }
         return gate(args[0]);
+      }
+      if (tool === 'sleep') {
+        assert.equal(path, '/bin/sleep');
+        assert.deepEqual(args, ['1']);
+        return gate('wait');
       }
       if (tool === 'osascript') return gate('layout');
       if (tool === 'plutil') return ok(fault === 'version' ? '2.0.0' : '1.0.0');
@@ -696,10 +729,11 @@ for (const fault of ['', 'create', 'attach', 'layout', 'detach', 'convert', 'sig
     };
     const invoke = () => notarize(app, join(root, 'update.zip'), env, run, (path, sign) => sign(path),
       { image, version, arch: 'x64' });
-    if (fault) assert.throws(invoke, /failed|Wrong DMG|must match|shortcut/);
+    if (fault && fault !== 'busy once') assert.throws(invoke, /failed|Wrong DMG|must match|shortcut/);
     else {
       invoke();
-      assert.deepEqual(events, ['submission', 'create', 'attach', 'layout', 'detach', 'convert', 'sign', 'submit',
+      assert.deepEqual(events, ['submission', 'create', 'attach', 'layout',
+        ...(fault === 'busy once' ? ['busy', 'wait'] : []), 'detach', 'convert', 'sign', 'submit',
         'staple', 'validate', 'verify', 'assess', 'mount', 'unmount']);
     }
     if (events.includes('layout')) assert.ok(events.includes('detach'));
