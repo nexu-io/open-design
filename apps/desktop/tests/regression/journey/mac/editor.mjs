@@ -58,9 +58,10 @@ async function step(name, action) {
     writeFileSync(join(OD_SHOTS, name + ".png"), image.toPNG());
     break;
   }
-  assert(existsSync(join(OD_SHOTS, name + ".png")));
   clearTimeout(timer);
-  journal({ name, ms: Date.now() - start, status: "pass" });
+  // A capture failure remains red, but it does not invalidate the editor state.
+  const status = existsSync(join(OD_SHOTS, name + ".png")) ? "pass" : "fail";
+  journal({ name, ms: Date.now() - start, status });
 }
 const server = createServer((req, res) => {
   const url = new URL(req.url, local);

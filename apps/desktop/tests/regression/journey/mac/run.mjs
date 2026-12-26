@@ -192,10 +192,10 @@ function interactive(phase) {
   const started = entries.findLast(row => row.start);
   const current = started?.name ?? phase;
   const start = started?.start ?? Date.now();
-  const failed = result.status !== 0 || !entries.some(row => row.name === current && row.status === "pass");
+  const failed = result.status !== 0 || !entries.some(row => row.name === current && row.status);
   for (const row of entries) {
-    if (row.status === "pass" && !(failed && row.name === current)) {
-      record(row.name, "pass", undefined, row.ms, "electron");
+    if (row.status && !(failed && row.name === current)) {
+      record(row.name, row.status, row.status === "fail" ? "Renderer screenshot unavailable" : undefined, row.ms, "electron");
     }
   }
   if (failed) {
