@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
+  constants,
   copyFileSync,
   existsSync,
   linkSync,
@@ -7,14 +8,13 @@ import {
   mkdirSync,
   readdirSync,
   renameSync,
-  rmSync,
-  rmdirSync,
-  unlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { OutboxEntry } from "@open-design/desktop-core";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
+import { createPrivateStage, fileId, reclaimStage } from "./staging.js";
 import { withFileLock } from "./file-lock.js";
 
 // Checked under BEGIN IMMEDIATE against the actual row, never effect timestamps.
@@ -129,76 +129,27 @@ function isSqliteReadonlyRollbackError(err: unknown): boolean {
   return candidate.errcode === SQLITE_READONLY_ROLLBACK;
 }
 
-function resolveDbTag(dbPath: string): string {
-  return createHash("sha256").update(resolve(dbPath)).digest("hex").slice(0, 12);
+function probePrefix(dbPath: string): string {
+  const tag = createHash("sha256").update(resolve(dbPath)).digest("hex").slice(0, 12);
+  return `.od-sqlite-probe-${tag}-`;
 }
 
 function resolveOpenLockPath(dbPath: string): string {
   return join(dirname(dbPath), `.${basename(dbPath)}.od-open-lock`);
 }
 
-function makeOwnedProbeDir(dbPath: string): string {
-  const dir = dirname(dbPath);
-  const tag = resolveDbTag(dbPath);
-  const probeDir = join(
-    dir,
-    `.od-sqlite-probe-${tag}-${String(process.pid)}-${randomBytes(4).toString("hex")}`,
-  );
-  mkdirSync(probeDir, { mode: 0o700 });
-  return probeDir;
-}
-
-function isProcessAlive(pid: number): boolean {
-  if (!Number.isSafeInteger(pid) || pid <= 0) {
-    return false;
-  }
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException | null)?.code;
-    if (code === "EPERM") {
-      return true;
-    }
-    return false;
-  }
-}
-
+// Called under the same exclusive DB open lock as probe creation.
 function cleanupOrphanedProbeDirs(dbPath: string): void {
   const dir = dirname(dbPath);
-  if (!existsSync(dir)) return;
-  const tag = resolveDbTag(dbPath);
-  const prefix = `.od-sqlite-probe-${tag}-`;
-  const pidPattern = new RegExp(`^\\.od-sqlite-probe-${tag}-([1-9]\\d*)-[0-9a-f]{8}$`);
-
-  let entries: string[];
+  const prefix = probePrefix(dbPath);
+  const names = DB_GROUP_SUFFIXES.map(suffix => basename(dbPath) + suffix);
   try {
-    entries = readdirSync(dir);
-  } catch {
-    return;
-  }
-
-  for (const entry of entries) {
-    if (!entry.startsWith(prefix)) continue;
-    const match = pidPattern.exec(entry);
-    if (match === null) continue;
-    const ownerPid = Number(match[1]);
-    if (ownerPid === process.pid || isProcessAlive(ownerPid)) {
-      continue;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith(prefix)) continue;
+      try { reclaimStage(join(dir, entry.name), names); }
+      catch { /* A changed or locked probe must not block opening the DB. */ }
     }
-    try {
-      const probe = join(dir, entry);
-      if (!lstatSync(probe).isDirectory()) continue;
-      const files = readdirSync(probe, { withFileTypes: true });
-      // A matching name alone does not establish ownership of arbitrary contents.
-      if (!files.every(file => file.isFile() &&
-          DB_GROUP_SUFFIXES.some(suffix => file.name === basename(dbPath) + suffix))) continue;
-      for (const file of files) unlinkSync(join(probe, file.name));
-      rmdirSync(probe);
-    } catch {
-      // Best-effort cleanup of dead process probe directory.
-    }
-  }
+  } catch { console.warn("SQLite probe cleanup deferred"); }
 }
 
 function parseStrictPositiveInt(raw: unknown, key: string): number {
@@ -362,148 +313,65 @@ function quarantineCorruptDb(dbPath: string, expectedMain: FileIdentity): string
 }
 
 function stageProbeGroup(
-  dbPath: string,
-  targetPath: string,
-  files: InspectedDbFiles,
-  mode: "hardlink-or-copy" | "copy-only",
+  dbPath: string, targetPath: string, files: InspectedDbFiles,
+  mode: "read-only" | "rollback-copy", stage: ReturnType<typeof createPrivateStage>,
 ): void {
-  const copyGroup = (): void => {
-    try {
-      copyFileSync(dbPath, targetPath);
-      if (files.walSize !== null) {
-        copyFileSync(`${dbPath}-wal`, `${targetPath}-wal`);
+  function stageFile(dbPath: string, targetPath: string): void {
+    if (mode === "rollback-copy") copyFileSync(dbPath, targetPath, constants.COPYFILE_EXCL);
+    else {
+      try { linkSync(dbPath, targetPath); }
+      catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== "EXDEV" && code !== "EPERM" && code !== "ENOSYS" && code !== "ENOTSUP") throw error;
+        copyFileSync(dbPath, targetPath, constants.COPYFILE_EXCL);
       }
-      if (files.journalSize !== null) {
-        copyFileSync(`${dbPath}-journal`, `${targetPath}-journal`);
-      }
-    } catch (err: unknown) {
-      if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") {
-        throw new ProbeFileSetChangedError("SQLite sidecar changed during copy probe setup");
-      }
-      throw err;
     }
-  };
-
-  if (mode === "copy-only") {
-    copyGroup();
-    return;
+    stage.add(basename(targetPath), fileId(lstatSync(targetPath, { bigint: true })));
   }
-
   try {
-    linkSync(dbPath, targetPath);
-    if (files.walSize !== null) {
-      linkSync(`${dbPath}-wal`, `${targetPath}-wal`);
-    }
-    if (files.journalSize !== null) {
-      linkSync(`${dbPath}-journal`, `${targetPath}-journal`);
-    }
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException | null)?.code;
-    if (code === "ENOENT") {
-      throw new ProbeFileSetChangedError("SQLite sidecar changed during link probe setup");
-    }
-    if (code === "EXDEV" || code === "EPERM" || code === "ENOSYS" || code === "ENOTSUP") {
-      for (const suffix of ["", "-wal", "-journal"]) {
-        try {
-          rmSync(`${targetPath}${suffix}`, { force: true });
-        } catch {
-          // Ignore partial staging cleanup failure.
-        }
+    stageFile(dbPath, targetPath);
+    if (files.walSize !== null) stageFile(dbPath + "-wal", targetPath + "-wal");
+    if (files.journalSize !== null) stageFile(dbPath + "-journal", targetPath + "-journal");
+    // SQLite can materialize both sidecars even on a read-only WAL probe.
+    // Reserve their names exclusively before opening, never adopt by name later.
+    if (mode === "read-only" && !files.journalSize) {
+      for (const suffix of files.walSize === null ? ["-wal", "-shm"] : ["-shm"]) {
+        const sidecar = targetPath + suffix;
+        writeFileSync(sidecar, "", { flag: "wx", mode: 0o600 });
+        stage.add(basename(sidecar), fileId(lstatSync(sidecar, { bigint: true })));
       }
-      copyGroup();
-      return;
     }
-    throw err;
+    stage.seal();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new ProbeFileSetChangedError("SQLite sidecar changed during probe setup");
+    }
+    throw error;
   }
 }
 
-/**
- * Preflights an existing non-empty database strictly read-only inside a disposable owned probe directory
- * so SQLite NEVER mutates main, -wal, -shm, or -journal (and NEVER creates sidecars on refusal).
- */
+// A hot journal (SQLITE_READONLY_ROLLBACK) requires a writable probe.
+// Only an independent copy can be opened writable, never a hard link.
 function preflightExistingDb(
-  dbPath: string,
-  files: InspectedDbFiles,
-  readerVersion: number,
-): "ok" | "corrupt" | "needs-rollback-probe" {
-  const probeDir = makeOwnedProbeDir(dbPath);
-  const targetPath = join(probeDir, basename(dbPath));
-  let roDb: DatabaseSync | null = null;
-  try {
-    stageProbeGroup(dbPath, targetPath, files, "hardlink-or-copy");
-    roDb = new DatabaseSync(targetPath, { readOnly: true, timeout: DEFAULT_BUSY_TIMEOUT_MS });
-    roDb.exec(`PRAGMA busy_timeout = ${String(DEFAULT_BUSY_TIMEOUT_MS)};`);
-    if (!verifyIntegrityOrDetectCorruption(roDb)) {
-      return "corrupt";
-    }
-    readAndValidateExistingSchemaMeta(roDb, readerVersion);
-    return "ok";
-  } catch (err: unknown) {
-    if (isSqliteCorruptionError(err)) {
-      return "corrupt";
-    }
-    if (isSqliteReadonlyRollbackError(err)) {
-      return "needs-rollback-probe";
-    }
-    throw err;
-  } finally {
-    if (roDb !== null) {
-      try {
-        roDb.close();
-      } catch {
-        // Ignore secondary close error.
-      }
-    }
-    try {
-      rmSync(probeDir, { recursive: true, force: true });
-    } catch {
-      // Best-effort cleanup of disposable probe directory.
-    }
-  }
-}
-
-/**
- * When a hot rollback journal blocks read-only preflight (SQLITE_READONLY_ROLLBACK = 776),
- * copies the database + rollback journal into an isolated writable probe directory and lets
- * SQLite perform rollback + integrity + schema compatibility checks on the copy BEFORE touching
- * the original files.
- */
-function preflightHotRollbackJournalCopy(
-  dbPath: string,
-  files: InspectedDbFiles,
-  readerVersion: number,
+  dbPath: string, files: InspectedDbFiles, readerVersion: number, mode: "read-only" | "rollback-copy" = "read-only",
 ): "ok" | "corrupt" {
-  const probeDir = makeOwnedProbeDir(dbPath);
-  const copyPath = join(probeDir, basename(dbPath));
-  let rwProbeDb: DatabaseSync | null = null;
+  const stage = createPrivateStage(join(dirname(dbPath), probePrefix(dbPath)));
+  const targetPath = join(stage.dir, basename(dbPath));
   try {
-    stageProbeGroup(dbPath, copyPath, files, "copy-only");
-    rwProbeDb = new DatabaseSync(copyPath, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
-    rwProbeDb.exec(`PRAGMA busy_timeout = ${String(DEFAULT_BUSY_TIMEOUT_MS)};`);
-    if (!verifyIntegrityOrDetectCorruption(rwProbeDb)) {
-      return "corrupt";
-    }
-    readAndValidateExistingSchemaMeta(rwProbeDb, readerVersion);
+    stageProbeGroup(dbPath, targetPath, files, mode, stage);
+    using probeDb = new DatabaseSync(targetPath, { readOnly: mode === "read-only", timeout: DEFAULT_BUSY_TIMEOUT_MS });
+    probeDb.exec(`PRAGMA busy_timeout = ${String(DEFAULT_BUSY_TIMEOUT_MS)};`);
+    if (!verifyIntegrityOrDetectCorruption(probeDb)) return "corrupt";
+    readAndValidateExistingSchemaMeta(probeDb, readerVersion);
     return "ok";
-  } catch (err: unknown) {
-    if (isSqliteCorruptionError(err)) {
-      return "corrupt";
-    }
-    throw err;
+  } catch (error) {
+    if (isSqliteCorruptionError(error)) return "corrupt";
+    if (mode !== "read-only" || !isSqliteReadonlyRollbackError(error)) throw error;
   } finally {
-    if (rwProbeDb !== null) {
-      try {
-        rwProbeDb.close();
-      } catch {
-        // Ignore secondary close error.
-      }
-    }
-    try {
-      rmSync(probeDir, { recursive: true, force: true });
-    } catch {
-      // Best-effort cleanup of disposable recovery probe directory.
-    }
+    try { stage.dispose(); }
+    catch { console.warn("SQLite probe cleanup deferred"); }
   }
+  return preflightExistingDb(dbPath, files, readerVersion, "rollback-copy");
 }
 
 /**
@@ -566,11 +434,7 @@ export class HardenedSqliteStore {
         }
 
         try {
-          let verdict = files.mainSize === 0 ? "corrupt" : preflightExistingDb(dbPath, files, readerVersion);
-          if (verdict === "needs-rollback-probe") {
-            verdict = preflightHotRollbackJournalCopy(dbPath, files, readerVersion);
-          }
-          if (verdict === "corrupt") {
+          if (files.mainSize === 0 || preflightExistingDb(dbPath, files, readerVersion) === "corrupt") {
             const latest = inspectDbFiles(dbPath);
             if (
               !sameMainIdentity(files.main, latest.main) ||

@@ -742,7 +742,8 @@ it("reclaims orphaned probe dirs after SIGKILL and leaves zero probe leftovers o
         import { fileURLToPath } from "node:url";
         import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
         const url = ${JSON.stringify(distSqliteUrl)};
-        const lineNumber = readFileSync(fileURLToPath(url), "utf8").split("\\n").findIndex((s) => s.includes("readAndValidateExistingSchemaMeta(roDb"));
+        const lineNumber = readFileSync(fileURLToPath(url), "utf8").split("\\n").findIndex((s) => s.includes("readAndValidateExistingSchemaMeta(probeDb"));
+        if (lineNumber < 0) throw Error("Missing probe breakpoint");
         const s = new Session();
         s.connect();
         s.post("Debugger.enable");
@@ -896,9 +897,27 @@ it("preserves unknown contents and links in orphaned SQLite probes", async () =>
   const dead = spawnSync(process.execPath, ["-e", "process.exit(0)"]);
   assert.equal(dead.status, 0);
   const prefix = join(dir.path, ".od-sqlite-probe-" + tag + "-" + dead.pid + "-");
-  const known = prefix + "12345678", mixed = prefix + "23456789", linked = prefix + "34567890";
-  mkdirSync(known);
-  for (const suffix of ["", "-wal", "-shm", "-journal"]) writeFileSync(join(known, "db" + suffix), "");
+  const mixed = prefix + "23456789", linked = prefix + "34567890";
+  // A matching name with no receipt is not evidence. Leave an actual
+  // four-file stage behind in a child and keep the original cleanup oracle.
+  const url = new URL("../dist/storage/staging.js", import.meta.url).href;
+  const orphan = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { createPrivateStage, fileId } from ${JSON.stringify(url)};
+    import { lstatSync, writeFileSync } from "node:fs";
+    import { join } from "node:path";
+    const stage = createPrivateStage(process.argv[1]);
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+      const name = "db" + suffix;
+      const path = join(stage.dir, name);
+      writeFileSync(path, "", { flag: "wx" });
+      stage.add(name, fileId(lstatSync(path, { bigint: true })));
+    }
+    stage.seal();
+    console.log(stage.dir);
+  `, prefix], { encoding: "utf8", timeout: 10000 });
+  assert.equal(orphan.status, 0, orphan.stderr);
+  const known = orphan.stdout.trim();
+  assert.ok(existsSync(known));
   mkdirSync(mixed);
   writeFileSync(join(mixed, "db"), "keep");
   mkdirSync(join(mixed, "other"));

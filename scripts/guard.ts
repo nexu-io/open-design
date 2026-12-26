@@ -239,6 +239,7 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
   const f3 = (message: string) => flag("F3", file, message);
   const auth = file === "packages/desktop-core/src/auth/authorize.ts";
   const storage = file.startsWith("packages/desktop-adapters/src/storage/");
+  const stagingCaller = /^(?:apps\/desktop\/src\/download(?:s|-worker)|packages\/desktop-adapters\/src\/(?:updater\/feed|storage\/sqlite-store))\.ts$/.test(file);
   const {lookup, key, origin} = bindings(source);
   const sensitive = new Set(["ipcMain", "safeStorage", "AUTHORIZED_BRAND", "sqlite", "electron"]);
   function privilegedType(n: ts.Node, seen = new Set<ts.Node>()): boolean {
@@ -335,6 +336,10 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
     const member = access ? origin(n) :
       ts.isImportSpecifier(n) || ts.isBindingElement(n) || ts.isExportSpecifier(n) ? key(n.propertyName ?? n.name) :
       ts.isIdentifier(n) && (reference || n.text === "AUTHORIZED_BRAND") ? n.text : undefined;
+    if (stagingCaller && (access || ts.isImportSpecifier(n) || ts.isBindingElement(n))) {
+      const operation = access ? key(n) : key(n.propertyName ?? n.name);
+      if (operation && /^(?:rm|rmdir|unlink)(?:Sync)?$/.test(operation)) f2("Dispose through the owning stage");
+    }
     if (production && member) {
       if (member === "ipcMain" && file !== "apps/desktop/src/ipc-transport.ts") f2("ipcMain outside transport");
       if (member === "safeStorage" && !file.startsWith("packages/desktop-adapters/src/os-security/")) f2("safeStorage outside os-security");
@@ -536,7 +541,7 @@ const RULES: readonly {
       tier: "PERMANENT_PHYSICS",
       addedAt: "2026-12-23",
       reviewDueAt: null,
-      exitOracle: "Permanent single-chokepoint security boundaries (ipcMain, node:sqlite, async safeStorage, AUTHORIZED_BRAND).",
+      exitOracle: "Permanent single-chokepoint security boundaries (ipcMain, node:sqlite, async safeStorage, AUTHORIZED_BRAND, staging disposal).",
     },
     run() {
       return failures.get("F2") ?? [];

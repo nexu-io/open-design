@@ -874,8 +874,9 @@ for (const zh of [true, false]) it("keeps both save dialogs open when folder che
   assert.equal(notices.length, 2);
 });
 
-for (const replacement of ["file", "directory"]) it("preserves a replaced download " + replacement + " during cleanup", async t => {
-  const { renameSync, readFileSync, linkSync } = await import("node:fs");
+for (const result of ["failed", "completed"])
+for (const replacement of ["file", "directory", "parent link"]) it("preserves a replaced download " + replacement + " during cleanup after " + result, async t => {
+  const { renameSync, readFileSync, linkSync, symlinkSync } = await import("node:fs");
   const { begin, downloads, path } = setup(t);
   let part: string;
   dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
@@ -883,7 +884,13 @@ for (const replacement of ["file", "directory"]) it("preserves a replaced downlo
     const child = Object.assign(new EventEmitter(), { postMessage(data) {
       part = data.path;
       writeFileSync(part, "original");
-      if (replacement === "directory") {
+      if (replacement === "parent link") {
+        const directory = dirname(part);
+        renameSync(directory, directory + ".old");
+        mkdirSync(directory + ".user");
+        writeFileSync(join(directory + ".user", "part"), "replacement");
+        symlinkSync(directory + ".user", directory, "junction");
+      } else if (replacement === "directory") {
         const directory = dirname(part);
         renameSync(directory, directory + ".old");
         mkdirSync(directory);
@@ -892,7 +899,7 @@ for (const replacement of ["file", "directory"]) it("preserves a replaced downlo
         renameSync(part, part + ".old");
         writeFileSync(part, "replacement");
       }
-      child.emit("message", { result: "failed" });
+      child.emit("message", { result });
       child.emit("exit", 0);
     } });
     queueMicrotask(() => child.emit("spawn"));
@@ -900,7 +907,8 @@ for (const replacement of ["file", "directory"]) it("preserves a replaced downlo
   };
   begin(1, 0, "https://assets.open-design.ai/file");
   await downloads.pending;
-  assert.equal(readFileSync(part!, "utf8"), replacement === "file" ? "replacement" : "original");
+  assert.equal(readFileSync(part!, "utf8"), replacement === "directory" ? "original" : "replacement");
+  assert.equal(existsSync(path), false);
 });
 
 it("truncates download names at grapheme boundaries and trims the new Windows tail", t => {
