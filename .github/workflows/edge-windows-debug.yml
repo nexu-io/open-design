@@ -76,7 +76,7 @@ jobs:
           import {readFileSync,writeFileSync} from 'node:fs';
           import {defaults} from './apps/desktop/tests/regression/edge/windows/plan.mjs';
           const dir='./apps/desktop/tests/regression/edge/windows/';
-          let copy=readFileSync(dir+'exercise.mjs','utf8');
+          let copy=readFileSync(dir+'exercise.mjs','utf8').replace(/\r\n/g,'\n');
           const seam='      transaction(current);\n      installed(current);';
           if(!copy.includes(seam))throw Error('Missing transaction');
           copy=copy.replace(seam,`      transaction(current,'install',206);
