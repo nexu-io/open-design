@@ -105,6 +105,9 @@ it("rejects absent, empty, weak, wrong-axis, mismatched and falsely tagged evide
   const missing = (rows: typeof row[]) => verifyFeatures(merge([], rows, [], commit), definitions).missing.length;
   assert.equal(missing([]), 2);
   assert.equal(missing([dark,light]), 0);
+  assert.equal(missing([{ ...dark, axes: { ...dark.axes, source: "b".repeat(40) } }]), 2);
+  assert.equal(missing([{ ...dark, platform: "darwin-arm64", evidence: "packaged",
+    axes: { ...dark.axes, host: "stock-electron" } }]), 2);
   for (const bad of [{ assertions: [] }, { evidence: "simulated" }, { axes: {} }, { id: "wrong" },
     { status: "not-run", reason: "not executed" }, { commit: "b".repeat(40) }])
     assert.equal(missing([result.parse({ ...dark, ...bad })]), 2);

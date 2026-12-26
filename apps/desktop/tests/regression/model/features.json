@@ -5,7 +5,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:login", "mac.login", "windows.browser-login", "smoke:browser-login"],
+    "cases": ["pairs:login", "mac.login", "windows.browser-login", "smoke:browser-login", "mac.relogin"],
     "surfaces": [
       "menu:desktop-menu:label.Sign in",
       "download:login-window:will-download",
@@ -190,7 +190,7 @@
     "risk": "high",
     "axes": ["login", "windows"],
     "evidence": "electron",
-    "cases": ["risk:unsent", "pairs:project", "windows.draft", "mac.type", "unit.draft-restart", "smoke:electron:draft", "pairs:restart"],
+    "cases": ["risk:unsent", "pairs:project", "windows.draft", "mac.type", "unit.draft-restart", "smoke:electron:draft", "pairs:restart", "mac.continue"],
     "surfaces": [],
     "sources": ["apps/desktop/src/unsent.ts", "apps/desktop/src/unsent-preload.cts"]
   },
@@ -212,7 +212,7 @@
     "risk": "normal",
     "axes": ["login", "windows", "draft"],
     "evidence": "electron",
-    "cases": ["risk:jobs", "smoke:jobs", "native.notification"],
+    "cases": ["risk:jobs", "smoke:jobs", "native.notification", "native.popup", "native.timeout"],
     "surfaces": [
       "copy:job-copy:en.notify",
       "copy:job-copy:en.complete",
@@ -232,7 +232,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["unit.job-return.test", "native.return"],
+    "cases": ["unit.job-return.test", "native.return", "native.click"],
     "surfaces": [],
     "sources": ["apps/desktop/src/job-return.ts"]
   },
@@ -330,7 +330,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:menu", "smoke:context-menu", "native.text", "native.link", "native.image"],
+    "cases": ["pairs:menu", "smoke:context-menu", "native.text", "native.link", "native.image", "native.contextText", "native.contextLink", "mac.image"],
     "surfaces": [
       "menu:context-menu:action.word",
       "menu:context-menu:action.Add to Dictionary",
@@ -453,7 +453,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["smoke:window-state", "native.displays", "native.fullscreen", "native.restore"],
+    "cases": ["smoke:window-state", "native.displays", "native.fullscreen", "native.restore", "native.bounds"],
     "surfaces": [],
     "sources": ["apps/desktop/src/window-state.ts"]
   },
@@ -524,7 +524,7 @@
     "risk": "normal",
     "axes": ["network", "language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:network", "windows.reconnect", "mac.offline", "smoke:studio-recovery", "native.network", "native.proxy"],
+    "cases": ["pairs:network", "windows.reconnect", "mac.offline", "smoke:studio-recovery", "native.network", "native.proxy", "mac.retry"],
     "surfaces": [
       "copy:i18n/recovery:date",
       "copy:i18n/recovery:certificate",
@@ -543,7 +543,7 @@
     "risk": "normal",
     "axes": ["network", "language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:crash", "smoke:health", "native.wake", "native.unlock", "native.crash"],
+    "cases": ["pairs:crash", "smoke:health", "native.wake", "native.unlock", "native.crash", "native.sleep"],
     "surfaces": [],
     "sources": ["apps/desktop/src/window-health.ts"]
   },
@@ -728,7 +728,7 @@
     "risk": "high",
     "axes": ["login", "windows", "draft"],
     "evidence": "electron",
-    "cases": ["risk:quit", "windows.quit", "smoke:quit-flush", "native.quit"],
+    "cases": ["risk:quit", "windows.quit", "smoke:quit-flush", "native.quit", "mac.restart"],
     "surfaces": [
       "menu:desktop-menu:role.quit",
       "menu:desktop-menu:label.Quit",
@@ -774,7 +774,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "packaged",
-    "cases": ["native.badge", "native.jobs", "native.downloads"],
+    "cases": ["native.badge", "native.jobs", "native.downloads", "native.download"],
     "surfaces": []
   },
   "notification-center": {
@@ -783,7 +783,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "packaged",
-    "cases": ["native.denied", "native.permission"],
+    "cases": ["native.denied", "native.permission", "native.center"],
     "surfaces": []
   },
   "save": {
@@ -792,7 +792,7 @@
     "risk": "normal",
     "axes": [],
     "evidence": "simulated",
-    "cases": ["mac.save", "windows.save-as", "native.after1save", "native.after2save", "native.after3save"],
+    "cases": ["mac.save", "windows.save-as", "native.after1save", "native.after2save", "native.after3save", "native.reserved"],
     "surfaces": [
       "menu:context-menu:action.Save Image As…",
       "download:context-menu:params.srcURL"
@@ -814,7 +814,7 @@
     "risk": "normal",
     "axes": ["language", "theme"],
     "evidence": "simulated",
-    "cases": ["pairs:login", "native.tree", "native.accessibility"],
+    "cases": ["pairs:login", "native.tree", "native.accessibility", "native.scale125", "native.scale150", "native.scale200"],
     "surfaces": []
   },
   "transactions": {
@@ -832,7 +832,7 @@
     "risk": "normal",
     "axes": ["platform"],
     "evidence": "packaged",
-    "cases": ["windows.wake", "windows.remove-handler", "windows.register-again", "native.cold"],
+    "cases": ["windows.wake", "windows.remove-handler", "windows.register-again", "native.cold", "native.registry"],
     "surfaces": [],
     "exclusions": [{"when": {"platform": "linux-x64"}, "reason": "Linux only hosts fixtures. No Linux desktop distribution."}]
   },

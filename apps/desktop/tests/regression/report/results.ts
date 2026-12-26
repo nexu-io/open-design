@@ -102,8 +102,16 @@ export function merge(plan: Expected[], data: Result[], allowed: Exception[], co
 }
 export type Report = ReturnType<typeof merge>;
 
+// Side-by-side harnesses can record a control build under the candidate run.
+function candidateEvidence(r: Result) {
+  const { source, host } = r.axes;
+  if (source && sha.safeParse(source).success && source !== r.commit) return false;
+  if (host === "stock-electron" && ["packaged","signed"].includes(r.evidence)) return false;
+  return true;
+}
+
 export function witnessed(c: Case, minimum: Result["evidence"], commit?: string) {
-  return c.attempts.some(r => (!commit || r.commit === commit) && ["pass","fail"].includes(r.status) &&
+  return c.attempts.some(r => candidateEvidence(r) && (!commit || r.commit === commit) && ["pass","fail"].includes(r.status) &&
     levels.indexOf(r.evidence) >= levels.indexOf(minimum) &&
     (r.assertions?.length || r.steps.some(s => !!s.assertion && ["pass","fail"].includes(s.status))));
 }

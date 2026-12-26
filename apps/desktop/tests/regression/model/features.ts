@@ -64,6 +64,10 @@ export type Identity = {
 };
 export function selectors(c: Identity) {
   const ids = new Set([c.id, c.id.replace(/\.(?:linux-x64|win32-x64|darwin-x64|darwin-arm64)$/, "")]);
+  if (c.suite === "journey") {
+    const mode = /^mac\.(?:replace|feed)\.(\w+)\.darwin-(?:arm64|x64)$/.exec(c.id);
+    if (mode) ids.add("mac." + mode[1]);
+  }
   // A stable case family can declare one executable and vary its concrete inputs.
   const family = /^([\w.-]+)@[\w.-]+$/.exec(c.id)?.[1];
   if (family) ids.add(family);
