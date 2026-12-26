@@ -1,0 +1,80 @@
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { appId, internalName } from '../../../../src/next-identity.ts';
+
+const { values: { out, shard, commit } } = parseArgs({ options: {
+  out: { type: 'string' }, shard: { type: 'string', default: '1/1' }, commit: { type: 'string' },
+} });
+const [index, total] = shard.split('/').map(Number);
+if (!/^[a-f0-9]{40}$/.test(commit) || !/^[1-9]\d*\/[1-9]\d*$/.test(shard) || index > total) throw Error('Invalid revision or shard');
+const cases = {
+  start: 'install', desktop: 'install', accessibility: 'accessibility', language: 'language',
+  menu: 'menu', minimize: 'chrome', maximize: 'chrome', fullscreen: 'menu', single: 'links',
+  text: 'clipboard', close: 'close', quit: 'quit',
+};
+const plan = Object.entries(cases).filter((_, i) => i % total === index - 1).map(([scenario, feature]) => ({
+  id: 'native.' + scenario + '.win32-x64', suite: 'journey', flow: 'native', platform: 'win32-x64',
+  axes: { scenario, os: 'windows-2025', package: 'unsigned-internal' }, features: [feature],
+}));
+mkdirSync(out, { recursive: true });
+writeFileSync(join(out, 'expected.json'), JSON.stringify(plan, null, 2), { flag: 'wx' });
+const results = join(out, 'results.jsonl');
+writeFileSync(results, '', { flag: 'wx' });
+const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
+const installer = resolve('out/rehearsal/installer/OpenDesign-Setup.exe');
+const observer = resolve(process.env.OD_JOURNEY ?? join(import.meta.dirname, '../../journey/windows'), 'observe.ps1');
+const env = { ...process.env, OD_NAME: internalName, OD_ID: appId, OD_OBSERVER: observer, OD_RULE: 'native-' + randomUUID() };
+function execute(file, args, timeout) {
+  const r = spawnSync(file, args, { env, timeout, encoding: 'utf8', windowsVerbatimArguments: file !== 'powershell.exe' });
+  if (r.status !== 0) throw Error([r.error?.code ?? r.status,
+    ...new Set(r.stderr?.match(/check-[a-zA-Z-]+|(?:probe|observe)\.ps1:\d+|FullyQualifiedErrorId\s*:\s*[\w.]+/g))].join(' '));
+  return r.stdout.trim();
+}
+const ps = (action, script = observer) => execute('powershell.exe', ['-STA','-NoProfile','-NonInteractive','-File',script,action], 50000);
+const state = () => JSON.parse(ps('state'));
+let isolated = false, installed = false, problem;
+try {
+  if (hosted && plan.length) {
+    const initial = state();
+    if (initial.directory || initial.registered || initial.shortcuts || initial.running || initial.scheme ||
+        existsSync(join(env.APPDATA, internalName))) throw Error('Requires clean runner');
+    if (!JSON.parse(readFileSync(join(installer, '../identity.json'))).fixture) throw Error('Unsigned fixture required');
+    ps('isolate');
+    isolated = true;
+    execute(installer, ['/S'], 180000);
+    installed = true;
+  }
+} catch (e) { problem = e.code ?? e.message; process.exitCode = 1; }
+try {
+  for (const item of plan) {
+    const name = item.axes.scenario;
+    const start = Date.now();
+    let status = 'pass', reason;
+    env.OD_CASE = name;
+    env.OD_SHOT = resolve(out, name + '.png');
+    if (!installed) { status = 'not-run'; reason = problem ?? 'Requires GitHub-hosted Windows x64'; }
+    else try {
+      if (!['start','desktop'].includes(name) && !state().running) { ps('launch'); ps('ready'); }
+      ps(name, join(import.meta.dirname, 'probe.ps1'));
+      if (!existsSync(env.OD_SHOT)) throw Error('Missing capture');
+    } catch (e) { status = 'fail'; reason = e.code ?? e.message; process.exitCode = 1; }
+    const shot = existsSync(env.OD_SHOT) ? name + '.png' : null;
+    const row = { ...item, v: 1, status, reason, evidence: installed ? 'packaged' : 'simulated',
+      commit, ms: Date.now() - start, attempt: 1, steps: [{ name: 'native ' + name, status, shot }] };
+    appendFileSync(results, JSON.stringify(row) + '\n');
+    console.log(name, status, row.ms, reason ?? '');
+  }
+} finally {
+  try {
+    if (installed) {
+      if (state().running) ps('quit');
+      const root = join(env.LOCALAPPDATA, 'Programs', internalName);
+      const remove = join(env.RUNNER_TEMP, env.OD_RULE + '.exe');
+      copyFileSync(join(root, 'Uninstall ' + internalName + '.exe'), remove);
+      execute(remove, ['/S', '_?=' + root], 90000);
+    }
+  } finally { if (isolated && !state().running) ps('release'); }
+}
