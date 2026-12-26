@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { sqlitePath } from "./sqlite-path.js";
 import type { OutboxEntry } from "@open-design/desktop-core";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 import { createPrivateStage, fileId, reclaimStage } from "./staging.js";
@@ -359,7 +360,7 @@ function preflightExistingDb(
   const targetPath = join(stage.dir, basename(dbPath));
   try {
     stageProbeGroup(dbPath, targetPath, files, mode, stage);
-    using probeDb = new DatabaseSync(targetPath, { readOnly: mode === "read-only", timeout: DEFAULT_BUSY_TIMEOUT_MS });
+    using probeDb = new DatabaseSync(sqlitePath(targetPath), { readOnly: mode === "read-only", timeout: DEFAULT_BUSY_TIMEOUT_MS });
     probeDb.exec(`PRAGMA busy_timeout = ${String(DEFAULT_BUSY_TIMEOUT_MS)};`);
     if (!verifyIntegrityOrDetectCorruption(probeDb)) return "corrupt";
     readAndValidateExistingSchemaMeta(probeDb, readerVersion);
@@ -455,7 +456,7 @@ export class HardenedSqliteStore {
       }
 
       const isFreshDb = files.mainSize === null || files.mainSize === 0 || quarantinedFromPath !== null;
-      const db = new DatabaseSync(dbPath, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
+      const db = new DatabaseSync(sqlitePath(dbPath), { timeout: DEFAULT_BUSY_TIMEOUT_MS });
       let inTransaction = false;
       try {
         applyConnectionPragmas(db);

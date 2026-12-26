@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { sqlitePath } from "./sqlite-path.js";
 import { isAsyncFunction } from "node:util/types";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 
@@ -39,7 +40,7 @@ export function withFileLock<T>(
     if (stat && !stat.isFile()) throw new Error(`Refusing non-regular storage lock file: ${path}`);
   }
 
-  using db = new DatabaseSync(dbPath);
+  using db = new DatabaseSync(sqlitePath(dbPath));
   const key = realpathSync.native(dbPath);
   const previous = heldLockPath;
   if (previous !== undefined && key <= previous) {

@@ -4,11 +4,11 @@ import { once } from "node:events";
 import { it } from "node:test";
 import { existsSync, mkdtempDisposableSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { DisposableScope, HANDLE_OPS } from "@open-design/desktop-core";
-import { SafeJsonFile, HardenedSqliteStore, IncompatibleSqliteSchemaError, initializeDesktopDataLayout, loadLegacyHandoffContract, resolveSafeFilePath, issueScopedFileHandle,
+import { SafeJsonFile, HardenedSqliteStore, IncompatibleSqliteSchemaError, initializeDesktopDataLayout, resolveAccountDbPath, loadLegacyHandoffContract, resolveSafeFilePath, issueScopedFileHandle,
   readPinnedHandleBytes, parseExternalDeepLink, sanitizeProcessArgv, redactSensitiveText, redactError, parsePacProxyDirective,
   executeStorageEffects } from "@open-design/desktop-adapters";
 
@@ -940,4 +940,23 @@ it("preserves an existing empty database before initializing its replacement", (
     assert.equal(readFileSync(backup).length, 0);
     assert.ok(readFileSync(path).length > 0);
   } finally { store.close(); }
+});
+
+for (const length of [213, 357]) it("reopens drafts at a " + length + "-character path including SQLite sidecars", () => {
+  using root = temp();
+  const base = join(root.path, "中文 #100% &vfs=none");
+  const pad = length - resolveAccountDbPath(join(base, "a", "b"), "A").length;
+  const data = join(base, "a".repeat(1 + Math.floor(pad / 2)), "b".repeat(1 + Math.ceil(pad / 2)));
+  const path = resolveAccountDbPath(data, "A");
+  assert.equal(path.length, length);
+  const { manifest } = initializeDesktopDataLayout(data);
+  const first = HardenedSqliteStore.open(path);
+  try { first.saveDraft({ draftId: "d", revision: 1, payloadJson: '"保存"', updatedAtMs: 7 }); }
+  finally { first.close(); }
+  assert.equal(readFileSync(path).subarray(0, 15).toString(), "SQLite format 3");
+  assert.deepEqual(initializeDesktopDataLayout(data).manifest, manifest);
+  const second = HardenedSqliteStore.open(path);
+  try { assert.equal(second.getDraft("d")?.payloadJson, '"保存"'); }
+  finally { second.close(); }
+  assert.equal(readdirSync(dirname(path)).some(name => name.startsWith(".od-sqlite-probe-")), false);
 });

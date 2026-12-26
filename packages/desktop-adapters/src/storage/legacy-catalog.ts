@@ -2,7 +2,7 @@ import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { pathToFileURL } from "node:url";
+import { sqlitePath } from "./sqlite-path.js";
 
 export type LegacyErrorCode =
   | "UNSUPPORTED_VERSION"
@@ -193,7 +193,7 @@ function validate027ProjectsSchema(db: DatabaseSync): { hasMetadataJson: boolean
 }
 
 function openReadOnlyImmutable(file: string): DatabaseSync {
-  const db = new DatabaseSync(`${pathToFileURL(file).href}?immutable=1`, {
+  const db = new DatabaseSync(sqlitePath(file, "immutable"), {
     readOnly: true,
     allowExtension: false,
   });
@@ -264,7 +264,7 @@ export function readLegacyCatalog(
     }
 
     if (hasWal || hasJournal) {
-      const recoveryDb = new DatabaseSync(file, { readOnly: false, allowExtension: false });
+      const recoveryDb = new DatabaseSync(sqlitePath(file), { readOnly: false, allowExtension: false });
       try {
         recoveryDb.exec("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY");
         if (hasWal) {

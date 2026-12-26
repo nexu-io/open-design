@@ -1032,6 +1032,7 @@ it("repairs a truncated profile index without assigning an unknown guest or gues
 for (const [error, hint] of [
   [{ code: "ERR_SQLITE_ERROR", errcode: 5 }, /in use|占用/],
   [{ code: "ERR_SQLITE_ERROR", errcode: 261 }, /in use|占用/],
+  [{ code: "ENAMETOOLONG" }, /too long|路径过长/],
   [{ code: "ENOTDIR" }, /file|文件/], [{ code: "EEXIST" }, /file|文件/],
 ] as const) it("offers a retry without repair for " + JSON.stringify(error), async () => {
   const { retryStartup } = await import("../dist/startup-storage.js");
