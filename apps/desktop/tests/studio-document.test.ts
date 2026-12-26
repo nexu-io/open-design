@@ -23,6 +23,7 @@ function editor(t, platform = "darwin") {
   const view = Object.assign(new EventEmitter(), {
     session: { registerPreloadScript() { return "fixture"; }, unregisterPreloadScript() {} },
     getURL: () => current, isDestroyed: () => destroyed, setWindowOpenHandler() {},
+    async executeJavaScriptInIsolatedWorld() { return undefined; },
     async insertCSS(css, options) { inserted.push([css, options]); return "rule-" + inserted.length; },
     async removeInsertedCSS(key) { removed.push(key); },
   });

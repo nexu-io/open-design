@@ -189,6 +189,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   view.on("dom-ready", () => {
     const current = ++documentId;
     activeButton = undefined;
+    if (view.isDestroyed() || !isStudioSite(view.getURL())) return;
     async function observe(edge: "start" | "end") {
       while (current === documentId && !view.isDestroyed()) {
         const id = await view.executeJavaScriptInIsolatedWorld(999, [
