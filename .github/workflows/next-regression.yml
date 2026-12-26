@@ -53,7 +53,7 @@ jobs:
 
   regression:
     needs: plan
-    name: ${{ matrix.suite }} / ${{ matrix.os }}
+    name: ${{ matrix.suite }} / ${{ matrix.os }} / ${{ matrix.shard }}
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
@@ -63,7 +63,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 45 }}
     env:
-      VERIFIED: ${{ matrix.suite == 'journey' && ((matrix.os == 'macos-15' && inputs.arm64) || (matrix.os == 'macos-15-intel' && inputs.intel) || (matrix.os == 'windows-2025' && inputs.windows)) || '' }}
+      VERIFIED: ${{ matrix.suite == 'journey' && inputs.windows || '' }}
       SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -97,23 +97,6 @@ jobs:
         if: runner.os == 'Windows' && (matrix.suite == 'journey' || matrix.suite == 'native' || matrix.suite == 'edge-windows') && !env.VERIFIED
         id: nsis
         run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
-      - name: Check out the native Mac comparison baseline
-        if: runner.os == 'macOS' && matrix.suite == 'native'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: bc1b0b5a47565790ae7e85a04c0277e97ca2d68f
-          path: prior
-      - name: Build baseline for native Mac comparison
-        if: runner.os == 'macOS' && matrix.suite == 'native'
-        working-directory: prior
-        run: |
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm run build
-          export OD_INTERNAL_OUT
-          OD_INTERNAL_OUT="$PWD/$(node packaging/internal/output.mjs)"
-          node packaging/internal/build.mjs "darwin-$(node -p process.arch)"
-          echo "OD_BEFORE_OUT=$OD_INTERNAL_OUT" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: startsWith(matrix.suite, 'edge-')
         with:
@@ -145,13 +128,23 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+  mac:
+    needs: plan
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/next-regression-mac.yml
+    with:
+      arm64: ${{ inputs.arm64 }}
+      intel: ${{ inputs.intel }}
+
   report:
     env:
       SIGNED_ARM64: ${{ inputs.arm64 }}
       SIGNED_INTEL: ${{ inputs.intel }}
       SIGNED_WINDOWS: ${{ inputs.windows }}
     if: always() && !cancelled() && github.event_name != 'pull_request'
-    needs: regression
+    needs: [regression, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -196,5 +189,5 @@ jobs:
           path: summary/
           if-no-files-found: error
           retention-days: 14
-      - if: always() && needs.regression.result != 'success'
+      - if: always() && (needs.regression.result != 'success' || needs.mac.result != 'success')
         run: exit 1

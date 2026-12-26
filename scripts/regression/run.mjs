@@ -60,7 +60,12 @@ async function main() {
   }
   if (journey || suite === "native" || suite === "edge-windows" || suite === "edge-mac") {
     try {
-      args.push(...await installer(platform, suite === "native", edge));
+      if (process.platform === "darwin" && process.env.OD_MAC_BATCH === "1" && !process.env.OD_PACKAGE_PATH) {
+        if (journey && !process.env.OD_MAC_DMG) return blocked("Missing shared internal Mac image");
+        if (journey) args.push("--dmg", process.env.OD_MAC_DMG);
+      } else {
+        args.push(...await installer(platform, suite === "native", edge));
+      }
       if (journey && process.platform === "darwin" && !process.env.OD_PACKAGE_PATH) args.push("--electron", createRequire(runner)("electron"));
     } catch (error) {
       const code = error.code ?? error.status ?? "error";

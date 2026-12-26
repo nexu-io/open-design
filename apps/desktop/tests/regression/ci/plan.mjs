@@ -38,9 +38,10 @@ export function matrix(quick, rates = {}) {
   return jobs;
 }
 
-export function schedule(dir, quick) {
+export function schedule(dir, quick, output = process.env.GITHUB_OUTPUT) {
   mkdirSync(dir, { recursive: true });
   const jobs = matrix(quick, profile(dir));
   writeFileSync(join(dir, "jobs.json"), JSON.stringify(jobs));
-  appendFileSync(process.env.GITHUB_OUTPUT, "jobs=" + JSON.stringify(jobs) + "\n");
+  const independent = jobs.filter(job => !job.os.startsWith("macos-"));
+  appendFileSync(output, "jobs=" + JSON.stringify(independent) + "\n");
 }

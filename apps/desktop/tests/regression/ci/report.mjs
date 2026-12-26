@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { discover, manifest } from "../smoke/registry.mjs";
 
@@ -17,6 +17,15 @@ const failed = new Set(), passed = new Set();
 const cases = discover();
 const replays = [];
 const jobs = history ? read(join(history, "jobs.json")) : matrix(false);
+// Restore the logical artifact paths from the two per-host Mac uploads.
+for (const { os, artifact } of jobs) {
+  if (!os.startsWith("macos-")) continue;
+  const bundled = join(root, "regression-data-" + os + "-bundle", artifact);
+  if (existsSync(bundled)) {
+    if (existsSync(join(root, artifact))) throw Error("Duplicate Mac evidence " + artifact);
+    renameSync(bundled, join(root, artifact));
+  }
+}
 if (history) remember(root, jobs, history);
 for (const { platform, suite, artifact: folder } of jobs) {
     const smoke = manifest(cases, platform);

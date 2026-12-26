@@ -62,3 +62,16 @@ OD_PREVIOUS=$(git rev-parse "$tag^{commit}") node apps/desktop/tests/regression/
 
 Open summary/index.html offline. A missing previous tag, incomplete evidence,
 unregistered features or any failing gate must prevent publication.
+
+The Mac workflow shares one concurrency group across refs. A newer allocation
+cancels the old one. Before checkout, a Linux job uses read-only Actions access
+to wait for queued or running Mac jobs on next-internal and fix/* branches.
+Reusable callers must grant actions: read and contents: read. The queue check
+takes at most two minutes on PRs and 55 minutes on full runs.
+
+Only one job runs per Mac architecture. PRs use Apple Silicon for up to 12
+minutes. Full runs use both architectures for up to 25 minutes each. The shard
+counts above describe logical work on Mac. Three queues share the same host
+and serialize package consumers, with two minutes reserved for evidence upload.
+The report expands each regression-data-macos-*-bundle using the frozen plan.
+An unfinished batch leaves missing evidence and fails the full gate.
