@@ -36,6 +36,13 @@ for (const variant of ["traversal", "control", "rtl", "empty", "bare", "long", "
   add("filename", "download", variant, "Save stays in the requested directory with overwrite confirmation or rejects data", "simulated");
 for (const variant of ["rfc5987", "copies", "sparse", "short", "redirect", "zero"])
   add("transfer", "download", variant, "Local transfer preserves bytes and existing files, incomplete responses never complete");
+add("startup", "native", "activation", "Early activation and 1000 repeat events focus only once", "simulated");
+for (const variant of ["expired", "duplicate"]) add("login", "login", variant,
+  "Cancelled or declined loopback sign-in cannot be reused", "electron", { backend: "simulated" });
+for (const variant of ["tiny", "font", "zoom", "rtl", "long"])
+  add("layout", "native", variant, "Recovery action remains focusable and hit-testable after scrolling");
+for (const variant of ["large", "transparent", "animated", "svg", "cross-origin", "busy"])
+  add("picture", "native", variant, "Context copy preserves image dimensions or reports clipboard contention");
 const rows = plan.filter((_, i) => i % count === index - 1);
 if (!rows.length) throw Error("Empty shard");
 mkdirSync(out, { recursive: true });
