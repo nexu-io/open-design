@@ -43,9 +43,11 @@ LangString Failed ${LANG_SIMPCHINESE} "无法验证或安装 OpenDesign。请检
 
 LangString Preserved ${LANG_ENGLISH} "OpenDesign was installed. Your previous folder was saved under $LOCALAPPDATA\Programs as ${INTERNAL} - Saved files followed by a unique ID."
 LangString Preserved ${LANG_SIMPCHINESE} "OpenDesign 已安装。原文件夹已保留在 $LOCALAPPDATA\Programs 下，名称以 ${INTERNAL} - Saved files 开头。"
-LangString Conflict ${LANG_ENGLISH} "Setup found files it cannot verify. Move the folder ${ROOT} to a safe location and run Setup again."
-LangString Conflict ${LANG_SIMPCHINESE} "安装目录中有无法确认归属的文件。请将 ${ROOT} 文件夹移至安全位置，再重新安装。"
+LangString Conflict ${LANG_ENGLISH} "Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry."
+LangString Conflict ${LANG_SIMPCHINESE} "安装目录中有无法确认归属的文件。请将 Programs 下的 OpenDesign Next Test 文件夹移至安全位置后重试。"
 
+LangString Restored ${LANG_ENGLISH} "The upgrade was interrupted. The previous version was restored. Retry setup to upgrade."
+LangString Restored ${LANG_SIMPCHINESE} "升级中断，已恢复之前的版本。请重新运行安装程序进行升级。"
 LangString MissingFolder ${LANG_ENGLISH} "Installed. A Desktop or Start menu folder was unavailable. Open the app from its installation folder."
 LangString MissingFolder ${LANG_SIMPCHINESE} "已安装。桌面或开始菜单目录不可用，部分快捷方式未创建。可从安装目录打开程序。"
 Var Completion
@@ -123,6 +125,8 @@ failed:
     StrCmp $0 15 0 +3
     SetErrorLevel 15
     StrCpy $Failure "$(Conflict)"
+    StrCmp $0 17 0 +2
+    StrCpy $Failure "$(Restored)"
     StrCmp $0 12 0 +2
     StrCpy $Failure "$(NewerInstalled)"
     StrCmp $0 13 0 +2

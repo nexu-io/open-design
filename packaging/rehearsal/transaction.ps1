@@ -164,6 +164,7 @@ function Restore-Interrupted($state) {
     Set-Version $state $state.before $state.oldHash
     Repair-Links
     [IO.File]::Move($journal, (Join-Path $work 'restored.json'))
+    $script:restored = $true
 }
 
 function Upgrade-Beta($state, $incoming) {

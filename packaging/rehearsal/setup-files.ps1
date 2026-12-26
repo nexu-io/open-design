@@ -23,11 +23,11 @@ function Test-RetryableRemoval($exception) {
     # Retry only the verified operation, without changing permissions.
     return $code -in 32,33,1224 -or ($code -eq 5 -and $phase -eq 'verified-delete')
 }
-function Write-SetupFailure($failure) {
+function Write-SetupFailure($failure, $hint = 'Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry.') {
     # Exception text, command lines and paths can contain user data.
     $code = $failure.Exception.GetBaseException().HResult
     $native = Get-SetupErrorCode $failure.Exception
-    $message = "Setup stage $phase failed at line $($failure.InvocationInfo.ScriptLineNumber) HRESULT=$code Win32=$native retries=$([int]$script:lockRetries)"
+    $message = "Setup stage $phase failed at line $($failure.InvocationInfo.ScriptLineNumber) HRESULT=$code Win32=$native retries=$([int]$script:lockRetries). $hint"
     [Console]::Error.WriteLine($message)
     try {
         $log = Join-Path ([IO.Path]::GetTempPath()) "OpenDesign-Setup-$([guid]::NewGuid()).log"
@@ -239,7 +239,7 @@ function Invoke-RemovalIO([scriptblock]$operation) {
         try { return & $operation }
         catch {
             if (!(Test-RetryableRemoval $_.Exception) -or $script:lockRetries -ge 40) { throw }
-            if (!$script:lockRetries) { Write-SetupFailure $_ }
+            if (!$script:lockRetries) { Write-SetupFailure $_ 'Windows is using a file. Retrying automatically.' }
             $script:lockRetries++
             [Threading.Thread]::Sleep(250)
         }
@@ -348,15 +348,35 @@ try {
     if ($Action -eq 'install' -and $links.Count -lt 2) { [Console]::Out.Write('MissingShortcutFolder') }
     if ($preservedFiles) { exit 14 }
 } catch {
-    # Only a fully verified same-version installation can offer to launch.
-    switch -CaseSensitive ($_.Exception.Message) {
-        'Already installed' { exit 11 }
-        'Newer version installed' { exit 12 }
-        'Application running' { exit 13 }
+    $failure = $_
+    if ($Action -eq 'uninstall') {
+        if (Test-RetryableRemoval $failure.Exception) {
+            Write-SetupFailure $failure 'Windows could not remove some files. Close OpenDesign, wait a few seconds and try again.'
+            exit 16
+        }
+        Write-SetupFailure $failure 'OpenDesign could not be uninstalled. Quit OpenDesign and retry.'
+        exit 1
     }
-    Write-SetupFailure $_
-    if ($Action -eq 'uninstall' -and (Test-RetryableRemoval $_.Exception)) { exit 16 }
-    if ($_.Exception.Message -ceq 'Unowned installation files') { exit 15 }
+    if ($script:restored) {
+        Write-SetupFailure $failure 'The upgrade was interrupted. The previous version was restored. Retry setup to upgrade.'
+        exit 17
+    }
+    switch -CaseSensitive ($failure.Exception.Message) {
+        'Already installed' { exit 11 }
+        'Newer version installed' {
+            Write-SetupFailure $failure 'A newer version of OpenDesign is installed. You cannot install an older version.'
+            exit 12
+        }
+        'Application running' {
+            Write-SetupFailure $failure 'OpenDesign is running. Quit OpenDesign and try again.'
+            exit 13
+        }
+        'Unowned installation files' {
+            Write-SetupFailure $failure 'Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry.'
+            exit 15
+        }
+    }
+    Write-SetupFailure $failure
     exit 1
 } finally {
     if ($held) { $mutex.ReleaseMutex() }

@@ -349,7 +349,7 @@ runFixture('pwsh', ['-NoProfile', '-Command', `
   } finally { $handle.Dispose() }
   if (!$p.WaitForExit(20000) -or $p.ExitCode -or (Test-Path $root) -or (Test-Path $key)) { throw 'Transient lock' }
   if (!$log -or [IO.File]::ReadAllText($log.FullName) -notmatch
-      '^Setup stage exclusive-open failed at line [0-9]+ HRESULT=-?[0-9]+ Win32=32 retries=0$') { throw 'Lock diagnostics' }
+      '^Setup stage exclusive-open failed at line [0-9]+ HRESULT=-?[0-9]+ Win32=32 retries=0[.] Windows is using a file[.] Retrying automatically[.]$') { throw 'Lock diagnostics' }
 `]);
 
 // A locked payload must leave a retryable uninstall. Preserve unrelated files,
