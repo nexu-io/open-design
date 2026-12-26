@@ -3,6 +3,7 @@
 ## What’s new
 
 - Open Studio projects in separate windows with **New Window**. Choose **Continue Last Project** to reopen your last project after OpenDesign checks that your account still has access.
+- On Mac, OpenDesign keeps running in the background when you close the last window, so your downloads continue. Click the Dock icon to return to the same window. To quit OpenDesign completely, choose **OpenDesign → Quit** or press **⌘Q**.
 - OpenDesign checks for unsent text before you close a project, switch accounts or restart for an update. You can cancel and return to your work.
 - If a Studio page fails to load, you can retry it. After a session expires, signing back in with the same account lets OpenDesign try to restore your open projects.
 - Update checks now use your system proxy. OpenDesign checks again before restarting to install an update.
