@@ -1,4 +1,4 @@
-name: Windows 10197 follow-up
+name: Windows 10197 destination preflight controls
 on:
   push:
     branches: [heggria/regress-edge-windows]
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4]
+        shard: [1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 34ddd1dccc9c485611535c91ba37b564aab5cde6
+          ref: 31b09588291d1b48ae6e9f2e81e55acf72d87a8d
           path: candidate
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -41,7 +41,7 @@ jobs:
           cp -r helper/apps/desktop/tests/regression/journey apps/desktop/tests/regression/edge candidate/apps/desktop/tests/regression/
           cd candidate
           sha=$(git rev-parse HEAD)
-          test "$sha" = 34ddd1dccc9c485611535c91ba37b564aab5cde6
+          test "$sha" = 31b09588291d1b48ae6e9f2e81e55acf72d87a8d
           test=apps/desktop/tests/regression/edge/windows/run.mjs
           node --input-type=module - <<'NODE'
           import { execFileSync } from 'node:child_process';
@@ -67,94 +67,44 @@ jobs:
             build(stage,{},()=>{});
           }
           NODE
-      - name: Replay fixed cases, beta4 seed, historical minima and all current phases
-        id: replay
+      - name: Check 206, actionable advice and absence of residue on four overlong destination paths
         working-directory: candidate
         shell: bash
         run: |
-          node apps/desktop/tests/regression/edge/windows/run.mjs --out ../replay --commit "$(git rev-parse HEAD)" --seed beta4 --cases 8 --shard "${{ matrix.shard }}/4"
+          mkdir evidence
+          node --input-type=module - <<'NODE'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {defaults} from './apps/desktop/tests/regression/edge/windows/plan.mjs';
+          const dir='./apps/desktop/tests/regression/edge/windows/';
+          let copy=readFileSync(dir+'exercise.mjs','utf8');
+          const seam='      transaction(current);\n      installed(current);';
+          if(!copy.includes(seam))throw Error('Missing transaction');
+          copy=copy.replace(seam,`      transaction(current,'install',206);
+                removed();
+                if(warnings.length) throw warnings[0];
+                watch.verify();
+                pass('preflight','Rejected overlong destination with 206 and retry advice, sentinels intact');
+                return;`)
+            .replace('try { diagnostics(r); }',`if(expected===206) check(/stage target-path .*installation path is too long.*retry/i.test(r.stderr),'missing-advice');
+                  try { diagnostics(r); }`);
+          writeFileSync(dir+'probe.mjs',copy);
+          const {exercise}=await import(dir+'probe.mjs');
+          const rows=[];
+          for (const scenario of [{folder:'max'},{profile:'max'},{folder:'long'},{profile:'long'}]){
+            const r={scenario,steps:[]};
+            try{
+              await exercise({...defaults,...scenario},{current:'out/rehearsal/installer',previous:'out/rehearsal/previous'},r);
+              r.success=r.steps.some(x=>x.name==='preflight');
+            }catch(e){r.success=false;r.error=e.name;if(/^[a-z0-9 -]+$/i.test(e.message)) r.detail=e.message;}
+            rows.push(r);
+            writeFileSync('evidence/probe.json',JSON.stringify(rows,null,2));
+          }
+          if(rows.some(r=>!r.success)) process.exitCode=1;
+          NODE
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: replay-${{ matrix.shard }}
-          path: replay/
-          retention-days: 3
-          if-no-files-found: error
-      - name: Verify launcher and packaged controls
-        if: always() && matrix.shard <= 2
-        shell: bash
-        working-directory: candidate
-        env:
-          PROBE: ${{ matrix.shard == 1 && 'tmp-long' || 'tmp-max' }}
-        run: |
-          mkdir -p evidence
-          node --input-type=module - <<'NODE'
-          import {spawnSync} from 'node:child_process';
-          import {realpathSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, existsSync} from 'node:fs';
-          import {resolve,join} from 'node:path';
-          import {pathToFileURL} from 'node:url';
-          import {internalName,appId} from './apps/desktop/src/next-identity.ts';
-          const dir=resolve('apps/desktop/tests/regression/edge/windows');
-          const {names,journey,defaults}=await import(pathToFileURL(join(dir,'plan.mjs')));
-          const {hosted,setup,uninstall,main}=await import(pathToFileURL(join(dir,'fixtures.mjs')));
-          const {within,sentinels,digest}=await import(pathToFileURL(join(dir,'oracle.mjs')));
-          const {clean,installed}=await import(pathToFileURL(join(journey,'checks.mjs')));
-          if (!hosted()) throw Error('host');
-          const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,'controls-'));
-          const watch=sentinels(scratch);
-          const probe=process.env.PROBE;
-          const outcome={probe};
-          function save(){writeFileSync('evidence/probe.json',JSON.stringify(outcome,null,2))}
-          save();
-          const stage=resolve('out/rehearsal/installer');
-          const root=join(process.env.LOCALAPPDATA,'Programs',internalName);
-          const safe={...process.env,OD_ID:appId,OD_NAME:internalName};
-          const ps=['-NoProfile','-NonInteractive'];
-          function call(file,args,env=safe,timeout=30000){
-            const result=spawnSync(file,args,{env,timeout,encoding:'utf8',windowsVerbatimArguments:file.endsWith('remove.exe')});
-            watch.verify();
-            return result;
-          }
-          function state(){return JSON.parse(call('powershell.exe',[...ps,'-File',join(journey,'observe.ps1'),'state']).stdout)}
-          const code=r=>r.status??r.error?.code??'no-status';
-          clean(state());
-          const [axis,size]=probe.split('-');
-          const source=within(scratch,join(scratch,'Downloads',axis==='source'?names[size]:'plain'));
-          const tmp=within(scratch,join(scratch,'tmp',axis==='tmp'?names[size]:'plain'));
-          const temp=within(scratch,join(scratch,'temp'));
-          for(const folder of [source,tmp,temp,join(scratch,'data'),join(scratch,'legacy'),scratch]) watch.put(folder,'outside');
-          const file=within(scratch,join(source,setup));
-          copyFileSync(join(stage,setup),file);
-          watch.remember(file,'installer');
-          const env={...safe,TEMP:temp,TMP:tmp};
-          const standalone=call('powershell.exe',[...ps,'-Command','[Console]::WriteLine(42)'],env,15000);
-          outcome.ps=code(standalone);
-          outcome.psReady=standalone.stdout?.trim()==='42';
-          outcome.setupLength=file.length; outcome.tmpLength=tmp.length;
-          save();
-          const result=call(file,['/S'],env,60000);
-          outcome.nsis=code(result);
-          outcome.state=state();
-          const {readdirSync}=await import('node:fs');
-          const logs=readdirSync(process.env.LOCALAPPDATA).filter(f=>f.endsWith('.OpenDesign-Setup.log'));
-          outcome.advice=logs.some(f=>/Win32=206.*retry/i.test(readFileSync(join(process.env.LOCALAPPDATA,f),'utf16le')));
-          save();
-          if(result.status===0){
-            installed(outcome.state,false);
-            outcome.manifest=Object.entries(JSON.parse(readFileSync(join(stage,'files.json')))).every(([rel,hash])=>digest(within(root,join(root,rel)))===hash.toLowerCase());
-            if(!outcome.manifest)throw Error('manifest mismatch');
-            const remove=within(scratch,join(scratch,'remove.exe'));
-            copyFileSync(within(root,join(root,uninstall)),remove);
-            outcome.remove=code(call(remove,['/S','_?='+root]));
-            clean(state());
-            outcome.cleaned=true;
-          }
-          save();
-          NODE
-      - if: always() && matrix.shard <= 2
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: control-${{ matrix.shard }}
+          name: destination
           path: candidate/evidence/
           retention-days: 3
           if-no-files-found: error
