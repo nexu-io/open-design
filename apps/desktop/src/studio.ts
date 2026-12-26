@@ -151,7 +151,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     catch { console.warn("Studio storage flush unavailable during offline recovery."); }
   }
   const failed = attachStudioRecovery(win, destination =>
-    ready() && !projectsFor(win)?.duplicate(destination, false), load);
+    rebuilds <= 3 && ready() && !projectsFor(win)?.duplicate(destination, false), load);
   function destinationFor(raw: string): string {
     const url = URL.parse(raw);
     const project = url && raw.startsWith(studio) && isStudioSite(raw) &&
@@ -353,14 +353,15 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     }
   }, 3000);
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
-  let firstOpen = launch;
+  let firstOpen = true;
   // A renderer crash during account preparation can already have opened
   // recovery. A second navigation here would invalidate close consent.
   return (url = studio) => {
-    if (rebuilds) return;
+    const first = firstOpen;
+    firstOpen = false;
+    if (first && rebuilds) return;
     expiredViews.delete(view);
     clearStudioRecovery(view);
-    load(safePage ?? url, firstOpen);
-    firstOpen = undefined;
+    load(safePage ?? url, first ? launch : undefined);
   };
 }

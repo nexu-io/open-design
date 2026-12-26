@@ -992,3 +992,49 @@ for (const change of ["double click", "close", "new document", "new target", "na
     assert.ok(!f.log.includes("load:" + studio + "project/other"));
   });
 }
+
+function cleanDocument(view) {
+  view.isLoadingMainFrame = () => false;
+  view.mainFrame = {};
+  view.mainFrame.framesInSubtree = [view.mainFrame];
+  view.session.protocol = { handle() {}, unhandle() {} };
+  view.executeJavaScriptInIsolatedWorld = async world => world === 1001;
+  const load = view.loadURL.bind(view);
+  view.loadURL = async url => { if (!url.startsWith("od-close:")) await load(url); };
+}
+
+for (const crash of [false, true]) it("opens Studio after first guest sign-in, prior crash=" + crash, budget, async t => {
+  const f = await setup(t, true);
+  const win = f.window(), view = win.webContents;
+  cleanDocument(view);
+  view.emit("did-navigate", {}, studio, 200);
+  if (crash) {
+    view.emit("render-process-gone", {}, { reason: "crashed" });
+    assert.match(view.getURL(), /^data:/);
+    view.emit("did-navigate", {}, view.getURL(), 200);
+  }
+  const load = win.loadURL.bind(win);
+  win.loadURL = async url => { await load(url); view.emit("did-navigate", {}, url, 200); };
+  await f.attempt("A");
+  assert.equal(win, f.window());
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  assert.equal(view.getURL(), studio);
+});
+
+it("does not resume automatic network retries after the crash limit", budget, async t => {
+  const f = await setup(t, true);
+  const view = f.window().webContents;
+  cleanDocument(view);
+  let notices = 0;
+  dialog.showErrorBox = () => notices++;
+  view.emit("did-fail-load", {}, -106, "", studio + "editor/one", true);
+  view.emit("did-navigate", {}, view.getURL(), -1);
+  f.log.length = 0;
+  for (let i = 0; i < 4; i++) {
+    view.emit("render-process-gone", {}, { reason: "crashed" });
+    if (i < 3) view.emit("did-navigate", {}, view.getURL(), -1);
+  }
+  assert.equal(notices, 1);
+  powerMonitor.emit("resume");
+  assert.equal(f.log.length, 3);
+});
