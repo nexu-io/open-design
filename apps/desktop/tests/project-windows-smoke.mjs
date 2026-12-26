@@ -15,6 +15,7 @@ import { attachQuit } from "../dist/quit.js";
 import { allDownloads } from "../dist/window-downloads.js";
 
 const exit = app.exit.bind(app);
+dialog.showErrorBox = (_, message) => { console.error(message); exit(1); };
 setTimeout(() => exit(1), process.argv.includes("mac-editor") ? 65000 : 20000).unref();
 
 app.whenReady().then(async () => {
@@ -33,8 +34,21 @@ app.whenReady().then(async () => {
   const destination = studio + "editor/two?temporary=1#selection";
   let popupSeen, previewDocument;
   const server = createServer((req, res) => {
-    if (previewDocument && req.url === "/studio/api/projects/one/raw/preview.html?theme=1") {
+    if (previewDocument && req.url === "/studio/api/projects/one/preview-url?file=preview.html") {
+      assert.ok(req.headers.cookie?.includes("editor=fixture"));
+      res.setHeader("Content-Type", "application/json").end(JSON.stringify({
+        url: "/api/projects/one/preview/fixture-scope/preview.html", opaqueOrigin: true,
+      }));
+    } else if (previewDocument && req.url.startsWith("/studio/api/projects/one/preview/fixture-scope/")) {
+      assert.equal(req.headers.cookie, undefined);
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      if (req.url.endsWith("app.js")) return res.setHeader("Content-Type", "text/javascript").end("window.asset = 42");
+      if (req.url.endsWith("app.css")) return res.setHeader("Content-Type", "text/css").end("body{color:rgb(12,34,56)}");
+      if (req.url.endsWith("pic.svg")) return res.setHeader("Content-Type", "image/svg+xml")
+        .end('<svg xmlns="http://www.w3.org/2000/svg" width="27" height="12"/>');
       res.setHeader("Content-Type", "text/html").end(previewDocument);
+    } else if (req.url === "/api/private") {
+      assert.fail("preview API request reached the server");
     } else if (req.url.endsWith("auth/me") || req.url.endsWith("api/projects")) {
       reads.push(req.url);
       res.setHeader("Content-Type", "application/json");
@@ -204,16 +218,30 @@ app.whenReady().then(async () => {
     const external = "https://example.org/read";
     const opened = [];
     shell.openExternal = async url => { opened.push(url); };
+    const scoped = local + "api/projects/one/preview/fixture-scope/preview.html?theme=1#part";
+    await source.session.cookies.set({ url: local, name: "editor", value: "fixture", path: "/", sameSite: "lax" });
+    await source.executeJavaScript('localStorage.account = "fixture"');
     previewDocument = `<title>Project document</title>
+      <link href="app.css" rel="stylesheet"><script src="app.js"></script>
       <style>body{margin:0}a{display:block;width:160px;height:50px}</style>
       <script>document.title="script ran"</script>
       <a href="${destination}" target="_blank">Editor</a>
-      <a href="${external}" target="_blank">External</a>`;
+      <a href="${external}" target="_blank">External</a><img src="pic.svg"><img src="/api/private">
+      <script>
+        window.probe = (async () => {
+          function blocked(read) { try { read(); return false; } catch { return true; } }
+          const api = await fetch("/api/private", {credentials:"include"}).then(()=>false,()=>true);
+          const popup = window.open("${destination}") === null;
+          window.tryNavigate = () => top.location.href = "/studio/editor/two";
+          return [api, popup, blocked(()=>document.cookie), blocked(()=>localStorage.account),
+            blocked(()=>new Worker("app.js")), window.asset, getComputedStyle(document.body).color];
+        })();
+      </script>`;
     // Use the same isolated HTTP server and preload filters as the editor.
     app.once("browser-window-created", (_, preview) => {
       const load = preview.loadURL.bind(preview);
       preview.loadURL = url => {
-        assert.equal(url, target);
+        assert.equal(url, scoped.replace(local, studio));
         return load(url.replace(studio, local));
       };
     });
@@ -224,12 +252,16 @@ app.whenReady().then(async () => {
     await popup(70);
     const [, preview] = await created;
     assert.ok(preview && preview !== first);
-    if (preview.webContents.isLoading()) await once(preview.webContents, "did-stop-loading");
-    assert.equal(preview.webContents.getURL(), target.replace(studio, local));
-    assert.equal(preview.webContents.session, source.session);
-    assert.equal(preview.webContents.getTitle(), "Project document");
+    await once(preview.webContents, "did-finish-load");
+    assert.equal(preview.webContents.getURL(), scoped);
+    assert.notEqual(preview.webContents.session, source.session);
+    assert.equal(preview.webContents.getTitle(), "script ran");
+    assert.deepEqual(await preview.webContents.executeJavaScript("window.probe"),
+      [true, true, true, true, true, 42, "rgb(12, 34, 56)"]);
+    assert.equal(await preview.webContents.executeJavaScript("document.images[0].naturalWidth"), 27);
     await focus(preview);
     const child = preview.webContents;
+    await child.executeJavaScript("window.tryNavigate(); true");
     assert.equal(await child.executeJavaScriptInIsolatedWorld(999, [{
       code: "typeof window.hasUnsent + ':' + typeof window.takeLinkClick",
     }]), "undefined:undefined");
@@ -241,12 +273,12 @@ app.whenReady().then(async () => {
       await delay(150);
     }
     assert.deepEqual(opened, [external]);
-    assert.equal(child.getURL(), target.replace(studio, local));
+    assert.equal(child.getURL(), scoped);
     assert.equal(windows.length, 1);
     assert.equal(BrowserWindow.getAllWindows().length, 2);
     assert.equal(source.getURL(), studio + "editor/one");
     assert.equal(await source.executeJavaScript("document.querySelector('textarea').value"), "draft");
-    console.log("PASS preview opened with the same session and retained the editor draft");
+    console.log("PASS scoped preview loaded private assets, blocked API, storage, workers and navigation, retained draft");
     return exit(0);
   }
   await popup();

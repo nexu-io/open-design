@@ -21,7 +21,11 @@ const native = "data:text/javascript," + encodeURIComponent(`
       app.preview = this;
       this.options = options;
       this.webContents = Object.assign(new EventEmitter(), {
-        session: options.webPreferences.session, getURL: () => this.url,
+        session: Object.assign(new EventEmitter(), {
+          webRequest: { onHeadersReceived(fn) { this.headers = fn; }, onBeforeRequest() {} },
+          setPermissionCheckHandler(fn) { this.check = fn; },
+          setPermissionRequestHandler(fn) { this.request = fn; },
+        }), getURL: () => this.url,
         setWindowOpenHandler(handler) { this.popup = handler; }, isDestroyed: () => false,
       });
     }
@@ -734,6 +738,14 @@ it("keeps project content out of the editor group: " + file, budget, async t => 
   view.session.setPermissionCheckHandler = handler => { check = handler; };
   view.session.setPermissionRequestHandler = handler => { requestPermission = handler; };
   installStudioPermissions(view);
+  const path = file === "powered/index.html" ? "index.html" : file.startsWith("raw/") ? "nested/preview.html" : "preview.html";
+  const scoped = "/api/projects/one/preview/fixture-scope/" + path;
+  view.session.fetch = async (endpoint, options) => {
+    assert.equal(endpoint, studio + "api/projects/one/preview-url?file=" + encodeURIComponent(path));
+    assert.equal(options.credentials, "include");
+    assert.equal(options.redirect, "error");
+    return Response.json({ url: scoped, opaqueOrigin: true });
+  };
   const request = { url, referrer: { url: view.getURL() } };
   view.executeJavaScriptInIsolatedWorld = async () => undefined;
   view.popup(request);
@@ -748,7 +760,8 @@ it("keeps project content out of the editor group: " + file, budget, async t => 
   await tick();
   const preview = app.preview;
   assert.equal(window(), second);
-  assert.equal(preview.options.webPreferences.javascript, false);
+  assert.notEqual(preview.options.webPreferences.javascript, false);
+  assert.match(preview.options.webPreferences.partition, /^preview-/);
   assert.equal(preview.options.webPreferences.preload, undefined);
   assert.equal(preview.options.parent, first);
   const child = preview.webContents;
@@ -757,11 +770,43 @@ it("keeps project content out of the editor group: " + file, budget, async t => 
   requestPermission(child, "clipboard-sanitized-write", allowed => assert.equal(allowed, false), details);
   assert.equal(child.popup({ url: studio + "editor/three" }).action, "deny");
   assert.equal(window(), second);
-  assert.equal(preview.webContents.getURL(), url);
-  assert.equal(preview.webContents.session, view.session);
+  const expected = new URL(url);
+  expected.pathname = "/studio" + scoped;
+  expected.searchParams.delete("path");
+  assert.equal(child.getURL(), expected.href);
+  assert.notEqual(child.session, view.session);
+  assert.equal(child.session.check(child, "geolocation"), false);
+  child.session.request(child, "notifications", allowed => assert.equal(allowed, false));
+  child.session.webRequest.headers({ url: expected.href, resourceType: "mainFrame", responseHeaders: {
+    "content-security-policy": ["default-src 'self'"],
+  } }, ({ responseHeaders }) => {
+    const policy = responseHeaders["content-security-policy"];
+    assert.equal(policy[0], "default-src 'self'");
+    assert.match(policy[1], /sandbox allow-scripts;/);
+    assert.match(policy[1], /connect-src 'none'/);
+  });
   assert.equal(view.getURL(), studio + "editor/one");
   first.destroy();
   assert.ok(preview.isDestroyed());
+});
+
+it("closes the preview without falling back to raw HTML on a mismatched scope", budget, async t => {
+  const { first } = await pair(t);
+  const view = first.webContents;
+  const url = studio + "api/projects/one/raw/index.html";
+  view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
+  let failures = 0;
+  dialog.showErrorBox = () => { failures++; };
+  for (const [path, opaqueOrigin] of [["two/preview/fixture-scope/index.html", true],
+    ["one/preview/fixture-scope/other.html", true], ["one/preview/fixture-scope/index.html", false]]) {
+    view.session.fetch = async () => Response.json({ url: "/api/projects/" + path, opaqueOrigin });
+    view.popup({ url, referrer: { url: view.getURL() } });
+    await tick();
+    assert.ok(app.preview.isDestroyed());
+    assert.equal(app.preview.webContents.getURL(), undefined);
+  }
+  assert.equal(failures, 3);
+  assert.equal(view.getURL(), studio + "editor/one");
 });
 
 it("focuses duplicate project requests including pending loads and closes only one sibling", budget, async t => {

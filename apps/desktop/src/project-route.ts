@@ -11,7 +11,7 @@ export function projectId(raw: string): string | undefined {
 
 // These endpoints serve the project's own bytes, including arbitrary HTML.
 export const previewPatterns: string[] = [studio, "https://apps.open-design.ai/"].flatMap(base =>
-  ["raw", "powered"].map(route => base + "api/projects/*/" + route + "*"));
+  ["raw", "powered", "preview/"].map(route => base + "api/projects/*/" + route + "*"));
 
 export function studioRole(raw: string): "editor" | "preview" | undefined {
   const url = URL.parse(raw);
@@ -24,7 +24,7 @@ export function studioRole(raw: string): "editor" | "preview" | undefined {
   if (preview.test(path)) return "preview";
   try {
     path = decodeURIComponent(path).replace(/^\/+/, "/").toLowerCase();
-    if (!preview.test(path) && !/^\/auth(?:\/|$)/.test(path)) return "editor";
+    if (!preview.test(path) && !/^\/api\/projects\/[^/]+\/preview\//.test(path) && !/^\/auth(?:\/|$)/.test(path)) return "editor";
   } catch { /* Reject malformed paths. */ }
   return;
 }

@@ -36,7 +36,7 @@ export function attachProjectWindows(
   function open(url?: string) {
     if (win.isDestroyed() || !ready()) return;
     const role = url && studioRole(url);
-    if (url && role === "preview") return openProjectPreview(win, url);
+    if (url && role === "preview") return openProjectPreview(win, url, zh);
     const id = url && projectId(url);
     if (url && (!role || (id && focus(id, true)))) return;
     // Bound popup fan-out even when a page loops window.open.
