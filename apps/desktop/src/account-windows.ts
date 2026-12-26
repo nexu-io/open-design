@@ -2,7 +2,7 @@ import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -16,7 +16,7 @@ import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
-import { resumeExpiredStudio, studio } from "./studio.js";
+import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
 
 const schema = z.strictObject({
   guest: z.string().uuid(),
@@ -122,7 +122,33 @@ export async function openAccountWindows(
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
-        if (!signal.aborted && idle() && !win.isDestroyed()) resumeExpiredStudio(win.webContents);
+        if (signal.aborted || !idle() || win.isDestroyed()) return;
+        const view = win.webContents;
+        const url = view.getURL();
+        // An old-cookie request can navigate again to local recovery. Bound the
+        // entire wait so a stalled document cannot block another sign-in.
+        if (view.isLoadingMainFrame()) {
+          const until = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
+          win.once("closed", cancel);
+          try {
+            do {
+              await once(view, "did-stop-loading", { signal: until });
+              if (until.aborted || !idle() || win.isDestroyed()) return;
+            } while (view.isLoadingMainFrame());
+          } catch { return; }
+          finally { win.off("closed", cancel); }
+        }
+        const current = view.getURL();
+        if (!isStudioSite(current)) return resumeExpiredStudio(view);
+        if (current !== url) return;
+        const decision = await confirmLeave(win, undefined, signal);
+        if (decision === "cancel" || signal.aborted || !idle() || win.isDestroyed() || view.getURL() !== url) return;
+        if (decision === "discard") {
+          const allow = (event: Electron.Event): void => event.preventDefault();
+          view.once("will-prevent-unload", allow);
+          view.once("did-stop-loading", () => view.off("will-prevent-unload", allow));
+        }
+        view.reload();
         return;
       }
       const decision = await confirmLeave(win, undefined, signal);
