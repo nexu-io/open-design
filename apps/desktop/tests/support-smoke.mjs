@@ -50,7 +50,8 @@ app.once("browser-window-created", (_, win) => {
       const count = () => JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
       const history = count() - 1;
       if (history >= 3) assert.equal(app.isHardwareAccelerationEnabled(), false);
-      app.once("quit", () => {
+      app.once("quit", (_, code) => {
+        assert.equal(code, 0);
         const expected = history + Number(gpu || renderer);
         console.log("boot history", history, "disk", count(), "expected", expected);
         assert.equal(count(), expected);

@@ -134,6 +134,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   if (process.platform === "darwin") attachFooterVisibility(view);
   const recovery = recoveryPage(zh);
   const expired = recoveryPage(zh, false, true);
+  const safePage = safe ? recoveryPage(zh, true) : undefined;
   function load(url: string, first?: HealthReports): void {
     if (view.isDestroyed()) return;
     // did-fail-load owns recovery. Never log a URL carrying authentication details.
@@ -295,8 +296,8 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
         "The page keeps crashing. Quit and reopen OpenDesign.", "页面反复崩溃，请退出并重新打开 OpenDesign。"));
       return;
     }
-    const page = view.getURL();
-    if (retryTarget(view) || page === expired || page === recovery || page === recoveryPage(zh, true)) load(page);
+    const page = view.getURL() || safePage;
+    if (page && (retryTarget(view) || page === expired || page === recovery || page === safePage)) load(page);
     else recover();
   });
   // Preserve the live editor and its pending writes during a temporary disconnect.
@@ -329,11 +330,13 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   }, 3000);
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
   let firstOpen = launch;
+  // A renderer crash during account preparation can already have opened
+  // recovery. A second navigation here would invalidate close consent.
   return (url = studio) => {
+    if (rebuilds) return;
     expiredViews.delete(view);
     clearStudioRecovery(view);
-    const first = firstOpen;
+    load(safePage ?? url, firstOpen);
     firstOpen = undefined;
-    load(safe ? recoveryPage(zh, true) : url, first);
   };
 }

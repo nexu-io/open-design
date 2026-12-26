@@ -19,7 +19,7 @@ const { retryTarget } = await import("../dist/studio-recovery.js");
 const { confirmLeave, isCloseProbe } = await import("../dist/close.js");
 hooks.deregister();
 
-function editor(t, platform = "darwin") {
+function editor(t, platform = "darwin", safe = false) {
   const inserted = [], removed = [];
   let current = studio, destroyed = false;
   const view = Object.assign(new EventEmitter(), {
@@ -39,7 +39,8 @@ function editor(t, platform = "darwin") {
   t.after(close);
   const original = Object.getOwnPropertyDescriptor(process, "platform")!;
   Object.defineProperty(process, "platform", { ...original, value: platform });
-  try { attachStudio(win, false, assert.fail); }
+  let open;
+  try { open = attachStudio(win, false, assert.fail, safe); }
   finally { Object.defineProperty(process, "platform", original); }
   function navigate(url) {
     view.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
@@ -51,7 +52,7 @@ function editor(t, platform = "darwin") {
     current = url;
     view.emit("did-navigate-in-page", {}, url, true);
   }
-  return { win, view, inserted, removed, navigate, changeRoute, close };
+  return { win, view, inserted, removed, navigate, changeRoute, close, open };
 }
 
 it("applies the user visibility rule in each Mac Studio document, including reloads and siblings", async t => {
@@ -184,4 +185,15 @@ it("rebuilds a crashed recovery document without resetting the project or the cr
   navigate(project);
   view.emit("render-process-gone", {}, { reason: "crashed" });
   assert.equal(loads.length, 5);
+});
+
+for (const safe of [false, true]) it(`preserves early crash recovery through account initialization (safe=${safe})`, t => {
+  const { view, open } = editor(t, "linux", safe);
+  view.getURL = () => "";
+  const loads = [];
+  view.session.flushStorageData = () => {};
+  view.loadURL = async url => { loads.push(url); };
+  view.emit("render-process-gone", {}, { reason: "crashed" });
+  open();
+  assert.deepEqual(loads, [recoveryPage(false, safe)]);
 });
