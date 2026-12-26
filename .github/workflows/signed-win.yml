@@ -1,0 +1,44 @@
+name: Signed Windows acceptance
+on:
+  push:
+    branches: [heggria/beta4-signed-win]
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.run_attempt == 1
+    runs-on: windows-2025
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare ephemeral receiver
+        id: receiver
+        timeout-minutes: 2
+        run: node scripts/signed/receive.mjs prepare
+      - if: steps.receiver.outputs.signed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: win-recipient
+          path: |
+            ${{ runner.temp }}/win-private/public/receiver.pem
+            ${{ runner.temp }}/win-private/public/filename
+          retention-days: 1
+          if-no-files-found: error
+      - name: Verify packages
+        timeout-minutes: 32
+        run: node scripts/signed/receive.mjs receive
+      - name: Run standard-user desktop checks
+        timeout-minutes: 26
+        run: ./scripts/signed/controller.ps1
+      - if: always()
+        timeout-minutes: 2
+        run: ./scripts/signed/cleanup.ps1
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: win-evidence
+          path: ${{ runner.temp }}/win-results/*.jsonl
+          retention-days: 1
+          if-no-files-found: error

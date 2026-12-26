@@ -1,0 +1,163 @@
+﻿param([string]$scenario,[int]$version,[int]$session)
+$ErrorActionPreference = 'Stop'
+$channel = "C:\ODWin\$scenario"
+function Record($data) {
+    [IO.File]::AppendAllText("$channel\checks.jsonl", (ConvertTo-Json $data -Compress) + "`n")
+}
+function Network($mode) {
+    $file = "$channel\$mode"
+    [IO.File]::WriteAllText($file,'')
+    $until = [DateTime]::UtcNow.AddSeconds(20)
+    while ([IO.File]::Exists($file)) {
+        if ([DateTime]::UtcNow -gt $until) { throw 'network' }
+        Start-Sleep -Milliseconds 50
+    }
+}
+function Setup($package, $expected) {
+    $script:stage = "setup-$package"
+    $proc = Start-Process "C:\ODWin\$package.exe" -ArgumentList '/S' -PassThru
+    if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw 'setup' }
+    Record @{ package=$package; code=$proc.ExitCode; expected=$expected }
+    if ($proc.ExitCode -ne $expected) { throw 'setup' }
+}
+function Inspect($build) {
+    $script:stage = 'registration'
+    $record = Get-ItemProperty $key
+    if ($record.InstallLocation -ne $root -or $record.DisplayName -ne 'OpenDesign' -or
+        $record.DisplayVersion -cne "1.0.0-beta.$build" -or $record.UninstallString -ne ('"'+$uninstall+'"') -or
+        !(Test-Path $exe) -or !(Test-Path $uninstall)) { throw 'registration' }
+    $script:stage = 'links'
+    foreach ($link in $links) {
+        if (![BetaLink]::Targets($link,$exe) -or [BetaLink]::AppId($link,'') -cne $id) { throw 'link' }
+    }
+    Record @{ registration=$record.DisplayVersion; links=$links.Count; installed=$true }
+}
+function Launch {
+    $script:stage = 'window'
+    Remove-Item $log -Force -ErrorAction SilentlyContinue
+    $script:app = Start-Process $exe -ArgumentList "--force-renderer-accessibility --log-net-log=$log" -PassThru
+    $until = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        if ($app.HasExited -or [DateTime]::UtcNow -gt $until) { throw 'window' }
+        Start-Sleep -Milliseconds 50
+        $script:win = [DesktopUI]::Window($app.Id)
+    } while ($win -eq [IntPtr]::Zero)
+    if (!(Test-Path "$dataDir\profile")) { throw 'profile' }
+    Record @{ visible=$true; profile=$true; focused=[DesktopUI]::Focus($win); pid=$app.Id }
+}
+function Quit($mode,$iteration) {
+    $script:stage = 'quit'
+    [DesktopUI]::Seen.Clear()
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    [DesktopUI]::Key($win,'^q')
+    while (!$app.WaitForExit(25) -and $watch.ElapsedMilliseconds -lt 12000) {
+        [void][DesktopUI]::Dialogs($app.Id)
+    }
+    $elapsed = $watch.ElapsedMilliseconds
+    $code = if ($app.HasExited) { $app.ExitCode }
+    Start-Sleep -Milliseconds 650
+    $left = @(Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue).Count
+    $errors = @()
+    if (Test-Path $log) {
+        $raw = [IO.File]::ReadAllText($log)
+        $errors = @([regex]::Matches($raw,'"net_error":\s*(-\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
+        Remove-Item $log -Force -ErrorAction SilentlyContinue
+    }
+    Record @{ mode=$mode; iteration=$iteration; dialogs=[DesktopUI]::Seen.Count; ms=$elapsed; code=$code; remaining=$left; netErrors=$errors }
+    if ($null -eq $code -or $code -ne 0 -or $left -or [DesktopUI]::Seen.Count -gt 1) { throw 'quit' }
+}
+function Remove-App {
+    $script:stage = 'uninstall'
+    $copy = "$env:TEMP\remove.exe"
+    Copy-Item $uninstall $copy
+    $proc = Start-Process $copy -ArgumentList "/S _?=$root" -PassThru
+    if (!$proc.WaitForExit(60000)) { $proc.Kill(); throw 'uninstall' }
+    Remove-Item $copy
+    if ($proc.ExitCode -or (Test-Path $root) -or (Test-Path $key) -or ($links | Where-Object { Test-Path $_ }) -or !(Test-Path $dataDir)) { throw 'uninstall' }
+    Record @{ uninstalled=$true; profileRetained=$true }
+}
+function Exercise($mode,$iteration) {
+    $script:stage = 'network'
+    if ($mode -eq 'draft') { Network online } else { Network $mode }
+    Launch
+    if ($mode -eq 'draft') {
+        $script:stage = 'draft'
+        $until = [DateTime]::UtcNow.AddSeconds(25)
+        do {
+            Start-Sleep -Milliseconds 800
+            $draft = [DesktopUI]::Draft($win)
+        } while ($draft -ne 1 -and [DateTime]::UtcNow -lt $until)
+        Record @{ draft=$draft }
+        if ($draft -ne 1) { throw 'draft' }
+        Network offline
+        [DesktopUI]::Key($win,'^r')
+        Start-Sleep -Milliseconds 500
+        [DesktopUI]::Seen.Clear()
+        [void][DesktopUI]::Dialogs($app.Id)
+        Record @{ reloadDialogs=[DesktopUI]::Seen.Count }
+        Start-Sleep -Milliseconds 300
+    } else { Start-Sleep -Milliseconds 2300 }
+    Quit $mode $iteration
+    Network online
+}
+try {
+    $stage = 'identity'
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $admin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $profilePath = [Environment]::GetFolderPath('UserProfile')
+    $env:USERPROFILE = $profilePath
+    $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+    $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+    $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
+    [IO.Directory]::CreateDirectory($env:TEMP) | Out-Null
+    $name = $identity.Name.Split('\')[-1]
+    $current = [Diagnostics.Process]::GetCurrentProcess().SessionId
+    Record @{ admin=$admin; session=$current; chinese=($name -match '[一-龥]'); ownProfile=($profilePath -eq "C:\Users\$name"); ownTemp=($env:TEMP -eq "$profilePath\AppData\Local\Temp") }
+    if ($admin -or !$current -or $current -ne $session -or $profilePath -ne "C:\Users\$name" -or
+        $env:TEMP -ne "$profilePath\AppData\Local\Temp" -or $env:APPDATA -ne "$profilePath\AppData\Roaming" -or
+        ($scenario -ne 'standard' -and $name -notmatch '[一-龥]')) { throw 'identity' }
+    $stage = 'desktop'
+    Add-Type -Path C:\ODWin\ui.dll
+    Record @{ interactive=[DesktopUI]::Interactive() }
+    if (![DesktopUI]::Interactive()) { throw 'desktop' }
+    $root = "$env:LOCALAPPDATA\Programs\OpenDesign Next Test"
+    $exe = "$root\OpenDesign Next Test.exe"
+    $uninstall = "$root\Uninstall OpenDesign Next Test.exe"
+    $dataDir = "$env:APPDATA\OpenDesign Next Test\unified-v1"
+    $log = "$channel\net.json"
+    $id = 'io.open-design.desktop.next.test'
+    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
+    $links = @('DesktopDirectory','Programs' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) 'OpenDesign.lnk' })
+    if ((Test-Path $root) -or (Test-Path $key) -or (Test-Path $dataDir)) { throw 'dirty' }
+    if ($scenario -eq 'fresh') {
+        Setup target 0
+    } else {
+        Setup base 0
+        Inspect 3
+        Launch
+        Quit baseline 0
+        $stage = 'setting'
+        $prefs = "$dataDir\preferences.json"
+        $setting = '{"minReaderVersion":1,"writerVersion":1,"data":{"hardwareAcceleration":true,"downloadNotifications":false,"taskNotifications":false}}'
+        [IO.File]::WriteAllText($prefs,$setting)
+        if ($version -eq 3) { Setup target 11 } else { Setup target 0 }
+    }
+    Inspect $version
+    Launch
+    Quit installed 0
+    if ($scenario -ne 'fresh') {
+        $stage = 'setting-retained'
+        if ([IO.File]::ReadAllText($prefs) -cne $setting) { throw 'setting' }
+        Record @{ settingRetained=$true; upgraded=($version -eq 4) }
+    }
+    if ($scenario -eq 'standard') {
+        foreach ($mode in 'offline','refused','draft') { Exercise $mode 1 }
+    }
+    Remove-App
+    exit 0
+} catch {
+    Record @{ failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
+    exit 1
+} finally {
+    Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
