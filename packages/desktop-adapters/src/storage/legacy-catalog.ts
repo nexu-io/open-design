@@ -1,7 +1,8 @@
 import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createSiblingDirectory } from "./staging.js";
 import { sqlitePath } from "./sqlite-path.js";
 
 export type LegacyErrorCode =
@@ -233,7 +234,7 @@ export function readLegacyCatalog(
 
   let dir: string | null = null;
   try {
-    dir = mkdtempSync(join(scratch, "od-catalog-"));
+    dir = createSiblingDirectory(join(scratch, "od-catalog-"));
     try {
       chmodSync(dir, 0o700);
     } catch {

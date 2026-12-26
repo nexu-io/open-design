@@ -1,22 +1,16 @@
 import { WINDOWS_RESERVED_DEVICE_RE } from "@open-design/desktop-core";
-import { createHash, randomBytes } from "node:crypto";
+import { publishFile } from "../storage/publish-file.js";
+import { createHash } from "node:crypto";
 import {
   closeSync,
   constants,
   fstatSync,
-  fsyncSync,
-  linkSync,
   lstatSync,
   openSync,
   opendirSync,
   readdirSync,
-  readFileSync,
   readSync,
   realpathSync,
-  copyFileSync,
-  rmSync,
-  unlinkSync,
-  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -1003,49 +997,16 @@ export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackag
     throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
   }
 
-  const tmpPath = join(canonicalParent, `.od-offline-${randomBytes(8).toString("hex")}.tmp`);
-  let fd: number | null = null;
   try {
-    fd = openSync(
-      tmpPath,
-      constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    let offset = 0;
-    while (offset < pkg.bytes.length) {
-      const written = writeSync(fd, pkg.bytes, offset, pkg.bytes.length - offset);
-      if (written <= 0) {
-        throw new LegacyAdapterError("DISK_FULL", "Short write while writing offline export package");
-      }
-      offset += written;
-    }
-    fsyncSync(fd);
-    closeSync(fd);
-    fd = null;
-
-    const reread = readFileSync(tmpPath);
-    if (!verifyOffline(reread, pkg.sha256)) {
-      throw new LegacyAdapterError("INVALID_PACKAGE", "Offline export verification failed after write");
-    }
-
-    try {
-      linkSync(tmpPath, canonicalTarget);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (!code || !["EPERM", "ENOSYS", "EXDEV", "ENOTSUP"].includes(code)) throw error;
-      copyFileSync(tmpPath, canonicalTarget, constants.COPYFILE_EXCL);
-    }
-    unlinkSync(tmpPath);
+    publishFile(canonicalTarget, pkg.bytes, {
+      kind: "export",
+      verify(bytes) {
+        if (!verifyOffline(bytes, pkg.sha256)) {
+          throw new LegacyAdapterError("INVALID_PACKAGE", "Offline export verification failed after write");
+        }
+      },
+    });
   } catch (err) {
-    if (fd !== null) {
-      try {
-        closeSync(fd);
-      } catch {
-        // Ignore close errors during cleanup.
-      }
-      fd = null;
-    }
-    rmSync(tmpPath, { force: true });
     if (err instanceof LegacyAdapterError) throw err;
     if ((err as NodeJS.ErrnoException).code === "EEXIST") {
       throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");

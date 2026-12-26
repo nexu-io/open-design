@@ -1,5 +1,5 @@
 import { constants, link, lstat, mkdtemp, open, rm, rmdir, type FileHandle } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, toNamespacedPath } from "node:path";
 import { directoryId, fileId } from "../storage/staging.js";
 
 export interface DownloadPart { readonly path: string; readonly directoryId: string; readonly fileId: string }
@@ -24,7 +24,8 @@ async function ownsPart(part: DownloadPart): Promise<boolean> {
 }
 
 export async function createDownloadPart(destination: string): Promise<DownloadPart> {
-  const directory = await mkdtemp(join(dirname(destination), ".od-download-"));
+  const parent = dirname(destination);
+  const directory = join(parent, basename(await mkdtemp(toNamespacedPath(join(parent, ".od-download-")))));
   const owner = directoryId(await lstat(directory, { bigint: true }));
   const path = join(directory, "part");
   const handle = await open(path, "wx", 0o600);

@@ -3,20 +3,17 @@ import {
   constants as fsConstants,
   closeSync,
   fstatSync,
-  fsyncSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
   renameSync,
-  unlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { z } from "zod";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
-import { sleepSyncMs, withFileLock } from "./file-lock.js";
+import { publishFile } from "./publish-file.js";
+import { withFileLock } from "./file-lock.js";
 
 export interface VersionedJsonEnvelope<T> {
   readonly minReaderVersion: number;
@@ -30,7 +27,7 @@ export interface SafeJsonFileOptions<T> {
   readonly currentReaderVersion: number;
   readonly currentWriterVersion: number;
   readonly lockTimeoutMs?: number | undefined;
-  /** Only for replaceable preferences. Unreadable files and future readers still fail closed. */
+  /** Back up damaged preferences before replacing them. Unreadable files and future readers still fail closed. */
   readonly replaceMalformedHeader?: boolean | undefined;
   /** Read-only compatibility for an older layout reader. Writes still reject future writers. */
   readonly allowCompatibleWriter?: boolean;
@@ -120,27 +117,32 @@ export class SafeJsonFile<T> {
   public quarantineCorrupt(): void {
     const { filePath } = this.opts;
     assertNoSymlinkPath(filePath);
-    withFileLock(resolveJsonLockPath(filePath), this.opts.lockTimeoutMs ?? DEFAULT_JSON_LOCK_TIMEOUT_MS, () => {
-      const before = lstatSync(filePath, { bigint: true });
-      try { this.read(); }
-      catch (error) {
-        if (!(error instanceof JsonStorageError) || error.kind !== "corrupt") throw error;
-        assertNoSymlinkPath(filePath);
-        const current = lstatSync(filePath, { bigint: true });
-        if (!current.isFile() || before.dev !== current.dev || before.ino !== current.ino ||
-            before.mtimeNs !== current.mtimeNs || before.size !== current.size) throw Error("JSON file changed");
-        renameSync(filePath, filePath + ".corrupt-" + randomBytes(16).toString("hex"));
-        return;
-      }
-      throw Error("Preserve valid or newer file");
-    });
+    withFileLock(resolveJsonLockPath(filePath), this.opts.lockTimeoutMs ?? DEFAULT_JSON_LOCK_TIMEOUT_MS, () => this.moveCorrupt());
+  }
+
+  private moveCorrupt(): void {
+    const { filePath } = this.opts;
+    const before = lstatSync(filePath, { bigint: true });
+    try { this.read(); }
+    catch (error) {
+      if (!(error instanceof JsonStorageError) || error.kind !== "corrupt") throw error;
+      assertNoSymlinkPath(filePath);
+      const current = lstatSync(filePath, { bigint: true });
+      if (!current.isFile() || before.dev !== current.dev || before.ino !== current.ino ||
+          before.mtimeNs !== current.mtimeNs || before.size !== current.size) throw Error("JSON file changed");
+      renameSync(filePath, filePath + ".corrupt-" + randomBytes(16).toString("hex"));
+      return;
+    }
+    throw Error("Preserve valid or newer file");
   }
 
   private readExistingHeader(): VersionedJsonEnvelope<unknown> | null {
-    try { return this.decode(); }
+    if (!this.opts.replaceMalformedHeader) return this.decode();
+    try { return this.read(); }
     catch (error) {
-      if (this.opts.replaceMalformedHeader && error instanceof JsonStorageError && error.kind === "corrupt") return null;
-      throw error;
+      if (!(error instanceof JsonStorageError) || error.kind !== "corrupt") throw error;
+      this.moveCorrupt();
+      return null;
     }
   }
 
@@ -172,49 +174,26 @@ export class SafeJsonFile<T> {
         minReaderVersion = Math.max(header?.minReaderVersion ?? 1, minReaderVersion);
       }
       const envelope = { minReaderVersion, writerVersion: currentWriterVersion, data: validated };
-      const temp = `${filePath}.${process.pid}.${randomBytes(8).toString("hex")}.tmp`;
-      const flags = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | (fsConstants.O_NOFOLLOW ?? 0);
-      const fd = openSync(temp, flags, 0o600);
-      let moved = false;
-      try {
-        try {
-          writeFileSync(fd, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
-          fsyncSync(fd);
-        } finally { closeSync(fd); }
-
-        if (mode === "create") {
-          try { linkSync(temp, filePath); return envelope; }
-          catch (error) {
-            const code = (error as NodeJS.ErrnoException).code;
-            if (!code || !["EEXIST", "EXDEV", "ENOSYS", "ENOTSUP", "EPERM"].includes(code)) throw error;
-            const winner = this.read();
-            if (winner) return winner;
-            if (code === "EEXIST") throw error;
-            // Volumes without hard links rely on the cross-process writer lock.
-            renameSync(temp, filePath);
-          }
-        } else {
-          const attempts = Math.max(1, this.opts.maxRenameAttempts ?? 25);
-          for (let attempt = 1; ; attempt++) {
-            try {
-              const current = this.readExistingHeader();
-              if (current && current.minReaderVersion > minReaderVersion) throw new JsonStorageError("future", filePath);
-              renameSync(temp, filePath);
-              break;
-            } catch (error) {
-              const code = (error as NodeJS.ErrnoException).code;
-              if (attempt >= attempts || !code || !["EPERM", "EBUSY", "EACCES"].includes(code)) throw error;
-              sleepSyncMs(Math.min(250, 25 * attempt));
-            }
-          }
-        }
-        moved = true;
-        return envelope;
-      } finally {
-        if (!moved) {
-          try { unlinkSync(temp); } catch { /* Best-effort temporary file cleanup. */ }
+      const bytes = JSON.stringify(envelope, null, 2) + "\n";
+      if (mode === "replace") {
+        publishFile(filePath, bytes, {
+          kind: "replace", attempts: Math.max(1, this.opts.maxRenameAttempts ?? 25),
+          check: () => {
+            const current = this.readExistingHeader();
+            if (current && current.minReaderVersion > minReaderVersion) throw new JsonStorageError("future", filePath);
+          },
+        });
+      } else {
+        try { publishFile(filePath, bytes, { kind: "create" }); }
+        catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          if (!code || !["EEXIST", "EXDEV", "ENOSYS", "ENOTSUP", "EPERM"].includes(code)) throw error;
+          const winner = this.read();
+          if (winner) return winner;
+          throw error;
         }
       }
+      return envelope;
     });
   }
 }

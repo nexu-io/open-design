@@ -109,3 +109,17 @@ it("disposes only the original part after publication, even if cleanup runs late
   assert.equal(readFileSync(path, "utf8"), "saved later");
   assert.equal(readFileSync(target, "utf8"), "original");
 });
+
+it("keeps the original parent for a download staged beyond the legacy Windows path limit", async () => {
+  using root = mkdtempDisposableSync(join(tmpdir(), "long-"));
+  const parent = join(root.path, "长文件夹", "a".repeat(120), "b".repeat(120));
+  mkdirSync(parent, { recursive: true });
+  const target = join(parent, "下载.txt");
+  const part = await createDownloadPart(target);
+  assert.equal(dirname(dirname(part.path)), parent);
+  writeFileSync(part.path, "contents");
+  await publishDownload(part, target);
+  await removePart(part);
+  assert.deepEqual(readdirSync(parent), [basename(target)]);
+  assert.equal(readFileSync(target, "utf8"), "contents");
+});

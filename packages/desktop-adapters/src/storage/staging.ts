@@ -1,5 +1,5 @@
 import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readSync, rmdirSync, unlinkSync, writeFileSync, type BigIntStats } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, toNamespacedPath } from "node:path";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 
 // Keep the full Windows file index. A filesystem without stable IDs cannot
@@ -23,6 +23,12 @@ const marker = ".od-owner";
 const stat = (path: string) => lstatSync(path, { bigint: true });
 const currentDirectoryId = (dir: string) => directoryId(stat(dir));
 
+// Node's mkdtemp passes a raw prefix to CreateDirectoryW. Keep the extended
+// form local to that call so comparisons and receipts use the caller's path.
+export function createSiblingDirectory(prefix: string): string {
+  return join(dirname(prefix), basename(mkdtempSync(toNamespacedPath(prefix))));
+}
+
 // Only for private local staging under the app's instance / DB open lock.
 // A receipt is compared as bytes. Never take a deletion path from disk.
 export function createPrivateStage(prefix: string): {
@@ -32,7 +38,7 @@ export function createPrivateStage(prefix: string): {
   dispose(): void;
 } {
   assertNoSymlinkPath(dirname(prefix));
-  const dir = mkdtempSync(prefix);
+  const dir = createSiblingDirectory(prefix);
   const id = currentDirectoryId(dir);
   const files = new Map<string, string>();
   return {

@@ -239,7 +239,7 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
   const f3 = (message: string) => flag("F3", file, message);
   const auth = file === "packages/desktop-core/src/auth/authorize.ts";
   const storage = file.startsWith("packages/desktop-adapters/src/storage/");
-  const stagingCaller = /^(?:apps\/desktop\/src\/download(?:s|-worker)|packages\/desktop-adapters\/src\/(?:updater\/feed|storage\/sqlite-store))\.ts$/.test(file);
+  const stagingCaller = /^(?:apps\/desktop\/src\/download(?:s|-worker)|packages\/desktop-adapters\/src\/(?:updater\/feed|legacy\/offline|storage\/(?:sqlite-store|safe-json-file)))\.ts$/.test(file);
   const {lookup, key, origin} = bindings(source);
   const sensitive = new Set(["ipcMain", "safeStorage", "AUTHORIZED_BRAND", "sqlite", "electron"]);
   function privilegedType(n: ts.Node, seen = new Set<ts.Node>()): boolean {

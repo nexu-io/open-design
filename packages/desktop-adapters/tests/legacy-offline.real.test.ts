@@ -962,7 +962,7 @@ describe("@open-design/desktop-adapters legacy 0.27.x offline recovery (real dis
       );
       assert.equal(existsSync(targetOnTinyDisk), false, "must not leave target file on ENOSPC");
       const leftovers = readdirSync(mountDir).filter(
-        (n) => n.startsWith(".od-offline-") || n === "export-enospc.json",
+        (n) => n.endsWith(".tmp") || n === "export-enospc.json",
       );
       assert.deepEqual(leftovers, [], "must clean up temporary partial files on ENOSPC");
 
