@@ -82,3 +82,11 @@ counts above describe logical work on Mac. Three queues share the same host
 and serialize package consumers, with two minutes reserved for evidence upload.
 The report expands each regression-data-macos-*-bundle using the frozen plan.
 An unfinished batch leaves missing evidence and fails the full gate.
+
+Open summary/overview.html for the Chinese, first-attempt overview. The
+classification in triage.json is provisional. Review individual artifacts
+before treating a finding as a confirmed product defect. A failed first
+attempt remains red even after a successful retry. Unsupported attachment-only
+drafts without a page guard and unsupported Shadow DOM cases remain blocked.
+Full Windows runs include four installer recovery shards and eight moves shards.
+Studio web builds and their evidence stay in the separate internal environment.

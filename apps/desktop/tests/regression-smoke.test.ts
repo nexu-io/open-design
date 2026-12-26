@@ -80,3 +80,27 @@ test("observed costs resize the next run and preserve original and minimized fai
   remember(dir, jobs, history);
   assert.equal(readdirSync(join(history, key)).length, 2);
 });
+
+test("candidate overview retains the first failure, missing rows and unsupported input", async t => {
+  const { overview } = await import("./regression/ci/overview.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "overview-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const folder = join(dir, "input");
+  mkdirSync(folder);
+  const commit = "a".repeat(40), platform = "linux-x64";
+  const rows = [
+    { id: "a", status: "fail", attempt: 1, reason: "wrong-content <script>" },
+    { id: "a", status: "pass", attempt: 2 },
+    { id: "b", status: "blocked", attempt: 1, reason: "已知限制 · 暂不支持 Shadow DOM 编辑器" },
+    { id: "c", status: "blocked", attempt: 1, reason: "SUID sandbox" },
+    { id: "d", status: "pass", attempt: 1 },
+  ];
+  writeFileSync(join(folder, "expected.json"), JSON.stringify(["a", "b", "c", "d", "e"]));
+  writeFileSync(join(folder, "results.jsonl"), rows.map(r => JSON.stringify({ ...r, commit, platform })).join("\n"));
+  const totals = overview(dir, dir, commit, [{ suite: "input", os: "ubuntu-latest", platform, artifact: "input" }]);
+  assert.deepEqual(totals, { pass: 1, fail: 1, blocked: 2, "not-run": 1, invalid: 0 });
+  const data = JSON.parse(readFileSync(join(dir, "triage.json"), "utf8"));
+  assert.equal(data.flaky, 1);
+  assert.deepEqual(data.items.map((rows: unknown[]) => rows.length), [1, 1, 1, 1]);
+  assert.doesNotMatch(readFileSync(join(dir, "overview.html"), "utf8"), /<script>/);
+});
