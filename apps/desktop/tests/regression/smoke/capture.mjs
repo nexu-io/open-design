@@ -12,14 +12,14 @@ async function sample(win) {
   } catch { /* Window closed during capture. */ }
 }
 
-app.on("browser-window-created", (_, win) => {
-  win.once("ready-to-show", () => void sample(win));
-  win.webContents.on("did-finish-load", () => void sample(win));
-});
+// Avoid forcing a compositor frame in pre-paint and renderer deadline tests.
+setTimeout(() => {
+  if (app.isReady()) void sample(BrowserWindow.getAllWindows()[0]);
+}, Number(process.env.OD_CAPTURE_AFTER)).unref();
 // Once failure has been requested, preserve its exit code even if capture hangs.
 const exit = app.exit.bind(app);
 app.exit = code => {
-  if (!code || !app.isReady()) return exit(code);
+  if (code !== 1 || !app.isReady()) return exit(code);
   const timer = setTimeout(() => exit(code), 500);
   void sample(BrowserWindow.getAllWindows()[0]).finally(() => {
     clearTimeout(timer);

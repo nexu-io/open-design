@@ -67,6 +67,8 @@ app.whenReady().then(async () => {
     const result = await attempt;
     const success = ["success", "slow-exchange", "slow-browser"].includes(mode);
     assert.equal(result?.accountId, success ? "A" : undefined);
+    // Focus is acknowledged asynchronously by the window manager. Never focus it from the test.
+    for (let i = 0; i < 50 && !win.isFocused(); i++) await delay(10);
     assert.ok(win.isVisible() && win.isFocused());
     if (mode === "cancel" || mode === "slow-browser") assert.match(notices[0], /Waiting for browser sign-in/);
     else if (mode === "timeout") assert.match(notices[0], /timed out/);

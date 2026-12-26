@@ -80,12 +80,14 @@ async function run(c) {
     const env = environment(base, root);
     const file = join(tests, c.file);
     env.OD_FIXTURE = file;
+    env.OD_CAPTURE_AFTER = String(c.timeout - 1500);
     if (flags.length && c.node && c.file.endsWith("-smoke.mjs")) {
       env.ELECTRON_BIN = join(base, "launch");
       env.OD_BIN = electron;
       writeFileSync(env.ELECTRON_BIN, '#!/bin/sh\nexec "$OD_BIN" ' + flags.join(" ") + ' "$@"\n', { mode: 0o700 });
     }
     for (const [index, stage] of c.stages.entries()) {
+      rmSync(env.OD_FRAME, { force: true });
       const args = c.node ? [file, ...(c.file === "account-restart.mjs" ? [electron] : []), ...flags]
         : [...flags, "--user-data-dir=" + root, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
           join(import.meta.dirname, "capture.mjs"), ...(c.name === "jobs" ? [root] : stage)];
@@ -100,7 +102,9 @@ async function run(c) {
         shot = id + ".png";
         copyFileSync(env.OD_FRAME, join(out, shot));
       }
-      steps.push({ name: log, status: reason ? "fail" : "pass", shot });
+      const checks = output.split(/\r?\n/).filter(line => /^PASS |^204 1 |^quit before debounce |API 401 passed|AssertionError/.test(line));
+      const assertion = checks.length ? sanitize(checks.join(" · ")).slice(0, 1000) : undefined;
+      steps.push({ name: log, status: reason ? "fail" : "pass", shot, assertion });
       if (reason) break;
     }
   } catch (e) { reason = sanitize(e.message); }

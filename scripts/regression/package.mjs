@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { createReadStream, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { cpSync, createReadStream, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 // Supplied packages come from the caller's own run. Never accept a URL or fall back on a hash mismatch.
@@ -15,11 +15,11 @@ export async function verify(root, { path, sha256 }) {
   return file;
 }
 
-export async function installer(target) {
+export async function installer(target, native = false) {
   const mac = process.platform === "darwin";
-  const supplied = process.env.OD_PACKAGES;
-  if (supplied) {
-    const path = await verify("packages-in", JSON.parse(supplied)[target]);
+  const supplied = !native && process.env.OD_PACKAGE_PATH;
+  if (supplied || (!native && process.env.OD_PACKAGE_SHA256)) {
+    const path = await verify("out/rehearsal", { path: supplied, sha256: process.env.OD_PACKAGE_SHA256 });
     return [mac ? "--dmg" : "--exe", path];
   }
   const out = resolve("out/rehearsal");
@@ -27,7 +27,9 @@ export async function installer(target) {
   execFileSync(process.execPath, ["packaging/internal/build.mjs", target], {
     env: { ...process.env, OD_INTERNAL_OUT: out }, timeout: 600000, stdio: "ignore",
   });
+  process.env.OD_INTERNAL_OUT = out;
   const stage = join(out, "installer");
+  if (native && mac) return [];
   if (mac) {
     const { buildDmg } = await import("../../packaging/rehearsal/dmg.mjs");
     const image = join(out, "internal.dmg");
@@ -37,7 +39,21 @@ export async function installer(target) {
     return ["--dmg", image];
   }
   const { prepare, build } = await import("../../packaging/rehearsal/windows.mjs");
-  prepare(stage, process.env.COMPILER, undefined, { fixture: true });
-  build(stage, {}, () => {});
-  return ["--fixture"];
+  const { inventory } = await import("../../packaging/internal/inventory.mjs");
+  function unsigned(dir, version) {
+    const payload = join(dir, "payload");
+    const file = join(payload, "resources/app/package.json");
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file)), version }));
+    writeFileSync(join(dir, "files.json"), JSON.stringify(inventory(payload)));
+    prepare(dir, process.env.COMPILER, undefined, { fixture: true });
+    build(dir, { SIGNTOOL: "signtool.exe" }, () => {});
+  }
+  if (!native) {
+    // Same code, two fixture versions. Never use these as historical release evidence.
+    const previous = join(out, "previous");
+    cpSync(stage, previous, { recursive: true });
+    unsigned(previous, "1.0.0-beta.3");
+  }
+  unsigned(stage, "1.0.0-beta.4");
+  return native ? [] : ["--fixture", "--mutations", "--smoke"];
 }

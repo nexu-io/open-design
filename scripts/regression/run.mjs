@@ -25,17 +25,25 @@ function blocked(reason) {
 async function main() {
   if (!existsSync(runner)) return blocked("Missing " + folder + "/run.mjs");
   const args = [runner, "--out", out, "--shard", shard, "--commit", commit];
-  if (journey) {
+  if (journey || suite === "native") {
     try {
-      args.push(...await installer(platform));
-      if (process.platform === "darwin") args.push("--electron", createRequire(runner)("electron"));
-    } catch { return blocked("Installer unavailable, build failed or SHA-256 verification failed"); }
+      args.push(...await installer(platform, suite === "native"));
+      if (journey && process.platform === "darwin" && !process.env.OD_PACKAGE_PATH) args.push("--electron", createRequire(runner)("electron"));
+    } catch (error) {
+      const code = error.code ?? error.status ?? "error";
+      return blocked("Installer setup or digest check failed (" + code + ")");
+    }
   }
   const result = spawnSync(process.execPath, args, { stdio: "inherit" });
   if (!existsSync(file) || !readFileSync(file, "utf8").trim()) return blocked("Runner returned no results");
   const rows = readFileSync(file, "utf8").trim().split("\n").map(line => JSON.parse(line));
+  if (journey && process.env.OD_PACKAGE_PATH) {
+    if (!rows.some(row => row.evidence === "signed" && row.flow === "install" && row.status === "pass"))
+      process.exitCode = 1;
+    writeFileSync(join(out, "package.sha256"), process.env.OD_PACKAGE_SHA256);
+  }
   if (result.status !== 0 || rows.some(row => row.platform !== platform || row.commit !== commit ||
-      (suite !== "native" && row.suite !== suite) || !["pass", "invalid"].includes(row.status) ||
-      (journey && !process.env.OD_PACKAGES && row.evidence === "signed"))) process.exitCode = 1;
+      row.suite !== (suite === "native" ? "journey" : suite) || !["pass", "invalid"].includes(row.status) ||
+      (journey && !process.env.OD_PACKAGE_PATH && row.evidence === "signed"))) process.exitCode = 1;
 }
 await main();
