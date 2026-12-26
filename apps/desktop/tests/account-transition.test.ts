@@ -946,13 +946,15 @@ for (const change of ["double click", "close", "new document", "new target", "na
   });
 }
 
-it("honors an accepted discard when a committed duplicate vetoes leaving", budget, async t => {
+for (const overlap of [false, true]) it("limits duplicate discard to its own navigation, overlap=" + overlap, budget, async t => {
   const { first, second } = await pair(t);
   const view = second.webContents;
   const target = first.webContents.getURL();
   await view.loadURL(target);
   const load = view.loadURL.bind(view);
   view.loadURL = async url => {
+    view.emit("did-start-navigation", { url, isMainFrame: true });
+    view.emit("did-start-navigation", { url: studio + "other", isMainFrame: overlap });
     let discard = false;
     view.emit("will-prevent-unload", { preventDefault() { discard = true; } });
     if (discard) await load(url);
@@ -960,7 +962,7 @@ it("honors an accepted discard when a committed duplicate vetoes leaving", budge
   dialog.showMessageBoxSync = () => 1;
   view.emit("did-navigate", {}, target, 200);
   await tick();
-  assert.equal(view.getURL(), studio);
+  assert.equal(view.getURL(), overlap ? target : studio);
   assert.equal(view.listenerCount("will-prevent-unload"), 0);
 });
 

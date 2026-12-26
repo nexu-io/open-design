@@ -68,13 +68,21 @@ export function attachProjectWindows(
         view.getURL() !== url || !duplicate(url)) return;
     if (decision !== "discard") return view.loadURL(studio);
     const allow = (event: Electron.Event) => event.preventDefault();
+    let started = false;
+    function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
+      if (!event.isMainFrame) return;
+      if (started || event.url !== studio) cleanup();
+      started = true;
+    }
     function cleanup() {
+      view.off("did-start-navigation", navigation);
       clearTimeout(timer);
       view.off("will-prevent-unload", allow);
       view.off("did-navigate", cleanup);
       view.off("did-navigate-in-page", cleanup);
     }
     const timer = setTimeout(cleanup, 5000);
+    view.on("did-start-navigation", navigation);
     view.once("will-prevent-unload", allow);
     view.once("did-navigate", cleanup);
     view.once("did-navigate-in-page", cleanup);
