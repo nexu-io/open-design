@@ -20,6 +20,14 @@ public static class DesktopUI {
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, int msg, IntPtr wp, IntPtr lp);
     [DllImport("user32.dll")] static extern IntPtr OpenInputDesktop(int flags, bool inherit, int access);
     [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr d);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+    public static IntPtr Tray() { return FindWindow("Shell_TrayWnd",null); }
+    public static bool TrayVisible() { return IsWindowVisible(Tray()); }
+    public static int TrayOwner() {
+        int owner;
+        GetWindowThreadProcessId(Tray(),out owner);
+        return owner;
+    }
     public static bool Interactive() {
         var d = OpenInputDesktop(0,false,1);
         if (d == IntPtr.Zero) return false;

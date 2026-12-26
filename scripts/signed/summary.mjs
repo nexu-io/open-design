@@ -26,20 +26,28 @@ for (const scenario of ['fresh', 'upgrade', 'standard', 'network']) {
     data.some(r => r.links === 2 && r.registration === '1.0.0-beta.' + (signed ? 4 : 3)) &&
     (scenario === 'fresh' || scenario === 'network' || data.some(r => r.settingRetained && r.upgraded === signed));
   const baselineBlocked = chinese && data.some(r => r.package === (scenario === 'fresh' ? 'target' : 'base') && r.code === 1);
-  check(scenario, identity && complete, { complete, baselineBlocked, expectedInRehearsal: signed === false && identity && baselineBlocked });
+  const notTested = scenario === 'upgrade' && identity && baselineBlocked &&
+    data.some(r => r.notTested === 'chinese-upgrade' && r.reason === 'beta3-install-failed');
+  check(scenario, identity && complete, { complete, baselineBlocked, notTested,
+    expectedInRehearsal: signed === false && identity && baselineBlocked });
 }
 const samples = rows('network');
 for (const mode of ['offline', 'refused', 'draft']) {
-  const tests = samples.filter(r => r.mode === mode && r.iteration);
+  const tests = samples.filter(r => r.exit === mode && r.iteration);
+  const network = samples.filter(r => r.mode === mode && r.iteration);
   const exits = tests.filter(r => r.code === 0 && r.remaining === 0 && r.dialogs <= 1 && r.ms < 12000);
   const proof = mode === 'refused' ?
-    tests.filter(r => r.studio && r.loopback && r.netErrors.includes(-102)).length :
+    network.filter(r => r.studio && r.loopback && r.netErrors.includes(-102)).length :
     controller.filter(r => r.mode === mode && r.wfp5157 > 0).length;
   const drafted = mode !== 'draft' || (samples.filter(r => r.draft === 1).length === 10 &&
     samples.filter(r => r.reloadDialogs !== undefined && r.reloadDialogs <= 1).length === 10);
-  check(mode, tests.length === 10 && new Set(tests.map(r => r.iteration)).size === 10 &&
+  check(mode, tests.length === 10 && network.length === 10 &&
+    Array.from({length: 10}, (_, i) => i+1).every(i =>
+      tests.some(r => r.iteration === i) && network.some(r => r.iteration === i)) &&
     exits.length === 10 && proof === 10 && drafted, {
     samples: tests.length, exits: exits.length, proof, dialogs: tests.map(r => r.dialogs),
+    remaining650ms: tests.filter(r => r.remaining).map(r => r.iteration),
+    remainingLater: samples.filter(r => r.recheck === mode && r.remaining).map(r => r.iteration),
     maxMs: Math.max(0, ...tests.map(r => r.ms)),
   });
 }
@@ -47,4 +55,4 @@ check('cleanup', rows('cleanup').some(r => r.networkRestored && r.packagesRemove
 const lines = summary.map(r => JSON.stringify(r)).join('\n') + '\n';
 writeFileSync(join(dir, 'summary.jsonl'), lines);
 console.log(lines);
-if (summary.some(r => !r.pass && !r.expectedInRehearsal)) process.exitCode = 1;
+if (summary.some(r => !r.pass && !r.expectedInRehearsal && !r.notTested)) process.exitCode = 1;

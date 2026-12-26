@@ -18,6 +18,10 @@ function Setup($package, $expected) {
     $proc = Start-Process "C:\ODWin\$package.exe" -ArgumentList '/S' -PassThru
     if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw 'setup' }
     Record @{ package=$package; code=$proc.ExitCode; expected=$expected }
+    if ($scenario -eq 'upgrade' -and $package -eq 'base' -and $proc.ExitCode -eq 1) {
+        Record @{ notTested='chinese-upgrade'; reason='beta3-install-failed' }
+        exit 0
+    }
     if ($proc.ExitCode -ne $expected) { throw 'setup' }
 }
 function Inspect($build) {
@@ -47,6 +51,10 @@ function Launch {
     if (!(Test-Path "$dataDir\profile")) { throw 'profile' }
     Record @{ visible=$true; profile=$true; focused=[DesktopUI]::Focus($win); pid=$app.Id }
 }
+function Remaining-Processes {
+    Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue |
+        ForEach-Object { @{ name=$_.ProcessName; pid=$_.Id } }
+}
 function Quit($mode,$iteration) {
     $script:stage = 'quit'
     [DesktopUI]::Seen.Clear()
@@ -57,14 +65,25 @@ function Quit($mode,$iteration) {
     }
     $elapsed = $watch.ElapsedMilliseconds
     $code = if ($app.HasExited) { $app.ExitCode }
+    $afterExit = [Diagnostics.Stopwatch]::StartNew()
     Start-Sleep -Milliseconds 650
-    $left = @(Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue).Count
+    $processes = @(Remaining-Processes)
+    $left = $processes.Count
+    # Persist this snapshot before touching NetLog, even if Chromium still holds it.
+    Record @{ exit=$mode; iteration=$iteration; ms=$elapsed; code=$code; dialogs=[DesktopUI]::Seen.Count; remaining=$left; processes=$processes; sampledAfterMs=$afterExit.ElapsedMilliseconds }
+    $late = $left
+    if ($left) {
+        do {
+            Start-Sleep -Milliseconds 250
+            $later = @(Remaining-Processes)
+        } while ($later.Count -and $afterExit.ElapsedMilliseconds -lt 5000)
+        $late = $later.Count
+        Record @{ recheck=$mode; iteration=$iteration; sampledAfterMs=$afterExit.ElapsedMilliseconds; remaining=$late; processes=$later }
+    }
+    $script:stage = 'netlog'
     $errors = @()
     $loopback = $false
     $studio = $false
-    # Keep the exit result even when the network log is still being released.
-    $names = @(Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
-    Record @{ exit=$mode; iteration=$iteration; ms=$elapsed; code=$code; dialogs=[DesktopUI]::Seen.Count; remaining=$left; ids=$names }
     if (Test-Path $log) {
         $raw = $null
         for ($try = 1; $try -le 40; $try++) {
@@ -77,8 +96,8 @@ function Quit($mode,$iteration) {
         $errors = @([regex]::Matches($raw,'"net_error":\s*(-\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
         Remove-Item $log -Force -ErrorAction SilentlyContinue
     }
-    Record @{ mode=$mode; iteration=$iteration; dialogs=[DesktopUI]::Seen.Count; ms=$elapsed; code=$code; remaining=$left; netErrors=$errors; loopback=$loopback; studio=$studio }
-    if ($null -eq $code -or $code -ne 0 -or $left -or [DesktopUI]::Seen.Count -gt 1) { throw 'quit' }
+    Record @{ mode=$mode; iteration=$iteration; dialogs=[DesktopUI]::Seen.Count; ms=$elapsed; code=$code; remaining=$left; lateRemaining=$late; netErrors=$errors; loopback=$loopback; studio=$studio }
+    if ($null -eq $code -or $code -ne 0 -or $late -or [DesktopUI]::Seen.Count -gt 1) { throw 'quit' }
 }
 function Remove-App {
     $script:stage = 'uninstall'
@@ -168,6 +187,9 @@ try {
     $stage = 'desktop'
     Add-Type -Path C:\ODWin\ui.dll
     Record @{ interactive=[DesktopUI]::Interactive() }
+    $tray = [DesktopUI]::Tray()
+    $explorer = @(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $current })
+    Record @{ taskbarPresent=($tray -ne [IntPtr]::Zero); taskbarVisible=[DesktopUI]::TrayVisible(); explorerCount=$explorer.Count; explorerOwnsTray=($explorer.Id -contains [DesktopUI]::TrayOwner()) }
     if (![DesktopUI]::Interactive()) { throw 'desktop' }
     $root = "$env:LOCALAPPDATA\Programs\OpenDesign Next Test"
     $exe = "$root\OpenDesign Next Test.exe"
