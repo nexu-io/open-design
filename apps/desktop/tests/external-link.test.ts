@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { createRequire, registerHooks } from "node:module";
+import { registerHooks } from "node:module";
 import { it } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { browserTarget } from "../dist/external-link.js";
@@ -70,23 +70,18 @@ it("rejects local names, private, loopback and reserved address literals includi
 // delivery, time and Electron's browser boundary are supplied by this fixture.
 const electron = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
-  export const powerMonitor = new EventEmitter(), ipcRenderer = {};
+  export const powerMonitor = new EventEmitter();
   export const dialog = {}, shell = {}, net = {}, BrowserWindow = {}, session = {}, Menu = {}, app = {}, clipboard = {};
 `);
 const hooks = registerHooks({
-  load(url, context, next) {
-    if (url === electron) return { format: "module", source: decodeURIComponent(url.split(",")[1]!), shortCircuit: true };
-    return next(url, context);
-  },
   resolve(name, context, next) {
     return name === "electron" ? { url: electron, shortCircuit: true } : next(name, context);
   },
 });
 const { shell, Menu } = await import(electron);
-const { ipcRenderer } = createRequire(import.meta.url)("electron");
 const { attachStudio, studio } = await import("../dist/studio.js");
 const { attachContextMenu } = await import("../dist/context-menu.js");
-
+hooks.deregister();
 
 class Element {
   matches(selector: string) { return selector.includes("button"); }
@@ -117,7 +112,6 @@ const window = Object.assign(new Events(), {
 window.top = window;
 Object.assign(globalThis, { window, document: new Events(), Element, HTMLAnchorElement: Anchor, EventTarget: Events });
 await import("../dist/payment-preload.cjs");
-hooks.deregister();
 
 function fixture(t: import("node:test").TestContext) {
   const opened: string[] = [];
@@ -132,16 +126,10 @@ function fixture(t: import("node:test").TestContext) {
     async executeJavaScriptInIsolatedWorld(id: number, [{ code }]: { code: string }[]) {
       assert.equal(id, 999);
       assert.equal(code, "window.takeLinkClick?.()");
-      await Promise.resolve();
       return window.takeLinkClick();
     },
   });
   const win = Object.assign(new EventEmitter(), { webContents: view, isDestroyed: () => false, isEnabled: () => true });
-  ipcRenderer.sendSync = (channel: string) => {
-    const event = { senderFrame: mainFrame, returnValue: undefined };
-    view.emit("ipc-message-sync", event, channel);
-    return event.returnValue;
-  };
   attachStudio(win, false, () => {});
   attachContextMenu(win, false, []);
   t.after(() => { win.emit("closed"); });
@@ -186,14 +174,11 @@ it("requires a fresh real main-frame click and denies POST, redirects, frame nav
   const f = fixture(t);
   f.open(docs);
   f.navigate(docs);
-  await setImmediate();
   f.click(f.anchor, false);
   f.open(docs);
-  await setImmediate();
   f.click();
   const clock = t.mock.method(performance, "now", () => 1000000 + performance.timeOrigin);
   f.open(docs);
-  await setImmediate();
   clock.mock.restore();
   f.click();
   f.open(docs, studio, {});
@@ -210,19 +195,31 @@ it("requires a fresh real main-frame click and denies POST, redirects, frame nav
   assert.deepEqual(f.opened, [docs]);
 });
 
-it("orders button popups by dispatch even when both clocks stand still", async t => {
+it("accepts the dispatch boundary once and rejects early and late button popups", async t => {
   const f = fixture(t);
   const button = new Element();
-  t.mock.method(Date, "now", () => 10000);
-  f.open(site + "early");
-  f.click(button);
-  await setImmediate();
-  f.click(button);
-  f.open(site + "late");
-  await setImmediate();
+  let now = 10000;
+  t.mock.method(Date, "now", () => now);
+  for (const offset of [-20, -1, 0, 1, 10, 20, 50]) {
+    now += 200;
+    f.click(button);
+    now += offset;
+    f.open(site + offset);
+    f.open(docs);
+    await setImmediate();
+  }
+  assert.deepEqual(f.opened, [site + "0"]);
+});
+
+it("allows only the first synchronous ordinary popup from a button", async t => {
+  const f = fixture(t);
+  const button = new Element();
   f.click(button, true, () => f.navigate(docs));
-  await setImmediate();
-  f.click(button, true, () => { f.open(site); f.open(docs); });
+  t.mock.method(Date, "now", () => 10000);
+  f.click(button, true, () => f.open(docs)); // No dispatch end yet.
+  f.click(button);
+  f.open(site);
+  f.open(docs);
   await setImmediate();
   assert.deepEqual(f.opened, [site]);
 });

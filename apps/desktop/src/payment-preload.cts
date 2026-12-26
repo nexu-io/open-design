@@ -3,8 +3,6 @@
 // trusted main-document click in the isolated preload world. Studio can await
 // its pending cloud-mode probe before opening plans, so allow up to one second.
 if (window === window.top) {
-  const { ipcRenderer } = require("electron") as typeof import("electron");
-  const mark = (): number => ipcRenderer.sendSync("od:popup-sequence");
   let click: { at: number; started: number; finished?: number; taskEnd?: number; anchor?: HTMLAnchorElement; button: boolean } | undefined;
   const clear = (): void => { click = undefined; };
   const remember = (event: Event): void => {
@@ -17,21 +15,30 @@ if (window === window.top) {
     const button = path.some(node => node instanceof Element && node.matches('button,[role="button"]'));
     if (!anchor && !button && !path.some(node => node instanceof Element && node.matches('[role="link"]'))) return;
     const pending: NonNullable<typeof click> = {
-      at: performance.now(), started: mark(), button, ...(anchor && { anchor }),
+      at: performance.now(), started: Date.now(), button, ...(anchor && { anchor }),
     };
     click = pending;
     // Register during capture so existing window-level delegates run first.
     const end = (current: Event): void => {
       if (current !== event) return;
-      pending.taskEnd = mark();
+      pending.taskEnd = Date.now();
+      // A child can answer postMessage in the same millisecond as dispatch.
+      // Close this clock tick before yielding to it, only for unbound buttons
+      // with child frames. Fail closed if the wall clock stalls.
+      if (pending.button && !pending.anchor && window.length) {
+        const limit = performance.now() + 2;
+        while (Date.now() === pending.taskEnd) {
+          if (performance.now() >= limit) { pending.button = false; break; }
+        }
+      }
     };
     window.addEventListener(event.type, end);
     // window.open synchronously reaches the main handler before this task
     // returns. Keep that boundary for popups with an ambiguous referrer.
     setTimeout(() => {
       window.removeEventListener(event.type, end);
-      pending.finished = mark();
-      pending.taskEnd ??= pending.finished;
+      pending.taskEnd ??= Date.now();
+      pending.finished = Date.now();
     }, 0);
   };
   for (const type of ["click", "auxclick"]) {

@@ -89,6 +89,6 @@ export function matchesClick(target: BrowserTarget, click: LinkClick | undefined
   if (click.websiteHref !== undefined && !safeWebsitePath(click.websiteHref)) return false;
   if (click.href !== undefined) return browserTarget(click.href)?.url === target.url;
   // window.open reaches the main process synchronously during dispatch.
-  return click.button && popupAt !== undefined && popupAt > click.started &&
-    click.taskEnd !== undefined && popupAt < click.taskEnd;
+  return click.button && popupAt !== undefined && popupAt >= click.started &&
+    click.taskEnd !== undefined && popupAt <= click.taskEnd;
 }
