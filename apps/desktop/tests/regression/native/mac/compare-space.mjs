@@ -12,7 +12,7 @@ const root = resolve(process.env.RUNNER_TEMP, OD_SAMPLE);
 mkdirSync(root);
 app.setPath("userData", root);
 app.on("window-all-closed", () => {});
-const state = OD_DIST && await import(pathToFileURL(join(OD_DIST, "window-state.js")));
+const state = OD_DIST ? await import(pathToFileURL(join(OD_DIST, "window-state.js"))) : null;
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 740, height: 495 });
   state?.createWindowState(root)(win);

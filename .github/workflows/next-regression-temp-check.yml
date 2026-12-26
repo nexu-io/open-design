@@ -1,0 +1,61 @@
+name: Clean Windows TEMP verification
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-regression-temp-check.yml]
+env:
+  PRODUCT: c1f08c18ef76adc1db366470c68ea1d895f77d45
+permissions:
+  contents: read
+concurrency:
+  group: next-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cases:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Prepare pinned NSIS compiler
+        if: runner.os == 'Windows'
+        id: nsis
+        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
+      - name: Use a clean host for the CJK temporary directory
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          COMPILER: ${{ steps.nsis.outputs.compiler }}
+        run: |
+          node --input-type=module - <<'JS'
+          import { installer } from "./scripts/regression/package.mjs";
+          await installer("win32-x64",true);
+          JS
+          node apps/desktop/tests/regression/journey/windows/run.mjs --tempOnly --out evidence --commit "$PRODUCT"
+          node --input-type=module - <<'JS'
+          import fs from "node:fs";
+          import {verifyReceipts} from "./apps/desktop/tests/regression/ci/receipts.mjs";
+          const rows=fs.readFileSync("evidence/results.jsonl","utf8").trim().split("\n").map(JSON.parse);
+          verifyReceipts("evidence",rows);
+          if(rows.length!==3 || rows.some(r=>r.status!=="pass")) process.exitCode=1;
+          JS
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: comparison-${{ matrix.os }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5
