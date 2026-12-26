@@ -1,7 +1,7 @@
 import { spawnSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFileSync, writeFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
+import { realpathSync, copyFileSync, writeFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
   rmSync, symlinkSync, unlinkSync, chmodSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -69,16 +69,28 @@ export async function exercise(a, packages, row) {
       const installer = within(scratch,join(scratch,setup));
       copyFileSync(join(packages.current,setup),installer);
       const r = ps(join(import.meta.dirname,'account.ps1'),'',{EDGE_ACCOUNT:scratch});
-      if (![0,11,12,13].includes(r.status)) throw new Blocked('Disposable local S4U profile unavailable ('+r.status+')');
+      if (![0,11,12,13].includes(r.status)) {
+        const detail = r.stderr.match(/Profile stage \d+ HRESULT=-?\d+|S4U result -?\d+/);
+        throw new Blocked('Disposable local S4U profile unavailable ('+(detail?.[0] ?? r.status)+')');
+      }
       check(r.status === 0,'local-user-stage-'+r.status);
       pass('local account','Installed and removed under a new local account with Chinese characters and spaces');
     } else if (!script) {
       const checks = await import(pathToFileURL(join(journey,'checks.mjs')));
       const state = () => JSON.parse(inspect('state'));
       try { checks.clean(state()); } catch { throw new Blocked('Existing installation or registration on runner'); }
-      const exe = join(source,setup);
+      let exe = join(source,setup);
       copyFileSync(join(packages.current,setup),exe);
       env.OD_SOURCE = exe;
+      if (a.condition === 'short') {
+        const r = call('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+          '(New-Object -ComObject Scripting.FileSystemObject).GetFile($env:OD_SOURCE).ShortPath']);
+        const alias = r.stdout.trim();
+        if (r.status !== 0 || !/~\d/.test(alias)) throw new Blocked('No 8.3 alias on runner volume');
+        check(realpathSync.native(alias) === realpathSync.native(exe),'wrong-short-name-target');
+        exe = alias;
+        pass('8.3 alias','Short path resolves to the installer inside the disposable root');
+      }
       const signed = a.mode === 'public';
       if (signed) {
         inspect('publisher');

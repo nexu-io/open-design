@@ -12,7 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {lane: script, shard: 1, total: 1}
           - {lane: exe, shard: 1, total: 1}
           - {lane: baseline, shard: 1, total: 1}
     steps:
@@ -28,7 +27,7 @@ jobs:
         if: matrix.lane != 'baseline'
         with:
           persist-credentials: false
-          ref: 1d1b99d786eff2e30b9e438878a34b5b37bf171c
+          ref: 8590ee6d3ea404a773dbb1cf1e24749ee94c4b5d
           path: candidate
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -76,7 +75,7 @@ jobs:
             build(stage,{},()=>{});
           }
           NODE
-          node "$test" --out "$GITHUB_WORKSPACE/evidence" --commit "$sha" --lane "$LANE" --shard "$SHARD" --cases 0 --focus
+          node "$test" --out "$GITHUB_WORKSPACE/evidence" --commit "$sha" --lane exe --shard "$SHARD" --cases 0 --profiles
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

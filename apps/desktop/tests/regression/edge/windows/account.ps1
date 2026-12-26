@@ -2,6 +2,10 @@
 # interactive logon, profile reuse or account data is required.
 param([string]$Child)
 $ErrorActionPreference = 'Stop'
+trap {
+    [Console]::Error.WriteLine("Profile stage $($_.InvocationInfo.ScriptLineNumber) HRESULT=$($_.Exception.HResult)")
+    exit 76
+}
 if ($Child) {
     if ($Child -notmatch '^OD [\u4e00-\u9fff]{2} [a-f0-9]{8}$' -or $env:USERNAME -cne $Child -or
         [IO.Path]::GetFileName($env:USERPROFILE) -cne $Child) { exit 70 }
@@ -35,11 +39,12 @@ $script = Join-Path $dir 'account.ps1'
 [IO.File]::WriteAllText((Join-Path $dir 'digest'),(Get-FileHash -LiteralPath $exe).Hash)
 try {
     $user = New-LocalUser -Name $account -NoPassword -AccountExpires (Get-Date).AddHours(1)
+    Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
     $acl = Get-Acl -LiteralPath $dir
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($user.SID,'Modify','ContainerInherit, ObjectInherit','None','Allow'))
     Set-Acl -LiteralPath $dir -AclObject $acl
     $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument ('-NoProfile -NonInteractive -File "' + $script + '" -Child "' + $account + '"')
-    $principal = New-ScheduledTaskPrincipal -UserId $user.SID.Value -LogonType S4U -RunLevel Limited
+    $principal = New-ScheduledTaskPrincipal -UserId ("$env:COMPUTERNAME\$account") -LogonType S4U -RunLevel Limited
     $created = Register-ScheduledTask -TaskName $task -Action $action -Principal $principal
     Start-ScheduledTask -TaskName $task
     $until = [DateTime]::UtcNow.AddSeconds(70)
@@ -47,14 +52,17 @@ try {
         Start-Sleep -Milliseconds 500
         $info = Get-ScheduledTaskInfo -TaskName $task
         if ($info.LastRunTime.Year -gt 2020 -and (Get-ScheduledTask -TaskName $task).State -eq 'Ready') {
-            if (!(Test-Path -LiteralPath (Join-Path $dir 'started'))) { exit 74 }
+            if (!(Test-Path -LiteralPath (Join-Path $dir 'started'))) {
+                [Console]::Error.WriteLine("S4U result $($info.LastTaskResult)")
+                exit 74
+            }
             exit $info.LastTaskResult
         }
     } while ([DateTime]::UtcNow -lt $until)
     exit 75
 } finally {
     if ($created) {
-        Stop-ScheduledTask -TaskName $task
+        if ((Get-ScheduledTask -TaskName $task).State -eq 'Running') { Stop-ScheduledTask -TaskName $task }
         Unregister-ScheduledTask -TaskName $task -Confirm:$false
     }
     if ($user) { Remove-LocalUser -SID $user.SID }

@@ -8,7 +8,7 @@ import { fixtures, hosted } from './fixtures.mjs';
 import { exercise } from './exercise.mjs';
 
 const text = { type:'string' };
-const { values } = parseArgs({options:{focus:{type:"boolean"},timings:text,minutes:text,lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
+const { values } = parseArgs({options:{profiles:{type:"boolean"},timings:text,minutes:text,lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
   releases:{type:'boolean',default:false},history:text}});
 const out = resolve(values.out ?? 'edge-windows-results');
 const quick = process.env.GITHUB_EVENT_NAME === 'pull_request';
@@ -22,16 +22,12 @@ const histories = new Set([join(import.meta.dirname,'failures'),join(out,'failur
 if (values.history) histories.add(resolve(values.history));
 const history = [...histories].filter(existsSync).flatMap(dir => readdirSync(dir).sort()
   .filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir,f),'utf8')).axes));
-const all = plan(seed,count,values.releases,history);
+const permanent = JSON.parse(readFileSync(join(import.meta.dirname,'regressions.json'),'utf8'));
+const all = plan(seed,count,values.releases,[...permanent,...history]);
 const times = values.timings ? JSON.parse(readFileSync(resolve(values.timings),'utf8')) : {};
-if (values.lane && !['script','exe','baseline'].includes(values.lane)) throw Error('Unknown Windows lane');
-const selectedRows = all.filter(({axes:a}) => {
-  if (values.lane === 'baseline') return a.condition === 'account';
-  if (values.lane === 'exe') return ['ui','silent'].includes(a.mode) && (!values.focus || a.condition === 'account');
-  if (values.lane === 'script') return a.mode === 'script' && (!values.focus ||
-    a.condition === 'redirect' || a.folder === 'emoji' || a.phase === 'preserved');
-  return true;
-});
+if (values.lane && !['script','exe'].includes(values.lane)) throw Error('Unknown Windows lane');
+const selectedRows = all.filter(({axes:a}) => values.profiles ? ['short','account'].includes(a.condition) :
+  !values.lane || (values.lane === 'script' ? a.mode === 'script' : a.mode !== 'script'));
 if (values.shard === 'auto') {
   const budget = Number(values.minutes ?? 25)*60000;
   if (!(budget >= 60000)) throw Error('Expected positive minutes');

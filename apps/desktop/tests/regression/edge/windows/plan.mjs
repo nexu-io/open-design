@@ -13,7 +13,6 @@ export const names = {
   double: 'a"b', con: 'CON', nul: 'NUL', com: 'COM1', illegal: 'a<>?|*b',
 };
 export const limitations = {
-  short: '8.3 alias generation depends on volume policy',
   unc: 'No disposable SMB server', mapped: 'No isolated mapped share',
   full: 'No quota-limited test volume', eject: 'No detachable volume',
   cloud: 'No disposable cloud sync provider', denied: 'No isolated restricted token',
@@ -48,7 +47,7 @@ const hash = x => createHash('sha256').update(x).digest('hex');
 function canonical(input) {
   const axes = { ...defaults, ...input };
   const allowed = { action: actions, phase: ['', ...phasePlan.map(p => p.phase)],
-    condition: [...conditions,'account','empty','bits','interrupted', ...Object.keys(limitations)], mode: ['script','silent','ui','public'],
+    condition: [...conditions,'short','account','empty','bits','interrupted', ...Object.keys(limitations)], mode: ['script','silent','ui','public'],
     acp: ['host','1252','936','65001'] };
   for (const [k,v] of Object.entries(axes)) {
     if (!(dimensions.includes(k) ? Object.hasOwn(names,v) : Object.hasOwn(allowed,k) && allowed[k].includes(v)))
@@ -70,6 +69,7 @@ export function plan(seed, count, releases, history = []) {
   add({ mode, source: 'zh', action: 'reinstall' });
   add({ mode, temp: 'zh', tmp: 'zh' });
   if (releases) return [...rows.values()];
+  add({ mode, condition:'short',source:'spaces' });
   add({ mode, condition:'account', profile:'zh' });
   add({ mode, condition:'document', action:'reinstall' });
   add({ mode: 'ui', source: 'spaces' });
