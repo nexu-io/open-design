@@ -12,9 +12,12 @@ import { desktopOptions } from "@open-design/desktop-adapters";
 import { attachDownloads } from "../dist/downloads.js";
 
 const root = mkdtempSync(join(tmpdir(), "resume-"));
-app.setPath("userData", join(root, "profile"));
+// Windows keeps the Chromium profile locked until Electron exits. The runner
+// owns OD_SMOKE_ROOT and can remove it after the process closes.
+const profileRoot = process.env.OD_SMOKE_ROOT || root;
+app.setPath("userData", join(profileRoot, "profile"));
 app.getLocale = () => "zh-CN";
-desktopOptions(root).save({ language: "en" });
+desktopOptions(profileRoot).save({ language: "en" });
 const original = Buffer.from(Array.from({ length: 524288 }, (_, i) => (i * 17 + (i >> 9)) % 251));
 const replacement = Buffer.from(original.map(byte => byte ^ 0xaa));
 async function exercise(mode, native) {

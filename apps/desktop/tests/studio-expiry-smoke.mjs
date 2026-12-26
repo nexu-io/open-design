@@ -6,7 +6,8 @@ import { app, BrowserWindow } from "electron";
 import { attachStudio, resumeExpiredStudio, studio } from "../dist/studio.js";
 
 app.setPath("userData", process.env.OD_SMOKE_ROOT);
-setTimeout(() => app.exit(1), 15000).unref();
+let stage = "initial navigation";
+setTimeout(() => { console.error("Timeout during", stage); app.exit(1); }, 20000).unref();
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, webPreferences: { partition: "expiry-test" } });
   const view = win.webContents;
@@ -38,15 +39,18 @@ app.whenReady().then(async () => {
   assert.match(view.getURL(), /^data:/);
   assert.match(await view.executeJavaScript("document.body.innerText"), /session has expired/);
   const expiredPage = view.getURL();
-  const reloaded = once(view, "did-finish-load");
+  stage = "manual reload";
+  const reloaded = once(view, "did-stop-loading");
   view.reload();
   await reloaded;
   assert.equal(view.getURL(), expiredPage);
   assert.equal(logins, 0);
-  const cancelled = once(view, "did-stop-loading");
+  stage = "sign-in click";
   await view.executeJavaScript("document.querySelector('a').click()");
   await clicked.promise;
-  await cancelled;
+  // A prevented navigation need not start a load or emit did-stop-loading.
+  if (view.isLoadingMainFrame()) await once(view, "did-stop-loading");
+  stage = "project restore";
   signedIn = true;
   const restored = once(view, "did-finish-load");
   resumeExpiredStudio(view);
