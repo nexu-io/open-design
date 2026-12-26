@@ -2,11 +2,12 @@ import { startDesktop } from "./startup-storage.js";
 import { trackMainWindows } from "./window-health.js";
 import { useChinese } from "./native-options.js";
 import { confirmRevealBackup } from "./updater.js";
-import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
+import { diagnosticPrompts } from "./diagnostic-prompts.js";
+import { desktopEnvironment, hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
 import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
-import { armStartup, configureDesktopPaths } from "./startup.js";
+import { armStartup, configureDesktopPaths, localPolicy } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
 import { app, BrowserWindow, dialog, net, shell } from "electron";
@@ -22,7 +23,8 @@ import { createWindowState } from "./window-state.js";
 
 startDesktop(launchDesktop);
 function launchDesktop(): void {
-  const { protocols, distributionId } = loadDistributionManifest();
+  const manifest = loadDistributionManifest();
+  const { protocols, distributionId } = manifest;
   const root = configureDesktopPaths(app);
   configureSpelling();
   const args = sanitizeProcessArgv(process.argv, protocols);
@@ -38,15 +40,17 @@ function launchDesktop(): void {
   }
   const testBuild = app.name === internalName;
   const bindActivation = attachLinks(activation === "open", scheme);
+  const policy = localPolicy(manifest, desktopEnvironment().telemetryDisabled);
+  const prompts = diagnosticPrompts();
   const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
-    distributionId, testBuild, () => app.isReady() && net.isOnline());
+    distributionId, testBuild, () => app.isReady() && net.isOnline(), prompts.host, policy.telemetryDisabled);
   if (reports) {
     process.once("uncaughtExceptionMonitor", () => reports.record("main.crashed"));
     app.on("render-process-gone", (_, _view, details) => reports.record(processFault("renderer", details.reason)));
   }
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
-  const runtime = bootstrapDesktopShell(root, undefined, { reports, startup });
+  const runtime = bootstrapDesktopShell(root, undefined, { reports, startup, policy });
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
   function recordStartupCrash(): void {
@@ -88,6 +92,7 @@ function launchDesktop(): void {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = useChinese();
+    if (reports) prompts.attach(win, zh);
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
       checkUpdateBackup = false;

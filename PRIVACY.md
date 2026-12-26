@@ -1,22 +1,22 @@
 # Privacy
 
-## Next desktop shell / 桌面端稳定性报告
+## Next desktop shell / 桌面端诊断共享
 
-**默认关闭。** 只有打包时配置了核准地址的 Mac 测试版或 Beta 版才会显示「桌面选项 → 分享崩溃与稳定性报告」。未配置或地址不匹配时，客户端不收集、不发送。开启后，故障报告从此时开始，启动和会话结果从下次冷启动开始。更换产品、渠道、用途或地址需要重新同意。
+**此版本没有配置诊断接收地址。** 不启动上报或轮询，也不会仅凭旧的 Sentry 设置联网。帮助菜单中的本机诊断导出仍可使用。下面的流程仅在配置了接收地址的本地验证版启用。
 
-报告发到公司 Sentry 组织 `refly-ai` 的 `open-design-web` 项目。包含产品、桌面端、版本、渠道、系统和芯片架构、时间、随机会话和事件编号、固定错误代码和次数、启动是否成功及会话如何结束。接收方可以看到网络 IP。**服务端保留时间待确认。** 不发送作品、提示词、账号、设备标识、网址、文件路径、原始错误、堆栈或内存转储。手动导出的诊断压缩包和本机 SQLite 诊断记录不会自动上传。
+测试版、Beta 版和正式版默认开启同一个诊断与崩溃报告开关。首次使用和旧版升级会先显示说明，选择关闭或关闭弹窗就不发送。明确关闭过的开关保持关闭。组织禁用或设置 `DO_NOT_TRACK=1` 时不启用。可在「桌面选项」随时停发并清除待传记录。保存失败时请重试关闭，强制退出可能导致旧设置在下次启动时恢复。已送达的报告无法从本机撤回。
 
-待发报告保存在本机应用数据目录，断网暂停，满 24 小时失效，在上报程序运行时清理。同一版本的相同故障每天只收一次，重试也占额度。每个应用数据目录每天（UTC）最多发送 15 条错误和 40 条结果，超额丢弃。本地保留限额计数，重启和重新授权不会重置。取消勾选即可停发并清空队列，已发送的数据无法撤回。请等保存完成；强制退出或两次本地写入都失败可能让旧授权在重启后恢复，看到提示请重试关闭。
+OpenDesign 用诊断记录定位故障。每 6 小时有新记录才上传，也可以点击「立即上传诊断日志」并将单号给支持人员。每 15 分钟检查一次发给随机安装编号的支持请求，只有选择「仅发送这一次」才额外上传。拒绝或忽略不影响使用或原有定时设置。
 
-切换应用账号、升级或保留数据重装不会重置额度。当前测试版和 Beta 版共用同一目录。不同系统用户、另设数据目录或清空数据后重装会有各自的额度。两份额度合计每天最多 30 条错误和 80 条结果。我们不使用设备标识，无法为整台机器统一计数。
+每份最多包含最近 24 小时的 64 条桌面操作或错误代码、时间、版本、渠道、系统、架构、联网状态和随机编号。接收服务可见来源 IP。没有作品、输入文字、账号、登录凭据、文件路径、网址、原始错误、堆栈或内存转储。不会自动上传导出的 ZIP 或本地数据库。离线时最多排队 4 份，运行时清理过期记录。服务端拟保留报告 14 天，外部服务尚未启用。
 
-**Off by default.** Only packaged Mac test and beta builds with the approved address show **Desktop Options → Share crash and stability reports**. A missing or mismatched address disables collection and sending. Errors are eligible after opt-in. Launch and session outcomes start on the next cold launch. Changing product, channel, purpose or destination requires a new opt-in.
+**This build has no diagnostics destination.** It neither reports nor polls, even with legacy Sentry settings. Local export remains available from Help. The following behavior applies to local validation builds with a configured receiver.
 
-Reports go to the company's `open-design-web` project in the `refly-ai` Sentry organization. They include product, desktop surface, version, channel, operating system and architecture, times, random session and event IDs, fixed error codes and counts, launch success or failure and how a session ended. Sentry sees the source IP. **Server retention is pending confirmation.** Reports exclude work, prompts, accounts, device IDs, URLs, paths, raw errors, stacks and memory dumps. The manual diagnostics ZIP and local SQLite diagnostic records are never uploaded automatically.
+Test, beta and stable builds default to sharing diagnostics and crash reports under one switch. A notice appears before reporting on first use or upgrade. Turn sharing off or dismiss the notice to prevent sending. Previous opt-outs stay off. Organization policy and `DO_NOT_TRACK=1` take precedence. Turn off sharing in Desktop Options to stop sending and clear pending reports. Retry if saving fails. A forced quit may restore the previous setting on restart. The app cannot recall delivered reports.
 
-Pending reports stay in the local app data directory while offline. They expire after 24 hours and are pruned when reporting runs. The same error code and version are admitted once per UTC day. Each app data directory allows up to 15 error items and 40 result items per UTC day, including retries. Excess items are dropped. Local counters survive restart and changes to consent. Uncheck the setting to stop sending and clear the queue. Sent reports cannot be recalled. Wait for saving to finish. A forced quit or two failed local writes may restore the previous permission on restart. Retry turning it off if warned.
+OpenDesign uses these reports for troubleshooting. New records are sent every six hours. Choose Upload diagnostics now to get a reference for support. Every 15 minutes the app checks for support requests addressed to a random installation ID. Only Send once permits that extra report. Declining or ignoring does not affect the app or scheduled sharing.
 
-Switching app accounts, upgrading or reinstalling with data intact preserves the limits. Current test and beta packages share the same directory. A different OS user, a separate data directory or a clean reinstall after deleting data can give a fresh allowance. Two allowances total up to 30 errors and 80 results per day. We use no device ID to combine counts across directories.
+Each report contains up to 64 desktop steps or error codes from the last 24 hours, times, version, channel, OS, architecture, connectivity and random IDs. The receiver sees your IP. Reports exclude work, typed text, accounts, credentials, paths, URLs, raw errors, stacks and memory dumps. Exported ZIPs and local databases are never uploaded automatically. Up to four reports wait offline. Expired records are pruned while running. Proposed server retention is 14 days. No external service is enabled.
 
 ## Web and earlier desktop versions
 

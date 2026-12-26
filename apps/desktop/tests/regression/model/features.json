@@ -1,0 +1,63 @@
+{
+  "diagnostics-upload": {
+    "name": "诊断共享、手动与定时上传、签名请求逐次确认及撤回",
+    "flow": "native",
+    "risk": "high",
+    "axes": [
+      "language",
+      "network",
+      "platform"
+    ],
+    "evidence": "simulated",
+    "cases": [
+      "unit.diagnostics-upload.test",
+      "unit.diagnostics-upload.real.test",
+      "smoke:health"
+    ],
+    "surfaces": [
+      "menu:preferences:label.copy.upload",
+      "copy:i18n/diagnostics:zh.detail",
+      "copy:i18n/diagnostics:zh.off",
+      "copy:i18n/diagnostics:zh.on",
+      "copy:i18n/diagnostics:zh.ok",
+      "copy:i18n/diagnostics:zh.defaults",
+      "copy:i18n/diagnostics:zh.request",
+      "copy:i18n/diagnostics:zh.scope",
+      "copy:i18n/diagnostics:zh.decision",
+      "copy:i18n/diagnostics:zh.toggle",
+      "copy:i18n/diagnostics:zh.share",
+      "copy:i18n/diagnostics:zh.permission",
+      "copy:i18n/diagnostics:zh.warning",
+      "copy:i18n/diagnostics:zh.upload",
+      "copy:i18n/diagnostics:zh.full",
+      "copy:i18n/diagnostics:zh.queued",
+      "copy:i18n/diagnostics:zh.ticket",
+      "copy:i18n/diagnostics:zh.done",
+      "copy:i18n/diagnostics:en.detail",
+      "copy:i18n/diagnostics:en.off",
+      "copy:i18n/diagnostics:en.on",
+      "copy:i18n/diagnostics:en.ok",
+      "copy:i18n/diagnostics:en.defaults",
+      "copy:i18n/diagnostics:en.request",
+      "copy:i18n/diagnostics:en.scope",
+      "copy:i18n/diagnostics:en.decision",
+      "copy:i18n/diagnostics:en.toggle",
+      "copy:i18n/diagnostics:en.share",
+      "copy:i18n/diagnostics:en.permission",
+      "copy:i18n/diagnostics:en.warning",
+      "copy:i18n/diagnostics:en.upload",
+      "copy:i18n/diagnostics:en.full",
+      "copy:i18n/diagnostics:en.queued",
+      "copy:i18n/diagnostics:en.ticket",
+      "copy:i18n/diagnostics:en.done"
+    ],
+    "sources": [
+      "apps/desktop/src/diagnostic-prompts.ts",
+      "packages/desktop-adapters/src/telemetry/upload.ts",
+      "packages/desktop-adapters/src/telemetry/journal.ts",
+      "packages/desktop-adapters/src/telemetry/reporting.ts",
+      "packages/desktop-adapters/src/telemetry/index.ts",
+      "packages/desktop-adapters/src/telemetry/support-target.ts"
+    ]
+  }
+}

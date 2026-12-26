@@ -34,7 +34,7 @@ export function loadDistributionManifest(): DistributionManifest {
 
 export function bootstrapDesktopShell(
   dataRootDir: string, lookupBinding?: LookupBinding,
-  gui?: { reports?: HealthReports | undefined; startup: ReturnType<typeof armStartup> },
+  gui?: { policy?: PolicySnapshot; reports?: HealthReports | undefined; startup: ReturnType<typeof armStartup> },
 ): DesktopShellRuntime {
   const manifest = loadDistributionManifest();
   const appScope = new DisposableScope("app", manifest.distributionId);
@@ -42,7 +42,7 @@ export function bootstrapDesktopShell(
   const shellStore = HardenedSqliteStore.open(paths.shellStateDbPath);
   appScope.addCleanup(() => shellStore.close());
 
-  const policy = localPolicy(manifest);
+  const policy = gui?.policy ?? localPolicy(manifest);
   let state = initialState(manifest.minReleaseVersion, gui?.startup.crashes ?? 0);
 
   const transport = new CapabilityIpcTransport();

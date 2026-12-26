@@ -4,7 +4,7 @@ import { summaryJson } from "./summary.js";
 
 export interface Destination {
   product: string;
-  channel: "test" | "beta";
+  channel: "test" | "beta" | "stable";
   purpose: "stability-v2";
   host: string;
   project: string;
@@ -25,7 +25,7 @@ function outcomeLog({ id, session, at, kind }: Packet, channel: string): string 
       event_id: string(id), session_id: string(session.sid), outcome: string(kind),
       started_at: string(new Date(session.started).toISOString()),
       ...Object.fromEntries(Object.entries(tags(session.version, channel)).map(([k, v]) => [k, string(v)])),
-      platform: string("darwin"), arch: string(session.arch), release_channel: string(channel),
+      platform: string(session.platform ?? "darwin"), arch: string(session.arch), release_channel: string(channel),
       current_version: string(session.version), ...(launch ? { launch_type: string("cold") } : {}),
     },
   };
@@ -39,12 +39,12 @@ export function envelope(packet: Packet, channel = "beta"): string {
   const event_id = id.replaceAll("-", "");
   const timestamp = new Date(at).toISOString();
   const labels = tags(session.version, channel);
-  const attrs = { release: "od-mac@" + session.version, environment: channel + "-" + session.chip };
+  const attrs = { release: "od-desktop@" + session.version, environment: channel + "-" + session.chip };
   const init = kind === "init";
   const event = kind.includes(".");
   const body = event ? {
     event_id, timestamp, ...attrs, dist: session.arch, platform: "javascript",
-    tags: labels, fingerprint: ["desktop", session.version, kind], message: kind, level: kind.startsWith("main.") ? "fatal" : "error",
+    tags: session.platform ? { ...labels, os: session.platform } : labels, fingerprint: ["desktop", session.version, kind], message: kind, level: kind.startsWith("main.") ? "fatal" : "error",
   } : {
     sid: session.sid, init, started: new Date(session.started).toISOString(), timestamp,
     status: init ? "ok" : kind, errors: session.errors, attrs: { ...attrs, ...labels }, seq: init ? 0 : 1,

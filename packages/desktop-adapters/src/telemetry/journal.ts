@@ -6,6 +6,7 @@ import {
   type HealthFault,
 } from "@open-design/desktop-core";
 import { SafeJsonFile } from "../storage/safe-json-file.js";
+import { navigation, type Navigation, newUploads, updateUploads, uploadSchema, type UploadCommand, type UploadResult } from "./upload.js";
 import { count, shellVersion, summaryJson } from "./summary.js";
 
 const integer = z.number().refine(n => count(n) !== null);
@@ -13,7 +14,7 @@ const time = integer.max(8_640_000_000_000_000);
 const version = z.string().refine(v => shellVersion(v) !== null);
 const arch = z.enum(["arm64", "x64"]);
 const session = z.strictObject({
-  sid: z.uuidv4(), version, arch, chip: arch, started: time, errors: integer,
+  platform: z.enum(["win32", "darwin"]).optional(), sid: z.uuidv4(), version, arch, chip: arch, started: time, errors: integer,
 });
 const fault = z.enum(healthFaults);
 const packet = z.strictObject({
@@ -31,6 +32,7 @@ const budget = z.strictObject({
   requests: integer.max(60), recent: z.array(time).max(10), retryAt: time,
 });
 const record = z.strictObject({
+  uploads: uploadSchema.nullable().optional(),
   grant: z.uuidv4().nullable(), target: z.string().regex(/^[a-f0-9]{64}$/),
   current: session.extend({ phase: z.enum(["pending", "shown", "loaded", "running"]) }).nullable(), queue: z.array(packet).max(20), budget,
 });
@@ -40,13 +42,18 @@ export interface Packet {
   id: string;
   at: number;
   attempt: number;
-  session: { sid: string; version: string; arch: Arch; chip: Arch; started: number; errors: number };
+  session: { platform?: "darwin" | "win32" | undefined; sid: string; version: string; arch: Arch; chip: Arch; started: number; errors: number };
   kind: HealthFault | "init" | StabilityOutcome;
 }
-export type Instance = Pick<Packet["session"], "version" | "arch" | "chip"> & { root: string; target: string; channel: "test" | "beta" };
-export type Command = WindowFact | "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
+export type Instance = Pick<Packet["session"], "version" | "arch" | "chip"> & { root: string; target: string; channel: "test" | "beta" | "stable";
+  diagnostics?: { platform: "win32" | "darwin"; sentry: boolean } };
+export type Command = Navigation | UploadCommand | WindowFact | "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
   { id: string; status: number; retryAfterMs: number };
-export type Result = "on" | "off" | "failed" | "saved" | "partial" | { send: Packet } | { wait: number };
+export type Result = "notice" | "notice-off" | UploadResult | "on" | "off" | "failed" | "saved" | "partial" | { send: Packet } | { wait: number };
+
+function isNavigation(value: string): value is Navigation {
+  return navigation.some(code => value === code);
+}
 
 function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs = 150): SafeJsonFile<T> {
   return new SafeJsonFile({ filePath: join(root, name), schema, currentReaderVersion: 1, currentWriterVersion: 1,
@@ -56,10 +63,11 @@ function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs
 // Synchronous storage runs exclusively in the journal worker. The independent
 // marker must agree with the journal; neither file alone can authorize replay.
 export function createJournal(instance: Instance): (command: Command, now: number) => Result {
-  const { root, target, channel, ...build } = instance;
+  const { root, target, channel, diagnostics, ...build } = instance;
   // Never inherit the old shared grant. Keep locks, replay and budgets local
   // to the channel, even when test and beta share a profile and destination.
-  const name = channel === "test" ? "health-test" : "health-beta";
+  const name = "health-" + channel;
+  const metadata = diagnostics && { version: build.version, arch: build.arch, platform: diagnostics.platform, channel };
   const marker = file(root, name + "-consent.json", z.uuidv4().nullable());
   const journal = file(root, name + ".json", record);
   // One worker serializes routine writes. Try the lock once so descheduling
@@ -83,7 +91,7 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
   }
 
   function append(kind: Packet["kind"], now: number): void {
-    if (!canSend(kind)) return;
+    if (diagnostics?.sentry === false || !canSend(kind)) return;
     if (!kind.includes(".")) {
       if (state.budget.resultItems + cost(kind) > dailyResultLimit) return;
       state.budget.resultItems += cost(kind);
@@ -115,28 +123,36 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       let stopped = false;
       try { marker.write(null); stopped = true; } catch { /* Try the journal independently. */ }
       try {
-        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, state?.budget ?? journal.read()?.data.budget) });
+        journal.write({ ...(diagnostics && { uploads: null }), grant: null, target, current: null, queue: [], budget: healthBudget(now, state?.budget ?? journal.read()?.data.budget) });
         return stopped ? "saved" : "partial";
       } catch { return stopped ? "partial" : "failed"; }
     }
     if (command === "open" || command === "allow") {
       const allow = command === "allow";
       const consent = marker.read();
-      if (!allow && !consent?.data) return "off";
       const saved = journal.read();
       if ((consent && consent.writerVersion !== 1) || (saved && saved.writerVersion !== 1)) throw Error("Future format");
+      if (!allow && diagnostics && (saved?.data.uploads === undefined || saved.data.target !== target)) {
+        // A legacy grant covered only Sentry. A legacy veto remains a veto.
+        const shared = file(root, "health-consent.json", z.uuidv4().nullable()).read();
+        return consent?.data === null || saved?.data.grant === null || shared?.data === null ? "notice-off" : "notice";
+      }
+      if (!allow && !consent?.data) return "off";
       if (!allow && (!saved || saved.data.grant !== consent?.data || saved.data.target !== target)) {
         // Persist the veto even if a later build returns to the old receiver.
         marker.write(null);
-        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, saved?.data.budget) });
+        journal.write({ ...(diagnostics && { uploads: null }), grant: null, target, current: null, queue: [], budget: healthBudget(now, saved?.data.budget) });
         return "off";
       }
       state = allow
-        ? { grant: randomUUID(), target, queue: [], current: null, budget: healthBudget(now, saved?.data.budget) }
+        ? { ...(diagnostics && { uploads: newUploads(now) }), grant: randomUUID(), target, queue: [], current: null, budget: healthBudget(now, saved?.data.budget) }
         : saved!.data;
       state.budget = healthBudget(now, state.budget);
+      if (state.current && state.uploads && metadata && state.current.started <= now && now - state.current.started < healthDayMs) {
+        updateUploads(state.uploads, { ...metadata, version: state.current.version }, now, "interrupted");
+      }
       if (state.current && state.current.started <= now && now - state.current.started < healthDayMs) advance("interrupted", now);
-      state.current = { ...build, sid: randomUUID(), started: now, errors: 0, phase: "pending" };
+      state.current = { ...build, ...(diagnostics && { platform: diagnostics.platform }), sid: randomUUID(), started: now, errors: 0, phase: "pending" };
       trackingOutcome = !allow;
       if (allow) marker.write(state.grant);
       enabled = true;
@@ -153,14 +169,20 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
         return "failed";
       }
     }
+    if (typeof command === "object" && "op" in command && command.op === "offline" &&
+        state.uploads && state.uploads.scheduledAt > now && !state.uploads.queue.some(q => q.expires <= now)) return "on";
     state.budget = healthBudget(now, state.budget);
     state.queue = state.queue.filter(p => p.at <= now && now - p.at < healthDayMs && p.attempt < 3);
     let result: Result = "on";
+    if (metadata && state.uploads && !(typeof command === "object" && !("op" in command))) {
+      result = updateUploads(state.uploads, metadata, now, command === "open" || command === "allow" ? "start" : command);
+      if (command === "open" || command === "allow" || result === "saved") result = "on";
+    }
     if (command === "next") {
       const head = state.queue[0];
-      if (head) {
+      if (head && (result === "on" || (typeof result === "object" && "wait" in result))) {
         const wait = Math.max(state.budget.day * healthDayMs, nextHealthRequest(state.budget)) - now;
-        if (wait > 0) return { wait };
+        if (wait > 0) return { wait: typeof result === "object" && "wait" in result ? Math.min(result.wait, wait) : wait };
         if (head.kind.includes(".")) state.budget.faultAttempts++;
         else state.budget.resultAttempts += cost(head.kind);
         state.budget.requests++;
@@ -170,26 +192,28 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
         if (head.kind === "init") state.queue.shift();
         result = { send: head };
       }
-    } else if (typeof command === "object") {
+    } else if (typeof command === "object" && !("op" in command)) {
       const head = state.queue.find(p => p.id === command.id);
       const delay = retryHealth(command.status, head?.attempt ?? 3, command.retryAfterMs);
       const backoff = Math.max(delay ?? 0, command.retryAfterMs);
       if (backoff > 0) state.budget.retryAt = Math.max(state.budget.retryAt, Math.min(8_640_000_000_000_000, now + backoff));
       if (!delay || head?.attempt === 3) state.queue = state.queue.filter(p => p !== head);
-    } else if (command !== "open" && command !== "allow" && state.current) {
+    } else if (typeof command === "string" && command !== "open" && command !== "allow" && state.current) {
       const code = fault.safeParse(command);
       if (code.success) {
         state.current.errors++;
         const admitted = admitFault(state.budget, state.current.version, code.data);
         if (admitted) { state.budget = admitted; append(code.data, now); }
       }
-      if (trackingOutcome) advance(command, now);
+      if (trackingOutcome && !isNavigation(command)) advance(command, now);
     }
     // Drop exhausted items in the same durable write that charges the last
     // attempt, even if the process dies before receiving a response.
     state.queue = state.queue.filter(p => canSend(p.kind));
     const writer = command === "allow" ? journal : updates;
-    writer.write(JSON.parse(summaryJson(record.parse(trackingOutcome ? state : { ...state, current: null }))));
+    const json = summaryJson(record.parse(trackingOutcome ? state : { ...state, current: null }));
+    if (Buffer.byteLength(json) > 160 * 1024) throw Error("Oversize journal");
+    writer.write(JSON.parse(json));
     return result;
   };
 }

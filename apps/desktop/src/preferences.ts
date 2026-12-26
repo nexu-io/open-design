@@ -1,3 +1,4 @@
+import catalog from "./i18n/diagnostics.json" with { type: "json" };
 import { nativeOptions } from "./native-options.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
@@ -35,8 +36,17 @@ export function hardwareAccelerationEnabled(): boolean {
   return read().hardwareAcceleration;
 }
 
+export function diagnosticsDisabled(env: Pick<NodeJS.ProcessEnv, "DO_NOT_TRACK" | "OD_TELEMETRY_DISABLED">): boolean {
+  return env.DO_NOT_TRACK === "1" || env.OD_TELEMETRY_DISABLED === "1";
+}
+
+export function desktopEnvironment(): { localAppData: string | undefined; telemetryDisabled: boolean } {
+  const { LOCALAPPDATA, DO_NOT_TRACK, OD_TELEMETRY_DISABLED } = process.env;
+  return { localAppData: LOCALAPPDATA, telemetryDisabled: diagnosticsDisabled({ DO_NOT_TRACK, OD_TELEMETRY_DISABLED }) };
+}
+
 export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: boolean, reports?: HealthReports): MenuItemConstructorOptions {
-  const login = loginItem(app, process.platform, process.execPath, process.env.LOCALAPPDATA);
+  const login = loginItem(app, process.platform, process.execPath, desktopEnvironment().localAppData);
   let showing = false;
   const available = () => !win.isDestroyed() && win.isEnabled() && !showing;
   async function prompt(options: Electron.MessageBoxOptions, onConfirm?: () => void): Promise<void> {
@@ -100,7 +110,8 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       checked: prefs.downloadNotifications, click: item => toggle("downloadNotifications", item),
     },
   ];
-  const reportLabel = zh ? "分享崩溃与稳定性报告" : "Share crash and stability reports";
+  const copy = zh ? catalog.zh : catalog.en;
+  const reportLabel = copy.toggle;
   if (reports) items.push({
     label: reportLabel,
     type: "checkbox",
@@ -112,11 +123,9 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       try {
         if (allow) {
           const { response } = await dialog.showMessageBox(win, {
-            message: zh ? "允许发送稳定性报告？" : "Share stability reports?",
-            detail: zh
-              ? `向 Sentry 的 refly-ai/open-design-web 项目发送错误代码、次数、版本、渠道、架构、时间和随机编号。下次启动起还会发送启动和会话结果。不含作品、账号、路径或设备标识。接收方可见 IP，保留时间待确认。本机待发记录 24 小时后过期。可随时关闭，已发送的数据无法撤回。`
-              : `Send error codes, counts, version, channel, architecture, times and random IDs to refly-ai/open-design-web in Sentry. Launch and session outcomes start on the next launch. No work, accounts, paths or device IDs. Sentry sees your IP. Retention is pending confirmation. Local reports expire after 24 hours. Turn off anytime. Sent reports cannot be recalled.`,
-            buttons: zh ? ["取消", "允许"] : ["Cancel", "Allow"], defaultId: 0, cancelId: 0,
+            message: copy.share,
+            detail: copy.detail,
+            buttons: copy.permission, defaultId: 0, cancelId: 0,
           });
           if (response !== 1 || win.isDestroyed() || !win.isEnabled()) return;
         }
@@ -125,12 +134,24 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
         if (!await saved && !win.isDestroyed()) {
           await dialog.showMessageBox(win, {
             type: "warning",
-            message: zh ? "本次已停发。无法确认保存，重启后可能恢复发送。请重试关闭。" :
-              "Sending stopped for now. Saving could not be confirmed. Reports may resume after restart. Retry turning them off.",
+            message: copy.warning,
           });
         }
       } catch { /* A closing window can dismiss the sheet. */ }
       finally { showing = false; refresh(); }
+    },
+  });
+  if (reports) items.push({
+    label: copy.upload,
+    async click() {
+      if (!available() || reports.status !== "on") return;
+      const id = await reports.upload();
+      if (!id) return notice(copy.full);
+      await prompt({
+        message: copy.queued,
+        detail: copy.ticket.replace("{id}", id),
+        buttons: [copy.done],
+      });
     },
   });
   items.push(...nativeOptions(win, zh, available, notice));
@@ -138,9 +159,10 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
   function refresh(): void {
     if (reports) {
       const item = submenu.items[3]!;
+      submenu.items[4]!.enabled = reports.status === "on";
       item.checked = reports.status === "on";
       item.enabled = reports.status !== "loading" && reports.status !== "saving";
-      item.label = reports.status === "uncertain" ? (zh ? "重试关闭稳定性报告" : "Retry turning off stability reports") :
+      item.label = reports.status === "uncertain" ? (zh ? "重试关闭诊断共享" : "Retry turning off diagnostics") :
         reports.status === "saving" ? (zh ? "正在保存，请勿退出…" : "Saving, keep the app open…") :
         reportLabel;
     }

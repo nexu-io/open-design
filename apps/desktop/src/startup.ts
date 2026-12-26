@@ -17,7 +17,7 @@ export function configureDesktopPaths(app: Pick<Electron.App, "getPath" | "setPa
   return root;
 }
 
-export function localPolicy(manifest: DistributionManifest): PolicySnapshot {
+export function localPolicy(manifest: DistributionManifest, telemetryDisabled = false): PolicySnapshot {
   const policy = evaluatePolicyCore({
     builtInDefaults: {
       privilegedDocuments: manifest.privilegedDocuments,
@@ -25,6 +25,7 @@ export function localPolicy(manifest: DistributionManifest): PolicySnapshot {
       minBundledReleasesSequence: 1,
       defaultShellVersion: manifest.minReleaseVersion,
     },
+    mdm: { telemetryDisabled },
     wallClockMs: Date.now(),
   });
   if (policy.source === "built-in") console.warn("Desktop policy: built-in (no signed policy source)");

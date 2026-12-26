@@ -130,7 +130,7 @@
   },
   "apps/desktop/src/preferences.ts": {
     "od/no-cjk-literal": {
-      "count": 21
+      "count": 15
     },
     "od/no-process-env": {
       "count": 1

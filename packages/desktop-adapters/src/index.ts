@@ -94,6 +94,7 @@ export * from "./updater/client-v2.js";
 export { locateUpdateBackup, prepareMacUpdate, UpdateLocationError } from "./updater/mac.js";
 export { installBudgetMs, requireTime as requireUpdateTime, UpdateExpiredError } from "./updater/expiry.js";
 export { prepareWindowsUpdate } from "./updater/windows.js";
+export type { UploadHost } from "./telemetry/upload.js";
 export type { HealthReports } from "./telemetry/reporting.js";
 
 export { endpoint, findAgent, invocation, runAgent } from "./os-security/agent-cli.js";

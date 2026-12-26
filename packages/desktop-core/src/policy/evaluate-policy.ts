@@ -52,6 +52,7 @@ export interface PolicyTrustAnchors {
 export interface TightenOnlyMdmOverrides {
   readonly allowedOrigins?: readonly string[] | undefined;
   readonly forceDisableHardwareAcceleration?: boolean | undefined;
+  readonly telemetryDisabled?: boolean | undefined;
   readonly disableAutoUpdates?: boolean | undefined;
 }
 
@@ -63,6 +64,7 @@ export interface PolicySnapshot {
   readonly privilegedDocuments: readonly PrivilegedDocumentRule[];
   readonly disableHardwareAcceleration: boolean;
   readonly disableAutoUpdates: boolean;
+  readonly telemetryDisabled: boolean;
   readonly recommendedMinShellVersion: string;
   readonly requiredMinShellVersion: string;
   readonly arm64MigrationEnabled: {
@@ -504,6 +506,7 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
     privilegedDocuments,
     disableHardwareAcceleration,
     disableAutoUpdates,
+    telemetryDisabled: mdm?.telemetryDisabled === true,
     recommendedMinShellVersion: pairValid
       ? candidateReleases.recommendedMinShellVersion
       : builtInDefaults.defaultShellVersion,

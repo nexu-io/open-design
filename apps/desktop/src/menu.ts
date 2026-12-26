@@ -12,7 +12,10 @@ export function installMenu(
 ): void {
   const navigate = attachMenuNavigation(win, zh, ready);
   const resume = runtime && attachRecentProject(win, runtime, zh, ready, navigate);
-  const template = desktopMenu(process.platform, zh, login, navigate, support, preferences, resume);
+  const template = desktopMenu(process.platform, zh, login, action => {
+    runtime?.reports?.record(action);
+    navigate(action);
+  }, support, preferences, resume);
   const menu = Menu.buildFromTemplate(template);
   function activate() {
     menus.delete(win);

@@ -1,0 +1,60 @@
+{
+  "zh": {
+    "detail": "开启后，OpenDesign 每 6 小时发送诊断记录，帮助排查故障。仅含操作步骤、崩溃和错误代码、版本、系统、网络状态、时间与随机编号。接收方可见 IP，记录保留 14 天。不含作品、输入文字、路径或登录信息。支持人员另行请求时会先征求你的同意。可在“桌面选项”关闭并清空待传记录。",
+    "off": "诊断共享仍然关闭",
+    "on": "默认开启诊断共享",
+    "ok": "知道了",
+    "defaults": [
+      "保持开启",
+      "关闭"
+    ],
+    "request": "允许向 OpenDesign 支持人员发送一次诊断记录？",
+    "scope": "仅发送最近 24 小时内最多 64 条操作和错误代码，以及版本、系统、网络状态、时间与随机编号。不含输入文字、作品、路径或登录信息。拒绝不影响正常使用。",
+    "decision": [
+      "拒绝",
+      "仅发送这一次",
+      "忽略"
+    ],
+    "toggle": "共享诊断日志与崩溃报告",
+    "share": "开启诊断共享？",
+    "permission": [
+      "取消",
+      "允许"
+    ],
+    "warning": "本次已停发。无法确认保存，重启后可能恢复发送。请重试关闭。",
+    "upload": "立即上传诊断日志",
+    "full": "无法加入上传队列，请稍后重试。",
+    "queued": "诊断日志已加入上传队列",
+    "ticket": "单号 {id}。请将单号发给支持人员。联网后自动重试，最多保留 24 小时。",
+    "done": "好"
+  },
+  "en": {
+    "detail": "When enabled, every 6 hours OpenDesign sends steps, crash and error codes, version, system, network status, times and random IDs for troubleshooting. The service sees your IP and keeps reports for 14 days. No work, typed text, paths or login data. Support requests require separate permission. Turn this off in Desktop Options to clear pending reports.",
+    "off": "Diagnostics sharing remains off",
+    "on": "Diagnostics sharing is on by default",
+    "ok": "OK",
+    "defaults": [
+      "Keep on",
+      "Turn off"
+    ],
+    "request": "Send diagnostics to OpenDesign support once?",
+    "scope": "Up to 64 steps and error codes from the last 24 hours, version, system, network status, times and random IDs. No typed text, work, paths or login data. Declining does not affect the app.",
+    "decision": [
+      "Decline",
+      "Send once",
+      "Ignore"
+    ],
+    "toggle": "Share diagnostics and crash reports",
+    "share": "Share diagnostics?",
+    "permission": [
+      "Cancel",
+      "Allow"
+    ],
+    "warning": "Sending stopped for now. Saving could not be confirmed. Reports may resume after restart. Retry turning them off.",
+    "upload": "Upload diagnostics now",
+    "full": "Could not queue diagnostics. Try again later.",
+    "queued": "Diagnostics queued",
+    "ticket": "Reference {id}. Share this with support. Retries when online. Kept for up to 24 hours.",
+    "done": "OK"
+  }
+}

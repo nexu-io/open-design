@@ -32,7 +32,7 @@ app.whenReady().then(async () => {
     await delay(80);
   }
   const before = preferencesMenu(win, false, false, TelemetryGate.desktop(root, true, "1.0.0", false, "opendesign-unified", false, () => true)).submenu;
-  assert.equal(before.items.some(item => item.label === "Share crash and stability reports"), false);
+  assert.equal(before.items.some(item => item.label === "Share diagnostics and crash reports"), false);
   assert.deepEqual(before.items.slice(3).map(item => item.type === "separator" ? "-" : item.label), [
     "-", "Desktop language (after restart)", "Download location",
     "Automatically check for updates", "Confirm before quitting",
@@ -52,9 +52,9 @@ app.whenReady().then(async () => {
     }
     prompts++;
     assert.equal(options.defaultId, 0);
-    assert.match(options.detail, /Sentry sees your IP/);
-    assert.match(options.detail, /refly-ai\/open-design-web/);
-    assert.match(options.detail, /pending confirmation/);
+    assert.match(options.detail, /service sees your IP/);
+    assert.match(options.detail, /14 days/);
+    assert.match(options.detail, /6 hours/);
     return { response: choice };
   };
   item.click();

@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { navigation, type Navigation, transfer, type UploadHost, type UploadTarget } from "./upload.js";
+import { createHash, createPublicKey } from "node:crypto";
 import { Worker } from "node:worker_threads";
 import { healthFaults, type HealthFault, type WindowFact } from "@open-design/desktop-core";
 import type { Command, Instance, Result } from "./journal.js";
@@ -8,17 +9,20 @@ import { shellVersion } from "./summary.js";
 
 // The worker also accepts lifecycle and consent commands. Only diagnostic
 // facts may enter that protocol through record(), even from untyped callers.
-const facts = new Set<string>([...healthFaults, "shown", "loaded", "failed", "window-crash"]);
+const facts = new Set<string>([...navigation, ...healthFaults, "shown", "loaded", "failed", "window-crash"]);
 
 export interface HealthReports {
   readonly status: "loading" | "off" | "on" | "saving" | "uncertain";
+  upload(): Promise<string | undefined>;
   consent(allow: boolean): Promise<boolean>;
-  record(fault: HealthFault | WindowFact | undefined): void;
+  record(fault: HealthFault | WindowFact | Navigation | undefined): void;
   pause(paused: boolean): void;
   finish(clean: boolean): Promise<boolean>;
 }
 
 interface Host {
+  uploads?: UploadHost;
+  disabled?: boolean;
   product: string;
   testBuild: boolean;
   online(): boolean;
@@ -32,16 +36,30 @@ interface Host {
 
 // The shell supplies host facts only. Destination and transport stay private
 // to the adapter; there is no runtime URL, environment override or IPC input.
-export function startReports(host: Host, destination?: Destination, send: typeof sendEnvelope = sendEnvelope): HealthReports | undefined {
-  const { root, version, arch } = host;
-  const channel = host.testBuild ? "test" : version.includes("-beta.") ? "beta" : undefined;
-  if (!destination || !channel || host.product !== "opendesign-unified" || destination.product !== host.product ||
-      destination.channel !== channel || destination.purpose !== "stability-v2" || !host.packaged || host.platform !== "darwin" || !shellVersion(version) ||
-      (arch !== "x64" && arch !== "arm64") || destination.host !== ingestHost || destination.project !== projectId ||
-      !/^[a-f0-9]{32}$/.test(destination.publicKey)) return;
-  const receiver = Object.freeze({ ...destination });
-  const target = createHash("sha256").update(JSON.stringify(receiver)).digest("hex");
-  const instance: Instance = { root, channel, version, arch, chip: host.translated ? "arm64" : arch, target };
+export function startReports(host: Host, destination?: Destination, send: typeof sendEnvelope = sendEnvelope,
+  support?: UploadTarget): HealthReports | undefined {
+  const { root, version, arch, platform, uploads } = host;
+  if (host.disabled || !host.packaged || !shellVersion(version) ||
+      host.product !== "opendesign-unified" || (arch !== "x64" && arch !== "arm64") ||
+      (platform !== "win32" && platform !== "darwin")) return;
+  const channel = host.testBuild ? "test" : version.includes("-beta.") ? "beta" : "stable";
+  const receiver = destination && Object.freeze({ ...destination });
+  if (receiver && (receiver.product !== host.product || receiver.channel !== channel || receiver.purpose !== "stability-v2" ||
+      receiver.host !== ingestHost || receiver.project !== projectId || !/^[a-f0-9]{32}$/.test(receiver.publicKey))) return;
+  let pinned;
+  if (support) {
+    // Until the service is approved only the loopback fixture is admissible.
+    if (!uploads || !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(support.origin)) return;
+    try {
+      const key = createPublicKey(support.publicKey);
+      if (key.asymmetricKeyType !== "ed25519" || new URL(support.origin).origin !== support.origin) return;
+      pinned = { key, target: Object.freeze({ ...support }), host: uploads };
+    } catch { console.warn("Invalid diagnostics target"); return; }
+  } else if (!receiver || channel === "stable" || platform !== "darwin") return;
+  const endpoint = pinned;
+  const target = createHash("sha256").update(JSON.stringify(support ? { receiver, support, channel, platform } : receiver)).digest("hex");
+  const instance: Instance = { root, channel, version, arch, chip: host.translated ? "arm64" : arch, target,
+    ...(support && { diagnostics: { platform, sentry: !!receiver } }) };
   let worker: Worker;
   try { worker = new Worker(new URL("./journal-worker.js", import.meta.url), { workerData: instance }); }
   catch { return; }
@@ -80,41 +98,90 @@ export function startReports(host: Host, destination?: Destination, send: typeof
     cancel();
     status = "uncertain";
   }
-  function offline(): boolean {
-    try { if (host.online()) return false; } catch { /* Network state unavailable. */ }
-    active = undefined;
-    timer = setTimeout(() => { timer = undefined; void pump(); }, 30_000).unref();
-    return true;
+  function online(): boolean {
+    try { return host.online(); } catch { /* Network status unavailable. */ }
+    return false;
+  }
+  function wake(delay = 0): void {
+    clearTimeout(timer);
+    timer = undefined;
+    if (finished || paused || status !== "on") return;
+    if (!delay) void pump();
+    else timer = setTimeout(() => { timer = undefined; void pump(); }, Math.min(delay, 86_400_000)).unref();
   }
   async function pump(): Promise<void> {
-    if (status !== "on" || active || timer || paused || finished || offline()) return;
+    if (status !== "on" || active || timer || paused || finished) return;
+    if (!online()) {
+      if (endpoint) void run({ op: "offline" }).then(result => { if (result === "failed" && status === "on") fail(); });
+      return wake(30_000);
+    }
     const current = active = new AbortController();
     const { signal } = current;
     const next = await run("next");
     if (signal.aborted) return;
     if (next === "failed") return fail();
-    if (typeof next === "object" && "send" in next) {
-      if (offline()) return;
-      const reply = await send(receiver, next.send, signal).catch(() => ({ status: 0, retryAfterMs: 0 }));
-      if (signal.aborted) return;
-      const result = await run({ id: next.send.id, ...reply });
-      if (signal.aborted) return;
-      if (result === "failed") return fail();
+    if (typeof next !== "object" || "wait" in next || "incidentId" in next) {
       active = undefined;
-      return pump();
+      if (typeof next === "object" && "wait" in next) wake(next.wait);
+      return;
     }
+    if (!online()) {
+      active = undefined;
+      return wake(30_000);
+    }
+    const failed = { status: 0, retryAfterMs: 0 };
+    let result: Result;
+    if ("send" in next && receiver) {
+      const reply = await send(receiver, next.send, signal).catch(() => failed);
+      if (signal.aborted) return;
+      result = await run({ id: next.send.id, ...reply });
+    } else if (endpoint && !("send" in next)) {
+      const { target, host: ui, key } = endpoint;
+      const reply = await transfer(target, ui, key, next, signal).catch(() => ({
+        ack: { op: "ack" as const, id: "poll" in next ? next.poll : next.upload.uploadId, ...failed }, request: undefined,
+      }));
+      if (signal.aborted) return;
+      result = await run(reply.ack);
+      const request = reply.request;
+      if (request && !signal.aborted && result === "on") {
+        result = await run({ op: "prompt", pull: request });
+        if (result === "prompt" && !signal.aborted) {
+          const timeout = AbortSignal.timeout(Math.max(1, request.expires - Date.now()));
+          const prompt = AbortSignal.any([signal, timeout]);
+          const choice = await ui.ask(prompt).catch(() => "ignore" as const);
+          if (signal.aborted) return;
+          result = await run({ op: "decision", requestId: request.requestId,
+            decision: prompt.aborted ? "ignore" : choice, online: online() });
+        }
+      }
+    } else return fail();
+    if (signal.aborted) return;
+    if (result === "failed") { fail(); return; }
     active = undefined;
-    if (typeof next === "object") {
-      timer = setTimeout(() => { timer = undefined; void pump(); }, Math.min(next.wait, 86_400_000)).unref();
-    }
+    return pump();
   }
-  void run("open").then(result => {
-    if (result === "failed") return fail();
+  void run("open").then(async result => {
+    if (endpoint && (result === "notice" || result === "notice-off")) {
+      const off = result === "notice-off";
+      const allow = await endpoint.host.notice(off).catch(() => { console.warn("Diagnostics notice unavailable"); return false; });
+      if (finished || dead) return;
+      result = await run(allow && !off ? "allow" : "revoke");
+    }
+    if (result === "failed" || result === "partial") return fail();
     status = result === "on" ? "on" : "off";
     void pump();
   });
   return {
     get status() { return status; },
+    async upload() {
+      if (!endpoint || status !== "on" || paused || finished) return;
+      const result = await run({ op: "manual", online: online() });
+      if (result === "failed") { fail(); return; }
+      if (typeof result === "object" && "incidentId" in result && status === "on") {
+        wake();
+        return result.incidentId;
+      }
+    },
     async consent(allow) {
       if (finished || status === "loading" || status === "saving" || (allow && status !== "off")) return false;
       cancel();
@@ -132,7 +199,7 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       void run(fault).then(result => {
         if (status !== "on") return;
         if (result === "failed") fail();
-        else void pump();
+        else if (receiver) wake();
       });
     },
     pause(value) {
