@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkProgress, checkSave } from "./checks.mjs";
-import { expected } from "./expected.mjs";
+import { assertions, expected, probes } from "./expected.mjs";
 
 test("every architecture includes three controls and three candidate saves",()=>{
   const all=["darwin-arm64","darwin-x64"].flatMap(expected);
@@ -22,4 +22,7 @@ test("reject a truncated image or a discarded draft",()=>{
   checkSave("<svg/>","<svg/>","Blue landscape");
   assert.throws(()=>checkSave("<sv","<svg/>","Blue landscape"));
   assert.throws(()=>checkSave("<svg/>","<svg/>",""));
+});
+test("each executable probe has a named user-facing assertion",()=>{
+  assert.deepEqual(Object.keys(assertions).sort(),Object.keys(probes).sort());
 });

@@ -1,4 +1,4 @@
-import { before, expected, manual } from "./expected.mjs";
+import { assertions, before, expected, manual } from "./expected.mjs";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -40,7 +40,7 @@ function record(name,status,reason,ms=0,detail="") {
   completed.add(name);
   const row={...item,v:1,commit,attempt,ms,status,reason,evidence:"packaged",
     axes:{backend:"offline-fixture",host:name==="install"?"internal":"stock-electron",source:name.startsWith("before")?before:commit},
-    steps:[{name:"native "+name+" "+detail,status,shot}]};
+    steps:[{name:"native "+name+" "+detail,status,shot,assertion:["pass","fail"].includes(status)?assertions[name]:undefined}]};
   appendFileSync(log,JSON.stringify(row)+"\n");
   console.log(name,status,reason??"",detail);
   if(status==="fail") process.exitCode=1;
@@ -61,12 +61,12 @@ function phase(name,dist) {
   const start=Date.now();
   const child=spawnSync(join(root,"runtime/Electron.app/Contents/MacOS/Electron"),
     [join(import.meta.dirname,"host.mjs"),"--user-data-dir="+profile],
-    {...options,timeout:150000,env:{...env,OD_DIST:dist,OD_SHOTS:shots,OD_PHASE:name,OD_JOURNAL:journal}});
-  let active;
+    {...options,timeout:90000,env:{...env,OD_DIST:dist,OD_SHOTS:shots,OD_PHASE:name,OD_JOURNAL:journal}});
+  let active, started=false;
   if(existsSync(journal)) for(const line of readFileSync(journal,"utf8").trim().split("\n").filter(Boolean)) {
     const row=JSON.parse(line);
     if(row.debug) {console.log("host",row.debug,row.kind);continue;}
-    if(row.start) active=row.name;
+    if(row.start) {active=row.name; started=true;}
     else {record(row.name,row.status,row.reason,row.ms,row.detail); active=undefined;}
   }
   console.log("phase",name,child.status,child.signal,Date.now()-start);
@@ -75,6 +75,7 @@ function phase(name,dist) {
     const success=clean && active==="quit";
     record(active,success?"pass":"fail",success?undefined:clean?"Last window closed and process exited":"Host exited or timed out during probe",Date.now()-start);
   } else if(child.status!==0) process.exitCode=1;
+  if(!started) throw Error("Fixture did not reach first probe");
 }
 try {
   const current=process.env.OD_INTERNAL_OUT;

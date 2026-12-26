@@ -1,0 +1,32 @@
+# macOS native regression
+
+Run only on a disposable GitHub-hosted macos-15 or macos-15-intel desktop. Build the current checkout with the pinned Node and pnpm, then run the following in the repository root.
+
+```sh
+export OD_INTERNAL_OUT="$PWD/$(node packaging/internal/output.mjs)"
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build
+node packaging/internal/build.mjs "darwin-$(node -p process.arch)"
+node apps/desktop/tests/regression/native/mac/run.mjs --out results --shard 1/1 --commit "$(git rev-parse HEAD)"
+```
+
+Build the same way in a separate checkout of bc1b0b5a47565790ae7e85a04c0277e97ca2d68f (parent of the footer fix) and export its absolute output path as OD_BEFORE_OUT before running the driver. Missing history leaves control rows not-run. The control is a historical tree, so other changes may also differ. Shard 1 owns the desktop. Use separate artifact directories for the two architectures. Reusing an output directory appends attempts. Preserve all screenshot subdirectories alongside results.jsonl.
+
+The install probe copies and verifies the internal ad-hoc bundle and starts its offline guest entry. Interactive probes follow journey/mac/editor.mjs and context-menu-smoke.mjs. Stock Electron from the verified runtime ZIP loads the installed dist/electron.js and uses an isolated guest and a local Explore document. No server login, generation, remote navigation, production protocol registration or permission grant. The host axis distinguishes this from starting the installed executable. Application identity, signing and production web content remain outside interactive coverage.
+
+WindowServer supplies frames, NSPasteboard supplies text and images, and separate AX queries inspect menus. A screenshot of the fixture records the window around each action. These are not full-desktop screenshots or proof of a sheet by themselves. Dock checks compare only the Electron tile at idle, 25%, 75% and clear. Accessibility support is enabled in Electron, not full VoiceOver. Compare all three before and after pairs. If AX is unavailable, the scripted file destination is a secondary check only. The native save sheet remains blocked. No retries suppress failures.
+
+## 真机补验单
+
+使用隔离的测试账号、本地 Studio 和合成素材。需系统身份的项目使用经过授权的内部测试安装，不注册生产协议。每步按芯片、版本和轮次保存脱敏截图。无授权或无入口时保留 blocked。
+
+| 项目 | 操作及预期 |
+| --- | --- |
+| 辅助功能、右键、另存、剪贴板 | 在系统设置的辅助功能中打开旁白。两个版本各冷启三次，在 Explore 保持页脚离屏，输入草稿，右键图片，复制并粘贴到预览，再另存为「风景.svg」。核对图片内容、文件字节和草稿。旁白可读标题和编辑区。选中文字和链接分别右键复制，粘贴到文本编辑核对。 |
+| 任务、下载、角标 | 让测试任务和下载分别走到 25%、75%、结束，观察 Dock 条变化和消失。并发时验证下载优先，结束后恢复任务。当前没有角标生产入口，记录需求待确认。 |
+| 通知、权限、回原窗口 | 开两个项目，在桌面选项启用通知。由用户允许系统提示，后台完成 A，点击通知只回 A。暂停超过 90 秒无通知。在系统设置的通知中拒绝后重复，任务仍完成且无弹窗。检查启动项受限时给出设置引导。 |
+| 文件、拖放、诊断 | 从 Finder 拖一张图进编辑区，再从结果拖出到空目录，对比内容。桌面选项选择下载文件夹，取消一次再确认，下载并点在访达中显示，核对选中项。帮助菜单导出诊断，解压核对 diagnostics.json，取消保存时不留文件。 |
+| 菜单、关于、语言、外观、加速 | 切系统语言后重启，核对菜单和关于窗口。用 ⌘+、⌘0 验证缩放及复位。实时切换深浅外观，核对窗口背景。关闭再开启硬件加速，每次重启核对 GPU 合成状态。 |
+| 窗口、关闭、退出 | 最小化再还原，缩放再还原，⌃⌘F 进入全屏，在调度中心确认独立空间，退出后核对原位置。移到副屏重启，拔掉副屏后标题栏仍可达。⌘W 关最后一窗，检查 Dock 驻留点，单击重开。⌘Q 应完全退出。 |
+| 唤起、单实例、浏览器、登录项 | 在隔离协议已注册的测试包中，冷启动和最小化时各打开一次测试链接，再重复启动。检查只有一个主实例且正确聚焦。点帮助外链由默认浏览器打开。打开开机启动，在系统设置检查登录项，重新登录验证，再关闭还原。 |
+| 网络、恢复、Agent | 保留未发文字，切换网络、系统代理、睡眠唤醒和锁屏解锁，逐次核对文字、账号和重试。只终止测试窗口的渲染进程，点重试后可输入。使用隔离 Agent 夹具授权、连接、撤销，检查状态及撤销后拒绝访问。 |

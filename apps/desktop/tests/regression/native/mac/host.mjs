@@ -62,9 +62,12 @@ function fatal(error) {
   journal({debug:line(error),kind:error?.code??error?.name});
   app.exit(1);
 }
+const watchdog=setTimeout(()=>fatal(Error("boot deadline")),25000);
 await load("electron");
 if(process.env.OD_SECOND) setTimeout(()=>app.exit(3),8000);
-await app.whenReady();
+// Electron waits for the main ESM module to settle before it signals ready.
+app.whenReady().then(exercise).catch(fatal);
+async function exercise() {
 if(process.env.OD_SECOND) await new Promise(()=>{});
 let win;
 async function wait(test,timeout=6000) {
@@ -79,6 +82,7 @@ await wait(()=>!!(win=BrowserWindow.getAllWindows()[0]),15000);
 const view=win.webContents;
 const js=code=>view.executeJavaScript(code);
 await wait(()=>view.getURL().startsWith("https://")&&!view.isLoading()&&js("document.querySelector('img')?.naturalWidth===260"),15000);
+clearTimeout(watchdog);
 app.focus({steal:true});
 win.focus();
 view.focus();
@@ -381,3 +385,4 @@ if(phase==="close"||phase==="quit") {
   });
 }
 app.exit(0);
+}
