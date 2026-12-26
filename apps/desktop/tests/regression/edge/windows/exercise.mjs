@@ -1,0 +1,215 @@
+import { spawnSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { copyFileSync, writeFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
+  rmSync, symlinkSync, unlinkSync, chmodSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { internalName, appId } from '../../../../src/next-identity.ts';
+import { main, setup, uninstall, receipt, hosted, stageCopy } from './fixtures.mjs';
+import { journey, names } from './plan.mjs';
+import { Blocked, check, diagnostics, digest, sentinels, within } from './oracle.mjs';
+
+function read(path) { return JSON.parse(readFileSync(path,'utf8')); }
+function verifyPayload(root,version,expected) {
+  const manifest = join(root,receipt);
+  check(existsSync(manifest),'missing-inventory');
+  if (expected) check(digest(manifest) === expected,'inventory-changed');
+  const files = read(manifest);
+  check(files[main] && files[uninstall],'incomplete-inventory');
+  for (const [name,hash] of Object.entries(files)) {
+    const file = within(root,join(root,name));
+    check(existsSync(file) && digest(file) === hash.toLowerCase(),'payload-mismatch');
+  }
+  check(read(join(root,'resources/app/package.json')).version === version,'wrong-version');
+}
+
+export async function exercise(a, packages, row) {
+  if (!hosted()) throw new Blocked('GitHub hosted Windows x64 required');
+  const scratch = mkdtempSync(join(process.env.RUNNER_TEMP,'edge-'));
+  const watch = sentinels(scratch);
+  const pass = (name,assertion) => row.steps.push({name,status:'pass',shot:null,assertion});
+  const deadline = Date.now() + 240000;
+  const script = a.mode === 'script';
+  const profile = join(scratch,'Users',names[a.profile]);
+  const local = join(profile,'Local',names[a.folder]);
+  const programs = join(local,'Programs');
+  const redirected = join(profile,a.condition === 'redirect' ? 'OneDrive - 公司' : 'Shell');
+  const source = join(scratch,'Downloads',names[a.source]);
+  const root = script ? join(programs,internalName) : join(process.env.LOCALAPPDATA,'Programs',internalName);
+  const id = script ? 'edge-'+randomUUID() : appId;
+  const env = { ...process.env, OD_ID:id, OD_NAME:internalName, EDGE_ROOT:root,
+    TEMP:join(scratch,'temp',names[a.temp]), TMP:join(scratch,'tmp',names[a.tmp]),
+    EDGE_LOCAL:local, EDGE_Programs:join(redirected,'Start'), EDGE_DesktopDirectory:join(redirected,'Desktop'),
+    EDGE_WRAPPER:join(journey,'transaction.ps1'), OD_FIXTURE_STOP:'' };
+  const ps = (file,action,extra={}) => call('powershell.exe',['-NoProfile','-NonInteractive','-File',file,action],extra);
+  function call(file,args,extra={},verbatim=false) {
+    check(Date.now() < deadline,'timeout');
+    const r = spawnSync(file,args,{env:{...env,...extra},windowsVerbatimArguments:verbatim,
+      timeout:Math.max(1,Math.min(90000,deadline-Date.now())),encoding:'utf8'});
+    watch.verify();
+    check(r.status !== null,r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'process-start');
+    return r;
+  }
+  function inspect(action) {
+    const r = ps(script ? join(import.meta.dirname,'inspect.ps1') : join(journey,'observe.ps1'),action);
+    check(r.status === 0,'inspection-'+action);
+    return r.stdout.trim();
+  }
+  try {
+    for (const [key,dir] of Object.entries({data:join(profile,'Roaming',internalName),source,
+      legacy:join(profile,'Old',internalName),temp:env.TEMP,tmp:env.TMP,programs,
+      menu:env.EDGE_Programs,desktop:env.EDGE_DesktopDirectory})) {
+      watch.put(dir,key);
+      watch.put(dirname(dir),key+'-parent');
+    }
+    watch.put(join(profile,'Roaming',internalName,'drafts'),'draft','draft.txt');
+    watch.put(source,'download','document.pdf');
+    if (!script) {
+      const checks = await import(pathToFileURL(join(journey,'checks.mjs')));
+      const state = () => JSON.parse(inspect('state'));
+      try { checks.clean(state()); } catch { throw new Blocked('Existing installation or registration on runner'); }
+      const exe = join(source,setup);
+      copyFileSync(join(packages.current,setup),exe);
+      env.OD_SOURCE = exe;
+      const signed = a.mode === 'public';
+      if (signed) {
+        inspect('publisher');
+        row.evidence = 'signed';
+        pass('release','Pinned SHA256SUMS, timestamp and publisher match beta.3');
+      }
+      for (let i=0;i<(a.action === 'reinstall' ? 2 : 1);i++) {
+        const result = call(exe,a.mode === 'ui' ? [] : ['/S']);
+        const log = join(env.TEMP,'od-nsis-fixture.log');
+        if (existsSync(log)) result.stderr += readFileSync(log,'utf16le');
+        if (result.status !== 0) {
+          const phase = result.stderr.match(/Setup stage [a-z-]+ failed at line [0-9]+/);
+          if (phase) row.steps.push({name:phase[0],status:'fail',shot:null});
+        }
+        diagnostics(result);
+        check(result.status === 0,'nsis-install');
+        checks.installed(state(),signed);
+        verifyPayload(root,signed ? '1.0.0-beta.3' : '1.0.0-beta.4',
+          signed ? null : digest(join(packages.current,receipt)));
+        pass('installed','Version, payload, two shortcut targets and uninstall command match');
+        const leftover = a.condition === 'document' && i === 0;
+        if (leftover) {
+          const document = within(root,join(root,'my notes.txt'));
+          writeFileSync(document,'user notes',{flag:'wx'});
+          watch.remember(document,'document');
+        }
+        const remove = join(scratch,'remove.exe');
+        copyFileSync(join(root,uninstall),remove);
+        const r = call(remove,['/S','_?='+root],{},true);
+        diagnostics(r);
+        check(r.status === 0,'nsis-uninstall');
+        const after = state();
+        if (leftover) {
+          check(after.directory && !after.executable,'user-document-removed');
+          checks.clean({...after,directory:false});
+          pass('leftover','Only user data remains and registration was removed');
+        } else checks.clean(after);
+        pass('removed','No payload, registration, pending transaction or shortcut remains');
+      }
+    } else {
+      if (a.acp !== 'host' && inspect('acp') !== a.acp) throw new Blocked('Host ANSI code page differs, chcp does not change ACP');
+      const current = stageCopy(packages.current,join(source,'v4'),id);
+      const previous = stageCopy(packages.previous,join(source,'v3'),id);
+      const pending = join(programs,'.'+id+'.pending');
+      const state = () => JSON.parse(inspect('state'));
+      const warnings = [];
+      function transaction(stage,action='install',expected=0,phase='',lock=false) {
+        within(scratch,root);
+        within(scratch,stage);
+        const r = ps(lock ? join(import.meta.dirname,'inspect.ps1') : env.EDGE_WRAPPER,lock ? 'lock' : action,
+          { OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'测试.txt') });
+        try { diagnostics(r); } catch (error) { warnings.push(error); }
+        check(r.status === expected,action+'-exit-'+r.status+'-expected-'+expected);
+        if (phase) pass('interrupt-'+phase,'Installer stopped at requested phase with code 23');
+      }
+      function installed(stage) {
+        const version = read(join(stage,'identity.json')).version;
+        const hash = digest(join(stage,receipt));
+        verifyPayload(root,version,hash);
+        const s = state();
+        check(s.version === version && s.digest?.toLowerCase() === hash && s.location &&
+          s.targets === 2 && !existsSync(pending),'registration-mismatch');
+        pass('installed-'+version,'Original payload hashes, version, uninstall entry and both shortcut targets match');
+      }
+      function removed() {
+        const s = state();
+        check(!s.registered && !s.targets && !existsSync(pending) && !existsSync(join(root,receipt)) &&
+          !existsSync(join(root,main)) && !existsSync(join(root,uninstall)),'residue');
+        pass('removed','Registration, links, executable, receipt and transaction are absent');
+      }
+      if (a.condition === 'collision' || a.condition === 'coexist') {
+        for (const dir of [env.EDGE_Programs,env.EDGE_DesktopDirectory]) watch.put(dir,'legacy-link','OpenDesign.lnk');
+      }
+      if (a.condition === 'stale' || a.condition === 'file') {
+        if (a.condition === 'stale') inspect('stale');
+        else watch.put(programs,'file',internalName);
+        transaction(current,'install',1);
+        check(!existsSync(pending) && !existsSync(join(root,main)),'partial-install');
+        if (a.condition === 'stale') inspect('clear');
+        else {
+          watch.verify();
+          watch.forget(root);
+          unlinkSync(within(scratch,root));
+        }
+      }
+      if (a.action === 'upgrade') {
+        transaction(previous);
+        installed(previous);
+        if (a.condition === 'running') {
+          const client = spawn(join(root,main),[],{stdio:'ignore',env});
+          await once(client,'spawn');
+          try { transaction(current,'install',13); installed(previous); }
+          finally { if (client.exitCode === null) { const done = once(client,'exit'); client.kill(); await done; } }
+        }
+        if (a.phase) {
+          transaction(current,'install',23,a.phase);
+          transaction(current,'install',1);
+          installed(previous);
+        }
+      } else if (a.phase && a.action === 'install') transaction(current,'install',23,a.phase);
+      transaction(current);
+      installed(current);
+      if (a.action === 'downgrade') {
+        transaction(previous,'install',12);
+        installed(current);
+        transaction(current,'install',11);
+        installed(current);
+      }
+      if (a.phase && a.action === 'uninstall') {
+        transaction(current,'uninstall',23,a.phase);
+        // An interruption before the first intent leaves an intact install.
+        transaction(current,'install',a.phase === 'uninstall' ? 11 : 0);
+        installed(current);
+      }
+      if (a.condition === 'locked') {
+        transaction(current,'uninstall',1,'',true);
+        installed(current);
+      }
+      if (a.action === 'uninstall' && !a.phase) {
+        const user = watch.put(root,'unowned-install','my document.txt');
+        if (a.condition === 'readonly') { chmodSync(user,0o444); watch.remember(user,'readonly'); }
+        const external = watch.put(join(scratch,'external'),'external');
+        const link = within(scratch,join(root,'shared'));
+        if (a.condition === 'hardlink') linkSync(external,link);
+        if (['symlink','junction'].includes(a.condition))
+          symlinkSync(dirname(external),link,a.condition === 'junction' ? 'junction' : 'dir');
+      }
+      transaction(current,'uninstall');
+      removed();
+      if (a.action === 'reinstall') {
+        transaction(current); installed(current);
+        transaction(current,'uninstall'); removed();
+      }
+      if (warnings.length) throw warnings[0];
+    }
+    watch.verify();
+    pass('preservation','Sentinel identities, contents, timestamps and modes unchanged after each process');
+  } finally {
+    rmSync(scratch,{recursive:true,force:true,maxRetries:2});
+  }
+}

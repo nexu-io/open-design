@@ -37,7 +37,7 @@ export function phases() {
   }
   return result;
 }
-const conditions = ['normal','collision','redirect','junction','symlink','hardlink','readonly',
+const conditions = ['normal','document','collision','redirect','junction','symlink','hardlink','readonly',
   'running','locked','stale','file','absent','coexist'];
 const actions = ['install','upgrade','downgrade','uninstall','reinstall'];
 const dimensions = ['folder','temp','tmp','profile','source'];
@@ -67,6 +67,7 @@ export function plan(seed, count, releases, history = []) {
   add({ mode, source: 'zh', action: 'reinstall' });
   add({ mode, temp: 'zh', tmp: 'zh' });
   if (releases) return [...rows.values()];
+  add({ mode, condition:'document', action:'reinstall' });
   add({ mode: 'ui', source: 'spaces' });
   for (const p of phases()) add(p);
   for (const action of actions) add({ action });
@@ -95,4 +96,20 @@ export function shard(rows, spec) {
   const [i,n] = spec.split('/').map(Number);
   if (i > n) throw Error('Shard out of bounds');
   return rows.filter((_,index) => index % n === i - 1);
+}
+
+// Enumerate subsets in increasing cardinality. Preserve execution mode so a
+// release failure can never be "reproduced" using simulated certificates.
+export async function minimize(axes, reproduces) {
+  const keys = Object.keys(defaults).filter(k => k !== 'mode' && axes[k] !== defaults[k]);
+  const candidates = Array.from({length:2 ** keys.length},(_,i) => keys.filter((_,j) => i & (1 << j)));
+  candidates.sort((a,b) => a.length-b.length);
+  for (const keep of candidates) {
+    if (keep.length === keys.length) break;
+    const trial = { ...defaults, mode:axes.mode };
+    for (const k of keep) trial[k] = axes[k];
+    if (trial.phase && !phases().some(p => p.phase === trial.phase && p.action === trial.action)) continue;
+    if (await reproduces(trial)) return trial;
+  }
+  return axes;
 }
