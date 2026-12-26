@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { policy } from "./policy.mjs";
+import { saveError } from "./evidence.mjs";
 import { distribute, generate, minimize, unavailable, signed, locations } from "./plan.mjs";
 import { sandbox } from "./sandbox.mjs";
 import { staging } from "./staging.mjs";
@@ -47,7 +48,8 @@ const all = [...corpus.values()].flatMap(c => {
 });
 const timings = process.env.OD_EDGE_TIMINGS ? JSON.parse(readFileSync(process.env.OD_EDGE_TIMINGS)) : {};
 const selected = process.env.OD_EDGE_ONLY?.split(",");
-const filtered = selected ? all.filter(row => selected.includes(row.axes.action) || selected.includes(row.id)) : all;
+const filtered = selected ? all.filter(row => (selected.includes(row.axes.action) || selected.includes(row.id)) &&
+  (process.env.OD_EDGE_MINIMAL !== "1" || !row.axes.pathParts)) : all;
 assert(filtered.length, "Empty edge selection");
 const plan = distribute(filtered, total, timings)[index - 1];
 if (index === 1) writeFileSync(join(out, "policy.json"), JSON.stringify(policy(seed, Number(cases) >= 1000 ? 100000 : 500)));
@@ -66,7 +68,11 @@ async function run(row, parts) {
   const { action } = row.axes;
   const start = Date.now();
   let status = "pass", reason, assertion, evidence = "simulated", phase = "fixture";
-  const observe = name => { phase = name; };
+  const diagnostics = join(out, "diagnostics", row.id, String(Date.now()));
+  const observe = name => {
+    phase = name;
+    console.log("EDGE_PHASE", row.id, phase);
+  };
   try {
     if (Object.hasOwn(unavailable, action) && !hosted) reason = unavailable[action];
     else if (row.suite === "journey" && !hosted) reason = "Requires GitHub-hosted macOS 15 on the target architecture.";
@@ -76,14 +82,15 @@ async function run(row, parts) {
     if (reason) status = "blocked";
     else {
       const fn = row.suite === "risk" ? staging : (await import("./native.mjs")).native;
-      assertion = await sandbox(parts, b => fn(action, { ...b, observe }));
+      assertion = await sandbox(parts, b => fn(action, { ...b, observe, diagnostics }), action);
       if (action === "dialog") evidence = "electron";
       else if (row.suite === "journey" && !locations.includes(action) && action !== "invalid") evidence = signed.includes(action) || action === "quarantine" ? "signed" : "packaged";
     }
   } catch (error) {
+    const tool = error.blocked ? undefined : saveError(diagnostics, error);
     status = error.blocked ? "blocked" : "fail";
     reason = error.blocked ? error.message : error.message === "sentinel changed" ? error.message :
-      (error.code ?? error.name) + " at " + (error.stack?.match(/(sandbox|native|staging|signed)\.mjs:\d+/)?.[0] ?? phase);
+      (tool ? tool + "-" : "") + (error.code ?? error.name) + " during " + phase + " at " + (error.stack?.match(/(sandbox|native|staging|signed)\.mjs:\d+/)?.[0] ?? phase);
   }
   return { v: 1, ...row, commit, status, evidence, ms: Date.now() - start, reason,
     steps: [{ name: action, status, assertion, shot: null }] };

@@ -27,3 +27,12 @@ Release runs use 1,000 fresh samples and 100,000 deterministic pure policy check
 ### Short runs and recovery
 
 Split each architecture into independent `--shard 1/10` through `--shard 10/10` invocations, with identical input histories and distinct output paths. Start with OD_EDGE_BUDGET=480 seconds, then tune from merged timings. Schedule within the shared Mac limit. Upload each completed shard immediately with an always-run artifact step before starting another. Keep the full expected manifest and use missing IDs as not-run. A line prefixed EDGE_RESULT in the Actions log contains the same JSON as results.jsonl if a job stops before upload. Deduplicate recovered lines by id and attempt. Failure files are written before retry so interrupted minimization retains the reproducible original.
+
+For the next arm64 investigation run just one short group at a time, with distinct output paths. Use the same verified inputs as the full run. Upload after each group even on failure.
+
+```sh
+OD_EDGE_ONLY=plain-control,only-install,only-home,only-cwd OD_EDGE_BUDGET=480 node "$d/run.mjs" --out "$OUT/paths" --shard 1/1 --commit "$GITHUB_SHA" --seed 20261227 --cases 5
+OD_EDGE_ONLY=pre-swap,unpack,replace OD_EDGE_MINIMAL=1 OD_EDGE_BUDGET=480 node "$d/run.mjs" --out "$OUT/retry" --shard 1/1 --commit "$GITHUB_SHA" --seed 20261227 --cases 5
+```
+
+The path group keeps OpenDesign.app unchanged and varies a single parent, HOME or cwd against an ASCII control. The smoke entry derives its profile from cwd. Only process-matched, sanitized crash frames and the redacted tail of output are retained. EDGE_PHASE reports whether the beta.2 restart removed the original staging file. A new retry downloads and verifies a new archive.

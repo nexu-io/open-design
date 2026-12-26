@@ -42,7 +42,7 @@ export async function exercise(action, box, app, launch) {
       assert.equal(version(app), target.version);
       launch(app);
     }
-    const staged = await stageUpdate(server.source, target, data, signal, () => true);
+    let staged = await stageUpdate(server.source, target, data, signal, () => true);
     assert(staged && server.requests() >= 2);
     const prepare = abort => prepareMacUpdate(staged.file, staged.item, app, target.version, team, identifier, data, abort, downloads);
     try {
@@ -65,7 +65,8 @@ export async function exercise(action, box, app, launch) {
       if (action === "pre-swap") {
         const child = spawnSync(process.execPath, [join(import.meta.dirname, "interrupt.mjs"), root, app, data,
           downloads, staged.file, JSON.stringify(staged.item)], { timeout: 420000, killSignal: "SIGKILL", stdio: "pipe" });
-        assert.equal(child.status, 86);
+        if (child.status !== 86) throw Object.assign(Error("Pre-swap child did not reach the journal boundary"),
+          { code: "child-" + (child.signal ?? child.status), stderr: child.stderr });
         assert.equal(version(app), target.version);
         launch(app);
         verify();
@@ -80,12 +81,21 @@ export async function exercise(action, box, app, launch) {
         assert.equal(version(app), target.version);
         launch(app);
       }
+      if (["pre-swap", "unpack", "replace"].includes(action)) {
+        // beta.2 runs cleanUpdateStaging on ready-to-show. A new check must fetch its own ZIP.
+        const present = existsSync(staged.file);
+        box.observe("old-zip-" + (present ? "present" : "swept"));
+        await staged.dispose();
+        const before = server.requests();
+        staged = await stageUpdate(server.source, target, data, signal, () => true);
+        assert(staged && existsSync(staged.file) && server.requests() >= before + 2);
+      }
       box.observe("prepare-after-" + action);
       const prepared = await prepare(signal);
       box.observe("install-after-" + action);
       try { await prepared.install(); }
       finally { await prepared.discard(); }
-    } finally { await staged.dispose(); }
+    } finally { await staged?.dispose(); }
     box.observe("backup-after-" + action);
     assert.equal(version(app), next);
     const backup = await locateUpdateBackup({ ...target, version: next, execPath: binary(app), dataRoot: data,

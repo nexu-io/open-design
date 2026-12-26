@@ -1,3 +1,4 @@
+import { capture } from "./evidence.mjs";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
@@ -19,7 +20,7 @@ function exec(tool, args, options = {}) {
   catch (error) {
     const name = tool.split("/").at(-1);
     const operation = ["hdiutil", "diskutil"].includes(name) ? "-" + args[0] : "";
-    throw Object.assign(Error("Native tool failed"), { code: name + operation + "-" + (error.code ?? error.signal ?? error.status) });
+    throw Object.assign(Error("Native tool failed"), { stderr: error.stderr, code: name + operation + "-" + (error.code ?? error.signal ?? error.status) });
   }
 }
 const executable = path => join(path, "Contents/MacOS/OpenDesign");
@@ -143,15 +144,17 @@ export async function native(action, box) {
   }
   function launch(path, interrupt = false) {
     reviewedEntry(path);
-    const png = join(home, guest ? "restart.png" : "installed.png");
+    const png = join(box.cwd, guest ? "restart.png" : "installed.png");
     if (existsSync(png)) renameSync(png, join(temp, "prior.png"));
+    const start = Date.now();
     const result = spawnSync(executable(path), ["--internal-install-smoke", ...(guest ? ["--smoke-restart"] : [])],
-      { cwd: home, env: { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+      { cwd: box.cwd, env: { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
         encoding: "utf8", timeout: interrupt ? 150 : 90000, killSignal: "SIGKILL" });
     if (interrupt) {
       if (result.signal !== "SIGKILL") blocked("Restart did not reach the interruption point.");
       return;
     }
+    if (result.status !== 0) capture(box.diagnostics, result, home, start);
     if (result.status !== 0) throw Object.assign(Error("Launch failed"), {
       code: "launch-" + (result.error?.code ?? result.signal ?? result.status) + (result.stderr?.includes("profile check") ? "-profile" : ""),
     });

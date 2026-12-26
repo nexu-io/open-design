@@ -53,3 +53,42 @@ test("pure location policy uses a reproducible mixed distribution", async () => 
   assert(run.accepted > 10000 && run.rejected > 50000);
   assert.deepEqual(run, policy("20261227"));
 });
+
+test("beta.2 startup cleans the staged ZIP and a fresh check restores verified bytes", async () => {
+  const { cleanUpdateStaging, stageUpdate } = await import("@open-design/desktop-adapters");
+  const { existsSync, readFileSync } = await import("node:fs");
+  const { loopback } = await import("../../../update-source.mjs");
+  const { target, next } = await import("./staging.mjs");
+  await sandbox([], async box => {
+    const bytes = Buffer.from("release");
+    const feed = await loopback(bytes, next);
+    const stage = () => stageUpdate(feed.source, target, box.data, AbortSignal.timeout(10000), () => true);
+    try {
+      const stale = await stage();
+      assert(existsSync(stale.file));
+      await cleanUpdateStaging(box.data);
+      assert.throws(() => readFileSync(stale.file), { code: "ENOENT" });
+      await stale.dispose();
+      const fresh = await stage();
+      assert.notEqual(fresh.file, stale.file);
+      assert.deepEqual(readFileSync(fresh.file), bytes);
+      await fresh.dispose();
+    } finally { feed.close(); }
+  });
+});
+
+test("isolate application, home and working paths from the control", async () => {
+  for (const action of ["plain-control", "only-install", "only-home", "only-cwd"]) {
+    await sandbox(["symbols"], async box => {
+      assert.equal(box.apps.includes(pool.symbols), action === "only-install");
+      assert.equal(box.home.includes(pool.symbols), action === "only-home");
+      assert.equal(box.cwd.includes(pool.symbols), action === "only-cwd");
+    }, action);
+  }
+});
+
+test("native evidence removes local paths, remote addresses and identities", async () => {
+  const { redact } = await import("./evidence.mjs");
+  assert.equal(redact("ditto: /Users/example/folder/file.zip: missing"), "ditto: [path]: missing");
+  assert.equal(redact("https://example.invalid/path?q=1 a@example.invalid"), "[url] [account]");
+});

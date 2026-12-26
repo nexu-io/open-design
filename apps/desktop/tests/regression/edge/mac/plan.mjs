@@ -12,7 +12,8 @@ export const pool = {
 const portable = ["stage", "download", "verify", "collision", "link", "missing", "file", "denied"];
 export const signed = ["pre-swap", "signed-download", "signed-verify", "upgrade", "unpack", "replace", "restart", "rollback", "two-copies"];
 export const locations = ["path-home", "path-rename", "path-image", "path-case-sensitive", "path-no-write", "path-downloads", "path-translocation-path", "full"];
-const native = [...locations, "invalid", "dialog", "busy", "quarantine", "detach", "dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
+export const isolated = ["only-install", "only-home", "only-cwd", "plain-control"];
+const native = [...isolated, ...locations, "invalid", "dialog", "busy", "quarantine", "detach", "dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
   "read-only", "image", "translocation-path", "downloads", "no-write", ...signed];
 export const unavailable = {
   windows: "8.3, UNC, mapped drives and junctions require Windows.",
@@ -30,7 +31,11 @@ export function generate(seed, count, history = []) {
     const key = action + "." + hash(JSON.stringify(parts)).slice(0, 16);
     all.set(key, { action, parts, family, key });
   }
-  for (const action of [...portable, ...native, ...Object.keys(unavailable)]) add(action, ["zh", "emoji"]);
+  for (const action of [...portable, ...native, ...Object.keys(unavailable)]) if (!isolated.includes(action)) add(action, ["zh", "emoji"]);
+  add("plain-control", []);
+  for (const key of isolated) {
+    if (key !== "plain-control") for (const parts of [["symbols"], ["punctuation"], ["long", "long"]]) add(key, parts);
+  }
   for (const n of ["nfc", "nfd", "zh", "emoji", "spaces", "max", "long"]) {
     add("path-home", [n]);
     add("home", [n]);
