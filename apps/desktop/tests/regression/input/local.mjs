@@ -1,7 +1,6 @@
 import { chmodSync, existsSync, linkSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { activationRequest, desktopOptions, endpoint } from "@open-design/desktop-adapters";
-import { changeAgent } from "../../../../../packages/desktop-adapters/dist/storage/agent-change.js";
+import { activationRequest, changeAgent, desktopOptions, endpoint } from "@open-design/desktop-adapters";
 import { createPreloadBridge } from "../../../dist/preload.js";
 
 export const scheme = "opendesign-next";

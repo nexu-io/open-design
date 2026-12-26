@@ -95,7 +95,7 @@ app.whenReady().then(async () => {
       const reason = await handlers[row.axes.group](row.axes, row.flow, root);
       record(reason ? "fail" : "pass", reason);
     } catch (error) {
-      record("blocked", ["fixture","composition","geometry"].includes(error.message) ? error.message + " input missing" : "fixture error " + error.name + " " + (error.stack?.match(/[\w-]+\.mjs:\d+/)?.[0] ?? ""));
+      record(error.code === "ERR_ASSERTION" ? "fail" : "blocked", ["fixture","composition","geometry"].includes(error.message) ? error.message + " input missing" : "fixture error " + error.name + " " + (error.stack?.match(/[\w-]+\.mjs:\d+/)?.[0] ?? ""));
     } finally { clearTimeout(timer); }
   }
   app.exit(0);

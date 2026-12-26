@@ -43,6 +43,9 @@ for (const variant of ["tiny", "font", "zoom", "rtl", "long"])
   add("layout", "native", variant, "Recovery action remains focusable and hit-testable after scrolling");
 for (const variant of ["large", "transparent", "animated", "svg", "cross-origin", "busy"])
   add("picture", "native", variant, "Context copy preserves image dimensions or reports clipboard contention");
+// One-edit reproductions minimized from seed 20261226, cases 9 and 11.
+for (const edits of ["2-rtl", "2-emoji"])
+  add("sequence", "project", "shadow-" + edits, "A single visible shadow editor draft is detected", "electron", { edits });
 let state = Number(seed) >>> 0;
 function random(limit) {
   state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
