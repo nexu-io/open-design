@@ -17,6 +17,10 @@
       "buttons": ["Cancel", "Restart and update"]
     }
   },
+  "withdrawn": {
+    "zh": "此更新已不可用。你可以继续使用当前版本。",
+    "en": "This update is no longer available. You can keep using your current version."
+  },
   "paused": {
     "zh": "更新已暂停。请保存未发送的内容和更改，等待进行中的操作完成后再试。",
     "en": "Update paused. Save unsent text and changes, wait for ongoing work to finish, then try again."

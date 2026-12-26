@@ -246,7 +246,7 @@ async function checkRestart(t, mode) {
     return;
   }
   assert.equal(count, 2);
-  if (mode === "withdrawn" || mode === "v1 changed") assert.match(prompts.at(-1), /Update paused/);
+  if (mode === "withdrawn" || mode === "v1 changed") assert.match(prompts.at(-1), /no longer available/);
   if (mode.endsWith("stale")) assert.match(prompts.at(-1), /system date.*automatic time sync|系统日期.*自动对时/);
   if (["short", "boundary", "withdrawn", "v1 changed", "v1 missing", "v1 stale", "v2 stale"].includes(mode)) {
     assert.ok(discarded && win.enabled && !win.destroyed && second.enabled && !second.destroyed);

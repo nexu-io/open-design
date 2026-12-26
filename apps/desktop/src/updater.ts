@@ -248,7 +248,7 @@ export async function checkForUpdate(
   } catch (error) {
     if (phase && !abort.signal.aborted && !(error instanceof UpdateLocationError)) runtime.reports?.record(phase);
     if (error instanceof UpdateWithdrawn) {
-      return await notice(messages.paused.zh, messages.paused.en).catch(unavailable);
+      return await notice(messages.withdrawn.zh, messages.withdrawn.en).catch(unavailable);
     }
     if (error instanceof UpdateExpiredError) {
       return await notice(messages.expired.zh, messages.expired.en).catch(unavailable);

@@ -2,7 +2,7 @@ import * as electron from "electron";
 import { options } from "./native-options.js";
 
 type Check = (retry: () => void) => Promise<void>;
-let stop: (() => void) | undefined;
+let scheduleOwner: { run(): void; stop(): void } | undefined;
 const windows = new Map<Electron.BrowserWindow, Check>();
 
 // One deadline for the shell. A resume replaces the old periodic deadline,
@@ -11,9 +11,13 @@ export function scheduleUpdates(win: Electron.BrowserWindow, check: Check, start
   windows.set(win, check);
   win.once("closed", () => {
     windows.delete(win);
-    if (!windows.size) stop?.();
+    if (!windows.size) scheduleOwner?.stop();
   });
-  if (windows.size > 1) return;
+  if (scheduleOwner) {
+    // A sibling may register while startup is acknowledging an installation.
+    if (startup) scheduleOwner.run();
+    return;
+  }
   const power = electron.powerMonitor;
   let timer: NodeJS.Timeout | undefined;
   let disposed = false;
@@ -47,13 +51,14 @@ export function scheduleUpdates(win: Electron.BrowserWindow, check: Check, start
   function resume(): void { asleep = false; failures = 0; schedule(30000); }
   power.on("suspend", suspend);
   power.on("resume", resume);
-  stop = () => {
-    stop = undefined;
+  function stop(): void {
+    scheduleOwner = undefined;
     disposed = true;
     clearTimeout(timer);
     power.off("suspend", suspend);
     power.off("resume", resume);
-  };
+  }
+  scheduleOwner = { run, stop };
   if (startup) run();
   else schedule();
 }
