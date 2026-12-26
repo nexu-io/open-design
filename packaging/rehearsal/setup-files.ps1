@@ -108,27 +108,36 @@ function Expand-Payload($target) {
     } finally { $reader.Dispose() }
 }
 
+# Walk real directories only. An unreadable entry is a failure, never
+# evidence that a path is absent or safe to replace.
+function Get-TreeEntries($dir) {
+    $queue = [Collections.Generic.Queue[string]]::new()
+    $queue.Enqueue($dir)
+    while ($queue.Count) {
+        $parent = $queue.Dequeue()
+        foreach ($path in [IO.Directory]::GetFileSystemEntries($parent)) {
+            $attr = [IO.File]::GetAttributes($path)
+            if ($attr -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
+            $folder = [bool]($attr -band [IO.FileAttributes]::Directory)
+            if ($folder) { $queue.Enqueue($path) }
+            @{ path = $path; relative = $path.Substring($dir.Length + 1).Replace('\','/'); folder = $folder }
+        }
+    }
+}
+
 function Confirm-Files($dir, $digest) {
     Confirm-Directory $dir
     $manifest = Join-Path $dir $identity.receipt
     if ((Get-Digest $manifest) -ine $digest) { throw 'Wrong inventory' }
     $expected = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifest | ConvertFrom-Json
-    $queue = [Collections.Generic.Queue[string]]::new()
-    $queue.Enqueue($dir)
     $count = 0
-    while ($queue.Count) {
-        $parent = $queue.Dequeue()
-        foreach ($entry in [IO.Directory]::GetFileSystemEntries($parent)) {
-            $attr = [IO.File]::GetAttributes($entry)
-            if ($attr -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
-            if ($attr -band [IO.FileAttributes]::Directory) {
-                if (![IO.Directory]::GetFileSystemEntries($entry).Length) { throw 'Unexpected folder' }
-                $queue.Enqueue($entry)
-            } elseif ($entry -ine $manifest) {
-                $relative = $entry.Substring($dir.Length + 1).Replace('\','/')
-                if ($relative -eq 'next-test-files.json' -or $expected.$relative -ine (Get-Digest $entry)) { throw 'File mismatch' }
-                $count++
-            }
+    foreach ($entry in Get-TreeEntries $dir) {
+        if ($entry.folder) {
+            if (![IO.Directory]::GetFileSystemEntries($entry.path).Length) { throw 'Unexpected folder' }
+        } elseif ($entry.path -ine $manifest) {
+            $relative = $entry.relative
+            if ($relative -eq 'next-test-files.json' -or $expected.$relative -ine (Get-Digest $entry.path)) { throw 'File mismatch' }
+            $count++
         }
     }
     if (!$count -or $count -ne @($expected.PSObject.Properties).Count) { throw 'Unexpected payload' }
@@ -146,22 +155,15 @@ function Set-InstalledActivation($state, [bool]$remove) {
 
 # Never merge an unregistered tree into executable search paths. Keep its
 # directory identity and all contents together in a fresh sibling instead.
-function Confirm-Leftovers {
-    Confirm-Directory $root
+function Get-LeftoverDirectory {
+    if (Test-Path -LiteralPath $key) { throw 'Unowned installation files' }
+    $directory = Get-DirectoryId $root
     $reserved = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($file in $entries) { [void]$reserved.Add($file.Replace('/', '\')) }
-    $queue = [Collections.Generic.Queue[string]]::new()
-    $queue.Enqueue($root)
-    while ($queue.Count) {
-        foreach ($path in [IO.Directory]::GetFileSystemEntries($queue.Dequeue())) {
-            $attr = [IO.File]::GetAttributes($path)
-            $relative = $path.Substring($root.Length + 1).Replace('/', '\')
-            if (($attr -band [IO.FileAttributes]::ReparsePoint) -or $reserved.Contains($relative)) {
-                throw 'Unowned installation files'
-            }
-            if ($attr -band [IO.FileAttributes]::Directory) { $queue.Enqueue($path) }
-        }
+    foreach ($file in $entries) { [void]$reserved.Add($file.Replace('\', '/')) }
+    foreach ($entry in Get-TreeEntries $root) {
+        if ($reserved.Contains($entry.relative)) { throw 'Unowned installation files' }
     }
+    return $directory
 }
 
 function Complete-Install($state) {
@@ -170,10 +172,9 @@ function Complete-Install($state) {
         if ((Get-DirectoryId $incoming) -cne $state.directory) { throw 'Staging directory changed' }
         Confirm-Tree $incoming $state.version $state.digest
         if ($state.leftovers -and !(Test-Missing $root)) {
-            if ((Test-Path -LiteralPath $key) -or (Get-DirectoryId $root) -cne $state.leftovers) {
+            if ((Get-LeftoverDirectory) -cne $state.leftovers) {
                 throw 'Unowned installation files'
             }
-            Confirm-Leftovers
             $saved = Join-Path $programs "$name - Saved files $([guid]::NewGuid())"
             [IO.Directory]::Move($root, $saved)
             if ((Get-DirectoryId $saved) -cne $state.leftovers) { throw 'Different saved directory' }
@@ -192,13 +193,13 @@ function Complete-Install($state) {
 }
 
 function Install-Beta($state) {
+    $leftovers = $null
     $upgrade = Test-Path -LiteralPath $key
     if ($upgrade) {
         if (Test-Missing $root) { throw 'Registration exists' }
         $record = Get-UpgradeBase
     } elseif (!(Test-Missing $root)) {
-        $leftovers = Get-DirectoryId $root
-        Confirm-Leftovers
+        $leftovers = Get-LeftoverDirectory
     }
     if (!$state) {
         $state = @{ id = [guid]::NewGuid().ToString('N'); setup = Get-Digest $Source; version = $identity.version }
