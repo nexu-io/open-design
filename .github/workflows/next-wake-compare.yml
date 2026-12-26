@@ -1,0 +1,57 @@
+name: Beta 4 isolated Windows wake
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-wake-compare.yml]
+permissions:
+  contents: read
+concurrency:
+  group: next-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  comparison:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        subject: [c1f08c18ef76adc1db366470c68ea1d895f77d45, 3ae68a883ae0071d9e77dc5a240ca9e487914ffc]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 32
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Prepare pinned NSIS compiler
+        id: nsis
+        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
+      - name: Run five offline protocol launches on a fresh host
+        shell: bash
+        env:
+          COMPILER: ${{ steps.nsis.outputs.compiler }}
+          SUBJECT: ${{ matrix.subject }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/subject" "$SUBJECT"
+          cp -R apps/desktop/tests/regression "$RUNNER_TEMP/subject/apps/desktop/tests/"
+          cp -R scripts/regression "$RUNNER_TEMP/subject/scripts/"
+          cd "$RUNNER_TEMP/subject"
+          git diff --exit-code "$SUBJECT" -- apps/desktop/src packages packaging
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          export OD_WAKE_ID
+          OD_WAKE_ID="$(node -p 'crypto.randomUUID()')"
+          node scripts/regression/wake-package.mjs
+          node apps/desktop/tests/regression/journey/windows/run.mjs --fixture --wakeOnly --out "$GITHUB_WORKSPACE/evidence" --commit "$SUBJECT"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wake-${{ matrix.subject }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5
