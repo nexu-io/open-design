@@ -6,6 +6,10 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public class Native {
+ [DllImport("user32.dll")] public static extern int SendMessage(IntPtr h,int m,int w,int l);
+ [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int i);
+ [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int t,bool r);
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int n);
@@ -24,13 +28,7 @@ function Keys($keys) {
     [Windows.Forms.SendKeys]::SendWait($keys)
     Start-Sleep -Milliseconds 850
 }
-function Button($label) {
-    $condition = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty,$label)
-    $element = $ui.FindFirst([Windows.Automation.TreeScope]::Descendants,$condition)
-    Check ($null -ne $element) "missing-$label"
-    $element.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 700
-}
+. "$PSScriptRoot/interactions.ps1"
 function VerifyLink($folder) {
     $path = Join-Path ([Environment]::GetFolderPath($folder)) 'OpenDesign.lnk'
     Check (Test-Path -LiteralPath $path) 'missing-link'
@@ -98,14 +96,65 @@ switch ($Case) {
         $second = Start-Process -FilePath $exe -PassThru
         Check ($second.WaitForExit(10000)) 'second'
         Start-Sleep -Seconds 1
-        Check ((Window).Id -eq $p.Id -and @(Clients | Where-Object MainWindowHandle).Count -eq 1 -and
-            ![Native]::IsIconic($h) -and (Names) -contains 'Try again') 'original'
+        Check ((Window).Id -eq $p.Id) 'original'
+        Check (@(Clients | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }).Count -eq 1) 'count'
+        Check (![Native]::IsIconic($h)) 'activation'
+        Check ((Names) -contains 'Try again') 'content'
     }
     text {
         [Windows.Forms.Clipboard]::Clear()
         Keys '^a'
         Keys '^c'
         Check ([Windows.Forms.Clipboard]::GetText().Contains('Studio is unavailable')) 'clipboard'
+    }
+    contextText {
+        Keys '^a'
+        $r = (FindItem 'Studio is unavailable').Current.BoundingRectangle
+        [Windows.Forms.Clipboard]::Clear()
+        ClickAt ([int]$r.Left+15) ([int]$r.Top+15) $true
+        Pick 'Copy'
+        Check ([Windows.Forms.Clipboard]::GetText().Contains('Studio is unavailable')) 'copy'
+    }
+    contextLink {
+        $r = (FindItem 'Try again').Current.BoundingRectangle
+        [Windows.Forms.Clipboard]::Clear()
+        ClickAt ([int]$r.Left+10) ([int]$r.Top+10) $true
+        Pick 'Copy Link'
+        Check ([Windows.Forms.Clipboard]::GetText() -ceq 'https://open-design.ai/studio/') 'link'
+    }
+    bounds {
+        [void][Native]::ShowWindow($h,9)
+        Check ([Native]::MoveWindow($h,60,65,790,550,$true)) 'move'
+        Start-Sleep -Seconds 1
+        $before = $ui.Current.BoundingRectangle
+        Check ($p.CloseMainWindow() -and $p.WaitForExit(10000)) 'close'
+        Start-Process $exe
+        & $env:OD_OBSERVER ready
+        $after = [Windows.Automation.AutomationElement]::FromHandle((Window).MainWindowHandle).Current.BoundingRectangle
+        Check ($before -eq $after -and $after.Width -eq 790) 'position'
+    }
+    crash {
+        $renderer = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | Where-Object {
+            $_.ExecutablePath -eq $exe -and $_.CommandLine -match '--type=renderer' })
+        Check ($renderer.Count -eq 1) 'renderer-selection'
+        Stop-Process -Id $renderer[0].ProcessId -Force
+        Start-Sleep -Seconds 2
+        Check ((Window).Id -eq $p.Id -and (Names) -contains 'Try again') 'recovered'
+    }
+    about {
+        Pick 'Help'
+        Pick 'About OpenDesign'
+        Check ($null -ne (FindItem '1.0.0-beta.4')) 'version'
+        DialogKeys '{ESC}'
+    }
+    startup { CheckStartup }
+    folder { CheckFolder }
+    diagnostics { ExportFile $false }
+    reserved { ExportFile $true }
+    { $_ -like 'scale*' } {
+        $ratio = [int]$Case.Substring(5) / 100
+        $r = (FindItem 'Try again').Current.BoundingRectangle
+        Check ($r.Width -ge 100*$ratio -and $r.Width -le 115*$ratio -and $ui.Current.BoundingRectangle.Contains($r)) 'scaled-link'
     }
     close { Button 'Close'; Check ($p.WaitForExit(12000) -and !(Clients)) 'exit' }
     quit { Keys '^q'; Check ($p.WaitForExit(12000) -and !(Clients)) 'quit' }

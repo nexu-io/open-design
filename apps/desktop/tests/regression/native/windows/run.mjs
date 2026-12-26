@@ -1,3 +1,4 @@
+import { manual } from './manual.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,10 @@ if (!/^[a-f0-9]{40}$/.test(commit) || !/^[1-9]\d*\/[1-9]\d*$/.test(shard) || ind
 const cases = {
   start: 'install', desktop: 'install', accessibility: 'accessibility', language: 'language',
   menu: 'menu', minimize: 'chrome', maximize: 'chrome', fullscreen: 'menu', single: 'links',
-  text: 'clipboard', close: 'close', quit: 'quit',
+  text: 'clipboard', contextText: 'context', contextLink: 'context', close: 'close', quit: 'quit',
+  bounds: 'bounds', crash: 'health', about: 'help', startup: 'startup', folder: 'folder',
+  reserved: 'save', diagnostics: 'diagnostics', scale125: 'accessibility', scale150: 'accessibility', scale200: 'accessibility',
+  ...Object.fromEntries(Object.entries(manual).map(([k, [feature]]) => [k, feature])),
 };
 const plan = Object.entries(cases).filter((_, i) => i % total === index - 1).map(([scenario, feature]) => ({
   id: 'native.' + scenario + '.win32-x64', suite: 'journey', flow: 'native', platform: 'win32-x64',
@@ -37,7 +41,7 @@ const ps = (action, script = observer) => execute('powershell.exe', ['-STA','-No
 const state = () => JSON.parse(ps('state'));
 let isolated = false, installed = false, problem;
 try {
-  if (hosted && plan.length) {
+  if (hosted && plan.some(item => !manual[item.axes.scenario])) {
     const initial = state();
     if (initial.directory || initial.registered || initial.shortcuts || initial.running || initial.scheme ||
         existsSync(join(env.APPDATA, internalName))) throw Error('Requires clean runner');
@@ -46,6 +50,9 @@ try {
     isolated = true;
     execute(installer, ['/S'], 180000);
     installed = true;
+    env.OD_SCRATCH = join(env.RUNNER_TEMP, env.OD_RULE);
+    mkdirSync(env.OD_SCRATCH);
+    if (index === 1) writeFileSync(join(out,'mutations.txt'), ps(join(import.meta.dirname,'probe.ps1'),join(import.meta.dirname,'mutations.ps1')));
   }
 } catch (e) { problem = e.code ?? e.message; process.exitCode = 1; }
 try {
@@ -55,15 +62,24 @@ try {
     let status = 'pass', reason;
     env.OD_CASE = name;
     env.OD_SHOT = resolve(out, name + '.png');
-    if (!installed) { status = 'not-run'; reason = problem ?? 'Requires GitHub-hosted Windows x64'; }
+    const simulated = name.startsWith('scale');
+    if (manual[name]) {
+      const [, why, check] = manual[name];
+      status = why ? 'blocked' : 'invalid';
+      reason = why ?? check;
+    } else if (!installed) { status = 'not-run'; reason = problem ?? 'Requires GitHub-hosted Windows x64'; }
     else try {
-      if (!['start','desktop'].includes(name) && !state().running) { ps('launch'); ps('ready'); }
+      if (simulated) {
+        if (state().running) ps('quit');
+        ps(name, join(import.meta.dirname, 'scale.ps1'));
+        ps('ready');
+      } else if (!['start','desktop'].includes(name) && !state().running) { ps('launch'); ps('ready'); }
       ps(name, join(import.meta.dirname, 'probe.ps1'));
       if (!existsSync(env.OD_SHOT)) throw Error('Missing capture');
     } catch (e) { status = 'fail'; reason = e.code ?? e.message; process.exitCode = 1; }
     const shot = existsSync(env.OD_SHOT) ? name + '.png' : null;
-    const row = { ...item, v: 1, status, reason, evidence: installed ? 'packaged' : 'simulated',
-      commit, ms: Date.now() - start, attempt: 1, steps: [{ name: 'native ' + name, status, shot }] };
+    const row = { ...item, v: 1, status, reason, evidence: !manual[name] && installed && !simulated ? 'packaged' : 'simulated',
+      commit, ms: Date.now() - start, attempt: 1, steps: [{ name: (simulated ? 'simulated Chromium scaling ' : 'native ') + name, status, shot }] };
     appendFileSync(results, JSON.stringify(row) + '\n');
     console.log(name, status, row.ms, reason ?? '');
   }

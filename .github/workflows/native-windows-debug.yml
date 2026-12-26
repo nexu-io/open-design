@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        round: [1]
+        round: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +59,7 @@ jobs:
           unsigned(resolve('out/rehearsal/installer'), '1.0.0-beta.4');
           NODE
           export OD_JOURNEY=fixture/apps/desktop/tests/regression/journey/windows
-          node "$dir/run.mjs" --out evidence --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --shard 1/1
+          node "$dir/run.mjs" --out evidence --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --shard ${{ matrix.round }}/3
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
