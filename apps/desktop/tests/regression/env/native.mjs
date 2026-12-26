@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,8 +29,19 @@ export function network(add) {
       "Local update bytes through the configured proxy, or reject auth/portal without accepting content", () => {
         const root = mkdtempSync(join(tmpdir(), "od-net-"));
         try {
+          const start = performance.now();
           const child = spawnSync(createRequire(import.meta.url)("electron"), [join(import.meta.dirname, "network.mjs")],
             { env: { ...process.env, OD_NETWORK: mode, OD_SMOKE_ROOT: root }, timeout: 30000, encoding: "utf8" });
+          if (process.env.OD_PROXY_TRACE) {
+            const stderr = (child.stderr ?? "")
+              .replace(/(?:https?:\/\/|file:\/\/|[A-Za-z]:\\|\/|\S+@)\S+/gi, "[redacted]")
+              .replace(/(authorization|cookie|token)[:=].*/gi, "$1 [redacted]");
+            appendFileSync(process.env.OD_PROXY_TRACE, JSON.stringify({
+              event: "exit", ms: Math.round(performance.now() - start), status: child.status,
+              signal: child.signal, error: child.error?.code, stderr,
+              markers: child.stdout?.split(/\r?\n/).filter(line => line === "PASS NETWORK_OK").length,
+            }) + "\n");
+          }
           if (child.error || child.signal || child.status !== 0 || child.stdout?.split(/\r?\n/).filter(line => line.startsWith("PASS ")).join("\n") !== "PASS NETWORK_OK") return "Update proxy outcome failed for " + mode;
         } finally { rmSync(root, { recursive: true, force: true, maxRetries: 4 }); }
       }, "electron");
