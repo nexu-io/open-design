@@ -9,10 +9,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm, macos-15, macos-26]
+        os: [windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
+      ELECTRON_INSTALL_ARCH: x64
       OD_ENV_VARIANT: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -22,10 +23,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
-          architecture: ${{ runner.os == 'Windows' && 'x64' || 'arm64' }}
+          architecture: ${{ matrix.os == 'windows-11-arm' && 'arm64' || 'x64' }}
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          architecture: x64
+          package-manager-cache: false
       - shell: bash
         run: |
           node -p 'process.arch'

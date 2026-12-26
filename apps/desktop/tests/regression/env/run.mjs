@@ -50,6 +50,7 @@ for (let i = 0; i < count; i++) addLogin("seed-" + (args.seed ?? 20261226) + "-"
   fault: pick(faults.slice(0, -1)), language: pick(["zh", "en"]),
   zone: pick(["America/Los_Angeles", "Asia/Kathmandu", "UTC"]), clock: pick(["dst-end", "dst-start", "normal"]),
 });
+(await import("./update.mjs")).register(add);
 if (process.platform === "win32") (await import("./windows.mjs")).register(add);
 if (process.platform !== "linux") (await import("./native.mjs")).register(add);
 const selected = plan.filter((_, index) => index % total === part - 1);

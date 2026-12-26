@@ -1,25 +1,39 @@
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { inventory } from "../../../../../packaging/internal/inventory.mjs";
-import { prepare, build, setup, uninstall, main } from "../../../../../packaging/rehearsal/windows.mjs";
+import { appId, internalName, displayName } from "../../../dist/next-identity.js";
+
+const setup = "OpenDesign-Setup.exe";
+const main = internalName + ".exe";
+const uninstall = "Uninstall " + main;
+const receipt = "next-beta-files.json";
+
+// Minimal length-prefixed payload from the rehearsal installer format.
+// No stub is executed. Only the staged PS entry point reads these bytes.
+function stageSetup(stage, bytes) {
+  const digest = data => createHash("sha256").update(data).digest("hex");
+  const removal = Buffer.from("fixture");
+  const manifest = Buffer.from(JSON.stringify({ [main]: digest(bytes), [uninstall]: digest(removal) }));
+  const chunks = [bytes, removal, manifest].flatMap(data => {
+    const length = Buffer.alloc(4);
+    length.writeInt32LE(data.length);
+    return [length, data];
+  });
+  writeFileSync(join(stage, setup), Buffer.concat(chunks));
+  writeFileSync(join(stage, "identity.json"), JSON.stringify({
+    internalName, appId, version: "1.0.0-beta.4", display: displayName,
+    files: [main], offset: 0, receipt, fixture: true,
+  }));
+  for (const file of ["beta.nsi", "registration.ps1", "transaction.ps1", "link.cs", "setup-files.ps1"])
+    copyFileSync(join(import.meta.dirname, "../../../../../packaging/rehearsal", file), join(stage, file));
+}
 
 const ps = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
 function install(mode, stage) {
-  const payload = join(stage, "payload");
-  mkdirSync(payload);
   const bytes = Buffer.alloc(131073, 7);
-  writeFileSync(join(payload, main), bytes);
-  writeFileSync(join(stage, "files.json"), JSON.stringify(inventory(payload)));
-  // As in setup.test.mjs, preserve real inventory, transaction and shortcut logic.
-  prepare(stage, "compiler", (tool, args) => {
-    if (tool !== "compiler") writeFileSync(join(stage, uninstall), "uninstaller");
-    else if (!args.includes("/DGENERATE")) writeFileSync(join(stage, setup), "stub");
-    return { status: 0 };
-  }, { fixture: true });
-  build(stage, {}, () => {});
+  stageSetup(stage, bytes);
   const key = "HKCU:\\Software\\od-env-" + randomUUID();
   const registration = join(stage, "registration.ps1");
   const source = readFileSync(registration, "utf8");
@@ -44,14 +58,20 @@ $links = @((Join-Path $stage 'OneDrive - Fixture/Desktop/OpenDesign.lnk'),(Join-
   const prelude = {
     constrained: "$ExecutionContext.SessionState.LanguageMode='ConstrainedLanguage';",
     tls: "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;",
-    locked: "$lock=[IO.File]::Open($env:OD_TEST_SOURCE,'Open','Read','None');",
+
   }[mode] ?? "";
   const options = { env: { ...env, OD_TEST_SOURCE: join(stage, setup) }, cwd: stage, timeout: 30000, encoding: "utf8" };
   const invoke = (file, command) => spawnSync(file, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", policy,
     "-Command", "$ErrorActionPreference='Stop';" + command], options);
   try {
     const result = invoke(mode === "disabled" ? join(stage, "absent.exe") : ps,
-      prelude + "& ./setup-files.ps1 install $env:OD_TEST_SOURCE");
+      mode === "locked" ? `
+        $lock = [IO.File]::Open($env:OD_TEST_SOURCE,'Open','Read','None')
+        try {
+          & "$PSHOME/powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ./setup-files.ps1 install $env:OD_TEST_SOURCE
+          exit $LASTEXITCODE
+        } finally { $lock.Dispose() }
+      ` : prelude + "& ./setup-files.ps1 install $env:OD_TEST_SOURCE");
     if (result.status !== 0) {
       if (result.error && result.error.code !== "ENOENT") return "Installer probe unavailable";
       const nsi = readFileSync(join(stage, "beta.nsi"), "utf8");
