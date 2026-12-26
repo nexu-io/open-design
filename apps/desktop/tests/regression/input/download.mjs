@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { session, utilityProcess } from "electron";
 import { EventEmitter, once } from "node:events";
 import { createServer } from "node:http";
@@ -75,6 +76,7 @@ export async function transfer({ variant }, _, root) {
     let partial;
     if (variant === "sparse") {
       writeFileSync(path, "start");
+      if (process.platform === "win32") execFileSync("fsutil.exe", ["sparse", "setflag", path], { stdio: "ignore" });
       truncateSync(path, offset);
       partial = { etag: '"fixture"', offset, total: offset + 3 };
     }

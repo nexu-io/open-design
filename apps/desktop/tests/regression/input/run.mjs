@@ -17,6 +17,8 @@ function add(group, flow, variant, assertion, evidence = "electron", extra = {})
     axes: { group, variant, fixture: "local", ...extra }, assertion, evidence });
 }
 for (const flow of ["quit", "account", "update"]) {
+  for (const kind of ["image", "file"]) add("draft", flow, flow + "-conversation-" + kind,
+    "Conversation attachment guard cancels departure and leaves the attachment in place", "electron", { kind, guard: "conversation" });
   for (const kind of ["zh", "ja", "ko", "image", "file", "space", "undo", "large", "rich", "frame", "shadow", "multiple"]) {
     add("draft", flow, flow + "-" + kind, ["space", "undo"].includes(kind)
       ? "Empty editor permits departure" : "Departure stops and the unsubmitted content remains in the editor", "electron", { kind });

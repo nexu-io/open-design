@@ -15,7 +15,7 @@ app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 12
 app.on("window-all-closed", () => {});
 dialog.showMessageBoxSync = (_, options) => options.cancelId;
 const composition = { zh: "拼", ja: "かな", ko: "한" };
-async function draft({ kind }, flow) {
+async function draft({ kind, guard }, flow) {
   const win = new BrowserWindow({ show: false, webPreferences: { spellcheck: false } });
   try {
     const view = win.webContents;
@@ -34,12 +34,13 @@ async function draft({ kind }, flow) {
     let read = "field.value";
     if (kind in composition) {
       expected = composition[kind];
-      await run('window.composing=false; field.oncompositionupdate=()=>window.composing=true; field.oncompositionend=()=>window.composing=false; true');
+      await run('window.composing=false; field.addEventListener("compositionupdate",()=>window.composing=true); field.addEventListener("compositionend",()=>window.composing=false); true');
+      win.show(); win.focus(); view.focus();
       view.debugger.attach();
       await view.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
       await run("field.focus()");
       await view.debugger.sendCommand("Input.imeSetComposition", { text: expected, selectionStart: 1, selectionEnd: 1 });
-      if (!await run("window.composing")) throw Error("fixture");
+      if (!await run("window.composing")) throw Error("composition");
     } else if (kind === "file") {
       await run('field.ondrop=e=>{e.preventDefault();window.files=[...e.dataTransfer.files]}; const dt=new DataTransfer();dt.items.add(new File(["file"],"附件.txt"));field.dispatchEvent(new DragEvent("drop",{dataTransfer:dt}))');
       read = "window.files[0].name";
@@ -63,6 +64,9 @@ async function draft({ kind }, flow) {
       if (kind === "multiple") await run('document.querySelector("textarea").focus()');
     }
     if (await run(read) !== expected) throw Error("fixture");
+    if (guard) await view.executeJavaScript('window.addEventListener("beforeunload", e => {e.preventDefault(); e.returnValue=true})', true);
+    if (kind === "rich") console.log("rich probe", await run("[field.isContentEditable,field.innerText.length,field.offsetHeight,field.checkVisibility()]"),
+      await view.executeJavaScriptInIsolatedWorld(999, [{ code: "window.hasUnsent()" }]));
     let allowed;
     if (flow === "update") {
       const runtime = { getState: () => ({ session: { phase: "Active" }, boot: {}, quit: { phase: "Idle" } }),
@@ -90,7 +94,7 @@ app.whenReady().then(async () => {
       const reason = await handlers[row.axes.group](row.axes, row.flow, root);
       record(reason ? "fail" : "pass", reason);
     } catch (error) {
-      record("blocked", error.message === "fixture" ? "fixture input missing" : "fixture error " + error.name + " " + (error.stack?.match(/[\w-]+\.mjs:\d+/)?.[0] ?? ""));
+      record("blocked", ["fixture","composition"].includes(error.message) ? error.message + " input missing" : "fixture error " + error.name + " " + (error.stack?.match(/[\w-]+\.mjs:\d+/)?.[0] ?? ""));
     } finally { clearTimeout(timer); }
   }
   app.exit(0);
