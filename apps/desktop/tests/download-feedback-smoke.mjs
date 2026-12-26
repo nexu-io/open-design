@@ -1,9 +1,10 @@
 // Run with Electron and a fresh OD_SMOKE_ROOT. No network access.
-import { app, BrowserWindow, powerSaveBlocker, session } from "electron";
+import { app, BrowserWindow, dialog, powerSaveBlocker, session } from "electron";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { downloadPath } from "../dist/native-options.js";
 import { attachDownloads } from "../dist/downloads.js";
 
 app.setPath("userData", process.env.OD_SMOKE_ROOT);
@@ -31,6 +32,20 @@ app.whenReady().then(async () => {
     return id;
   };
   win.isFocused = () => true; // Keep the host's notification center quiet.
+  const getPath = app.getPath.bind(app);
+  const notices = [];
+  dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+  app.getPath = key => {
+    if (["downloads", "documents", "home"].includes(key)) throw Error("Missing known folder");
+    return getPath(key);
+  };
+  assert.equal(downloadPath(win, "export.txt"), "export.txt");
+  assert.equal(notices.length, 1);
+  app.getPath = key => key === "documents" ? process.env.OD_SMOKE_ROOT :
+    key === "downloads" ? "" : getPath(key);
+  assert.equal(downloadPath(win, "export.txt"), join(process.env.OD_SMOKE_ROOT, "export.txt"));
+  assert.equal(notices.length, 1);
+  app.getPath = getPath;
   const downloads = attachDownloads(win, []);
   const trigger = () => win.webContents.executeJavaScript(`
     (() => {
