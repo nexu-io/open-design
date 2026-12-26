@@ -239,7 +239,7 @@ export async function exercise(a, packages, row) {
         }
         if (a.phase) {
           transaction(current,'install',23,a.phase);
-          const restoredCode = readFileSync(join(current,'setup-files.ps1'),'utf8').includes('exit 17') ? 17 : 1;
+          const restoredCode = /exit 17|17, 'The upgrade was interrupted/.test(readFileSync(join(current,'setup-files.ps1'),'utf8')) ? 17 : 1;
           transaction(current,'install',restoredCode);
           installed(previous);
         }
@@ -259,7 +259,7 @@ export async function exercise(a, packages, row) {
         installed(current);
       }
       if (a.condition === 'locked') {
-        const lockCode = readFileSync(join(current,'setup-files.ps1'),'utf8').includes('exit 16') ? 16 : 1;
+        const lockCode = /exit 16|16, 'Files are in use/.test(readFileSync(join(current,'setup-files.ps1'),'utf8')) ? 16 : 1;
         transaction(current,'uninstall',lockCode,'',true);
         installed(current);
       }

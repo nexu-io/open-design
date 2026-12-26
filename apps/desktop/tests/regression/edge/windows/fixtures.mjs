@@ -47,7 +47,7 @@ export function stageCopy(from, to, id) {
   // Mark entry and helper loading in the disposable copy only. Keep line
   // numbers unchanged so the observed failure maps to the product source.
   const mark = name => "[IO.File]::WriteAllText($env:EDGE_TRACE,'" + name + "')";
-  registration = registration.replace(/^Add-Type .*$/m, line =>
+  registration = registration.replace(/^[ \t]*Add-Type .*$/m, line =>
     mark('add-type') + '; ' + line + '; ' + mark('helper-loaded'));
   writeFileSync(join(to,'registration.ps1'),registration);
   // The fixture flag also disables upgrades. Enable just the existing phase
