@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,26 @@ import { makeUpdate } from './mac-update.mjs';
 const { appleTeamId: team } = JSON.parse(readFileSync(new URL('../rehearsal/public.json', import.meta.url)));
 const hash = value => createHash('sha256').update(value).digest('hex');
 const version = '1.0.0-beta.7';
+
+test('a timed-out update tool cannot succeed or report a busy disk', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'update-timeout-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const input = join(dir, 'public.dmg');
+  writeFileSync(input, 'approved');
+  for (const status of [0, 16]) {
+    const spawn = t.mock.method(childProcess, 'spawnSync', () => ({
+      status, error: Object.assign(Error('private arguments'), { code: 'ETIMEDOUT' }),
+    }));
+    await assert.rejects(makeUpdate(input, hash('approved'), version, 'x64'), error => {
+      assert.match(error.message, /hdiutil failed/);
+      assert.doesNotMatch(error.message, /private arguments/);
+      assert.notEqual(error.status, 16);
+      return true;
+    });
+    assert.equal(spawn.mock.callCount(), 1);
+    spawn.mock.restore();
+  }
+});
 
 for (const fault of ['', 'digest', 'attach', 'codesign', 'xcrun', 'spctl', 'source', 'team', 'version',
   'arch', 'compress', 'extract', 'changed', 'lost ticket', 'detach', 'existing']) {
