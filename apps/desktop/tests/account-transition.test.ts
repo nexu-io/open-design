@@ -136,8 +136,11 @@ for (const action of ["close", "quit", "switch"]) it(action + " asks about edits
   await f.attempt("A");
   const win = f.window();
   let cancelled = 0;
+  const bars: number[] = [];
+  win.setProgressBar = n => bars.push(n);
+  const late = f.download(() => cancelled++);
   f.download(() => cancelled++);
-  f.download(() => cancelled++);
+  assert.equal(bars.at(-1), 0.5);
   const prompts: Electron.MessageBoxSyncOptions[] = [];
   dialog.showMessageBoxSync = (_, options) => {
     prompts.push(options);
@@ -174,6 +177,11 @@ for (const action of ["close", "quit", "switch"]) it(action + " asks about edits
     assert.equal(await f.exited, 0);
   }
   assert.equal(cancelled, 2);
+  assert.ok(win.isDestroyed() || bars.at(-1) === -1);
+  const count = bars.length;
+  late.emit("updated", {}, "progressing");
+  late.emit("done", {}, "completed");
+  assert.equal(bars.length, count);
 });
 
 it("closes the last Mac editor to the background and preserves the session until explicit quit", budget, async t => {

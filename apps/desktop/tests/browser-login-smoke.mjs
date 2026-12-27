@@ -42,16 +42,7 @@ app.whenReady().then(async () => {
     if (mode === "minimized") win.minimize();
     else if (mode === "sibling") sibling.show();
     else if (mode !== "normal" && mode !== "covered") win.hide();
-    tab.show();
-    tab.focus();
-    if (mode === "covered") {
-      rmSync(release, { force: true });
-      owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1")],
-        { windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
-      released = once(owner, "exit");
-      const [data] = await once(owner.stdout, "data", { signal: AbortSignal.timeout(8000) });
-      assert.equal(data.toString().trim(), "locked");
-    }
+    if (mode !== "covered") { tab.show(); tab.focus(); }
     const start = new URL(raw);
     const target = new URL(start.searchParams.get("redirect_uri"));
     if (mode === "cancel" || mode === "timeout") return;
@@ -79,6 +70,17 @@ app.whenReady().then(async () => {
     page = undefined;
     notices.length = 0;
     const success = !["cancel", "timeout", "offline"].includes(mode);
+    if (mode === "covered") {
+      tab.show();
+      tab.focus();
+      rmSync(release, { force: true });
+      owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1")],
+        { windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
+      released = once(owner, "exit");
+      const [data] = await once(owner.stdout, "data", { signal: AbortSignal.timeout(8000) });
+      assert.equal(data.toString().trim(), "locked");
+      assert.ok(!win.isFocused() && !tab.isFocused());
+    }
     const attempt = requestLogin(win, false, new AbortController().signal);
     if (windows && (!success || mode === "slow-browser")) {
       // Failure and waiting prompts must wait for a user return to the editor.
@@ -97,10 +99,13 @@ app.whenReady().then(async () => {
     }
     const result = await attempt;
     if (mode === "covered") {
-      assert.equal(win.isFocused(), false);
-      assert.deepEqual(flashes, [true]);
+      console.log("Locked return", { focused: win.isFocused(), flashes, prompts: notices.length, verified: !!result });
+      const focused = win.isFocused();
+      const attention = flashes.slice();
       writeFileSync(release, "");
       assert.equal((await released)[0], 0);
+      assert.equal(focused, false);
+      assert.deepEqual(attention, [true]);
       win.focus();
     }
     assert.equal(result?.accountId, success ? "A" : undefined);

@@ -31,4 +31,4 @@ jobs:
         run: |
           pnpm --filter @open-design/desktop-shell exec electron --user-data-dir="$env:RUNNER_TEMP\progress" tests/windows-feedback.mjs
       - if: always()
-        run: node --test apps/desktop/tests/activation.test.ts apps/desktop/tests/login-window.test.ts apps/desktop/tests/download-feedback.test.ts
+        run: node --test apps/desktop/tests/activation.test.ts apps/desktop/tests/account-transition.test.ts apps/desktop/tests/login-window.test.ts apps/desktop/tests/download-feedback.test.ts
