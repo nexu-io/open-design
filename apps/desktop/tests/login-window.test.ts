@@ -450,19 +450,19 @@ it("flashes only on verified Windows login and keeps the immediate failure promp
   t.after(() => Object.defineProperty(process, "platform", platform));
   Object.defineProperty(process, "platform", { value: "win32" });
   const { get } = await import("node:http");
-  for (const mode of ["normal", "minimized", "hidden", "covered", "sibling", "forged", "failed", "cancelled"]) {
+  for (const mode of ["normal", "minimized", "hidden", "covered", "denied", "sibling", "forged", "failed", "cancelled"]) {
     const controller = new AbortController();
     const calls: string[] = [];
-    const denied = mode === "covered" || mode === "sibling";
+    const external = mode === "covered" || mode === "denied";
     let focused = false, verified = false;
     const win = Object.assign(new EventEmitter(), {
       isDestroyed: () => false, isMinimized: () => mode === "minimized",
       isFocused: () => focused, isVisible: () => mode !== "hidden",
       restore() { calls.push("restore"); }, show() { calls.push("show"); },
-      focus() { calls.push(verified ? "focus" : "early"); focused = mode !== "sibling"; },
+      focus() { calls.push(verified ? "focus" : "early"); focused = mode !== "sibling" && mode !== "denied"; },
       flashFrame(on) { calls.push(on ? "flash" : "stop"); },
     });
-    BrowserWindow.getFocusedWindow = () => mode === "covered" && !focused ? null : win;
+    BrowserWindow.getFocusedWindow = () => external && !focused ? null : win;
     dialog.showMessageBox = async () => { calls.push("prompt"); return { response: 1 }; };
     session.fromPartition = () => ({
       cookies: { async get() { return [cookie]; } },
@@ -496,12 +496,14 @@ it("flashes only on verified Windows login and keeps the immediate failure promp
       continue;
     }
     assert.equal(login.accountId, "A");
-    assert.deepEqual(calls, [...(mode === "minimized" ? ["restore"] : []), "show", "focus", ...(denied ? ["flash"] : [])], mode);
-    if (denied) {
+    assert.deepEqual(calls, [...(mode === "minimized" ? ["restore"] : []), "show", "focus", ...(external ? ["flash"] : [])], mode);
+    if (external) {
       focused = true;
       win.emit("focus");
       win.emit("focus");
-      assert.deepEqual(calls.slice(2), ["flash", "stop"]);
+      assert.deepEqual(calls.slice(2), ["flash"]);
+      assert.equal(win.listenerCount("focus"), 0);
+      assert.equal(login.external, true);
     }
   }
 });

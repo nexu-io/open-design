@@ -114,6 +114,7 @@ export async function setup(t: TestContext, withStudio = false, prepare?: (root:
         sheets = enabled ? Math.max(0, sheets - 1) : sheets + 1;
         this.transitions.push(enabled);
       },
+      flashFrame(on: boolean) { log.push("flash:" + on); },
       isFocused: () => visible, isVisible: () => visible, show() { visible = true; win.emit("show"); },
       hide() { visible = false; win.emit("hide"); events.emit("hidden"); }, isMinimized: () => false, focus() { events.emit("focused", win); },
       async loadURL(next: string) {

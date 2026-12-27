@@ -16,27 +16,6 @@ export function revealEditor(win: BrowserWindow): void {
   win.focus();
 }
 
-// Chromium may mark a window active on our thread even when Windows denies
-// SetForegroundWindow. Remember external focus *before* show/restore. Request
-// one bounded native flash sequence and cancel it on the next editor focus.
-const flashing = new WeakSet<BrowserWindow>();
-export function signalBackgroundLogin(win: BrowserWindow, external: boolean): void {
-  if (process.platform !== "win32" || win.isDestroyed() || (!external && win.isFocused())) return;
-  if (!flashing.has(win)) {
-    flashing.add(win);
-    win.once("focus", () => {
-      flashing.delete(win);
-      if (!win.isDestroyed()) win.flashFrame(false);
-    });
-  }
-  win.flashFrame(true);
-}
-
-export function showLoginReplacement(previous: BrowserWindow, next: BrowserWindow): void {
-  next.show();
-  signalBackgroundLogin(next, flashing.has(previous));
-}
-
 export function ensureEditorVisible(win: BrowserWindow): BrowserWindow {
   if (process.platform === "darwin" && (hiding.has(win) || !win.isVisible())) revealEditor(win);
   return win;

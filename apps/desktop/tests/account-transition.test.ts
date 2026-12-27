@@ -30,6 +30,19 @@ it("blocks old START throughout storage drain and commits only after revocation"
   assert.deepEqual(f.snapshot(), ["Active", "B", "B"]);
 });
 
+it("carries external login attention only to the matching replacement editor", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  const original = f.window();
+  const login = f.attempt("B");
+  app.candidate.external = true;
+  await login;
+  assert.ok(original.isDestroyed());
+  assert.deepEqual(f.log.filter(entry => entry.startsWith("flash:")), ["flash:true"]);
+  await f.attempt("C");
+  assert.deepEqual(f.log.filter(entry => entry.startsWith("flash:")), ["flash:true"]);
+});
+
 for (const failure of ["commit", "hydrate"]) it(`returns to signed out on B ${failure} failure`, budget, async t => {
   const f = await setup(t);
   await f.attempt("A");

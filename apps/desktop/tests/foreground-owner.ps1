@@ -1,12 +1,14 @@
-# Keep the foreground until the editor requests attention, then simulate a user return.
-param([ValidateSet('taskbar','window','alt-tab')]$Mode, [int]$Editor)
+# The foreground process observes Explorer and owns all simulated input.
+param([ValidateSet('taskbar','window','alt-tab','allowed')]$Mode, [int]$Editor, [int]$EditorProcess)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -TypeDefinition @'
+Add-Type -AssemblyName System.Windows.Forms,UIAutomationClient,UIAutomationTypes,System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
+using System.Drawing;
 using System.Runtime.InteropServices;
 public static class Foreground {
     [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long point);
@@ -20,56 +22,97 @@ public static class Foreground {
         mouse_event(4,0,0,0,UIntPtr.Zero);
     }
     public static void AltTab() {
-        keybd_event(18,0,0,UIntPtr.Zero);
-        keybd_event(9,0,0,UIntPtr.Zero);
-        keybd_event(9,0,2,UIntPtr.Zero);
-        keybd_event(18,0,2,UIntPtr.Zero);
+        keybd_event(18,56,0,UIntPtr.Zero);
+        System.Threading.Thread.Sleep(100);
+        keybd_event(9,15,0,UIntPtr.Zero);
+        System.Threading.Thread.Sleep(150);
+        keybd_event(9,15,2,UIntPtr.Zero);
+        System.Threading.Thread.Sleep(250);
+        keybd_event(18,56,2,UIntPtr.Zero);
+    }
+    // Explorer uses a warm highlight on the otherwise neutral button.
+    public static int Warm(int x, int y, int w, int h) {
+        using (var bmp = new Bitmap(w,h)) {
+            using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(x,y,0,0,bmp.Size);
+            int count = 0;
+            for (int i=0; i<w; ++i) for (int j=0; j<h; ++j) {
+                Color c = bmp.GetPixel(i,j);
+                if (c.R > c.G + 12 && c.R > c.B + 8) ++count;
+            }
+            return count;
+        }
     }
 }
 '@
+function Wait-ForWindow([IntPtr]$Expected) {
+    $until = [DateTime]::UtcNow.AddSeconds(3)
+    while ([Foreground]::GetForegroundWindow() -ne $Expected) {
+        if ([DateTime]::UtcNow -gt $until) { throw "$Mode did not activate the expected window" }
+        [Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 25
+    }
+}
+function Measure-Button([IntPtr]$Expected, [int]$Count) {
+    for ($i=0; $i -lt $Count; $i++) {
+        [Windows.Forms.Application]::DoEvents()
+        if ([Foreground]::GetForegroundWindow() -ne $Expected) { throw 'Lost foreground during sampling' }
+        [Foreground]::Warm($r.Left,$r.Top,$r.Width,$r.Height)
+        Start-Sleep -Milliseconds 100
+    }
+}
+$area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+# Establish the Alt+Tab predecessor before the fixture takes the foreground.
+[Foreground]::Click($area.Width/2, $area.Height/2, [IntPtr]$Editor)
+Wait-ForWindow ([IntPtr]$Editor)
 $form = [Windows.Forms.Form]::new()
 $form.Text = 'Browser foreground fixture'
 $form.StartPosition = 'Manual'
 $form.Location = [Drawing.Point]::new(0,0)
 $form.Show()
-$form.Activate()
 try {
-    if ([Foreground]::GetForegroundWindow() -ne $form.Handle -or ![Foreground]::LockSetForegroundWindow(1)) {
-        throw 'Could not acquire foreground lock'
-    }
+    [Foreground]::Click(50,60,$form.Handle)
+    Wait-ForWindow $form.Handle
+    $desktop = [Windows.Automation.AutomationElement]::RootElement
+    $all = [Windows.Automation.Condition]::TrueCondition
+    $bar = $desktop.FindAll([Windows.Automation.TreeScope]::Children,$all) |
+        Where-Object { $_.Current.ClassName -eq 'Shell_TrayWnd' } | Select-Object -First 1
+    $buttons = @($bar.FindAll([Windows.Automation.TreeScope]::Descendants,$all) |
+        Where-Object { $_.Current.Name -match 'OpenDesign Login|Electron' -and
+            $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button })
+    if ($buttons.Count -ne 1) { throw 'Expected one editor taskbar button' }
+    $r = $buttons[0].Current.BoundingRectangle
+    if ($r.Width -lt 8 -or $r.Height -lt 10 -or $r.Width -gt 400 -or $r.Height -gt 90) { throw 'Unsafe crop' }
+    $baseline = Measure-Button $form.Handle 5
+    if ($Mode -eq 'allowed') {
+        if (![Foreground]::AllowSetForegroundWindow($EditorProcess)) { throw 'Could not allow activation' }
+    } elseif (![Foreground]::LockSetForegroundWindow(1)) { throw 'Could not acquire foreground lock' }
     $released = Join-Path $env:OD_SMOKE_ROOT release
-    [Console]::WriteLine('locked')
+    [Console]::WriteLine('ready')
     $until = [DateTime]::UtcNow.AddSeconds(12)
     while (!(Test-Path $released) -and [DateTime]::UtcNow -lt $until) {
         [Windows.Forms.Application]::DoEvents()
         Start-Sleep -Milliseconds 25
     }
-    if (!(Test-Path $released) -or [Foreground]::GetForegroundWindow() -ne $form.Handle) { throw 'Lost foreground' }
-    [void][Foreground]::LockSetForegroundWindow(2)
-    if ($Mode -eq 'alt-tab') {
-        [Foreground]::AltTab()
-    } elseif ($Mode -eq 'window') {
-        $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-        [Foreground]::Click($area.Width/2, $area.Height/2, [IntPtr]$Editor)
-    } else {
-        Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-        $desktop = [Windows.Automation.AutomationElement]::RootElement
-        $all = [Windows.Automation.Condition]::TrueCondition
-        $bar = $desktop.FindAll([Windows.Automation.TreeScope]::Children,$all) |
-            Where-Object { $_.Current.ClassName -eq 'Shell_TrayWnd' } | Select-Object -First 1
-        $buttons = @($bar.FindAll([Windows.Automation.TreeScope]::Descendants,$all) |
-            Where-Object { $_.Current.Name -match 'OpenDesign Login|Electron' -and
-                $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button })
-        if ($buttons.Count -ne 1) { throw 'Expected one editor taskbar button' }
-        $r = $buttons[0].Current.BoundingRectangle
-        [Foreground]::Click($r.Left+$r.Width/2, $r.Top+$r.Height/2, [IntPtr]$bar.Current.NativeWindowHandle)
+    if (!(Test-Path $released)) { throw 'Login did not finish' }
+    $limit = ($baseline | Measure-Object -Maximum).Maximum + 12
+    if ($Mode -ne 'allowed') {
+        $samples = Measure-Button $form.Handle 21
+        [Console]::Error.WriteLine("$Mode warm pixels baseline=[$baseline] background=[$samples]")
+        if (($samples[10..20] | Measure-Object -Maximum).Maximum -lt $limit) { throw 'No attention after one second' }
+        [void][Foreground]::LockSetForegroundWindow(2)
+        if ($Mode -eq 'alt-tab') {
+            [Foreground]::AltTab()
+        } elseif ($Mode -eq 'window') {
+            [Foreground]::Click($area.Width/2, $area.Height/2, [IntPtr]$Editor)
+        } else {
+            [Foreground]::Click($r.Left+$r.Width/2, $r.Top+$r.Height/2, [IntPtr]$bar.Current.NativeWindowHandle)
+        }
     }
-    $until = [DateTime]::UtcNow.AddSeconds(3)
-    while ([Foreground]::GetForegroundWindow() -ne [IntPtr]$Editor) {
-        if ([DateTime]::UtcNow -gt $until) { throw 'Input did not activate the editor' }
-        [Windows.Forms.Application]::DoEvents()
-        Start-Sleep -Milliseconds 25
-    }
+    Wait-ForWindow ([IntPtr]$Editor)
+    [void][Foreground]::SetCursorPos($area.Width/2, $area.Height/2)
+    $after = Measure-Button ([IntPtr]$Editor) 26
+    [Console]::Error.WriteLine("$Mode warm pixels foreground=[$after]")
+    if (($after[5..25] | Measure-Object -Maximum).Maximum -ge $limit) { throw 'Attention persisted after activation' }
 } finally {
     [void][Foreground]::LockSetForegroundWindow(2)
     $form.Dispose()

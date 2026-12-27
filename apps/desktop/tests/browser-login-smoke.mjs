@@ -33,14 +33,12 @@ app.whenReady().then(async () => {
   const tab = new BrowserWindow({ webPreferences: { partition: "browser-fixture" } });
   let page, pending, owner, released;
   const flashes = [];
-  const events = [];
   const observations = [];
-  win.on("focus", () => events.push("focus"));
   const flash = win.flashFrame.bind(win);
-  win.flashFrame = on => { flashes.push(on); events.push(on ? "start" : "stop"); flash(on); };
+  win.flashFrame = on => { flashes.push(on); flash(on); };
   const sibling = new BrowserWindow({ show: false });
   const release = join(app.getPath("userData"), "release");
-  const returns = ["taskbar", "window", "alt-tab"];
+  const returns = ["allowed", "taskbar", "window", "alt-tab"];
   shell.openExternal = async raw => {
     launches++;
     if (mode === "minimized") win.minimize();
@@ -68,7 +66,10 @@ app.whenReady().then(async () => {
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   AbortSignal.timeout = ms => timeout(mode === "timeout" && ms === 300000 ? 150 : ms);
   const modes = ["success", "cancel", "timeout", "offline", "slow-exchange", "slow-browser"];
-  if (windows) for (let i = 0; i < 3; i++) modes.push("normal", "minimized", "sibling", ...returns);
+  if (windows) {
+    for (let i = 0; i < 3; i++) modes.push("normal", "minimized", "sibling");
+    for (const method of returns) modes.push(method, method, method);
+  }
   for (mode of modes) {
     flashes.length = 0;
     page = undefined;
@@ -77,14 +78,14 @@ app.whenReady().then(async () => {
     if (returns.includes(mode)) {
       // Keep the editor as the sole taskbar button and previous Alt+Tab target.
       tab.hide();
-      events.length = 0;
       rmSync(release, { force: true });
       owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1"),
-        mode, String(win.getNativeWindowHandle().readUInt32LE())],
+        mode, String(win.getNativeWindowHandle().readUInt32LE()), String(process.pid)],
         { windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
       released = once(owner, "exit");
       const [data] = await once(owner.stdout, "data", { signal: AbortSignal.timeout(8000) });
-      assert.equal(data.toString().trim(), "locked");
+      assert.equal(data.toString().trim(), "ready");
+      if (win.isFocused()) await once(win, "blur", { signal: AbortSignal.timeout(1500) });
       assert.ok(!win.isFocused() && !tab.isFocused());
     }
     const attempt = requestLogin(win, false, new AbortController().signal);
@@ -98,13 +99,9 @@ app.whenReady().then(async () => {
     const result = await attempt;
     if (returns.includes(mode)) {
       assert.equal(result?.accountId, "A");
-      // Allow delayed focus events to surface while the other process still owns the foreground.
-      await delay(500);
-      const before = events.slice();
       writeFileSync(release, "");
       const [code] = await released;
-      await delay(150);
-      const sample = { mode, before, after: events.slice(before.length), flashes: flashes.slice(), code };
+      const sample = { mode, flashes: flashes.slice(), code };
       console.log("Native return", JSON.stringify(sample));
       observations.push(sample);
     }
@@ -130,11 +127,9 @@ app.whenReady().then(async () => {
     }
     if (!returns.includes(mode)) console.log("PASS browser sign-in, foreground and prompt", mode);
   }
-  for (const { mode, before, after, flashes, code } of observations) {
+  for (const { mode, flashes, code } of observations) {
     assert.equal(code, 0, mode);
-    assert.equal(before.at(-1), "start", mode);
-    assert.ok(after.includes("focus"), mode);
-    assert.deepEqual(flashes, [true, false], mode);
+    assert.deepEqual(flashes, [true], mode);
   }
   assert.equal(launches, modes.length);
   app.exit(0);

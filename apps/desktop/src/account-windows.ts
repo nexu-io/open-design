@@ -16,7 +16,6 @@ import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
 import { allValid, lockForLeave, unlockEditor, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
-import { showLoginReplacement } from "./editor-visibility.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
 
@@ -233,7 +232,8 @@ export async function openAccountWindows(
           retire();
           next = create(destination);
           for (const editor of decisions.keys()) editor.destroy();
-          showLoginReplacement(win, next.win);
+          next.win.show();
+          if (candidate.external && !next.win.isDestroyed()) next.win.flashFrame(true);
         };
         if (destination !== profile && !downloads.directCount && !downloads.pending) replace();
         if (!await hydrate(effects, candidate.accountId, next.win)) return;

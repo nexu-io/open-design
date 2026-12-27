@@ -1,10 +1,10 @@
-import { ensureEditorVisible, revealEditor, signalBackgroundLogin } from "./editor-visibility.js";
+import { ensureEditorVisible, revealEditor } from "./editor-visibility.js";
 import { app, dialog, shell, BrowserWindow } from "electron";
 import { GatewayError, verifyLogin, type VerifiedLogin } from "./login.js";
 import { ChallengeError, LoginCancelled, useSystemBrowser } from "./login-window.js";
 import { studio } from "./studio.js";
 
-export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: AbortSignal, switchAccount = false): Promise<VerifiedLogin | undefined> {
+export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: AbortSignal, switchAccount = false): Promise<(VerifiedLogin & { external?: true }) | undefined> {
   function foreground(): void {
     if (!useSystemBrowser || cancel.aborted || win.isDestroyed()) return;
     revealEditor(win);
@@ -53,10 +53,14 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
         });
       await waiting;
       signal.throwIfAborted();
-      const windows = useSystemBrowser && process.platform === "win32";
-      const external = windows && !BrowserWindow.getFocusedWindow();
+      const external = useSystemBrowser && process.platform === "win32" && !BrowserWindow.getFocusedWindow();
       foreground();
-      if (windows) signalBackgroundLogin(win, external);
+      // Chromium requests four flashes. Electron can emit focus even when
+      // Windows denies activation, so let Windows end the sequence.
+      if (external && !win.isDestroyed()) {
+        win.flashFrame(true);
+        return { ...result, external };
+      }
       return result;
     } catch (error) {
       if (timer) clearTimeout(timer);
