@@ -10,6 +10,8 @@ public static class Foreground {
     [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long point);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
@@ -51,6 +53,14 @@ function Wait-ForWindow([IntPtr]$Expected) {
         [Windows.Forms.Application]::DoEvents()
         Start-Sleep -Milliseconds 25
     }
+}
+function Write-WindowState($Phase) {
+    $fg = [Foreground]::GetForegroundWindow()
+    $minimized = [Foreground]::IsIconic([IntPtr]$Editor)
+    $down = [Foreground]::GetAsyncKeyState(1) -lt 0
+    [Console]::Error.WriteLine("$Mode $Phase editor=$Editor owner=$($form.Handle) foreground=$fg minimized=$minimized leftDown=$down")
+    if ($down) { throw 'Mouse button still down' }
+    if ($Phase -eq 'before' -and ($fg -ne $form.Handle -or $minimized)) { throw 'Invalid starting foreground' }
 }
 function Measure-Button([IntPtr]$Expected, [int]$Count) {
     for ($i=0; $i -lt $Count; $i++) {
@@ -95,12 +105,13 @@ try {
     if (!(Test-Path $released)) { throw 'Login did not finish' }
     $limit = 100
     [Console]::Error.WriteLine("$Mode baseline=[$baseline]")
-    if (($baseline | Measure-Object -Maximum).Maximum -ge $limit) { throw 'Previous highlight still visible' }
+    if (!$env:OD_COMPARE -and ($baseline | Measure-Object -Maximum).Maximum -ge $limit) { throw 'Previous highlight still visible' }
     if ($Mode -ne 'allowed') {
         $samples = Measure-Button $form.Handle 21
         [Console]::Error.WriteLine("$Mode warm pixels background=[$samples]")
-        if (($samples[10..20] | Measure-Object -Maximum).Maximum -lt $limit) { throw 'No attention after one second' }
+        if (!$env:OD_COMPARE -and ($samples[10..20] | Measure-Object -Maximum).Maximum -lt $limit) { throw 'No attention after one second' }
         [void][Foreground]::LockSetForegroundWindow(2)
+        Write-WindowState 'before'
         if ($Mode -eq 'alt-tab') {
             [Foreground]::AltTab()
         } elseif ($Mode -eq 'window') {
@@ -109,7 +120,8 @@ try {
             [Foreground]::Click($r.Left+$r.Width/2, $r.Top+$r.Height/2, [IntPtr]$bar.Current.NativeWindowHandle)
         }
     }
-    Wait-ForWindow ([IntPtr]$Editor)
+    try { Wait-ForWindow ([IntPtr]$Editor) }
+    finally { Write-WindowState 'after' }
     [void][Foreground]::SetCursorPos($area.Width/2, $area.Height/2)
     # In the allowed case the flash request can arrive after activation.
     # Observe beyond the complete four-flash sequence before checking for residue.
@@ -119,6 +131,7 @@ try {
     }
     $after = Measure-Button ([IntPtr]$Editor) 26
     [Console]::Error.WriteLine("$Mode warm pixels foreground=[$after]")
+    if ($env:OD_COMPARE) { Write-WindowState 'settled'; return }
     if (($after[5..25] | Measure-Object -Maximum).Maximum -ge $limit) { throw 'Attention persisted after activation' }
 } finally {
     [void][Foreground]::LockSetForegroundWindow(2)

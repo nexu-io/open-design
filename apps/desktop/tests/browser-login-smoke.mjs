@@ -70,6 +70,7 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 3; i++) modes.push("normal", "minimized", "sibling");
     for (const method of returns) modes.push(method, method, method);
   }
+  if (process.env.OD_COMPARE) modes.splice(0, modes.length, ...Array(5).fill("taskbar"));
   for (mode of modes) {
     flashes.length = 0;
     page = undefined;
@@ -78,6 +79,12 @@ app.whenReady().then(async () => {
     if (returns.includes(mode)) {
       // Keep the editor as the sole taskbar button and previous Alt+Tab target.
       tab.hide();
+      if (process.env.OD_COMPARE) {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+        await delay(800);
+      }
       rmSync(release, { force: true });
       owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1"),
         mode, String(win.getNativeWindowHandle().readUInt32LE()), String(process.pid)],
@@ -103,6 +110,10 @@ app.whenReady().then(async () => {
       const [code] = await released;
       const sample = { mode, flashes: flashes.slice(), code };
       console.log("Native return", JSON.stringify(sample));
+      if (process.env.OD_COMPARE) {
+        console.log("Control", process.env.OD_COMPARE, launches, code, win.isMinimized());
+        continue;
+      }
       observations.push(sample);
     }
     assert.equal(result?.accountId, success ? "A" : undefined);
