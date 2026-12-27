@@ -37,6 +37,7 @@ const hooks = registerHooks({
 });
 const { dialog, session, shell } = await import(native);
 const { loginDestination, allowLoginResource, useSystemBrowser } = await import(windowModule.href);
+const { trackLoginActivation } = await import("../dist/editor-visibility.js");
 const { requestLogin: requestBrowser } = await import("../dist/login-action.js");
 const { requestLogin } = await import("../dist/login-action.js?embedded");
 hooks.deregister();
@@ -455,13 +456,17 @@ it("returns only verified Windows logins to their originating editor, flashing o
     const calls: string[] = [];
     const denied = mode === "covered" || mode === "sibling";
     let focused = false, verified = false;
+    let activate: (value: Buffer) => void;
     const win = Object.assign(new EventEmitter(), {
+      hookWindowMessage(message, callback) { assert.equal(message, 0x001c); activate = callback; },
       isDestroyed: () => false, isMinimized: () => mode === "minimized",
       isFocused: () => focused, isVisible: () => mode !== "hidden",
       restore() { calls.push("restore"); }, show() { calls.push("show"); },
-      focus() { calls.push(verified ? "focus" : "early"); focused = !denied; },
+      focus() { calls.push(verified ? "focus" : "early"); focused = mode !== "sibling"; },
       flashFrame(on) { calls.push(on ? "flash" : "stop"); },
     });
+    trackLoginActivation(win);
+    if (mode === "covered") activate!(Buffer.alloc(4));
     const retry = Promise.withResolvers<void>();
     dialog.showMessageBox = async () => { calls.push("prompt"); retry.resolve(); return { response: 1 }; };
     session.fromPartition = () => ({
@@ -506,6 +511,10 @@ it("returns only verified Windows logins to their originating editor, flashing o
     assert.deepEqual(calls, [...(mode === "minimized" ? ["restore"] : []), "show", "focus", ...(denied ? ["flash"] : [])], mode);
     if (denied) {
       win.emit("focus");
+      assert.equal(calls.at(-1), "flash");
+      focused = true;
+      activate!(Buffer.from([1, 0, 0, 0]));
+      await tick();
       win.emit("focus");
       assert.deepEqual(calls.slice(2), ["flash", "stop"]);
     }

@@ -452,9 +452,11 @@ for (const [code, detail] of [["ENOSPC", "space"], ["EROFS", "read-only"], ["EAC
   it("retries first profile creation after " + code + " before opening any window", async t => {
     const { SafeJsonFile } = await import("@open-design/desktop-adapters");
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "profile-retry-")));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
     const runtime = bootstrapDesktopShell(root);
-    t.after(() => runtime.appScope.dispose());
+    t.after(() => {
+      runtime.appScope.dispose();
+      rmSync(root, { recursive: true, force: true });
+    });
     app.getPath = () => join(root, "profile");
     app.getLocale = () => "en";
     let prompts = 0;

@@ -6,6 +6,7 @@ import { writeFileSync, rmSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow, dialog, shell } from "electron";
+import { trackLoginActivation } from "../dist/editor-visibility.js";
 import { requestLogin } from "../dist/login-action.js";
 import { studio } from "../dist/studio.js";
 
@@ -30,6 +31,7 @@ app.on("session-created", profile => {
 setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 60000).unref();
 app.whenReady().then(async () => {
   const win = new BrowserWindow();
+  trackLoginActivation(win);
   const tab = new BrowserWindow({ webPreferences: { partition: "browser-fixture" } });
   let page, pending, owner, released;
   const flashes = [];
@@ -100,11 +102,10 @@ app.whenReady().then(async () => {
     const result = await attempt;
     if (mode === "covered") {
       console.log("Locked return", { focused: win.isFocused(), flashes, prompts: notices.length, verified: !!result });
-      const focused = win.isFocused();
+      // Foreground ownership is checked by the native fixture before unlocking.
       const attention = flashes.slice();
       writeFileSync(release, "");
       assert.equal((await released)[0], 0);
-      assert.equal(focused, false);
       assert.deepEqual(attention, [true]);
       win.focus();
     }

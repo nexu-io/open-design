@@ -16,16 +16,29 @@ export function revealEditor(win: BrowserWindow): void {
   win.focus();
 }
 
-// A loopback login has no second process to grant foreground permission.
-// Windows may refuse activation. Stop the taskbar signal on the first focus.
+// Chromium's IsActive compares GetActiveWindow (thread-local), which can be
+// true even if SetForegroundWindow failed. WM_ACTIVATEAPP tracks the desktop
+// transition for all editors on the UI thread, including across replacement.
+const WM_ACTIVATEAPP = 0x001c;
+let background = false;
 const flashing = new WeakSet<BrowserWindow>();
-export function signalBackgroundLogin(win: BrowserWindow): void {
-  if (process.platform !== "win32" || win.isDestroyed() || win.isFocused() || flashing.has(win)) return;
-  flashing.add(win);
-  win.once("focus", () => {
-    flashing.delete(win);
-    if (!win.isDestroyed()) win.flashFrame(false);
+
+export function trackLoginActivation(win: BrowserWindow): void {
+  if (process.platform !== "win32") return;
+  function stop(): void {
+    if (!background && !win.isDestroyed() && win.isFocused() && flashing.delete(win)) win.flashFrame(false);
+  }
+  win.hookWindowMessage(WM_ACTIVATEAPP, active => {
+    background = active.readUInt32LE() === 0;
+    if (!background) queueMicrotask(stop);
   });
+  win.on("focus", stop);
+}
+
+export function signalBackgroundLogin(win: BrowserWindow): void {
+  if (process.platform !== "win32" || win.isDestroyed() || flashing.has(win)) return;
+  if (!background && win.isFocused()) return;
+  flashing.add(win);
   win.flashFrame(true);
 }
 
