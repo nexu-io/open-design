@@ -38,7 +38,7 @@ app.whenReady().then(async () => {
   win.flashFrame = on => { flashes.push(on); flash(on); };
   const sibling = new BrowserWindow({ show: false });
   const release = join(app.getPath("userData"), "release");
-  const returns = ["allowed", "taskbar", "window", "alt-tab"];
+  const returns = ["taskbar", "window", "alt-tab", "allowed"];
   shell.openExternal = async raw => {
     launches++;
     if (mode === "minimized") win.minimize();

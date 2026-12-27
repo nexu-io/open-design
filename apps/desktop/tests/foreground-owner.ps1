@@ -93,10 +93,12 @@ try {
         Start-Sleep -Milliseconds 25
     }
     if (!(Test-Path $released)) { throw 'Login did not finish' }
-    $limit = ($baseline | Measure-Object -Maximum).Maximum + 12
+    $limit = 100
+    [Console]::Error.WriteLine("$Mode baseline=[$baseline]")
+    if (($baseline | Measure-Object -Maximum).Maximum -ge $limit) { throw 'Previous highlight still visible' }
     if ($Mode -ne 'allowed') {
         $samples = Measure-Button $form.Handle 21
-        [Console]::Error.WriteLine("$Mode warm pixels baseline=[$baseline] background=[$samples]")
+        [Console]::Error.WriteLine("$Mode warm pixels background=[$samples]")
         if (($samples[10..20] | Measure-Object -Maximum).Maximum -lt $limit) { throw 'No attention after one second' }
         [void][Foreground]::LockSetForegroundWindow(2)
         if ($Mode -eq 'alt-tab') {
@@ -109,6 +111,12 @@ try {
     }
     Wait-ForWindow ([IntPtr]$Editor)
     [void][Foreground]::SetCursorPos($area.Width/2, $area.Height/2)
+    # In the allowed case the flash request can arrive after activation.
+    # Observe beyond the complete four-flash sequence before checking for residue.
+    if ($Mode -eq 'allowed') {
+        $initial = Measure-Button ([IntPtr]$Editor) 45
+        [Console]::Error.WriteLine("$Mode first 4.5s=[$initial]")
+    }
     $after = Measure-Button ([IntPtr]$Editor) 26
     [Console]::Error.WriteLine("$Mode warm pixels foreground=[$after]")
     if (($after[5..25] | Measure-Object -Maximum).Maximum -ge $limit) { throw 'Attention persisted after activation' }
