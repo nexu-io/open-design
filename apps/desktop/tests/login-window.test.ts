@@ -445,7 +445,7 @@ it("closes a timed-out login before a single retry prompt, even when the browser
   assert.match(prompts[1], /timed out/);
 });
 
-it("returns only verified Windows logins to their originating editor, flashing on focus denial", { timeout: 15000 }, async t => {
+it("flashes only on verified Windows login and keeps the immediate failure prompt", { timeout: 15000 }, async t => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
   t.after(() => Object.defineProperty(process, "platform", platform));
   Object.defineProperty(process, "platform", { value: "win32" });
@@ -463,8 +463,7 @@ it("returns only verified Windows logins to their originating editor, flashing o
       flashFrame(on) { calls.push(on ? "flash" : "stop"); },
     });
     BrowserWindow.getFocusedWindow = () => mode === "covered" && !focused ? null : win;
-    const retry = Promise.withResolvers<void>();
-    dialog.showMessageBox = async () => { calls.push("prompt"); retry.resolve(); return { response: 1 }; };
+    dialog.showMessageBox = async () => { calls.push("prompt"); return { response: 1 }; };
     session.fromPartition = () => ({
       cookies: { async get() { return [cookie]; } },
       async fetch(url) {
@@ -490,17 +489,10 @@ it("returns only verified Windows logins to their originating editor, flashing o
     const result = requestBrowser(win, false, controller.signal);
     if (mode !== "cancelled") assert.equal(await callback.promise, mode === "forged" ? 400 : 200);
     if (mode === "forged") controller.abort();
-    if (mode === "failed") {
-      // A background retry dialog can activate its parent all by itself.
-      assert.deepEqual(calls, []);
-      focused = true;
-      win.emit("focus");
-      await retry.promise;
-    }
     const login = await result;
     if (["forged", "failed", "cancelled"].includes(mode)) {
       assert.equal(login, undefined);
-      assert.deepEqual(calls, mode === "failed" ? ["prompt"] : [], mode);
+      assert.deepEqual(calls, mode === "failed" ? ["show", "early", "prompt"] : [], mode);
       continue;
     }
     assert.equal(login.accountId, "A");

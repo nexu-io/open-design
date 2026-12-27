@@ -27,22 +27,26 @@ app.on("session-created", profile => {
     return Response.json({ authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" });
   };
 });
-setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 60000).unref();
+setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 120000).unref();
 app.whenReady().then(async () => {
-  const win = new BrowserWindow();
+  const win = new BrowserWindow({ title: "OpenDesign Login", width: 600, height: 400 });
   const tab = new BrowserWindow({ webPreferences: { partition: "browser-fixture" } });
   let page, pending, owner, released;
   const flashes = [];
+  const events = [];
+  const observations = [];
+  win.on("focus", () => events.push("focus"));
   const flash = win.flashFrame.bind(win);
-  win.flashFrame = on => { flashes.push(on); flash(on); };
+  win.flashFrame = on => { flashes.push(on); events.push(on ? "start" : "stop"); flash(on); };
   const sibling = new BrowserWindow({ show: false });
   const release = join(app.getPath("userData"), "release");
+  const returns = ["taskbar", "window", "alt-tab"];
   shell.openExternal = async raw => {
     launches++;
     if (mode === "minimized") win.minimize();
     else if (mode === "sibling") sibling.show();
-    else if (mode !== "normal" && mode !== "covered") win.hide();
-    if (mode !== "covered") { tab.show(); tab.focus(); }
+    else if (mode !== "normal" && !returns.includes(mode)) win.hide();
+    if (!returns.includes(mode)) { tab.show(); tab.focus(); }
     const start = new URL(raw);
     const target = new URL(start.searchParams.get("redirect_uri"));
     if (mode === "cancel" || mode === "timeout") return;
@@ -64,17 +68,19 @@ app.whenReady().then(async () => {
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   AbortSignal.timeout = ms => timeout(mode === "timeout" && ms === 300000 ? 150 : ms);
   const modes = ["success", "cancel", "timeout", "offline", "slow-exchange", "slow-browser"];
-  if (windows) for (let i = 0; i < 3; i++) modes.push("normal", "minimized", "sibling", "covered");
+  if (windows) for (let i = 0; i < 3; i++) modes.push("normal", "minimized", "sibling", ...returns);
   for (mode of modes) {
     flashes.length = 0;
     page = undefined;
     notices.length = 0;
     const success = !["cancel", "timeout", "offline"].includes(mode);
-    if (mode === "covered") {
-      tab.show();
-      tab.focus();
+    if (returns.includes(mode)) {
+      // Keep the editor as the sole taskbar button and previous Alt+Tab target.
+      tab.hide();
+      events.length = 0;
       rmSync(release, { force: true });
-      owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1")],
+      owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1"),
+        mode, String(win.getNativeWindowHandle().readUInt32LE())],
         { windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
       released = once(owner, "exit");
       const [data] = await once(owner.stdout, "data", { signal: AbortSignal.timeout(8000) });
@@ -82,14 +88,6 @@ app.whenReady().then(async () => {
       assert.ok(!win.isFocused() && !tab.isFocused());
     }
     const attempt = requestLogin(win, false, new AbortController().signal);
-    if (windows && (!success || mode === "slow-browser")) {
-      // Failure and waiting prompts must wait for a user return to the editor.
-      await once(win, "hide");
-      if (mode === "offline") await once(tab.webContents, "did-finish-load");
-      assert.ok(!win.isFocused() && !notices.length && !flashes.length);
-      win.show();
-      win.focus();
-    }
     if (mode === "slow-exchange") {
       // The callback page must scrub the query before the client can finish.
       await once(tab.webContents, "did-finish-load");
@@ -98,22 +96,22 @@ app.whenReady().then(async () => {
       exchange.resolve();
     }
     const result = await attempt;
-    if (mode === "covered") {
-      console.log("Locked return", { focused: win.isFocused(), flashes, prompts: notices.length, verified: !!result });
-      // Foreground ownership is checked by the native fixture before unlocking.
-      const attention = flashes.slice();
+    if (returns.includes(mode)) {
+      assert.equal(result?.accountId, "A");
+      // Allow delayed focus events to surface while the other process still owns the foreground.
+      await delay(500);
+      const before = events.slice();
       writeFileSync(release, "");
-      assert.equal((await released)[0], 0);
-      assert.deepEqual(attention, [true]);
-      // Re-enter via a real focus transition even when the thread still
-      // reports the editor active after the foreground refusal.
-      tab.focus();
-      win.focus();
+      const [code] = await released;
+      await delay(150);
+      const sample = { mode, before, after: events.slice(before.length), flashes: flashes.slice(), code };
+      console.log("Native return", JSON.stringify(sample));
+      observations.push(sample);
     }
     assert.equal(result?.accountId, success ? "A" : undefined);
     if (!win.isFocused()) await once(win, "focus", { signal: AbortSignal.timeout(1500) });
     assert.ok(win.isVisible() && win.isFocused() && !win.isMinimized());
-    if (windows) assert.deepEqual(flashes, mode === "covered" ? [true, false] : []);
+    if (windows && !returns.includes(mode)) assert.deepEqual(flashes, []);
     if (mode === "sibling") sibling.hide();
     if (mode === "cancel" || mode === "slow-browser") assert.match(notices[0], /Waiting for browser sign-in/);
     else if (mode === "timeout") assert.match(notices[0], /timed out/);
@@ -130,7 +128,13 @@ app.whenReady().then(async () => {
       assert.doesNotMatch(text, /已登录|已换号|signed in|account switched/i);
       assert.equal(await tab.webContents.executeJavaScript("performance.getEntriesByType('resource').length"), 0);
     }
-    console.log("PASS browser sign-in, foreground and prompt", mode);
+    if (!returns.includes(mode)) console.log("PASS browser sign-in, foreground and prompt", mode);
+  }
+  for (const { mode, before, after, flashes, code } of observations) {
+    assert.equal(code, 0, mode);
+    assert.equal(before.at(-1), "start", mode);
+    assert.ok(after.includes("focus"), mode);
+    assert.deepEqual(flashes, [true, false], mode);
   }
   assert.equal(launches, modes.length);
   app.exit(0);
