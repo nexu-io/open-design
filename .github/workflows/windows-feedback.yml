@@ -1,0 +1,23 @@
+name: Windows desktop feedback
+on:
+  push:
+    branches: [fix/beta5-win-foreground-progress]
+permissions:
+  contents: read
+jobs:
+  feedback:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: node apps/desktop/node_modules/electron/install.js
+      - run: ./apps/desktop/tests/windows-feedback.ps1
