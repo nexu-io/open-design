@@ -25,7 +25,14 @@ async function sample(name, fraction) {
   do {
     const { stdout } = await promisify(execFile)("powershell.exe", ["-NoProfile", "-STA", "-File",
       join(import.meta.dirname, "windows-feedback.ps1")], { windowsHide: true, timeout: 10000 });
-    if (!stdout.trim()) continue;
+    if (!stdout.trim()) {
+      if (fraction === null) {
+        console.log("PASS", name, "taskbar button removed");
+        return;
+      }
+      continue;
+    }
+    if (fraction === null) continue;
     pixels = JSON.parse(stdout);
     const { fill, track } = pixels;
     const match = fraction === -1 ? track === 0 && fill > 0 && (idle ??= fill) === fill :
@@ -64,10 +71,11 @@ app.whenReady().then(async () => {
     item.getURL = () => "https://open-design.ai/image.png";
   });
   const downloads = attachDownloads(win, [], {});
-  for (const kind of ["known", "unknown"]) {
+  async function download(kind) {
+    const unknown = kind === "unknown";
     const chunk = Buffer.alloc(65536);
     const server = createServer((_, res) => {
-      res.writeHead(200, { "Content-Type": "image/png", ...(kind === "known" && { "Content-Length": 4 * chunk.length }) });
+      res.writeHead(200, { "Content-Type": "image/png", ...(!unknown && { "Content-Length": 4 * chunk.length }) });
       res.write(chunk);
     });
     server.listen(0, "127.0.0.1");
@@ -81,13 +89,22 @@ app.whenReady().then(async () => {
     const response = once(server, "request");
     view.downloadURL("http://127.0.0.1:" + server.address().port + "/image.png");
     const [, res] = await response;
-    while (!values.some(n => kind === "known" ? n === 0.25 : n === 2)) {
+    while (!values.some(n => unknown ? n === 2 : n === 0.25)) {
       await delay(50);
     }
-    await sample(kind + "25", kind === "known" ? 0.25 : 2);
+    await sample(kind + "25", unknown ? 2 : 0.25);
+    if (kind === "close") {
+      app.on("window-all-closed", () => {});
+      win.destroy();
+      assert.equal(downloads.directCount, 0);
+      res.destroy();
+      server.close();
+      await sample("closed", null);
+      return;
+    }
     res.write(Buffer.concat([chunk, chunk]));
-    if (kind === "known") while (!values.includes(0.75)) await delay(50);
-    await sample(kind + "75", kind === "known" ? 0.75 : 2);
+    if (!unknown) while (!values.includes(0.75)) await delay(50);
+    await sample(kind + "75", unknown ? 2 : 0.75);
     res.end(chunk);
     assert.equal(await done.promise, "completed");
     assert.equal(statSync(target).size, 4 * chunk.length);
@@ -96,6 +113,8 @@ app.whenReady().then(async () => {
     await sample(kind + "End", -1);
     server.close();
   }
+  await download("known");
+  await download("unknown");
   // Drive terminal states independently of Chromium's automatic retry policy.
   const feedback = attachDownloadFeedback(win);
   const first = feedback.start(feedback.generation);
@@ -113,5 +132,6 @@ app.whenReady().then(async () => {
   feedback.reset();
   retired.progress(1, 2);
   await sample("retired", -1);
+  await download("close");
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });
