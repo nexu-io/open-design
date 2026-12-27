@@ -1,7 +1,7 @@
 name: Windows desktop feedback
 on:
   push:
-    branches: [next, next-beta-rehearsal, next-beta-publish, fix/beta5-win-foreground-progress]
+    branches: [next, next-beta-rehearsal, next-beta-publish]
   pull_request:
     branches: [next]
 permissions:
