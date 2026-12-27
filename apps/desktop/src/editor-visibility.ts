@@ -16,6 +16,19 @@ export function revealEditor(win: BrowserWindow): void {
   win.focus();
 }
 
+// A loopback login has no second process to grant foreground permission.
+// Windows may refuse activation. Stop the taskbar signal on the first focus.
+const flashing = new WeakSet<BrowserWindow>();
+export function signalBackgroundLogin(win: BrowserWindow): void {
+  if (process.platform !== "win32" || win.isDestroyed() || win.isFocused() || flashing.has(win)) return;
+  flashing.add(win);
+  win.once("focus", () => {
+    flashing.delete(win);
+    if (!win.isDestroyed()) win.flashFrame(false);
+  });
+  win.flashFrame(true);
+}
+
 export function ensureEditorVisible(win: BrowserWindow): BrowserWindow {
   if (process.platform === "darwin" && (hiding.has(win) || !win.isVisible())) revealEditor(win);
   return win;

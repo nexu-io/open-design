@@ -122,7 +122,7 @@ function start(zh = false) {
     messages.push(options.message);
     return { response: 1 };
   };
-  const parent = { isDestroyed: () => false, isMinimized: () => false, show() {}, focus() {} };
+  const parent = { isFocused: () => true, isDestroyed: () => false, isMinimized: () => false, show() {}, focus() {} };
   const controller = new AbortController();
   const attempt = requestLogin(parent, zh, controller.signal);
   const child = session.child;
@@ -443,4 +443,71 @@ it("closes a timed-out login before a single retry prompt, even when the browser
   assert.equal(await attempt, undefined);
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /timed out/);
+});
+
+it("returns only verified Windows logins to their originating editor, flashing on focus denial", { timeout: 15000 }, async t => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  t.after(() => Object.defineProperty(process, "platform", platform));
+  Object.defineProperty(process, "platform", { value: "win32" });
+  const { get } = await import("node:http");
+  for (const mode of ["normal", "minimized", "hidden", "covered", "sibling", "forged", "failed", "cancelled"]) {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const denied = mode === "covered" || mode === "sibling";
+    let focused = false, verified = false;
+    const win = Object.assign(new EventEmitter(), {
+      isDestroyed: () => false, isMinimized: () => mode === "minimized",
+      isFocused: () => focused, isVisible: () => mode !== "hidden",
+      restore() { calls.push("restore"); }, show() { calls.push("show"); },
+      focus() { calls.push(verified ? "focus" : "early"); focused = !denied; },
+      flashFrame(on) { calls.push(on ? "flash" : "stop"); },
+    });
+    const retry = Promise.withResolvers<void>();
+    dialog.showMessageBox = async () => { calls.push("prompt"); retry.resolve(); return { response: 1 }; };
+    session.fromPartition = () => ({
+      cookies: { async get() { return [cookie]; } },
+      async fetch(url) {
+        assert.deepEqual(calls, []);
+        if (url.endsWith("/exchange")) return Response.json({ ok: true, user: { id: "A" }, workspaceId: "W" });
+        verified = mode !== "failed";
+        return Response.json({ authenticated: true, user: { id: verified ? "A" : "B" }, activeWorkspaceId: "W" });
+      },
+      async clearData() {}, async clearAuthCache() {},
+    });
+    const callback = Promise.withResolvers<number>();
+    shell.openExternal = async raw => {
+      const start = new URL(raw);
+      const target = new URL(start.searchParams.get("redirect_uri")!);
+      target.searchParams.set("code", "fixture");
+      target.searchParams.set("state", mode === "forged" ? "wrong" : start.searchParams.get("state")!);
+      get(target, { headers: { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }, response => {
+        response.resume();
+        callback.resolve(response.statusCode!);
+      }).on("error", callback.reject);
+    };
+    if (mode === "cancelled") controller.abort();
+    const result = requestBrowser(win, false, controller.signal);
+    if (mode !== "cancelled") assert.equal(await callback.promise, mode === "forged" ? 400 : 200);
+    if (mode === "forged") controller.abort();
+    if (mode === "failed") {
+      // A background retry dialog can activate its parent all by itself.
+      assert.deepEqual(calls, []);
+      focused = true;
+      win.emit("focus");
+      await retry.promise;
+    }
+    const login = await result;
+    if (["forged", "failed", "cancelled"].includes(mode)) {
+      assert.equal(login, undefined);
+      assert.deepEqual(calls, mode === "failed" ? ["prompt"] : [], mode);
+      continue;
+    }
+    assert.equal(login.accountId, "A");
+    assert.deepEqual(calls, [...(mode === "minimized" ? ["restore"] : []), "show", "focus", ...(denied ? ["flash"] : [])], mode);
+    if (denied) {
+      win.emit("focus");
+      win.emit("focus");
+      assert.deepEqual(calls.slice(2), ["flash", "stop"]);
+    }
+  }
 });

@@ -1,17 +1,26 @@
-import { ensureEditorVisible, revealEditor } from "./editor-visibility.js";
+import { once } from "node:events";
+import { ensureEditorVisible, revealEditor, signalBackgroundLogin } from "./editor-visibility.js";
 import { app, dialog, shell, type BrowserWindow } from "electron";
 import { GatewayError, verifyLogin, type VerifiedLogin } from "./login.js";
 import { ChallengeError, LoginCancelled, useSystemBrowser } from "./login-window.js";
 import { studio } from "./studio.js";
 
 export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: AbortSignal, switchAccount = false): Promise<VerifiedLogin | undefined> {
-  function foreground(): void {
+  function foreground(verified: boolean): void {
     if (!useSystemBrowser || cancel.aborted || win.isDestroyed()) return;
+    if (process.platform === "win32" && !verified) return;
     revealEditor(win);
+    signalBackgroundLogin(win);
     if (process.platform === "darwin") app.focus({ steal: true });
   }
   async function retry(message: string, signal: AbortSignal): Promise<boolean> {
     if (win.isDestroyed() || signal.aborted) return false;
+    // A Windows modal can itself activate the editor over the browser.
+    // Keep retry available when the user returns, even for a failed exchange.
+    if (process.platform === "win32" && useSystemBrowser && !win.isFocused()) {
+      await once(win, "focus", { signal }).catch(() => {});
+      if (signal.aborted || win.isDestroyed() || !win.isFocused()) return false;
+    }
     const result = await dialog.showMessageBox(ensureEditorVisible(win), {
       type: "none", message, signal, defaultId: 0, cancelId: 1,
       buttons: zh ? ["重试", "取消"] : ["Retry", "Cancel"],
@@ -53,21 +62,21 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
         });
       await waiting;
       signal.throwIfAborted();
-      foreground();
+      foreground(true);
       return result;
     } catch (error) {
       if (timer) clearTimeout(timer);
       if (cancel.aborted || error instanceof LoginCancelled) return;
       if (attempt.signal.aborted) {
         if (restart) continue;
-        foreground();
+        foreground(false);
         return;
       }
       attempt.abort();
       // Native dialogs close asynchronously even after their signal aborts.
       // Do not stack the timeout or failure prompt over the browser prompt.
       await waiting;
-      foreground();
+      foreground(false);
       const message = timeout.aborted
         ? (zh ? "登录超时，请重试。" : "Sign-in timed out. Please retry.")
         : error instanceof ChallengeError
