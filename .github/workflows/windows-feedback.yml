@@ -22,26 +22,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: node apps/desktop/node_modules/electron/install.js
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 47ab74ef80a48aa2af0d8bed19a22fd239c98bba
-          persist-credentials: false
-          path: control
-      - name: Compare taskbar activation on the same desktop
-        run: |
-          Copy-Item apps/desktop/tests/browser-login-smoke.mjs,apps/desktop/tests/foreground-owner.ps1 control/apps/desktop/tests -Force
-          Push-Location control
-          pnpm install --frozen-lockfile
-          pnpm run build
-          node apps/desktop/node_modules/electron/install.js
-          Pop-Location
-          foreach ($rev in @('47ab74ef','3a620187')) {
-            $env:OD_COMPARE = $rev
-            $env:OD_SMOKE_ROOT = (New-Item -ItemType Directory "$env:RUNNER_TEMP\$rev").FullName
-            if ($rev -eq '47ab74ef') { Push-Location control }
-            pnpm --filter @open-design/desktop-shell exec electron tests/browser-login-smoke.mjs
-            if ($rev -eq '47ab74ef') { Pop-Location }
-          }
       - name: Exercise browser return and foreground lock
         run: |
           $env:OD_SMOKE_ROOT = (New-Item -ItemType Directory "$env:RUNNER_TEMP\login").FullName

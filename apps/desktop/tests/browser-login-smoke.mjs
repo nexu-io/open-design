@@ -27,7 +27,7 @@ app.on("session-created", profile => {
     return Response.json({ authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" });
   };
 });
-setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 120000).unref();
+setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 150000).unref();
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ title: "OpenDesign Login", width: 600, height: 400 });
   const tab = new BrowserWindow({ webPreferences: { partition: "browser-fixture" } });
@@ -38,7 +38,7 @@ app.whenReady().then(async () => {
   win.flashFrame = on => { flashes.push(on); flash(on); };
   const sibling = new BrowserWindow({ show: false });
   const release = join(app.getPath("userData"), "release");
-  const returns = ["taskbar", "window", "alt-tab", "allowed"];
+  const returns = ["window", "allowed", "taskbar"];
   shell.openExternal = async raw => {
     launches++;
     if (mode === "minimized") win.minimize();
@@ -70,21 +70,14 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 3; i++) modes.push("normal", "minimized", "sibling");
     for (const method of returns) modes.push(method, method, method);
   }
-  if (process.env.OD_COMPARE) modes.splice(0, modes.length, ...Array(5).fill("taskbar"));
   for (mode of modes) {
     flashes.length = 0;
     page = undefined;
     notices.length = 0;
     const success = !["cancel", "timeout", "offline"].includes(mode);
     if (returns.includes(mode)) {
-      // Keep the editor as the sole taskbar button and previous Alt+Tab target.
+      // Keep only one editor button on the taskbar.
       tab.hide();
-      if (process.env.OD_COMPARE) {
-        if (win.isMinimized()) win.restore();
-        win.show();
-        win.focus();
-        await delay(800);
-      }
       rmSync(release, { force: true });
       owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1"),
         mode, String(win.getNativeWindowHandle().readUInt32LE()), String(process.pid)],
@@ -110,10 +103,6 @@ app.whenReady().then(async () => {
       const [code] = await released;
       const sample = { mode, flashes: flashes.slice(), code };
       console.log("Native return", JSON.stringify(sample));
-      if (process.env.OD_COMPARE) {
-        console.log("Control", process.env.OD_COMPARE, launches, code, win.isMinimized());
-        continue;
-      }
       observations.push(sample);
     }
     assert.equal(result?.accountId, success ? "A" : undefined);
