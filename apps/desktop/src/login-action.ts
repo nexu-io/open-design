@@ -18,7 +18,11 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
     // A Windows modal can itself activate the editor over the browser.
     // Keep retry available when the user returns, even for a failed exchange.
     if (process.platform === "win32" && useSystemBrowser && !win.isFocused()) {
-      await once(win, "focus", { signal }).catch(() => {});
+      try { await once(win, "focus", { signal }); }
+      catch (error) {
+        if (signal.aborted) return false;
+        throw error;
+      }
       if (signal.aborted || win.isDestroyed() || !win.isFocused()) return false;
     }
     const result = await dialog.showMessageBox(ensureEditorVisible(win), {

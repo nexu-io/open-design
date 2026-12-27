@@ -20,6 +20,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: node apps/desktop/node_modules/electron/install.js
-      - run: ./apps/desktop/tests/windows-feedback.ps1
+      - name: Exercise browser return and foreground lock
+        run: |
+          $env:OD_SMOKE_ROOT = (New-Item -ItemType Directory "$env:RUNNER_TEMP\login").FullName
+          pnpm --filter @open-design/desktop-shell exec electron tests/browser-login-smoke.mjs
+      - if: always()
+        run: ./apps/desktop/tests/windows-feedback.ps1
       - if: always()
         run: node --test apps/desktop/tests/activation.test.ts apps/desktop/tests/login-window.test.ts apps/desktop/tests/download-feedback.test.ts

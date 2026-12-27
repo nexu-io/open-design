@@ -1,5 +1,8 @@
 // Run after build with Electron and a fresh OD_SMOKE_ROOT. Only loopback is reachable.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { writeFileSync, rmSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow, dialog, shell } from "electron";
@@ -8,6 +11,7 @@ import { studio } from "../dist/studio.js";
 
 app.setPath("userData", process.env.OD_SMOKE_ROOT);
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
+const windows = process.platform === "win32";
 let mode, launches = 0;
 const notices = [];
 const exchange = Promise.withResolvers();
@@ -23,16 +27,31 @@ app.on("session-created", profile => {
     return Response.json({ authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" });
   };
 });
-setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 25000).unref();
+setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 60000).unref();
 app.whenReady().then(async () => {
   const win = new BrowserWindow();
   const tab = new BrowserWindow({ webPreferences: { partition: "browser-fixture" } });
-  let page, pending;
+  let page, pending, owner, released;
+  const flashes = [];
+  const flash = win.flashFrame.bind(win);
+  win.flashFrame = on => { flashes.push(on); flash(on); };
+  const sibling = new BrowserWindow({ show: false });
+  const release = join(app.getPath("userData"), "release");
   shell.openExternal = async raw => {
     launches++;
-    win.hide();
+    if (mode === "minimized") win.minimize();
+    else if (mode === "sibling") sibling.show();
+    else if (mode !== "normal" && mode !== "covered") win.hide();
     tab.show();
     tab.focus();
+    if (mode === "covered") {
+      rmSync(release, { force: true });
+      owner = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", join(import.meta.dirname, "foreground-owner.ps1")],
+        { windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
+      released = once(owner, "exit");
+      const [data] = await once(owner.stdout, "data", { signal: AbortSignal.timeout(8000) });
+      assert.equal(data.toString().trim(), "locked");
+    }
     const start = new URL(raw);
     const target = new URL(start.searchParams.get("redirect_uri"));
     if (mode === "cancel" || mode === "timeout") return;
@@ -53,10 +72,22 @@ app.whenReady().then(async () => {
   };
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   AbortSignal.timeout = ms => timeout(mode === "timeout" && ms === 300000 ? 150 : ms);
-  for (mode of ["success", "cancel", "timeout", "offline", "slow-exchange", "slow-browser"]) {
+  const modes = ["success", "cancel", "timeout", "offline", "slow-exchange", "slow-browser"];
+  if (windows) for (let i = 0; i < 3; i++) modes.push("normal", "minimized", "sibling", "covered");
+  for (mode of modes) {
+    flashes.length = 0;
     page = undefined;
     notices.length = 0;
+    const success = !["cancel", "timeout", "offline"].includes(mode);
     const attempt = requestLogin(win, false, new AbortController().signal);
+    if (windows && (!success || mode === "slow-browser")) {
+      // Failure and waiting prompts must wait for a user return to the editor.
+      await once(win, "hide");
+      if (mode === "offline") await once(tab.webContents, "did-finish-load");
+      assert.ok(!win.isFocused() && !notices.length && !flashes.length);
+      win.show();
+      win.focus();
+    }
     if (mode === "slow-exchange") {
       // The callback page must scrub the query before the client can finish.
       await once(tab.webContents, "did-finish-load");
@@ -65,10 +96,18 @@ app.whenReady().then(async () => {
       exchange.resolve();
     }
     const result = await attempt;
-    const success = ["success", "slow-exchange", "slow-browser"].includes(mode);
+    if (mode === "covered") {
+      assert.equal(win.isFocused(), false);
+      assert.deepEqual(flashes, [true]);
+      writeFileSync(release, "");
+      assert.equal((await released)[0], 0);
+      win.focus();
+    }
     assert.equal(result?.accountId, success ? "A" : undefined);
     if (!win.isFocused()) await once(win, "focus", { signal: AbortSignal.timeout(1500) });
-    assert.ok(win.isVisible() && win.isFocused());
+    assert.ok(win.isVisible() && win.isFocused() && !win.isMinimized());
+    if (windows) assert.deepEqual(flashes, mode === "covered" ? [true, false] : []);
+    if (mode === "sibling") sibling.hide();
     if (mode === "cancel" || mode === "slow-browser") assert.match(notices[0], /Waiting for browser sign-in/);
     else if (mode === "timeout") assert.match(notices[0], /timed out/);
     else if (mode === "offline") assert.match(notices[0], /connection/);
@@ -86,6 +125,6 @@ app.whenReady().then(async () => {
     }
     console.log("PASS browser sign-in, foreground and prompt", mode);
   }
-  assert.equal(launches, 6);
+  assert.equal(launches, modes.length);
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });
