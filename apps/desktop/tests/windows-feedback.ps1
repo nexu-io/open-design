@@ -14,9 +14,9 @@ $children = [Windows.Automation.TreeScope]::Children
 $desc = [Windows.Automation.TreeScope]::Descendants
 function Measure-Button {
     $bar = $desktop.FindAll($children,$all) | Where-Object { $_.Current.ClassName -eq 'Shell_TrayWnd' } | Select-Object -First 1
-    $item = $bar.FindAll($desc,$all) | Where-Object { $_.Current.Name -like 'OpenDesign*' -and
+    $item = $bar.FindAll($desc,$all) | Where-Object { ($_.Current.Name -match 'OpenDesign|Electron' -or $_.Current.AutomationId -match 'io.open-design.desktop.next.test') -and
         $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1
-    if (!$item) { throw 'No taskbar button' }
+    if (!$item) { return }
 $r = $item.Current.BoundingRectangle
 if ($r.Width -lt 8 -or $r.Height -lt 5 -or $r.Width -gt 400 -or $r.Height -gt 90) { throw 'Unsafe crop' }
 $bmp = New-Object Drawing.Bitmap ([int]$r.Width),([int]$r.Height)
@@ -56,7 +56,12 @@ function Test-Desktop($who, $parameters) {
                 Start-Sleep -Milliseconds 100
             }
             Start-Sleep -Milliseconds 1200
-            $result = Measure-Button
+            do {
+                $result = Measure-Button
+                if ($result) { break }
+                Start-Sleep -Milliseconds 150
+                if ([DateTime]::UtcNow -gt $until) { throw 'No taskbar button' }
+            } while ($true)
             $values = Get-Content "$dir\$phase"
             if ($values -notmatch '^\[[-0-9.,]*\]$') { throw 'Unexpected sample' }
             Write-Host "$who $phase $result calls=$values"
