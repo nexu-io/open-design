@@ -16,30 +16,25 @@ export function revealEditor(win: BrowserWindow): void {
   win.focus();
 }
 
-// Chromium's IsActive compares GetActiveWindow (thread-local), which can be
-// true even if SetForegroundWindow failed. WM_ACTIVATEAPP tracks the desktop
-// transition for all editors on the UI thread, including across replacement.
-const WM_ACTIVATEAPP = 0x001c;
-let background = false;
+// Chromium may mark a window active on our thread even when Windows denies
+// SetForegroundWindow. Remember external focus *before* show/restore. Request
+// one bounded native flash sequence and cancel it on the next editor focus.
 const flashing = new WeakSet<BrowserWindow>();
-
-export function trackLoginActivation(win: BrowserWindow): void {
-  if (process.platform !== "win32") return;
-  function stop(): void {
-    if (!background && !win.isDestroyed() && win.isFocused() && flashing.delete(win)) win.flashFrame(false);
+export function signalBackgroundLogin(win: BrowserWindow, external: boolean): void {
+  if (process.platform !== "win32" || win.isDestroyed() || (!external && win.isFocused())) return;
+  if (!flashing.has(win)) {
+    flashing.add(win);
+    win.once("focus", () => {
+      flashing.delete(win);
+      if (!win.isDestroyed()) win.flashFrame(false);
+    });
   }
-  win.hookWindowMessage(WM_ACTIVATEAPP, active => {
-    background = active.readUInt32LE() === 0;
-    if (!background) queueMicrotask(stop);
-  });
-  win.on("focus", stop);
+  win.flashFrame(true);
 }
 
-export function signalBackgroundLogin(win: BrowserWindow): void {
-  if (process.platform !== "win32" || win.isDestroyed() || flashing.has(win)) return;
-  if (!background && win.isFocused()) return;
-  flashing.add(win);
-  win.flashFrame(true);
+export function showLoginReplacement(previous: BrowserWindow, next: BrowserWindow): void {
+  next.show();
+  signalBackgroundLogin(next, flashing.has(previous));
 }
 
 export function ensureEditorVisible(win: BrowserWindow): BrowserWindow {

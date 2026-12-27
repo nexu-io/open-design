@@ -6,7 +6,6 @@ import { writeFileSync, rmSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow, dialog, shell } from "electron";
-import { trackLoginActivation } from "../dist/editor-visibility.js";
 import { requestLogin } from "../dist/login-action.js";
 import { studio } from "../dist/studio.js";
 
@@ -31,7 +30,6 @@ app.on("session-created", profile => {
 setTimeout(() => { console.error("Timed out", mode); app.exit(1); }, 60000).unref();
 app.whenReady().then(async () => {
   const win = new BrowserWindow();
-  trackLoginActivation(win);
   const tab = new BrowserWindow({ webPreferences: { partition: "browser-fixture" } });
   let page, pending, owner, released;
   const flashes = [];
@@ -107,6 +105,9 @@ app.whenReady().then(async () => {
       writeFileSync(release, "");
       assert.equal((await released)[0], 0);
       assert.deepEqual(attention, [true]);
+      // Re-enter via a real focus transition even when the thread still
+      // reports the editor active after the foreground refusal.
+      tab.focus();
       win.focus();
     }
     assert.equal(result?.accountId, success ? "A" : undefined);

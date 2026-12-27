@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { ensureEditorVisible, revealEditor, signalBackgroundLogin } from "./editor-visibility.js";
-import { app, dialog, shell, type BrowserWindow } from "electron";
+import { app, dialog, shell, BrowserWindow } from "electron";
 import { GatewayError, verifyLogin, type VerifiedLogin } from "./login.js";
 import { ChallengeError, LoginCancelled, useSystemBrowser } from "./login-window.js";
 import { studio } from "./studio.js";
@@ -9,8 +9,9 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
   function foreground(verified: boolean): void {
     if (!useSystemBrowser || cancel.aborted || win.isDestroyed()) return;
     if (process.platform === "win32" && !verified) return;
+    const external = process.platform === "win32" && !BrowserWindow.getFocusedWindow();
     revealEditor(win);
-    signalBackgroundLogin(win);
+    signalBackgroundLogin(win, external);
     if (process.platform === "darwin") app.focus({ steal: true });
   }
   async function retry(message: string, signal: AbortSignal): Promise<boolean> {

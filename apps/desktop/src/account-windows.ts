@@ -16,7 +16,7 @@ import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
 import { allValid, lockForLeave, unlockEditor, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
-import { signalBackgroundLogin, trackLoginActivation } from "./editor-visibility.js";
+import { showLoginReplacement } from "./editor-visibility.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
 
@@ -87,7 +87,6 @@ export async function openAccountWindows(
   }): { win: BrowserWindow; open(url?: string): void } {
     const ready = () => !signingIn && !group.closingOne && idle();
     const { win, open } = createWindow(profile, login, ready);
-    trackLoginActivation(win);
     const editors = group.editors;
     const bar = nativeProgress(win);
     jobs?.attach(win, bar);
@@ -234,8 +233,7 @@ export async function openAccountWindows(
           retire();
           next = create(destination);
           for (const editor of decisions.keys()) editor.destroy();
-          next.win.show();
-          signalBackgroundLogin(next.win);
+          showLoginReplacement(win, next.win);
         };
         if (destination !== profile && !downloads.directCount && !downloads.pending) replace();
         if (!await hydrate(effects, candidate.accountId, next.win)) return;
