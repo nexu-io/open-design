@@ -21,3 +21,5 @@ jobs:
       - run: pnpm run build
       - run: node apps/desktop/node_modules/electron/install.js
       - run: ./apps/desktop/tests/windows-feedback.ps1
+      - if: always()
+        run: node --test apps/desktop/tests/activation.test.ts apps/desktop/tests/login-window.test.ts apps/desktop/tests/download-feedback.test.ts

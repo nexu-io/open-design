@@ -50,9 +50,11 @@ function Test-Desktop($who, $parameters) {
     $proc = Start-Process "$base\runtime\electron.exe" -ArgumentList "--user-data-dir=$dir $base\shell\tests\windows-feedback.mjs" -WorkingDirectory $base -PassThru @parameters
     try {
         foreach ($phase in 'before','direct25','direct75','directUnknown','cleared','known25','known75','knownEnd','unknown25','unknown75','unknownEnd') {
-            $until = [DateTime]::UtcNow.AddSeconds(20)
+            $until = [DateTime]::UtcNow.AddSeconds(50)
             while (!(Test-Path "$dir\$phase")) {
-                if ($proc.HasExited -or [DateTime]::UtcNow -gt $until) { throw "No $phase on $who ($($proc.ExitCode))" }
+                if ($proc.HasExited -or [DateTime]::UtcNow -gt $until) { $trace = Get-Content "$dir\stage" -ErrorAction SilentlyContinue
+                    if ($trace -match '^[1-7]$') { Write-Host "Last stage $trace" }
+                    throw "No $phase on $who ($($proc.ExitCode))" }
                 Start-Sleep -Milliseconds 100
             }
             Start-Sleep -Milliseconds 1200

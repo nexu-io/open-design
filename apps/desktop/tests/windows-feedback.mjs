@@ -12,11 +12,13 @@ const root = app.getPath("userData");
 app.setAppUserModelId(appId);
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
 const values = [];
+const trace = n => writeFileSync(join(root, "stage"), String(n));
 async function sample(name) {
   writeFileSync(join(root, name), JSON.stringify(values.splice(0)));
   while (!existsSync(join(root, name + ".done"))) await delay(50);
 }
 app.whenReady().then(async () => {
+  app.setPath("downloads", root);
   const win = new BrowserWindow({ title: "OpenDesign Probe", width: 480, height: 360 });
   await win.loadURL("data:text/html,<title>OpenDesign Probe</title>");
   await sample("before");
@@ -38,8 +40,10 @@ app.whenReady().then(async () => {
     item.getInitiatorOrigin = () => "https://open-design.ai";
     item.getURL = () => "https://open-design.ai/image.png";
   });
+  trace(1);
   const downloads = attachDownloads(win, [], {});
   for (const kind of ["known", "unknown"]) {
+    trace(2);
     const chunk = Buffer.alloc(65536);
     const server = createServer((_, res) => {
       res.writeHead(200, { "Content-Type": "image/png", ...(kind === "known" && { "Content-Length": 4 * chunk.length }) });
@@ -50,13 +54,20 @@ app.whenReady().then(async () => {
     const target = join(root, kind + ".png");
     const done = Promise.withResolvers();
     view.session.once("will-download", (_, item) => {
+      trace(5);
       item.setSavePath(target);
+      trace(6);
       item.once("done", (_, state) => done.resolve(state));
     });
     const response = once(server, "request");
+    trace(3);
     view.downloadURL("http://127.0.0.1:" + server.address().port + "/image.png");
     const [, res] = await response;
-    while (!values.some(n => kind === "known" ? n === 0.25 : n === 2)) await delay(50);
+    trace(4);
+    while (!values.some(n => kind === "known" ? n === 0.25 : n === 2)) {
+      if (values.length) trace(7);
+      await delay(50);
+    }
     await sample(kind + "25");
     res.write(Buffer.concat([chunk, chunk]));
     if (kind === "known") while (!values.includes(0.75)) await delay(50);
