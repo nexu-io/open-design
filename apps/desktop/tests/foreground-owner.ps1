@@ -62,7 +62,6 @@ function Measure-Button([IntPtr]$Expected, [int]$Count) {
 }
 $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 # Establish the Alt+Tab predecessor before the fixture takes the foreground.
-[Foreground]::Click($area.Width/2, $area.Height/2, [IntPtr]$Editor)
 Wait-ForWindow ([IntPtr]$Editor)
 $form = [Windows.Forms.Form]::new()
 $form.Text = 'Browser foreground fixture'
@@ -70,7 +69,7 @@ $form.StartPosition = 'Manual'
 $form.Location = [Drawing.Point]::new(0,0)
 $form.Show()
 try {
-    [Foreground]::Click(50,60,$form.Handle)
+    $form.Activate()
     Wait-ForWindow $form.Handle
     $desktop = [Windows.Automation.AutomationElement]::RootElement
     $all = [Windows.Automation.Condition]::TrueCondition
