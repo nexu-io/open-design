@@ -236,6 +236,37 @@ describe('public MCP get_artifact hard text budget', () => {
     }
   });
 
+  it.each(['auto', 'all'])('applies the decoded budget to the remaining files in %s mode', async (include) => {
+    const entry = '<link href="theme.css">';
+    const css = '/*你好🙂*/';
+    const maxBytes = Buffer.byteLength(entry + css, 'utf8');
+    const app = express();
+    app.get('/api/projects/:id/raw/theme.css', (_req, res) =>
+      res.type('text/css').send('\uFEFF' + css),
+    );
+    app.use(makeDaemonApp({
+      files: [{ name: 'index.html' }, { name: 'theme.css' }],
+      fileContent: entry,
+      contentType: 'text/html',
+    }));
+    const { server, baseUrl } = await startServer(app);
+    try {
+      const args = { project: PROJECT_ID, include, strictMaxBytes: true };
+      const exact = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes });
+      expect(parseArtifactBody(firstText(exact.content))).toMatchObject({
+        truncated: false,
+        files: [{ name: 'index.html', content: entry }, { name: 'theme.css', content: css }],
+      });
+      const under = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes: maxBytes - 1 });
+      expect(parseArtifactBody(firstText(under.content))).toMatchObject({
+        truncated: true,
+        files: [{ name: 'index.html', content: entry }],
+      });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it('rejects invalid hard-budget options instead of silently returning text', async () => {
     const { server, baseUrl } = await startServer(makeDaemonApp({ fileContent: text }));
     try {

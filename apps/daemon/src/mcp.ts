@@ -487,12 +487,12 @@ export const TOOL_DEFS = [
         maxBytes: {
           type: 'number',
           description:
-            'Soft cap on total text bytes (default 1_500_000). Also capped at 200 files. Excess files are dropped and truncated:true is set.',
+            'Text budget in bytes (default 1_500_000). By default the entry file may exceed it in auto and shallow mode. Bundles are capped at 200 files. Skipped files over budget set truncated:true.',
         },
         strictMaxBytes: {
           type: 'boolean',
           description:
-            'Apply maxBytes to the entry file in auto and shallow mode. An oversized entry returns BUDGET_EXCEEDED with its path and size, without file content. The limit counts UTF-8 file text outside the response envelope. Defaults to false.',
+            'Apply maxBytes to all returned UTF-8 file text, including the entry. In auto and shallow mode an oversized entry returns BUDGET_EXCEEDED with its path and size. The response envelope is excluded. Defaults to false.',
         },
         pluginWorkflowId: PLUGIN_WORKFLOW_ID_ARG,
       },
@@ -3326,7 +3326,7 @@ async function getArtifact(
       }
       try {
         const remaining = maxBytes - totalTextBytes(fetched);
-        fetched.push(await fetchProjectFile(baseUrl, id, f.name, remaining, headers));
+        fetched.push(await fetchProjectFile(baseUrl, id, f.name, remaining, headers, strictMaxBytes));
       } catch (err) {
         if (err instanceof BudgetExceededError) truncated = true;
         else skippedFileCount += 1;
@@ -3379,7 +3379,7 @@ async function getArtifact(
       let file;
       try {
         const remaining = maxBytes - totalTextBytes(fetched);
-        file = await fetchProjectFile(baseUrl, id, refPath, remaining, headers);
+        file = await fetchProjectFile(baseUrl, id, refPath, remaining, headers, strictMaxBytes);
       } catch (err) {
         if (err instanceof BudgetExceededError) truncated = true;
         else skippedFileCount += 1;
@@ -3409,7 +3409,7 @@ async function fetchProjectFile(
   relPath: string,
   remainingBytes = Infinity,
   headers?: Record<string, string>,
-  limitDecodedEntry = false,
+  budgetDecodedText = false,
 ): Promise<ProjectFileBundleEntry> {
   const segments = String(relPath)
     .split('/')
@@ -3429,10 +3429,10 @@ async function fetchProjectFile(
   }
   // If the server advertises a size that already exceeds our remaining
   // budget, skip reading the body to avoid a large allocation.
-  // Response.text() strips a three-byte UTF-8 BOM. For the strict entry,
+  // Response.text() strips a three-byte UTF-8 BOM. For a strict budget,
   // also use the decoded body when the encoded length is incomparable.
-  const headerLimit = remainingBytes + (limitDecodedEntry ? 3 : 0);
-  const canUseLength = !limitDecodedEntry || !resp.headers.has('content-encoding');
+  const headerLimit = remainingBytes + (budgetDecodedText ? 3 : 0);
+  const canUseLength = !budgetDecodedText || !resp.headers.has('content-encoding');
   if (size !== null && canUseLength && size > headerLimit) {
     throw new BudgetExceededError(`file ${relPath} (${size} bytes) exceeds remaining budget`);
   }
