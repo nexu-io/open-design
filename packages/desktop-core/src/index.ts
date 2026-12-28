@@ -83,6 +83,7 @@ export type { SymbolicTraceFixture, TraceReplayResult } from "./dst/trace-runner
 export * from "./policy/update-v2.js";
 
 export {
+  hourlyWait, stageResult, updateFacts, type UpdateFact, type UpdateResult,
   advanceHealth, type WindowFact, type LaunchPhase, type StabilityOutcome,
   admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
   type HealthBudget, type HealthFault,

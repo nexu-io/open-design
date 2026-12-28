@@ -2,7 +2,7 @@ import * as electron from "electron";
 import { assetRedirect, MissingUpdateError, updateFeedUrl, type UpdateReader } from "@open-design/desktop-adapters";
 
 export class UpdateTransportError extends Error {
-  readonly kind: "date" | "proxy" | "certificate" | "offline" | "redirect";
+  readonly kind: "date" | "proxy" | "certificate" | "offline" | "service" | "redirect";
   constructor(kind: UpdateTransportError["kind"]) {
     super(kind);
     this.kind = kind;
@@ -62,7 +62,7 @@ export const readUpdate: UpdateReader = async (url, signal, receive) => {
     }
     request.on("error", disconnected);
     request.on("login", (info, cancel) => {
-      finish(new UpdateTransportError(info.isProxy ? "proxy" : "offline"));
+      finish(new UpdateTransportError(info.isProxy ? "proxy" : "service"));
       cancel();
     });
     request.on("redirect", (status, method, _url, headers) => {
@@ -88,7 +88,7 @@ export const readUpdate: UpdateReader = async (url, signal, receive) => {
       if (done) return;
       if (response.statusCode === 404) return finish(new MissingUpdateError());
       if (response.statusCode !== 200) {
-        return finish(new UpdateTransportError(response.statusCode === 407 ? "proxy" : "offline"));
+        return finish(new UpdateTransportError(response.statusCode === 407 ? "proxy" : "service"));
       }
       async function consume(): Promise<void> {
         // Electron's IncomingMessage is a Node Readable at runtime.

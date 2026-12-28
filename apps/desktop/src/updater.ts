@@ -1,7 +1,7 @@
 import { ensureEditorVisible } from "./editor-visibility.js";
 import hints from "./i18n/recovery.json" with { type: "json" };
 import copy from "./update-messages.json" with { type: "json" };
-import { updateOutcome } from "@open-design/desktop-core";
+import { stageResult, updateOutcome, type UpdateFact } from "@open-design/desktop-core";
 import { useChinese } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
@@ -26,12 +26,12 @@ type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
 
 // A retired account window can still be releasing its staging directory.
-const active = new Map<AbortController, Promise<void>>();
+const active = new Map<() => void, Promise<void>>();
 const automatic = new WeakMap<BrowserWindow, () => Promise<void>>();
 let sweep: Promise<void> | undefined;
 
 export async function drainUpdates(): Promise<void> {
-  for (const controller of active.keys()) controller.abort();
+  for (const cancel of active.keys()) cancel();
   await Promise.all(active.values());
 }
 
@@ -140,7 +140,18 @@ export async function checkForUpdate(
   preflight: typeof checkUpdateLocation = checkUpdateLocation, retry?: () => void,
 ): Promise<void> {
   const abort = new AbortController();
-  function cancel(): void { abort.abort(); }
+  let pending: "download" | "upgrade" | undefined;
+  let version = "";
+  function settle(fact: UpdateFact): void {
+    if (!pending) return;
+    pending = undefined;
+    runtime.reports?.update(fact, version);
+  }
+  function abortOnClose(): void { abort.abort(); }
+  function cancel(): void {
+    abort.abort();
+    if (pending) settle(stageResult(pending, true, false));
+  }
   function available(): boolean {
     const { boot, quit, session } = runtime.getState();
     return !abort.signal.aborted && !win.isDestroyed() && win.isEnabled() && !boot.safeModeActive && quit.phase === "Idle" &&
@@ -159,7 +170,7 @@ export async function checkForUpdate(
   if (active.size) return notice("正在检查更新…", "Checking for updates…");
   if (!available()) return notice("暂时无法检查更新。", "Cannot check for updates right now.");
   const cleanup = Promise.withResolvers<void>();
-  active.set(abort, cleanup.promise);
+  active.set(cancel, cleanup.promise);
   if (!manual) automatic.set(win, () => {
     manual = true;
     return cleanup.promise;
@@ -190,13 +201,19 @@ export async function checkForUpdate(
       });
       if (runtime.getState().updater.effectiveArch !== item.arch) return false;
       await preflight(target, process.execPath, downloads, abort.signal);
-      return available();
+      if (!available()) return false;
+      version = item.version;
+      pending = "download";
+      return true;
     };
     staged = client ? await stageUpdateV2(client, abort.signal, admit)
       : await stageUpdate(feed, target, parent, abort.signal, admit, readUpdate);
+    // Both readers return only after size, digest, sync and close.
+    if (staged) settle("download-success");
     if (!available()) return;
     phase = undefined;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
+    pending = "upgrade";
     phase = "update.prepare";
     prepared = await prepareInstall(staged, target, {
       dataRoot: parent, downloads, team: runtime.manifest.signing.appleTeamId, identifier: appId, execPath: process.execPath,
@@ -214,7 +231,11 @@ export async function checkForUpdate(
         buttons: zh ? ["稍后", "重启并更新"] : ["Later", "Restart and update"],
       }),
     });
-    if (choice.response !== 1 || !available()) return;
+    if (!available()) return;
+    if (choice.response !== 1) return settle(preview ? "upgrade-cancelled" : "upgrade-later");
+    // Committing a restart destroys the editor before running install().
+    win.off("closed", cancel);
+    win.once("closed", abortOnClose);
     const { item } = staged;
     const candidate = prepared;
     manual = true;
@@ -228,8 +249,14 @@ export async function checkForUpdate(
     };
     let busyNotice = false;
     installed = await quit(async () => {
-      stillFresh();
-      await candidate.install(expires);
+      try {
+        stillFresh();
+        await candidate.install(expires);
+        settle("handoff");
+      } catch (error) {
+        settle("upgrade-failure");
+        throw error;
+      }
     }, async signal => {
       const deadline = AbortSignal.any([signal, abort.signal]);
       const fresh = client ? await checkUpdateV2(client, deadline, item)
@@ -243,10 +270,13 @@ export async function checkForUpdate(
       deadline.throwIfAborted();
       return () => stillFresh(quitBudgetMs + installBudgetMs);
     }, preview, () => { busyNotice = true; });
+    if (!installed) settle("upgrade-cancelled");
     if (!installed && !busyNotice && available()) {
       await notice(messages.paused.zh, messages.paused.en);
     }
   } catch (error) {
+    const offline = (error instanceof UpdateTransportError && error.kind === "offline") || updateFailureKind(error) === "network";
+    if (pending) settle(stageResult(pending, abort.signal.aborted || error instanceof UpdateWithdrawn, offline));
     if (phase && !abort.signal.aborted && !(error instanceof UpdateLocationError)) runtime.reports?.record(phase);
     if (error instanceof UpdateWithdrawn) {
       return await notice(messages.withdrawn.zh, messages.withdrawn.en).catch(unavailable);
@@ -258,8 +288,10 @@ export async function checkForUpdate(
       return await notice(messages.history.zh, messages.history.en).catch(unavailable);
     }
     if (error instanceof UpdateTransportError) {
-      if (error.kind === "offline" && phase === "update.stage") retry?.();
-      const { zh: cn, en } = messages[error.kind];
+      // Preserve the user-facing notice and retry policy for HTTP failures.
+      const message = error.kind === "service" ? "offline" : error.kind;
+      if (message === "offline" && phase === "update.stage") retry?.();
+      const { zh: cn, en } = messages[message];
       return await notice(cn, en).catch(unavailable);
     }
     if (error instanceof UpdateLocationError && available()) {
@@ -277,11 +309,13 @@ export async function checkForUpdate(
   } finally {
     automatic.delete(win);
     win.off("closed", cancel);
+    win.off("closed", abortOnClose);
+    if (pending) settle(stageResult(pending, true, false));
     try {
       if (!installed) await (prepared ? prepared.discard() : staged?.dispose());
     } catch { console.warn("Update cleanup deferred"); }
     finally {
-      active.delete(abort);
+      active.delete(cancel);
       cleanup.resolve();
     }
   }

@@ -252,8 +252,10 @@ app.whenReady().then(async () => {
   });
   const fresh = async () => () => {};
   const failures = [];
+  const outcomes = [];
   let paused = false;
   runtime.reports = {
+    update(code, version) { assert.equal(version, next); outcomes.push(code); },
     record(code) {
       if (code === "update.install") assert.ok(disposed && paused);
       failures.push(code);
@@ -429,6 +431,7 @@ app.whenReady().then(async () => {
       assert.ok(acknowledged, "quit must wait for the journal after concurrent updater cleanup");
       assert.equal(failed, mode === "--install-error");
       assert.deepEqual(failures, failed ? ["update.install"] : []);
+      assert.deepEqual(outcomes, ["download-success", failed ? "upgrade-failure" : "upgrade-cancelled"]);
       assert.ok(!readdirSync(root).some(name => name.startsWith("od-update-")));
       console.log("PASS", mode, "shutdown waited for cleanup");
     });
@@ -494,6 +497,37 @@ app.whenReady().then(async () => {
   assert.match(messages.shift(), /No updates|暂无/);
   await probe(probeFeed.source, true);
   assert.match(messages.pop(), /network|网络/);
+  assert.deepEqual(outcomes, [], "manifest checks are not package transfers");
+  for (const [request, status] of [[2, 403], [2, 500], [3, 500]]) {
+    const bad = await loopback(Buffer.from(next), next, n => n === request ? status : 200);
+    const facts = [];
+    const observer = { ...runtime, reports: { record() {}, update: fact => facts.push(fact) } };
+    const prompt = dialog.showMessageBox;
+    dialog.showMessageBox = async (_, options) => options.buttons ? { response: 1 } : prompt(_, options);
+    const restart = async (_, recheck) => { await recheck(new AbortController().signal); assert.fail(); };
+    await checkForUpdate(win, observer, restart, bad.source, target, async staged => ({
+      recheck: assert.fail, install: assert.fail, discard: staged.dispose,
+    }), true, async () => {});
+    dialog.showMessageBox = prompt;
+    bad.close();
+    assert.equal(bad.requests(), request);
+    assert.match(messages.pop(), /network|网络/);
+    assert.deepEqual(facts, request === 2 ? ["download-failure"] : ["download-success", "upgrade-failure"]);
+  }
+  console.log("PASS package 403/500 and manifest recheck 500 count as service failures");
+  for (const offline of [false, true]) {
+    const bytes = Buffer.from(next);
+    const bad = await loopback(bytes, next);
+    const facts = [];
+    const observer = { ...runtime, reports: { record() {}, update: fact => facts.push(fact) } };
+    await checkForUpdate(win, observer, quit, bad.source, target, assert.fail, false, async () => {
+      if (offline) bad.close();
+      else bytes[0] ^= 1; // Change the payload after the manifest was signed.
+    });
+    if (!offline) bad.close();
+    assert.deepEqual(facts, [offline ? "download-offline" : "download-failure"]);
+  }
+  console.log("PASS corrupt and disconnected package downloads excluded from success");
   for (const [code, en, zh] of [
     ["CERT_HAS_EXPIRED", /system date.*automatic time sync/, /系统日期.*自动对时/],
     ["ENOSPC", /disk space/, /磁盘空间/], ["EDQUOT", /disk space/, /磁盘空间/],
@@ -514,6 +548,9 @@ app.whenReady().then(async () => {
     }
   }
   app.getLocale = originalLocale;
+  assert.equal(outcomes.filter(code => code === "download-success").length, 15);
+  assert.equal(outcomes.filter(code => code === "upgrade-offline").length, 3);
+  assert.equal(outcomes.filter(code => code === "upgrade-failure").length, 12);
   console.log("PASS bilingual manual errors, silent background failures, no raw details");
   console.log("PASS silent automatic 404, manual no update, signature and offline failures, single concurrent check");
   const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
@@ -574,6 +611,7 @@ app.whenReady().then(async () => {
   console.log("PASS safe mode and managed disable issued zero requests");
   await check();
   assert.equal(decisions, 1);
+  assert.deepEqual(outcomes.slice(-2), ["download-success", "upgrade-later"]);
   console.log("PASS staged under desktop root outside Chromium profile");
   assert.equal(prompts, 0);
   await check();
@@ -583,6 +621,7 @@ app.whenReady().then(async () => {
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
   assert.ok(!installed && !stopped);
   assert.equal(paused, false);
+  assert.deepEqual(outcomes.slice(-2), ["download-success", "upgrade-cancelled"]);
   assert.deepEqual(failures, [
     "update.stage", "update.stage", // Invalid signature and offline manifest.
     // Each preparation failure runs in the background, then manually in English and Chinese.
@@ -620,6 +659,7 @@ app.whenReady().then(async () => {
   win.once("close", () => requestRestart(win));
   app.once("quit", () => {
     assert.ok(installed);
+    assert.deepEqual(outcomes.slice(-2), ["download-success", "handoff"]);
     assert.equal(checkpoints, 2);
     console.log("PASS retry after unknown activity became idle");
     console.log("PASS Electron", process.versions.electron, old, "->", next, "after stop and disposal");

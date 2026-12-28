@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Worker } from "node:worker_threads";
-import { healthFaults, type HealthFault, type WindowFact } from "@open-design/desktop-core";
+import { updateFacts, type UpdateFact, healthFaults, type HealthFault, type WindowFact } from "@open-design/desktop-core";
 import type { Command, Instance, Result } from "./journal.js";
 import { sendEnvelope, type Destination } from "./sentry.js";
 import { ingestHost, projectId } from "./destination.js";
@@ -14,6 +14,7 @@ export interface HealthReports {
   readonly status: "loading" | "off" | "on" | "saving" | "uncertain";
   consent(allow: boolean): Promise<boolean>;
   record(fault: HealthFault | WindowFact | undefined): void;
+  update(fact: UpdateFact, version: string): void;
   pause(paused: boolean): void;
   finish(clean: boolean): Promise<boolean>;
 }
@@ -21,7 +22,7 @@ export interface HealthReports {
 interface Host {
   product: string;
   testBuild: boolean;
-  online(): boolean;
+  online(): boolean | undefined;
   root: string;
   packaged: boolean;
   version: string;
@@ -33,15 +34,16 @@ interface Host {
 // The shell supplies host facts only. Destination and transport stay private
 // to the adapter; there is no runtime URL, environment override or IPC input.
 export function startReports(host: Host, destination?: Destination, send: typeof sendEnvelope = sendEnvelope): HealthReports | undefined {
-  const { root, version, arch } = host;
+  const { root, version, arch, platform } = host;
   const channel = host.testBuild ? "test" : version.includes("-beta.") ? "beta" : undefined;
   if (!destination || !channel || host.product !== "opendesign-unified" || destination.product !== host.product ||
-      destination.channel !== channel || destination.purpose !== "stability-v2" || !host.packaged || host.platform !== "darwin" || !shellVersion(version) ||
+      destination.channel !== channel || destination.purpose !== "stability-v2" || !host.packaged || !shellVersion(version) ||
+      (platform !== "darwin" && !(platform === "win32" && arch === "x64" && !host.translated)) ||
       (arch !== "x64" && arch !== "arm64") || destination.host !== ingestHost || destination.project !== projectId ||
       !/^[a-f0-9]{32}$/.test(destination.publicKey)) return;
   const receiver = Object.freeze({ ...destination });
   const target = createHash("sha256").update(JSON.stringify(receiver)).digest("hex");
-  const instance: Instance = { root, channel, version, arch, chip: host.translated ? "arm64" : arch, target };
+  const instance: Instance = { root, channel, platform, version, arch, hourlyLimit: receiver.hourlyLimit, chip: host.translated ? "arm64" : arch, target };
   let worker: Worker;
   try { worker = new Worker(new URL("./journal-worker.js", import.meta.url), { workerData: instance }); }
   catch { return; }
@@ -80,10 +82,23 @@ export function startReports(host: Host, destination?: Destination, send: typeof
     cancel();
     status = "uncertain";
   }
+  function connected(): boolean | undefined {
+    try { return host.online(); } catch { return false; }
+  }
+  function discard(): void {
+    void run("offline").then(result => { if (result === "failed") fail(); });
+  }
   function offline(): boolean {
-    try { if (host.online()) return false; } catch { /* Network state unavailable. */ }
+    const online = connected();
+    if (online) return false;
     active = undefined;
-    timer = setTimeout(() => { timer = undefined; void pump(); }, 30_000).unref();
+    // Before Electron is ready connectivity is unknown. Leave the journal
+    // alone until the first real network observation.
+    if (online === false && receiver.discardOffline) {
+      discard();
+      return true;
+    }
+    timer = setTimeout(() => { timer = undefined; void pump(); }, online === undefined ? 250 : 30_000).unref();
     return true;
   }
   async function pump(): Promise<void> {
@@ -97,7 +112,7 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       if (offline()) return;
       const reply = await send(receiver, next.send, signal).catch(() => ({ status: 0, retryAfterMs: 0 }));
       if (signal.aborted) return;
-      const result = await run({ id: next.send.id, ...reply });
+      const result = await run(receiver.discardOffline && reply.status === 0 ? "offline" : { id: next.send.id, ...reply });
       if (signal.aborted) return;
       if (result === "failed") return fail();
       active = undefined;
@@ -107,6 +122,15 @@ export function startReports(host: Host, destination?: Destination, send: typeof
     if (typeof next === "object") {
       timer = setTimeout(() => { timer = undefined; void pump(); }, Math.min(next.wait, 86_400_000)).unref();
     }
+  }
+  function submit(command: Command): void {
+    if ((status !== "on" && status !== "loading") || finished) return;
+    if (receiver.discardOffline && connected() === false) return discard();
+    void run(command).then(result => {
+      if (status !== "on") return;
+      if (result === "failed") fail();
+      else void pump();
+    });
   }
   void run("open").then(result => {
     if (result === "failed") return fail();
@@ -126,14 +150,14 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       return true;
     },
     record(fault) {
-      if (!fault || !facts.has(fault) || (status !== "on" && status !== "loading") || finished) return;
+      if (!fault || !facts.has(fault)) return;
       // Bound memory while the disk is busy. Consent and quit bypass this limit.
       if (pending.length >= 20 && fault.includes(".") && !fault.startsWith("main.")) return;
-      void run(fault).then(result => {
-        if (status !== "on") return;
-        if (result === "failed") fail();
-        else void pump();
-      });
+      submit(fault);
+    },
+    update(fact, version) {
+      if (!updateFacts.includes(fact) || !shellVersion(version) || version === host.version) return;
+      submit({ update: fact, version });
     },
     pause(value) {
       paused = value;
@@ -146,6 +170,7 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       // journal acknowledges this FIFO command or the shutdown budget ends.
       finished = new Promise<boolean>(resolve => {
         const timeout = setTimeout(() => resolve(false), 450);
+        if (receiver.discardOffline && connected() === false) discard();
         void run(clean ? "exit" : "interrupted").then(result => {
           clearTimeout(timeout);
           resolve(result === "on" || result === "off");
