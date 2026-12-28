@@ -5842,7 +5842,13 @@ export function ProjectView({
   // again would override a tab switch the user made in the meantime.
   const lastSyncedFileRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!routeFileName || routeFileName === lastSyncedFileRef.current) return;
+    if (!routeFileName) return;
+    if (routeFileName === lastSyncedFileRef.current) {
+      // Still the baseline for takeover detection: later tab updates that keep
+      // this file active are not the user steering the preview.
+      lastHostRequestedOpenRef.current = routeFileName;
+      return;
+    }
     requestOpenFile(routeFileName);
   }, [routeFileName, requestOpenFile]);
 

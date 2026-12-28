@@ -5,6 +5,8 @@ import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectView } from '../../src/components/ProjectView';
+import { streamViaDaemon } from '../../src/providers/daemon';
+import { fetchProjectFiles } from '../../src/providers/registry';
 import { navigate, useRoute } from '../../src/router';
 import type { OpenTabsState } from '../../src/types';
 
@@ -15,6 +17,7 @@ interface WorkspaceProps {
 }
 
 const workspace = vi.hoisted(() => ({ props: null as unknown }));
+const chat = vi.hoisted(() => ({ props: null as unknown }));
 const current = () => workspace.props as WorkspaceProps;
 
 vi.mock('../../src/components/FileWorkspace', () => ({
@@ -24,7 +27,12 @@ vi.mock('../../src/components/FileWorkspace', () => ({
     return null;
   },
 }));
-vi.mock('../../src/components/ChatPane', () => ({ ChatPane: () => null }));
+vi.mock('../../src/components/ChatPane', () => ({
+  ChatPane: (props: unknown) => {
+    chat.props = props;
+    return null;
+  },
+}));
 vi.mock('../../src/components/AvatarMenu', () => ({ AvatarMenu: () => null }));
 vi.mock('../../src/components/AppChromeHeader', () => ({
   AppChromeHeader: ({ children }: { children: ReactNode }) => <header>{children}</header>,
@@ -62,9 +70,9 @@ const baseProps = {
     id: 'project-1', name: 'Project', skillId: null, designSystemId: null, createdAt: 1, updatedAt: 1,
   },
   config: {
-    mode: 'api', apiKey: '', baseUrl: '', model: '', agentId: null, skillId: null, designSystemId: null,
+    mode: 'daemon', agentId: 'agent-1', agentModels: {}, skillId: null, designSystemId: null,
   },
-  agents: [],
+  agents: [{ id: 'agent-1', name: 'Agent', models: [] }],
   skills: [],
   designTemplates: [],
   designSystems: [],
@@ -141,5 +149,32 @@ describe('ProjectView tab and URL sync', () => {
     }));
 
     expect(current().openRequest?.name).toBe('b.png');
+  });
+
+  // Closing a background tab keeps the same file active, so it must not count
+  // as the user taking the preview over from the run.
+  it('still opens a new artifact after a background tab is closed during the run', async () => {
+    const file = (name: string, mtime: number) => ({
+      name, path: name, size: 1, mtime, kind: 'image' as const, mime: 'image/png',
+    });
+    const before = [file('a.png', 1), file('b.png', 2)];
+    vi.mocked(fetchProjectFiles).mockResolvedValue(before);
+    let finish: (() => void) | null = null;
+    vi.mocked(streamViaDaemon).mockImplementation(async (options) => {
+      options.onRunCreated?.('run-1');
+      finish = () => options.handlers.onDone('Done.');
+      return new Promise<void>(() => {});
+    });
+    await renderAt('/projects/project-1');
+    await activate(['a.png', 'b.png'], 'a.png');
+
+    const pane = chat.props as { onSend: (prompt: string, attachments: [], comments: []) => unknown };
+    await act(async () => { void pane.onSend('Draw a picture', [], []); });
+    await waitFor(() => expect(finish).not.toBeNull());
+    act(() => current().onTabsStateChange({ tabs: ['a.png'], active: 'a.png' }));
+    vi.mocked(fetchProjectFiles).mockResolvedValue([...before, file('new.png', Date.now() + 1000)]);
+    await act(async () => finish!());
+
+    await waitFor(() => expect(current().openRequest?.name).toBe('new.png'));
   });
 });
