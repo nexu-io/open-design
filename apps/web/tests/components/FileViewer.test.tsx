@@ -1042,13 +1042,12 @@ describe('FileViewer preview scale', () => {
     expect(css).not.toContain('padding-bottom: var(--preview-draw-dock-clearance);');
   });
 
-  it('keeps the full scaled iframe visible inside the device frame', () => {
+  it('preserves the full mobile and tablet preview area (#10243)', () => {
     const css = readExpandedIndexCss();
-    const rule = css.match(/\.manual-edit-canvas\s*\{\s*width: calc\(var\(--preview-viewport-width\)[^}]+\}/)?.[0];
+    const rule = css.match(/\.manual-edit-canvas\s*\{\s*width: calc\(var\(--preview-viewport-width\)[^}]+\}/)?.[0] ?? '';
 
-    expect(rule).toBeDefined();
-    expect(rule).not.toMatch(/\bborder\s*:/);
     expect(rule).toContain('outline: 1px solid var(--border-strong);');
+    expect(rule).not.toContain('border:');
   });
 
   it('keeps manual edit canvas layout aligned with comment preview on device viewports (#2960)', () => {

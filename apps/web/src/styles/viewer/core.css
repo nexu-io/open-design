@@ -1566,7 +1566,6 @@
   max-width: none;
   max-height: none;
   flex: 0 0 auto;
-  /* The scaled iframe fills this box. An inner border clips its right and bottom edges. */
   outline: 1px solid var(--border-strong);
   border-radius: 18px;
   overflow: hidden;
