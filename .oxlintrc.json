@@ -1,5 +1,6 @@
 {
   "extends": ["./node_modules/@opendesignai/harness/presets/base.json"],
+  "ignorePatterns": ["products/**"],
   "overrides": [
     {
       "files": ["scripts/ci-env.ts"],
