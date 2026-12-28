@@ -146,6 +146,22 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
   };
 }
 
+// libuv sets JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK on its kill-on-close job.
+// A normal, hidden child can therefore start a grandchild outside that job.
+// CreateNoWindow gives Windows PowerShell a hidden console from the outset.
+// Only the fixed, encoded script is an argument. No cmd.exe parses any values.
+const launch = String.raw`
+$ErrorActionPreference = 'Stop'
+$info = [Diagnostics.ProcessStartInfo]::new()
+$info.FileName = [IO.Path]::Combine($PSHOME, 'powershell.exe')
+$info.UseShellExecute = $false
+$info.CreateNoWindow = $true
+$info.Arguments = '-NoProfile -NonInteractive -EncodedCommand ' + $env:OD_SCRIPT
+$info.EnvironmentVariables.Remove('OD_SCRIPT')
+$child = [Diagnostics.Process]::Start($info)
+$child.WaitForExit()
+`;
+
 // A pipe lives only for this attempt. EOF (cancel, crash or timeout) never
 // authorizes an install, and no handshake files enter the sealed staging dir.
 const handshake = String.raw`
@@ -190,6 +206,7 @@ export async function launchWindowsHelper(
     server.close();
     socket = client;
     client.on("error", stop);
+    client.once("end", stop);
     client.once("close", stop);
     client.once("data", bytes => {
       if (bytes.length === 1 && bytes[0] === 1) ready.resolve();
@@ -213,13 +230,11 @@ export async function launchWindowsHelper(
     server.listen("\\\\.\\pipe\\" + name, () => {
       if (stopped) return discard();
       try {
-        // Give Windows PowerShell a console without creating a visible window.
-        // Only the headless console host detaches from libuv's job. No cmd.exe
-        // expansion or 8191-character limit, and paths stay in the environment.
-        const helper = spawn(join(system, "conhost.exe"), [
-          "--headless", "--", join(system, "WindowsPowerShell/v1.0/powershell.exe"),
-          "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(handshake + script, "utf16le").toString("base64"),
-        ], { cwd: system, env: { ...env, OD_PIPE: name }, windowsHide: true, detached: true, stdio: "ignore" });
+        const helper = spawn(join(system, "WindowsPowerShell/v1.0/powershell.exe"),
+          ["-NoProfile", "-NonInteractive", "-Command", launch], {
+            cwd: system, windowsHide: true, stdio: "ignore",
+            env: { ...env, OD_PIPE: name, OD_SCRIPT: Buffer.from(handshake + script, "utf16le").toString("base64") },
+          });
         helper.once("error", stop);
         helper.once("exit", stop);
         helper.unref();

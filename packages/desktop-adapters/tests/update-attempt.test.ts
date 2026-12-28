@@ -38,7 +38,9 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   t.mock.method(childProcess, "spawn", (_file, args, { env }) => {
     launches++;
     assert.equal(existsSync(record), false);
-    assert.ok(args.join(" ").length < 20000);
+    assert.ok(args.join(" ").length < 2048);
+    assert.ok(env.OD_SCRIPT.length < 20000);
+    assert.match(args.at(-1), /CreateNoWindow = \$true/);
     assert.ok(!args.join(" ").includes(env.OD_SETUP));
     const helper = Object.assign(new EventEmitter(), { unref() {} });
     if (fail) queueMicrotask(() => helper.emit("error", Error("spawn failed")));
@@ -49,7 +51,7 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
         commits++;
         pipe.write(Buffer.of(2));
         assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).data, { previous, next, pending: true });
-        calls.push({ script: Buffer.from(args.at(-1), "base64").toString("utf16le"), expiry: chunk.toString().trim().split(" ")[1] });
+        calls.push({ script: Buffer.from(env.OD_SCRIPT, "base64").toString("utf16le"), expiry: chunk.toString().trim().split(" ")[1] });
       });
       pipe.once("close", received.resolve);
     }

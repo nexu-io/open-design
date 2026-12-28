@@ -39,7 +39,7 @@ public class ConsoleProbe {
 }
 '@
     if ([ConsoleProbe]::IsWindowVisible([ConsoleProbe]::GetConsoleWindow())) { exit 1 }
-    [IO.File]::WriteAllText($env:OD_RESULT + '.tmp', $env:OD_SETUP)
+    [IO.File]::WriteAllText($env:OD_RESULT + '.tmp', $env:USERPROFILE + [char]10 + $env:OD_SETUP)
     [IO.File]::Move($env:OD_RESULT + '.tmp', $env:OD_RESULT)
   `;
   const adapter = new URL("../dist/updater/windows.js", import.meta.url);
@@ -59,7 +59,7 @@ public class ConsoleProbe {
   const until = performance.now() + 10000;
   while (!existsSync(result) && performance.now() < until) await delay(50);
   assert.ok(existsSync(result), "Windows PowerShell did not write a result after parent exit");
-  assert.equal(await readFile(result, "utf8"), setup);
+  assert.equal(await readFile(result, "utf8"), root + "\n" + setup);
 });
 
 for (const [name, script, timeout] of [
@@ -67,7 +67,11 @@ for (const [name, script, timeout] of [
   ["readiness timeout", "Start-Sleep -Seconds 2; WaitForCommit", 200],
 ] as const) {
   it("rejects Windows helper " + name, { skip: !windows }, async () => {
+    const start = performance.now();
     await assert.rejects(launchWindowsHelper(windowsEnvironment(), script, undefined, timeout),
       error => updateFailureKind(error) === "launch");
+    const elapsed = performance.now() - start;
+    if (name === "readiness timeout") assert.ok(elapsed >= timeout - 10);
+    else assert.ok(elapsed < timeout, "early exit should be detected before the timeout");
   });
 }

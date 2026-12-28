@@ -165,9 +165,6 @@
   "apps/desktop/src/updater.ts": {
     "od/no-cjk-literal": {
       "count": 18
-    },
-    "react-hooks/rules-of-hooks": {
-      "count": 5
     }
   },
   "apps/desktop/src/window-chrome.ts": {
