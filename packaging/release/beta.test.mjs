@@ -24,7 +24,11 @@ test('release notes match the selected installers and signing record', () => {
   if (release.files.some(file => file.group === 'windows'))
     assert.ok(text.includes('/blob/' + release.tag + '/packaging/rehearsal/public.json'));
   assert.ok(requiresProof(release.version));
-  assert.ok(text.includes('gh attestation verify FILE -R nexu-io/open-design'));
+  assert.deepEqual(text.split('\n').filter(line => line.startsWith('gh attestation verify ')), [
+    'gh attestation verify FILE -R nexu-io/open-design ' +
+    '--signer-workflow nexu-io/open-design/.github/workflows/next-beta-proof.yml ' +
+    '--source-ref refs/heads/next-beta-publish --deny-self-hosted-runners',
+  ]);
 });
 
 test('only canonical beta versions and platform selections can produce a tag and paths', () => {
