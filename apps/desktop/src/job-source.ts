@@ -20,7 +20,7 @@ const pins = z.strictObject({
 // checkpoint and URL tree separate, even on the same download host.
 export function reportSourceFromPins(input: unknown, version: string): ReportSource | null {
   const parsed = pins.safeParse(input);
-  if (!parsed.success || !version || version === "1.0.0-beta.999") return null;
+  if (!parsed.success || !version || ["1.0.0-beta.999", "1.0.0-beta.1000"].includes(version)) return null;
   const { config, releases, minBundledConfigSequence, minBundledReleasesSequence, allowPublicStudio } = parsed.data;
   try {
     const identities = new Set<string>();
