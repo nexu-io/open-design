@@ -400,13 +400,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       : process.env.BASE_SHA;
     if (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && /^[a-f0-9]{40}$/.test(base ?? '') && !/^0+$/.test(base)) {
       const available = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`]).status === 0;
-      const files = available ? execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base, 'HEAD'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+      const files = available ? execFileSync('git', ['diff', '--relative', '--name-only', '--no-renames', '-z', base, 'HEAD'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
         .split('\0').filter(Boolean) : [];
       scope = classifyChanges(files, { protectedTarget });
       const initialFull = scope.full;
       if (!scope.full) {
         for (const file of scope.documents) {
-          const previous = spawnSync('git', ['show', `${base}:${file}`], { encoding: 'utf8' });
+          const previous = spawnSync('git', ['show', `${base}:./${file}`], { encoding: 'utf8' });
           const current = await readFile(file, 'utf8').catch(error => {
             if (error.code === 'ENOENT') return '';
             throw error;

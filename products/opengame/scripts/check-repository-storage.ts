@@ -41,7 +41,7 @@ export function checkRepositoryStorage(cwd: string, base?: string, options: { fi
     contents.set(oid, output.subarray(end + 1, end + 1 + size));
     offset = end + size + 2;
   }
-  const changed = new Set(git(cwd, ['diff', '--cached', '--name-only', '-z', '--diff-filter=AM', ...(base ? [base] : [])]).toString().split('\0'));
+  const changed = new Set(git(cwd, ['diff', '--cached', '--relative', '--name-only', '-z', '--diff-filter=AM', ...(base ? [base] : [])]).toString().split('\0'));
   let gitBytes = 0, lfsBytes = 0, lfsFiles = 0;
   for (const entry of entries) {
     const size = sizes.get(entry.oid)!;

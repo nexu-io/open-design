@@ -336,7 +336,7 @@ function detectNewlyAddedTemplates(repoRoot: string, baseSha?: string): Set<stri
     execFileSync('git', ['cat-file', '-e', `${baseSha}^{commit}`], { cwd: repoRoot, stdio: 'ignore' });
     const out = execFileSync(
       'git',
-      ['diff', '--name-only', '--diff-filter=A', '-z', baseSha, 'HEAD', '--', 'templates/games/'],
+      ['diff', '--relative', '--name-only', '--diff-filter=A', '-z', baseSha, 'HEAD', '--', 'templates/games/'],
       { cwd: repoRoot, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
     );
     for (const file of out.split('\0').filter(Boolean)) {
@@ -346,7 +346,7 @@ function detectNewlyAddedTemplates(repoRoot: string, baseSha?: string): Set<stri
       // Only treat as a newly added template if it had no game.json in base either
       const existedInBase = (() => {
         try {
-          execFileSync('git', ['cat-file', '-e', `${baseSha}:templates/games/${id}/game.json`], {
+          execFileSync('git', ['cat-file', '-e', `${baseSha}:./templates/games/${id}/game.json`], {
             cwd: repoRoot,
             stdio: 'ignore',
           });

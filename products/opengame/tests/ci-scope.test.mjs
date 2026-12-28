@@ -987,6 +987,30 @@ function jobCommands(job) {
   return commands.join('\n');
 }
 
+test('change detection gives the same result when the project is a subdirectory of the repository', async t => {
+  const results = [];
+  for (const prefix of ['', 'products/opengame']) {
+    const repo = await mkdtemp(path.join(tmpdir(), 'openmotion-ci-prefix-'));
+    t.after(() => rm(repo, { recursive: true, force: true }));
+    const project = path.join(repo, prefix);
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8' }).trim();
+    git('-c', 'init.templateDir=', 'init', '-q', '-b', 'main');
+    await mkdir(path.join(project, 'studio/src'), { recursive: true });
+    await writeFile(path.join(project, 'studio/src/a.ts'), 'export {};\n');
+    git('add', '.'); git('commit', '-qm', 'base');
+    await writeFile(path.join(project, 'studio/src/a.ts'), 'export const a = 1;\n');
+    git('commit', '-qam', 'change');
+    const output = path.join(repo, 'output');
+    execFileSync(process.execPath, [fileURLToPath(new URL('../.github/scripts/ci-scope.mjs', import.meta.url))], {
+      cwd: project, encoding: 'utf8',
+      env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', PR_BASE_REF: 'feature', GITHUB_OUTPUT: output },
+    });
+    results.push(await readFile(output, 'utf8'));
+  }
+  assert.match(results[0], /^studioMode=(?!none)/m);
+  assert.equal(results[1], results[0]);
+});
+
 test('root test suites are either scheduled by a workflow or recorded as unscheduled', async () => {
   const suites = (await readdir(fileURLToPath(new URL('../tests/', import.meta.url))))
     .filter(file => /\.(test|spec)\.(ts|mjs|js)$/.test(file)).sort();

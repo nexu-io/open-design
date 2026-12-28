@@ -226,10 +226,12 @@ export function checkTemplateLibrary(cwd: string, base?: string, options: { fina
     const objects = git(['rev-list', '--objects', `${base}..HEAD`, '--', scope], cwd)
       .toString()
       .trim();
+    // rev-list prints paths from the repository root, even when cwd is a subdirectory.
+    const prefix = git(['rev-parse', '--show-prefix'], cwd).toString().trimEnd();
     const names = new Map(
       objects.split('\n').map((line) => {
         const [oid, ...name] = line.split(' ');
-        return [oid, name.join(' ')];
+        return [oid, name.join(' ').slice(prefix.length)];
       }),
     );
     if (objects) {

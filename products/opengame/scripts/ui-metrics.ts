@@ -788,7 +788,7 @@ function surfaceDetail(sites: Site[], surface: SurfaceName) {
 
 async function main() {
   const { values } = parseArgs({ options: { base: { type: 'string' }, out: { type: 'string', default: 'dist/ui-metrics' } } });
-  const root = git(['rev-parse', '--show-toplevel']);
+  const root = path.resolve(import.meta.dirname, '..');
   const revision = git(['rev-parse', 'HEAD']);
   const base = values.base && git(['rev-parse', '--verify', '--end-of-options', values.base + '^{commit}']);
   const sites = await scan(root);

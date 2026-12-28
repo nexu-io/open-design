@@ -135,7 +135,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (check.status === 0) {
       changedFiles = execFileSync(
         'git',
-        ['diff', '--name-only', '--no-renames', '-z', base, 'HEAD'],
+        ['diff', '--relative', '--name-only', '--no-renames', '-z', base, 'HEAD'],
         { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
       ).split('\0').filter(Boolean);
     }

@@ -1,19 +1,19 @@
-*.png game-lfs
-*.jpg game-lfs
-*.jpeg game-lfs
-*.webp game-lfs
-*.mp3 game-lfs
-*.wav game-lfs
-*.ogg game-lfs
-*.m4a game-lfs
-*.mp4 game-lfs
-*.bin game-lfs
-*.cconb game-lfs
-*.wasm game-lfs
-*.glb game-lfs
-*.fbx game-lfs
-*.ttf game-lfs
-*.part[0-9] game-lfs
-*.part[0-9][0-9] game-lfs
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.webp filter=lfs diff=lfs merge=lfs -text
+*.mp3 filter=lfs diff=lfs merge=lfs -text
+*.wav filter=lfs diff=lfs merge=lfs -text
+*.ogg filter=lfs diff=lfs merge=lfs -text
+*.m4a filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
+*.bin filter=lfs diff=lfs merge=lfs -text
+*.cconb filter=lfs diff=lfs merge=lfs -text
+*.wasm filter=lfs diff=lfs merge=lfs -text
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.fbx filter=lfs diff=lfs merge=lfs -text
+*.ttf filter=lfs diff=lfs merge=lfs -text
+*.part[0-9] filter=lfs diff=lfs merge=lfs -text
+*.part[0-9][0-9] filter=lfs diff=lfs merge=lfs -text
 */cover.webp -filter -diff -merge -text
 tidebreaker/** !filter !diff !merge text=auto
