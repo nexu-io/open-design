@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_AMR_RECHARGE_URL,
   amrConsoleUrlForWorkspace,
+  amrPlansUrlForProfile,
   amrPlansUrlForWorkspace,
   amrProfileBadgeLabel,
   amrRechargeUrlForProfile,
@@ -42,11 +43,29 @@ describe('amrRechargeUrlForProfile', () => {
     expect(amrRechargeUrlForProfile(null)).toBe(DEFAULT_AMR_RECHARGE_URL);
   });
 
-  it('labels non-prod profiles and returns null for prod or retired feature-test', () => {
+  it('labels non-prod profiles and maps legacy persisted feature-test to TEST', () => {
     expect(amrProfileBadgeLabel('test')).toBe('TEST');
+    expect(amrProfileBadgeLabel('feature-test')).toBe('TEST');
+    expect(amrProfileBadgeLabel(' feature-test ')).toBe('TEST');
     expect(amrProfileBadgeLabel('local')).toBe('LOCAL');
     expect(amrProfileBadgeLabel('prod')).toBeNull();
-    expect(amrProfileBadgeLabel('feature-test')).toBeNull();
+    expect(amrProfileBadgeLabel('unknown')).toBeNull();
+  });
+
+  it('routes legacy persisted feature-test to test console and runtime origin instead of prod', () => {
+    expect(amrRechargeUrlForProfile('feature-test')).toBe(
+      'https://open-design.powerformer.net/cloud/dashboard?source=open_design',
+    );
+    expect(amrPlansUrlForProfile(' feature-test ')).toBe(
+      'https://open-design.powerformer.net/cloud/dashboard?source=open_design&billing=plan',
+    );
+    setRuntimeAmrConsoleOrigin(RUNTIME_CONSOLE_ORIGIN);
+    expect(amrRechargeUrlForProfile('feature-test')).toBe(
+      `${RUNTIME_CONSOLE_ORIGIN}/dashboard?source=open_design`,
+    );
+    expect(amrPlansUrlForProfile('feature-test')).toBe(
+      `${RUNTIME_CONSOLE_ORIGIN}/dashboard?source=open_design&billing=plan`,
+    );
   });
 
   it('uses the runtime console origin the daemon reported for a non-prod profile', () => {
@@ -69,12 +88,12 @@ describe('amrRechargeUrlForProfile', () => {
 
   // prod's console is the public product URL. A runtime origin must never be
   // able to redirect a production user's console/upgrade links elsewhere.
-  it('never lets a runtime origin override the prod console', () => {
+  it('never lets a runtime origin override the prod console or unknown profiles', () => {
     setRuntimeAmrConsoleOrigin(RUNTIME_CONSOLE_ORIGIN);
     expect(amrRechargeUrlForProfile('prod')).toBe(DEFAULT_AMR_RECHARGE_URL);
     expect(amrRechargeUrlForProfile(null)).toBe(DEFAULT_AMR_RECHARGE_URL);
     expect(amrRechargeUrlForProfile(' unknown ')).toBe(DEFAULT_AMR_RECHARGE_URL);
-    expect(amrRechargeUrlForProfile('feature-test')).toBe(DEFAULT_AMR_RECHARGE_URL);
+    expect(amrRechargeUrlForProfile('staging')).toBe(DEFAULT_AMR_RECHARGE_URL);
   });
 });
 

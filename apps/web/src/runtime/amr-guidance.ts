@@ -129,11 +129,18 @@ export function setRuntimeAmrConsoleOrigin(origin: string | null | undefined): v
   runtimeAmrConsoleOrigin = normalized.length > 0 ? normalized : null;
 }
 
+export function normalizeAmrProfile(profile: string | null | undefined): string {
+  const trimmed = profile?.trim() || 'prod';
+  // Retired profile: map legacy persisted settings to test instead of prod.
+  if (trimmed === 'feature-test') return 'test';
+  return trimmed;
+}
+
 export function amrConsoleUrlForProfile(
   profile: string | null | undefined,
   consoleOrigin?: string | null,
 ): string {
-  const normalized = profile?.trim() || 'prod';
+  const normalized = normalizeAmrProfile(profile);
   // prod's console is the public product URL and stays pinned to it: a runtime
   // origin must never be able to redirect a production user's account, plan, or
   // upgrade links somewhere else. Unrecognized profiles are treated as prod for
@@ -248,8 +255,9 @@ function amrConsoleUrlWithBillingIntent(
 }
 
 export function amrProfileBadgeLabel(profile: string | null | undefined): string | null {
-  if (profile === 'test') return 'TEST';
-  if (profile === 'local') return 'LOCAL';
+  const normalized = normalizeAmrProfile(profile);
+  if (normalized === 'test') return 'TEST';
+  if (normalized === 'local') return 'LOCAL';
   return null;
 }
 
