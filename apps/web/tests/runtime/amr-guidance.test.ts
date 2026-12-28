@@ -42,31 +42,29 @@ describe('amrRechargeUrlForProfile', () => {
     expect(amrRechargeUrlForProfile(null)).toBe(DEFAULT_AMR_RECHARGE_URL);
   });
 
-  it('labels the feature-test profile distinctly', () => {
-    expect(amrProfileBadgeLabel('feature-test')).toBe('FEATURE TEST');
-  });
-
-  // An internal (non-public) environment has no origin in this bundle at all:
-  // the daemon reports the one its build was given, and until it does the
-  // client shows the public console rather than a guessed internal hostname.
-  it('falls back to the public console for a profile with no runtime origin', () => {
-    expect(amrRechargeUrlForProfile('feature-test')).toBe(DEFAULT_AMR_RECHARGE_URL);
+  it('labels non-prod profiles and returns null for prod or retired feature-test', () => {
+    expect(amrProfileBadgeLabel('test')).toBe('TEST');
+    expect(amrProfileBadgeLabel('local')).toBe('LOCAL');
+    expect(amrProfileBadgeLabel('prod')).toBeNull();
+    expect(amrProfileBadgeLabel('feature-test')).toBeNull();
   });
 
   it('uses the runtime console origin the daemon reported for a non-prod profile', () => {
     setRuntimeAmrConsoleOrigin(RUNTIME_CONSOLE_ORIGIN);
-    expect(amrRechargeUrlForProfile('feature-test')).toBe(
+    expect(amrRechargeUrlForProfile('test')).toBe(
       `${RUNTIME_CONSOLE_ORIGIN}/dashboard?source=open_design`,
     );
   });
 
   it('tolerates a trailing slash and blank runtime origins', () => {
     setRuntimeAmrConsoleOrigin(`${RUNTIME_CONSOLE_ORIGIN}/`);
-    expect(amrRechargeUrlForProfile('feature-test')).toBe(
+    expect(amrRechargeUrlForProfile('test')).toBe(
       `${RUNTIME_CONSOLE_ORIGIN}/dashboard?source=open_design`,
     );
     setRuntimeAmrConsoleOrigin('   ');
-    expect(amrRechargeUrlForProfile('feature-test')).toBe(DEFAULT_AMR_RECHARGE_URL);
+    expect(amrRechargeUrlForProfile('test')).toBe(
+      'https://open-design.powerformer.net/cloud/dashboard?source=open_design',
+    );
   });
 
   // prod's console is the public product URL. A runtime origin must never be
@@ -76,6 +74,7 @@ describe('amrRechargeUrlForProfile', () => {
     expect(amrRechargeUrlForProfile('prod')).toBe(DEFAULT_AMR_RECHARGE_URL);
     expect(amrRechargeUrlForProfile(null)).toBe(DEFAULT_AMR_RECHARGE_URL);
     expect(amrRechargeUrlForProfile(' unknown ')).toBe(DEFAULT_AMR_RECHARGE_URL);
+    expect(amrRechargeUrlForProfile('feature-test')).toBe(DEFAULT_AMR_RECHARGE_URL);
   });
 });
 
@@ -104,18 +103,18 @@ describe('workspace-scoped AMR URLs', () => {
   // console plan surface. Full coverage in `amr-plans-console-deeplink.test.ts`.
   it('pins both console links to the workspace', () => {
     setRuntimeAmrConsoleOrigin(RUNTIME_CONSOLE_ORIGIN);
-    expect(amrConsoleUrlForWorkspace('feature-test', ' workspace-a ')).toBe(
+    expect(amrConsoleUrlForWorkspace('test', ' workspace-a ')).toBe(
       `${RUNTIME_CONSOLE_ORIGIN}/dashboard?workspaceId=workspace-a&source=open_design`,
     );
-    expect(amrPlansUrlForWorkspace('feature-test', ' workspace-a ')).toBe(
+    expect(amrPlansUrlForWorkspace('test', ' workspace-a ')).toBe(
       `${RUNTIME_CONSOLE_ORIGIN}/dashboard?workspaceId=workspace-a&source=open_design&billing=plan`,
     );
   });
 
   it('fails closed when the workspace identity is absent', () => {
-    expect(amrConsoleUrlForWorkspace('feature-test', null)).toBeNull();
-    expect(amrConsoleUrlForWorkspace('feature-test', '   ')).toBeNull();
-    expect(amrPlansUrlForWorkspace('feature-test', undefined)).toBeNull();
+    expect(amrConsoleUrlForWorkspace('test', null)).toBeNull();
+    expect(amrConsoleUrlForWorkspace('test', '   ')).toBeNull();
+    expect(amrPlansUrlForWorkspace('test', undefined)).toBeNull();
   });
 });
 

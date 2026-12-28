@@ -765,13 +765,12 @@ describe("release workflows", () => {
       expect(workflow).toContain("OD_VELA_WEB_URL:");
     }
 
-    // Every package-capable lane must carry the complete map. Otherwise a
-    // stable/prod package can switch its AMR API to feature-test while its
-    // console and Workspace links remain on prod (or disappear).
+    // Every package-capable lane must carry the complete active map. Otherwise a
+    // stable/prod package can switch its AMR API to test while its console and
+    // Workspace links remain on prod (or disappear).
     for (const workflow of [beta, prerelease, stable, canary]) {
-      expect(workflow).toContain(
-        "OD_VELA_WEB_URL_FEATURE_TEST: ${{ secrets.VELA_WEB_URL_FEATURE_TEST }}",
-      );
+      expect(workflow).not.toContain("OD_VELA_WEB_URL_FEATURE_TEST");
+      expect(workflow).not.toContain("VELA_WEB_URL_FEATURE_TEST");
       expect(workflow).toContain(
         "OD_VELA_WEB_URL_TEST: ${{ secrets.VELA_WEB_URL_TEST }}",
       );
@@ -781,7 +780,7 @@ describe("release workflows", () => {
     }
 
     // beta and prerelease are validation lanes and stay dispatch-driven, so an
-    // operator can aim a build at feature-test or test.
+    // operator can aim a build at test or prod.
     expect(beta).toContain(
       "OPEN_DESIGN_AMR_PROFILE: ${{ inputs.amr_endpoint_binding != '' && 'test' || inputs.amr_profile }}",
     );

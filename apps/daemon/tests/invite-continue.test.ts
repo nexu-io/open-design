@@ -74,7 +74,7 @@ describe('consumeInviteContinuation', () => {
     const previousOrigins = process.env.OD_VELA_WEB_URLS;
     process.env.OD_VELA_WEB_URLS = JSON.stringify({
       prod: 'https://prod.example',
-      'feature-test': 'https://feature.example',
+      test: 'https://test.example',
     });
     try {
       const fetchImpl = vi.fn(async () => jsonResponse(200, {
@@ -87,11 +87,11 @@ describe('consumeInviteContinuation', () => {
       const out = await consumeInviteContinuation('nonce-1', {
         fetch: fetchImpl,
         readSession: () => SESSION,
-        configuredEnv: { OPEN_DESIGN_AMR_PROFILE: 'feature-test' },
+        configuredEnv: { OPEN_DESIGN_AMR_PROFILE: 'test' },
       });
 
       expect(out.ok && out.context?.workspaceSettingsUrl).toBe(
-        'https://feature.example/settings?workspaceId=ws-team-1&source=open_design',
+        'https://test.example/settings?workspaceId=ws-team-1&source=open_design',
       );
     } finally {
       if (previousOrigins === undefined) delete process.env.OD_VELA_WEB_URLS;

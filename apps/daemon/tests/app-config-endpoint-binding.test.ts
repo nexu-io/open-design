@@ -10,10 +10,10 @@ import { type AppConfigPrefs, readAppConfig, readAppConfigSync, writeAppConfig }
 
 const binding = {
   profile: 'test',
-  apiUrl: 'https://api.feature-test.example.test',
-  linkUrl: 'https://link.feature-test.example.test',
-  webUrl: 'https://feature-test.example.test',
-  credentialScope: 'feature-test',
+  apiUrl: 'https://api.bound.example.test',
+  linkUrl: 'https://link.bound.example.test',
+  webUrl: 'https://bound.example.test',
+  credentialScope: 'bound-test',
 };
 let dataDir: string;
 let server: Server | undefined;
@@ -35,7 +35,7 @@ it('projects legacy AMR overrides out of both reads without altering disk or oth
   const saved = {
     agentCliEnv: {
       amr: {
-        OPEN_DESIGN_AMR_PROFILE: 'feature-test',
+        OPEN_DESIGN_AMR_PROFILE: 'local',
         VELA_API_URL: 'https://old.example.test',
         VELA_LINK_URL: 'https://old-link.example.test',
         VELA_RUNTIME_KEY: 'fixture-only-old-runtime-key',
@@ -58,7 +58,7 @@ it('projects legacy AMR overrides out of both reads without altering disk or oth
 
 it('lets a hydrated legacy profile round-trip through a Cloud selection without weakening explicit override rejection', async () => {
   await writeFile(path.join(dataDir, 'app-config.json'), JSON.stringify({
-    agentId: 'codex', agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'feature-test' } },
+    agentId: 'codex', agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'local' } },
     agentCliEnvIntent: { amr: { apiKeyOverride: true } },
   }));
   const hydrated = await readAppConfig(dataDir);
@@ -68,7 +68,7 @@ it('lets a hydrated legacy profile round-trip through a Cloud selection without 
   await expect(writeAppConfig(dataDir, { ...hydrated, agentId: 'amr' })).resolves.toMatchObject({ agentId: 'amr' });
   const persisted = await readFile(path.join(dataDir, 'app-config.json'), 'utf8');
   for (const override of [
-    { OPEN_DESIGN_AMR_PROFILE: 'feature-test' },
+    { OPEN_DESIGN_AMR_PROFILE: 'local' },
     { VELA_API_URL: 'https://other.example.test' },
     { VELA_LINK_URL: 'https://other-link.example.test' },
     { VELA_RUNTIME_KEY: 'fixture-only-new-runtime-key' },
@@ -82,7 +82,7 @@ it('lets a hydrated legacy profile round-trip through a Cloud selection without 
 
 it('preserves legacy profile configuration when no fixed endpoint binding is active', async () => {
   vi.stubEnv('OPEN_DESIGN_AMR_ENDPOINT_BINDING', '');
-  const agentCliEnv = { amr: { OPEN_DESIGN_AMR_PROFILE: 'feature-test', VELA_API_URL: 'https://old.example.test' } };
+  const agentCliEnv = { amr: { OPEN_DESIGN_AMR_PROFILE: 'test', VELA_API_URL: 'https://old.example.test' } };
   await writeAppConfig(dataDir, { agentCliEnv });
   expect((await readAppConfig(dataDir)).agentCliEnv).toEqual(agentCliEnv);
   expect(readAppConfigSync(dataDir).agentCliEnv).toEqual(agentCliEnv);
@@ -93,7 +93,7 @@ it('preserves legacy profile configuration when no fixed endpoint binding is act
 it('serves a safe GET config that Cloud can PUT while rejecting an explicit endpoint override over HTTP', async () => {
   await writeFile(path.join(dataDir, 'app-config.json'), JSON.stringify({
     agentId: 'codex',
-    agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'feature-test' } },
+    agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'local' } },
     agentCliEnvIntent: { amr: { apiKeyOverride: true } },
   }));
   const configure = vi.fn();

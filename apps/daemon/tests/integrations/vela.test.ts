@@ -84,7 +84,12 @@ describe('resolveAmrProfile', () => {
     expect(resolveAmrProfile({ OPEN_DESIGN_AMR_PROFILE: 'prod' })).toBe('prod');
     expect(resolveAmrProfile({ OPEN_DESIGN_AMR_PROFILE: 'local' })).toBe('local');
     expect(resolveAmrProfile({ OPEN_DESIGN_AMR_PROFILE: 'test' })).toBe('test');
-    expect(resolveAmrProfile({ OPEN_DESIGN_AMR_PROFILE: 'feature-test' })).toBe('feature-test');
+  });
+
+  it('normalizes retired persisted feature-test profile to test instead of prod', () => {
+    expect(resolveAmrProfile({ OPEN_DESIGN_AMR_PROFILE: 'feature-test' })).toBe('test');
+    expect(resolveAmrProfile({ OPEN_DESIGN_AMR_PROFILE: ' feature-test ' })).toBe('test');
+    expect(resolveAmrProfile({ VELA_PROFILE: 'feature-test' })).toBe('test');
   });
 
   it('uses VELA_PROFILE when OPEN_DESIGN_AMR_PROFILE is unset', () => {
@@ -569,12 +574,12 @@ describe('spawnVelaLogin', () => {
     await vi.waitFor(() => expect(readVelaLoginStatus(baseEnv)).toMatchObject({loggedIn: true, loginInFlight: false}));
   });
 
-  it('spawns the configured vela binary and writes/reads only the feature-test AMR profile', async () => {
+  it('spawns the configured vela binary and writes/reads only the test AMR profile', async () => {
     const result = await spawnVelaLogin({
       baseEnv: {
         ...process.env,
         HOME: tmpHome,
-        OPEN_DESIGN_AMR_PROFILE: 'feature-test',
+        OPEN_DESIGN_AMR_PROFILE: 'test',
         VELA_PROFILE: 'prod',
         FAKE_VELA_LOGIN_USER_EMAIL: 'spawn-login@example.com',
       },
@@ -584,7 +589,7 @@ describe('spawnVelaLogin', () => {
     });
 
     expect(result.pid).toBeGreaterThan(0);
-    expect(result.profile).toBe('feature-test');
+    expect(result.profile).toBe('test');
 
     const file = path.join(tmpHome, '.amr', 'config.json');
     for (let i = 0; i < 20; i += 1) {
@@ -593,13 +598,13 @@ describe('spawnVelaLogin', () => {
     }
 
     const next = JSON.parse(readFileSync(file, 'utf8'));
-    expect(Object.keys(next.profiles)).toEqual(['feature-test']);
-    expect(next.profiles['feature-test'].user.email).toBe('spawn-login@example.com');
+    expect(Object.keys(next.profiles)).toEqual(['test']);
+    expect(next.profiles.test.user.email).toBe('spawn-login@example.com');
     expect(next.profiles.prod).toBeUndefined();
-    expect(next.profiles.test).toBeUndefined();
-    expect(readVelaLoginStatus({ OPEN_DESIGN_AMR_PROFILE: 'feature-test' })).toMatchObject({
+    expect(next.profiles.local).toBeUndefined();
+    expect(readVelaLoginStatus({ OPEN_DESIGN_AMR_PROFILE: 'test' })).toMatchObject({
       loggedIn: true,
-      profile: 'feature-test',
+      profile: 'test',
       user: { email: 'spawn-login@example.com' },
     });
   });

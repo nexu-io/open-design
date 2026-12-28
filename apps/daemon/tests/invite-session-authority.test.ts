@@ -53,7 +53,7 @@ async function sessions() {
   const selected = await upstream();
   vi.stubEnv('VELA_API_URL', fallback.url);
   vi.stubEnv('VELA_CONTROL_KEY', 'test-default-account');
-  const configuredEnv = { VELA_API_URL: selected.url, VELA_CONTROL_KEY: 'test-selected-account', OPEN_DESIGN_AMR_PROFILE: 'feature-test' };
+  const configuredEnv = { VELA_API_URL: selected.url, VELA_CONTROL_KEY: 'test-selected-account', OPEN_DESIGN_AMR_PROFILE: 'test' };
   return { fallback, selected, configuredEnv };
 }
 const headers = {

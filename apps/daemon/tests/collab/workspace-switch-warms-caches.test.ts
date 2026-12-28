@@ -197,17 +197,17 @@ describe('PUT /api/workspace/active announces a confirmed switch for cache warmi
     vi.stubEnv('OD_VELA_WEB_URL', 'https://prod.example');
     vi.stubEnv('OD_VELA_WEB_URLS', JSON.stringify({
       prod: 'https://prod.example',
-      'feature-test': 'https://feature.example',
+      test: 'https://test.example',
     }));
     const api = await startSwitchServer({
       currentContext: () => null,
-      configuredEnv: () => ({ OPEN_DESIGN_AMR_PROFILE: 'feature-test' }),
+      configuredEnv: () => ({ OPEN_DESIGN_AMR_PROFILE: 'test' }),
     });
 
     const result = await api.switchTo(TEAM);
 
     expect((result.body.context as { workspaceSettingsUrl?: string }).workspaceSettingsUrl).toBe(
-      'https://feature.example/settings?workspaceId=ws-team&source=open_design',
+      'https://test.example/settings?workspaceId=ws-team&source=open_design',
     );
   });
 

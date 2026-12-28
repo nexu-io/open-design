@@ -299,7 +299,7 @@ describe('AmrBalanceDialog', () => {
       <AmrBalanceDialog
         reason="insufficient"
         balanceUsd="0.00"
-        profile="feature-test"
+        profile="prod"
         entrySource="chat_balance_gate_upgrade"
         metricsConsent={false}
         installationId={null}

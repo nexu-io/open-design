@@ -39,7 +39,7 @@ export type ToolPackPlatform = "mac" | "win" | "linux";
 export type ToolPackBuildOutput = "all" | "app" | "appimage" | "dir" | "dmg" | "nsis" | "zip";
 export type ToolPackMacCompression = "store" | "normal" | "maximum";
 export type ToolPackWebOutputMode = "server" | "standalone";
-export type ToolPackAmrProfile = "prod" | "test" | "feature-test" | "local";
+export type ToolPackAmrProfile = "prod" | "test" | "local";
 export type ToolPackVelaWebUrls = Partial<Record<ToolPackAmrProfile, string>>;
 
 export type ToolPackCliOptions = {
@@ -138,7 +138,7 @@ export type ToolPackConfig = {
   velaWebUrl?: string;
   /**
    * Optional per-profile origins used by the runtime profile switcher. Read
-   * from `OD_VELA_WEB_URL_PROD`, `_TEST`, `_FEATURE_TEST`, and `_LOCAL` so an
+   * from `OD_VELA_WEB_URL_PROD`, `_TEST`, and `_LOCAL` so an
    * official or local build can enable cross-profile links without checking
    * deployment-specific hostnames into source.
    */
@@ -217,10 +217,10 @@ function resolveToolPackAmrProfile(value: string | undefined): ToolPackAmrProfil
   if (value == null) return undefined;
   const normalized = value.trim();
   if (normalized.length === 0) return undefined;
-  if (normalized === "prod" || normalized === "test" || normalized === "feature-test" || normalized === "local") {
+  if (normalized === "prod" || normalized === "test" || normalized === "local") {
     return normalized;
   }
-  throw new Error(`OPEN_DESIGN_AMR_PROFILE must be prod, test, feature-test, or local: ${value}`);
+  throw new Error(`OPEN_DESIGN_AMR_PROFILE must be prod, test, or local: ${value}`);
 }
 
 function resolveToolPackPosthogKey(value: string | undefined): string | undefined {
@@ -279,7 +279,6 @@ function resolveToolPackVelaWebUrls(env: NodeJS.ProcessEnv): ToolPackVelaWebUrls
   const candidates: ReadonlyArray<[ToolPackAmrProfile, string | undefined]> = [
     ['prod', env.OD_VELA_WEB_URL_PROD],
     ['test', env.OD_VELA_WEB_URL_TEST],
-    ['feature-test', env.OD_VELA_WEB_URL_FEATURE_TEST],
     ['local', env.OD_VELA_WEB_URL_LOCAL],
   ];
   const result: ToolPackVelaWebUrls = {};

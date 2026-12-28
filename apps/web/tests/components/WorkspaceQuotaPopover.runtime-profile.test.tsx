@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); setRuntimeAmrConsoleOrigin(null); });
 
-it.each(['local', 'test', 'feature-test'])('SAFE-004 %s uses the status origin for Upgrade and balance', profile => {
+it.each(['local', 'test'])('SAFE-004 %s uses the status origin for Upgrade and balance', profile => {
   render(<I18nProvider initial="zh-CN"><WorkspaceQuotaPopover context={context} view={view}
     profile={profile} consoleOrigin={`${origin}/`} /></I18nProvider>);
   fireEvent.click(screen.getByRole('button', { name: '升级' }));

@@ -57,7 +57,7 @@ export async function runPinnedVelaCommand(
     const args = [...input.args];
     const configuredEnv = { ...input.configuredEnv };
     if (!path.isAbsolute(dataRoot) || !workspaceId.trim() || !apiUrl.trim() || !controlKey.trim()
-      || !['prod', 'test', 'feature-test', 'local'].includes(profile)) {
+      || !['prod', 'test', 'local'].includes(profile)) {
       throw new Error('missing pinned CLI context');
     }
     await cleanupAbandonedPinnedVelaSessions(dataRoot);

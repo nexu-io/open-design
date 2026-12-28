@@ -368,12 +368,12 @@ describe('AmrLoginPill', () => {
     renderAccountControl({
       status: 'signed-in',
       showConsoleAction: true,
-      consoleUrl: 'https://feature.example/dashboard?source=open_design&legacy=%2f',
+      consoleUrl: 'https://test-console.example/dashboard?source=open_design&legacy=%2f',
       workspaceId,
     });
 
     expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
-      'https://feature.example/dashboard?source=open_design&legacy=%2f',
+      'https://test-console.example/dashboard?source=open_design&legacy=%2f',
     );
   });
 
@@ -486,8 +486,8 @@ describe('AmrLoginPill', () => {
       initialStatus: {
         loggedIn: true,
         loginInFlight: false,
-        profile: 'feature-test',
-        consoleOrigin: 'https://feature.example',
+        profile: 'test',
+        consoleOrigin: 'https://test-console.example',
         configPath: '/x',
         user: { id: 'u', email: 'leaf@example.com', plan: 'plus' },
       },
@@ -496,7 +496,7 @@ describe('AmrLoginPill', () => {
     });
 
     const link = screen.getByRole('link', { name: 'Manage' }) as HTMLAnchorElement;
-    expect(link.href).toBe('https://feature.example/dashboard?workspaceId=workspace-settings&source=open_design');
+    expect(link.href).toBe('https://test-console.example/dashboard?workspaceId=workspace-settings&source=open_design');
     fireEvent.click(link);
 
     expect(new URL(link.href).searchParams.get('workspaceId')).toBe('workspace-settings');
@@ -505,12 +505,12 @@ describe('AmrLoginPill', () => {
       '/api/system/open-external',
       expect.objectContaining({
         method: 'POST',
-        body: expect.stringContaining('https://feature.example/dashboard?workspaceId=workspace-settings&source=open_design&'),
+        body: expect.stringContaining('https://test-console.example/dashboard?workspaceId=workspace-settings&source=open_design&'),
       }),
     ));
   });
 
-  it('uses the feature-test origin carried by the visible status for management', async () => {
+  it('uses the test origin carried by the visible status for management', async () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url === '/api/system/open-external') return jsonResponse({ body: { ok: true } });
@@ -522,8 +522,8 @@ describe('AmrLoginPill', () => {
       initialStatus: {
         loggedIn: true,
         loginInFlight: false,
-        profile: 'feature-test',
-        consoleOrigin: 'https://feature.example',
+        profile: 'test',
+        consoleOrigin: 'https://test-console.example',
         configPath: '/x',
         user: { id: 'u', email: 'leaf@example.com', plan: 'plus' },
       },
@@ -532,14 +532,14 @@ describe('AmrLoginPill', () => {
     });
 
     const link = screen.getByRole('link', { name: 'Manage' }) as HTMLAnchorElement;
-    expect(link.href).toBe('https://feature.example/dashboard?source=open_design');
+    expect(link.href).toBe('https://test-console.example/dashboard?source=open_design');
     fireEvent.click(link);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/system/open-external',
       expect.objectContaining({
         method: 'POST',
-        body: expect.stringContaining('https://feature.example/dashboard'),
+        body: expect.stringContaining('https://test-console.example/dashboard'),
       }),
     ));
     expect(fetchMock).not.toHaveBeenCalledWith(
