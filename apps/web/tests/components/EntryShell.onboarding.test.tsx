@@ -788,7 +788,7 @@ describe('EntryShell onboarding OpenDesign AMR runtime', () => {
       agentId: 'amr',
       apiKey: 'persisted-key',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
     })],
   ])('keeps Home available for signed-out %s execution', async (_label, config) => {
     globalThis.fetch = vi.fn(async () => jsonResponse({})) as typeof fetch;
@@ -865,7 +865,7 @@ describe('EntryShell onboarding OpenDesign AMR runtime', () => {
         mode: 'api',
         apiKey: 'persisted-key',
         baseUrl: 'https://api.anthropic.com',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
       }),
       onAmrLoginStatusChange,
     });
@@ -2254,7 +2254,7 @@ describe('EntryShell onboarding OpenDesign AMR runtime', () => {
           latencyMs: 10,
           models: [
             { id: 'upstream-first', label: 'Upstream First' },
-            { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+            { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
           ],
         });
       }
@@ -2274,7 +2274,7 @@ describe('EntryShell onboarding OpenDesign AMR runtime', () => {
     fireEvent.click(screen.getByRole('button', { name: /Fetch models/i }));
 
     await waitFor(() => {
-      expect(props.onApiModelChange).toHaveBeenCalledWith('claude-sonnet-4-5');
+      expect(props.onApiModelChange).toHaveBeenCalledWith('claude-sonnet-5-6');
     });
     expect(props.onApiModelChange).not.toHaveBeenCalledWith('upstream-first');
   });
@@ -2431,7 +2431,7 @@ describe('EntryShell onboarding OpenDesign AMR runtime', () => {
           kind: 'success',
           latencyMs: 10,
           models: [
-            { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+            { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
             { id: 'claude-opus-4-8', label: 'Claude Opus 4.8' },
           ],
         });

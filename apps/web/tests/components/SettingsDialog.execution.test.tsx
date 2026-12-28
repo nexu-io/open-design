@@ -132,7 +132,7 @@ const baseConfig: AppConfig = {
   apiProtocol: 'anthropic',
   apiVersion: '',
   baseUrl: 'https://api.anthropic.com',
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   apiProviderBaseUrl: 'https://api.anthropic.com',
   apiProtocolConfigs: {},
   agentId: null,
@@ -1189,7 +1189,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
         apiProtocol: 'anthropic',
         apiKey: 'sk-test',
         baseUrl: 'http://localhost:11434/v1',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
         apiProviderBaseUrl: null,
       }),
       {},
@@ -1203,7 +1203,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
       apiKey: '',
       apiProtocol: 'anthropic',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       apiProviderBaseUrl: 'https://api.anthropic.com',
     });
 
@@ -1226,7 +1226,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           apiConfig: {
             apiKey: 'unfinished-key',
             baseUrl: 'https://api.anthropic.com',
-            model: 'claude-sonnet-4-5',
+            model: 'claude-sonnet-5-6',
           },
         },
       },
@@ -1262,7 +1262,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           mode: 'api',
           apiKey: 'sk-ant-complete',
           baseUrl: 'https://api.anthropic.com',
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
         }),
         expect.any(Object),
       ),
@@ -1275,7 +1275,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
       apiKey: 'sk-ant-active',
       apiProtocol: 'anthropic',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       apiProviderBaseUrl: 'https://api.anthropic.com',
     });
 
@@ -1288,13 +1288,13 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
       mode: 'api',
       apiKey: 'sk-ant-active',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       byokProviderConfigDrafts: {
         'anthropic:https://api.anthropic.com': {
           apiConfig: {
             apiKey: '',
             baseUrl: 'https://api.anthropic.com',
-            model: 'claude-sonnet-4-5',
+            model: 'claude-sonnet-5-6',
           },
         },
       },
@@ -1307,7 +1307,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
       apiKey: 'sk-ant-active',
       apiProtocol: 'anthropic',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       apiProviderBaseUrl: 'https://api.anthropic.com',
     });
     const apiKeyInput = screen.getByLabelText('API key');
@@ -1321,7 +1321,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           mode: 'api',
           apiKey: '',
           baseUrl: 'https://api.anthropic.com',
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
         }),
         expect.any(Object),
       ),
@@ -1913,7 +1913,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
       apiProtocol: 'anthropic',
       apiKey: '',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
     });
 
     expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
@@ -1944,7 +1944,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           ok: true,
           kind: 'ok',
           latencyMs: 21,
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           sample: 'pong',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -1986,7 +1986,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           ok: true,
           kind: 'ok',
           latencyMs: 14,
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           sample: 'pong',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -2284,14 +2284,14 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
         protocol: 'anthropic',
         apiKey: 'sk-ant-test-provider',
         baseUrl: 'https://api.anthropic.com',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
       });
       return new Response(
         JSON.stringify({
           ok: true,
           kind: 'ok',
           latencyMs: 42,
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           sample: 'pong',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -2502,7 +2502,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           ok: true,
           kind: 'ok',
           latencyMs: 7,
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           sample: 'pong',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -2551,7 +2551,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           ok: true,
           kind: 'ok',
           latencyMs: 7,
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           sample: 'pong',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -2612,13 +2612,13 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
                 ok: false,
                 kind: 'timeout',
                 latencyMs: 30000,
-                model: 'claude-sonnet-4-5',
+                model: 'claude-sonnet-5-6',
               }
             : {
                 ok: true,
                 kind: 'ok',
                 latencyMs: 18,
-                model: 'claude-sonnet-4-5',
+                model: 'claude-sonnet-5-6',
                 sample: 'pong',
               },
         ),
@@ -2665,14 +2665,14 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
                 ok: true,
                 kind: 'ok',
                 latencyMs: 20,
-                model: 'claude-sonnet-4-5',
+                model: 'claude-sonnet-5-6',
                 sample: 'pong',
               }
             : {
                 ok: false,
                 kind: 'auth_failed',
                 latencyMs: 18,
-                model: 'claude-sonnet-4-5',
+                model: 'claude-sonnet-5-6',
               },
         ),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -2727,7 +2727,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           ok: false,
           kind: 'invalid_base_url',
           latencyMs: 12,
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
@@ -2767,7 +2767,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           ok: false,
           kind: 'auth_failed',
           latencyMs: 12,
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );

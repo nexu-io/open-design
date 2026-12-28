@@ -13,7 +13,7 @@ const CLAUDE_FALLBACK_MODELS = [
   { id: 'claude-sonnet-5', label: 'claude-sonnet-5' },
   { id: 'claude-fable-5', label: 'claude-fable-5' },
   { id: 'claude-opus-4-5', label: 'claude-opus-4-5' },
-  { id: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5' },
+  { id: 'claude-sonnet-5-6', label: 'claude-sonnet-5-6' },
   { id: 'claude-haiku-4-5', label: 'claude-haiku-4-5' },
 ];
 

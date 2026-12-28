@@ -22,7 +22,7 @@ import type { ApiProtocol } from '../types';
 export const SUGGESTED_MODELS_BY_PROTOCOL: Record<ApiProtocol, readonly string[]> = {
   anthropic: [
     'claude-opus-4-5',
-    'claude-sonnet-4-5',
+    'claude-sonnet-5-6',
     'claude-haiku-4-5',
     'deepseek-chat',
     'deepseek-reasoner',
@@ -96,7 +96,7 @@ export const SUGGESTED_MODELS_BY_PROTOCOL: Record<ApiProtocol, readonly string[]
     'gpt-4o',
     'gpt-4o-mini',
     'claude-opus-4-8',
-    'claude-sonnet-4-5',
+    'claude-sonnet-5-6',
     'claude-haiku-4-5',
     'gemini-2.0-flash',
     'deepseek-chat',

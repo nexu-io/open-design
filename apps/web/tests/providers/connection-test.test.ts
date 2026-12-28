@@ -33,7 +33,7 @@ describe('testApiProvider', () => {
       ok: true,
       kind: 'success',
       latencyMs: 42,
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       sample: 'ok',
     };
     const fetchMock = vi
@@ -45,7 +45,7 @@ describe('testApiProvider', () => {
       protocol: 'anthropic',
       baseUrl: 'https://api.anthropic.com',
       apiKey: 'sk-ant-test',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
     });
 
     expect(result).toEqual(expected);
@@ -58,7 +58,7 @@ describe('testApiProvider', () => {
       mode: 'provider',
       protocol: 'anthropic',
       apiKey: 'sk-ant-test',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
     });
   });
 

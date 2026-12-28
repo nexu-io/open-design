@@ -116,7 +116,7 @@ describe('resume continue prompt context', () => {
     // The user changes the model in Settings before pressing Continue. This is
     // the whole trigger: the daemon's resume guard compares the stored model.
     await putConfig(started.url, {
-      agentModels: { claude: { model: 'claude-sonnet-4-5' } },
+      agentModels: { claude: { model: 'claude-sonnet-5-6' } },
     });
 
     // Turn 2, exactly the `od run continue <runId>` request shape: the continue
@@ -173,7 +173,7 @@ describe('resume continue prompt context', () => {
     expect(failed.resumable).toBe(true);
 
     await putConfig(started.url, {
-      agentModels: { claude: { model: 'claude-sonnet-4-5' } },
+      agentModels: { claude: { model: 'claude-sonnet-5-6' } },
     });
 
     // The web client always ships BOTH shapes: `message` is the rendered

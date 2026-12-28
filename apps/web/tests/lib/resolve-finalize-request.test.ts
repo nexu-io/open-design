@@ -14,7 +14,7 @@ describe('resolve-finalize-request', () => {
         ...DEFAULT_CONFIG,
         mode: 'daemon',
         apiKey: '',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
       }),
     ).toBeNull();
     expect(isFinalizeByokConfigured(DEFAULT_CONFIG)).toBe(false);

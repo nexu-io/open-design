@@ -334,7 +334,7 @@ export interface RuntimeInfo {
 }
 
 export interface TurnInfo {
-  /** Model id at the time of this turn (e.g. 'claude-sonnet-4-5'). */
+  /** Model id at the time of this turn (e.g. 'claude-sonnet-5-6'). */
   model?: string;
   /** Reasoning level / effort knob if the agent supports it. */
   reasoning?: string;

@@ -1218,7 +1218,7 @@ describe('loadConfig', () => {
       mode: 'api',
       apiKey: 'sk-test',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       agentId: null,
       skillId: null,
       designSystemId: null,

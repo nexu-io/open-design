@@ -39,8 +39,8 @@ describe('modelVersionLabel', () => {
   });
 
   it('leaves BYOK provider/model ids and unknown vendors alone', () => {
-    expect(modelVersionLabel('anthropic/claude-sonnet-4-5')).toBe(
-      'anthropic/claude-sonnet-4-5',
+    expect(modelVersionLabel('anthropic/claude-sonnet-5-6')).toBe(
+      'anthropic/claude-sonnet-5-6',
     );
     expect(modelVersionLabel('acme-turbo-1', 'acme-turbo-1')).toBe('acme-turbo-1');
   });
@@ -75,11 +75,11 @@ describe('renderModelOptions', () => {
         { id: 'openai/gpt-5.1', label: 'openai/gpt-5.1' },
         { id: 'custom-local', label: 'Custom local' },
         { id: 'default', label: 'Default' },
-        { id: 'anthropic/claude-sonnet-4.5', label: 'anthropic/claude-sonnet-4.5' },
+        { id: 'anthropic/claude-sonnet-5.6', label: 'anthropic/claude-sonnet-5.6' },
         { id: 'openai/o3', label: 'openai/o3' },
       ]),
     ).toBe(
-      '<select><option value="default">Default</option><option value="custom-local">Custom local</option><optgroup label="openai"><option value="openai/gpt-5.1">gpt-5.1</option><option value="openai/o3">o3</option></optgroup><optgroup label="anthropic"><option value="anthropic/claude-sonnet-4.5">claude-sonnet-4.5</option></optgroup></select>',
+      '<select><option value="default">Default</option><option value="custom-local">Custom local</option><optgroup label="openai"><option value="openai/gpt-5.1">gpt-5.1</option><option value="openai/o3">o3</option></optgroup><optgroup label="anthropic"><option value="anthropic/claude-sonnet-5.6">claude-sonnet-5.6</option></optgroup></select>',
     );
   });
 

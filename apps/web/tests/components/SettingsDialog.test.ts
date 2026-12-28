@@ -35,7 +35,7 @@ const baseConfig: AppConfig = {
   apiKey: 'sk-test',
   apiProtocol: 'anthropic',
   baseUrl: 'https://api.anthropic.com',
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   apiProviderBaseUrl: 'https://api.anthropic.com',
   agentId: null,
   skillId: null,
@@ -1407,7 +1407,7 @@ describe('shouldEnableSettingsSave', () => {
     ...baseConfig,
     mode: 'api',
     apiKey: 'sk-x',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
   };
 
   const incompleteApiCfg: AppConfig = {
@@ -1486,7 +1486,7 @@ describe('sanitizeSettingsSavePayload', () => {
     apiVersion: '2024-01-01',
     apiProviderBaseUrl: 'https://api.anthropic.com',
     baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
     agentId: 'claude-code',
     agentCliEnv: { claude: { CLAUDE_CONFIG_DIR: '~/.claude' } },
     maxTokens: 8000,
@@ -1522,7 +1522,7 @@ describe('sanitizeSettingsSavePayload', () => {
     expect(sanitized.apiVersion).toBe('2024-01-01');
     expect(sanitized.apiProviderBaseUrl).toBe('https://api.anthropic.com');
     expect(sanitized.baseUrl).toBe('https://api.anthropic.com');
-    expect(sanitized.model).toBe('claude-sonnet-4-5');
+    expect(sanitized.model).toBe('claude-sonnet-5-6');
     expect(sanitized.agentId).toBe('claude-code');
     expect(sanitized.agentCliEnv).toEqual({ claude: { CLAUDE_CONFIG_DIR: '~/.claude' } });
     expect(sanitized.maxTokens).toBe(8000);
@@ -1539,7 +1539,7 @@ describe('sanitizeSettingsSavePayload', () => {
       ...baseConfig,
       mode: 'api',
       apiKey: 'sk-valid',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       baseUrl: 'https://api.anthropic.com',
     };
     const draftWithThemeChange: AppConfig = { ...validApiInitial, theme: 'light' };

@@ -86,7 +86,7 @@ describe('mergeFallbackModelMetadata', () => {
     }];
     expect(mergeFallbackModelMetadata(def, [
       { id: 'openai/gpt-5.6-sol', label: 'Live Sol' },
-      { id: 'anthropic/claude-sonnet-4-5', label: 'Live Claude' },
+      { id: 'anthropic/claude-sonnet-5-6', label: 'Live Claude' },
     ])).toEqual([
       {
         id: 'openai/gpt-5.6-sol',
@@ -96,7 +96,7 @@ describe('mergeFallbackModelMetadata', () => {
           { id: 'high', label: 'High' },
         ],
       },
-      { id: 'anthropic/claude-sonnet-4-5', label: 'Live Claude' },
+      { id: 'anthropic/claude-sonnet-5-6', label: 'Live Claude' },
     ]);
   });
 });

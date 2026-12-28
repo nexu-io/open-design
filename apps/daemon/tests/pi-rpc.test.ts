@@ -12,7 +12,7 @@ import type { Writable } from 'node:stream';
 test('parsePiModels parses TSV table with default option prepended', () => {
   const input =
     'provider         model                  context  max-out  thinking  images\n' +
-    'anthropic        claude-sonnet-4-5       200K      64K      yes        yes\n' +
+    'anthropic        claude-sonnet-5-6       200K      64K      yes        yes\n' +
     'openai           gpt-5                  128K      16K      yes        yes\n';
 
   const result = parsePiModels(input);
@@ -20,21 +20,21 @@ test('parsePiModels parses TSV table with default option prepended', () => {
   assert.ok(result);
   assert.equal(result.length, 3);
   assert.deepEqual(result[0], { id: 'default', label: 'Default (CLI config)' });
-  assert.equal(result[1]?.id, 'anthropic/claude-sonnet-4-5');
+  assert.equal(result[1]?.id, 'anthropic/claude-sonnet-5-6');
   assert.equal(result[2]?.id, 'openai/gpt-5');
 });
 
 test('parsePiModels deduplicates identical provider/model pairs', () => {
   const input =
     'provider         model                  context  max-out  thinking  images\n' +
-    'openrouter       claude-sonnet-4-5       200K      64K      yes        yes\n' +
-    'openrouter       claude-sonnet-4-5       200K      64K      yes        yes\n';
+    'openrouter       claude-sonnet-5-6       200K      64K      yes        yes\n' +
+    'openrouter       claude-sonnet-5-6       200K      64K      yes        yes\n';
 
   const result = parsePiModels(input);
 
   assert.ok(result);
   assert.equal(result.length, 2); // default + 1 unique
-  assert.equal(result[1]?.id, 'openrouter/claude-sonnet-4-5');
+  assert.equal(result[1]?.id, 'openrouter/claude-sonnet-5-6');
 });
 
 test('parsePiModels returns null for empty input', () => {
@@ -53,26 +53,26 @@ test('parsePiModels skips lines with fewer than 2 columns', () => {
   const input =
     'provider         model                  context  max-out  thinking  images\n' +
     'solo-field\n' +
-    'anthropic        claude-sonnet-4-5       200K      64K      yes        yes\n';
+    'anthropic        claude-sonnet-5-6       200K      64K      yes        yes\n';
 
   const result = parsePiModels(input);
 
   assert.ok(result);
   assert.equal(result.length, 2); // default + 1 valid
-  assert.equal(result[1]?.id, 'anthropic/claude-sonnet-4-5');
+  assert.equal(result[1]?.id, 'anthropic/claude-sonnet-5-6');
 });
 
 test('parsePiModels handles comment lines', () => {
   const input =
     '# this is a comment\n' +
     'provider         model                  context  max-out  thinking  images\n' +
-    'anthropic        claude-sonnet-4-5       200K      64K      yes        yes\n';
+    'anthropic        claude-sonnet-5-6       200K      64K      yes        yes\n';
 
   const result = parsePiModels(input);
 
   assert.ok(result);
   assert.equal(result.length, 2);
-  assert.equal(result[1]?.id, 'anthropic/claude-sonnet-4-5');
+  assert.equal(result[1]?.id, 'anthropic/claude-sonnet-5-6');
 });
 
 test('parsePiModels handles large model lists', () => {
@@ -93,12 +93,12 @@ test('parsePiModels skips duplicate default id', () => {
   const input =
     'provider         model                  context  max-out  thinking  images\n' +
     'default          some-model              128K      16K      yes        no\n' +
-    'anthropic        claude-sonnet-4-5       200K      64K      yes        yes\n';
+    'anthropic        claude-sonnet-5-6       200K      64K      yes        yes\n';
 
   const result = parsePiModels(input);
 
   assert.ok(result);
-  assert.equal(result.length, 3); // synthetic default + default/some-model + anthropic/claude-sonnet-4-5
+  assert.equal(result.length, 3); // synthetic default + default/some-model + anthropic/claude-sonnet-5-6
   assert.equal(result[0]?.id, 'default');
   assert.equal(result[1]?.id, 'default/some-model');
 });
@@ -563,13 +563,13 @@ function closeStdout(child: MockChildProcess) {
 }
 
 test('attachPiRpcSession emits status:initializing with model name', () => {
-  const { events } = createSession({ model: 'anthropic/claude-sonnet-4-5' });
+  const { events } = createSession({ model: 'anthropic/claude-sonnet-5-6' });
 
   const init = events.find(
     (e) => e.channel === 'agent' && e.type === 'status' && e.label === 'initializing',
   );
   assert.ok(init, 'should emit status:initializing');
-  assert.equal(init.model, 'anthropic/claude-sonnet-4-5');
+  assert.equal(init.model, 'anthropic/claude-sonnet-5-6');
 });
 
 test('attachPiRpcSession emits status:initializing with null model when model is null', () => {

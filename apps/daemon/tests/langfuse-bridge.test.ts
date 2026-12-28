@@ -2838,7 +2838,7 @@ describe('langfuse-bridge.reportRunCompletedFromDaemon', () => {
         db: makeDbWithListMessages({ 'conv-1': [] }),
         dataDir,
         run: makeRun({
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           reasoning: 'high',
           skillId: 'landing-page',
           designSystemId: 'mission-control',
@@ -2870,7 +2870,7 @@ describe('langfuse-bridge.reportRunCompletedFromDaemon', () => {
     const generation = bodyOf(batch, 'generation-create', 'llm');
 
     // Turn-level: trace metadata + tags carry it for filtering / grouping.
-    expect(trace.metadata.model).toBe('claude-sonnet-4-5');
+    expect(trace.metadata.model).toBe('claude-sonnet-5-6');
     expect(trace.metadata.reasoning).toBe('high');
     expect(trace.metadata.skillId).toBe('landing-page');
     expect(trace.metadata.designSystemId).toBe('mission-control');
@@ -2881,7 +2881,7 @@ describe('langfuse-bridge.reportRunCompletedFromDaemon', () => {
     expect(trace.metadata.stablePromptCacheMissReason).toBeNull();
     expect(trace.tags).toEqual(
       expect.arrayContaining([
-        'model:claude-sonnet-4-5',
+        'model:claude-sonnet-5-6',
         'skill:landing-page',
         'ds:mission-control',
         'client:desktop',
@@ -2898,7 +2898,7 @@ describe('langfuse-bridge.reportRunCompletedFromDaemon', () => {
 
     // Generation: model is a first-class Langfuse field (not just metadata),
     // and reasoning lands on modelParameters where Langfuse expects it.
-    expect(generation.model).toBe('claude-sonnet-4-5');
+    expect(generation.model).toBe('claude-sonnet-5-6');
     expect(generation.modelParameters).toEqual({ reasoning: 'high' });
   });
 

@@ -739,7 +739,7 @@ describe('scanRunEventsForUsageAnalytics', () => {
           data: {
             type: 'status',
             label: 'initializing',
-            model: 'claude-sonnet-4-5',
+            model: 'claude-sonnet-5-6',
           },
         },
         {

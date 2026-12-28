@@ -20,8 +20,8 @@ function reasoningOptions(ids: readonly string[]): RuntimeModelOption[] {
 const OPENCODE_FALLBACK_MODELS: RuntimeModelOption[] = [
   DEFAULT_MODEL_OPTION,
   {
-    id: 'anthropic/claude-sonnet-4-5',
-    label: 'anthropic/claude-sonnet-4-5',
+    id: 'anthropic/claude-sonnet-5-6',
+    label: 'anthropic/claude-sonnet-5-6',
   },
   {
     id: 'openai/gpt-5.6-sol',

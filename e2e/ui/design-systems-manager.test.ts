@@ -34,7 +34,7 @@ function baseConfig(): Record<string, unknown> {
     apiProtocol: 'anthropic',
     apiVersion: '',
     baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
     apiProviderBaseUrl: 'https://api.anthropic.com',
     agentId: 'codex',
     skillId: null,

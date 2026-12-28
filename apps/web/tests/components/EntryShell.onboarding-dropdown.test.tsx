@@ -16,9 +16,9 @@ describe('OnboardingDropdown', () => {
       <OnboardingDropdown
         label="Model"
         placeholder="Select a model"
-        value="claude-sonnet-4-5"
+        value="claude-sonnet-5-6"
         options={[
-          { value: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+          { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
           { value: 'gpt-5', label: 'GPT-5' },
         ]}
         onChange={vi.fn()}
@@ -27,7 +27,7 @@ describe('OnboardingDropdown', () => {
 
     expect(document.querySelector('select')).toBeNull();
 
-    const trigger = screen.getByRole('button', { name: /Claude Sonnet 4.5/ });
+    const trigger = screen.getByRole('button', { name: /Claude Sonnet 5.6/ });
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(trigger);
@@ -100,7 +100,7 @@ describe('OnboardingDropdown', () => {
         placeholder="Select a model"
         value="model-1"
         options={[
-          { value: 'model-1', label: 'Claude Sonnet 4.5' },
+          { value: 'model-1', label: 'Claude Sonnet 5.6' },
           { value: 'model-2', label: 'GPT-5' },
         ]}
         onChange={vi.fn()}
@@ -109,7 +109,7 @@ describe('OnboardingDropdown', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Claude Sonnet 4.5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Claude Sonnet 5.6/ }));
     const search = screen.getByRole('searchbox', { name: 'Search models' });
     expect(screen.getByRole('listbox', { name: 'Model' })).toBeTruthy();
 
