@@ -38,6 +38,7 @@ test('the signing matrix stages both Mac versions and only the Windows baseline'
     assert.deepEqual(JSON.parse(readFileSync(path)), { ...original, version });
   }
   assert.notEqual(invoke({ RUNNER_OS: 'macOS' }, '1.0.0-beta.4'), 0);
+  assert.notEqual(invoke({ RUNNER_OS: 'macOS' }, '1.0.0-beta.5'), 0);
   assert.equal(invoke({}), 0);
   assert.deepEqual(JSON.parse(readFileSync(path)), { ...original, version: rehearsalVersion });
 });
