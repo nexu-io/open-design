@@ -11,6 +11,8 @@
 
 ## Install or update
 
+Starting with 1.0.0-beta.5, verify your download with `gh attestation verify FILE -R nexu-io/open-design` (replace `FILE` with the installer name). Beta.4 has no GitHub attestations.
+
 ### Mac
 
 On macOS 13 or later, check **About This Mac** to choose your download.

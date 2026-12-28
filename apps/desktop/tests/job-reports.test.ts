@@ -30,6 +30,8 @@ function app(t) {
     now: () => f.now,
     policy: () => f.policy,
     enabled: () => f.enabled,
+    resumed: () => f.checking,
+    polling: () => f.polling,
     chinese: () => f.zh,
     forget(_identity, id) { f.forgotten.push(id); },
     confirmed(identity, report) {
@@ -70,7 +72,9 @@ function app(t) {
     const reg = reports.register({
       view: () => view,
       focused: () => w.focused,
-      focusOriginal: () => w.focusCount++,
+      verifyIdentity: async () => w.verified === undefined ? true : w.verified,
+      focusOriginal: jobId => { w.focusCount++; w.selected = jobId; },
+      rechecking: () => w.moving,
       progress: (values) => (w.samples = values),
       onInvalidate(fn) {
         w.clear = fn;
@@ -94,11 +98,11 @@ function app(t) {
   }
   return Object.assign(f, { open, reports });
 }
-async function denied(result, code = "FORBIDDEN") {
+async function denied(result, code = "FORBIDDEN", subcode = undefined) {
   const r = await result;
   assert.equal(r.ok, false);
   assert.equal(r.error.code, code);
-  assert.equal(r.error.subcode, undefined);
+  assert.equal(r.error.subcode, subcode);
 }
 it("requires exact signed top-level HTML evidence for the same navigation, frame, window and partition", async (t) => {
   const f = app(t),
@@ -258,13 +262,14 @@ it("limits each task across windows, reserves a terminal and deduplicates by hos
   assert.equal(f.proof[1][0].workspaceId, "other");
   f.notes[0].click();
   f.notes[0].click();
+  await Promise.resolve();
   assert.deepEqual([a.focusCount, b.focusCount], [1, 0]);
 });
 it("bounds live and retained tasks while allowing existing jobs to finish", async (t) => {
   const f = app(t),
     w = f.open();
   for (let i = 0; i < 16; i++) assert.deepEqual(await w.send({ ...running, jobId: "opengame/video/" + i }), ok);
-  await denied(w.send(), "QUOTA_EXCEEDED");
+  await denied(w.send(), "QUOTA_EXCEEDED", "jobs.capacity");
   await w.send({ ...done, jobId: "opengame/video/0" });
   assert.deepEqual(await w.send(), ok);
   w.load();
@@ -272,7 +277,7 @@ it("bounds live and retained tasks while allowing existing jobs to finish", asyn
     f.now += 100;
     assert.deepEqual(await w.send({ ...done, jobId: "opengame/video/" + i }), ok);
   }
-  await denied(w.send(), "QUOTA_EXCEEDED");
+  await denied(w.send(), "QUOTA_EXCEEDED", "jobs.capacity");
   await denied(w.send({ ...done, jobId: "opengame/video/0" }));
 });
 it("expires at 90 seconds without renewing duplicates and resumes only on higher sequences", async (t) => {
@@ -404,6 +409,8 @@ it("observes native navigation start, crashes, switch start and close and remove
         return () => (switchStart = undefined);
       },
       notification: () => note,
+      reveal() {},
+      async verifyIdentity() { return true; },
     },
     windowProgress(() => {}),
   );
@@ -428,6 +435,12 @@ it("observes native navigation start, crashes, switch start and close and remove
   close();
   note.emit("click");
   assert.deepEqual(actions, ["note", "restore", "show", "focus", "close"]);
+  for (const event of ["failed", "close"]) {
+    const dismiss = binding.notify("Task complete", assert.fail);
+    note.emit(event, {});
+    note.emit("click");
+    dismiss();
+  }
 });
 
 it("requires Active and both host identifiers inside the authorization chokepoint itself", async () => {
@@ -467,19 +480,23 @@ it("rejects duplicate or regressing sequences and terminal replays", async t => 
 });
 
 it("drops a delayed confirmation if the original account or grant changed", async t => {
-  for (const reason of ["switch", "revoke", "opt-out", "foreground"]) {
+  for (const reason of ["deliver", "switch", "workspace", "revoke", "opt-out", "foreground", "close"]) {
     const f = app(t), w = f.open(), pending = Promise.withResolvers();
     f.verified = pending.promise;
     await w.send();
-    const terminal = w.send(done);
+    const ack = await Promise.race([w.send(done), new Promise(resolve => setImmediate(resolve))]);
+    assert.deepEqual(ack, ok);
+    await denied(w.send({ ...done, seq: 3 }));
     assert.equal(f.proof.length, 1);
+    if (reason === "workspace") w.view.workspaceId = "changed";
+    if (reason === "close") w.reg.dispose();
     if (reason === "switch") w.view.hydrationId++;
     if (reason === "revoke") f.reports.revoke();
     if (reason === "opt-out") f.enabled = false;
     if (reason === "foreground") w.focused = true;
     pending.resolve(true);
-    await terminal;
-    assert.equal(f.notes.length, 0);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.notes.length, reason === "deliver" ? 1 : 0);
   }
 });
 
@@ -548,4 +565,175 @@ it("rejects an unsigned alias, a different scene, origin, frame, document or ide
     Object.assign(w.view, { url: site });
     assert.equal(w.port.valid(), false);
   }
+});
+
+// Use the real port and ACK path. Substitute only the isolated-world read/write.
+async function channelAck(w, input) {
+  const { attachJobChannel } = await import("../dist/job-channel.js");
+  const messages = [JSON.stringify({ id: 1, input })];
+  let ack;
+  const sender = w.view.sender;
+  sender.mainFrame = w.view.mainFrame;
+  sender.mainFrame.executeJavaScript = async () => true;
+  sender.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) => {
+    if (code.endsWith("?.read()")) return messages.shift();
+    const args = code.match(/\?\.ack\((.*)\)$/);
+    if (args) {
+      const [, ok, retryable] = JSON.parse("[" + args[1] + "]");
+      ack = { ok, retryable };
+    }
+    return true;
+  };
+  await new Promise(resolve => attachJobChannel(sender, w.port, resolve));
+  return ack;
+}
+
+it("marks the one-second view limit retryable and accepts the same terminal exactly once later", async t => {
+  const f = app(t), w = f.open();
+  await w.send();
+  for (let i = 1; i < 60; i++) await denied(w.send());
+  assert.deepEqual(await channelAck(w, done), { ok: false, retryable: true });
+  assert.equal(f.notes.length, 0);
+  f.now = 1000;
+  assert.deepEqual(await channelAck(w, done), { ok: true, retryable: false });
+  assert.deepEqual(await channelAck(w, done), { ok: false, retryable: false });
+  assert.equal(f.notes.length, 1);
+});
+
+it("distinguishes a short per-job throttle from replay and capacity on the job channel", async t => {
+  const f = app(t), w = f.open();
+  await w.send();
+  await w.send({ ...running, seq: 2 });
+  const third = { ...running, seq: 3 };
+  assert.deepEqual(await channelAck(w, third), { ok: false, retryable: true });
+  f.now = 1001;
+  assert.deepEqual(await channelAck(w, third), { ok: true, retryable: false });
+  assert.deepEqual(await channelAck(w, third), { ok: false, retryable: false });
+  for (let i = 0; i < 15; i++) await w.send({ ...running, jobId: "opengame/video/" + i });
+  assert.deepEqual(await channelAck(w, { ...running, jobId: "opengame/video/full" }), { ok: false, retryable: false });
+});
+
+it("accepts a higher terminal sequence after the view throttle and notifies only once", async t => {
+  const f = app(t), w = f.open();
+  assert.deepEqual(await w.send(), ok);
+  for (let i = 1; i < 60; i++) await denied(w.send());
+  assert.deepEqual(await channelAck(w, done), { ok: false, retryable: true });
+  assert.equal(f.notes.length, 0);
+  f.now = 1100;
+  const retry = { ...done, seq: 3 };
+  assert.deepEqual(await channelAck(w, retry), { ok: true, retryable: false });
+  assert.deepEqual(await channelAck(w, { ...done, seq: 4 }), { ok: false, retryable: false });
+  assert.deepEqual(f.proof.map(([, report]) => report), [retry]);
+  assert.equal(f.notes.length, 1);
+});
+
+it("accepts a newer progress or terminal report in place of a throttled job update", async t => {
+  for (const latest of [{ ...running, progress: 0.8, seq: 4 }, { ...done, seq: 4 }]) {
+    const f = app(t), w = f.open();
+    assert.deepEqual(await w.send(), ok);
+    assert.deepEqual(await w.send({ ...running, seq: 2 }), ok);
+    assert.deepEqual(await channelAck(w, { ...running, seq: 3 }), { ok: false, retryable: true });
+    f.now = 1100;
+    assert.deepEqual(await channelAck(w, latest), { ok: true, retryable: false });
+    if (latest.state === "RUNNING") {
+      assert.deepEqual(w.samples, [0.8]);
+      assert.deepEqual(await w.send({ ...done, seq: 5 }), ok);
+    }
+    assert.deepEqual(await channelAck(w, { ...done, seq: 6 }), { ok: false, retryable: false });
+    assert.equal(f.proof.length, 1);
+    assert.equal(f.notes.length, 1);
+  }
+});
+
+it("requires a higher sequence after an accepted active report loses its receipt", async t => {
+  const f = app(t), w = f.open();
+  // Only the host sees the first acceptance. The page has an unknown outcome.
+  assert.deepEqual(await w.send(running), ok);
+  f.now = 1100;
+  assert.deepEqual(await channelAck(w, running), { ok: false, retryable: false });
+  assert.deepEqual(await channelAck(w, { ...running, seq: 2 }), { ok: true, retryable: false });
+  assert.deepEqual(await channelAck(w, { ...done, seq: 3 }), { ok: true, retryable: false });
+  assert.equal(f.notes.length, 1);
+});
+
+it("rejects both sequence choices after an accepted terminal loses its receipt", async t => {
+  const f = app(t), w = f.open();
+  assert.deepEqual(await w.send(), ok);
+  assert.deepEqual(await w.send(done), ok);
+  assert.equal(f.notes.length, 1);
+  f.now = 1100;
+  for (const seq of [done.seq, done.seq + 1]) {
+    assert.deepEqual(await channelAck(w, { ...done, seq }), { ok: false, retryable: false });
+  }
+  assert.equal(f.proof.length, 1);
+  assert.equal(f.notes.length, 1);
+});
+
+it("waits for policy and workspace checks on a delivered click even after opt-out", async t => {
+  for (const change of ["none", "workspace", "policy", "document", "identity"]) {
+    const f = app(t), w = f.open();
+    await w.send();
+    await w.send(done);
+    const check = Promise.withResolvers(), move = Promise.withResolvers();
+    f.enabled = false;
+    f.checking = check.promise;
+    f.notes[0].click();
+    f.notes[0].click();
+    w.moving = move.promise;
+    f.checking = undefined;
+    check.resolve();
+    await Promise.resolve();
+    assert.equal(w.focusCount, 0);
+    if (change === "identity") w.verified = false;
+    if (change === "workspace") w.view.workspaceId = "new";
+    if (change === "policy") f.policy = null;
+    if (change === "document") w.load();
+    w.moving = undefined;
+    move.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(w.focusCount, change === "none" ? 1 : 0);
+    assert.equal(w.selected, change === "none" ? running.jobId : undefined);
+  }
+});
+
+it("acknowledges reports during routine polling but waits for the fresh grant on click", async t => {
+  for (const withdraw of [false, true]) {
+    const f = app(t), w = f.open();
+    const poll = Promise.withResolvers();
+    f.polling = poll.promise;
+    assert.deepEqual(await w.send(), ok);
+    assert.deepEqual(await w.send(done), ok);
+    f.notes[0].click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(w.focusCount, 0);
+    if (withdraw) f.policy = null;
+    f.polling = undefined;
+    poll.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(w.focusCount, withdraw ? 0 : 1);
+  }
+});
+
+it("suppresses delivery when the shared login changed in another window or cannot be checked", async t => {
+  for (const identity of [false, null]) {
+    const f = app(t), original = f.open(), sibling = f.open();
+    await original.send();
+    const confirmation = Promise.withResolvers();
+    f.verified = confirmation.promise;
+    const terminal = original.send(done);
+    sibling.view.workspaceId = "changed";
+    original.verified = identity;
+    confirmation.resolve(true);
+    await terminal;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(original.view.workspaceId, "w");
+    assert.equal(f.notes.length, 0);
+  }
+});
+
+it("does not notify or request evidence for a terminal-only history row", async t => {
+  const f = app(t), w = f.open();
+  assert.deepEqual(await w.send(done), ok);
+  assert.deepEqual(f.proof, []);
+  assert.deepEqual(f.notes, []);
 });

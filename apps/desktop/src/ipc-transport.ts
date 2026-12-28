@@ -5,6 +5,7 @@ import {
   type CapabilityDefinition,
   type CanonicalError,
   type JsonControlValue,
+  type LocalSubcode,
 } from "@open-design/bridge-contract";
 import {
   ViewRateLimiter,
@@ -31,7 +32,12 @@ export type InvokeResponse<TOut extends JsonControlValue = JsonControlValue> =
 
 export class CapabilityDenied extends Error {
   readonly code: "FORBIDDEN" | "QUOTA_EXCEEDED";
-  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED") { super(code); this.code = code; }
+  readonly subcode: LocalSubcode | undefined;
+  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED", subcode?: LocalSubcode) {
+    super(code);
+    this.code = code;
+    this.subcode = subcode;
+  }
 }
 
 export class CapabilityIpcTransport {
@@ -107,8 +113,8 @@ export class CapabilityIpcTransport {
         const closedOut = cap.outputSchema.parse(rawOut);
         return { ok: true, data: closedOut };
       } catch (error) {
-        const code = error instanceof CapabilityDenied ? error.code : "INTERNAL_ERROR";
-        return { ok: false, error: createCanonicalError(code, incidentId) };
+        const denial = error instanceof CapabilityDenied ? error : undefined;
+        return { ok: false, error: createCanonicalError(denial?.code ?? "INTERNAL_ERROR", incidentId, denial?.subcode) };
       }
     }, envelope.monotonicNowMs);
   }

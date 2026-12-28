@@ -81,7 +81,7 @@ function fixture(t) {
   };
   const watcher = watchReportPolicy(source, host);
   t.after(() => watcher.dispose());
-  return Object.assign(f, { watcher, host });
+  return Object.assign(f, { watcher, host, root });
 }
 it("does nothing without a pinned source, both roles and a built-in route", () => {
   for (const value of [
@@ -270,4 +270,79 @@ it("rejects signed pairs beyond the core 14-day TTL before scheduling an overflo
   await f.watcher.refresh();
   assert.equal(f.watcher.current(), null);
   assert.equal(f.host.load().config, 2);
+});
+
+it("loads only independent job pins and limits the public mount to explicitly approved builds", async t => {
+  const { reportSourceFromPins } = await import("../dist/job-source.js");
+  const { source: updater } = await import("../dist/update-source.js");
+  const pins = {
+    config: source.trustAnchors, releases: source.releaseTrustAnchors, allowPublicStudio: false,
+    minBundledConfigSequence: 2, minBundledReleasesSequence: 2,
+  };
+  const version = "1.0.0-beta.5";
+  assert.equal(bundledReportSource, null);
+  assert.equal(reportSourceFromPins(pins, "1.0.0-beta.999"), null);
+  assert.equal(reportSourceFromPins(pins, "1.0.0-beta.1000"), null);
+  for (const patch of [
+    { endpoint: source.endpoint }, { config: undefined }, { minBundledConfigSequence: 0 },
+    ...[a.priv, b.pub.trim(), c.pub, d.pub, "pending", updater.publicKeyPem].map(primaryRootPublicKeyPem =>
+      ({ config: { ...pins.config, primaryRootPublicKeyPem } })),
+  ]) assert.equal(reportSourceFromPins({ ...pins, ...patch }, version), null);
+  const f = fixture(t);
+  f.watcher.dispose();
+  for (const allowPublicStudio of [false, true]) {
+    const bundle = reportSourceFromPins({ ...pins, allowPublicStudio }, version);
+    assert.equal(bundle.endpoint, "https://desktop-updates.open-design.ai/jobs/v1/policy.json");
+    assert.equal(bundle.builtInDefaults.defaultShellVersion, version);
+    assert.equal(bundle.builtInDefaults.reportDocuments.length, allowPublicStudio ? 36 : 18);
+    const watcher = watchReportPolicy(bundle, f.host);
+    t.after(() => watcher.dispose());
+    assert.equal(watcher.pending, watcher.ready);
+    await watcher.ready;
+    assert.equal(watcher.pending, undefined);
+    assert.deepEqual(watcher.current().reportDocuments, allowPublicStudio ? [apps, site] : [apps]);
+    watcher.dispose();
+  }
+});
+
+it("restarts during an interrupted poll using only a newly fetched grant", async t => {
+  const f = fixture(t);
+  await f.watcher.ready;
+  const fetch = f.host.fetch, stalled = Promise.withResolvers();
+  f.host.fetch = () => stalled.promise;
+  const pending = f.watcher.refresh();
+  const restarted = watchReportPolicy(source, { ...f.host, fetch, ...reportCheckpoint(join(f.root, "floor.json")) });
+  t.after(() => restarted.dispose());
+  assert.equal(restarted.current(), null);
+  await restarted.ready;
+  assert.ok(restarted.current());
+  stalled.reject(Error("offline"));
+  await pending;
+  assert.equal(f.watcher.current(), null);
+});
+
+it("revokes before writing, keeps the floor in memory on failure and retries on the next poll", async t => {
+  const f = fixture(t);
+  await f.watcher.ready;
+  const save = f.host.save;
+  let active;
+  f.host.save = () => { active = f.watcher.current(); throw Error("disk full"); };
+  f.pair = signed(3, []);
+  await f.watcher.refresh();
+  assert.equal(active, null);
+  assert.equal(f.watcher.current(), null);
+  assert.equal(f.host.load().config, 2);
+  f.pair = signed(2);
+  await f.watcher.refresh();
+  assert.equal(f.watcher.current(), null);
+  f.pair = signed(4);
+  await f.watcher.refresh();
+  assert.equal(f.watcher.current(), null);
+  f.host.save = save;
+  await f.watcher.refresh();
+  assert.ok(f.watcher.current());
+  assert.equal(f.host.load().config, 4);
+  f.pair = signed(2);
+  await f.watcher.refresh();
+  assert.equal(f.watcher.current(), null);
 });
