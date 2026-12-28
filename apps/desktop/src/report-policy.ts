@@ -19,7 +19,8 @@ interface Checkpoint {
   configHash?: string | undefined;
   releasesHash?: string | undefined;
 }
-const checkpoint: z.ZodType<Checkpoint> = z.strictObject({
+const checkpoint = z.strictObject({
+  checking: z.literal(true).optional(),
   config: z.number().int().nonnegative(),
   releases: z.number().int().nonnegative(),
   revoked: z.boolean(),
@@ -40,19 +41,24 @@ interface Host {
   mdm(): PolicyEvaluationInput["mdm"];
   fetch(url: string, options: RequestInit): Promise<Pick<Response, "status" | "redirected" | "url" | "body">>;
   load(): Checkpoint;
+  begin(value: Checkpoint): void;
   save(value: Checkpoint): void;
   revoke(): void;
   onResume?(listener: () => void): () => void;
   onChange?(listener: () => void): () => void;
 }
 
-export function reportCheckpoint(filePath: string): Pick<Host, "load" | "save"> {
+export function reportCheckpoint(filePath: string): Pick<Host, "load" | "begin" | "save"> {
   const file = new SafeJsonFile({ filePath, schema: checkpoint, currentReaderVersion: 1, currentWriterVersion: 1 });
   return {
     load() {
       const saved = file.read();
       if (saved && saved.writerVersion !== 1) throw Error("Unknown policy checkpoint");
+      if (saved?.data.checking) throw Error("Incomplete policy checkpoint");
       return saved?.data ?? { config: 0, releases: 0, revoked: false };
+    },
+    begin(value) {
+      file.write({ ...value, checking: true });
     },
     save(value) {
       file.write(value);
@@ -138,7 +144,20 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
         clear();
       }
     }, 10_000);
+    // Fence the old grant before fetching. A failed final write must leave a
+    // durable denial, even if no more writes are possible before restart.
+    let rollback: Checkpoint | undefined;
+    function cancel() {
+      if (!rollback) return;
+      const value = rollback;
+      rollback = undefined;
+      try { host.save(value); } catch { clear(); }
+    }
     try {
+      const previous = host.load();
+      host.begin(previous);
+      rollback = previous;
+      controller.signal.addEventListener("abort", cancel, { once: true });
       const response = await host.fetch(url.href, {
         signal: controller.signal,
         credentials: "omit",
@@ -148,7 +167,6 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
       if (controller.signal.aborted) return;
       const pair = await readPair(response, url.href);
       if (controller.signal.aborted) return;
-      const previous = host.load();
       const now = host.now();
       const policy = evaluatePolicyCore({
         builtInDefaults: source.builtInDefaults,
@@ -182,14 +200,10 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
         )
           return clear();
       }
-      if (
-        previous.config !== next.config ||
-        previous.releases !== next.releases ||
-        previous.revoked !== next.revoked ||
-        previous.configHash !== next.configHash ||
-        previous.releasesHash !== next.releasesHash
-      )
-        host.save(next);
+      // From this point a withdrawal or takeover may have advanced the
+      // floors. Never restore the previous grant if committing fails.
+      rollback = undefined;
+      host.save(next);
       if (
         !policy.reportDocuments?.length ||
         policy.source !== "verified-envelopes" ||
@@ -209,6 +223,8 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
     } catch {
       if (!controller.signal.aborted) clear();
     } finally {
+      controller.signal.removeEventListener("abort", cancel);
+      cancel();
       clearTimeout(timeout);
     }
   }

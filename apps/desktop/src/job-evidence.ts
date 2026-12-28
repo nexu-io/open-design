@@ -107,6 +107,10 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     recent = recentJobResponses(recent, now);
     if (recent[0]) expiry = setTimeout(prune, Math.ceil(recent[0].at + earlyJobResponseMs - now));
   }
+  function* outstanding(slot: Slot) {
+    yield* slot.reading;
+    for (const request of requests.values()) if (request.kind !== "document") yield request.order;
+  }
   async function read(ref: JobResponseRef, targets: [string, Slot][]) {
     try {
       // A body evicted by Chromium supplies no confirmation.
@@ -127,7 +131,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     } finally {
       for (const [, slot] of targets) {
         slot.reading.delete(ref.order);
-        if (jobProofReady(slot.proof, slot.reading)) slot.settle?.();
+        if (jobProofReady(slot.proof, outstanding(slot))) slot.settle?.();
       }
     }
   }
@@ -249,14 +253,19 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       if (closed || !slot || slot.settle) return false;
       // The page may receive JSON before loadingFinished. Wait for outstanding
       // reads so an older body cannot win merely by resolving first.
-      if (!jobProofReady(slot.proof, slot.reading)) await new Promise<void>(resolve => {
-        const timeout = setTimeout(resolve, 1000);
+      if (!jobProofReady(slot.proof, outstanding(slot))) await new Promise<void>(resolve => {
+        // A same-revision contradiction needs a fresh poll. Allow Studio's
+        // 2.5 s history interval while staying inside the bridge ACK window.
+        let timeout = setTimeout(() => {
+          if (slot.proof?.conflict) timeout = setTimeout(resolve, 2500);
+          else resolve();
+        }, 1000);
         slot.settle = () => { clearTimeout(timeout); resolve(); };
       });
       if (closed || tracked.get(input.jobId) !== slot) return false;
       tracked.delete(input.jobId);
       const proof = slot.proof;
-      return jobProofReady(proof, slot.reading) && proof.state === input.state && performance.now() - proof.at < 30_000;
+      return jobProofReady(proof, outstanding(slot)) && proof.state === input.state && performance.now() - proof.at < 30_000;
     },
     close() {
       closed = true;

@@ -72,7 +72,7 @@ function app(t) {
     const reg = reports.register({
       view: () => view,
       focused: () => w.focused,
-      verifyReturn: async () => w.verified !== false,
+      verifyIdentity: async () => w.verified === undefined ? true : w.verified,
       focusOriginal: jobId => { w.focusCount++; w.selected = jobId; },
       rechecking: () => w.moving,
       progress: (values) => (w.samples = values),
@@ -410,7 +410,7 @@ it("observes native navigation start, crashes, switch start and close and remove
       },
       notification: () => note,
       reveal() {},
-      async verifyReturn() { return true; },
+      async verifyIdentity() { return true; },
     },
     windowProgress(() => {}),
   );
@@ -708,4 +708,27 @@ it("acknowledges reports during routine polling but waits for the fresh grant on
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(w.focusCount, withdraw ? 0 : 1);
   }
+});
+
+it("suppresses delivery when the shared login changed in another window or cannot be checked", async t => {
+  for (const identity of [false, null]) {
+    const f = app(t), original = f.open(), sibling = f.open();
+    await original.send();
+    const confirmation = Promise.withResolvers();
+    f.verified = confirmation.promise;
+    const terminal = original.send(done);
+    sibling.view.workspaceId = "changed";
+    original.verified = identity;
+    confirmation.resolve(true);
+    await terminal;
+    assert.equal(original.view.workspaceId, "w");
+    assert.equal(f.notes.length, 0);
+  }
+});
+
+it("does not notify or request evidence for a terminal-only history row", async t => {
+  const f = app(t), w = f.open();
+  assert.deepEqual(await w.send(done), ok);
+  assert.deepEqual(f.proof, []);
+  assert.deepEqual(f.notes, []);
 });

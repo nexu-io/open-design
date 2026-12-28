@@ -44,7 +44,7 @@ interface ReportWindow {
   view(): View | null;
   rechecking?(): Promise<void> | undefined;
   focused(): boolean;
-  verifyReturn(): Promise<boolean>;
+  verifyIdentity(action: "delivery" | "click"): Promise<boolean>;
   focusOriginal(jobId: string): void;
   progress(samples: readonly (number | undefined)[]): void;
   notify(title: string, click: () => void): () => void;
@@ -295,6 +295,9 @@ export class JobReports {
             if (!host.enabled() || win.focused() || await host.confirmed(identity, input) !== true) return;
             const pending = win.rechecking?.();
             if (pending) await pending;
+            // Another window can switch the shared session without navigating
+            // this one. Resolve the live identity after the result is proven.
+            if (!valid() || win.rechecking?.() || await win.verifyIdentity("delivery") !== true) return;
             const now = host.now();
             this.budget = this.budget.filter((t) => t > now - 60_000);
             if (
@@ -325,7 +328,7 @@ export class JobReports {
                     if (!valid()) return;
                     continue;
                   }
-                  if (!valid() || !await win.verifyReturn()) return;
+                  if (!valid() || !await win.verifyIdentity("click")) return;
                   if (host.resumed?.() || host.polling?.() || win.rechecking?.()) continue;
                   if (valid()) win.focusOriginal(input.jobId);
                   return;

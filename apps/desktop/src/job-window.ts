@@ -15,7 +15,7 @@ interface StudioBinding {
   probing(url: string): boolean;
   onSwitchStart(listener: () => void): () => void;
   notification(title: string): Notification;
-  verifyReturn(): Promise<boolean>;
+  verifyIdentity(action: "delivery" | "click"): Promise<boolean>;
   reveal(jobId: string): void;
 }
 
@@ -51,7 +51,7 @@ export function reportWindow(
     },
     rechecking: () => host.rechecking?.(),
     focused: () => win.isDestroyed() || win.isFocused(),
-    verifyReturn: host.verifyReturn,
+    verifyIdentity: host.verifyIdentity,
     focusOriginal(jobId) {
       if (win.isDestroyed()) return;
       revealEditor(win);

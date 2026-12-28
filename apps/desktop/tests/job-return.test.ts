@@ -277,3 +277,69 @@ it("locks a confirmed terminal even if an older read stalls past the confirmatio
   await nextTurn();
   assert.equal(await f.confirm(), false);
 });
+
+const result = (state, updatedAt) => JSON.stringify({ job: { ...saved, state, updatedAt } });
+
+it("confirms the newer terminal once when a later query returns old progress first", async t => {
+  for (const [state, expected] of [["completed", "SUCCEEDED"], ["failed", "FAILED"]]) {
+    for (const delayedBody of [false, true]) {
+      const f = await observer(t);
+      const finish = f.start(), body = Promise.withResolvers();
+      if (delayedBody) await finish(body.promise);
+      await f.exchange(query, result("running", 2));
+      await nextTurn();
+      const confirmed = f.evidence.confirm({ ...completed, state: expected });
+      if (delayedBody) body.resolve({ body: result(state, 3) });
+      else await finish(result(state, 3));
+      assert.equal(await confirmed, true);
+      assert.equal(await f.evidence.confirm({ ...completed, state: expected }), false);
+    }
+  }
+});
+
+it("waits for both bodies and the next poll when the same revision contradicts itself", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const reverse of [false, true]) {
+    const f = await observer(t);
+    const slow = Promise.withResolvers();
+    const first = f.start(), second = f.start();
+    await (reverse ? second : first)(slow.promise);
+    await (reverse ? first : second)(result("completed", 3));
+    await nextTurn();
+    let settled = false;
+    const confirmed = f.confirm().finally(() => { settled = true; });
+    await nextTurn();
+    assert.equal(settled, false);
+    slow.resolve({ body: result("failed", 3) });
+    await nextTurn();
+    assert.equal(settled, false);
+    t.mock.timers.tick(2500);
+    await nextTurn();
+    assert.equal(settled, false);
+    await f.exchange(query, result("completed", 4));
+    assert.equal(await confirmed, true);
+    assert.equal(await f.confirm(), false);
+  }
+});
+
+it("does not read or confirm history without an active registration", async t => {
+  const f = await observer(t, { track: false });
+  await f.exchange(query, result("completed", 3));
+  await nextTurn();
+  assert.equal(f.reads(), 0);
+  assert.equal(await f.confirm(), false);
+});
+
+it("never confirms either side of an unresolved same-revision conflict", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const state of ["SUCCEEDED", "FAILED"]) {
+    const f = await observer(t);
+    await f.exchange(query, result("completed", 3));
+    await f.exchange(query, result("failed", 3));
+    await nextTurn();
+    const confirmation = f.evidence.confirm({ ...completed, state });
+    t.mock.timers.tick(1000);
+    t.mock.timers.tick(2500);
+    assert.equal(await confirmation, false);
+  }
+});

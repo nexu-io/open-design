@@ -54,9 +54,9 @@ function requestJson(url: string, signal: AbortSignal, profile?: Session): Promi
   });
 }
 
-async function workspace(profile: Session, page: string, account: string): Promise<string | null> {
+async function workspace(profile: Session, page: string, account: string, timeout = 5000): Promise<string | null> {
   const url = new URL("auth/me", studioBase(page)).href;
-  const body = await requestJson(url, AbortSignal.timeout(5000), profile);
+  const body = await requestJson(url, AbortSignal.timeout(timeout), profile);
   const data = identity.parse(parseJobObject(new TextDecoder().decode(body)));
   return data.user.id === account ? data.activeWorkspaceId : null;
 }
@@ -128,11 +128,15 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
             (frame.origin !== main.origin && !frame.url.startsWith("about:")));
         },
         notification: title => new Notification({ title }),
-        async verifyReturn() {
+        async verifyIdentity(action) {
           const account = runtime.getState().session.activeAccountId;
           if (!account || !workspaceId) return false;
           const visit = route;
-          const [owns, id] = await Promise.all([live.get(partition)?.owns(), workspace(profile, view.getURL(), account)]);
+          const [owns, id] = await Promise.all([
+            live.get(partition)?.owns(),
+            // Reserve time for the report acknowledgement after a conflicting poll.
+            workspace(profile, view.getURL(), account, action === "delivery" ? 1200 : 5000),
+          ]).catch(() => [false, null]);
           if (visit !== route) return false;
           if (owns && id && id === workspaceId) return true;
           clear();
