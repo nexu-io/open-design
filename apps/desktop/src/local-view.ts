@@ -5,7 +5,7 @@ import { observeJobs, type JobEvidence } from "./job-evidence.js";
 import { workspace } from "./desktop-jobs.js";
 import { localChannel } from "./local-channel.js";
 import { localCloud } from "./local-cloud.js";
-import { detachLocalPort, type LocalPort } from "./local-agent.js";
+import { localDevice, detachLocalPort, type LocalPort } from "./local-agent.js";
 import { localCapabilities } from "./local-capabilities.js";
 import { studio } from "./project-route.js";
 import type { DesktopShellRuntime } from "./main.js";
@@ -13,6 +13,7 @@ import type { DesktopShellRuntime } from "./main.js";
 // Only a host-created editor may register. The signed policy ceiling, edge
 // marker, live main-frame loader, Studio identity and partition must all agree.
 export function attachLocalAgent(win: BrowserWindow, runtime: DesktopShellRuntime, ready: () => boolean): void {
+  if (process.platform !== "darwin" || process.arch !== "arm64") return;
   if (!runtime.manifest.localAgentEnabled || runtime.policy.source !== "verified-envelopes" || runtime.getState().boot.safeModeActive) return;
   const view = win.webContents, profile = view.session;
   let generation = 0;
@@ -65,11 +66,11 @@ export function attachLocalAgent(win: BrowserWindow, runtime: DesktopShellRuntim
       const cookie = cookies[0];
       if (!id || !valid() || cookies.length !== 1 || !cookie?.secure || !cookie.httpOnly ||
           !cookie.value || /[;\s]/.test(cookie.value)) return revoke();
-      const cloud = localCloud(account, id, cookie.value);
+      const cloud = localCloud(account, id, cookie.value, url => profile.resolveProxy(url));
       await cloud.verify(signal);
       if (!valid()) return revoke();
       const owner: LocalPort = {
-        account, workspace: id, hydration: session.hydrationId, profile, cloud, valid,
+        account, workspace: id, hydration: session.hydrationId, profile, cloud, valid, device: localDevice(runtime.dataRootDir),
         push(event) { if (valid()) channel?.push(event); },
       };
       port = owner;

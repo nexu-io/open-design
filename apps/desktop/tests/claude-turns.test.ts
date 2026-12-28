@@ -22,6 +22,9 @@ const fake = "data:text/javascript," + encodeURIComponent(`
 `);
 const hooks = registerHooks({
   resolve(spec, context, next) {
+    if (spec === "electron") return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(`
+      export const session = { defaultSession: { resolveProxy: url => globalThis.cli.resolveProxy(url) } };
+    `) };
     if (spec === "@open-design/desktop-adapters" && /\/(?:claude-probe|claude-turns)\.js$/.test(context.parentURL))
       return { shortCircuit: true, url: fake };
     return next(spec, context);
@@ -48,14 +51,25 @@ function fixture(t, mode = "") {
   const send = frame => sent.push(frame);
   globalThis.cli = {
     missing: mode === "missing",
-    async run(program, cwd, args, signal, start, line) {
+    async resolveProxy(url) {
+      assert.equal(url, "https://api.anthropic.com/");
+      return mode === "proxy-error" ? "SOCKS5 localhost:9999" : "PROXY proxy.example:8080";
+    },
+    async run(program, cwd, args, signal, start, line, proxy) {
+      assert.equal(proxy, "http://proxy.example:8080");
       const reply = value => line(JSON.stringify(value), send);
-      if (args[0] === "--version") return line(mode === "old" ? "2.1.247" : "2.1.259 (Claude Code)");
+      if (args[0] === "--version") return line(mode === "old" ? "2.1.247" : mode === "new" ? "2.2.0" : "2.1.259 (Claude Code)");
       if (args[0] === "auth") return reply({ loggedIn: mode !== "out" });
       argv.push(args);
       start(send);
       if (mode === "crash") throw Error("Process exited");
+      if (mode === "network") return reply({ type: "system", subtype: "api_retry", error_status: null });
+      if (mode === "quota") return reply({ type: "rate_limit_event", rate_limit_info: { status: "rejected", resetsAt: 1900000000 } });
+      if (mode === "limit") return reply({ type: "system", subtype: "api_retry", usage_limit: { resets_at: 1900000000 } });
+      if (mode === "no-reset") return reply({ type: "assistant", error: "rate_limit" });
+      if (mode === "warning") reply({ type: "rate_limit_event", rate_limit_info: { status: "allowed_warning" } });
       if (mode === "question") return reply({ type: "control_request" });
+      if (mode === "hook") return reply({ type: "system", subtype: "hook_started" });
       if (mode === "expired" && args.includes("--resume"))
         return reply({ type: "result", is_error: true, result: "No conversation found with session ID" });
       if (mode === "substitute") return reply({ ...init, model: "claude-haiku-5" });
@@ -63,7 +77,7 @@ function fixture(t, mode = "") {
       if (mode === "plugin") return reply({ ...init, plugins: [{ name: "other" }] });
       if (mode === "memory") return reply({ ...init, memory_paths: ["AGENTS.md"] });
       if (mode === "server") return reply({ ...init, mcp_servers: [{ name: "other" }] });
-      reply(init);
+      reply(mode === "switch-model" ? { ...init, model: "claude-opus-5" } : init);
       if (mode === "sandbox") {
         const url = JSON.parse(args[args.indexOf("--mcp-config") + 1]).mcpServers.studio.url;
         for (const name of ["bash", "read", "edit"]) {
@@ -99,6 +113,56 @@ it("rejects non-isolated launches before invoking the CLI", async t => {
   const f = fixture(t);
   await assert.rejects(f.run({ permissionMode: "full-access" }), { code: "NOT_ALLOWED" });
   assert.equal(f.argv.length, 0);
+});
+
+for (const mode of ["network", "proxy-error", "quota", "limit", "no-reset"]) {
+  it("distinguishes Claude provider failures without retrying or changing engines: " + mode, async t => {
+    const f = fixture(t, mode);
+    await assert.rejects(f.run(), {
+      code: ["network", "proxy-error"].includes(mode) ? "NETWORK_UNAVAILABLE" : "QUOTA_EXCEEDED",
+      resetsAt: ["quota", "limit"].includes(mode) ? 1900000000 : undefined,
+    });
+    assert.equal(f.argv.length, mode === "proxy-error" ? 0 : 1);
+  });
+}
+
+it("allows newer versions and does not treat a quota warning as exhaustion", async t => {
+  const newer = fixture(t, "new");
+  assert.equal((await claudeDriver.probe()).compatible, true);
+  await newer.run();
+  await fixture(t, "warning").run();
+});
+
+it("keeps the Claude session when switching models", async t => {
+  const f = fixture(t, "switch-model");
+  await f.run({ resume: session, model: "opus" });
+  assert.equal(f.argv.length, 1);
+  const args = f.argv[0];
+  assert.equal(args[args.indexOf("--model") + 1], "opus");
+  assert.equal(args[args.indexOf("--resume") + 1], session);
+  assert.equal(f.events[0].threadId, session);
+});
+
+it("persists the same subscription reset time the user receives", async t => {
+  fixture(t, "quota");
+  const root = await mkdtemp(join(tmpdir(), "od-claude-limit-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const received = [], saved = [];
+  const expected = "CLAUDE_QUOTA_EXCEEDED " + new Date(1900000000 * 1000).toISOString();
+  const cloud = {
+    async list() { return tools; },
+    async save(batch) { saved.push(...batch); return batch.at(-1).seq; },
+    async finish(status, _signal, _changed, error) {
+      assert.equal(status, "failed");
+      assert.equal(error, expected);
+    },
+  };
+  const cwd = await localChatDirectory(root, "A", "w", "chat");
+  await new LocalTurn(claudeDriver, cwd, input, cloud, {
+    turnId: "test", instructions: "Trusted", mcp: { expiresAt: Date.now() + 60000 },
+  }, event => received.push(event)).done;
+  assert.deepEqual(saved, received);
+  assert.deepEqual(received.at(-1).event, { type: "turn.failed", error: expected });
 });
 
 it("routes namespaced shell and file tools through the host to the cloud exactly once", async t => {
@@ -166,7 +230,7 @@ it("rejects unavailable models before sending a prompt", async t => {
   assert.equal(f.sent.length, 0);
 });
 
-for (const mode of ["unsafe", "plugin", "memory", "server", "prompt", "denied", "Write",
+for (const mode of ["unsafe", "plugin", "hook", "memory", "server", "prompt", "denied", "Write",
   "tool:Bash", "tool:PowerShell", "tool:Read", "tool:Edit", "tool:mcp__other__read", "tool:mcp__studio__unknown",
   "tool:bash", "tool:read", "tool:edit", "tool:mcp__studio__bash"]) {
   it("denies local or unexpected capabilities without a prompt: " + mode, { timeout: 2500 }, async t => {

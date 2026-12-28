@@ -39,11 +39,13 @@ export interface LocalAgentDriver {
   start(input: DriverInput, signal: AbortSignal): LocalRun;
 }
 
-type FailureCode = "SIGNED_OUT" | "NOT_INSTALLED" | "INCOMPATIBLE" | "MODEL_UNAVAILABLE" | "INTERACTION_REQUIRED" | "NOT_ALLOWED";
+type FailureCode = "SIGNED_OUT" | "NOT_INSTALLED" | "INCOMPATIBLE" | "MODEL_UNAVAILABLE" | "INTERACTION_REQUIRED" | "NOT_ALLOWED" | "QUOTA_EXCEEDED" | "NETWORK_UNAVAILABLE";
 export class DriverFailure extends Error {
   readonly code: FailureCode;
-  constructor(code: FailureCode) {
+  readonly resetsAt: number | undefined;
+  constructor(code: FailureCode, resetsAt?: number) {
     super(code);
     this.code = code;
+    this.resetsAt = resetsAt;
   }
 }

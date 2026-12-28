@@ -17,6 +17,7 @@ export class LocalTurn {
   private readonly cloud: Cloud;
   private lease: NodeJS.Timeout | undefined;
   private stopped = false;
+  private interrupted = false;
   private execution: LocalRun | undefined;
 
   constructor(driver: LocalAgentDriver, cwd: string, input: LocalStartInput, cloud: Cloud, grant: LocalGrant, push: (event: LocalEvent) => void) {
@@ -25,7 +26,8 @@ export class LocalTurn {
     this.done = this.run(driver, cwd, input, grant);
   }
 
-  stop(): void {
+  stop(interrupted = false): void {
+    this.interrupted ||= interrupted;
     this.stopped = true;
     this.controller.abort();
     this.execution?.stop();
@@ -103,7 +105,11 @@ export class LocalTurn {
       if (resume) persist = cursor => state.write({ id: resume!, catalog, cursor });
       status = "completed";
     } catch (reason) {
-      if (reason instanceof DriverFailure) error = driver.id.toUpperCase() + "_" + reason.code;
+      if (signal.aborted) this.interrupted ||= !this.stopped;
+      else if (reason instanceof DriverFailure) {
+        error = driver.id.toUpperCase() + "_" + reason.code;
+        if (reason.resetsAt) error += " " + new Date(reason.resetsAt * 1000).toISOString();
+      }
     } finally {
       if (this.execution) {
         try { localFilesChanged = (await readdir(cwd)).length > 0; }
@@ -112,14 +118,15 @@ export class LocalTurn {
       clearTimeout(timeout);
       clearTimeout(this.lease);
       this.controller.abort();
-      if (this.stopped) status = "stopped";
+      if (this.interrupted) { status = "failed"; error = "INTERRUPTED"; }
+      else if (this.stopped) status = "stopped";
       try {
         this.events.add(status === "completed" ? { type: "turn.completed" } :
-          { type: "turn.failed", error: this.stopped ? "Stopped" : error });
+          { type: "turn.failed", error: status === "stopped" ? "Stopped" : error });
       } catch { status = "failed"; }
       const saved = await this.events.close(this.stopped ? 350 : 3000);
       if (!saved && status === "completed") status = "failed";
-      if (this.stopped && !saved) status = "stopped";
+      if (this.stopped && !this.interrupted && !saved) status = "stopped";
       const budget = this.stopped ? 700 : 1800;
       const finish = () => this.cloud.finish(status, AbortSignal.timeout(budget), localFilesChanged, error);
       const cursor = await finish().catch(finish);

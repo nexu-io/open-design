@@ -1,17 +1,21 @@
 import { CapabilityDenied } from "./ipc-transport.js";
-import { request } from "node:https";
+import * as https from "node:https";
+import { systemProxy } from "./local-proxy.js";
 import type { IncomingMessage } from "node:http";
 
 // Node HTTPS does not follow redirects, access the Chromium cache, run
 // service workers or attach ambient cookies. Never include response text
 // or headers in exceptions that could reach crash reporting.
-function jsonRequest(
-  url: string, headers: Record<string, string>, signal: AbortSignal, method: string, body?: object,
+async function jsonRequest(
+  url: string, headers: Record<string, string>, signal: AbortSignal, method: string, body?: object, resolveProxy?: (url: string) => Promise<string>,
 ): Promise<IncomingMessage> {
   signal.throwIfAborted();
+  const proxy = resolveProxy && await systemProxy(resolveProxy, url);
+  signal.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const req = request(url, { method, signal, headers: { ...headers, "Cache-Control": "no-store" } });
-    req.on("error", () => reject(Error("Studio network error")));
+    const agent = proxy ? new https.Agent({ proxyEnv: { HTTPS_PROXY: proxy } }) : undefined;
+    const req = https.request(url, { method, signal, agent, headers: { ...headers, "Cache-Control": "no-store" } });
+    req.on("error", () => reject(new CapabilityDenied("TRANSIENT_IO")));
     req.once("response", response => {
       if (![200, 201, 202, 204].includes(response.statusCode ?? 0)) {
         response.destroy();
@@ -24,9 +28,9 @@ function jsonRequest(
 }
 
 export async function localJson(
-  url: string, headers: Record<string, string>, signal: AbortSignal, body?: object,
+  url: string, headers: Record<string, string>, signal: AbortSignal, body?: object, resolveProxy?: (url: string) => Promise<string>,
 ): Promise<unknown> {
-  const response = await jsonRequest(url, { ...headers, "Content-Type": "application/json" }, signal, body ? "POST" : "GET", body);
+  const response = await jsonRequest(url, { ...headers, "Content-Type": "application/json" }, signal, body ? "POST" : "GET", body, resolveProxy);
   const chunks: Buffer[] = [];
   let length = 0;
   for await (const chunk of response) {

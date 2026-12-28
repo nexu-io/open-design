@@ -20,6 +20,7 @@ for (const crash of [false, true]) {
 test "$CLAUDE_CODE_RESTRICTED:$CLAUDE_CODE_DISABLE_CLAUDE_MDS:$CLAUDE_CODE_DISABLE_ATTACHMENTS" = "1:1:1" || exit 1
 test "$ENABLE_CLAUDEAI_MCP_SERVERS" = false || exit 1
 test "$MCP_TOOL_TIMEOUT" -gt 300000 && test "$CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT" -gt 300000 || exit 1
+test "$HTTPS_PROXY" = "http://proxy.example:8080" && test "$NO_PROXY" = "localhost,127.0.0.1,::1" || exit 1
 sleep 20 &
 echo $$ $!
 ` + (crash ? "exit 7\n" : "wait\n"), { mode: 0o700 });
@@ -38,7 +39,7 @@ echo $$ $!
             console.log(line);
             if (mode === "stop") stop.abort();
             return false;
-          }));
+          }, "http://proxy.example:8080"));
       `;
       const { stdout } = await promisify(execFile)(process.execPath,
         ["--input-type=module", "-e", script, file, agent, crash ? "crash" : "stop"], { env: { HOME: home } });

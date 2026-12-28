@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
-import { localChatDirectory } from "@open-design/desktop-adapters";
-import { dialog, type BrowserWindow, type Session } from "electron";
+import { localChatDirectory, SafeJsonFile } from "@open-design/desktop-adapters";
+import { dialog, powerMonitor, powerSaveBlocker, type BrowserWindow, type Session } from "electron";
 import type { LocalStartInput, LocalTarget } from "@open-design/bridge-contract";
 import type { DesktopShellRuntime } from "./main.js";
 import type { Cloud, LocalEvent } from "./local-cloud.js";
@@ -8,6 +11,16 @@ import { localDriver } from "./local-drivers.js";
 import { LocalTurn } from "./local-turn.js";
 import copy from "./i18n/codex.json" with { type: "json" };
 import { CapabilityDenied } from "./ipc-transport.js";
+
+export interface LocalDevice { deviceId: string; deviceName: string }
+export function localDevice(root: string): LocalDevice {
+  const file = new SafeJsonFile({
+    filePath: join(root, "local-agent-device.json"), schema: z.uuid(),
+    currentReaderVersion: 1, currentWriterVersion: 1, lockTimeoutMs: 0,
+  });
+  const deviceId = file.writeIfMissing(randomUUID()).data;
+  return { deviceId, deviceName: "OpenDesign " + deviceId.slice(0, 6).toUpperCase() };
+}
 
 export interface LocalOwner {
   account: string;
@@ -19,6 +32,7 @@ export interface LocalPort extends LocalOwner {
   valid(): boolean;
   push(event: LocalEvent): void;
   cloud: Cloud;
+  device: LocalDevice;
 }
 interface Active {
   owner: LocalOwner;
@@ -48,11 +62,11 @@ export function confirmLocalQuit(win: BrowserWindow, runtime: DesktopShellRuntim
   } catch { console.warn("Quit confirmation unavailable"); return false; }
 }
 
-export function stopLocalAgent(runtime: DesktopShellRuntime): Promise<void> | undefined {
+export function stopLocalAgent(runtime: DesktopShellRuntime, interrupted = false): Promise<void> | undefined {
   const item = active.get(runtime);
   if (!item) return;
   item.controller.abort();
-  item.turn?.stop();
+  item.turn?.stop(interrupted);
   return item.done;
 }
 
@@ -91,7 +105,10 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
   };
   active.set(runtime, item);
   function stop() { if (active.get(runtime) === item) void stopLocalAgent(runtime); }
-  const detach = runtime.appScope.addCleanup(stop);
+  const suspend = () => { if (active.get(runtime) === item) void stopLocalAgent(runtime, true); };
+  const detach = runtime.appScope.addCleanup(suspend);
+  let blocker: number | undefined;
+  powerMonitor.on("suspend", suspend);
   const changed = (_: unknown, cookie: Electron.Cookie) => { if (cookie.name === "om_session") stop(); };
   profile.cookies.on("changed", changed);
   const timer = setInterval(() => {
@@ -102,11 +119,13 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
 
   async function execute(): Promise<void> {
     signal.throwIfAborted();
+    try { blocker = powerSaveBlocker.start("prevent-app-suspension"); }
+    catch { console.warn("Automatic sleep prevention unavailable"); }
     await cloud.verify(signal);
     if (!port.valid() || signal.aborted) return denied();
     const cwd = await localChatDirectory(runtime.dataRootDir, account, workspace, input.chatId);
     if (!port.valid() || signal.aborted) return denied();
-    const grant = await cloud.create(input);
+    const grant = await cloud.create(input, port.device);
     item.id = grant.turnId;
     if (signal.aborted) {
       await cloud.finish("stopped", AbortSignal.timeout(1200));
@@ -124,6 +143,11 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
   }).finally(() => {
     controller.abort();
     clearInterval(timer);
+    powerMonitor.off("suspend", suspend);
+    if (blocker !== undefined) {
+      try { powerSaveBlocker.stop(blocker); }
+      catch { console.warn("Could not release sleep blocker"); }
+    }
     profile.cookies.off("changed", changed);
     detach();
     active.delete(runtime);

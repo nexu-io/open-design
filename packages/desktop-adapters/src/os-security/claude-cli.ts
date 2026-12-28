@@ -10,6 +10,7 @@ export async function runClaudeCli(
   program: Program, cwd: string, args: string[], signal: AbortSignal,
   start: (send: SendFrame) => void,
   line: (text: string, send: SendFrame) => boolean,
+  proxy?: string,
 ): Promise<void> {
   const home = homedir();
   if (program.agent !== "claude" || !isDeepStrictEqual(program, await findAgent("claude", home))) throw Error("Installation changed");
@@ -18,6 +19,7 @@ export async function runClaudeCli(
   // or profile discovery read additional local content on behalf of a prompt.
   const env = {
     ...agentEnvironment(program.file, home),
+    ...(proxy && { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, NO_PROXY: "localhost,127.0.0.1,::1" }),
     CLAUDE_CODE_RESTRICTED: "1", CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
     ENABLE_TOOL_SEARCH: "false", DISABLE_AUTOUPDATER: "1",
     // HTTP MCP defaults to a 60s request deadline. Leave room for a 5-minute

@@ -12,7 +12,7 @@ export function createHostInfoCapability(
   manifest: DistributionManifest,
   isSafeMode: () => boolean,
   getVersion: () => Promise<string> = async () => (await import("electron")).app.getVersion(),
-  probe?: () => Promise<NonNullable<HostInfo["localAgents"]>>,
+  probe?: () => Promise<Pick<HostInfo, "localAgents" | "localAgentIssues" | "deviceId" | "deviceName">>,
 ): CapabilityDefinition<Record<string, never>, HostInfo, AuthorizedCall<Record<string, never>>> {
   return defineCapability<Record<string, never>, HostInfo, AuthorizedCall<Record<string, never>>>({
     name: "host.info",
@@ -33,8 +33,8 @@ export function createHostInfoCapability(
               ? "linux"
               : "darwin",
         arch: process.arch === "x64" ? "x64" : "arm64",
-        features: !isSafeMode() && agents?.length ? ["localAgent.v1"] : [],
-        ...(!isSafeMode() && agents && { localAgents: agents }),
+        features: !isSafeMode() && agents?.localAgents?.length ? ["localAgent.v1"] : [],
+        ...(!isSafeMode() && agents && agents),
         safeMode: isSafeMode(),
       };
     },

@@ -27,7 +27,7 @@ export function localCapabilities(runtime: DesktopShellRuntime, port: LocalPort,
   }
   let probes: ReturnType<typeof availableAgents> | undefined;
   transport.register(createHostInfoCapability(runtime.manifest, () => runtime.getState().boot.safeModeActive,
-    undefined, () => probes ??= availableAgents(signal)));
+    undefined, async () => ({ ...port.device, ...await (probes ??= availableAgents(signal)) })));
   add("start", LocalStart, z.strictObject({ turnId: z.string() }), actions.start);
   add("stop", LocalStop, z.null(), actions.stop);
   add("replay", LocalReplay, z.strictObject({

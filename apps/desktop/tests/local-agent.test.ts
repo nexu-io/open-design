@@ -20,8 +20,8 @@ const hooks = registerHooks({
     return next(name, context);
   },
 });
-const { setup, dialog } = await import("./account-fixture.ts");
-const { localActions, runningLocalAgent, stopLocalAgent, detachLocalPort } = await import("../dist/local-agent.js");
+const { setup, dialog, powerSaveBlocker, powerMonitor } = await import("./account-fixture.ts");
+const { localActions, localDevice, runningLocalAgent, stopLocalAgent, detachLocalPort } = await import("../dist/local-agent.js");
 const { localCapabilities } = await import("../dist/local-capabilities.js");
 hooks.deregister();
 
@@ -31,6 +31,9 @@ const budget = { timeout: 6000 };
 async function fixture(t: TestContext, mode = "normal") {
   const f = await setup(t);
   const profile = await f.attempt("A");
+  const blockers = new Set();
+  powerSaveBlocker.start = type => { blockers.add(type); return 42; };
+  powerSaveBlocker.stop = id => { if (id === 42) blockers.delete("prevent-app-suspension"); };
   profile.cookies = Object.assign(new EventEmitter(), profile.cookies);
   const token = randomUUID(), messages = [], events = [], results = [];
   const closed = Promise.withResolvers<void>(), ready = Promise.withResolvers<void>();
@@ -52,7 +55,7 @@ async function fixture(t: TestContext, mode = "normal") {
       } };
   };
   const port = {
-    profile, account: "A", workspace: "w", hydration: f.state().hydrationId, valid: () => true,
+    profile, device: localDevice(f.runtime.dataRootDir), account: "A", workspace: "w", hydration: f.state().hydrationId, valid: () => true,
     push: event => events.push(event),
     async ask() { prompts++; assert.fail("Unexpected native approval"); },
     cloud: {
@@ -70,7 +73,7 @@ async function fixture(t: TestContext, mode = "normal") {
   };
   const actions = localActions(f.runtime, port);
   t.after(async () => { await stopLocalAgent(f.runtime); delete globalThis.fixtureWorker; });
-  return { ...f, actions, port, events, messages, token, results, reserve, release,
+  return { ...f, actions, port, events, messages, token, results, reserve, release, blockers,
     counts: () => [prompts, creations], ready: ready.promise, finished: finished.promise, closed: closed.promise, crash: closed.resolve,
     receive: value => receive(value) };
 }
@@ -109,10 +112,11 @@ for (const mode of ["missing", "signed-out", "crash"]) it("finishes failed on " 
     mode === "signed-out" ? "CODEX_SIGNED_OUT" : "Local agent failed");
 });
 
-for (const reason of ["switch", "logout", "quit", "stop"]) it("stops and finishes once on " + reason, budget, async t => {
+for (const reason of ["switch", "logout", "quit", "stop", "suspend"]) it("stops and finishes once on " + reason, budget, async t => {
   const f = await fixture(t);
   const first = await f.actions.start(input);
   await f.ready;
+  assert.ok(f.blockers.has("prevent-app-suspension"));
   assert.deepEqual(await f.actions.start(input), first);
   await assert.rejects(f.actions.start({ ...input, prompt: "different" }), { code: "CONFLICT" });
   assert.deepEqual(f.counts(), [0, 1]);
@@ -133,11 +137,16 @@ for (const reason of ["switch", "logout", "quit", "stop"]) it("stops and finishe
     dialog.showMessageBoxSync = () => 1;
     f.quit();
     assert.equal(await f.exited, 0);
-  } else await f.actions.stop(target);
+  } else if (reason === "suspend") powerMonitor.emit("suspend");
+  else await f.actions.stop(target);
   await f.closed;
   await f.finished;
   await tick();
-  assert.deepEqual(f.results, ["stopped"]);
+  assert.equal(f.blockers.size, 0);
+  if (reason === "quit" || reason === "suspend") {
+    assert.deepEqual(f.results, ["failed"]);
+    if (reason === "suspend") assert.equal(f.events.at(-1).event.error, "INTERRUPTED");
+  } else assert.deepEqual(f.results, ["stopped"]);
 });
 
 it("finishes a reservation returned after logout without starting Codex", budget, async t => {
@@ -246,10 +255,13 @@ it("only advertises compatible installed engines with usable auth", budget, asyn
   try {
     for (const change of [{ installed: false }, { compatible: false }, { auth: "out" }]) {
       drivers[0].probe = async () => ({ ...info, ...change });
-      assert.deepEqual(await availableAgents(), []);
+      const probed = await availableAgents();
+      assert.deepEqual(probed.localAgents, []);
+      assert.equal(probed.localAgentIssues[0].code, "installed" in change ? "NOT_INSTALLED" :
+        "auth" in change ? "SIGNED_OUT" : "INCOMPATIBLE");
     }
     drivers[0].probe = async () => info;
-    assert.deepEqual(await availableAgents(), [{ id: "codex", version: "1.2.3", auth: "in", models: ["a"] }]);
+    assert.deepEqual((await availableAgents()).localAgents, [{ id: "codex", version: "1.2.3", auth: "in", models: ["a"] }]);
   } finally { drivers.forEach((driver, index) => { driver.probe = original[index]; }); }
 });
 
@@ -335,4 +347,33 @@ it("reopens a missing Codex session using reference history without running a se
   assert.deepEqual(f.messages.filter(msg => /^(thread|turn)\//.test(msg.method)).map(msg => msg.method),
     ["thread/resume", "thread/start", "turn/start"]);
   assert.match(f.messages.at(-1).params.input[0].text, /history/);
+});
+
+it("persists a random device identity across restarts without using a host name", budget, async t => {
+  const f = await fixture(t);
+  const device = f.port.device;
+  assert.deepEqual(device, localDevice(f.runtime.dataRootDir));
+  assert.match(device.deviceId, /^[0-9a-f-]{36}$/);
+  assert.equal(device.deviceName, "OpenDesign " + device.deviceId.slice(0, 6).toUpperCase());
+  assert.notEqual(localDevice(join(f.runtime.dataRootDir, "fresh")).deviceId, device.deviceId);
+});
+
+for (const [code, expected] of [
+  ["usageLimitExceeded", "CODEX_QUOTA_EXCEEDED 2030-01-01T00:00:00.000Z"],
+  [{ responseStreamDisconnected: {} }, "CODEX_NETWORK_UNAVAILABLE"],
+  ["unauthorized", "CODEX_SIGNED_OUT"],
+  ["modelNotFound", "CODEX_MODEL_UNAVAILABLE"],
+]) it("classifies provider failure as " + expected, budget, async t => {
+  const f = await fixture(t);
+  await f.actions.start(input);
+  await f.ready;
+  f.receive({ method: "account/rateLimits/updated", params: {
+    rateLimits: { primary: { usedPercent: 100, resetsAt: 1893456000 } },
+  } });
+  f.receive({ method: "turn/completed", params: { threadId: "thread",
+    turn: { status: "failed", error: { codexErrorInfo: code, message: f.token } } } });
+  await f.finished;
+  assert.equal(f.events.at(-1).event.error, expected);
+  assert.ok(!JSON.stringify(f.events).includes(f.token));
+  assert.deepEqual(f.results, ["failed"]);
 });
