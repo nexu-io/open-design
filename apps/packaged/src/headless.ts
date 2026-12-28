@@ -72,6 +72,8 @@ function resolveHeadlessConfig(): PackagedConfig {
     updateMetadataUrl: process.env.OD_UPDATE_METADATA_URL?.trim() || null,
     posthogKey: process.env.POSTHOG_KEY?.trim() || null,
     posthogHost: process.env.POSTHOG_HOST?.trim() || null,
+    tracertSpmA: process.env.TRACERT_SPMA?.trim() || null,
+    tracertEndpoint: process.env.TRACERT_ENDPOINT?.trim() || null,
     velaWebUrl: amrEndpointBinding?.webUrl ?? (process.env.OD_VELA_WEB_URL?.trim() || null),
     velaWebUrls: (() => {
       try {

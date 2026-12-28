@@ -566,6 +566,8 @@ async function writeAssembledApp(
         ...(config.telemetryRelayUrl == null ? {} : { telemetryRelayUrl: config.telemetryRelayUrl }),
         ...(config.posthogKey == null ? {} : { posthogKey: config.posthogKey }),
         ...(config.posthogHost == null ? {} : { posthogHost: config.posthogHost }),
+        ...(config.tracertSpmA == null ? {} : { tracertSpmA: config.tracertSpmA }),
+        ...(config.tracertEndpoint == null ? {} : { tracertEndpoint: config.tracertEndpoint }),
         ...(config.portable ? {} : { namespaceBaseRoot: config.roots.runtime.namespaceBaseRoot }),
       },
       null,

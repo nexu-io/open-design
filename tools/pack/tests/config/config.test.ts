@@ -6,6 +6,8 @@ import { resolveToolPackConfig, WORKSPACE_ROOT } from "@/config/index.js";
 const savedTelemetryRelayUrl = process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL;
 const savedPosthogKey = process.env.POSTHOG_KEY;
 const savedPosthogHost = process.env.POSTHOG_HOST;
+const savedTracertSpmA = process.env.TRACERT_SPMA;
+const savedTracertEndpoint = process.env.TRACERT_ENDPOINT;
 const savedAmrProfile = process.env.OPEN_DESIGN_AMR_PROFILE;
 const savedVelaWebUrl = process.env.OD_VELA_WEB_URL;
 const savedVelaWebUrlProd = process.env.OD_VELA_WEB_URL_PROD;
@@ -38,6 +40,16 @@ afterEach(() => {
     delete process.env.POSTHOG_HOST;
   } else {
     process.env.POSTHOG_HOST = savedPosthogHost;
+  }
+  if (savedTracertSpmA == null) {
+    delete process.env.TRACERT_SPMA;
+  } else {
+    process.env.TRACERT_SPMA = savedTracertSpmA;
+  }
+  if (savedTracertEndpoint == null) {
+    delete process.env.TRACERT_ENDPOINT;
+  } else {
+    process.env.TRACERT_ENDPOINT = savedTracertEndpoint;
   }
   if (savedAmrProfile == null) {
     delete process.env.OPEN_DESIGN_AMR_PROFILE;
@@ -190,6 +202,34 @@ describe("resolveToolPackConfig PostHog analytics", () => {
     process.env.POSTHOG_HOST = "https://eu.i.posthog.com///";
     const config = resolveToolPackConfig("mac");
     expect(config.posthogHost).toBe("https://eu.i.posthog.com");
+  });
+});
+
+describe("resolveToolPackConfig Tracert analytics", () => {
+  it("bakes TRACERT_SPMA and TRACERT_ENDPOINT into packaged config when set", () => {
+    process.env.TRACERT_SPMA = "2";
+    process.env.TRACERT_ENDPOINT = "https://collector.example.invalid/t/events///";
+    const config = resolveToolPackConfig("mac", { namespace: "tracert-test" });
+    expect(config.tracertSpmA).toBe("2");
+    expect(config.tracertEndpoint).toBe("https://collector.example.invalid/t/events");
+  });
+
+  it("omits Tracert config for fork builds without env vars", () => {
+    delete process.env.TRACERT_SPMA;
+    delete process.env.TRACERT_ENDPOINT;
+    const config = resolveToolPackConfig("mac", { namespace: "tracert-test" });
+    expect(config.tracertSpmA).toBeUndefined();
+    expect(config.tracertEndpoint).toBeUndefined();
+  });
+
+  it("rejects TRACERT_SPMA with whitespace and invalid TRACERT_ENDPOINT URLs", () => {
+    process.env.TRACERT_SPMA = "site 2";
+    expect(() => resolveToolPackConfig("mac")).toThrow(/TRACERT_SPMA contains whitespace/);
+    process.env.TRACERT_SPMA = "2";
+    process.env.TRACERT_ENDPOINT = "not-a-url";
+    expect(() => resolveToolPackConfig("mac")).toThrow(/TRACERT_ENDPOINT must be an absolute URL/);
+    process.env.TRACERT_ENDPOINT = "https://collector.example.invalid/t/events?foo=bar";
+    expect(() => resolveToolPackConfig("mac")).toThrow(/TRACERT_ENDPOINT must not include query or hash/);
   });
 });
 

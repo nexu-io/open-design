@@ -327,6 +327,8 @@ env:
   OPEN_DESIGN_TELEMETRY_RELAY_URL: ${{ vars.OPEN_DESIGN_TELEMETRY_RELAY_URL }}
   POSTHOG_KEY: ${{ inputs.publish && secrets.POSTHOG_KEY || '' }}
   POSTHOG_HOST: ${{ inputs.publish && vars.POSTHOG_HOST || '' }}
+  TRACERT_SPMA: ${{ inputs.publish && (secrets.TRACERT_SPMA || vars.TRACERT_SPMA) || '' }}
+  TRACERT_ENDPOINT: ${{ inputs.publish && (secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT) || '' }}
   POSTHOG_CLI_API_KEY: ${{ inputs.publish && secrets.POSTHOG_CLI_API_KEY || '' }}
   POSTHOG_CLI_PROJECT_ID: ${{ inputs.publish && vars.POSTHOG_CLI_PROJECT_ID || '' }}
   # Vela web console origin for the AMR profile this build targets. Held in a

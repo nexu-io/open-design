@@ -51,6 +51,12 @@ export type RawPackagedConfig = {
   // either this is absent or the user has declined Privacy → metrics.
   posthogKey?: string;
   posthogHost?: string;
+  // Tracert site identifier and Collector endpoint, baked by tools/pack from
+  // TRACERT_SPMA and TRACERT_ENDPOINT at packaging time and forwarded to the
+  // daemon sidecar independently of PostHog. Absent in fork/local builds so
+  // Tracert stays silently disabled with zero network traffic.
+  tracertSpmA?: string;
+  tracertEndpoint?: string;
   // Origin of the vela web console this build's AMR backend serves, baked by
   // tools/pack from OD_VELA_WEB_URL at packaging time. Forwarded to the daemon
   // spawn env as OD_VELA_WEB_URL, where it both gates the workspace-team
@@ -78,6 +84,8 @@ export type PackagedConfig = {
   updateMetadataUrl: string | null;
   posthogKey: string | null;
   posthogHost: string | null;
+  tracertSpmA?: string | null;
+  tracertEndpoint?: string | null;
   velaWebUrl: string | null;
   velaWebUrls?: PackagedVelaWebUrls;
   webSidecarEntry: string | null;
@@ -242,6 +250,8 @@ export async function readPackagedConfig(): Promise<PackagedConfig> {
     updateMetadataUrl: cleanOptionalString(raw.updateMetadataUrl),
     posthogKey: cleanOptionalString(raw.posthogKey),
     posthogHost: cleanOptionalString(raw.posthogHost),
+    tracertSpmA: cleanOptionalString(raw.tracertSpmA),
+    tracertEndpoint: cleanOptionalString(raw.tracertEndpoint),
     velaWebUrl: amrEndpointBinding?.webUrl ?? cleanOptionalString(raw.velaWebUrl),
     velaWebUrls: {
       ...cleanVelaWebUrls(raw.velaWebUrls),
