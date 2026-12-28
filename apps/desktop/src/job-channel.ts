@@ -40,6 +40,18 @@ function receiver(generation: string, channel: string) {
     ack(id: number, ok: boolean, retryable: boolean) {
       window.postMessage({ type: "od-jobs-v1-ack", channel, id, ok, retryable }, location.origin);
     },
+    reveal(jobId: string) {
+      // Match only a unique anchor in this receiver's document. Never invoke
+      // page actions, pass a selector from the page or navigate to a job URL.
+      let target: HTMLElement | undefined;
+      for (const element of Array.from(document.querySelectorAll("[data-od-job-id]"))) {
+        if (element.getAttribute("data-od-job-id") !== jobId) continue;
+        if (target || !(element instanceof HTMLElement)) return;
+        target = element;
+      }
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center", inline: "nearest" });
+    },
     signal(name: JobSignal) {
       const target: EventTarget = window;
       target.dispatchEvent(new Event(name));
@@ -68,7 +80,12 @@ function install(channel: string) {
     async report(input: unknown) {
       if (closed || waiting.size >= 16) return { ok: false };
       const id = ++next;
-      const text = channel + JSON.stringify({ id, input });
+      let text: string;
+      try {
+        text = channel + JSON.stringify({ id, input });
+      } catch {
+        return { ok: false, error: { retryable: false } };
+      }
       if (text.length > 2048) return { ok: false, error: { retryable: false } };
       let retryable: boolean | undefined;
       const ok = await new Promise<boolean>(resolve => {
@@ -90,7 +107,7 @@ function install(channel: string) {
 }
 
 export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: () => void): {
-  retains(destination: string): boolean; reconcile(): void; close(): void;
+  retains(destination: string): boolean; reconcile(): void; reveal(jobId: string): void; close(): void;
 } {
   const frame = view.mainFrame;
   const key = JSON.stringify(port.generation);
@@ -125,6 +142,12 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
     close() {
       closed = true;
       if (!view.isDestroyed()) void isolated('window[' + key + ']?.close()').catch(stop);
+    },
+    reveal(jobId) {
+      if (!closed && port.valid()) {
+        // fail-open: a vanished DOM target leaves the original window focused.
+        void isolated('window[' + key + ']?.reveal(' + JSON.stringify(jobId) + ')').catch(() => {});
+      }
     },
     reconcile() {
       if (!closed && port.valid()) void signal("od-jobs-v1-reconcile").catch(stop);

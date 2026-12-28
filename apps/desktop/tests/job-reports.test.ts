@@ -30,6 +30,7 @@ function app(t) {
     now: () => f.now,
     policy: () => f.policy,
     enabled: () => f.enabled,
+    resumed: () => f.checking,
     chinese: () => f.zh,
     forget(_identity, id) { f.forgotten.push(id); },
     confirmed(identity, report) {
@@ -70,7 +71,9 @@ function app(t) {
     const reg = reports.register({
       view: () => view,
       focused: () => w.focused,
-      focusOriginal: () => w.focusCount++,
+      verifyReturn: async () => w.verified !== false,
+      focusOriginal: jobId => { w.focusCount++; w.selected = jobId; },
+      rechecking: () => w.moving,
       progress: (values) => (w.samples = values),
       onInvalidate(fn) {
         w.clear = fn;
@@ -258,6 +261,7 @@ it("limits each task across windows, reserves a terminal and deduplicates by hos
   assert.equal(f.proof[1][0].workspaceId, "other");
   f.notes[0].click();
   f.notes[0].click();
+  await Promise.resolve();
   assert.deepEqual([a.focusCount, b.focusCount], [1, 0]);
 });
 it("bounds live and retained tasks while allowing existing jobs to finish", async (t) => {
@@ -404,6 +408,8 @@ it("observes native navigation start, crashes, switch start and close and remove
         return () => (switchStart = undefined);
       },
       notification: () => note,
+      reveal() {},
+      async verifyReturn() { return true; },
     },
     windowProgress(() => {}),
   );
@@ -428,6 +434,12 @@ it("observes native navigation start, crashes, switch start and close and remove
   close();
   note.emit("click");
   assert.deepEqual(actions, ["note", "restore", "show", "focus", "close"]);
+  for (const event of ["failed", "close"]) {
+    const dismiss = binding.notify("Task complete", assert.fail);
+    note.emit(event, {});
+    note.emit("click");
+    dismiss();
+  }
 });
 
 it("requires Active and both host identifiers inside the authorization chokepoint itself", async () => {
@@ -650,4 +662,31 @@ it("rejects both sequence choices after an accepted terminal loses its receipt",
   }
   assert.equal(f.proof.length, 1);
   assert.equal(f.notes.length, 1);
+});
+
+it("waits for policy and workspace checks on a delivered click even after opt-out", async t => {
+  for (const change of ["none", "workspace", "policy", "document", "identity"]) {
+    const f = app(t), w = f.open();
+    await w.send();
+    await w.send(done);
+    const check = Promise.withResolvers(), move = Promise.withResolvers();
+    f.enabled = false;
+    f.checking = check.promise;
+    f.notes[0].click();
+    f.notes[0].click();
+    w.moving = move.promise;
+    f.checking = undefined;
+    check.resolve();
+    await Promise.resolve();
+    assert.equal(w.focusCount, 0);
+    if (change === "identity") w.verified = false;
+    if (change === "workspace") w.view.workspaceId = "new";
+    if (change === "policy") f.policy = null;
+    if (change === "document") w.load();
+    w.moving = undefined;
+    move.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(w.focusCount, change === "none" ? 1 : 0);
+    assert.equal(w.selected, change === "none" ? running.jobId : undefined);
+  }
 });

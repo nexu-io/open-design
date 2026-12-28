@@ -137,9 +137,16 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       finally { showing = false; refresh(); }
     },
   });
+  const jobText = jobsCopy[zh ? "zh" : "en"];
   if (jobs) items.push({
-    type: "checkbox", label: jobsCopy[zh ? "zh" : "en"].notify,
+    id: "task-notifications", type: "checkbox", label: jobText.notify,
     checked: prefs.taskNotifications, click: item => toggle("taskNotifications", item),
+  }, {
+    label: jobText.help,
+    click: () => void prompt({
+      message: jobText.notify, detail: process.platform === "win32" ? jobText.windows : jobText.mac,
+      buttons: [jobText.ok],
+    }),
   });
   items.push(...nativeOptions(win, zh, available, notice));
   const submenu = Menu.buildFromTemplate(items);
@@ -152,6 +159,8 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
         reports.status === "saving" ? (zh ? "正在保存，请勿退出…" : "Saving, keep the app open…") :
         reportLabel;
     }
+    const task = submenu.items.find(entry => entry.id === "task-notifications");
+    if (task) task.checked = taskNotificationsEnabled();
     const state = login.read();
     const item = submenu.items[0]!;
     item.checked = state?.enabled ?? false;

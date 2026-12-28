@@ -44,7 +44,8 @@ interface ReportWindow {
   view(): View | null;
   rechecking?(): Promise<void> | undefined;
   focused(): boolean;
-  focusOriginal(): void;
+  verifyReturn(): Promise<boolean>;
+  focusOriginal(jobId: string): void;
   progress(samples: readonly (number | undefined)[]): void;
   notify(title: string, click: () => void): () => void;
   onInvalidate(clear: () => void): () => void;
@@ -311,12 +312,23 @@ export class JobReports {
             }
             const close: () => void = win.notify(title, () => {
               if (!notices.delete(close)) return;
-              const focus = () => {
-                if (!win.rechecking?.() && valid() && host.enabled()) win.focusOriginal();
+              // Opt-out stops future notices. An existing click is a user
+              // action, still bound to this exact document and signed grant.
+              const focus = async () => {
+                for (;;) {
+                  const pending = host.resumed?.() ?? win.rechecking?.();
+                  if (pending) {
+                    await pending;
+                    if (!valid()) return;
+                    continue;
+                  }
+                  if (!valid() || !await win.verifyReturn()) return;
+                  if (host.resumed?.() || win.rechecking?.()) continue;
+                  if (valid()) win.focusOriginal(input.jobId);
+                  return;
+                }
               };
-              const pending = win.rechecking?.();
-              if (pending) void pending.then(focus);
-              else focus();
+              void focus().catch(() => console.warn("Desktop task return unavailable."));
             });
             notices.add(close);
           };

@@ -1,4 +1,14 @@
 {
-  "en": { "notify": "Notify when tasks finish", "complete": "Task complete", "failed": "Task failed" },
-  "zh": { "notify": "任务完成通知", "complete": "任务已完成", "failed": "任务失败" }
+  "en": {
+    "notify": "Notify when tasks finish", "complete": "Task complete", "failed": "Task failed",
+    "ok": "OK", "help": "Missing task notifications?",
+    "mac": "Notifications appear for background tasks. In System Settings → Notifications, allow notifications and banners for OpenDesign. Check Focus and Notification Center for quiet delivery.",
+    "windows": "Notifications appear for background tasks. In Settings → System → Notifications, allow OpenDesign and banners. Check Do not disturb and Notification Center. If the Start menu shortcut is missing, repair the installation with Setup."
+  },
+  "zh": {
+    "notify": "任务完成通知", "complete": "任务已完成", "failed": "任务失败",
+    "ok": "好", "help": "收不到任务通知？",
+    "mac": "任务窗口在后台时才会通知。请在“系统设置 → 通知”中允许 OpenDesign 发送通知并显示横幅。若开启了专注模式，请查看通知中心。",
+    "windows": "任务窗口在后台时才会通知。请在“设置 → 系统 → 通知”中允许 OpenDesign 发送通知并显示横幅。若开启了勿扰，请查看通知中心。开始菜单中缺少快捷方式时，请用安装程序修复。"
+  }
 }

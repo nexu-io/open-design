@@ -15,6 +15,8 @@ interface StudioBinding {
   probing(url: string): boolean;
   onSwitchStart(listener: () => void): () => void;
   notification(title: string): Notification;
+  verifyReturn(): Promise<boolean>;
+  reveal(jobId: string): void;
 }
 
 // Installed only by the host for a registered Studio window. No renderer
@@ -49,15 +51,23 @@ export function reportWindow(
     },
     rechecking: () => host.rechecking?.(),
     focused: () => win.isDestroyed() || win.isFocused(),
-    focusOriginal() {
+    verifyReturn: host.verifyReturn,
+    focusOriginal(jobId) {
       if (win.isDestroyed()) return;
       revealEditor(win);
+      host.reveal(jobId);
     },
     progress: progress.jobs,
     notify(title, click) {
       const note = host.notification(title);
+      const forget = () => note.off("click", click);
+      note.once("failed", forget);
+      note.once("close", event => {
+        // Windows keeps timed-out banners clickable in Notification Center.
+        if (event?.reason !== "timedOut") forget();
+      });
       const close = (): void => {
-        note.off("click", click);
+        forget();
         note.close();
       };
       note.once("click", click);

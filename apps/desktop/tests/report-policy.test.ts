@@ -271,3 +271,35 @@ it("rejects signed pairs beyond the core 14-day TTL before scheduling an overflo
   assert.equal(f.watcher.current(), null);
   assert.equal(f.host.load().config, 2);
 });
+
+it("loads only independent job pins and limits the public mount to explicitly approved builds", async t => {
+  const { reportSourceFromPins } = await import("../dist/job-source.js");
+  const { source: updater } = await import("../dist/update-source.js");
+  const pins = {
+    config: source.trustAnchors, releases: source.releaseTrustAnchors, allowPublicStudio: false,
+    minBundledConfigSequence: 2, minBundledReleasesSequence: 2,
+  };
+  const version = "1.0.0-beta.5";
+  assert.equal(bundledReportSource, null);
+  assert.equal(reportSourceFromPins(pins, "1.0.0-beta.999"), null);
+  for (const patch of [
+    { endpoint: source.endpoint }, { config: undefined }, { minBundledConfigSequence: 0 },
+    ...[a.priv, b.pub.trim(), c.pub, d.pub, "pending", updater.publicKeyPem].map(primaryRootPublicKeyPem =>
+      ({ config: { ...pins.config, primaryRootPublicKeyPem } })),
+  ]) assert.equal(reportSourceFromPins({ ...pins, ...patch }, version), null);
+  const f = fixture(t);
+  f.watcher.dispose();
+  for (const allowPublicStudio of [false, true]) {
+    const bundle = reportSourceFromPins({ ...pins, allowPublicStudio }, version);
+    assert.equal(bundle.endpoint, "https://desktop-updates.open-design.ai/jobs/v1/policy.json");
+    assert.equal(bundle.builtInDefaults.defaultShellVersion, version);
+    assert.equal(bundle.builtInDefaults.reportDocuments.length, allowPublicStudio ? 36 : 18);
+    const watcher = watchReportPolicy(bundle, f.host);
+    t.after(() => watcher.dispose());
+    assert.equal(watcher.pending, watcher.ready);
+    await watcher.ready;
+    assert.equal(watcher.pending, undefined);
+    assert.deepEqual(watcher.current().reportDocuments, allowPublicStudio ? [apps, site] : [apps]);
+    watcher.dispose();
+  }
+});

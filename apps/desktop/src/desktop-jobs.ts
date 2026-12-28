@@ -1,4 +1,4 @@
-import { net, Notification, powerMonitor, type BrowserWindow, type Session } from "electron";
+import { app, net, Notification, powerMonitor, type BrowserWindow, type Session } from "electron";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -89,7 +89,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
     now: () => Math.round(performance.now()),
     enabled: () => !checking && taskNotificationsEnabled() && Notification.isSupported(),
     chinese: useChinese,
-    resumed: () => checking,
+    resumed: () => checking ?? policy.pending,
     track: ({ partition }, id) => live.get(partition)?.track(id),
     forget: ({ partition }, id) => live.get(partition)?.forget(id),
     confirmed: ({ partition }, input) => live.get(partition)?.confirm(input) ?? false,
@@ -127,6 +127,20 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
             (frame.origin !== main.origin && !frame.url.startsWith("about:")));
         },
         notification: title => new Notification({ title }),
+        async verifyReturn() {
+          const account = runtime.getState().session.activeAccountId;
+          if (!account || !workspaceId) return false;
+          const visit = route;
+          const [owns, id] = await Promise.all([live.get(partition)?.owns(), workspace(profile, view.getURL(), account)]);
+          if (visit !== route) return false;
+          if (owns && id && id === workspaceId) return true;
+          clear();
+          return false;
+        },
+        reveal(jobId) {
+          if (process.platform === "darwin") app.focus({ steal: true });
+          channel?.reveal(jobId);
+        },
         onSwitchStart(listener) {
           invalidate = listener;
           return () => { invalidate = undefined; };

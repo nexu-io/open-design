@@ -13,6 +13,7 @@ import { app, BrowserWindow, Notification, powerMonitor, session } from "electro
 import { signPolicyEnvelope } from "@open-design/desktop-core";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { attachQuit } from "../dist/quit.js";
+import { reportSourceFromPins } from "../dist/job-source.js";
 import { desktopJobs } from "../dist/desktop-jobs.js";
 import { nativeProgress } from "../dist/job-feedback.js";
 import { preferencesMenu, taskNotificationsEnabled } from "../dist/preferences.js";
@@ -36,15 +37,13 @@ assert.ok(root && root !== import.meta.filename);
 mkdirSync(join(root, "profile"));
 app.setPath("userData", join(root, "profile"));
 app.getLoginItemSettings = () => ({ status: "not-registered" });
-const source = {
-  endpoint,
-  trustAnchors: { primaryRootPublicKeyPem: config.pub, recoveryRootPublicKeyPem: recovery.pub },
-  releaseTrustAnchors: { primaryRootPublicKeyPem: releases.pub, recoveryRootPublicKeyPem: fallback.pub },
-  builtInDefaults: {
-    privilegedDocuments: [], reportDocuments, minBundledConfigSequence: 1,
-    minBundledReleasesSequence: 1, defaultShellVersion: "1.0.0",
-  },
-};
+const pinned = reportSourceFromPins({
+  config: { primaryRootPublicKeyPem: config.pub, recoveryRootPublicKeyPem: recovery.pub },
+  releases: { primaryRootPublicKeyPem: releases.pub, recoveryRootPublicKeyPem: fallback.pub },
+  allowPublicStudio: true, minBundledConfigSequence: 1, minBundledReleasesSequence: 1,
+}, "1.0.0");
+assert.ok(pinned);
+const source = { ...pinned, endpoint };
 const validity = { sequence: 1, notBeforeMs: Date.now() - 5000, notAfterMs: Date.now() + 120000 };
 const pair = {
   signedConfig: signPolicyEnvelope({ ...validity, privilegedDocuments: [], reportDocuments,
@@ -122,7 +121,8 @@ app.whenReady().then(async () => {
   assert.equal(desktopJobs(runtime), undefined);
   assert.equal(taskNotificationsEnabled(), false);
   const menu = preferencesMenu(win, false, false, undefined, true).submenu;
-  menu.items.find(item => item.label === "Notify when tasks finish").click();
+  const toggle = menu.items.find(item => item.label === "Notify when tasks finish");
+  toggle.click();
   assert.equal(taskNotificationsEnabled(), true);
   const bar = nativeProgress(win);
   const jobs = desktopJobs(runtime, source);
@@ -178,6 +178,9 @@ app.whenReady().then(async () => {
   console.log("PASS home denied, same-loader creation allowed, assets cleared, return reopened, stale handle denied");
   const send = (seq, state, progress, id = "image/render") =>
     js('window.odJobsV1?.report(' + JSON.stringify({ jobId: "opengame/" + id, state, seq, progress }) + ') ?? {ok:false}');
+  for (const invalid of ["1n", "(() => { const cycle = {}; cycle.self = cycle; return cycle; })()"]) {
+    assert.deepEqual(await js("odJobsV1.report(" + invalid + ")"), { ok: false, error: { retryable: false } });
+  }
   const update = seq => send(seq, "RUNNING", 0.3, "video/rate");
   assert.ok((await update(0)).ok);
   assert.ok((await update(1)).ok);
@@ -242,8 +245,22 @@ app.whenReady().then(async () => {
   assert.ok((await send(1, "SUCCEEDED")).ok);
   assert.equal(bars.at(-1), -1);
   assert.equal(notes.length, 1);
+  await js(`document.body.innerHTML =
+    '<div tabindex="-1" data-od-job-id="opengame/image/other"></div>' +
+    '<div tabindex="-1" data-od-job-id="opengame/image/render"></div>';
+    window.selected = [];
+    document.addEventListener("focusin", e => selected.push(e.target.dataset.odJobId));
+    document.addEventListener("click", () => selected.push("unexpected click"))`);
+  toggle.click();
+  assert.equal(taskNotificationsEnabled(), false);
+  powerMonitor.emit("resume");
+  notes[0].emit("close", { reason: "timedOut" });
   notes[0].emit("click");
   notes[0].emit("click");
+  for (let i = 0; i < 100 && !await js("selected.length"); i++) await delay(20);
+  assert.deepEqual(await js("selected"), ["opengame/image/render"]);
+  toggle.click();
+  assert.equal(taskNotificationsEnabled(), true);
   assert.equal(clicks, 1);
   console.log("PASS marker required, image 0.4, download 0.7, video indeterminate, restored 0.4, confirmed, cleared, one click");
   win.emit("blur");
@@ -340,7 +357,15 @@ app.whenReady().then(async () => {
       assert.equal((await send(2, "RUNNING", 0.7, "video/sibling")).ok, false);
       assert.equal((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:2 })')).ok, false);
     }
+    if (!awaitFirst) await run(`document.body.innerHTML =
+      '<div tabindex="-1" data-od-job-id="opengame/image/library"></div>'.repeat(2);
+      window.selected = false;
+      document.addEventListener("focusin", () => { selected = true; })`);
     note.emit("click");
+    if (!awaitFirst) {
+      for (let i = 0; i < 100 && !siblingClicks; i++) await delay(20);
+      assert.equal(await run("selected"), false, "ambiguous anchors must not select a task");
+    }
     assert.equal(siblingClicks, awaitFirst ? 0 : 1);
     assert.equal(clicks, 1, "a sibling notification cannot focus the original editor");
     library.destroy();
