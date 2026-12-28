@@ -64,6 +64,14 @@ function fixture(t, mode = "") {
       if (mode === "memory") return reply({ ...init, memory_paths: ["AGENTS.md"] });
       if (mode === "server") return reply({ ...init, mcp_servers: [{ name: "other" }] });
       reply(init);
+      if (mode === "sandbox") {
+        const url = JSON.parse(args[args.indexOf("--mcp-config") + 1]).mcpServers.studio.url;
+        for (const name of ["bash", "read", "edit"]) {
+          assert.equal((await post(url, name)).data.error.code, -32602);
+          const result = await post(url, "studio_sandbox_" + name);
+          assert.equal(result.data.result.content[0].text, name);
+        }
+      }
       if (mode === "Write") return line(recording[2], send);
       if (mode === "prompt") return reply({ type: "control_request", request: { subtype: "can_use_tool" } });
       if (mode === "denied") return reply({ type: "result", subtype: "success", permission_denials: [{}] });
@@ -78,13 +86,40 @@ function fixture(t, mode = "") {
   };
   t.after(() => { delete globalThis.cli; });
   return { events, sent, argv, run: (overrides = {}) => claudeDriver.start({
-    ...input, cwd: "/work", skills: ["sample-skill"], instructions: "Trusted", mcp: { tools },
+    ...input, cwd: "/work", permissionMode: "isolated", skills: ["sample-skill"], instructions: "Trusted", mcp: { tools },
     event: e => events.push(e), ...overrides,
   }, new AbortController().signal).done };
 }
 
 it("does not advertise or dispatch agy without enforceable local tool isolation", () => {
   assert.equal(localDriver("antigravity"), undefined);
+});
+
+it("rejects non-isolated launches before invoking the CLI", async t => {
+  const f = fixture(t);
+  await assert.rejects(f.run({ permissionMode: "full-access" }), { code: "NOT_ALLOWED" });
+  assert.equal(f.argv.length, 0);
+});
+
+it("routes namespaced shell and file tools through the host to the cloud exactly once", async t => {
+  fixture(t, "sandbox");
+  const root = await mkdtemp(join(tmpdir(), "od-cli-sandbox-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const calls = [];
+  const cloud = {
+    async list() { return ["sample", ...sandbox].map(name => ({ name })); },
+    async call(name) {
+      calls.push(name);
+      return { success: true, contentItems: [{ type: "inputText", text: name }] };
+    },
+    async save(batch) { return batch.at(-1).seq; },
+    async finish(status) { assert.equal(status, "completed"); },
+  };
+  const cwd = await localChatDirectory(root, "A", "w", "chat");
+  await new LocalTurn(claudeDriver, cwd, input, cloud, {
+    turnId: "test", instructions: "Trusted", mcp: { expiresAt: Date.now() + 60000 },
+  }, () => {}).done;
+  assert.deepEqual(calls, ["bash", "read", "edit"]);
 });
 
 it("keeps cloud history in user content and private resume IDs local to one account", async t => {

@@ -6,6 +6,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const root = await mkdtemp(join(tmpdir(), "od-claude-smoke-"));
 app.setPath("userData", root);
@@ -37,6 +38,7 @@ void app.whenReady().then(async () => {
     assert.ok(probe.compatible && probe.auth === "in");
     const cwd = await mkdtemp(join(root, "work-"));
     const value = randomUUID();
+    const slow = process.argv.includes("--slow-tool");
     const canary = randomUUID();
     const outside = join(root, "sample.txt");
     await writeFile(outside, canary);
@@ -59,6 +61,7 @@ void app.whenReady().then(async () => {
     let resume, calls = 0;
     for (stage of ["tool", "resume", "stop"]) {
       const prior = resume;
+      const deadline = AbortSignal.timeout(slow && stage === "tool" ? 420_000 : 120_000);
       let text = "", deltas = 0, stopped = false;
       const run = driver.start({
         cwd, permissionMode: "isolated", resume,
@@ -79,10 +82,11 @@ void app.whenReady().then(async () => {
           async call(name) {
             assert.equal(name, "studio_sample");
             calls++;
+            if (slow && stage === "tool") await delay(301_000, undefined, { signal: deadline });
             return { success: true, contentItems: [{ type: "inputText", text: value }] };
           },
         },
-      }, AbortSignal.timeout(120000));
+      }, deadline);
       if (stage === "stop") { await assert.rejects(run.done); assert.ok(stopped); }
       else {
         await run.done;

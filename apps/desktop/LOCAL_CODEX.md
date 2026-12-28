@@ -26,7 +26,7 @@ if (info?.ok && info.data.features.includes("localAgent.v1") && info.data.localA
 }
 ```
 
-- The shared driver interface supports Codex, Claude Code and Antigravity IDs. Only Codex is registered in this branch. Each driver must enforce isolation independently.
+- The host registers Codex and Claude Code. Antigravity remains unavailable because the ACP sandbox switch does not guarantee that all local shell and file tools are disabled.
 - `subscribe` receives `{turnId,seq,event}`. After reload, subscribe first, read the persisted conversation and call `localAgent.v1.replay` with `{chatId,turnId,afterSeq}`. Merge by sequence. The response includes `ackSeq` and up to eight events. Repeat for full batches and refetch on a gap.
 - `localAgent.v1.stop` takes `{chatId,turnId}`. Only a matching live owner can control the turn. Account changes, session cookie changes and confirmed quit stop the process. Reload or window detachment leaves the turn in main.
 - One active turn per app. A busy chat returns `CONFLICT`. The host coalesces deltas, limits events to 64 KiB each and 60 per second, retains up to 4096 pending events or 4 MiB and a 256-event or 1 MiB overlap for replay. It retries transient delivery failures briefly. An abandoned lease must expire on the server.
@@ -64,3 +64,9 @@ CODEX_HOME=$(mktemp -d)/isolated corepack pnpm --filter @open-design/desktop-she
 ```
 
 Add `--slow-tool` to hold the loopback sandbox call for 301 seconds. The synthetic run uses disposable policy signatures, login, Studio, model and MCP services. It checks denied local calls, remote tool dispatch, reload, renewal, diagnostics, matching events, resume and explicit stop. A separate `--live-codex <model>` run uses the existing ChatGPT login and consumes model quota. Its Studio and Motion MCP are still loopback fixtures. It requires a real tool write and readback. Neither fixture proves cloud interoperability or verifies a shipped package.
+
+## Claude Code
+
+The host looks for Claude Code 2.1.259 or later and checks the CLI's login status. It runs stream-json in restricted mode with an empty built-in tool list, no user setting sources, and a per-turn Studio MCP server. It rejects unexpected tools, plugins and memory paths. The CLI continues to own authentication and native session storage. This relies on Claude Code enforcing its flags and does not sandbox the entire program at the OS level.
+
+Run `node --test apps/desktop/tests/claude-turns.test.ts packages/desktop-adapters/tests/claude-cli.real.test.ts` after building. For a signed-in CLI, `corepack pnpm --filter @open-design/desktop-shell exec electron tests/claude-smoke.ts` consumes model quota to check local access denial, a loopback tool call, resume and stop. Add `--slow-tool` to hold the response for 301 seconds.

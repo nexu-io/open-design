@@ -115,6 +115,7 @@ export const claudeDriver: LocalAgentDriver = {
     const stop = new AbortController();
     const signal = AbortSignal.any([parent, stop.signal, AbortSignal.timeout(25 * 60_000)]);
     async function execute() {
+      if (input.permissionMode !== "isolated") throw new DriverFailure("NOT_ALLOWED");
       const program = await checkedClaude(input.model, signal);
       const url = await turnMcp(input.mcp, signal);
       const turn = { program, input, signal, url };
