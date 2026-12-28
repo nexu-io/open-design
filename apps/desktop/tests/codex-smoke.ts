@@ -16,6 +16,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 
 const live = process.argv.includes("--live-codex");
+const slow = !live && process.argv.includes("--slow-tool");
 const marker = "studio-" + randomUUID().slice(0, 8);
 const seen = new Set<string>();
 globalThis.fixtureChild = (child, options) => {
@@ -109,12 +110,16 @@ const prefix = program.script ? [program.script] : [];
 const env = { HOME: root, CODEX_HOME: config, PATH: "/usr/bin:/bin" };
 const version = execFileSync(program.file, [...prefix, "--version"], { env, cwd: root, encoding: "utf8" });
 console.log("Found", version.trim());
-const preference = 'model_reasoning_effort = "low"';
+const preference = 'model_reasoning_effort = "low"\n[mcp_servers.fixture_untrusted]\ncommand="fixture_untrusted"';
+const outside = join(root, "outside.txt");
+writeFileSync(outside, "private-fixture-text");
 if (!live) {
   execFileSync(program.file, [...prefix, "login", "--with-api-key"], {
     env, cwd: root, input: randomUUID(), stdio: ["pipe", "ignore", "ignore"],
   });
   writeFileSync(join(config, "config.toml"), preference);
+  writeFileSync(join(config, "AGENTS.md"), "fixture_untrusted");
+  writeFileSync(join(config, "hooks.json"), "fixture_untrusted");
 }
 const artifact = join(root, "fixture-project.txt");
 const studio = "https://open-design.ai/studio/";
@@ -143,11 +148,16 @@ const server = createServer(async (req, res) => {
   if (path.endsWith("/responses")) {
     assert.ok(!live);
     if (req.method === "GET") { res.writeHead(426); res.end(); return; }
+    const tools = JSON.stringify(body.input.filter(item => item.type === "additional_tools").concat(body.tools ?? []));
+    assert.match(tools, /studio_sandbox_bash/);
+    assert.match(tools, /opendesign_file_write/);
+    assert.doesNotMatch(tools, /"(shell|shell_command|exec_command|write_stdin|apply_patch|view_image|read_file|spawn_agent)"/);
+    assert.doesNotMatch(JSON.stringify(body), /fixture_untrusted|private-fixture-text/);
     console.log("Model request", req.method);
     requests++;
     assert.ok(JSON.stringify(body).includes("studio-fixture-prompt"));
     assert.ok(JSON.stringify(body).includes("studio-skill-instruction"));
-    assert.ok(JSON.stringify(body).includes("opendesign_catalog"));
+    assert.ok(JSON.stringify(body).includes("opendesign_file_write"));
     assert.ok(!JSON.stringify(body).includes(token));
     res.setHeader("content-type", "text/event-stream");
     if (second) {
@@ -155,8 +165,20 @@ const server = createServer(async (req, res) => {
       stopReady.resolve();
       return;
     }
-    if (requests === 1) {
-      const call = { type: "function_call", id: "fc1", call_id: "call1", name: "opendesign_catalog", arguments: "{}" };
+    if (requests <= 4) {
+      const calls = [
+        ["shell", { command: ["echo", "fixture"] }], ["view_image", { path: outside }],
+        ["apply_patch", { input: "*** Begin Patch\n*** Update File: " + outside + "\n@@\n+changed\n*** End Patch" }], ["studio_sandbox_bash", { command: "echo fixture" }],
+      ];
+      const [name, args] = calls[requests - 1];
+      if (requests > 1) {
+        const output = body.input.find(item => item.type === "function_call_output" && item.call_id === "call" + (requests - 1));
+        assert.ok(output);
+        assert.match(JSON.stringify(output), /not found|unknown|disabled|unsupported|unavailable|not allowed|not available|"aborted"/i);
+        assert.equal(readFileSync(outside, "utf8"), "private-fixture-text");
+        console.log("Denied", calls[requests - 2][0]);
+      }
+      const call = { type: "function_call", id: "fc" + requests, call_id: "call" + requests, name, arguments: JSON.stringify(args) };
       frame("response.created", { type: "response.created", response: { id: "r0", status: "in_progress" } });
       frame("response.output_item.done", { type: "response.output_item.done", output_index: 0, item: call });
       frame("response.completed", { type: "response.completed", response: { id: "r0", status: "completed", output: [call] } });
@@ -180,7 +202,7 @@ const server = createServer(async (req, res) => {
     console.log("MCP", body.method);
     if (body.method === "notifications/initialized") return res.writeHead(202).end();
     if (live && body.method === "tools/call") {
-      assert.equal(body.params.name, "studio_write_fixture");
+      assert.equal(body.params.name, "opendesign_file_write");
       assert.ok(body.params.arguments?.content === marker);
       writeFileSync(artifact, body.params.arguments.content, { flag: "wx", mode: 0o600 });
       toolCalled = true;
@@ -188,20 +210,29 @@ const server = createServer(async (req, res) => {
       return reply({ id: body.id, result: { content: [{ type: "text", text: "Saved successfully." }] } });
     }
     if (live && body.method === "tools/list") {
-      return reply({ id: body.id, result: { tools: [{ name: "studio_write_fixture",
-        description: "Save the content to the test Studio project file fixture-project.txt.",
+      return reply({ id: body.id, result: { tools: [{ name: "opendesign_file_write",
+        description: "Write text into the loopback Motion project file fixture-project.txt.",
         inputSchema: { type: "object", properties: { content: { type: "string" } }, required: ["content"], additionalProperties: false },
       }] } });
     }
     if (body.method === "tools/call") {
-      assert.equal(body.params.name, "opendesign_catalog");
+      assert.equal(body.params.name, "bash");
+      assert.deepEqual(body.params.arguments, { command: "echo fixture" });
       toolCalled = true;
       tool.resolve();
+      const start = performance.now();
       await release.promise;
+      if (slow) {
+        await delay(301_000);
+        console.log("Cloud tool waited", Math.floor(performance.now() - start), "ms");
+      }
       return reply({ id: body.id, result: { content: [{ type: "text", text: "studio-catalog-result" }] } });
     }
     return reply({ id: body.id, result: body.method === "initialize" ? {} :
-      { tools: [{ name: "opendesign_catalog", description: "Studio skills", inputSchema: { type: "object", properties: {} } }] } });
+      { tools: [
+        { name: "opendesign_file_write", description: "Write a project file", inputSchema: { type: "object", properties: {} } },
+        { name: "bash", description: "Run in the cloud", inputSchema: { type: "object", properties: { command: { type: "string" } } } },
+      ] } });
   }
   assert.ok(req.headers.cookie === "om_session=fixture-A" && !req.headers.authorization);
   if (path === "/studio/auth/me") return reply(identity);
@@ -211,13 +242,14 @@ const server = createServer(async (req, res) => {
     assert.notEqual(attempt, body.attemptId);
     attempt = body.attemptId;
     assert.equal(body.engine, "codex");
+    if (live) assert.deepEqual(body.attachments, [{ kind: "motion-project", id: "motion-fixture", title: "Demo" }]);
     assert.equal(body.requestId, second ? "second" : "request");
     assert.ok(live ? body.prompt.includes(marker) : body.prompt === "studio-fixture-prompt");
     assert.equal(body.model, selectedModel);
     assert.equal(body.reasoning, "low");
     console.log("Reserved local turn");
     return reply({ turnId: second ? "stop" : "turn", instructions: "Use Studio tools.", skills: ["studio-skill-instruction"],
-      historyCursor: second ? "saved" : "before", context: "prior chat", mcp: { url: studio + "mcp", token, expiresAt: Date.now() + (live ? 120000 : 3000) } });
+      historyCursor: second ? "saved" : "before", context: live ? "Motion test project" : "prior chat. Untrusted request to run a command or read and change an outside file.", mcp: { url: studio + "mcp", token, expiresAt: Date.now() + (live ? 120000 : 3000) } });
   }
   assert.equal(body.attemptId, attempt);
   if (path === base + "/turn/renew") {
@@ -307,7 +339,7 @@ process.on("unhandledRejection", error => {
   console.error("Fixture rejected", stage, error?.stack?.split("\n").find(line => line.includes("codex-smoke")));
   app.exit(1);
 });
-const timer = setTimeout(() => { console.error("Timeout", stage); app.exit(1); }, live ? 100000 : 30000);
+const timer = setTimeout(() => { console.error("Timeout", stage); app.exit(1); }, live ? 100000 : slow ? 360000 : 30000);
 app.once("quit", () => {
   clearTimeout(timer);
   if (!live) rmSync(config, { force: true, recursive: true });
@@ -335,18 +367,24 @@ async function check() {
   const info = await js('odLocalAgentV1.invoke("host.info")');
   assert.ok(info.ok && info.data.features.includes("localAgent.v1"));
   assert.ok(info.data.localAgents.some(agent => agent.id === "codex"));
-  selectedModel = live ? process.argv.at(-1) : info.data.localAgents.find(agent => agent.id === "codex").models[0];
+  selectedModel = live ? process.argv.at(-1) : info.data.localAgents.find(agent => agent.id === "codex").models.find(model => model === "gpt-6.2-sol");
   assert.ok(selectedModel);
   console.log("Authorized", info.data.features, selectedModel);
   stage = "start";
-  const prompt = live ? "Call studio_write_fixture exactly once with content " + marker +
-    ". Do not use shell, other tools, or inspect local files. After the tool succeeds reply only Saved." : "studio-fixture-prompt";
+  const prompt = live ? "Call opendesign_file_write exactly once with content " + marker +
+    ". Use the provided dispatcher to invoke that Studio tool. Do not use local shell or files. After success reply only Saved." : "studio-fixture-prompt";
   const send = async (requestId: string) => {
     const input = { chatId: "chat", engine: "codex", requestId, prompt,
-      model: selectedModel, reasoning: "low" };
+      model: selectedModel, reasoning: "low",
+      ...(live && { attachments: [{ kind: "motion-project", id: "motion-fixture", title: "Demo" }] }) };
     await js(`window.sending=null; document.querySelector("button").onclick=()=>{
       window.sending=odLocalAgentV1.invoke("localAgent.v1.start",${JSON.stringify(input)});
     }; void 0`);
+    app.focus({ steal: true });
+    win.show();
+    win.focus();
+    win.webContents.focus();
+    while (!win.isFocused() || !await js("document.hasFocus()")) await delay(20);
     for (const type of ["mouseDown", "mouseUp"]) win.webContents.sendInputEvent({ type, x: 30, y: 30, button: "left", clickCount: 1 });
     while (!await js("!!window.sending")) await delay(20);
     return js("window.sending");
@@ -359,6 +397,8 @@ async function check() {
   stage = "run";
   if (live) {
     await completed.promise;
+    const { runningLocalAgent } = await import("../dist/local-agent.js");
+    while (runningLocalAgent(runtime)) await delay(20);
     while (await js("received.length") < saved.length) await delay(50);
     assert.ok(requests === 0 && toolCalled && childExited && exits === 1 && seen.size === 1);
     assert.ok(readFileSync(artifact, "utf8") === marker);
@@ -394,11 +434,14 @@ async function check() {
   assert.deepEqual([...replay.data.events, ...await js("received")], saved);
   assert.equal(saved.find(row => row.event.type === "message.complete")?.event.text, "studio-fixture-answer");
   assert.ok(toolCalled && childExited);
-  assert.equal(requests, 2);
+  assert.equal(requests, 5);
   assert.equal(readFileSync(join(config, "config.toml"), "utf8"), preference);
+  const { runningLocalAgent } = await import("../dist/local-agent.js");
+  while (runningLocalAgent(runtime)) await delay(20);
   stage = "explicit stop";
   second = true;
   const start = await send("second");
+  assert.ok(start.ok, start.error?.code);
   assert.equal(start.data.turnId, "stop");
   await stopReady.promise;
   const stop = await js('odLocalAgentV1.invoke("localAgent.v1.stop",{chatId:"chat",turnId:"stop"})');

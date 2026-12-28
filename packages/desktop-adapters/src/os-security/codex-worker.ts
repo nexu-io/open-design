@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
-import { lstat, mkdir, realpath } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { lstat, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { agentEnvironment, findAgent, killAgent } from "./agent-cli.js";
+import { localWindowsPath } from "./agent-windows.js";
+import { agentEnvironment, findAgent, killAgent, runAgent } from "./agent-cli.js";
 import { createHash } from "node:crypto";
 
 export interface CodexMessage {
@@ -14,6 +15,7 @@ export interface CodexMessage {
 
 export interface CodexWorker {
   cwd: string;
+  version: string;
   request(method: string, params: object): Promise<unknown>;
   send(message: object): void;
   closed: Promise<void>;
@@ -21,6 +23,7 @@ export interface CodexWorker {
 
 export class CodexUnavailable extends Error {}
 export class CodexSignedOut extends Error {}
+export class CodexIncompatible extends Error {}
 
 const failed = (): Error => Error("Codex worker unavailable");
 
@@ -37,22 +40,57 @@ export async function localChatDirectory(root: string, account: string, workspac
   return path;
 }
 
-// Codex owns its usual login, configuration, skills and MCP servers.
-// The desktop never opens the credentials or writes configuration.
+// app-server lacks exec's --ignore-user-config. Never read or copy login data.
+// The supported CLI resolves the auth symlink before committing a refresh.
+// The only persistent CLI state shared across launches is this chat's sessions.
 export async function startCodexWorker(
-  cwd: string, signal: AbortSignal, receive: (message: CodexMessage) => void,
+  cwd: string, signal: AbortSignal, receive: (message: CodexMessage) => void, probe = false,
 ): Promise<CodexWorker> {
   signal.throwIfAborted();
   const home = homedir();
   const program = await findAgent("codex", home);
   if (!program) throw new CodexUnavailable();
-  const env = agentEnvironment(program.file, home);
-  const args = [...program.script ? [program.script] : [], "app-server", "--listen", "stdio://"];
-  if (!isDeepStrictEqual(program, await findAgent("codex", home))) throw new CodexUnavailable();
-  signal.throwIfAborted();
-  const child = spawn(program.file, args, {
-    cwd, env, shell: false, windowsHide: true, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "ignore"],
-  });
+  const base = agentEnvironment(program.file, home);
+  const source = base.CODEX_HOME || join(home, ".codex");
+  const auth = join(source, "auth.json");
+  if (!(process.platform === "win32" ? localWindowsPath(source) : isAbsolute(source)) ||
+      !(await lstat(auth, { throwIfNoEntry: false }))?.isFile()) throw new CodexSignedOut();
+  // Fail closed until both credential rotation and tool isolation have
+  // been checked on another CLI build.
+  const version = (await runAgent(program, home, cwd, "version", signal)).trim();
+  if (version !== "codex-cli 0.177.3") throw new CodexIncompatible();
+  const root = await mkdtemp(join(await realpath(tmpdir()), "od-studio-profile-"));
+  const cleanup = () => rm(root, { recursive: true, force: true, maxRetries: 3 });
+  const config = join(root, ".codex");
+  const env = {
+    ...base, HOME: root, USERPROFILE: root, CODEX_HOME: config,
+    CLAUDE_CONFIG_DIR: root, APPDATA: root, LOCALAPPDATA: root, TMPDIR: root, TMP: root, TEMP: root,
+  };
+  const disabled = ["shell_tool", "unified_exec", "view_image", "apps", "plugins", "multi_agent",
+    "multi_agent_v2", "shell_snapshot", "hooks", "code_mode", "skill_mcp_dependency_install"];
+  const args = [...program.script ? [program.script] : [], "app-server", "--listen", "stdio://",
+    ...disabled.flatMap(name => ["--disable", name]), "--enable", "skip_host_skill_discovery",
+    "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0", "-c", 'approval_policy="never"',
+    "-c", "agents.enabled=false", "-c", 'sandbox_mode="read-only"'];
+  let child: import("node:child_process").ChildProcessByStdio<import("node:stream").Writable, import("node:stream").Readable, null>;
+  try {
+    await mkdir(config, { mode: 0o700 });
+    await symlink(auth, join(config, "auth.json"), "file");
+    if (!probe) {
+      const sessions = cwd + "-sessions";
+      await mkdir(sessions, { recursive: true, mode: 0o700 });
+      if (!(await lstat(sessions)).isDirectory() || await realpath(sessions) !== sessions) throw failed();
+      await symlink(sessions, join(config, "sessions"), "dir");
+    }
+    if (!isDeepStrictEqual(program, await findAgent("codex", home))) throw new CodexUnavailable();
+    signal.throwIfAborted();
+    child = spawn(program.file, args, {
+      cwd, env, shell: false, windowsHide: true, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "ignore"],
+    });
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
   let sequence = 0, buffer = "", stopped = false;
   const pending = new Map<number, PromiseWithResolvers<unknown>>();
   function stop(): void {
@@ -65,7 +103,7 @@ export async function startCodexWorker(
   const closed = new Promise<void>(resolve => child.once("close", () => {
     stop();
     signal.removeEventListener("abort", stop);
-    resolve();
+    void cleanup().catch(() => console.warn("Codex profile cleanup failed")).then(resolve);
   }));
   signal.addEventListener("abort", stop, { once: true });
   child.once("error", stop);
@@ -103,5 +141,5 @@ export async function startCodexWorker(
     try { return await call.promise; }
     finally { clearTimeout(timer); }
   }
-  return { cwd, request, send, closed };
+  return { cwd, version: version.slice("codex-cli ".length), request, send, closed };
 }

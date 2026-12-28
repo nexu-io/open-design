@@ -39,7 +39,7 @@ export interface LocalAgentDriver {
   start(input: DriverInput, signal: AbortSignal): LocalRun;
 }
 
-type FailureCode = "SIGNED_OUT" | "NOT_INSTALLED" | "INCOMPATIBLE" | "MODEL_UNAVAILABLE" | "INTERACTION_REQUIRED";
+type FailureCode = "SIGNED_OUT" | "NOT_INSTALLED" | "INCOMPATIBLE" | "MODEL_UNAVAILABLE" | "INTERACTION_REQUIRED" | "NOT_ALLOWED";
 export class DriverFailure extends Error {
   readonly code: FailureCode;
   constructor(code: FailureCode) {
