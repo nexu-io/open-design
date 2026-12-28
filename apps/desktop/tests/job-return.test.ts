@@ -32,7 +32,7 @@ it("coalesces focus, unlock and resume only in the original live document", t =>
 });
 
 it("corroborates only direct, saved image or video results for the tracked execution", () => {
-  const job = { id: "abc", modality: "video", state: "completed", libraryAssets: [{ assetId: "a", versionId: "b" }] };
+  const job = { id: "abc", modality: "video", state: "completed", updatedAt: 3, libraryAssets: [{ assetId: "a", versionId: "b" }] };
   const id = "opengame/video/abc";
   assert.equal(mediaOutcome({ jobs: [job] }, id), "SUCCEEDED");
   assert.equal(mediaOutcome({ job: { ...job, state: "failed" } }, id), "FAILED");
@@ -57,7 +57,7 @@ it("requires positive Chromium network evidence, including explicit cache and wo
     { remoteIPAddress: undefined }, { status: 304 }]) assert.equal(networkReply({ ...response, ...patch }), false);
 });
 
-const saved = { id: "render", modality: "image", state: "completed", libraryAssets: [{ assetId: "a", versionId: "b" }] };
+const saved = { id: "render", modality: "image", state: "completed", updatedAt: 3, libraryAssets: [{ assetId: "a", versionId: "b" }] };
 const completed = { jobId: "opengame/image/render", state: "SUCCEEDED", seq: 1 };
 const query = JSON.stringify({ name: "openmotion_assets_use", channel: "gui", arguments: { action: "jobs" } });
 const invalid = ["null", "[]", "42", '"jobs"', "true", "false", "{}", "bad"];
@@ -123,7 +123,7 @@ it("ignores unrelated JSON without reading its response or interrupting the next
 it("drops stale completion on conflicting rows but preserves it across unrelated outcomes", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const [update, expected] of [
-    [{ job: { ...saved, savePending: true } }, false],
+    [{ job: { ...saved, updatedAt: 4, savePending: true } }, false],
     [{ jobs: [saved, saved] }, false],
     [{ job: { ...saved, id: "another" } }, true],
   ]) {
@@ -189,7 +189,7 @@ it("does not let an earlier request arriving last replace a newer saved result",
   const f = await observer(t);
   const slow = f.start();
   await f.exchange(query);
-  await slow(JSON.stringify({ job: { ...saved, state: "failed" } }));
+  await slow(result("failed", 2));
   assert.equal(await f.confirm(), true);
 });
 
@@ -198,7 +198,7 @@ it("ignores an earlier debugger body read that resolves after a newer status", a
   const slow = Promise.withResolvers();
   await f.exchange(query, slow.promise);
   await f.exchange(query);
-  slow.resolve({ body: JSON.stringify({ job: { ...saved, savePending: true } }) });
+  slow.resolve({ body: JSON.stringify({ job: { ...saved, updatedAt: 2, savePending: true } }) });
   await nextTurn();
   assert.equal(await f.confirm(), true);
 });
@@ -330,11 +330,30 @@ it("holds an observed same-revision conflict until a fresh poll or expiry", asyn
     await f.exchange(query, result("failed", 3));
     await nextTurn();
     const confirmation = f.evidence.confirm({ ...completed, state });
+    await f.exchange(query, result("running", 3));
+    await f.exchange(query, result(state === "SUCCEEDED" ? "completed" : "failed", 3));
     t.mock.timers.tick(2500);
     assert.equal(await Promise.race([confirmation, nextTurn().then(() => "pending")]), "pending");
     if (resolved) await f.exchange(query, result(state === "SUCCEEDED" ? "completed" : "failed", 4));
     else t.mock.timers.tick(57_500);
     assert.equal(await confirmation, resolved);
     assert.equal(await f.confirm(), false);
+  }
+});
+
+it("ignores invalid revisions without confirming a terminal or losing the known floor", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const updatedAt of [undefined, null, "4", -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(mediaOutcome({ job: { ...saved, updatedAt } }, completed.jobId), undefined);
+    for (const floor of [false, true]) {
+      const f = await observer(t);
+      if (floor) await f.exchange(query, result("running", 3));
+      await f.exchange(query, result("completed", updatedAt));
+      if (floor) await f.exchange(query, result("completed", 2));
+      await nextTurn();
+      const confirmation = f.confirm();
+      t.mock.timers.tick(60_000);
+      assert.equal(await confirmation, false);
+    }
   }
 });

@@ -51,15 +51,14 @@ function receiver(generation: string, channel: string) {
     reveal(slot: number) {
       const jobId = jobs[slot];
       if (!jobId) return;
-      // Match only a unique anchor in this receiver's document. Never invoke
-      // page actions, pass a selector from the page or navigate to a job URL.
+      // The page owns focus, including any text selection or IME composition.
       let target: HTMLElement | undefined;
       for (const element of Array.from(document.querySelectorAll("[data-od-job-id]"))) {
         if (element.getAttribute("data-od-job-id") !== jobId) continue;
         if (target || !(element instanceof HTMLElement)) return;
         target = element;
       }
-      target?.focus({ preventScroll: true });
+      target?.dispatchEvent(new Event("od-desktop-job-return", { bubbles: true }));
     },
     signal(name: JobSignal) {
       const target: EventTarget = window;

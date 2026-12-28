@@ -66,12 +66,10 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   const api = new URL("motion-api/phase1/call", studioBase(url)).href;
   interface Slot {
     proof?: JobProof;
-    reading: Set<number>;
     settle?: () => void;
   }
   const tracked = new Map<string, Slot>();
-  const requests = new Map<string, { kind: "document" | "query" | "result"; order: number; jobId?: string }>();
-  let order = 0;
+  const requests = new Map<string, { kind: "document" | "query" | "result"; jobId?: string }>();
   let recent: readonly JobResponseRef[] = [];
   let expiry: NodeJS.Timeout | undefined;
   let waiting: Promise<void> | undefined;
@@ -110,27 +108,22 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     if (recent[0]) expiry = setTimeout(prune, Math.ceil(recent[0].at + earlyJobResponseMs - now));
   }
   async function read(ref: JobResponseRef, targets: [string, Slot][]) {
-    try {
-      // A body evicted by Chromium supplies no confirmation.
-      const response = await client.sendCommand("Network.getResponseBody", { requestId: ref.requestId }).catch(() => {
-        recent = recent.filter(item => item !== ref);
-        return null;
-      });
-      if (!response) return;
-      const { body, base64Encoded } = response;
-      if (closed || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
-      const payload = parseJobObject(body);
-      if (!payload) return;
-      for (const [id, slot] of targets) {
-        if (tracked.get(id) !== slot) continue;
-        const observation = mediaObservation(payload, id);
-        if (observation) slot.proof = reduceJobProof(slot.proof, ref, observation);
-      }
-    } finally {
-      for (const [, slot] of targets) {
-        slot.reading.delete(ref.order);
-        if (jobProofReady(slot.proof, slot.reading)) slot.settle?.();
-      }
+    // A body evicted by Chromium supplies no confirmation.
+    const response = await client.sendCommand("Network.getResponseBody", { requestId: ref.requestId }).catch(() => {
+      recent = recent.filter(item => item !== ref);
+      return null;
+    });
+    if (!response) return;
+    const { body, base64Encoded } = response;
+    if (closed || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
+    const payload = parseJobObject(body);
+    if (!payload) return;
+    for (const [id, slot] of targets) {
+      if (tracked.get(id) !== slot) continue;
+      const observation = mediaObservation(payload, id);
+      if (!observation) continue;
+      slot.proof = reduceJobProof(slot.proof, ref, observation);
+      if (jobProofReady(slot.proof)) slot.settle?.();
     }
   }
   function collect() {
@@ -152,10 +145,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       const targets = [...tracked].filter(([id]) => !seen.has(id) &&
         (ref.jobId === undefined || ref.jobId === id || ref.jobId === id.split("/")[2]));
       if (!targets.length) continue;
-      for (const [id, slot] of targets) {
-        seen.add(id);
-        slot.reading.add(ref.order);
-      }
+      for (const [id] of targets) seen.add(id);
       void read(ref, targets).catch(revoke);
     }
   }
@@ -174,11 +164,11 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       requests.delete(id);
       if (data.redirectResponse || requests.size >= 32) return;
       if (!committed && data.type === "Document" && data.request?.method === "GET" && data.request.url === url)
-        requests.set(id, { kind: "document", order: 0 });
+        requests.set(id, { kind: "document" });
       if (committed && observing && page?.frameId === data.frameId && page.loaderId === data.loaderId &&
           data.type === "Fetch") {
         const query = statusRequest(data.request, api);
-        if (query) requests.set(id, { kind: "query", order: ++order, ...query });
+        if (query) requests.set(id, { kind: "query", ...query });
       }
       return;
     }
@@ -190,7 +180,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
         name === "Network.requestServedFromCache") {
       requests.delete(id);
       if (request.kind === "result" && name === "Network.loadingFinished") {
-        const ref = { requestId: id, order: request.order, jobId: request.jobId, at: performance.now() };
+        const ref = { requestId: id, jobId: request.jobId, at: performance.now() };
         inspected.set(ref, new Set());
         recent = [...recent, ref];
         prune();
@@ -243,7 +233,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     },
     track(id) {
       if (closed || tracked.has(id)) return;
-      tracked.set(id, { reading: new Set() });
+      tracked.set(id, {});
       collect();
     },
     forget(id) {
@@ -255,7 +245,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       if (closed || !slot || slot.settle) return false;
       const expires = performance.now() + 60_000;
       // Reset, close and forget also settle this single waiter.
-      if (!jobProofReady(slot.proof, slot.reading)) await new Promise<void>(resolve => {
+      if (!jobProofReady(slot.proof)) await new Promise<void>(resolve => {
         const timeout = setTimeout(resolve, 60_000);
         slot.settle = () => { clearTimeout(timeout); resolve(); };
       });
@@ -263,7 +253,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       tracked.delete(input.jobId);
       const proof = slot.proof;
       const now = performance.now();
-      return now < expires && jobProofReady(proof, slot.reading) && proof.state === input.state && now - proof.at < 30_000;
+      return now < expires && jobProofReady(proof) && proof.state === input.state && now - proof.at < 30_000;
     },
     close() {
       closed = true;

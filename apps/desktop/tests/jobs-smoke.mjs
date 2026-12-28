@@ -62,7 +62,7 @@ const pin = createHash("sha256").update(new X509Certificate(cert).publicKey
 const bars = [], notes = [], requests = [];
 let marked = false, withdrawn = false, focused = false, clicks = 0, worker = false, otherUser = false;
 let activeWorkspaceId = "workspace", slowIdentity = false, identityUnavailable = false, identityChecks = 0;
-const job = { id: "render", modality: "image", state: "completed", libraryAssets: [{ assetId: "a", versionId: "b" }] };
+const job = { id: "render", modality: "image", state: "completed", updatedAt: 3, libraryAssets: [{ assetId: "a", versionId: "b" }] };
 const server = createServer({ cert, key: pem }, async (request, response) => {
   response.setHeader("Cache-Control", "no-store");
   if (request.url === "/studio/" || reportDocuments.some(doc => new URL(doc).pathname === request.url)) {
@@ -84,7 +84,7 @@ const server = createServer({ cert, key: pem }, async (request, response) => {
     requests.push(action);
     if (action === "generate") return response.end(JSON.stringify({ id: "library" }));
     if (action === "status") return response.end(JSON.stringify({ job: { ...job, id: "library" } }));
-    return response.end(JSON.stringify({ jobs: [job] }));
+    return response.end(JSON.stringify({ jobs: [job, { ...job, id: "unversioned", updatedAt: undefined }] }));
   }
   if (request.url === "/studio/fixture-switch" && request.method === "POST") {
     activeWorkspaceId = "changed";
@@ -256,15 +256,23 @@ app.whenReady().then(async () => {
   await js(`fetch("/studio/motion-api/phase1/call", { method: "POST", body: JSON.stringify({
     name: "openmotion_assets_use", channel: "gui", arguments: { action: "jobs" }
   }) }).then(r => r.json())`);
+  assert.ok((await send(0, "RUNNING", 0.4, "image/unversioned")).ok);
+  assert.ok((await send(1, "SUCCEEDED", undefined, "image/unversioned")).ok);
+  await delay(120);
+  assert.equal(notes.length, 0, "a result without updatedAt cannot notify");
   assert.ok((await send(1, "SUCCEEDED")).ok);
   assert.equal(bars.at(-1), -1);
   for (let i = 0; i < 100 && !notes.length; i++) await delay(20);
   assert.equal(notes.length, 1);
   await js(`document.body.innerHTML =
-    '<div tabindex="-1" data-od-job-id="opengame/image/other"></div>' +
+    '<input value="abc"><div tabindex="-1" data-od-job-id="opengame/image/other"></div>' +
     '<div tabindex="-1" data-od-job-id="opengame/image/render"></div>';
+    window.editor = document.querySelector("input");
+    editor.focus();
+    editor.setSelectionRange(1, 2);
     window.selected = [];
-    document.addEventListener("focusin", e => selected.push(e.target.dataset.odJobId));
+    editor.addEventListener("blur", () => selected.push("unexpected blur"));
+    document.addEventListener("od-desktop-job-return", e => selected.push([e.target.dataset.odJobId, e.bubbles, "detail" in e]));
     document.addEventListener("click", () => selected.push("unexpected click"))`);
   toggle.click();
   assert.equal(taskNotificationsEnabled(), false);
@@ -273,7 +281,8 @@ app.whenReady().then(async () => {
   notes[0].emit("click");
   notes[0].emit("click");
   for (let i = 0; i < 100 && !await js("selected.length"); i++) await delay(20);
-  assert.deepEqual(await js("selected"), ["opengame/image/render"]);
+  assert.deepEqual(await js("selected"), [["opengame/image/render", true, false]]);
+  assert.deepEqual(await js("[document.activeElement === editor, editor.selectionStart, editor.selectionEnd]"), [true, 1, 2]);
   assert.equal(embeddedId, false, "a job ID must never appear in executable source");
   toggle.click();
   assert.equal(taskNotificationsEnabled(), true);
@@ -406,6 +415,7 @@ app.whenReady().then(async () => {
     if (!awaitFirst) await run(`document.body.innerHTML =
       '<div tabindex="-1" data-od-job-id="opengame/image/library"></div>'.repeat(2);
       window.selected = false;
+      document.addEventListener("od-desktop-job-return", () => { selected = true; });
       document.addEventListener("focusin", () => { selected = true; })`);
     note.emit("click");
     if (!awaitFirst) {
