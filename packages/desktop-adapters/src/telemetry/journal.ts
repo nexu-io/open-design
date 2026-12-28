@@ -1,3 +1,4 @@
+import type { CodeFrame } from "./frames.js";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -17,7 +18,12 @@ const session = z.strictObject({
 });
 const fault = z.enum(healthFaults);
 const updateResult = z.enum([...updateFacts.filter(f => f !== "handoff"), "upgrade-success", "upgrade-different"]);
+const frames = z.array(z.strictObject({
+  id: z.uuidv4(), line: integer.min(1).max(1_000_000), column: integer.min(1).max(1_000_000),
+  name: z.int().min(-1).max(65535),
+})).min(1).max(8);
 const packet = z.strictObject({
+  frames: frames.optional(),
   id: z.uuidv4(), at: time, attempt: integer.max(3), session,
   targetVersion: version.optional(),
   kind: z.union([fault, updateResult, z.enum(["success", "failure", "init", "exited", "crashed", "abnormal"])]),
@@ -48,12 +54,13 @@ export interface Packet {
   session: { sid: string; version: string; platform: "darwin" | "win32"; arch: Arch; chip: Arch; started: number; errors: number };
   kind: HealthFault | "init" | StabilityOutcome | UpdateResult;
   targetVersion?: string | undefined;
+  frames?: CodeFrame[] | undefined;
 }
 export type Instance = Pick<Packet["session"], "version" | "arch" | "chip" | "platform"> & {
   root: string; target: string; channel: "test" | "beta"; hourlyLimit: 10 | undefined;
 };
 export type Command = WindowFact | "offline" | "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
-  { update: UpdateFact; version: string } | { id: string; status: number; retryAfterMs: number };
+  { fault: HealthFault; frames: CodeFrame[] } | { update: UpdateFact; version: string } | { id: string; status: number; retryAfterMs: number };
 export type Result = "on" | "off" | "failed" | "saved" | "partial" | { send: Packet } | { wait: number };
 
 function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs = 150): SafeJsonFile<T> {
@@ -90,14 +97,14 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       state.budget.resultAttempts + cost(kind) <= dailyResultLimit;
   }
 
-  function append(kind: Packet["kind"], now: number, targetVersion?: string): void {
+  function append(kind: Packet["kind"], now: number, targetVersion?: string, frames?: CodeFrame[]): void {
     if (!canSend(kind)) return;
     if (!kind.includes(".")) {
       if (state.budget.resultItems + cost(kind) > dailyResultLimit) return;
       state.budget.resultItems += cost(kind);
     }
     const { phase: _, ...snapshot } = state.current!;
-    state.queue.push({ kind, targetVersion, at: now, attempt: 0, id: randomUUID(), session: snapshot });
+    state.queue.push({ kind, targetVersion, frames, at: now, attempt: 0, id: randomUUID(), session: snapshot });
     while (state.queue.length > 20 || Buffer.byteLength(summaryJson(state.queue)) > 65_536) {
       const ordinary = state.queue.findIndex(p => fault.safeParse(p.kind).success && !p.kind.startsWith("main."));
       state.queue.splice(Math.max(0, ordinary), 1);
@@ -191,6 +198,8 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
     }
     state.queue = state.queue.filter(p => p.at <= now && now - p.at < healthDayMs && p.attempt < 3);
     let result: Result = "on";
+    const captured = typeof command === "object" && "fault" in command ? command.frames : undefined;
+    if (typeof command === "object" && "fault" in command) command = command.fault;
     if (command === "offline") {
       // Discard the interruption marker too. A subsequent restart must not
       // recreate an offline session as an abnormal termination.
@@ -227,7 +236,7 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       if (code.success) {
         state.current.errors++;
         const admitted = admitFault(state.budget, state.current.version, code.data);
-        if (admitted) { state.budget = admitted; append(code.data, now); }
+        if (admitted) { state.budget = admitted; append(code.data, now, undefined, captured); }
       }
       if (trackingOutcome) advance(command, now);
     }

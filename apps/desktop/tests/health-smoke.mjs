@@ -60,6 +60,7 @@ app.whenReady().then(async () => {
     prompts++;
     assert.equal(options.defaultId, 0);
     assert.match(options.detail, /download and upgrade outcomes/);
+    assert.match(options.detail, /up to 8 code frames/);
     assert.match(options.detail, /Sentry sees your IP/);
     assert.match(options.detail, /refly-ai\/open-design-web/);
     assert.match(options.detail, /pending confirmation/);

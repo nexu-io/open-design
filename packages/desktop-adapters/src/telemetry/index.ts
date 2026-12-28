@@ -15,7 +15,7 @@ export class TelemetryGate {
     if (!publicKey || !reportingChannel) return;
     return startReports({ root, packaged, version, translated, product, testBuild: reportingChannel === "test", online,
       platform: process.platform, arch: process.arch }, {
-      product: "opendesign-unified", channel: reportingChannel, hourlyLimit: 10, discardOffline: true, purpose: "stability-v2",
+      product: "opendesign-unified", channel: reportingChannel, hourlyLimit: 10, discardOffline: true, codeFrames: true, purpose: "stability-v2",
       host: ingestHost, project: projectId, publicKey,
     });
   }
