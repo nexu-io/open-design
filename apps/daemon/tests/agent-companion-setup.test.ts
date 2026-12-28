@@ -30,7 +30,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 
-async function fixture(options: { existingProfile?: boolean; validHash?: boolean } = {}) {
+async function fixture(options: { existingProfile?: boolean; legacyProfile?: boolean; validHash?: boolean } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'od-dsh-companion-'));
   roots.push(root);
   const resourceRoot = path.join(root, 'resources');
@@ -51,10 +51,11 @@ async function fixture(options: { existingProfile?: boolean; validHash?: boolean
     sha256: options.validHash === false ? '0'.repeat(64) : sha256,
     version: '0.1.0',
   })}\n`, 'utf8');
-  if (options.existingProfile) {
+  if (options.existingProfile || options.legacyProfile) {
     const profileRoot = path.join(dshHome, 'profiles', 'open-design');
     await mkdir(profileRoot, { recursive: true });
     await writeFile(path.join(profileRoot, 'package.json'), '{}\n', 'utf8');
+    if (options.legacyProfile) await writeFile(path.join(profileRoot, '.installed'), 'legacy', 'utf8');
   }
 
   const script = path.join(root, 'fake-dsh.mjs');
@@ -69,8 +70,8 @@ if (args[0] === '--version') {
   process.stdout.write('0.1.0-rc.6\\n');
 } else if (args.includes('--probe')) {
   try {
-    await readFile(marker);
-    process.stdout.write(JSON.stringify({v:1,type:'probe',runtime:'open-design',protocol_version:1,plugin_version:'0.1.0',capabilities:{session_resume:true,session_cancel:true,structured_events:true}}) + '\\n');
+    const installed = await readFile(marker, 'utf8');
+    process.stdout.write(JSON.stringify({v:1,type:'probe',runtime:'open-design',protocol_version:1,plugin_version:'0.1.0',capabilities:{session_resume:true,session_cancel:true,structured_events:true,...(installed==='legacy'?{}:{image_paths:true})}}) + '\\n');
   } catch {
     process.exitCode = 1;
   }
@@ -135,6 +136,14 @@ describe('DeepSeek Harness companion setup', () => {
       action: 'repaired',
       ok: true,
     });
+  });
+
+  it('repairs an installed profile that cannot carry images', async () => {
+    const test = await fixture({ legacyProfile: true });
+    await expect(installDeepSeekHarnessCompanion(test.options)).resolves.toMatchObject({
+      action: 'repaired', ok: true,
+    });
+    await expect(readFile(test.stateFile, 'utf8')).resolves.toBe('1');
   });
 
   it('rejects a corrupt bundled package before invoking dsh', async () => {

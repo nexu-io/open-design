@@ -58,6 +58,9 @@ function capabilitiesField(value: JsonObject): DshProfileCapabilities {
   ) {
     throw new Error('capabilities must include required generation-1 features');
   }
+  if (capabilities.image_paths !== undefined && typeof capabilities.image_paths !== 'boolean') {
+    throw new Error('image_paths capability must be boolean');
+  }
   return capabilities as DshProfileCapabilities;
 }
 
@@ -160,6 +163,10 @@ export function parseDshProfileHostCommand(value: unknown): DshProfileHostComman
   }
   stringField(command, 'cwd');
   if (typeof command.prompt !== 'string') throw new Error('prompt must be a string');
+  if (command.image_paths !== undefined && (!Array.isArray(command.image_paths) ||
+    !command.image_paths.every((value) => typeof value === 'string' && value.trim().length > 0))) {
+    throw new Error('image_paths must contain non-empty paths');
+  }
   stringField(command, 'resume_session_id', true);
   stringField(command, 'reasoning_effort', true);
   if (!Array.isArray(command.mcp_servers)) throw new Error('mcp_servers must be an array');

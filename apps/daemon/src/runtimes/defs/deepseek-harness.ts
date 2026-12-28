@@ -87,7 +87,13 @@ export const deepseekHarnessAgentDef = {
     // rc.6 auto-initializes a missing profile before booting it, so avoid
     // invoking --probe until the user-installed profile already exists.
     preflight: hasOpenDesignProfile,
-    parse: (stdout) => parseDshProfileProbeOutput(stdout).plugin_version,
+    parse: (stdout) => {
+      const probe = parseDshProfileProbeOutput(stdout);
+      // The advertised image support requires the new companion. Let the existing
+      // explicit setup flow repair a legacy profile rather than silently lose images.
+      if (probe.capabilities.image_paths !== true) throw new Error('DeepSeek Harness profile requires an update.');
+      return probe.plugin_version;
+    },
   },
   listModels: {
     args: ['--profile', 'open-design', '--models'],
@@ -100,5 +106,6 @@ export const deepseekHarnessAgentDef = {
   streamFormat: 'dsh-profile-jsonl',
   resumesSessionViaProfileStdio: true,
   capturesSessionIdFromStream: true,
+  supportsImagePaths: true,
   supportsCustomModel: false,
 } satisfies RuntimeAgentDef;

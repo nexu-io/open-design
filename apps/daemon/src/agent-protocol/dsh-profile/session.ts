@@ -13,6 +13,7 @@ export type AttachDshProfileSessionOptions = {
   child: ChildProcess;
   requestId: string;
   prompt: string;
+  imagePaths?: string[];
   cwd: string;
   model?: string | null;
   reasoningEffort?: string | null;
@@ -52,6 +53,7 @@ export function attachDshProfileSession({
   child,
   requestId,
   prompt,
+  imagePaths = [],
   cwd,
   model,
   reasoningEffort,
@@ -113,6 +115,7 @@ export function attachDshProfileSession({
       request_id: requestId,
       cwd,
       prompt,
+      ...(imagePaths.length ? { image_paths: imagePaths } : {}),
       ...(resumeSessionId ? { resume_session_id: resumeSessionId } : {}),
       ...(selectedModel ? { model: selectedModel } : {}),
       ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
@@ -245,6 +248,10 @@ export function attachDshProfileSession({
         onReady?.();
         if (aborted) {
           finish('cancelled');
+          return;
+        }
+        if (imagePaths.length && frame.capabilities.image_paths !== true) {
+          fail('The installed DeepSeek Harness profile cannot receive image attachments. Update the Open Design profile or refer to the image file in the project.', 'DSH_PROFILE_IMAGE_UNSUPPORTED');
           return;
         }
         sendExecute();

@@ -38,6 +38,15 @@ describe('DeepSeek Harness profile frame validation', () => {
     assert.equal('resumesSessionViaCli' in deepseekHarnessAgentDef, false);
   });
 
+  test('requires the upgraded image-capable profile for discovery and setup', () => {
+    assert.equal(deepseekHarnessAgentDef.supportsImagePaths, true);
+    const probe = { ...readyFrame, type: 'probe' };
+    assert.throws(() => deepseekHarnessAgentDef.compatibilityProbe.parse(JSON.stringify(probe)), /requires an update/);
+    assert.equal(deepseekHarnessAgentDef.compatibilityProbe.parse(JSON.stringify({
+      ...probe, capabilities: { ...requiredCapabilities, image_paths: true }
+    })), 'fixture-1');
+  });
+
   test('accepts required identity and execute shapes', () => {
     assert.deepEqual(parseDshProfileRuntimeFrame(readyFrame), readyFrame);
     assert.deepEqual(
@@ -262,6 +271,37 @@ describe('fake DeepSeek Harness profile runtime', () => {
 });
 
 describe('DeepSeek Harness profile session controller', () => {
+  test('forwards image paths only after a capable profile is ready', () => {
+    const child = new FakeDshChild();
+    const writes: unknown[] = [];
+    child.stdin.on('data', (chunk) => writes.push(JSON.parse(String(chunk))));
+    attachDshProfileSession({
+      child: child as never, requestId: 'image-run', prompt: 'look', cwd: '/project',
+      imagePaths: ['/project/a.png', '/project/b.jpg'], send: () => {},
+    });
+    assert.equal(writes.length, 0);
+    child.emitFrame({ ...readyFrame, capabilities: { ...requiredCapabilities, image_paths: true } });
+    assert.deepEqual(writes, [{
+      v: 1, type: 'execute', request_id: 'image-run', cwd: '/project', prompt: 'look',
+      image_paths: ['/project/a.png', '/project/b.jpg'], mcp_servers: [],
+    }]);
+  });
+
+  test('refuses an image turn rather than silently dropping it on older profiles', () => {
+    const child = new FakeDshChild();
+    const writes: unknown[] = [];
+    const events: unknown[] = [];
+    child.stdin.on('data', (chunk) => writes.push(JSON.parse(String(chunk))));
+    const controller = attachDshProfileSession({
+      child: child as never, requestId: 'image-run', prompt: 'look', cwd: '/project',
+      imagePaths: ['/project/a.png'], send: (event, payload) => events.push({ event, payload }),
+    });
+    child.emitFrame(readyFrame);
+    assert.equal(writes.length, 0);
+    assert.equal(controller.hasFatalError(), true);
+    assert.match(JSON.stringify(events), /DSH_PROFILE_IMAGE_UNSUPPORTED/);
+  });
+
   test('reports an explicit resume rejection before a session is established', () => {
     const child = new FakeDshChild();
     const events: Array<{ event: string; payload: Record<string, unknown> }> = [];
