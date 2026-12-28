@@ -31,6 +31,7 @@ function app(t) {
     policy: () => f.policy,
     enabled: () => f.enabled,
     resumed: () => f.checking,
+    polling: () => f.polling,
     chinese: () => f.zh,
     forget(_identity, id) { f.forgotten.push(id); },
     confirmed(identity, report) {
@@ -688,5 +689,23 @@ it("waits for policy and workspace checks on a delivered click even after opt-ou
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(w.focusCount, change === "none" ? 1 : 0);
     assert.equal(w.selected, change === "none" ? running.jobId : undefined);
+  }
+});
+
+it("acknowledges reports during routine polling but waits for the fresh grant on click", async t => {
+  for (const withdraw of [false, true]) {
+    const f = app(t), w = f.open();
+    const poll = Promise.withResolvers();
+    f.polling = poll.promise;
+    assert.deepEqual(await w.send(), ok);
+    assert.deepEqual(await w.send(done), ok);
+    f.notes[0].click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(w.focusCount, 0);
+    if (withdraw) f.policy = null;
+    f.polling = undefined;
+    poll.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(w.focusCount, withdraw ? 0 : 1);
   }
 });

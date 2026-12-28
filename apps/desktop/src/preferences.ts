@@ -144,7 +144,8 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
   }, {
     label: jobText.help,
     click: () => void prompt({
-      message: jobText.notify, detail: process.platform === "win32" ? jobText.windows : jobText.mac,
+      message: jobText.notify,
+      detail: process.platform === "win32" ? jobText.windows : process.platform === "darwin" ? jobText.mac : jobText.other,
       buttons: [jobText.ok],
     }),
   });

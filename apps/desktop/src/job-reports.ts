@@ -60,6 +60,9 @@ interface Host {
   track?(identity: Identity, jobId: string): void;
   forget?(identity: Identity, jobId: string): void;
   resumed?(): Promise<void> | undefined;
+  // Routine polling may outlast the report ACK deadline. Only a click
+  // needs to wait for it while the current signed grant is still valid.
+  polling?(): Promise<void> | undefined;
 }
 export interface DocumentPort {
   valid(destination?: string): boolean;
@@ -316,14 +319,14 @@ export class JobReports {
               // action, still bound to this exact document and signed grant.
               const focus = async () => {
                 for (;;) {
-                  const pending = host.resumed?.() ?? win.rechecking?.();
+                  const pending = host.resumed?.() ?? host.polling?.() ?? win.rechecking?.();
                   if (pending) {
                     await pending;
                     if (!valid()) return;
                     continue;
                   }
                   if (!valid() || !await win.verifyReturn()) return;
-                  if (host.resumed?.() || win.rechecking?.()) continue;
+                  if (host.resumed?.() || host.polling?.() || win.rechecking?.()) continue;
                   if (valid()) win.focusOriginal(input.jobId);
                   return;
                 }
