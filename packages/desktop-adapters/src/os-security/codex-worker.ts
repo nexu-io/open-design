@@ -44,7 +44,7 @@ export async function localChatDirectory(root: string, account: string, workspac
 // The supported CLI resolves the auth symlink before committing a refresh.
 // The only persistent CLI state shared across launches is this chat's sessions.
 export async function startCodexWorker(
-  cwd: string, signal: AbortSignal, receive: (message: CodexMessage) => void, probe = false,
+  cwd: string, signal: AbortSignal, receive: (message: CodexMessage) => void, probe = false, proxy?: string,
 ): Promise<CodexWorker> {
   signal.throwIfAborted();
   const home = homedir();
@@ -55,15 +55,16 @@ export async function startCodexWorker(
   const auth = join(source, "auth.json");
   if (!(process.platform === "win32" ? localWindowsPath(source) : isAbsolute(source)) ||
       !(await lstat(auth, { throwIfNoEntry: false }))?.isFile()) throw new CodexSignedOut();
-  // Fail closed until both credential rotation and tool isolation have
-  // been checked on another CLI build.
+  // 0.177.3 is the first build verified for refresh and isolation here.
   const version = (await runAgent(program, home, cwd, "version", signal)).trim();
-  if (version !== "codex-cli 0.177.3") throw new CodexIncompatible();
+  const match = /^codex-cli (\d+)\.(\d+)\.(\d+)$/.exec(version);
+  if (!match || version.localeCompare("codex-cli 0.177.3", "en", { numeric: true }) < 0) throw new CodexIncompatible();
   const root = await mkdtemp(join(await realpath(tmpdir()), "od-studio-profile-"));
   const cleanup = () => rm(root, { recursive: true, force: true, maxRetries: 3 });
   const config = join(root, ".codex");
   const env = {
-    ...base, HOME: root, USERPROFILE: root, CODEX_HOME: config,
+    ...base, ...(proxy && { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, NO_PROXY: "localhost,127.0.0.1,::1" }),
+    HOME: root, USERPROFILE: root, CODEX_HOME: config,
     CLAUDE_CONFIG_DIR: root, APPDATA: root, LOCALAPPDATA: root, TMPDIR: root, TMP: root, TEMP: root,
   };
   const disabled = ["shell_tool", "unified_exec", "view_image", "apps", "plugins", "multi_agent",

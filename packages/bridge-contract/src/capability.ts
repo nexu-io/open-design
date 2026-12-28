@@ -28,6 +28,11 @@ export type HostInfo = {
   readonly platform: "darwin" | "win32" | "linux";
   readonly arch: "arm64" | "x64";
   readonly features: readonly string[];
+  readonly deviceId?: string | undefined;
+  readonly deviceName?: string | undefined;
+  readonly localAgentIssues?: readonly {
+    id: import("./local-agent.js").LocalEngine; code: "NOT_INSTALLED" | "SIGNED_OUT" | "INCOMPATIBLE" | "NETWORK_UNAVAILABLE";
+  }[] | undefined;
   readonly localAgents?: readonly {
     id: import("./local-agent.js").LocalEngine; version: string | null; auth: "in" | "unknown"; models: readonly string[];
   }[] | undefined;
@@ -41,6 +46,12 @@ export const HostInfoSchema: z.ZodType<HostInfo> = z.strictObject({
   platform: z.enum(["darwin", "win32", "linux"]),
   arch: z.enum(["arm64", "x64"]),
   features: z.array(z.string().min(1)),
+  deviceId: z.uuid().optional(),
+  deviceName: z.string().min(1).max(64).optional(),
+  localAgentIssues: z.array(z.strictObject({
+    id: z.enum(["codex", "claude", "antigravity"]),
+    code: z.enum(["NOT_INSTALLED", "SIGNED_OUT", "INCOMPATIBLE", "NETWORK_UNAVAILABLE"]),
+  })).max(3).optional(),
   localAgents: z.array(z.strictObject({
     id: z.enum(["codex", "claude", "antigravity"]), version: z.string().max(64).nullable(),
     auth: z.enum(["in", "unknown"]), models: z.array(z.string().max(128)).max(100),

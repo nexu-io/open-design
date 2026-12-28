@@ -1,8 +1,9 @@
+import type { LocalDevice } from "./local-agent.js";
 import { randomUUID } from "node:crypto";
 import { CapabilityDenied } from "./ipc-transport.js";
 import { z } from "zod";
 import type { LocalStartInput } from "@open-design/bridge-contract";
-import { localJson } from "./local-http.js";
+import { localJson as requestJson } from "./local-http.js";
 import { studio } from "./project-route.js";
 
 const turnId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
@@ -38,7 +39,7 @@ export type Outcome = "completed" | "stopped" | "failed";
 
 export interface Cloud {
   verify(signal: AbortSignal): Promise<void>;
-  create(input: LocalStartInput): Promise<LocalGrant>;
+  create(input: LocalStartInput, device: LocalDevice): Promise<LocalGrant>;
   renew(signal: AbortSignal): Promise<number>;
   list(signal: AbortSignal): Promise<import("./local-driver.js").DriverMcp["tools"]>;
   call(name: string, args: object, signal: AbortSignal): Promise<{ success: boolean; contentItems: object[] }>;
@@ -48,7 +49,9 @@ export interface Cloud {
 
 // Session and tool credentials have disjoint audiences. Only host code builds
 // request destinations. Never follow redirects or forward credentials to Codex.
-export function localCloud(account: string, workspace: string, cookie: string): Cloud {
+export function localCloud(account: string, workspace: string, cookie: string, resolveProxy?: (url: string) => Promise<string>): Cloud {
+  const localJson = (url: string, auth: Record<string, string>, signal: AbortSignal, body?: object) =>
+    requestJson(url, auth, signal, body, resolveProxy);
   const headers = { Cookie: "om_session=" + cookie, Origin: new URL(studio).origin };
   let base = "", lease: LocalGrant["mcp"] | undefined;
   let sequence = 0, attemptId = "";
@@ -75,12 +78,12 @@ export function localCloud(account: string, workspace: string, cookie: string): 
       z.object({ authenticated: z.literal(true), user: z.object({ id: z.literal(account) }),
         activeWorkspaceId: z.literal(workspace) }).parse(identity);
     },
-    async create(input) {
+    async create(input, device) {
       base = studio + "cloud-api/super-agent/chats/" + input.chatId + "/local-turns";
       // Let an in-flight reservation settle even on Stop so we can finish it.
       attemptId = randomUUID();
       const { requestId, engine, prompt, model, reasoning, attachments } = input;
-      const reserve = () => post("", { requestId, engine, prompt, model, reasoning, attachments }, AbortSignal.timeout(2000));
+      const reserve = () => post("", { requestId, engine, prompt, model, reasoning, attachments, ...device }, AbortSignal.timeout(2000));
       const response = await reserve().catch(error => {
         if (error instanceof CapabilityDenied && error.code !== "TRANSIENT_IO") throw error;
         return reserve(); // Same in-memory attempt, even if the first response was lost.
@@ -121,7 +124,7 @@ export function localCloud(account: string, workspace: string, cookie: string): 
     },
     async finish(status, signal, localFilesChanged = false, error) {
       lease = undefined;
-      const result = await post("/finish", { status, localFilesChanged, ...(status === "failed" && { error }) }, signal);
+      const result = await post("/finish", { status, localFilesChanged, ...((status === "failed" || error === "INTERRUPTED") && { error }) }, signal);
       return z.object({ historyCursor: cursor }).parse(result).historyCursor;
     },
   };

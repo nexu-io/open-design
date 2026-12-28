@@ -130,7 +130,7 @@ const release = Promise.withResolvers<void>();
 const stopReady = Promise.withResolvers<void>();
 const stopped = Promise.withResolvers<void>();
 const renewed = Promise.withResolvers<void>();
-let second = false, attempt = "", selectedModel = "";
+let second = false, attempt = "", selectedModel = "", deviceId = "";
 let childCount = 0;
 let exits = 0;
 const saving = Promise.withResolvers<void>();
@@ -242,6 +242,8 @@ const server = createServer(async (req, res) => {
     assert.notEqual(attempt, body.attemptId);
     attempt = body.attemptId;
     assert.equal(body.engine, "codex");
+    assert.equal(body.deviceId, deviceId);
+    assert.ok(body.deviceName.startsWith("OpenDesign "));
     if (live) assert.deepEqual(body.attachments, [{ kind: "motion-project", id: "motion-fixture", title: "Demo" }]);
     assert.equal(body.requestId, second ? "second" : "request");
     assert.ok(live ? body.prompt.includes(marker) : body.prompt === "studio-fixture-prompt");
@@ -323,7 +325,7 @@ assert.ok(!runtime.manifest.localAgentEnabled);
 runtime.manifest = { ...runtime.manifest, localAgentEnabled: true };
 const privilegedDocuments = runtime.manifest.privilegedDocuments;
 const a = pair(), b = pair();
-const validity = { sequence: 1, notBeforeMs: Date.now() - 5000, notAfterMs: Date.now() + 120000 };
+const validity = { sequence: 1, notBeforeMs: Date.now() - 5000, notAfterMs: Date.now() + (slow ? 420000 : 120000) };
 runtime.policy = evaluatePolicyCore({
   builtInDefaults: { privilegedDocuments, minBundledConfigSequence: 1, minBundledReleasesSequence: 1, defaultShellVersion: "1.0.0" },
   wallClockMs: Date.now(),
@@ -367,6 +369,8 @@ async function check() {
   const info = await js('odLocalAgentV1.invoke("host.info")');
   assert.ok(info.ok && info.data.features.includes("localAgent.v1"));
   assert.ok(info.data.localAgents.some(agent => agent.id === "codex"));
+  deviceId = info.data.deviceId;
+  assert.match(deviceId, /^[a-f0-9-]{36}$/);
   selectedModel = live ? process.argv.at(-1) : info.data.localAgents.find(agent => agent.id === "codex").models.find(model => model === "gpt-6.2-sol");
   assert.ok(selectedModel);
   console.log("Authorized", info.data.features, selectedModel);
@@ -430,6 +434,7 @@ async function check() {
   release.resolve();
   await completed.promise;
   stage = "delivery";
+  console.log("Waiting for delivery", saved.length - before, "page has", await js("received.length"));
   while (await js("received.length") < saved.length - before) await delay(50);
   assert.deepEqual([...replay.data.events, ...await js("received")], saved);
   assert.equal(saved.find(row => row.event.type === "message.complete")?.event.text, "studio-fixture-answer");

@@ -280,7 +280,7 @@ export function attachQuit(
       const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : prevalidated ? "auto-update" : "user-quit", webContentsIds: [], monotonicNowMs: started });
       flushUntil = flushDeadline(effects, started);
     }
-    const localTurn = stopLocalAgent(runtime);
+    const localTurn = stopLocalAgent(runtime, true);
     const { attempt } = getState().quit;
     let ok = true;
     const interactive = !fast && !view.isDestroyed();

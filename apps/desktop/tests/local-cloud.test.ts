@@ -22,6 +22,7 @@ const hooks = registerHooks({
 const { localCloud } = await import("../dist/local-cloud.js");
 hooks.deregister();
 
+const device = { deviceId: "11111111-1111-4111-8111-111111111111", deviceName: "OpenDesign 111111" };
 const sample = {
   requestId: "req-1", attemptId: "12345678-1234-4321-8321-123456789abc", engine: "codex",
   prompt: "Write index.html", model: "gpt-5.4", reasoning: "high",
@@ -32,7 +33,7 @@ const input = LocalStart.parse({ ...fields, chatId: "chat" });
 
 it("requires the full user request and rejects client-supplied attempts or resume IDs", () => {
   for (const change of [{ prompt: "" }, { prompt: "  " }, { prompt: undefined }, { engine: undefined },
-    { attemptId }, { resume: "someone-else" }]) assert.equal(LocalStart.safeParse({ ...input, ...change }).success, false);
+    { attemptId }, device, { resume: "someone-else" }]) assert.equal(LocalStart.safeParse({ ...input, ...change }).success, false);
 });
 
 it("binds start retries, saves, renewal and finish to one attempt, excluding every other instance", async t => {
@@ -53,7 +54,7 @@ it("binds start retries, saves, renewal and finish to one attempt, excluding eve
     assert.ok(req.headers.cookie && !req.headers.authorization);
     if (path === "me") return reply({ authenticated: true, user: { id: "a" }, activeWorkspaceId: "w" });
     if (path === "local-turns") {
-      assert.deepEqual({ ...body, attemptId }, sample);
+      assert.deepEqual({ ...body, attemptId }, { ...sample, ...device });
       assert.match(body.attemptId, /^[a-f0-9-]{36}$/);
       attempts.push(body.attemptId);
       if (attempts.length === 1) return req.socket.destroy();
@@ -73,9 +74,9 @@ it("binds start retries, saves, renewal and finish to one attempt, excluding eve
   t.after(() => { server.close(); delete globalThis.fixtureOrigin; });
   const instance = () => localCloud("a", "w", "fixture");
   const first = instance();
-  const [grant] = await Promise.all([first.create(input), assert.rejects(instance().create(input), { code: "CONFLICT" })]);
+  const [grant] = await Promise.all([first.create(input, device), assert.rejects(instance().create(input, device), { code: "CONFLICT" })]);
   assert.equal(grant.historyCursor, "before");
-  await assert.rejects(instance().create(input), { code: "CONFLICT" });
+  await assert.rejects(instance().create(input, device), { code: "CONFLICT" });
   assert.equal(new Set(attempts).size, 3);
   assert.equal(attempts.length, 4);
   const signal = AbortSignal.timeout(5000);
@@ -88,4 +89,14 @@ it("binds start retries, saves, renewal and finish to one attempt, excluding eve
   await first.renew(signal);
   assert.equal(await first.finish("completed", signal, true), "after");
   assert.deepEqual(seen, ["events", "renew", "finish"]);
+});
+
+it("uses the system proxy route and rejects unsupported or credential-bearing directives", async () => {
+  const { systemProxy } = await import("../dist/local-proxy.js");
+  const parse = response => systemProxy(async () => response, "https://example.org/");
+  assert.equal(await parse("DIRECT"), undefined);
+  assert.equal(await parse("PROXY localhost:8080; DIRECT"), "http://localhost:8080");
+  assert.equal(await parse("HTTPS proxy.example:443"), "https://proxy.example:443");
+  await assert.rejects(parse("SOCKS localhost:4444"), { code: "TRANSIENT_IO" });
+  await assert.rejects(parse("HTTPS user@localhost:443"), { code: "TRANSIENT_IO" });
 });
