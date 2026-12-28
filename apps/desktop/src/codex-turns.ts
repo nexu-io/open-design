@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DriverFailure } from "./local-driver.js";
 import type { DriverInput, DriverProbe, LocalAgentDriver } from "./local-driver.js";
 import { z } from "zod";
-import { findAgent, runAgent, startCodexWorker, CodexUnavailable, CodexSignedOut, type CodexMessage, type CodexWorker } from "@open-design/desktop-adapters";
+import { findAgent, startCodexWorker, CodexIncompatible, CodexUnavailable, CodexSignedOut, type CodexMessage, type CodexWorker } from "@open-design/desktop-adapters";
 
 const id = z.string().min(1).max(256);
 const object = z.record(z.string(), z.unknown());
@@ -27,12 +27,11 @@ async function probe(parent?: AbortSignal): Promise<DriverProbe> {
   if (!program) return info;
   const cwd = await mkdtemp(join(tmpdir(), "od-codex-probe-"));
   const stop = new AbortController();
-  const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(12000), ...parent ? [parent] : []]);
+  const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(12000), ...(parent ? [parent] : [])]);
   let worker: CodexWorker | undefined;
   try {
-    const version = await runAgent(program, home, cwd, "version", signal);
-    info.version = /^codex-cli ([0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?)$/i.exec(version.trim())?.[1] ?? null;
-    worker = await startCodexWorker(cwd, signal, () => {});
+    worker = await startCodexWorker(cwd, signal, () => {}, true);
+    info.version = worker.version;
     info.auth = await initialize(worker);
     if (info.auth !== "out") {
       const result = z.object({ data: z.array(z.object({ id: z.string(), hidden: z.boolean().optional() })) })
@@ -40,8 +39,11 @@ async function probe(parent?: AbortSignal): Promise<DriverProbe> {
       info.models = result.data.filter(model => !model.hidden && /^[a-zA-Z0-9._-]{1,100}$/.test(model.id))
         .slice(0, 50).map(model => model.id);
     }
-    info.compatible = !!info.version;
-  } catch { info.compatible = false; }
+    info.compatible = !!info.version && info.auth === "in" && info.models.length > 0;
+  } catch (error) {
+    if (error instanceof CodexSignedOut) info.auth = "out";
+    info.compatible = false;
+  }
   finally {
     stop.abort();
     await worker?.closed;
@@ -50,15 +52,11 @@ async function probe(parent?: AbortSignal): Promise<DriverProbe> {
   return info;
 }
 
-// T3 Code's full-access policy leaves managed restrictions to the provider.
-const approvalPolicy = { granular: {
-  mcp_elicitations: true, request_permissions: false, rules: false, sandbox_approval: false, skill_approval: false,
-} };
-
 export const codexDriver: LocalAgentDriver = {
   id: "codex",
   probe,
   start(input, signal) {
+    if (input.permissionMode !== "isolated") throw new DriverFailure("INCOMPATIBLE");
     const stop = new AbortController();
     return {
       done: runCodex(input, AbortSignal.any([signal, stop.signal])),
@@ -74,7 +72,8 @@ async function runCodex(turn: DriverInput, signal: AbortSignal): Promise<void> {
   let worker: CodexWorker | undefined;
   const done = Promise.withResolvers<boolean>();
   let queue = Promise.resolve(), pending = 0;
-  let threadId = "", interaction = false;
+  let threadId = "";
+  let denied: DriverFailure | undefined;
   const fail = (): void => done.resolve(false);
   async function receive({ id: rpcId, method, params: p }: CodexMessage): Promise<void> {
     if (!worker || until.aborted) return;
@@ -89,8 +88,8 @@ async function runCodex(turn: DriverInput, signal: AbortSignal): Promise<void> {
         turn.event({ type: "tool.finished", callId, tool: p.tool, ok: result.success });
         worker.send({ id: rpcId, result });
       } else {
-        interaction = true;
-        worker.send({ id: rpcId, error: { code: -32601, message: "Unsupported interactive request" } });
+        denied = new DriverFailure(method === "item/tool/requestUserInput" ? "INTERACTION_REQUIRED" : "NOT_ALLOWED");
+        worker.send({ id: rpcId, error: { code: -32601, message: "Not allowed in a local Studio turn" } });
         fail();
       }
       return;
@@ -124,14 +123,14 @@ async function runCodex(turn: DriverInput, signal: AbortSignal): Promise<void> {
       queue = queue.then(() => receive(message)).catch(fail).finally(() => { pending--; });
     });
     void worker.closed.then(fail);
-    if (await initialize(worker) === "out") throw new CodexSignedOut();
+    if (await initialize(worker) !== "in") throw new CodexSignedOut();
     const model = turn.model === "default" ? undefined : turn.model;
     if (model) {
       const list = z.object({ data: z.array(z.object({ id })) }).parse(await worker.request("model/list", { limit: 50 }));
       if (!list.data.some(entry => entry.id === model)) throw new DriverFailure("MODEL_UNAVAILABLE");
     }
     const options = {
-      cwd: worker.cwd, sandbox: "danger-full-access", approvalPolicy, approvalsReviewer: "user",
+      cwd: worker.cwd, sandbox: "read-only", approvalPolicy: "never", runtimeWorkspaceRoots: [worker.cwd],
       developerInstructions: [turn.instructions, JSON.stringify(turn.skills)].filter(Boolean).join("\n"),
       ...(model && { model }),
     };
@@ -141,20 +140,23 @@ async function runCodex(turn: DriverInput, signal: AbortSignal): Promise<void> {
       catch { until.throwIfAborted(); } // An expired session can restart with the supplied cloud history.
     }
     result ??= await worker.request("thread/start", {
-      ...options, allowProviderModelFallback: false, dynamicTools: turn.mcp.tools.map(tool => ({ ...tool, type: "function" })),
+      ...options, environments: [], allowProviderModelFallback: false, dynamicTools: turn.mcp.tools.map(tool => ({ ...tool, type: "function" })),
     });
-    const thread = z.object({ model: z.string().optional(), thread: z.object({ id }) }).parse(result);
+    const thread = z.object({ model: z.string().optional(), thread: z.object({ id }),
+      approvalPolicy: z.literal("never"), sandbox: z.object({ type: z.literal("readOnly"), networkAccess: z.literal(false) }),
+    }).parse(result);
     if (model && thread.model !== model) throw new DriverFailure("MODEL_UNAVAILABLE");
     threadId = thread.thread.id;
     turn.event({ type: "thread.started", threadId });
     await worker.request("turn/start", {
-      threadId, sandboxPolicy: { type: "dangerFullAccess" }, approvalPolicy, approvalsReviewer: "user",
+      threadId, environments: [], sandboxPolicy: { type: "readOnly", networkAccess: false }, approvalPolicy: "never",
       input: [{ type: "text", text: turn.prompt + (turn.attachments?.length ? "\n" + JSON.stringify(turn.attachments) : "") }],
       effort: turn.reasoning && turn.reasoning !== "default" ? turn.reasoning : null,
     });
     if (!await done.promise) throw Error("Local turn failed");
   } catch (error) {
-    if (interaction) throw new DriverFailure("INTERACTION_REQUIRED");
+    if (denied) throw denied;
+    if (error instanceof CodexIncompatible) throw new DriverFailure("INCOMPATIBLE");
     if (error instanceof CodexUnavailable) throw new DriverFailure("NOT_INSTALLED");
     if (error instanceof CodexSignedOut) throw new DriverFailure("SIGNED_OUT");
     throw error;
