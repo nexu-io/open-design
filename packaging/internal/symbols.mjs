@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const adapter = 'node_modules/@open-design/desktop-adapters/dist/telemetry/';
@@ -57,11 +57,24 @@ export function indexScripts(root, app, output) {
   else if (readFileSync(join(app, catalog), 'utf8') !== manifest) throw Error('Mismatched Debug IDs');
 }
 
+export const mapDirectory = 'desktop-symbols';
+const root = resolve(import.meta.dirname, '../..');
+
+function contains(parent, child) {
+  const path = relative(parent, child);
+  return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);
+}
+
+export function createMapDirectory(app, temp) {
+  const output = join(realpathSync(temp), mapDirectory);
+  const staged = realpathSync(app);
+  if (contains(realpathSync(root), output) || contains(staged, output) || contains(output, staged))
+    throw Error('Private maps require a separate runner temp directory');
+  mkdirSync(output, { mode: 0o700 }); // Never reuse a previous export.
+  return output;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const app = realpathSync(process.argv[2]);
-  const output = join(realpathSync(process.argv[3]), 'desktop-symbols');
-  if (!output.startsWith(app + sep) && !app.startsWith(output + sep)) {
-    mkdirSync(output, { mode: 0o700 });
-    indexScripts(resolve(import.meta.dirname, '../..'), app, output);
-  } else throw Error('Private maps must be outside the app');
+  indexScripts(root, app, createMapDirectory(app, process.argv[3]));
 }

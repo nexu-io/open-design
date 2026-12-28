@@ -120,6 +120,11 @@ test('protected export skips unconfigured apps and rejects stale or mismatched m
   assert.equal(exportMaps(disabled, dir.path), false);
   stage(repo, app, electron, 'https://' + '0'.repeat(32) + '@' + ingestHost + '/' + projectId);
   assert.throws(() => exportMaps(app, app), /separate runner/);
+  using inside = mkdtempDisposableSync(join(repo, 'symbol-test-'));
+  assert.throws(() => execFileSync(process.execPath, [join(repo, 'packaging/internal/symbols.mjs'), app, inside.path],
+    { stdio: 'pipe' }), /separate runner/);
+  assert.throws(() => exportMaps(app, inside.path), /separate runner/);
+  assert.deepEqual(readdirSync(inside.path), []);
   assert.equal(exportMaps(app, dir.path), true);
   assert.throws(() => exportMaps(app, dir.path), /EEXIST/);
   using fresh = mkdtempDisposableSync(join(realpathSync(tmpdir()), 'fresh-maps-'));
