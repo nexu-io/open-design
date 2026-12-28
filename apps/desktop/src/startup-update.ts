@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, net, session } from "electron";
 import {
-  checkUpdateLocation, checkUpdateV2, exportDiagnosticBundle, installBudgetMs, prepareUpdate, readUpdateAttempt,
+  checkUpdateLocation, checkUpdateV2, exportDiagnosticBundle, installBudgetMs, prepareUpdate, readUpdateAttempt, startupUpdateStatus,
   type ClientSource, type UpdateRelease, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -11,17 +11,10 @@ import { checkForUpdate, startupChecked, updateTarget } from "./updater.js";
 import { packagedSource } from "./update-source.js";
 import { readUpdate } from "./update-network.js";
 import { quitBudgetMs } from "./update-restart.js";
-
-const copy = {
-  en: ["Update required", "Update and restart", "Export diagnostics", "Quit", "Updating…",
-    "Install this version to open Studio. Your local drafts will stay on this device.",
-    "Could not export diagnostics. Choose a new file and check the available space."],
-  zh: ["需要更新", "更新并重启", "导出诊断信息", "退出", "正在更新…",
-    "请安装此版本后再打开 Studio。本机草稿会保留在这台设备上。", "无法导出诊断信息。请选择新文件并检查剩余空间。"],
-} as const;
+import copy from "./update-messages.json" with { type: "json" };
 
 function page(version: string, zh: boolean): string {
-  const [title, update, diagnostics, quit, , detail] = zh ? copy.zh : copy.en;
+  const { title, update, diagnostics, quit, detail } = copy.startup[zh ? "zh" : "en"];
   // Version has passed the strict signed beta schema. No preload bridge,
   // remote resources, page scripts, editable controls or Studio partition.
   return "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html><html lang="${zh ? "zh" : "en"}">
@@ -38,13 +31,14 @@ function page(version: string, zh: boolean): string {
 
 // True means that the ordinary quit machinery owns shutdown. Every failed
 // probe returns control to the original Studio startup in the same process.
-export async function beforeStudio(runtime: DesktopShellRuntime, opening: AbortSignal): Promise<boolean> {
+export async function beforeStudio(runtime: DesktopShellRuntime, opening: AbortSignal, target?: UpdateTarget): Promise<boolean> {
   try {
-    const target = updateTarget();
+    target ??= updateTarget();
     if (!target || opening.aborted || runtime.getState().boot.safeModeActive || runtime.policy.disableAutoUpdates ||
         runtime.policy.primaryRootRevoked || !options().automaticUpdates || !net.isOnline()) return false;
     const source = packagedSource(target.version);
     if (!("channel" in source)) return false;
+    if (startupUpdateStatus(runtime.dataRootDir, source.channel, target) !== "probe") return false;
     const attempt = readUpdateAttempt(runtime.dataRootDir);
     if (attempt && attempt.next !== target.version) return false;
     return await startupMinimum(runtime, opening, target, source);
@@ -67,7 +61,7 @@ export async function startupMinimum(
       offered.notAfterMs <= Date.now() + quitBudgetMs + installBudgetMs) return false;
   startupChecked(runtime);
   const zh = useChinese();
-  const [, , diagnostics, , updating, , failed] = zh ? copy.zh : copy.en;
+  const { diagnostics, updating, failed } = copy.startup[zh ? "zh" : "en"];
   const win = new BrowserWindow({
     show: false, width: 580, height: 340, minWidth: 560, minHeight: 325, autoHideMenuBar: true,
     webPreferences: { session: session.fromPartition("startup-update", { cache: false }),
@@ -121,11 +115,17 @@ export async function startupMinimum(
         win.setTitle(updating);
         win.setProgressBar(2);
         const deadline = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
+        let failure: string | undefined;
         for (let attempt = 0; attempt < 2 && !deadline.aborted; attempt++) {
           let retry = false;
+          failure = undefined;
           await checkForUpdate(win, runtime, quit, source, target, prepare, false, preflight,
-            () => { retry = true; }, { signal: deadline, expected: offered });
+            () => { retry = true; }, { signal: deadline, expected: offered, explain(message) { failure = message; } });
           if (!retry || !net.isOnline()) break;
+        }
+        if (!signal.aborted && (failure || deadline.aborted)) {
+          const message = failure ?? copy.network[zh ? "zh" : "en"];
+          await dialog.showMessageBox(win, { message, signal });
         }
         break;
       }

@@ -2,12 +2,13 @@ import { ensureEditorVisible } from "./editor-visibility.js";
 import hints from "./i18n/recovery.json" with { type: "json" };
 import copy from "./update-messages.json" with { type: "json" };
 import { updateOutcome } from "@open-design/desktop-core";
-import { useChinese } from "./native-options.js";
+import { isStudioSite } from "./project-route.js";
+import { options, useChinese } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
   MissingUpdateError, installBudgetMs, requireUpdateTime, UpdateExpiredError, checkUpdateManifest,
   checkUpdateV2, stageUpdateV2, UpdateStateError, type ClientSource,
-  readUpdateAttempt, UpdateInstallFailure,
+  armStartupRecovery, reachedStudio, readUpdateAttempt, startupUpdateStatus, UpdateInstallFailure,
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
@@ -68,6 +69,23 @@ export async function confirmRevealBackup(
   return choice.response === 1;
 }
 
+// An error page, a login redirect or a crash before Studio loads must not
+// spend the one recovery launch. The installer notice has its own receipt.
+export function watchStudioRecovery(view: Electron.WebContents, root: string, channel: ClientSource["channel"]): void {
+  let committed = false;
+  function navigate(_: Electron.Event, url: string, status: number): void {
+    committed = status >= 200 && status < 400 && isStudioSite(url);
+  }
+  function loaded(): void {
+    if (!committed || !isStudioSite(view.getURL())) return;
+    view.off("did-navigate", navigate);
+    view.off("did-finish-load", loaded);
+    reachedStudio(root, channel);
+  }
+  view.on("did-navigate", navigate);
+  view.on("did-finish-load", loaded);
+}
+
 export function attachUpdater(
   win: BrowserWindow, runtime: DesktopShellRuntime,
   quit: QuitForUpdate,
@@ -75,6 +93,10 @@ export function attachUpdater(
   const target = updateTarget();
   if (!target) return;
   const source = packagedSource(target.version);
+  if ("channel" in source && startupUpdateStatus(runtime.dataRootDir, source.channel, target) === "recover") {
+    startupChecked(runtime);
+    watchStudioRecovery(win.webContents, runtime.dataRootDir, source.channel);
+  }
   const check = (manual: boolean, retry?: () => void) =>
     checkForUpdate(win, runtime, quit, source, target, prepareUpdate, manual, checkUpdateLocation, retry);
   const scheduled = (retry: () => void) => check(false, retry);
@@ -145,7 +167,7 @@ export async function checkForUpdate(
   quit: QuitForUpdate,
   feed: UpdateSource | ClientSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
   preflight: typeof checkUpdateLocation = checkUpdateLocation, retry?: () => void,
-  startup?: { signal: AbortSignal; expected: Staged["item"] },
+  startup?: { signal: AbortSignal; expected: Staged["item"]; explain(message: string): void },
 ): Promise<void> {
   const abort = new AbortController();
   function cancel(): void { abort.abort(); }
@@ -156,6 +178,7 @@ export async function checkForUpdate(
       !runtime.policy.disableAutoUpdates && !runtime.policy.primaryRootRevoked;
   }
   const notice = async (cn: string, en: string) => {
+    if (startup) return startup.explain(useChinese() ? cn : en);
     if (manual && !abort.signal.aborted && !win.isDestroyed() && win.isEnabled()) {
       await dialog.showMessageBox(ensureEditorVisible(win), { signal: abort.signal, message: useChinese() ? cn : en });
     }
@@ -219,8 +242,8 @@ export async function checkForUpdate(
     const preview = await hasPreviewRisk(runtime, abort.signal);
     if (!available()) return;
     const choice = startup ? { response: 1 } : await dialog.showMessageBox(ensureEditorVisible(win), {
-      ...(staged.item.requiredAtStartup ? { detail: zh ? "下次启动时需要更新。你可以先完成当前工作。" :
-        "This update will be required at the next launch. You can finish your work first." } : {}),
+      ...(staged.item.requiredAtStartup && options().automaticUpdates ?
+        { detail: messages.startup[zh ? "zh" : "en"].next } : {}),
       signal: abort.signal, type: preview ? "warning" : "info", defaultId: 0, cancelId: 0,
       ...(preview ? messages.preview[zh ? "zh" : "en"] : {
         message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
@@ -257,6 +280,7 @@ export async function checkForUpdate(
       return () => {
         startup?.signal.throwIfAborted();
         stillFresh(quitBudgetMs + installBudgetMs);
+        if (client && fresh.requiredAtStartup) armStartupRecovery(parent, client.source.channel, target);
       };
     }, preview, () => { busyNotice = true; });
     if (!installed && !busyNotice && available()) {
@@ -290,8 +314,13 @@ export async function checkForUpdate(
     }
     if (!available()) return;
     console.warn("Desktop update unavailable");
-    if (!manual) return;
-    const { zh: cn, en } = messages[updateFailureKind(error)];
+    if (!manual && !startup) return;
+    const kind = updateFailureKind(error);
+    if (startup && kind === "other") {
+      const key = useChinese() ? "zh" : "en";
+      return startup.explain(phase === "update.prepare" ? messages.startup[key].prepare : messages.network[key]);
+    }
+    const { zh: cn, en } = messages[kind];
     await notice(cn, en).catch(unavailable);
   } finally {
     startup?.signal.removeEventListener("abort", cancel);
