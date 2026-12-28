@@ -1,0 +1,128 @@
+name: Next desktop updates
+run-name: Desktop update request ${{ github.event.deployment.id }} on ${{ github.ref_name }}
+# Deployment runs the workflow at the selected branch. The default branch
+# need not carry next's release tooling. No push, dispatch or reusable entry.
+on: deployment
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  review:
+    if: >-
+      github.repository == 'nexu-io/open-design' && github.run_attempt == 1 &&
+      github.event.deployment.task == 'next-sync' &&
+      ((github.ref == 'refs/heads/next-beta-rehearsal' && github.event.deployment.environment == 'next-updates-test') ||
+       (github.ref == 'refs/heads/next-beta-publish' && github.event.deployment.environment == 'next-updates'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      prepare: ${{ steps.request.outputs.prepare }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require reviewed next history and identify the approval
+        id: request
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const { deployment } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH));
+          const p = typeof deployment.payload === 'string' ? JSON.parse(deployment.payload) : deployment.payload;
+          if (p.channel !== (process.env.GITHUB_REF_NAME === 'next-beta-rehearsal' ? 'test' : 'beta') ||
+              !['plan','apply','promote','pause','renew','floor','rollback','verify'].includes(p.action) ||
+              (p.signed && !/^[0-9a-f]{64}$/.test(p.sha256))) process.exit(1);
+          const sha = createHash('sha256').update(JSON.stringify(p)).digest('hex');
+          const mode = p.signed ? 'write ' + p.sha256 : 'read';
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            [process.env.GITHUB_SHA, p.channel, p.action, mode, 'request ' + sha].join('\n\n'));
+          appendFileSync(process.env.GITHUB_OUTPUT, 'prepare=' + (p.action === 'plan' && !p.bundle) + '\n');
+          JS
+
+  native:
+    needs: review
+    if: needs.review.outputs.prepare == 'true' && github.run_attempt == 1
+    environment: ${{ github.ref == 'refs/heads/next-beta-rehearsal' && 'next-updates-test' || 'next-updates' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            group: apple
+          - os: windows-2025
+            group: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Check published installer signatures and derive Mac updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packaging/release/next-candidate.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verified-${{ matrix.group }}
+          path: verified/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  operation:
+    needs: [review, native]
+    if: >-
+      always() && !cancelled() && github.run_attempt == 1 && needs.review.result == 'success' &&
+      ((needs.review.outputs.prepare == 'true' && needs.native.result == 'success') ||
+       (needs.review.outputs.prepare == 'false' && needs.native.result == 'skipped'))
+    environment: ${{ github.ref == 'refs/heads/next-beta-rehearsal' && 'next-updates-test' || 'next-updates' }}
+    concurrency:
+      group: next-updates-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Require hosted runner
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Build the reviewed host without release credentials
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm typecheck
+          pnpm guard --json
+      - name: Recompute, check offline authorization and verify public readback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_ROOT: ${{ vars.PUBLIC_ROOT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node packaging/release/next-host.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: hashFiles('preview.json') != ''
+        with:
+          name: next-preview
+          path: preview.json
+          if-no-files-found: error
+          retention-days: 1

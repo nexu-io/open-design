@@ -7,7 +7,9 @@ import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { signUpdateFeedV2 } from "../../packages/desktop-adapters/dist/index.js";
+import { approve, operate, matchesRoot, test as binding } from "./next-host.mjs";
+import { canonicalizeJson, admitUpdateV2 } from "../../packages/desktop-core/dist/index.js";
+import { stageUpdateV2, checkUpdateV2, signUpdateFeedV2 } from "../../packages/desktop-adapters/dist/index.js";
 import { sync } from "./next-sync.mjs";
 import { digest, roots } from "./next-store.mjs";
 import { plan } from "./beta.mjs";
@@ -93,7 +95,9 @@ function setup(t) {
   };
   const live = () => JSON.parse(objects.get("next/feed-v2.json").bytes).payload;
   const args = (action, seq, ...rest) => [action, "--channel", "test", "--sequence", String(seq), ...rest];
-  return { objects, writes, store, ctx, call, preview, write, prepare, live, args, host };
+  const signPreview = preview => approve(preview, digest(canonicalizeJson(preview)),
+    privateKey.export({ format: "pem", type: "pkcs8" }).toString(), ctx.publicKeyPem);
+  return { objects, writes, store, ctx, call, preview, write, prepare, live, args, host, signPreview, dir };
 }
 
 it("requires full bootstrap, keeps the full pointer staged, then promotes manually and renews", async t => {
@@ -668,4 +672,81 @@ it("rejects both reserved versions in the public feed signer", t => {
     assert.equal(result.status, n === 998 ? 0 : 1);
     assert.equal(existsSync(out), n === 998);
   }
+});
+
+it("rehearses protected operations with offline approvals and an actual staged download", async t => {
+  const { ctx, writes, signPreview, objects, live, dir } = setup(t);
+  ctx.now = Date.now;
+  const deploy = request => operate(request, { ...ctx, ...binding, floorEnabled: request.action === "floor" }, 101, "d".repeat(40));
+  const request = (action, args, extra) => ({ action, args, channel: "test", ...extra });
+  const plan = (n, percent) => request("plan", {
+    tag: tag(n), baseline: n === 3 ? "none" : v(3), "candidate-run": "123", mac: percent, windows: percent,
+  });
+  const preview = async input => {
+    const before = writes.length;
+    const result = await deploy(input);
+    assert.equal(writes.length, before);
+    return signPreview(result);
+  };
+  const verify = async sequence => {
+    const result = await deploy(request("verify", { sequence: String(sequence) }));
+    assert.deepEqual(result, { sequence, verified: true });
+    const { darwin, win32 } = live();
+    assert.equal(win32.percentage, darwin.percentage);
+    console.log("verified", sequence, win32.targets[0].version, win32.percentage + "%",
+      "paused=" + win32.paused, "floor=" + win32.minVersion, "revoked=" + win32.revoked.join(","));
+  };
+  const advance = async (sequence, input) => {
+    const approved = await preview(input);
+    assert.equal((await deploy(approved)).sequence, sequence);
+    await verify(sequence);
+  };
+  assert.ok(matchesRoot("test", new URL(roots.test).origin));
+  assert.ok(matchesRoot("test", roots.test));
+  for (const wrong of [roots.beta, roots.test + "extra", "", undefined]) assert.ok(!matchesRoot("test", wrong));
+  await advance(1, plan(3, "100"));
+  const next = await preview({ ...plan(4, "10"), interruptAfterJournal: true });
+  const before = writes.length;
+  await assert.rejects(deploy({ ...next, bundle: 102 }), /Unapproved/);
+  await assert.rejects(deploy({ ...next, signed: { ...next.signed, signatureBase64: "invalid" } }), /signature/);
+  await assert.rejects(deploy({ ...next, channel: "beta" }), /Invalid operation/);
+  await assert.rejects(deploy({ ...next, sha: "a".repeat(40) }), /Invalid operation/);
+  assert.equal(writes.length, before);
+  await assert.rejects(deploy(next), /interrupted after journal/);
+  assert.equal(live().sequence, 1);
+  assert.equal(writes.at(-1), "next/rollout.json");
+  console.log("lost journal PUT acknowledgement, live still 1, replaying the same approval");
+  await deploy(next);
+  await verify(2);
+  const promote = (sequence, p) => request("promote", { sequence, tag: tag(4), mac: p, windows: p });
+  await advance(3, promote("2", "50"));
+  await advance(4, promote("3", "100"));
+  await advance(5, request("floor", { sequence: "4", "min-version": v(4) }));
+  const policy = { disableAutoUpdates: false, primaryRootRevoked: false, revokedShellVersions: [], source: "built-in" };
+  const admission = { now: Date.now(), online: true, platform: "win32", currentVersion: v(3),
+    policy, effectiveArch: "x64", feed: live() };
+  assert.equal(admitUpdateV2(admission).blockNewTasks, false);
+  assert.equal(admitUpdateV2({ ...admission, floorEnabled: true }).blockNewTasks, true);
+  await advance(6, request("renew", { sequence: "5", hours: "336" }, { clearFloor: true }));
+  const signal = new AbortController().signal;
+  const client = {
+    root: dir, source: { channel: "test", url: roots.test, publicKeyPem: ctx.publicKeyPem },
+    target: { version: v(3), platform: "win32", arch: "x64" },
+    state: () => ({ policy, effectiveArch: "x64" }),
+    read: async (url, _, receive) => {
+      assert.ok(url.startsWith(roots.test));
+      await receive(objects.get("next/" + url.slice(roots.test.length)).bytes);
+    },
+  };
+  const staged = await stageUpdateV2(client, signal, async () => true);
+  assert.equal(staged.item.version, v(4));
+  assert.ok(existsSync(staged.file));
+  await advance(7, request("pause", { sequence: "6", os: "all", "bad-version": v(4) }));
+  assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
+  await staged.dispose();
+  assert.equal(existsSync(staged.file), false);
+  console.log("staged beta.4 denied at online recheck, discarded before install");
+  await advance(8, request("rollback", { sequence: "7", "from-version": v(4), "rollback-to": v(3) }));
+  assert.deepEqual(live().win32.revoked, [v(4)]);
+  assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
 });
