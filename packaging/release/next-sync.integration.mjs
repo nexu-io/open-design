@@ -674,6 +674,89 @@ it("rejects both reserved versions in the public feed signer", t => {
   }
 });
 
+it("lets a protected pause commit while a promotion holds its journal and fences the late writer", async t => {
+  const { deploy, promotion, pause, store, live } = await protectedRace(t);
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  const publicDigest = store.publicDigest;
+  store.publicDigest = async (...args) => {
+    const result = await publicDigest(...args);
+    if (args[0] === "next/rollout.json" && JSON.parse(store.get(args[0]).bytes).sequence === 3) {
+      store.publicDigest = publicDigest;
+      started.resolve();
+      await release.promise;
+    }
+    return result;
+  };
+  const pending = deploy(promotion);
+  await started.promise;
+  try {
+    assert.equal((await deploy(pause)).sequence, 3);
+    assert.ok(live().win32.paused && live().darwin.paused);
+  } finally { release.resolve(); }
+  await assert.rejects(pending, /Concurrent writer/);
+  await assert.rejects(deploy(promotion), /Stale sequence/);
+  assert.deepEqual(live().win32.revoked, [v(4)]);
+});
+
+it("requires a new protected pause signature when promotion wins the conditional live write", async t => {
+  const { deploy, promotion, pause, store, live, approvePause } = await protectedRace(t);
+  const put = store.put;
+  let delayed;
+  store.put = (...args) => {
+    if (args[0] === "next/feed-v2.json") { delayed = args; throw Error("delayed promotion"); }
+    put(...args);
+  };
+  await assert.rejects(deploy(promotion), /delayed promotion/);
+  store.put = (...args) => {
+    assert.equal(args[0], "next/feed-v2.json");
+    store.put = put;
+    put(...delayed);
+    put(...args);
+  };
+  await assert.rejects(deploy(pause), /Stale sequence/);
+  assert.equal(live().sequence, 3);
+  assert.equal(live().win32.percentage, 50);
+  await assert.rejects(deploy(pause), /Stale sequence/);
+  assert.equal((await deploy(await approvePause("3"))).sequence, 4);
+  assert.ok(live().win32.paused && live().darwin.paused);
+});
+
+it("retries a protected pause after a 503 without reading or writing any writer state", async t => {
+  const { deploy, pause, store, live, approvePause, writes, objects } = await protectedRace(t);
+  const get = store.get, put = store.put;
+  objects.set("next/writers.json", { bytes: Buffer.from("unavailable"), etag: "old" });
+  store.get = key => {
+    assert.notEqual(key, "next/writers.json");
+    return get(key);
+  };
+  store.put = key => {
+    assert.equal(key, "next/feed-v2.json");
+    store.put = put;
+    throw Error("503");
+  };
+  await assert.rejects(deploy(pause), /503/);
+  assert.equal(live().sequence, 2);
+  assert.equal((await deploy(await approvePause("2"))).sequence, 3);
+  assert.ok(live().win32.paused && live().darwin.paused);
+  assert.ok(!writes.includes("next/writers.json"));
+});
+
+async function protectedRace(t) {
+  const fixture = setup(t);
+  const { ctx, signPreview, call, prepare } = fixture;
+  const start = Date.now();
+  ctx.now = () => start;
+  await call(await prepare());
+  await call(await prepare(4, 10, 10));
+  ctx.now = Date.now;
+  let run = 100;
+  const deploy = request => operate(request, { ...ctx, ...binding }, ++run, "d".repeat(40));
+  const approve = async (action, args) => signPreview(await deploy({ channel: "test", action, args }));
+  const approvePause = sequence => approve("pause", { sequence, os: "all", "bad-version": v(4) });
+  const promotion = await approve("promote", { sequence: "2", tag: tag(4), mac: "50", windows: "50" });
+  return { ...fixture, deploy, promotion, pause: await approvePause("2"), approvePause };
+}
+
 it("rehearses protected operations with offline approvals and an actual staged download", async t => {
   const { ctx, writes, signPreview, objects, live, dir } = setup(t);
   ctx.now = Date.now;
@@ -714,7 +797,7 @@ it("rehearses protected operations with offline approvals and an actual staged d
   assert.equal(writes.length, before);
   await assert.rejects(deploy(next), /interrupted after journal/);
   assert.equal(live().sequence, 1);
-  assert.deepEqual(writes.slice(-2), ["next/rollout.json", "next/writers.json"]);
+  assert.equal(writes.at(-1), "next/rollout.json");
   console.log("lost journal PUT acknowledgement, live still 1, replaying the same approval");
   await deploy(next);
   await verify(2);

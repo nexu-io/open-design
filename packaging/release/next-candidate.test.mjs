@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -85,40 +86,30 @@ it('accepts proof artifacts only from the dedicated first-attempt workflow on th
   assert.deepEqual([...workflow.matchAll(/secrets\.(\w+)/g)].map(m => m[1]), ['R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']);
 });
 
-import { withWriter } from './next-writers.mjs';
-
-it('runs a queued pause even when a third deployment verifies or promotes', async () => {
+it('isolates emergency pauses from an active write, a later promotion and read-only runs', t => {
   const workflow = readFileSync(new URL('../../.github/workflows/next-updates.yml', import.meta.url), 'utf8');
-  const group = workflow.match(/^      group: (next-updates-.*)$/m)?.[1];
-  assert.ok(group?.includes('${{ github.run_id }}'), 'a shared default concurrency group drops the waiting pause');
   assert.doesNotMatch(workflow, /^concurrency:/m);
-  for (const third of ['verify', 'promote']) {
-    let state = null;
-    const store = {
-      get: () => state,
-      put(path, bytes, etag) {
-        assert.equal(path, 'next/writers.json');
-        assert.equal(etag, state?.etag ?? null);
-        state = { bytes, etag: digest(bytes) };
-      },
-    };
-    const gate = Promise.withResolvers(), events = [];
-    const enter = (id, action) => withWriter(store, id, action === 'pause', () => false, async () => {
-      events.push(action);
-      if (id === 1) await gate.promise;
-    }, () => new Promise(resolve => setImmediate(resolve)));
-    const active = enter(1, 'apply');
-    const urgent = enter(2, 'pause');
-    const next = third === 'verify' ? Promise.resolve(events.push('verify')) : enter(3, third);
-    gate.resolve();
-    await Promise.all([active, urgent, next]);
-    assert.deepEqual(events, third === 'verify' ? ['apply', 'verify', 'pause'] : ['apply', 'pause', 'promote']);
-    assert.deepEqual(JSON.parse(state.bytes), []);
-    state = { bytes: Buffer.from('[{"run":4,"pause":false}]'), etag: 'old' };
-    let clock = 0;
-    await assert.rejects(withWriter(store, 5, true, () => false, assert.fail, () => { clock += 900000; }, () => clock), /expired/);
-    assert.deepEqual(JSON.parse(state.bytes).map(e => e.run), [4]);
-    await withWriter(store, 6, true, id => id === 4, () => events.push('recovered'));
-    assert.equal(events.at(-1), 'recovered');
+  assert.match(workflow, /slot: \$\{\{ steps\.request\.outputs\.slot \}\}/);
+  assert.match(workflow, /group: next-updates-\$\{\{ github\.ref \}\}-\$\{\{ needs\.review\.outputs\.slot \}\}/);
+  const review = workflow.split("<<'JS'\n")[1].split('\n          JS')[0];
+  const directory = mkdtempSync(join(tmpdir(), 'slots-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  let id = 0;
+  function slot(action, signed = true, os = 'all', version = '1.0.0-beta.4') {
+    const payload = { action, channel: 'test', signed, sha256: 'a'.repeat(64), args: { os, 'bad-version': version } };
+    const event = join(directory, 'event'), output = join(directory, String(++id));
+    writeFileSync(event, JSON.stringify({ deployment: { payload: id % 2 ? payload : JSON.stringify(payload) } }));
+    const result = spawnSync(process.execPath, ['--input-type=module'], { input: review, encoding: 'utf8',
+      env: { ...process.env, GITHUB_EVENT_PATH: event, GITHUB_REF_NAME: 'next-beta-rehearsal',
+        GITHUB_STEP_SUMMARY: join(directory, 'summary'), GITHUB_OUTPUT: output, GITHUB_RUN_ID: String(id) } });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(output, 'utf8').match(/^slot=(.+)$/m)[1];
   }
+  const active = slot('apply'), emergency = slot('pause'), later = slot('promote');
+  assert.equal(active, later);
+  assert.equal(slot('pause'), emergency);
+  const slots = [active, emergency, slot('pause', true, 'mac'), slot('pause', true, 'windows'),
+    slot('pause', true, 'all', '1.0.0-beta.5'), slot('pause', false), slot('promote', false),
+    slot('plan', false), slot('verify', false), slot('verify', false)];
+  assert.equal(new Set(slots).size, slots.length);
 });

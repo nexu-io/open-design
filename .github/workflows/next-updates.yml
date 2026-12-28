@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       prepare: ${{ steps.request.outputs.prepare }}
+      slot: ${{ steps.request.outputs.slot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +39,14 @@ jobs:
           if (p.channel !== (process.env.GITHUB_REF_NAME === 'next-beta-rehearsal' ? 'test' : 'beta') ||
               !['plan','apply','promote','pause','renew','floor','rollback','verify'].includes(p.action) ||
               (p.signed && !/^[0-9a-f]{64}$/.test(p.sha256))) process.exit(1);
+          let slot = p.signed ? 'write' : 'read-' + process.env.GITHUB_RUN_ID;
+          if (p.signed && p.action === 'pause') {
+            const os = p.args.os, bad = p.args['bad-version'];
+            if (!['all', 'mac', 'windows'].includes(os) || typeof bad !== 'string' ||
+                !/^(?:(?:0|[1-9]\d{0,5})\.){2}(?:0|[1-9]\d{0,5})-beta\.(?:0|[1-9]\d{0,5})$/.test(bad)) process.exit(1);
+            slot = 'pause-' + os + '-' + bad;
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, 'slot=' + slot + '\n');
           const sha = createHash('sha256').update(JSON.stringify(p)).digest('hex');
           const mode = p.signed ? 'write ' + p.sha256 : 'read';
           const recovery = 'On cancellation, timeout or sequence change, verify public state and request a fresh preview and approval. A pause requires successful public readback.';
@@ -89,9 +98,8 @@ jobs:
        (needs.review.outputs.prepare == 'false' && needs.native.result == 'skipped'))
     environment: ${{ github.ref == 'refs/heads/next-beta-rehearsal' && 'next-updates-test' || 'next-updates' }}
     concurrency:
-      # The default shared group replaces its pending run. The host queues
-      # signed writers per channel, so unrelated runs need separate slots.
-      group: next-updates-${{ github.ref }}-${{ github.run_id }}
+      # A pending pause can only be replaced by another pause of that OS and version.
+      group: next-updates-${{ github.ref }}-${{ needs.review.outputs.slot }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
