@@ -145,6 +145,7 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     protocol: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
     preferredModels: ['claude-sonnet-5-6', 'claude-opus-4-5', 'claude-haiku-4-5'],
+    retiredModels: ['claude-sonnet-4-5'],
   },
   {
     label: 'DeepSeek — Anthropic',
@@ -224,6 +225,7 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     retiredModels: [
       'anthropic/claude-3.7-sonnet',
       'anthropic/claude-3.5-sonnet',
+      'anthropic/claude-sonnet-4.5',
     ],
   },
   {
