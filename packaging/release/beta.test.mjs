@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plan } from './beta.mjs';
+import { plan, requiresProof } from './beta.mjs';
 
 const workflow = readFileSync(new URL('../../.github/workflows/next-beta-publish.yml', import.meta.url), 'utf8');
 const script = fileURLToPath(new URL('beta.mjs', import.meta.url));
@@ -15,6 +15,21 @@ const tag = 'desktop-next-v' + version;
 const sha = 'a'.repeat(40);
 const notes = '测试版说明。\n\nBeta notes.';
 const request = { version, platforms: ['apple', 'windows'] };
+
+test('release notes match the selected installers and signing record', () => {
+  const release = plan(JSON.parse(readFileSync(new URL('beta.json', import.meta.url))));
+  const text = readFileSync(new URL('NOTES.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  assert.ok(text.startsWith('# OpenDesign ' + release.version + '\n'));
+  for (const file of release.files) assert.ok(text.includes('`' + file.name + '`'));
+  if (release.files.some(file => file.group === 'windows'))
+    assert.ok(text.includes('/blob/' + release.tag + '/packaging/rehearsal/public.json'));
+  assert.ok(requiresProof(release.version));
+  assert.deepEqual(text.split('\n').filter(line => line.startsWith('gh attestation verify ')), [
+    'gh attestation verify FILE -R nexu-io/open-design ' +
+    '--signer-workflow nexu-io/open-design/.github/workflows/next-beta-proof.yml ' +
+    '--source-ref refs/heads/next-beta-publish --deny-self-hosted-runners',
+  ]);
+});
 
 test('only canonical beta versions and platform selections can produce a tag and paths', () => {
   for (const bad of ['', 'stable', 'Latest', 'metadata.json', '../x', '*/', '1.2.3', 'v' + version,

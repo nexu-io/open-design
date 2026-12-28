@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -53,7 +54,10 @@ test('only the upload process gets credentials and failed uploads discard privat
   for (const key of ['SENTRY_PROJECT', 'SENTRY_ORG'])
     assert.throws(() => upload(dir.path, { ...credentials, [key]: '' }, assert.fail), /destination/);
   mkdirSync(maps);
-  assert.throws(() => upload(dir.path, credentials, install, () => { throw Error('offline'); }), /offline/);
+  const fail = () => { throw Error('raw CLI output ' + credentials.SENTRY_AUTH_TOKEN); };
+  assert.throws(() => upload(dir.path, credentials, install, fail), { message: 'Private map upload failed during source map upload.' });
+  assert.throws(() => upload(dir.path, credentials, (cwd, platform, options) =>
+    installCli(cwd, platform, options, fail)), { message: 'Private map upload failed during CLI download.' });
   assert.ok(!existsSync(maps));
   mkdirSync(maps);
   assert.match(upload(dir.path, { ...credentials, EXTRA: 'excluded' }, install, (cmd, args, options) => {
@@ -68,6 +72,21 @@ test('only the upload process gets credentials and failed uploads discard privat
     assert.throws(() => installCli(dir.path, platform, {}, cmd => {
       assert.equal(cmd, 'curl');
       writeFileSync(join(dir.path, 'sentry-cli.tgz'), 'wrong bytes');
-    }), /Unexpected CLI archive/);
+    }), { message: 'Private map upload failed during CLI archive verification.' });
   }
+});
+
+test('the warning and summary identify the failed step without exposing upload inputs', () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), 'od-warning-'));
+  const summary = join(dir.path, 'summary');
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, '../internal/private-maps.mjs'), 'upload'], {
+    encoding: 'utf8',
+    env: { RUNNER_TEMP: dir.path, GITHUB_OUTPUT: join(dir.path, 'output'), GITHUB_STEP_SUMMARY: summary,
+      SENTRY_AUTH_TOKEN: 'fixture', SENTRY_ORG: 'private-org' },
+  });
+  const message = 'Private map upload failed during destination validation. Do not rerun signing.\n';
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '::warning::' + message);
+  assert.equal(result.stderr, '');
+  assert.equal(readFileSync(summary, 'utf8'), message);
 });

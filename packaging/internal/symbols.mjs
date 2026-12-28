@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -57,11 +57,30 @@ export function indexScripts(root, app, output) {
   else if (readFileSync(join(app, catalog), 'utf8') !== manifest) throw Error('Mismatched Debug IDs');
 }
 
+export const mapDirectory = 'desktop-symbols';
+const root = resolve(import.meta.dirname, '../..');
+
+// A case-insensitive volume can preserve the caller's spelling in a real path.
+// Compare the actual directories, including the destination parent itself.
+function contains(parent, child) {
+  const expected = statSync(parent, { bigint: true });
+  for (let path = realpathSync(child); ; path = dirname(path)) {
+    const current = statSync(path, { bigint: true });
+    if (current.dev === expected.dev && current.ino === expected.ino) return true;
+    if (dirname(path) === path) return false;
+  }
+}
+
+export function createMapDirectory(app, temp) {
+  const base = realpathSync(temp);
+  const output = join(base, mapDirectory);
+  if (contains(root, base) || contains(app, base) || (existsSync(output) && contains(output, app)))
+    throw Error('Private maps require a separate runner temp directory');
+  mkdirSync(output, { mode: 0o700 }); // Never reuse a previous export.
+  return output;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const app = realpathSync(process.argv[2]);
-  const output = join(realpathSync(process.argv[3]), 'desktop-symbols');
-  if (!output.startsWith(app + sep) && !app.startsWith(output + sep)) {
-    mkdirSync(output, { mode: 0o700 });
-    indexScripts(resolve(import.meta.dirname, '../..'), app, output);
-  } else throw Error('Private maps must be outside the app');
+  indexScripts(root, app, createMapDirectory(app, process.argv[3]));
 }
