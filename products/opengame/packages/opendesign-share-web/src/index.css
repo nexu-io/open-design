@@ -1,0 +1,26 @@
+@import "tailwindcss";
+@import "open-design-ui/theme.css";
+
+@source "../node_modules/open-design-ui/dist/chunks/*.js";
+
+:root {
+  color-scheme: light;
+  --color-background: #ffffff;
+  --color-foreground: #202020;
+  --color-primary: #111111;
+  --border: #ededed;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: "Albert Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "balloon-pop-frenzy",
+    "title": "Balloon Pop Frenzy"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "7b78234df7709dfa92abc6d79475219d6f8da3e6b8708d41b5f17d7e07763d98"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a8cf3a81283b198d53e164f45c9b636f7f4685f6dd5b2ba77f1d49df0784aea"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f9aeffbb1d391de043ce1f814c58211c04471c39f6c161ec6fdb260b652aba2e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6a7eb3d72129abc672ca15e5ef545d1ca6a5d490f512d210f7981dd5ad4890f9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e87061fad408a56e4f0556ba5b53509affdef502b3139ad3f859b5534622551"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e05285187613c1f7cb178346cb1554bc3aa08c910d19d06dcd11b9be22ef48fc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d77bdbab293e966d60f61f71814b0a37d8154cb6e5e2e0fd89702668f03f4b99"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fa9f2bef86484930167a026cbb1b5f21b3f95cbad36175e250e9701231a2d146"
+    }
+  ]
+}

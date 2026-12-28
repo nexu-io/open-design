@@ -1,0 +1,87 @@
+{
+  "id": "turbo-hero-run",
+  "title": "Turbo Hero Sprint",
+  "description": "Dash at breakneck speed across action-packed obstacle tracks—smash crates, collect power boosts, and race past every trap to the finish.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe to dodge hazards, jump gaps, and grab speed boosts along the track.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "疯跑英雄",
+      "description": "爽快冲刺跑酷疯跑英雄：控制英雄全速狂飙、撞破障碍吃满加速能量，一路狂奔直冲终点！",
+      "controls": "左右滑动闪避障碍并起跳跨越沟壑，拾取道具一路狂飙冲线。"
+    },
+    "ja": {
+      "title": "フレンジー・ヒーロー・スプリント",
+      "description": "スリル満点の障害物トラックを猛スピードで駆け抜けよう。箱を壊し、加速パワーを集め、あらゆるトラップを突破してゴールを目指そう！",
+      "controls": "障害物を左右にスワイプして避け、隙間をジャンプで越え、コース上でスピードアップアイテムを拾いながら猛ダッシュしてゴールを目指そう。"
+    },
+    "ko": {
+      "title": "미친 듯이 달리는 영웅",
+      "description": "빠른 속도로 액션으로 가득한 장애물 트랙을 질주하세요. 상자를 부수고, 가속 에너지를 수집하며, 모든 함정을 뚫고 결승선을 향해 달려가세요!",
+      "controls": "장애물을 피하려면 좌우로 스와이프하고, 구덩이를 넘으려면 점프하세요. 도중에 아이템을 주워서 속도를 높여가며 결승선을 향해 질주하세요."
+    },
+    "de": {
+      "title": "Verrückter Heldensprint",
+      "description": "Sprinte mit rasanter Geschwindigkeit über actiongeladene Hindernisparcours – zerstöre Kisten, sammle Beschleunigungspunkte und überhole alle Fallen, um als Erster ins Ziel zu kommen!",
+      "controls": "Schwippe nach links und rechts, um Hindernisse zu umgehen, springe über Lücken und sammle Geschwindigkeitsboosts, um die Ziellinie zu erreichen."
+    },
+    "fr": {
+      "title": "Héros Fou de Course",
+      "description": "Foncez à toute vitesse sur des pistes remplies d’obstacles : brisez des caisses, collectez des boosts d’énergie et dépassez tous les pièges pour atteindre la ligne d’arrivée.",
+      "controls": "Faites glisser votre doigt pour esquiver les obstacles, sautez par-dessus les crevasses et ramassez des boosts de vitesse tout au long de la piste."
+    },
+    "ru": {
+      "title": "Безумный герой на скорости",
+      "description": "Дерзко мчитесь на высокой скорости по трассам, полным препятствий — разбивайте ящики, собирайте усиливающие эффекты и преодолевайте все ловушки, чтобы добраться до финиша!",
+      "controls": "Просто просвайпивайте, чтобы избегать препятствий, прыгать через разрывы и собирать ускорители по пути к финишу."
+    },
+    "es": {
+      "title": "Héroe en Fuga Desenfrenada",
+      "description": "Corre a toda velocidad por pistas llenas de obstáculos: rompe cajas, recoge potenciadores y supera todas las trampas para llegar a la meta.",
+      "controls": "Desliza hacia los lados para esquivar los obstáculos, salta para superar los huecos y recoge potenciadores de velocidad a lo largo del camino para llegar primero."
+    },
+    "pt-br": {
+      "title": "Herói em Fuga Alucinante",
+      "description": "Corra a toda velocidade por trilhas cheias de obstáculos: quebre caixas, colete potências adicionais e ultrapasse todas as armadilhas até a linha de chegada!",
+      "controls": "Deslize para evitar obstáculos, pule sobre buracos e colete itens que aumentam sua velocidade ao longo da pista."
+    },
+    "it": {
+      "title": "Eroe Folle in Corsa",
+      "description": "Corri a velocità folle lungo percorsi pieni di ostacoli: rompi casse, raccogli potenziamenti e supera ogni trappola per raggiungere la meta.",
+      "controls": "Scivola a destra e a sinistra per evitare gli ostacoli, salta per superare le voragini e raccogli gli oggetti che aumentano la velocità lungo il percorso."
+    },
+    "tr": {
+      "title": "Çılgınca Koşan Kahraman",
+      "description": "Hareketli engellerle dolu parkurlarda inanılmaz bir hızla koşun; sandıkları yıkın, hız artırıcı güçleri toplayın ve tüm tuzakların ötesinden bitişe doğru ilerleyin!",
+      "controls": "Tehlikelerden kaçınmak, boşluklardan atlamak ve yolda hız artırıcı eşyaları toplamak için sola veya sağa kaydırın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

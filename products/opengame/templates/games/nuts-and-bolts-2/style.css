@@ -1,0 +1,203 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #edf5f9;
+  background: #0b121a;
+  --brass: #ffd37d;
+  --muted: #a6bac7;
+  --deck: #202f3b;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 32%, #26394b, #0b121a 73%);
+  overscroll-behavior: none;
+}
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; }
+button:focus-visible, select:focus-visible, canvas:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: -3px;
+}
+
+#machine {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 56dvh, 480px);
+  height: 100%;
+  max-height: 100dvh;
+  overflow: hidden;
+  box-shadow: 0 0 90px #03080dc7, 0 0 0 1px #8295ac26;
+  background: #132535;
+}
+#workbench { display: block; width: 100%; height: 100%; touch-action: none; }
+.layer, .dialog-layer { position: absolute; inset: 0; pointer-events: none; }
+[hidden] { display: none !important; }
+.marquee, .readout, .start-deck, .play-deck {
+  position: absolute;
+  left: 7.2%;
+  right: 7.2%;
+}
+.marquee { top: max(53px, 8.1%); }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .23em;
+  color: #c0d1dd;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  aspect-ratio: 1;
+  background: linear-gradient(155deg, #fff0b0, #e7a445);
+  clip-path: polygon(25% 7%, 75% 7%, 100% 50%, 75% 93%, 25% 93%, 0 50%);
+}
+.brand-mark::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #263544; }
+.marquee h1 {
+  margin: 10px 0 12px;
+  font-size: clamp(51px, 9.2dvh, 84px);
+  font-weight: 900;
+  line-height: .85;
+  letter-spacing: -.06em;
+  text-shadow: 0 5px 24px #080f18b0;
+}
+.marquee em { font: inherit; color: #a9becb; margin-left: .045em; }
+.marquee strong { color: var(--brass); font-weight: inherit; }
+.marquee p, .play-deck p { margin: 0; font-size: 13px; color: #c5d3dd; line-height: 1.45; }
+
+.start-deck, .play-deck { bottom: max(4.8%, env(safe-area-inset-bottom)); }
+.start-deck {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: #16232dcc;
+  box-shadow: inset 0 1px #e0f5ff24, 0 12px 28px #080e1790;
+}
+.stage-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.stage-row label { padding: 0 11px; color: var(--muted); font-size: 10px; text-transform: uppercase; font-weight: 800; letter-spacing: .12em; }
+.stage-row select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 32px 0 11px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--deck);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.stage-row option { background: #202f3b; }
+.chevron {
+  position: absolute;
+  right: 15px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  border-radius: 12px;
+  color: #2b1a0e;
+  font-weight: 850;
+  background: linear-gradient(#ffe8a5, #f6b752);
+  box-shadow: inset 0 1px #fff4d5, inset 0 -3px #ad621842, 0 5px 12px #0005;
+}
+.primary:hover { background: linear-gradient(#fff0bf, #ffcd70); }
+.primary:focus-visible { outline-color: #422c19; }
+.triangle { width: 9px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.start-deck button, .play-deck button { pointer-events: auto; }
+
+.readout { top: max(55px, 8.3%); }
+.stage-kicker {
+  margin: 0 0 7px;
+  color: var(--brass);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .19em;
+}
+.readout h2, .dialog-card h2 { margin: 0; font-size: clamp(26px, 5dvh, 44px); line-height: 1; letter-spacing: -.055em; }
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 19px;
+  padding: 11px 2px;
+  border-radius: 14px;
+  background: #14222dc9;
+  box-shadow: inset 0 1px #e0f5ff20, 0 5px 12px #080e174d;
+}
+.gauges div { display: grid; gap: 4px; padding: 0 11px; }
+.gauges div + div { border-left: 1px solid #8eaab326; }
+.gauges span { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.gauges strong { font-size: 19px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+#remaining[data-low] { color: #ffd37d; }
+.play-deck p { min-height: 2.8em; display: grid; place-items: center; text-align: center; margin-bottom: 12px; }
+.game-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.game-controls button, .secondary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 5px;
+  min-height: 44px;
+  border-radius: 10px;
+  background: var(--deck);
+  color: #d8e6ee;
+  font-size: 12px;
+  font-weight: 750;
+}
+.game-controls button:hover, .secondary:hover { background: #304658; }
+.pause-icon { width: 9px; height: 10px; border-inline: 2px solid currentColor; }
+.reset-icon { width: 10px; height: 10px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.sound-icon { width: 11px; height: 12px; background: currentColor; clip-path: polygon(0 33%, 34% 33%, 75% 0, 75% 100%, 34% 67%, 0 67%); }
+#sound[aria-pressed="false"] { color: var(--muted); }
+.dialog-layer {
+  display: grid;
+  place-items: center;
+  padding: 7.2%;
+  background: #0a111bc4;
+  pointer-events: auto;
+}
+.dialog-card {
+  width: 100%;
+  padding: 25px;
+  border-radius: 23px;
+  background: #182631;
+  box-shadow: inset 0 1px #d5edff30, 0 17px 38px #050a10a3;
+}
+.dialog-card p:not(.stage-kicker) { color: #bccdda; font-size: 14px; line-height: 1.5; margin: 12px 0 20px; }
+.secondary { width: 100%; margin-top: 9px; }
+@media (max-width: 500px) and (orientation: portrait) {
+  #machine { width: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog-layer[data-victory] { animation: victory-overlay 580ms both; }
+  .dialog-layer[data-victory] .dialog-card { animation: victory-card 350ms 230ms both; }
+}
+@keyframes victory-overlay {
+  0%, 40% { background-color: transparent; }
+  100% { background-color: #0a111bc4; }
+}
+@keyframes victory-card {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}

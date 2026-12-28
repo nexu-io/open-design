@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172e25">
+  <title>Blossom Garden Sim · 阳光秘密花园</title>
+  <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWklEQVR42mNgwAFUIxz/I2MGYgG6RqINIqSRoEHIkv8fzwVjXHwMA9BNh2lAxzhdQZEB+DQ/mO4GxngNwWUrTDM2Q5ANop4BZHth4GOBKgmJKkmZ4sxEbnYGAKU1wwDhU0J1AAAAAElFTkSuQmCC">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="garden" id="garden" data-phase="ready" aria-label="Blossom Garden Sim">
+    <canvas id="field" width="390" height="694" tabindex="-1" aria-label="Garden plots" aria-describedby="hint">
+      This game requires Canvas 2D.
+    </canvas>
+
+    <section class="title" id="title-screen" aria-labelledby="game-title">
+      <header class="title-heading">
+        <p class="eyebrow"><span></span>The Secret Garden<span></span></p>
+        <h1 id="game-title">Blossom<em>Garden Sim</em></h1>
+        <p class="title-translation" lang="zh">阳光秘密花园</p>
+      </header>
+      <div class="launch-card">
+        <label for="stage">Choose a garden</label>
+        <div class="stage-picker">
+          <button class="arrow" id="previous" type="button" aria-label="Previous garden">‹</button>
+          <select id="stage"></select>
+          <button class="arrow" id="following" type="button" aria-label="Next garden">›</button>
+        </div>
+        <button class="primary" id="play" type="button">PLAY <span aria-hidden="true">›</span></button>
+        <p class="launch-foot"><span id="stage-progress"></span><span>Plant · Merge · Pick</span></p>
+      </div>
+    </section>
+
+    <section class="play-ui" id="play-ui" aria-label="Garden goals" hidden>
+      <header class="play-heading">
+        <p class="eyebrow" id="stage-number"></p>
+        <h2 id="stage-name"></h2>
+        <div class="utilities">
+          <button id="sound" class="utility" type="button" aria-label="Mute sound" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9v6h4l4 4V5L8 9H4Z M16 9c1.5 1.7 1.5 4.3 0 6 M19 6c3 3.4 3 8.6 0 12" /></svg>
+          </button>
+          <button id="pause" class="utility" type="button" aria-label="Pause">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5v14m6-14v14" /></svg>
+          </button>
+        </div>
+      </header>
+      <div class="goals">
+        <div><span>Bouquets</span><strong id="bouquets"></strong></div>
+        <div><span id="rare-name"></span><strong id="rare"></strong></div>
+        <div><span>Turns left</span><strong id="turns"></strong></div>
+      </div>
+      <div class="garden-label"><span>Growing beds</span><span id="score"></span></div>
+      <footer class="play-footer">
+        <p id="hint" aria-live="polite"></p>
+        <button class="pick" id="pick" type="button" disabled>Harvest selected bloom</button>
+      </footer>
+    </section>
+
+    <section class="result" id="result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button class="primary" id="result-primary" type="button"></button>
+        <button class="quiet" id="retry" type="button">Replay garden</button>
+        <button class="quiet" id="gardens" type="button">Choose a garden</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

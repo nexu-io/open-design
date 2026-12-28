@@ -1,0 +1,80 @@
+{
+  "id": "d8m4iuff32ec73ekmfj0-sv",
+  "title": "Chess Game",
+  "description": "Chess Game is a chess game. Select a piece, preview its legal moves, and tap the destination. Play against the AI at four difficulties or challenge a local opponent.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/0e83bfef4ad16501aa0a03c58ce01fccb4a7cedaca70036df430ee079733ba4d",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "国际象棋对弈",
+      "description": "《国际象棋对弈》是一款经典国际象棋游戏。选中棋子即可预览所有合法落点，点击目标格即可走棋。提供四种难度的 AI 对战模式，也支持本地双人同屏切磋。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "チェスゲーム",
+      "description": "「チェスゲーム」は本格派のチェスゲームです。駒を選んで移動可能なマスを確認し、進みたいマスをタップして一手ずつ戦略を練りましょう。4段階のAI対戦やローカル2人対戦が楽しめます。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "체스 게임",
+      "description": "체스 게임은 정통 체스 게임입니다. 기물을 선택해 이동 가능한 칸을 미리 확인하고, 원하는 칸을 탭해 수를 두세요. 4단계 난이도의 AI 대전이나 로컬 2인 대전을 즐길 수 있습니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Schachspiel",
+      "description": "Schachspiel ist ein klassisches Schachspiel. Wähle eine Figur, sieh dir ihre möglichen Züge an und tippe auf das Zielfeld. Spiele gegen die KI in vier Schwierigkeitsstufen oder fordere lokal einen Gegner heraus.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Jeu d'échecs",
+      "description": "Jeu d'échecs est un jeu d'échecs classique. Sélectionnez une pièce, visualisez ses coups légaux et touchez la case de destination. Affrontez l'IA sur quatre niveaux de difficulté ou défiez un adversaire en local.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Шахматы",
+      "description": "Шахматы — классическая игра в шахматы. Выберите фигуру, посмотрите доступные ходы и нажмите на нужную клетку. Играйте против ИИ на четырёх уровнях сложности или сразитесь с другом на одном устройстве.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Juego de ajedrez",
+      "description": "Juego de ajedrez es una partida de ajedrez clásica. Selecciona una pieza, consulta sus movimientos legales y toca la casilla de destino. Juega contra la IA en cuatro niveles de dificultad o reta a un rival en modo local.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Jogo de Xadrez",
+      "description": "Jogo de Xadrez é um jogo de xadrez clássico. Selecione uma peça, visualize os lances válidos e toque na casa de destino. Enfrente a IA em quatro níveis de dificuldade ou desafie um oponente local.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Gioco di scacchi",
+      "description": "Gioco di scacchi è un classico gioco di scacchi. Seleziona un pezzo, visualizza le mosse valide e tocca la casella di destinazione. Sfida l'IA su quattro livelli di difficoltà o gioca contro un avversario in locale.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Satranç Oyunu",
+      "description": "Satranç Oyunu klasik bir satranç oyunudur. Bir taş seçin, geçerli hamleleri görün ve hedef kareye dokunun. Dört zorluk seviyesinde yapay zekâya karşı oynayın ya da yerel bir rakiple kapışın.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

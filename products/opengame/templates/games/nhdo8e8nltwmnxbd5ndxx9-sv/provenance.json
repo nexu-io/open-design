@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "nhdo8e8nltwmnxbd5ndxx9-sv",
+    "title": "Tycoon of Doom"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ceb5dbd54ff039485c25963372053a85578883f68131891124236ae5594d7e3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c7e0e0d4e13ae8cb4226b5c88d11c465d5ef0a2884fc98c7f41d520cdb0e690"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6192d73736b110cabae598db2e5910e6fca41e1c1f725d148db87888a5662c2d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3c99a7711224e5e2e7400f2cf681bebde795f6b8a69726e2e8b7ae223793e94"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fbc63c19f3e774da300116ed162b97c3cf7dec1cc9e48fedb4ccb4458734b716"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c50a0cd732b31b8d999fc4a13fe32467f7194ec6e45445beb9883a73e50a2edd"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "09cb05005d64a7ee5299d546f5b9b84c44a0c6e68a86e7d48b84f688f81934da"
+    }
+  ]
+}

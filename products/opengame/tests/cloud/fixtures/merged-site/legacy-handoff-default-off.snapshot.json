@@ -1,0 +1,106 @@
+{
+  "legacy hand-off start (plain)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff/start\"}"
+  },
+  "legacy hand-off start (spoofed merged origin)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff/start\"}"
+  },
+  "legacy hand-off page (plain)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff\"}"
+  },
+  "legacy hand-off page (spoofed merged origin)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff\"}"
+  },
+  "legacy hand-off complete (plain)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff/complete\"}"
+  },
+  "legacy hand-off complete (spoofed merged origin)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff/complete\"}"
+  },
+  "legacy hand-off complete without a session (plain)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff/complete\"}"
+  },
+  "legacy hand-off complete without a session (spoofed merged origin)": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "traceparent": "<per-request>",
+      "x-app-generation": "opengame-cloud",
+      "x-request-id": "<per-request>"
+    },
+    "setCookie": [],
+    "location": null,
+    "body": "{\"code\":\"NOT_FOUND\",\"error\":\"Route not found: /auth/legacy-handoff/complete\"}"
+  }
+}

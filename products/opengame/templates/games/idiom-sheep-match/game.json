@@ -1,0 +1,81 @@
+{
+  "id": "idiom-sheep-match",
+  "title": "Idiom Stack Match",
+  "description": "Clever mashup of layered tile-matching and Chinese idioms—pick four characters in sequence from stacked tiles to clear idioms!",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap exposed character tiles that form a four-character idiom in your tray to clear layers cleanly.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "成语羊了个羊",
+      "description": "创意跨界《成语羊了个羊》：将叠层抽卡与经典成语巧妙结合，在层层汉字堆里按序凑出四字成语畅快清盘！",
+      "controls": "点击表层汉字凑出完整四字成语自动消除，避免槽位爆满即可通关。"
+    },
+    "ja": {
+      "title": "成語スタック・マッチ",
+      "description": "重ねタイルパズルと四字熟語が華麗に融合！重なった漢字牌から正しい4文字を揃えてスッキリ全消ししよう。",
+      "controls": "表面の漢字タイルをタップしてトレイ内で四字熟語を完成させ、全層をクリアしよう。"
+    },
+    "ko": {
+      "title": "사자성어 스택 매치",
+      "description": "층층이 타일 매치와 사자성어의 기발한 만남! 쌓인 한자 패에서 네 글자 성어를 순서대로 맞춰 보드를 비우세요.",
+      "controls": "드러난 한자 타일을 탭해 트레이에서 네 글자 성어를 완성해 깔끔하게 제거하세요."
+    },
+    "es": {
+      "title": "Pila de Modismos Match",
+      "description": "Ingeniosa fusión de fichas por capas y modismos chinos: elige cuatro caracteres en orden de la pila para despejarlos.",
+      "controls": "Toca fichas visibles de caracteres que formen un modismo de cuatro letras en tu bandeja."
+    },
+    "fr": {
+      "title": "Pile de Proverbes Match",
+      "description": "Mélange astucieux de tuiles empilées et de proverbes chinois : choisissez quatre caractères dans l'ordre pour vider les couches !",
+      "controls": "Touchez les tuiles accessibles qui composent un proverbe de quatre caractères dans votre barre."
+    },
+    "de": {
+      "title": "Sprichwort-Stapel-Match",
+      "description": "Clevere Mischung aus geschichtetem Kachel-Match und chinesischen Sprichwörtern – wähle vier passende Zeichen der Reihe nach vom Stapel!",
+      "controls": "Tippe freie Zeichenkacheln an, die zusammen ein Vier-Zeichen-Sprichwort in deiner Leiste ergeben."
+    },
+    "pt-br": {
+      "title": "Pilha de Provérbios Match",
+      "description": "Mistura criativa de peças em camadas com provérbios chineses: selecione quatro caracteres na ordem certa para limpar as pilhas!",
+      "controls": "Toque nas peças visíveis que formem um provérbio de quatro caracteres na sua bandeja."
+    },
+    "ru": {
+      "title": "Стопка Идиом: Матч",
+      "description": "Остроумный гибрид многослойных плиток и китайских идиом: выбирайте по четыре иероглифа подряд из стопок, чтобы очищать слои!",
+      "controls": "Нажимайте на открытые иероглифы, складывая из них идиомы из четырёх знаков на панели."
+    },
+    "it": {
+      "title": "Pila di Proverbi Match",
+      "description": "Ingegnoso mix tra tessere a strati e proverbi cinesi: scegli quattro caratteri in sequenza dalle pile per ripulire il tavolo!",
+      "controls": "Tocca le tessere libere che formano un proverbio di quattro caratteri nel tuo vassoio."
+    },
+    "tr": {
+      "title": "Deyim Yığını Eşleştirme",
+      "description": "Katmanlı taş eşleştirme ile klasik deyimlerin zekice birleşimi: katmanları temizlemek için dört karakteri sırayla seçin!",
+      "controls": "Tepsinizde dört karakterli deyim oluşturan açık karakter taşlarına dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-word-trivia",
+    "mechanic-stone-gacha",
+    "format-2d"
+  ]
+}

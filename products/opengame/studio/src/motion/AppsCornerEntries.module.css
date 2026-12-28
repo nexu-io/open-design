@@ -1,0 +1,52 @@
+/* Bottom-right Intercom-style floating help button */
+.floatingHelpRoot {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.floatingHelpFab {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--motion-radius-full);
+  border: 1px solid var(--motion-border);
+  background: var(--design-surface, var(--motion-bg));
+  color: var(--motion-text);
+  box-shadow: var(--motion-shadow-md, 0 4px 14px color-mix(in srgb, var(--motion-strong) 14%, transparent));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.floatingHelpFab:hover {
+  color: var(--motion-strong);
+  transform: translateY(-1px);
+}
+
+/* Full-width transparent stage header at y=0 (blending into the top hero/canvas),
+   transitioning to a full-width frosted-glass header on scroll via stage-header-glass. */
+.stageTopRightBar > * { pointer-events: auto; }
+.stageTopRightBar {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  pointer-events: none;
+  height: 48px;
+  min-height: 48px;
+  width: 100%;
+  padding: 0 16px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  background: transparent;
+  z-index: 30;
+}

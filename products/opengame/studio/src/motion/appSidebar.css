@@ -1,0 +1,1442 @@
+/* Global Agent-centric left sidebar and Manus-style collapsed top bar.
+ * Uses design-system tokens exclusively (zero literal colors). */
+
+.om-app-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--motion-bg);
+}
+
+/* Reserve the unified top nav height eagerly before the lazy HomeTopNav chunk and homeLanding.css arrive, preventing a 52px layout shift of .om-app-shell-body. */
+.om-home-topnav-placeholder {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 35;
+  height: 52px;
+  min-height: 52px;
+  background: transparent;
+  border-bottom: 0;
+}
+
+.om-app-shell-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.om-app-sidebar-slot {
+  --om-app-sidebar-width: 232px;
+  flex: 0 0 var(--om-app-sidebar-width);
+  width: var(--om-app-sidebar-width);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  border-right: 1px solid color-mix(in srgb, var(--motion-border-subtle) 55%, transparent);
+  background: var(--design-shell);
+  contain: layout style;
+}
+
+.om-app-sidebar-slot[data-collapsed='true'] {
+  flex-basis: 0;
+  width: 0;
+  border-right-color: transparent;
+}
+
+.om-app-sidebar-drawer {
+  position: fixed;
+  top: var(--om-desktop-safe-top, 0px);
+  left: 0;
+  height: var(--om-viewport-height, calc(100dvh - var(--om-desktop-safe-top, 0px)));
+  width: min(296px, 86vw);
+  z-index: 70;
+  display: flex;
+  background: var(--design-shell);
+  border-right: 1px solid var(--motion-border);
+  box-shadow: var(--motion-shadow-lg);
+}
+
+.om-app-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--om-app-sidebar-width, 100%);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--design-shell);
+  color: var(--motion-text);
+}
+
+/* Sidebar header: Brand + Search + Collapse */
+.om-app-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  flex-shrink: 0;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 var(--motion-space-8) 0 var(--motion-space-16);
+}
+
+:root[data-motion-ui][data-motion-studio] button.om-app-brand:is(:hover, :active) {
+  background: transparent !important;
+  color: inherit;
+  box-shadow: none;
+  transform: none;
+  opacity: 1;
+}
+
+button.om-app-brand {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-app-region: no-drag;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-head .om-app-brand {
+  gap: var(--motion-space-6);
+  height: var(--motion-control-sm);
+  min-height: var(--motion-control-sm);
+  padding: 0 var(--motion-space-6);
+  margin-inline-start: calc(-1 * var(--motion-space-6));
+  border-radius: var(--motion-radius-md);
+  white-space: nowrap;
+}
+
+.om-app-sidebar-head .om-app-brand .motion-brand-lockup {
+  display: block;
+  height: 17px;
+  width: auto;
+}
+
+.om-app-sidebar-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-2);
+  flex-shrink: 0;
+}
+
+.om-app-sidebar-head:has(.om-sidebar-search) {
+  padding-inline-start: var(--motion-space-8);
+
+  & .om-app-brand { display: none; }
+  & .om-app-sidebar-head-actions {
+    flex: 1;
+    min-width: 0;
+    gap: var(--motion-space-8);
+  }
+}
+
+.om-sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex: 1;
+  min-width: 0;
+  height: var(--motion-control);
+  padding-inline: var(--motion-space-8) var(--motion-space-2);
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-chrome-active);
+  color: var(--motion-muted);
+
+  &:focus-within { border-color: var(--motion-muted); }
+  & > svg { flex: none; }
+  & input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    font-size: var(--motion-text-sm);
+    color: var(--motion-text);
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+  & input::-webkit-search-cancel-button { display: none; }
+}
+
+.om-sidebar-search-results {
+  width: min(300px, var(--available-width));
+  max-height: min(56dvh, var(--available-height));
+  padding: var(--motion-space-4) var(--motion-space-8) var(--motion-space-8);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+
+  & .om-search-results { max-height: none; overflow: visible; }
+  & .om-search-results section { grid-template-columns: minmax(0, 1fr); }
+  & .om-search-results .om-nav-item {
+    width: 100%;
+    height: auto;
+    min-height: var(--motion-control);
+    padding: var(--motion-space-6) var(--motion-space-8);
+    gap: var(--motion-space-8);
+    justify-content: flex-start;
+    border-radius: var(--motion-radius-md);
+  }
+  & .om-search-results .om-creation-icon { width: var(--motion-space-24); height: var(--motion-space-24); }
+  & .om-search-result-copy > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .om-command-row-meta { display: none; }
+  & .om-search-results > .om-muted, & .om-command-empty { padding: var(--motion-space-12) var(--motion-space-8); }
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-head-actions :is(.motion-icon-button, .om-header-icon),
+:root[data-motion-ui][data-motion-studio] .om-app-collapsed-bar :is(.motion-icon-button, .om-header-icon) {
+  width: var(--motion-control-sm);
+  height: var(--motion-control-sm);
+  min-width: var(--motion-control-sm);
+  min-height: var(--motion-control-sm);
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--motion-radius-md);
+}
+
+/* Sticky New task entry */
+.om-app-sidebar-primary {
+  flex-shrink: 0;
+  padding: var(--motion-space-8) var(--motion-space-8) var(--motion-space-4);
+}
+
+.om-app-sidebar-head-workspace .om-app-brand .motion-brand-lockup {
+  height: var(--motion-space-20);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-head-workspace .om-app-sidebar-head-actions :is(.motion-icon-button, .om-header-icon) {
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background-color: transparent;
+  color: var(--motion-chrome-icon);
+
+  & > svg {
+    width: var(--motion-space-16);
+    height: var(--motion-space-16);
+  }
+
+  &:not(:disabled, [aria-disabled='true'], [data-disabled]):is(:hover, :focus-visible) {
+    color: var(--motion-strong);
+    background-color: var(--motion-hover);
+  }
+}
+
+.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item-icon > svg {
+  width: var(--motion-space-18);
+  height: var(--motion-space-18);
+}
+
+.om-app-sidebar[data-workspace-only='true'] {
+  --workspace-sidebar-row-height: calc(var(--motion-control) + var(--motion-space-2));
+  --workspace-sidebar-item-gap: calc(var(--motion-space-14) / 2);
+  --workspace-sidebar-group-inset: calc(var(--motion-space-18) / 2);
+  --workspace-sidebar-title-gap: calc(var(--motion-space-6) / 2);
+}
+
+.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-primary {
+  padding-top: var(--workspace-sidebar-title-gap);
+}
+
+/* Scrollable nav + tasks body */
+.om-app-sidebar-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-4);
+  padding: 0 var(--motion-space-8) var(--motion-space-12);
+  scrollbar-color: transparent transparent;
+}
+
+.om-app-sidebar-scroll[data-scrolling='true'] {
+  scrollbar-color: color-mix(in srgb, var(--motion-text) 28%, transparent) transparent;
+}
+
+.om-app-sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.om-app-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.om-app-sidebar-scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--motion-radius-pill);
+  background: transparent;
+}
+
+.om-app-sidebar-scroll[data-scrolling='true']::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--motion-text) 28%, transparent);
+}
+
+.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-scroll {
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+}
+
+.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.om-app-sidebar-scroll[data-fade-bottom='true'] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--motion-text) 0%,
+    var(--motion-text) calc(100% - 28px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    var(--motion-text) 0%,
+    var(--motion-text) calc(100% - 28px),
+    transparent 100%
+  );
+}
+
+.om-app-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-4);
+}
+
+.om-app-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-4);
+}
+
+.om-app-sidebar-section-title {
+  margin: 0;
+  padding: var(--motion-space-10) var(--motion-space-8) var(--motion-space-4);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+  letter-spacing: 0.01em;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] :is(
+  .om-app-sidebar-section-title,
+  .om-app-sidebar-task-title,
+  .om-sa-chat-row:not([data-active='true']) .om-sa-chat-title
+) {
+  color: light-dark(var(--motion-muted), var(--motion-neutral-n6));
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] :is(.om-app-sidebar-section-title, .om-sa-chat-group-title) {
+  padding-block: var(--workspace-sidebar-group-inset) var(--workspace-sidebar-title-gap);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] :is(.om-app-sidebar-section-title, .om-app-sidebar-task-title) {
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-regular);
+}
+
+.om-app-sidebar-divider {
+  height: 1px;
+  flex-shrink: 0;
+  margin: var(--motion-space-4) var(--motion-space-6);
+  background: var(--motion-border-subtle);
+}
+
+/* Shared sidebar navigation rows: borderless tonal fills, single hover layer, inset focus */
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-item {
+  width: 100%;
+  min-height: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--motion-space-8);
+  padding: 0 var(--motion-space-8);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: transparent;
+  color: var(--motion-text);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-regular);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-item:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+  color: var(--motion-strong);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-item[data-active='true'] {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-medium);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] :is(.om-app-sidebar-item, .om-sa-chat-row, .om-sa-chat-skeleton-row) {
+  height: var(--workspace-sidebar-row-height);
+  min-height: var(--workspace-sidebar-row-height);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] :is(.om-app-sidebar-item, .om-sa-chat-row-btn, .om-sa-chat-skeleton-row) {
+  gap: var(--workspace-sidebar-item-gap);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item {
+  padding-block: var(--workspace-sidebar-item-gap);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-item:focus-visible,
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-scroll .om-sa-chat-row-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--motion-focus);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-new-task {
+  font-weight: var(--motion-weight-medium);
+  background: color-mix(in srgb, var(--motion-text) 5%, transparent);
+}
+
+.om-app-sidebar-hover-icon {
+  position: relative;
+}
+
+.om-app-sidebar-hover-icon > [data-variant='line'],
+.om-app-sidebar-hover-icon > [data-variant='fill'] {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-app-sidebar-hover-icon > [data-variant='line'] {
+  opacity: 1;
+}
+
+.om-app-sidebar-hover-icon > [data-variant='fill'] {
+  opacity: 0;
+}
+
+.om-app-sidebar-hover-icon[data-filled='true'],
+.om-app-sidebar-new-task:hover .om-app-sidebar-hover-icon,
+.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item:hover .om-app-sidebar-hover-icon {
+  & > [data-variant='line'] { opacity: 0; }
+  & > [data-variant='fill'] { opacity: 1; }
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-new-task:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 9%, transparent), var(--motion-hover));
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-new-task[data-active='true'] {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 11%, transparent), var(--motion-chrome-active));
+}
+
+.om-app-sidebar-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--motion-muted);
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-app-sidebar-item:is(:hover, [data-active='true']) .om-app-sidebar-item-icon {
+  color: var(--motion-strong);
+}
+
+.om-app-sidebar-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-app-sidebar-item[data-modality] .om-app-sidebar-item-label {
+  flex: none;
+}
+
+.om-app-sidebar-model-slot {
+  container: model-slot / inline-size;
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.om-app-sidebar-item .om-badge.om-app-sidebar-model {
+  flex: none;
+  height: var(--motion-space-20);
+  padding-inline: var(--motion-space-6) var(--motion-space-8);
+  border: 0;
+  color: var(--motion-warning);
+  background: var(--motion-warning-soft);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1;
+}
+
+/* Long translations take priority over the decorative mark. */
+@container model-slot (max-width: 112px) {
+  .om-app-sidebar-item .om-badge.om-app-sidebar-model {
+    padding-inline: var(--motion-space-4);
+    font-size: var(--motion-text-step-10);
+  }
+}
+
+@container model-slot (max-width: 100px) {
+  .om-app-sidebar-model svg {
+    display: none;
+  }
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-external {
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-external[data-external-product='nano3']:is(:hover, :focus-visible) {
+  color: var(--motion-nav-banana-hover-ink);
+  background: var(--motion-nav-banana-hover-bg);
+  border-color: var(--motion-nav-banana-hover-border);
+}
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-external[data-external-product='happywan']:is(:hover, :focus-visible) {
+  color: var(--motion-nav-happywan-hover-ink);
+  background: var(--motion-nav-happywan-hover-bg);
+  border-color: var(--motion-nav-happywan-hover-border);
+}
+.om-app-sidebar-external-arrow {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--motion-muted);
+  opacity: 0.56;
+}
+.om-app-sidebar-external:is(:hover, :focus-visible) .om-app-sidebar-external-arrow {
+  opacity: 0.92;
+}
+
+.om-app-sidebar-chevron {
+  flex-shrink: 0;
+  color: var(--motion-muted);
+  transform: rotate(-90deg);
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-app-sidebar-chevron[data-expanded='true'] {
+  transform: rotate(0deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-app-sidebar-chevron {
+    transition: none;
+  }
+}
+
+.om-app-sidebar-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-2);
+  padding-top: var(--motion-space-2);
+}
+
+.om-app-sidebar-subitem-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-2);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-subitem {
+  min-height: var(--motion-control-sm);
+  height: var(--motion-control-sm);
+  padding-inline-start: var(--motion-space-24);
+  font-size: var(--motion-text-sm);
+}
+
+.om-app-sidebar-badge {
+  flex-shrink: 0;
+  border: 0;
+  padding: 1px var(--motion-space-6);
+  font-size: var(--motion-text-step-10);
+  line-height: 1.4;
+}
+
+.om-app-sidebar-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-8);
+  padding-top: var(--motion-space-2);
+}
+
+.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-tasks {
+  gap: var(--workspace-sidebar-item-gap);
+  padding-top: calc(var(--motion-space-2) / 2);
+}
+
+/* Sidebar account and utility rows */
+.om-app-sidebar-foot {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--motion-space-4);
+  padding: var(--motion-space-8);
+  background: var(--design-shell);
+}
+
+.om-app-sidebar-foot-account {
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.om-app-sidebar-foot .om-app-sidebar-account-chevron,
+.om-app-sidebar-foot .om-app-sidebar-account-copy small {
+  display: none;
+}
+
+[data-motion-studio] .om-app-sidebar-foot .om-account-trigger .om-avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.om-app-header-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-8);
+  flex-shrink: 0;
+}
+
+:root[data-motion-ui] .om-header-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-6);
+  box-sizing: border-box;
+  flex-shrink: 0;
+  height: var(--motion-control-sm);
+  min-height: var(--motion-control-sm);
+  width: auto;
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-chrome-active);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui] .om-header-action:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--motion-hover);
+  color: var(--motion-strong);
+}
+
+:root[data-motion-ui] .om-header-action:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+}
+
+.om-header-action:disabled { cursor: progress; }
+
+.om-app-header-links .motion-icon-button {
+  width: var(--motion-control-sm);
+  height: var(--motion-control-sm);
+  min-width: var(--motion-control-sm);
+  min-height: var(--motion-control-sm);
+  border-radius: var(--motion-radius-md);
+}
+
+:is(.om-app-sidebar-links, .om-app-header-links) .motion-icon-button[data-active="true"] {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-strong);
+}
+
+:is(.om-app-sidebar-links, .om-app-header-links) .motion-github-link span {
+  display: none;
+}
+.om-app-sidebar-auth-row {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  width: 100%;
+}
+
+.om-app-sidebar-start-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.om-app-sidebar-start-wrap > button {
+  width: 100%;
+  height: var(--motion-control);
+}
+
+.om-app-sidebar-account-more {
+  flex-shrink: 0;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-account-btn {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--motion-control);
+  min-height: var(--motion-control);
+  padding: 0 var(--motion-space-6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--motion-space-8);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: transparent;
+  color: var(--motion-text);
+  text-align: left;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-account-btn:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+}
+
+.om-app-sidebar-account-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.om-app-sidebar-account-copy strong {
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-app-sidebar-account-copy small {
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-app-sidebar-account-chevron {
+  flex-shrink: 0;
+  color: var(--motion-muted);
+}
+
+/* Right main product stage */
+.om-app-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  contain: layout style;
+  container-type: inline-size;
+  container-name: app-stage;
+  background: var(--motion-bg);
+}
+
+.om-app-stage-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Top-right controls float over the stage; each page reserves only its own inner clearance. */
+.om-app-stage-body:has(> .om-stage-top-right-bar) {
+  --stage-inset: 48px;
+}
+.om-app-stage-body:has(> .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true'])) {
+  --stage-inset: 44px;
+}
+.om-app-stage-body:has(> .om-app-floating-window-controls) > .om-stage-top-right-bar {
+  top: var(--om-desktop-titlebar-height, 36px);
+}
+.om-application .om-app-stage .om-app-stage-body > .motion-workspace {
+  box-sizing: border-box;
+  margin-block-start: 0;
+  padding-block-start: 0;
+  background-color: var(--workspace-canvas, var(--motion-bg));
+}
+.om-app-stage-body > .motion-workspace:has(> .motion-workspace-content:not([hidden]) .motion-project-editor) {
+  padding-block-start: var(--stage-inset, 0px);
+}
+/* Audio, assets and settings share the gallery surface, including the area behind the controls. */
+.motion-workspace:has(
+  > .om-assets-host:not([hidden]),
+  > .om-workspace-layer:not([hidden]) > .om-assets-host:not([hidden]),
+  > .om-settings-center:not([hidden])
+) {
+  --workspace-canvas: var(--motion-gallery-surface);
+}
+.om-app-stage-body:has(.om-mcp-page:not([data-in-settings])) {
+  --workspace-canvas: var(--motion-mcp-page-bg, var(--motion-bg));
+}
+/* Reserve inner top clearance inside non-hero scrollers and utility surfaces so controls never collide. */
+.om-app-stage-body :is(
+  .om-explore:not(.om-ads-framer-hub, .om-cinema-home, .om-design-template-page),
+  .om-game-scroll,
+  .om-mcp-page:not([data-in-settings])
+):not([hidden], [hidden] *) {
+  box-sizing: border-box;
+  padding-block-start: var(--stage-inset, 0px);
+  scroll-padding-block-start: var(--stage-inset, 0px);
+}
+/* A stacked game preview already sits below the composer. Split and expanded previews start at the stage top. */
+.om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not(:has(> .om-sa-resizer--horizontal)) .om-sa-viewer[data-studio-mode='game'],
+.om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode]:not(:has(.om-sa-home)):not(:has(.om-sa-mode-showcase)),
+.om-app-stage-body .om-assets-host:not([hidden]) .om-assets-page:is([data-image-dock="true"], [data-create-video-layout]) .om-assets-library,
+.om-app-stage-body .om-assets-host:not(.om-creative-workspace):not([hidden]) .om-assets-page:not([data-image-dock="true"]):not([data-create-video-layout]),
+.om-app-stage-body .om-creative-workspace:not(:has(.om-assets-page:is([data-image-dock="true"], [data-create-video-layout]))),
+.om-app-stage-body .om-settings-center .om-settings-main,
+.om-app-stage-body :is(.om-design-shell:not([data-embedded]), .om-gallery-surface[data-workspace-gallery], .om-skills-page),
+.om-app-stage-body .om-scenario-host > :is(.om-scenario-workspace, .om-ads-workspace) {
+  box-sizing: border-box;
+  padding-block-start: var(--stage-inset, 0px);
+}
+@container app-stage (min-width: 781px) {
+  .om-app-stage-body:has(> .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true'])) .om-settings-center .om-settings-navigation {
+    padding-block-start: calc(var(--stage-inset, 0px) + var(--motion-space-12));
+  }
+}
+@container app-stage (max-width: 780px) {
+  .om-app-stage-body .om-settings-center .om-settings-navigation {
+    padding-block-start: calc(var(--stage-inset, 0px) + var(--motion-space-6));
+  }
+  .om-app-stage-body .om-settings-center .om-settings-main {
+    padding-block-start: 0;
+  }
+}
+.om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages:has(.om-sa-mode-showcase) {
+  padding-block-start: calc(var(--stage-inset, 0px) + var(--sa-messages-pad-y));
+}
+.om-super-agent-host:not([hidden]) .om-sa-messages:has(.om-sa-home) {
+  padding-block-start: var(--stage-inset, 0px);
+}
+
+/* Blend the full-width top header seamlessly into the first screen (transparent at scroll 0),
+   then reveal the full-width frosted-glass header mask as page content scrolls beneath it. */
+@supports (timeline-scope: --stage-scroll) and (animation-timeline: scroll()) {
+  .om-app-stage-body {
+    --stage-filter: blur(18px) saturate(105%);
+    timeline-scope: --stage-scroll;
+  }
+  .om-app-stage-body :is(
+    .om-explore,
+    .om-game-scroll,
+    .om-mcp-page:not([data-in-settings])
+  ):not([hidden], [hidden] *),
+  .om-super-agent-host:not([hidden]) .om-sa-messages:has(.om-sa-home),
+  .om-app-stage-body:has(> :is(.om-stage-top-right-bar, .om-app-collapsed-bar:not([data-under-top-nav]))) .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages:has(.om-sa-mode-showcase) {
+    scroll-timeline: --stage-scroll;
+  }
+  .om-app-stage-body > :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true'])) {
+    animation: stage-header-glass linear both;
+    animation-timeline: --stage-scroll;
+    animation-range: 0px 32px;
+  }
+  /* The pinned filters paint the shared glass so the header never blurs their text. */
+  .om-app-stage-body:has([data-stage-filters][data-stage-pinned]:not([hidden] *)) > :is(.om-stage-top-right-bar, .om-app-collapsed-bar:not([data-under-top-nav])) {
+    animation: none;
+    pointer-events: none;
+  }
+  /* The active category replaces the page title while the toolbar is pinned. */
+  .om-app-stage-body:has([data-stage-filters][data-stage-pinned]:not([hidden] *)) > .om-app-collapsed-bar .om-app-collapsed-bar-left > :is(.om-app-collapsed-divider, .om-app-collapsed-title, .om-app-brand) {
+    display: none;
+  }
+  .om-app-stage-body [data-stage-filters] {
+    position: sticky;
+    top: var(--filters-top);
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: var(--stage-inset);
+    align-self: start;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    z-index: 5;
+  }
+  .om-app-stage-body [data-stage-filters][data-stage-pinned] {
+    flex-wrap: nowrap;
+    padding-inline: var(--filters-start) var(--filters-end);
+    padding-block: 0;
+    gap: var(--motion-space-8);
+    background: transparent;
+    box-shadow: none;
+  }
+  [data-stage-filters][data-stage-pinned]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: var(--glass-start);
+    width: var(--glass-width);
+    pointer-events: none;
+    z-index: -1;
+    background: var(--motion-stage-glass);
+    backdrop-filter: var(--stage-filter);
+  }
+  .om-app-stage-body .om-sa-showcase-bar[data-stage-filters] {
+    width: auto;
+    align-self: stretch;
+  }
+  .om-app-stage-body .om-sa-showcase-bar[data-stage-pinned] {
+    padding-inline: max(16px, var(--filters-start)) max(16px, var(--filters-end));
+  }
+  .om-app-stage-body [data-stage-pinned] > :is(.om-home-template-tabs, .om-chip-rail, .om-category-strip) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .om-app-stage-body [data-stage-pinned] > :is(.om-sa-game-bar-controls, .om-motion-shelf-controls) {
+    /* Keep a usable category rail even when search and sorting cannot fit. */
+    flex: 0 1 auto;
+    max-width: max(48%, 100% - 112px);
+    min-width: 0;
+    width: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .om-app-stage-body [data-stage-pinned] > :is(.om-sa-game-bar-controls, .om-motion-shelf-controls) > * {
+    flex-shrink: 0;
+  }
+  .om-app-stage-body [data-stage-pinned] :is(.om-sa-game-search, .om-search-field) {
+    flex: none;
+    width: clamp(96px, 12cqi, 184px);
+    min-width: 0;
+  }
+  [data-stage-pinned] .om-sa-game-sort { width: 104px; }
+  .om-app-collapsed-bar > * {
+    pointer-events: auto;
+  }
+  @keyframes stage-header-glass {
+    from { background-color: transparent; backdrop-filter: none; }
+    to {
+      background-color: var(--motion-stage-glass);
+      backdrop-filter: var(--stage-filter);
+    }
+  }
+}
+
+/* Manus-style borderless persistent top header floating over the page surface */
+.om-app-collapsed-bar {
+  position: relative;
+  z-index: 30;
+  flex-shrink: 0;
+  height: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-12);
+  padding: 0 var(--motion-space-14);
+  border-bottom: 0;
+  background: transparent;
+}
+
+/* Continue the Design Studio glow above the stream without moving the header. */
+.om-app-collapsed-bar[data-sidebar-collapsed][data-variant='bar']:has(
+  + .motion-workspace > .om-super-agent-host:not([hidden]) .om-sa-stream[data-mode='design'] .om-sa-mode-showcase
+) {
+  background-image: radial-gradient(ellipse 52% 28svh at 50% 100%,
+    color-mix(in srgb, var(--motion-accent) 6%, transparent), transparent 64%);
+}
+
+.om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true']) {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+.om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true']) > * {
+  pointer-events: auto;
+}
+
+.om-app-collapsed-bar[data-variant='overlay'] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: transparent;
+  border-bottom: 0;
+  pointer-events: none;
+}
+
+.om-app-collapsed-bar[data-variant='overlay'] :is(.om-app-overlay-cluster, .om-desktop-window-controls) {
+  pointer-events: auto;
+}
+
+.om-app-collapsed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+}
+
+.om-app-collapsed-bar-right .om-app-collapsed-actions {
+  gap: var(--motion-space-8);
+}
+
+.om-app-agent-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.om-app-agent-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  flex-shrink: 0;
+}
+
+.om-app-agent-header-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--motion-border-subtle);
+  flex-shrink: 0;
+}
+
+.om-app-overlay-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.om-app-collapsed-bar-left .om-app-overlay-cluster {
+  gap: var(--motion-space-4);
+}
+
+.om-app-collapsed-bar[data-over-dark-hero='true'] .om-app-overlay-cluster {
+  color: var(--motion-black-friday-ink-light);
+}
+
+.om-app-collapsed-bar[data-over-dark-hero='true'] .om-app-overlay-cluster :is(.motion-icon-button, button:not([data-layout])) {
+  color: var(--motion-black-friday-ink-light);
+}
+
+.om-app-collapsed-bar[data-over-dark-hero='true'] .om-app-overlay-cluster :is(.motion-icon-button, button:not([data-layout])):hover {
+  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, transparent);
+  color: var(--motion-black-friday-ink-light);
+}
+
+.om-app-collapsed-bar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  min-width: 0;
+}
+
+.om-app-collapsed-bar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.om-app-collapsed-bar .motion-icon-button {
+  width: var(--motion-control-sm);
+  height: var(--motion-control-sm);
+  min-width: var(--motion-control-sm);
+  min-height: var(--motion-control-sm);
+  border-radius: var(--motion-radius-md);
+}
+
+.om-app-collapsed-divider {
+  width: 1px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-inline: var(--motion-space-4);
+  background: var(--motion-border-subtle);
+}
+
+.om-app-collapsed-title {
+  display: inline-flex;
+  align-items: center;
+  height: var(--motion-control-sm);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-app-collapsed-bar .om-app-brand {
+  gap: var(--motion-space-6);
+  height: var(--motion-control-sm);
+  padding-inline: var(--motion-space-6);
+  white-space: nowrap;
+}
+
+/* Non-overlapping desktop titlebar strip for custom window controls or Windows caption-button inset when sidebar is expanded */
+.om-app-floating-window-controls {
+  position: static;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--om-desktop-titlebar-height, 36px);
+  padding-inline-start: var(--motion-space-8);
+  padding-inline-end: calc(var(--motion-space-8) + var(--om-desktop-inset-right, 0px));
+  background: var(--motion-bg);
+}
+
+/* Desktop titlebar drag regions & macOS traffic-light inset alignment */
+[data-desktop='true'] .om-app-sidebar-head {
+  -webkit-app-region: drag;
+  user-select: none;
+  padding-inline-start: calc(var(--motion-space-12) + var(--om-desktop-inset-left, 0px));
+}
+
+[data-desktop='true'] .om-app-floating-window-controls {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+[data-desktop='true'] .om-app-collapsed-bar:not([data-under-top-nav='true']) {
+  -webkit-app-region: drag;
+  user-select: none;
+  padding-inline-start: calc(var(--motion-space-10) + var(--om-desktop-inset-left, 0px));
+  padding-inline-end: calc(var(--motion-space-10) + var(--om-desktop-inset-right, 0px));
+}
+
+[data-desktop='true'] :is(.om-app-sidebar-head, .om-app-collapsed-bar, .om-app-floating-window-controls) :is(button, a, input, [role='button'], [role='menuitem'], .om-nav-item, .om-desktop-window-controls) {
+  -webkit-app-region: no-drag;
+}
+
+/* Host-chrome embedded mode hides outer application sidebar */
+.om-application[data-host-chrome='true'] .om-app-sidebar-slot,
+.om-application[data-host-chrome='true'] .om-app-collapsed-bar,
+.om-application[data-host-chrome='true'] .om-app-floating-window-controls {
+  display: none;
+}
+
+/* Ensure account avatar ring & default icon render cleanly in sidebar & collapsed bar */
+[data-motion-studio] :is(.om-app-sidebar, .om-app-collapsed-bar) .om-account-trigger .om-avatar {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--motion-radius-full);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-motion-studio] :is(.om-app-sidebar, .om-app-collapsed-bar) .om-account-trigger .om-avatar[data-round] {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+/* Standalone task-row & agent-status styles inside AppSidebar (locked at studio specificity so lazy-loading superAgent.css never shifts sidebar rows) */
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-group-title {
+  margin: 0;
+  padding: var(--motion-space-10) var(--motion-space-8) var(--motion-space-4);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+  letter-spacing: 0.01em;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-empty {
+  padding: var(--motion-space-10) var(--motion-space-10);
+  font-size: var(--motion-text-sm);
+  color: var(--motion-dim);
+  margin: 0;
+  line-height: 1.45;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-sa-chat-empty {
+  padding: var(--workspace-sidebar-group-inset) var(--motion-space-8);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+}
+
+.om-app-sidebar .om-sa-chat-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  height: 30px;
+  min-height: 30px;
+  padding: 0 var(--motion-space-8);
+  border-radius: var(--motion-radius-md);
+}
+
+.om-app-sidebar .om-sa-chat-skeleton-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border-radius: var(--motion-radius-sm);
+}
+
+.om-app-sidebar .om-sa-chat-skeleton-label {
+  height: 12px;
+  border-radius: var(--motion-radius-sm);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row {
+  --om-sa-chat-action-size: 24px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: var(--motion-radius-md);
+  padding-inline-end: var(--motion-space-4);
+  overflow: hidden;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row:is(:hover, :has(> .om-sa-chat-more[data-popup-open])) {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row[data-active] {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] :is(.om-app-sidebar-item, .om-sa-chat-row) {
+  border-radius: var(--motion-radius-xl);
+  background-color: transparent;
+
+  &:not([data-active='true']):is(:hover, :has(> .om-sa-chat-more[data-popup-open])) {
+    background-color: var(--motion-hover);
+  }
+
+  &[data-active='true'] {
+    background-color: light-dark(var(--motion-hover), var(--motion-chrome-active));
+  }
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  padding: 0 var(--motion-space-8);
+  text-align: left;
+  justify-content: flex-start;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: var(--motion-radius-md);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-regular);
+  cursor: pointer;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-sa-chat-row-btn {
+  border-radius: inherit;
+}
+
+.om-app-sidebar .om-sa-chat-row-btn:hover,
+.om-app-sidebar .om-sa-chat-row-btn:active {
+  background: transparent;
+}
+
+.om-app-sidebar .om-sa-chat-row[data-active] .om-sa-chat-row-btn {
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-app-sidebar .om-sa-chat-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.om-app-sidebar .om-sa-chat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--motion-muted);
+  opacity: 0.78;
+}
+
+.om-app-sidebar .om-sa-chat-icon[data-tone='coding'] { color: var(--motion-accent); opacity: 0.92; }
+.om-app-sidebar .om-sa-chat-icon[data-tone='image'] { color: var(--motion-creative-image); opacity: 0.92; }
+.om-app-sidebar .om-sa-chat-icon[data-tone='video'] { color: var(--motion-creative-video); opacity: 0.92; }
+.om-app-sidebar .om-sa-chat-icon[data-tone='audio'] { color: var(--motion-creative-audio); opacity: 0.92; }
+.om-app-sidebar .om-sa-chat-icon[data-tone='agent'] { color: var(--motion-creative-agent); opacity: 0.92; }
+
+.om-app-sidebar .om-sa-chat-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row-btn:not(:has(> :is(.om-sa-chat-status, .om-sa-chat-status-badge))) {
+  padding: 0 var(--motion-space-8);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row-btn > .om-sa-chat-status,
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-status {
+  display: inline-flex;
+  flex: 0 0 14px;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+  color: var(--motion-muted);
+}
+
+.om-app-sidebar .om-sa-chat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--motion-success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--motion-success) 20%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row .om-badge.om-sa-chat-status-badge {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  padding: 1px var(--motion-space-6);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.45;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--motion-text) 7%, transparent);
+  color: var(--motion-muted);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row .om-badge.om-sa-chat-status-badge[data-state='waiting'] {
+  background: var(--motion-warning-soft);
+  color: var(--motion-warning);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row .om-badge.om-sa-chat-status-badge[data-state='failed'] {
+  background: var(--motion-danger-soft);
+  color: var(--motion-danger);
+}
+
+.om-app-sidebar .om-sa-chat-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--om-sa-chat-action-size);
+  height: var(--om-sa-chat-action-size);
+  min-width: var(--om-sa-chat-action-size);
+  min-height: var(--om-sa-chat-action-size);
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--motion-radius-sm);
+  background: transparent;
+  color: var(--motion-muted);
+  cursor: pointer;
+}
+
+.om-app-sidebar .om-sa-chat-more:is(:hover, :active, [data-popup-open]) {
+  background: transparent;
+  color: var(--motion-strong);
+}
+
+@media (hover: hover) {
+  .om-app-sidebar .om-sa-chat-more {
+    position: absolute;
+    inset-inline-end: var(--motion-space-4);
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .om-app-sidebar .om-sa-chat-row:is(:hover, :has(> .om-sa-chat-more:is(:focus-visible, [data-popup-open]))) > .om-sa-chat-more {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .om-app-sidebar .om-sa-chat-row:is(:hover, :has(> .om-sa-chat-more:is(:focus-visible, [data-popup-open]))) .om-sa-chat-row-btn > :is(.om-sa-chat-status, .om-sa-chat-status-badge) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.om-app-sidebar .om-sa-chat-rename {
+  display: flex;
+  width: 100%;
+  padding: 5px var(--motion-space-8);
+}
+
+.om-app-sidebar .om-sa-chat-rename input {
+  flex: 1 1 auto;
+  min-width: 64px;
+  border: 0;
+  border-bottom: 1px solid var(--motion-focus);
+  background: transparent;
+  color: var(--motion-text);
+  font: inherit;
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  padding: 2px 0;
+  outline: none;
+}

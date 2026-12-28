@@ -1,0 +1,84 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #eafff8;
+  background: #060b17;
+  --muted: #a5b8c9;
+  --mint: #acffdf;
+  --line: #a6cee532;
+}
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+[hidden] { display: none !important; }
+#app { position: relative; isolation: isolate; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+[data-phase="playing"] canvas { cursor: grab; }
+[data-phase="playing"] canvas:active { cursor: grabbing; }
+button, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
+.masthead { position: absolute; top: max(22px, env(safe-area-inset-top)); left: max(25px, env(safe-area-inset-left)); pointer-events: none; }
+.wordmark { display: flex; align-items: center; gap: 10px; font-size: 11px; letter-spacing: .29em; font-weight: 750; }
+.mark { width: 19px; height: 19px; position: relative; }
+.mark::before, .mark::after { content: ""; position: absolute; border: 1px solid var(--mint); border-radius: 50%; width: 12px; height: 12px; top: 2px; box-shadow: 0 0 7px #82ffbc60; }
+.mark::after { left: 6px; }
+.wordmark-sub { display: block; margin: 4px 0 0 29px; color: var(--muted); font-size: 10px; letter-spacing: .06em; }
+.title-panel { position: absolute; left: 7%; bottom: max(112px, calc(env(safe-area-inset-bottom) + 90px)); width: min(86%, 370px); }
+.eyebrow { margin: 0; color: var(--mint); font-size: 10px; font-weight: 750; letter-spacing: .23em; }
+.eyebrow > span, #hint span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px #7cfad0; margin-right: 8px; vertical-align: 1px; }
+h1 { margin: 11px 0; font-size: clamp(49px, 14.5vw, 76px); letter-spacing: -.057em; line-height: .93; font-weight: 760; color: #f3fffc; text-shadow: 0 4px 40px #b1ffe527; }
+h1 em { display: block; width: max-content; font-style: normal; color: var(--mint); background: linear-gradient(110deg, #cdffeb 4%, #8debd9 47%, #a5baf9 95%); background-clip: text; -webkit-text-fill-color: transparent; }
+.intro { margin: 15px 0 18px; color: #c1d0e0; font-size: 14px; line-height: 1.5; }
+.setup { padding: 12px; border-radius: 16px; background: linear-gradient(145deg, #192b3ee5, #101927de); border: 1px solid var(--line); box-shadow: 0 12px 40px #0005; }
+.setup label { display: block; font-size: 11px; color: #bdcddb; margin-bottom: 7px; font-weight: 650; }
+.select-shell { position: relative; }
+.select-shell > span { pointer-events: none; position: absolute; top: 14px; right: 14px; width: 7px; height: 7px; border: solid var(--mint); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+select { appearance: none; display: block; width: 100%; min-height: 39px; padding: 7px 34px 7px 11px; border: 0; border-radius: 7px; background: #0c1627; color: #ebfcf9; font-size: 13px; font-weight: 640; cursor: pointer; }
+.experiment { margin: 8px 0 11px; min-height: 1.35em; color: var(--muted); font-size: 11px; line-height: 1.35; }
+.primary { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 43px; padding: 9px 14px; border: 0; border-radius: 8px; background: linear-gradient(110deg, #c1ffe6, #8aebd1); box-shadow: 0 5px 24px #80f4cd25; color: #112e29; font-weight: 780; font-size: 14px; }
+.primary:hover { filter: brightness(1.1); }
+.primary span { font-size: 19px; line-height: 1; }
+.controls { position: absolute; z-index: 2; left: 7%; right: 7%; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 13px; pointer-events: none; }
+#hint { font-size: 11px; line-height: 1.35; color: #bedaeb; margin: 0; }
+#hint span { width: 4px; height: 4px; vertical-align: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions button, .secondary { pointer-events: auto; min-height: 36px; border: 0; border-radius: 8px; color: #cee6ea; background: #14263baa; padding: 6px 11px; font-size: 11px; font-weight: 650; }
+.actions button:hover, .secondary:hover { background: #253b50; }
+.hud { position: absolute; top: max(75px, calc(env(safe-area-inset-top) + 54px)); left: 7%; right: 7%; max-width: 390px; pointer-events: none; }
+.readout { display: flex; justify-content: space-between; }
+.readout > div { display: grid; gap: 2px; }
+.readout > div + div { text-align: right; }
+.readout strong { font-size: 26px; font-weight: 740; font-variant-numeric: tabular-nums; }
+.score-line { display: flex; align-items: baseline; gap: 6px; }
+#goal-score { color: var(--muted); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; }
+progress { appearance: none; display: block; width: 100%; height: 3px; margin-top: 5px; border: 0; border-radius: 5px; background: #87b9d532; overflow: hidden; }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--mint); }
+progress::-moz-progress-bar { background: var(--mint); }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: #070e1ab2; z-index: 3; }
+.overlay-card { width: min(100%, 340px); padding: 24px; border-radius: 18px; background: #111f31; border: 1px solid var(--line); box-shadow: 0 18px 66px #0007; }
+.overlay h2 { margin: 8px 0; font-size: clamp(25px, 8vw, 38px); letter-spacing: -.055em; }
+#summary { margin: 0 0 19px; color: #b9ccdd; font-size: 13px; line-height: 1.5; }
+.secondary { margin-top: 6px; width: 100%; }
+@media (max-height: 720px) and (max-width: 760px) {
+  .title-panel { bottom: max(79px, calc(env(safe-area-inset-bottom) + 65px)); }
+  .intro { margin: 10px 0; }
+}
+@media (max-height: 540px) and (max-width: 760px) {
+  .wordmark-sub, .intro { display: none; }
+  h1 { font-size: clamp(35px, 10vh, 54px); }
+  .title-panel { bottom: 63px; }
+}
+@media (min-width: 761px) {
+  .masthead { top: 28px; left: 4%; }
+  .title-panel { left: 7%; bottom: auto; top: 50%; transform: translateY(-50%); width: min(34%, 370px); }
+  h1 { font-size: clamp(52px, 7vw, 112px); }
+  .intro { font-size: 16px; }
+  .controls { left: 4%; right: 4%; bottom: 23px; }
+  .hud { left: 4%; right: 4%; }
+}
+@media (min-width: 761px) and (max-height: 480px) {
+  h1 { font-size: 49px; }
+  .intro { margin: 7px 0; font-size: 12px; }
+  .title-panel { top: auto; transform: none; bottom: 64px; }
+}

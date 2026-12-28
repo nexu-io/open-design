@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#211331">
+  <title>Sweet Tile Match</title>
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAXUlEQVR4nGNgwAPe9B1dAML41ODV/P/Ejf8gTLIhyJpJNgSbZqINwaeZoCHEaMZpCCmaMQwBa27b958cDDaEYgPIdQX2cCBXMymGEJcWyNWMzxDy8gO5mpENIaQZANBK1+g1IF4LAAAAAElFTkSuQmCC">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Sweet Tile Match">
+    <canvas id="stage" aria-label="Candy grid. Swipe or tap two adjacent candies. Use arrow keys to move and space to select." tabindex="-1"></canvas>
+    <div class="masthead" aria-hidden="true"><span class="brand-mark"></span></div>
+
+    <section id="title" class="screen" aria-labelledby="game-title">
+      <header class="title-copy">
+        <h1 id="game-title"><span>Sweet Tile</span><span>Match</span></h1>
+        <p>Swap candies. Stack combos.</p>
+      </header>
+      <div class="launch glass">
+        <label class="stage-label" for="level">STAGE SELECT</label>
+        <div class="level-row">
+          <select id="level"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <p id="brief"></p>
+        <button class="primary" id="play" type="button">PLAY <span class="triangle" aria-hidden="true"></span></button>
+      </div>
+      <p class="title-foot"><i></i> SWIPE OR TAP TWO ADJACENT TILES <i></i></p>
+    </section>
+
+    <section id="hud" aria-label="Stage progress" hidden>
+      <div class="stage-header">
+        <div><div class="label" id="stage-number"></div><div id="stage-name"></div></div>
+        <button type="button" id="pause" class="icon pause" aria-label="Pause game"></button>
+      </div>
+      <div class="stats">
+        <div class="stat score"><div class="label">SCORE</div><strong id="score">0</strong></div>
+        <div class="stat"><div class="label">TARGET</div><strong id="goal">0</strong></div>
+        <div class="stat moves"><div class="label">MOVES</div><strong id="moves">0</strong></div>
+      </div>
+      <div class="meter" id="meter" role="progressbar" aria-label="Score target progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+    </section>
+
+    <div id="tools" hidden>
+      <p id="objective"></p>
+      <p id="tip"></p>
+      <div class="tool-row">
+        <button class="utility" type="button" id="hint"><span aria-hidden="true" class="shine"></span> Hint</button>
+        <button class="utility" type="button" id="sound" aria-pressed="true"><span aria-hidden="true" class="sound-icon"></span><span id="sound-label">Sound on</span></button>
+      </div>
+    </div>
+
+    <section class="scrim" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-card glass">
+        <div class="dialog-mark brand-mark" aria-hidden="true"></div>
+        <div class="label" id="dialog-label"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button class="primary" type="button" id="continue"></button>
+        <button class="utility" type="button" id="retry">Restart stage</button>
+        <button class="utility" type="button" id="menu">Stage select</button>
+      </div>
+    </section>
+    <div id="announce" class="sr-only" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

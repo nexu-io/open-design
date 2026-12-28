@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hanzi-meme",
+    "title": "Ink & Riddle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b9631e451e399a2c57d6acd39e6e5ec62deef295836983689e7e06f1ec4dc7cb"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a41b178af8ffdf3465a2d88720cf967cdc74ec0178c2f62dd17533a9c80b84a1"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cf994514eaa7a0d0e309dc116935a17c68cd7e2e20cd3115b66b6a55668622a4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "efdef4710e6ed870d50652aa167bc261740a83a620d8334c4136256b6457539f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "74afc9be503bacfb415d836a6e0f677348ad92f907e16b8e6e251cefb0c110df"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ea8cb6e77cdffb215b151b3ff73d29e3e76cdd7a893d6e81879c0c629b7e6522"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "852f8410f5eb7ab78fddedd809e117ad7c339f418b9f2d3d99804c0c4ab0a8b8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7409b4841648483b9c8945c2885badff9c098c28f34bde0c4dff2dc57b495ba"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "95fc7b85c757ade0788a2dfcdce32b9c860d2a85419c2cfebd97e668bdc9e205"
+    }
+  ]
+}

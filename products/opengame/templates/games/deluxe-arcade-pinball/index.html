@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090817">
+  <title>Deluxe Arcade Pinball</title>
+  <link rel="icon" href="./cover.webp">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Deluxe Arcade Pinball">
+    <canvas id="table" aria-label="Pinball playfield. Tap either side or use Z and M to flip."></canvas>
+
+    <header class="scoreboard" id="scoreboard" aria-label="Game status" hidden>
+      <div class="readout">
+        <span class="label">SCORE</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="readout target">
+        <span class="label" id="objective-label">TARGET</span>
+        <strong id="objective">0</strong>
+      </div>
+      <div class="progress" role="progressbar" aria-labelledby="objective-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <span class="table-stage" id="stage-name"></span>
+      <span class="table-balls" id="balls"></span>
+    </header>
+
+    <section id="overlay" class="overlay" aria-labelledby="screen-title">
+      <div class="panel">
+        <div class="marquee" id="marquee" aria-hidden="true"><i></i><b></b><i></i></div>
+        <p class="eyebrow" id="eyebrow">THE ARCADE SERIES</p>
+        <h1 id="screen-title"><span>Deluxe Arcade</span><em>Pinball</em></h1>
+        <p class="copy" id="copy">Chase the high score.</p>
+        <div class="selection" id="selection">
+          <label class="label" for="stage">STAGE</label>
+          <select id="stage"></select>
+        </div>
+        <button class="primary" id="primary" type="button" data-action="start">Play<span aria-hidden="true">›</span></button>
+        <button class="secondary" id="secondary" type="button" hidden>Stage select</button>
+      </div>
+    </section>
+
+    <footer class="apron">
+      <button id="sound" type="button" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+      <span id="footer-status">TAP SIDES <i></i> Z / M</span>
+      <button id="pause" type="button" aria-label="Pause game" hidden>Pause</button>
+    </footer>
+  </main>
+</body>
+</html>

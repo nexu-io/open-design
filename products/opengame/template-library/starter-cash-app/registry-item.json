@@ -1,0 +1,68 @@
+{
+  "name": "starter-cash-app",
+  "type": "hyperframes:example",
+  "title": "Cash App｜竖版产品应用",
+  "description": "用同一手机串联利益点，黑、灰、荧光绿背景切换承担章节节奏。",
+  "dimensions": {
+    "width": 1080,
+    "height": 1920
+  },
+  "duration": 12,
+  "files": [
+    {
+      "path": "assets/THREE-LICENSE.txt",
+      "target": "assets/THREE-LICENSE.txt",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/as-code.js",
+      "target": "assets/as-code.js",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/fonts/Inter-400.woff2",
+      "target": "assets/fonts/Inter-400.woff2",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/fonts/Inter-700.woff2",
+      "target": "assets/fonts/Inter-700.woff2",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/fonts/OFL-inter.txt",
+      "target": "assets/fonts/OFL-inter.txt",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/media/logo-closing.png",
+      "target": "assets/media/logo-closing.png",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/media/logo-opening.png",
+      "target": "assets/media/logo-opening.png",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/original-audio.m4a",
+      "target": "assets/original-audio.m4a",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/styles.css",
+      "target": "assets/styles.css",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/three.min.js",
+      "target": "assets/three.min.js",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "index.html",
+      "target": "index.html",
+      "type": "hyperframes:composition"
+    }
+  ]
+}

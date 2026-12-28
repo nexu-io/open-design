@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "farm-match-harvest",
+    "title": "Farm Match Harvest"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "149081a0a7950b0e86d5f21c986d6acaf94660640342b31fb647bbbecff4566a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cd4c29d11e574ef4d3843ea6a0617f0d3de3aaf40dda51dbbc153ebb59cc2724"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "33b2726c67df68fd4cc5db344a2e7731c0672fa0728f8381aa2588eba4497792"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "068985ef730d85540d5d0bb0164b6b690f288c8cdadd8beb8683176690ad15aa"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c5a4d074a55b764c86df1362bd938fa6e66a2525d5e28b056ee708fd2b69542a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f1a30521179834d899bf8b73d9e5938288447d97c067da705f55bd8bf8b0233c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2e8faac5b4431afb69f680269e5b2f38701b0b97cbf2f4d8ea623bda1ebdbf3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6ca01f59aa3aaa81dfce86da0623788b250ffc7c85df49ca55c10003c0214016"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13511a18dcf8287ac1ca7946cf3280fe7aed73a773293bc9a4843cfc8afd2981"
+    }
+  ]
+}

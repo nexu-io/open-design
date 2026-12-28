@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ultimate-skill-brawl",
+    "title": "Master Of Ultimates"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ad5f2bbc55b25faef64a051e90068d37732c435eb2c2f3adf5fabe00a35c8caa"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e279081d967922c3fd7effc42a967f234235df7a779ed8ef5d87a37758df71a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "562f1f26b32f365b7f6bd93d9c2607df0a526486b67427ef91333da2c0dd43fd"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6b40a253c85970ef8e04b18fd01daaf1ebf051907f43843d5af9914d6fa38ea4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c28304ac61887fa5270bf90716f4417ae4b18d9a277f01985329e65cc14dd03"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d1ed286b3e1460ddde1e76c6064e59e93cc446dad73edd65feda18227c7841c6"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2113a0b048f51a0adaf5134a27c3b26368b596e3617e21cb2d8e01689ffe03a0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "345f2d0460f833f1db31e59f66651f6d79831dec1b645ce80613c3077cd47f20"
+    }
+  ]
+}

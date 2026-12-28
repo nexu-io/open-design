@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2cf9d">
+  <meta name="description" content="Fuse matching neighbors, make room on the board, and work your way to ten.">
+  <title>Merge to Ten</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="Puzzle board. Use arrow keys to select a tile and Enter to merge."></canvas>
+  <main class="shell" id="shell" data-phase="title">
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span id="masthead-label">Puzzle game</span>
+    </header>
+
+    <section class="hero" id="hero" aria-labelledby="title">
+      <h1 id="title">Merge to <em>Ten</em></h1>
+      <p>Small matches. Big numbers.</p>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Stage stats" hidden>
+      <div class="stage-caption"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="stats">
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <div><span>Moves left</span><strong id="moves">0</strong></div>
+        <div><span>Target</span><strong id="target">0</strong></div>
+      </div>
+    </section>
+
+    <div id="board-space" class="board-space" aria-hidden="true"></div>
+
+    <section class="title-panel" id="title-panel" aria-label="Stage selection">
+      <div class="selector">
+        <button id="previous" type="button" class="step" aria-label="Previous stage"><i aria-hidden="true"></i></button>
+        <div class="stage-caption" aria-live="polite"><span id="pick-number"></span><strong id="pick-name"></strong></div>
+        <button id="forward" type="button" class="step forward" aria-label="Next stage"><i aria-hidden="true"></i></button>
+      </div>
+      <button id="play" class="primary" type="button"><i class="triangle" aria-hidden="true"></i>Play</button>
+    </section>
+
+    <section id="tray" class="play-tray" aria-label="Game controls" hidden>
+      <div class="feed"><span>Incoming</span><strong id="incoming">—</strong></div>
+      <button id="pause" type="button">Pause</button>
+      <button id="sound" type="button" aria-pressed="false">Sound on</button>
+    </section>
+
+    <p class="hint" id="hint">Tap two or more matching neighbors.</p>
+    <p class="sr-only" id="announcement" role="status"></p>
+  </main>
+
+  <section class="veil" id="veil" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+    <div class="dialog">
+      <p class="dialog-kicker" id="dialog-kicker"></p>
+      <h2 id="dialog-title"></h2>
+      <p class="dialog-detail" id="dialog-detail"></p>
+      <button id="dialog-action" class="primary" type="button"></button>
+      <div class="dialog-options">
+        <button id="dialog-retry" type="button">Restart</button>
+        <button id="dialog-stages" type="button">Stages</button>
+      </div>
+    </div>
+  </section>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

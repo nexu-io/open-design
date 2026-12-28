@@ -1,0 +1,1380 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-01T03:01:50.446Z",
+  "sampleSize": 1017,
+  "activeSources": 17,
+  "regionSamples": {
+    "global": 1017,
+    "cn": 394,
+    "us": 200,
+    "jp-kr": 40,
+    "h5": 383
+  },
+  "regions": {
+    "global": [
+      {
+        "mechanicId": "puzzle-casual",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 98,
+        "marketHits": 337,
+        "templateCount": 86,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 81,
+        "platformCount": 14,
+        "seoKeywords": [
+          "block puzzle",
+          "hyper casual games",
+          "casual indie games"
+        ],
+        "recommendedTemplateIds": [
+          "block-blast",
+          "tile-stack",
+          "3d-mahjong",
+          "classic-sudoku-pro",
+          "wooden-puzzle-pack",
+          "classic-jigsaw",
+          "bottle-fill-puzzle"
+        ]
+      },
+      {
+        "mechanicId": "match-merge",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 93,
+        "marketHits": 149,
+        "templateCount": 49,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 77,
+        "platformCount": 13,
+        "seoKeywords": [
+          "match-3 merge",
+          "tile clearing",
+          "combo puzzle"
+        ],
+        "recommendedTemplateIds": [
+          "candy-match",
+          "bistro-match-pop",
+          "blossom-bloom-match",
+          "farm-match-harvest",
+          "merge-bakery",
+          "merge-dream-home",
+          "ball-match",
+          "cloud-2048-match"
+        ]
+      },
+      {
+        "mechanicId": "simulation",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 92,
+        "marketHits": 136,
+        "templateCount": 20,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 86,
+        "platformCount": 14,
+        "seoKeywords": [
+          "tycoon shop",
+          "kitchen upgrade",
+          "cozy management"
+        ],
+        "recommendedTemplateIds": [
+          "supermarket-tycoon",
+          "sheep-farm-tycoon",
+          "kitty-snack-shop",
+          "master-chef-bistro",
+          "my-burger-bistro",
+          "livestream-tycoon",
+          "ceo-comeback-sim"
+        ]
+      },
+      {
+        "mechanicId": "action-arcade",
+        "gameGenre": "racing",
+        "orientation": "landscape",
+        "heat": 91,
+        "marketHits": 126,
+        "templateCount": 58,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 72,
+        "platformCount": 10,
+        "seoKeywords": [
+          "arcade drift",
+          "fast reflex",
+          "arena dash"
+        ],
+        "recommendedTemplateIds": [
+          "apex-drift-3d",
+          "battle-cars-arena",
+          "snowball-rush-io",
+          "ball-laser-bounce",
+          "color-jump-arcade",
+          "corgi-dash-run",
+          "space-pinball-neon",
+          "thumb-pinball-pop"
+        ]
+      },
+      {
+        "mechanicId": "rpg-idle",
+        "gameGenre": "platformer",
+        "orientation": "portrait",
+        "heat": 89,
+        "marketHits": 79,
+        "templateCount": 21,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 78,
+        "platformCount": 12,
+        "seoKeywords": [
+          "idle adventure",
+          "auto battle",
+          "loot upgrade"
+        ],
+        "recommendedTemplateIds": [
+          "idle-big-boss",
+          "magic-tower-rpg",
+          "tiny-hero-quest",
+          "hero-tower-climb",
+          "dino-merge-evo",
+          "slacking-evo"
+        ]
+      },
+      {
+        "mechanicId": "roguelike-td",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 87,
+        "marketHits": 67,
+        "templateCount": 13,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 81,
+        "platformCount": 9,
+        "seoKeywords": [
+          "roguelike defense",
+          "wave survival",
+          "skill build"
+        ],
+        "recommendedTemplateIds": [
+          "village-guard-td",
+          "tower-defense-heroes",
+          "bullet-storm-horde",
+          "blade-spin-survivor",
+          "base-defense-battle",
+          "zombie-siege-3d",
+          "invincible-tower-td",
+          "merge-tower-defense"
+        ]
+      },
+      {
+        "mechanicId": "word-trivia",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 83,
+        "marketHits": 26,
+        "templateCount": 10,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 72,
+        "platformCount": 11,
+        "seoKeywords": [
+          "word association",
+          "brain trivia",
+          "card pairing"
+        ],
+        "recommendedTemplateIds": [
+          "word-card-sort",
+          "word-tower-defense",
+          "idiom-hero-202",
+          "wild-brain-meme"
+        ]
+      },
+      {
+        "mechanicId": "organizing-unpack",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 82,
+        "marketHits": 28,
+        "templateCount": 1,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 99,
+        "platformCount": 8,
+        "seoKeywords": [
+          "cozy unpacking",
+          "shelf sorting",
+          "ASMR tidy"
+        ],
+        "recommendedTemplateIds": [
+          "goods-sort-master",
+          "yarn-sort-color",
+          "water-sort-puzzle",
+          "sort-stack",
+          "super-stress-box",
+          "ultimate-stress-box"
+        ]
+      },
+      {
+        "mechanicId": "slg-sim",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 81,
+        "marketHits": 24,
+        "templateCount": 6,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 76,
+        "platformCount": 7,
+        "seoKeywords": [
+          "squad tactics",
+          "outpost conquest",
+          "resource strategy"
+        ],
+        "recommendedTemplateIds": [
+          "tiny-war-commander",
+          "three-kingdoms-cmd",
+          "heroes-tactics-war",
+          "star-frontier-war",
+          "village-defense"
+        ]
+      },
+      {
+        "mechanicId": "parking-sort",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 81,
+        "marketHits": 21,
+        "templateCount": 3,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 89,
+        "platformCount": 7,
+        "seoKeywords": [
+          "traffic escape",
+          "bus queue sort",
+          "directional clear"
+        ],
+        "recommendedTemplateIds": [
+          "car-color-jam",
+          "car-klotski-3d",
+          "bus-queue-sort",
+          "arrow-out-3d",
+          "parking-jam-hero"
+        ]
+      },
+      {
+        "mechanicId": "screw-puzzle",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 80,
+        "marketHits": 17,
+        "templateCount": 4,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 84,
+        "platformCount": 6,
+        "seoKeywords": [
+          "screw puzzle",
+          "bolt sorting",
+          "mechanical untangle"
+        ],
+        "recommendedTemplateIds": [
+          "screw-puzzle",
+          "unbolt-escape-jam",
+          "unbolt-screw-51",
+          "hammer-screw-jam"
+        ]
+      },
+      {
+        "mechanicId": "stone-gacha",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 73,
+        "marketHits": 7,
+        "templateCount": 0,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 99,
+        "platformCount": 3,
+        "seoKeywords": [
+          "gem appraisal",
+          "mystery blind box",
+          "workshop auction"
+        ],
+        "recommendedTemplateIds": []
+      }
+    ],
+    "cn": [
+      {
+        "mechanicId": "match-merge",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 98,
+        "marketHits": 79,
+        "templateCount": 49,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 66,
+        "platformCount": 3,
+        "seoKeywords": [
+          "消除合成",
+          "合成小游戏",
+          "合成小游戏有哪些"
+        ],
+        "recommendedTemplateIds": [
+          "candy-match",
+          "bistro-match-pop",
+          "blossom-bloom-match",
+          "farm-match-harvest",
+          "merge-bakery",
+          "merge-dream-home",
+          "ball-match",
+          "cloud-2048-match"
+        ]
+      },
+      {
+        "mechanicId": "roguelike-td",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 96,
+        "marketHits": 60,
+        "templateCount": 13,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 80,
+        "platformCount": 4,
+        "seoKeywords": [
+          "肉鸽塔防",
+          "肉鸽塔防小游戏",
+          "肉鸽塔防单机游戏"
+        ],
+        "recommendedTemplateIds": [
+          "village-guard-td",
+          "tower-defense-heroes",
+          "bullet-storm-horde",
+          "blade-spin-survivor",
+          "base-defense-battle",
+          "zombie-siege-3d",
+          "invincible-tower-td",
+          "merge-tower-defense"
+        ]
+      },
+      {
+        "mechanicId": "puzzle-casual",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 94,
+        "marketHits": 56,
+        "templateCount": 86,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 55,
+        "platformCount": 3,
+        "seoKeywords": [
+          "益智方块",
+          "逻辑解谜",
+          "单手休闲"
+        ],
+        "recommendedTemplateIds": [
+          "block-blast",
+          "tile-stack",
+          "3d-mahjong",
+          "classic-sudoku-pro",
+          "wooden-puzzle-pack",
+          "classic-jigsaw",
+          "bottle-fill-puzzle"
+        ]
+      },
+      {
+        "mechanicId": "rpg-idle",
+        "gameGenre": "platformer",
+        "orientation": "portrait",
+        "heat": 93,
+        "marketHits": 46,
+        "templateCount": 21,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 71,
+        "platformCount": 4,
+        "seoKeywords": [
+          "放置挂机",
+          "数值成长",
+          "自动刷怪"
+        ],
+        "recommendedTemplateIds": [
+          "idle-big-boss",
+          "magic-tower-rpg",
+          "tiny-hero-quest",
+          "hero-tower-climb",
+          "dino-merge-evo",
+          "slacking-evo"
+        ]
+      },
+      {
+        "mechanicId": "simulation",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 93,
+        "marketHits": 45,
+        "templateCount": 20,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 71,
+        "platformCount": 4,
+        "seoKeywords": [
+          "模拟经营",
+          "开店升级",
+          "放置厨房"
+        ],
+        "recommendedTemplateIds": [
+          "supermarket-tycoon",
+          "sheep-farm-tycoon",
+          "kitty-snack-shop",
+          "master-chef-bistro",
+          "my-burger-bistro",
+          "livestream-tycoon",
+          "ceo-comeback-sim"
+        ]
+      },
+      {
+        "mechanicId": "action-arcade",
+        "gameGenre": "racing",
+        "orientation": "landscape",
+        "heat": 87,
+        "marketHits": 23,
+        "templateCount": 58,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 46,
+        "platformCount": 2,
+        "seoKeywords": [
+          "街机竞速",
+          "反应闯关",
+          "竞技漂移"
+        ],
+        "recommendedTemplateIds": [
+          "apex-drift-3d",
+          "battle-cars-arena",
+          "snowball-rush-io",
+          "ball-laser-bounce",
+          "color-jump-arcade",
+          "corgi-dash-run",
+          "space-pinball-neon",
+          "thumb-pinball-pop"
+        ]
+      },
+      {
+        "mechanicId": "organizing-unpack",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 86,
+        "marketHits": 18,
+        "templateCount": 1,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 94,
+        "platformCount": 3,
+        "seoKeywords": [
+          "治愈收纳",
+          "强迫症整理",
+          "货架分拣"
+        ],
+        "recommendedTemplateIds": [
+          "goods-sort-master",
+          "yarn-sort-color",
+          "water-sort-puzzle",
+          "sort-stack",
+          "super-stress-box",
+          "ultimate-stress-box"
+        ]
+      },
+      {
+        "mechanicId": "word-trivia",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 86,
+        "marketHits": 17,
+        "templateCount": 10,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 66,
+        "platformCount": 4,
+        "seoKeywords": [
+          "文字益智",
+          "脑洞答题",
+          "词图配对"
+        ],
+        "recommendedTemplateIds": [
+          "word-card-sort",
+          "word-tower-defense",
+          "idiom-hero-202",
+          "wild-brain-meme"
+        ]
+      },
+      {
+        "mechanicId": "slg-sim",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 85,
+        "marketHits": 18,
+        "templateCount": 6,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 70,
+        "platformCount": 3,
+        "seoKeywords": [
+          "轻策略SLG",
+          "兵团布阵",
+          "据点攻防"
+        ],
+        "recommendedTemplateIds": [
+          "tiny-war-commander",
+          "three-kingdoms-cmd",
+          "heroes-tactics-war",
+          "star-frontier-war",
+          "village-defense"
+        ]
+      },
+      {
+        "mechanicId": "parking-sort",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 85,
+        "marketHits": 15,
+        "templateCount": 3,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 83,
+        "platformCount": 3,
+        "seoKeywords": [
+          "挪车解谜",
+          "挪车小游戏",
+          "箭头消除"
+        ],
+        "recommendedTemplateIds": [
+          "car-color-jam",
+          "car-klotski-3d",
+          "bus-queue-sort",
+          "arrow-out-3d",
+          "parking-jam-hero"
+        ]
+      },
+      {
+        "mechanicId": "screw-puzzle",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 82,
+        "marketHits": 10,
+        "templateCount": 4,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 73,
+        "platformCount": 2,
+        "seoKeywords": [
+          "物理拆螺丝",
+          "拧螺丝小游戏",
+          "颜色分拣"
+        ],
+        "recommendedTemplateIds": [
+          "screw-puzzle",
+          "unbolt-escape-jam",
+          "unbolt-screw-51",
+          "hammer-screw-jam"
+        ]
+      },
+      {
+        "mechanicId": "stone-gacha",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 80,
+        "marketHits": 7,
+        "templateCount": 0,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 99,
+        "platformCount": 3,
+        "seoKeywords": [
+          "开石鉴宝",
+          "盲盒估价",
+          "切石拍卖"
+        ],
+        "recommendedTemplateIds": []
+      }
+    ],
+    "us": [
+      {
+        "mechanicId": "simulation",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 98,
+        "marketHits": 62,
+        "templateCount": 20,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 75,
+        "platformCount": 4,
+        "seoKeywords": [
+          "tycoon shop",
+          "kitchen upgrade",
+          "cozy management"
+        ],
+        "recommendedTemplateIds": [
+          "supermarket-tycoon",
+          "sheep-farm-tycoon",
+          "kitty-snack-shop",
+          "master-chef-bistro",
+          "my-burger-bistro",
+          "livestream-tycoon",
+          "ceo-comeback-sim"
+        ]
+      },
+      {
+        "mechanicId": "puzzle-casual",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 97,
+        "marketHits": 59,
+        "templateCount": 86,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 55,
+        "platformCount": 3,
+        "seoKeywords": [
+          "block puzzle",
+          "hyper casual games",
+          "casual indie games"
+        ],
+        "recommendedTemplateIds": [
+          "block-blast",
+          "tile-stack",
+          "3d-mahjong",
+          "classic-sudoku-pro",
+          "wooden-puzzle-pack",
+          "classic-jigsaw",
+          "bottle-fill-puzzle"
+        ]
+      },
+      {
+        "mechanicId": "action-arcade",
+        "gameGenre": "racing",
+        "orientation": "landscape",
+        "heat": 90,
+        "marketHits": 28,
+        "templateCount": 58,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 48,
+        "platformCount": 2,
+        "seoKeywords": [
+          "arcade drift",
+          "fast reflex",
+          "arena dash"
+        ],
+        "recommendedTemplateIds": [
+          "apex-drift-3d",
+          "battle-cars-arena",
+          "snowball-rush-io",
+          "ball-laser-bounce",
+          "color-jump-arcade",
+          "corgi-dash-run",
+          "space-pinball-neon",
+          "thumb-pinball-pop"
+        ]
+      },
+      {
+        "mechanicId": "match-merge",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 86,
+        "marketHits": 17,
+        "templateCount": 49,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 44,
+        "platformCount": 2,
+        "seoKeywords": [
+          "match-3 merge",
+          "tile clearing",
+          "combo puzzle"
+        ],
+        "recommendedTemplateIds": [
+          "candy-match",
+          "bistro-match-pop",
+          "blossom-bloom-match",
+          "farm-match-harvest",
+          "merge-bakery",
+          "merge-dream-home",
+          "ball-match",
+          "cloud-2048-match"
+        ]
+      },
+      {
+        "mechanicId": "rpg-idle",
+        "gameGenre": "platformer",
+        "orientation": "portrait",
+        "heat": 86,
+        "marketHits": 16,
+        "templateCount": 21,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 55,
+        "platformCount": 3,
+        "seoKeywords": [
+          "idle adventure",
+          "auto battle",
+          "loot upgrade"
+        ],
+        "recommendedTemplateIds": [
+          "idle-big-boss",
+          "magic-tower-rpg",
+          "tiny-hero-quest",
+          "hero-tower-climb",
+          "dino-merge-evo",
+          "slacking-evo"
+        ]
+      },
+      {
+        "mechanicId": "organizing-unpack",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 79,
+        "marketHits": 5,
+        "templateCount": 1,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 78,
+        "platformCount": 3,
+        "seoKeywords": [
+          "cozy unpacking",
+          "shelf sorting",
+          "ASMR tidy"
+        ],
+        "recommendedTemplateIds": [
+          "goods-sort-master",
+          "yarn-sort-color",
+          "water-sort-puzzle",
+          "sort-stack",
+          "super-stress-box",
+          "ultimate-stress-box"
+        ]
+      },
+      {
+        "mechanicId": "roguelike-td",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 79,
+        "marketHits": 5,
+        "templateCount": 13,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 46,
+        "platformCount": 3,
+        "seoKeywords": [
+          "roguelike defense",
+          "wave survival",
+          "skill build"
+        ],
+        "recommendedTemplateIds": [
+          "village-guard-td",
+          "tower-defense-heroes",
+          "bullet-storm-horde",
+          "blade-spin-survivor",
+          "base-defense-battle",
+          "zombie-siege-3d",
+          "invincible-tower-td",
+          "merge-tower-defense"
+        ]
+      },
+      {
+        "mechanicId": "slg-sim",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 75,
+        "marketHits": 3,
+        "templateCount": 6,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 47,
+        "platformCount": 2,
+        "seoKeywords": [
+          "squad tactics",
+          "outpost conquest",
+          "resource strategy"
+        ],
+        "recommendedTemplateIds": [
+          "tiny-war-commander",
+          "three-kingdoms-cmd",
+          "heroes-tactics-war",
+          "star-frontier-war",
+          "village-defense"
+        ]
+      },
+      {
+        "mechanicId": "parking-sort",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 74,
+        "marketHits": 2,
+        "templateCount": 3,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 58,
+        "platformCount": 2,
+        "seoKeywords": [
+          "traffic escape",
+          "bus queue sort",
+          "directional clear"
+        ],
+        "recommendedTemplateIds": [
+          "car-color-jam",
+          "car-klotski-3d",
+          "bus-queue-sort",
+          "arrow-out-3d",
+          "parking-jam-hero"
+        ]
+      },
+      {
+        "mechanicId": "word-trivia",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 71,
+        "marketHits": 2,
+        "templateCount": 10,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 36,
+        "platformCount": 1,
+        "seoKeywords": [
+          "word association",
+          "brain trivia",
+          "card pairing"
+        ],
+        "recommendedTemplateIds": [
+          "word-card-sort",
+          "word-tower-defense",
+          "idiom-hero-202",
+          "wild-brain-meme"
+        ]
+      },
+      {
+        "mechanicId": "screw-puzzle",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 68,
+        "marketHits": 1,
+        "templateCount": 4,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 48,
+        "platformCount": 1,
+        "seoKeywords": [
+          "screw puzzle",
+          "bolt sorting",
+          "mechanical untangle"
+        ],
+        "recommendedTemplateIds": [
+          "screw-puzzle",
+          "unbolt-escape-jam",
+          "unbolt-screw-51",
+          "hammer-screw-jam"
+        ]
+      }
+    ],
+    "jp-kr": [
+      {
+        "mechanicId": "puzzle-casual",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 98,
+        "marketHits": 32,
+        "templateCount": 86,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 45,
+        "platformCount": 2,
+        "seoKeywords": [
+          "block puzzle",
+          "hyper casual games",
+          "casual indie games"
+        ],
+        "recommendedTemplateIds": [
+          "block-blast",
+          "tile-stack",
+          "3d-mahjong",
+          "classic-sudoku-pro",
+          "wooden-puzzle-pack",
+          "classic-jigsaw",
+          "bottle-fill-puzzle"
+        ]
+      },
+      {
+        "mechanicId": "organizing-unpack",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 82,
+        "marketHits": 5,
+        "templateCount": 1,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 76,
+        "platformCount": 2,
+        "seoKeywords": [
+          "cozy unpacking",
+          "shelf sorting",
+          "ASMR tidy"
+        ],
+        "recommendedTemplateIds": [
+          "goods-sort-master",
+          "yarn-sort-color",
+          "water-sort-puzzle",
+          "sort-stack",
+          "super-stress-box",
+          "ultimate-stress-box"
+        ]
+      },
+      {
+        "mechanicId": "match-merge",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 77,
+        "marketHits": 2,
+        "templateCount": 49,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 35,
+        "platformCount": 2,
+        "seoKeywords": [
+          "match-3 merge",
+          "tile clearing",
+          "combo puzzle"
+        ],
+        "recommendedTemplateIds": [
+          "candy-match",
+          "bistro-match-pop",
+          "blossom-bloom-match",
+          "farm-match-harvest",
+          "merge-bakery",
+          "merge-dream-home",
+          "ball-match",
+          "cloud-2048-match"
+        ]
+      },
+      {
+        "mechanicId": "word-trivia",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 71,
+        "marketHits": 1,
+        "templateCount": 10,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 35,
+        "platformCount": 1,
+        "seoKeywords": [
+          "word association",
+          "brain trivia",
+          "card pairing"
+        ],
+        "recommendedTemplateIds": [
+          "word-card-sort",
+          "word-tower-defense",
+          "idiom-hero-202",
+          "wild-brain-meme"
+        ]
+      }
+    ],
+    "h5": [
+      {
+        "mechanicId": "puzzle-casual",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 98,
+        "marketHits": 190,
+        "templateCount": 86,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 73,
+        "platformCount": 6,
+        "seoKeywords": [
+          "block puzzle",
+          "hyper casual games",
+          "casual indie games"
+        ],
+        "recommendedTemplateIds": [
+          "block-blast",
+          "tile-stack",
+          "3d-mahjong",
+          "classic-sudoku-pro",
+          "wooden-puzzle-pack",
+          "classic-jigsaw",
+          "bottle-fill-puzzle"
+        ]
+      },
+      {
+        "mechanicId": "action-arcade",
+        "gameGenre": "racing",
+        "orientation": "landscape",
+        "heat": 91,
+        "marketHits": 75,
+        "templateCount": 58,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 65,
+        "platformCount": 6,
+        "seoKeywords": [
+          "arcade drift",
+          "fast reflex",
+          "arena dash"
+        ],
+        "recommendedTemplateIds": [
+          "apex-drift-3d",
+          "battle-cars-arena",
+          "snowball-rush-io",
+          "ball-laser-bounce",
+          "color-jump-arcade",
+          "corgi-dash-run",
+          "space-pinball-neon",
+          "thumb-pinball-pop"
+        ]
+      },
+      {
+        "mechanicId": "match-merge",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 89,
+        "marketHits": 51,
+        "templateCount": 49,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 62,
+        "platformCount": 6,
+        "seoKeywords": [
+          "match-3 merge",
+          "tile clearing",
+          "combo puzzle"
+        ],
+        "recommendedTemplateIds": [
+          "candy-match",
+          "bistro-match-pop",
+          "blossom-bloom-match",
+          "farm-match-harvest",
+          "merge-bakery",
+          "merge-dream-home",
+          "ball-match",
+          "cloud-2048-match"
+        ]
+      },
+      {
+        "mechanicId": "simulation",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 85,
+        "marketHits": 29,
+        "templateCount": 20,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 65,
+        "platformCount": 6,
+        "seoKeywords": [
+          "tycoon shop",
+          "kitchen upgrade",
+          "cozy management"
+        ],
+        "recommendedTemplateIds": [
+          "supermarket-tycoon",
+          "sheep-farm-tycoon",
+          "kitty-snack-shop",
+          "master-chef-bistro",
+          "my-burger-bistro",
+          "livestream-tycoon",
+          "ceo-comeback-sim"
+        ]
+      },
+      {
+        "mechanicId": "rpg-idle",
+        "gameGenre": "platformer",
+        "orientation": "portrait",
+        "heat": 82,
+        "marketHits": 17,
+        "templateCount": 21,
+        "crowdingLevel": "crowded",
+        "opportunityScore": 58,
+        "platformCount": 5,
+        "seoKeywords": [
+          "idle adventure",
+          "auto battle",
+          "loot upgrade"
+        ],
+        "recommendedTemplateIds": [
+          "idle-big-boss",
+          "magic-tower-rpg",
+          "tiny-hero-quest",
+          "hero-tower-climb",
+          "dino-merge-evo",
+          "slacking-evo"
+        ]
+      },
+      {
+        "mechanicId": "word-trivia",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 77,
+        "marketHits": 6,
+        "templateCount": 10,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 53,
+        "platformCount": 5,
+        "seoKeywords": [
+          "word association",
+          "brain trivia",
+          "card pairing"
+        ],
+        "recommendedTemplateIds": [
+          "word-card-sort",
+          "word-tower-defense",
+          "idiom-hero-202",
+          "wild-brain-meme"
+        ]
+      },
+      {
+        "mechanicId": "screw-puzzle",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 76,
+        "marketHits": 6,
+        "templateCount": 4,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 69,
+        "platformCount": 3,
+        "seoKeywords": [
+          "screw puzzle",
+          "bolt sorting",
+          "mechanical untangle"
+        ],
+        "recommendedTemplateIds": [
+          "screw-puzzle",
+          "unbolt-escape-jam",
+          "unbolt-screw-51",
+          "hammer-screw-jam"
+        ]
+      },
+      {
+        "mechanicId": "parking-sort",
+        "gameGenre": "casual",
+        "orientation": "portrait",
+        "heat": 72,
+        "marketHits": 4,
+        "templateCount": 3,
+        "crowdingLevel": "opportunity",
+        "opportunityScore": 65,
+        "platformCount": 2,
+        "seoKeywords": [
+          "traffic escape",
+          "bus queue sort",
+          "directional clear"
+        ],
+        "recommendedTemplateIds": [
+          "car-color-jam",
+          "car-klotski-3d",
+          "bus-queue-sort",
+          "arrow-out-3d",
+          "parking-jam-hero"
+        ]
+      },
+      {
+        "mechanicId": "slg-sim",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 71,
+        "marketHits": 3,
+        "templateCount": 6,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 47,
+        "platformCount": 2,
+        "seoKeywords": [
+          "squad tactics",
+          "outpost conquest",
+          "resource strategy"
+        ],
+        "recommendedTemplateIds": [
+          "tiny-war-commander",
+          "three-kingdoms-cmd",
+          "heroes-tactics-war",
+          "star-frontier-war",
+          "village-defense"
+        ]
+      },
+      {
+        "mechanicId": "roguelike-td",
+        "gameGenre": "shooter",
+        "orientation": "portrait",
+        "heat": 70,
+        "marketHits": 2,
+        "templateCount": 13,
+        "crowdingLevel": "balanced",
+        "opportunityScore": 35,
+        "platformCount": 2,
+        "seoKeywords": [
+          "roguelike defense",
+          "wave survival",
+          "skill build"
+        ],
+        "recommendedTemplateIds": [
+          "village-guard-td",
+          "tower-defense-heroes",
+          "bullet-storm-horde",
+          "blade-spin-survivor",
+          "base-defense-battle",
+          "zombie-siege-3d",
+          "invincible-tower-td",
+          "merge-tower-defense"
+        ]
+      }
+    ]
+  },
+  "opportunities": [
+    {
+      "mechanicId": "stone-gacha",
+      "gameGenre": "casual",
+      "orientation": "portrait",
+      "heat": 73,
+      "marketHits": 7,
+      "templateCount": 0,
+      "crowdingLevel": "opportunity",
+      "opportunityScore": 99,
+      "platformCount": 3,
+      "seoKeywords": [
+        "gem appraisal",
+        "mystery blind box",
+        "workshop auction"
+      ],
+      "recommendedTemplateIds": []
+    },
+    {
+      "mechanicId": "organizing-unpack",
+      "gameGenre": "casual",
+      "orientation": "portrait",
+      "heat": 82,
+      "marketHits": 28,
+      "templateCount": 1,
+      "crowdingLevel": "opportunity",
+      "opportunityScore": 99,
+      "platformCount": 8,
+      "seoKeywords": [
+        "cozy unpacking",
+        "shelf sorting",
+        "ASMR tidy"
+      ],
+      "recommendedTemplateIds": [
+        "goods-sort-master",
+        "yarn-sort-color",
+        "water-sort-puzzle",
+        "sort-stack",
+        "super-stress-box",
+        "ultimate-stress-box"
+      ]
+    },
+    {
+      "mechanicId": "parking-sort",
+      "gameGenre": "casual",
+      "orientation": "portrait",
+      "heat": 81,
+      "marketHits": 21,
+      "templateCount": 3,
+      "crowdingLevel": "opportunity",
+      "opportunityScore": 89,
+      "platformCount": 7,
+      "seoKeywords": [
+        "traffic escape",
+        "bus queue sort",
+        "directional clear"
+      ],
+      "recommendedTemplateIds": [
+        "car-color-jam",
+        "car-klotski-3d",
+        "bus-queue-sort",
+        "arrow-out-3d",
+        "parking-jam-hero"
+      ]
+    },
+    {
+      "mechanicId": "simulation",
+      "gameGenre": "casual",
+      "orientation": "portrait",
+      "heat": 92,
+      "marketHits": 136,
+      "templateCount": 20,
+      "crowdingLevel": "opportunity",
+      "opportunityScore": 86,
+      "platformCount": 14,
+      "seoKeywords": [
+        "tycoon shop",
+        "kitchen upgrade",
+        "cozy management"
+      ],
+      "recommendedTemplateIds": [
+        "supermarket-tycoon",
+        "sheep-farm-tycoon",
+        "kitty-snack-shop",
+        "master-chef-bistro",
+        "my-burger-bistro",
+        "livestream-tycoon",
+        "ceo-comeback-sim"
+      ]
+    },
+    {
+      "mechanicId": "screw-puzzle",
+      "gameGenre": "casual",
+      "orientation": "portrait",
+      "heat": 80,
+      "marketHits": 17,
+      "templateCount": 4,
+      "crowdingLevel": "opportunity",
+      "opportunityScore": 84,
+      "platformCount": 6,
+      "seoKeywords": [
+        "screw puzzle",
+        "bolt sorting",
+        "mechanical untangle"
+      ],
+      "recommendedTemplateIds": [
+        "screw-puzzle",
+        "unbolt-escape-jam",
+        "unbolt-screw-51",
+        "hammer-screw-jam"
+      ]
+    },
+    {
+      "mechanicId": "roguelike-td",
+      "gameGenre": "shooter",
+      "orientation": "portrait",
+      "heat": 87,
+      "marketHits": 67,
+      "templateCount": 13,
+      "crowdingLevel": "opportunity",
+      "opportunityScore": 81,
+      "platformCount": 9,
+      "seoKeywords": [
+        "roguelike defense",
+        "wave survival",
+        "skill build"
+      ],
+      "recommendedTemplateIds": [
+        "village-guard-td",
+        "tower-defense-heroes",
+        "bullet-storm-horde",
+        "blade-spin-survivor",
+        "base-defense-battle",
+        "zombie-siege-3d",
+        "invincible-tower-td",
+        "merge-tower-defense"
+      ]
+    },
+    {
+      "mechanicId": "slg-sim",
+      "gameGenre": "shooter",
+      "orientation": "portrait",
+      "heat": 81,
+      "marketHits": 24,
+      "templateCount": 6,
+      "crowdingLevel": "balanced",
+      "opportunityScore": 76,
+      "platformCount": 7,
+      "seoKeywords": [
+        "squad tactics",
+        "outpost conquest",
+        "resource strategy"
+      ],
+      "recommendedTemplateIds": [
+        "tiny-war-commander",
+        "three-kingdoms-cmd",
+        "heroes-tactics-war",
+        "star-frontier-war",
+        "village-defense"
+      ]
+    },
+    {
+      "mechanicId": "word-trivia",
+      "gameGenre": "casual",
+      "orientation": "portrait",
+      "heat": 83,
+      "marketHits": 26,
+      "templateCount": 10,
+      "crowdingLevel": "balanced",
+      "opportunityScore": 72,
+      "platformCount": 11,
+      "seoKeywords": [
+        "word association",
+        "brain trivia",
+        "card pairing"
+      ],
+      "recommendedTemplateIds": [
+        "word-card-sort",
+        "word-tower-defense",
+        "idiom-hero-202",
+        "wild-brain-meme"
+      ]
+    }
+  ]
+}

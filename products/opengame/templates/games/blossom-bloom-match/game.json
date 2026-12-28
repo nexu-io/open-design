@@ -1,0 +1,89 @@
+{
+  "id": "blossom-bloom-match",
+  "title": "Blossom Bloom Match",
+  "description": "Sort vibrant roses, sunflowers, and tulips across sunny wooden garden shelves—pair three identical blossoms in a pot to clear dazzling floral combos.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag flowers from pot to pot to group three matching blossoms together and clear every shelf before the timer runs out.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "花朵消除",
+      "description": "超治愈爆款三消花艺收纳：拖动玫瑰、向日葵、郁金香归类进同色花盆，三朵凑齐瞬间绽放消除超解压！",
+      "controls": "拖动不同花盆里的花朵进行整理，同一花盆集齐三朵相同花朵即可消除通关。"
+    },
+    "ja": {
+      "title": "花のマッチング",
+      "description": "陽光あふれる木製のガーデン棚の上で、鮮やかなバラ、ヒマワリ、チューリップを並べましょう。同じ色の花を3輪ずつ鉢に入れて組み合わせると、眩しい花のコンボが完成し、一気に消せます！",
+      "controls": "異なる鉢に入った花をドラッグして同じ花を3つずつまとめ、タイマーが切れる前にすべての棚をクリアしましょう。"
+    },
+    "ko": {
+      "title": "꽃잎 매치",
+      "description": "밝은 햇살이 가득한 나무 정원의 선반 위에서 생기 넘치는 장미, 해바라기, 튤립을 분류해 보세요. 같은 색상의 화분에 세 송이씩 모아 특별한 꽃 조합을 만들어보세요.",
+      "controls": "다른 화분의 꽃들을 이동시켜 같은 종류의 꽃 세 송이를 모은 후, 타이머가 종료되기 전에 모든 선반의 꽃들을 제거하세요."
+    },
+    "de": {
+      "title": "Blumen-Abreißspiel",
+      "description": "Sortiere leuchtende Rosen, Sonnenblumen und Tulpen auf den sonnigen Holzregalen des Gartens – kombiniere drei identische Blüten in einem Topf, um atemberaubende Blumenkombinationen zu erstellen und so schnell wie möglich zu eliminieren!",
+      "controls": "Verschieben Sie Blumen aus verschiedenen Töpfen, um drei gleiche Blumen zusammenzustellen, und räumen Sie alle Regale leer, bevor die Zeit abläuft."
+    },
+    "fr": {
+      "title": "Élimination de Fleurs",
+      "description": "Dispersez des roses, des tournesols et des tulipes éclatantes sur les étagères en bois d'un jardin ensoleillé : assemblez trois fleurs identiques dans un pot pour créer des combinaisons florales éblouissantes et les éliminer en un instant !",
+      "controls": "Déplacez les fleurs d'un pot à l'autre pour regrouper trois fleurs identiques et nettoyez tous les étagères avant que le temps ne soit épuisé."
+    },
+    "ru": {
+      "title": "Удаление цветов",
+      "description": "Расставьте яркие розы, подсолнухи и тюльпаны по солнечным деревянным полкам сада — объединяйте по три одинаковых цветка в одной горшочке, чтобы мгновенно создавать впечатляющие цветочные комбинации и удалять их!",
+      "controls": "Перетаскивайте цветы из одной горшка в другой, чтобы собрать по три одинаковых цветка в каждом горшке, и уберите все цветы с полок до истечения времени."
+    },
+    "es": {
+      "title": "Eliminación de Flores",
+      "description": "Organiza rosas vibrantes, girasoles y tulipanes en los soleados estantes de madera del jardín: junta tres flores idénticas en un mismo maceto para crear combinaciones florales deslumbrantes y eliminarlas rápidamente.",
+      "controls": "Arrastra las flores de un macetero a otro para agrupar tres flores idénticas y eliminar todas las filas antes de que se agote el tiempo."
+    },
+    "pt-br": {
+      "title": "Blossom Eliminação",
+      "description": "Arrume rosas vibrantes, girassóis e tulipas pelas prateleiras de madeira iluminadas pelo sol. Junte três flores idênticas em um vaso para formar combinações florais deslumbrantes e eliminá-las rapidamente!",
+      "controls": "Arraste as flores de um vaso para outro para reunir três flores iguais e limpar todas as prateleiras antes que o tempo acabe."
+    },
+    "it": {
+      "title": "Eliminazione di Fiori",
+      "description": "Disponi rose vivaci, girasoli e tulipani su ripiani di legno soleggiati: unisci tre fiori identici in un vaso per creare combinazioni floreali splendide e eliminarle immediatamente!",
+      "controls": "Trascina i fiori da un vaso all’altro per raggruppare tre fiori uguali e liberare ogni ripiano prima che scada il tempo."
+    },
+    "tr": {
+      "title": "Çiçek Silme Oyunu",
+      "description": "Canlı güller, ayçiçekleri ve tulipleri güneşli ahşap bahçe raflarında sıralayın; aynı renkteki üç çiçeği bir saksıya koyarak göz kamaştırıcı çiçek kombinasyonları oluşturun ve hemen temizleyin!",
+      "controls": "Zaman aşımı olmadan önce, farklı saksılardaki çiçekleri sürükleyerek üç tane aynı çiçeği bir araya getirin ve tüm rafları temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

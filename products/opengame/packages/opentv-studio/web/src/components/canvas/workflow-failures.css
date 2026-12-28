@@ -1,0 +1,26 @@
+.otv-workflow-errors .otv-failure-notice {
+  pointer-events: auto;
+  max-width: 100%;
+}
+.otv-failure-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-4);
+  max-width: 48ch;
+  max-height: 45vh;
+  overflow: auto;
+}
+.otv-failure-list button {
+  justify-content: flex-start;
+  white-space: normal;
+  height: auto;
+  min-height: var(--od-control-sm);
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.otv-failure-list .otv-batch-warning {
+  padding: var(--od-space-4) var(--od-space-8);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

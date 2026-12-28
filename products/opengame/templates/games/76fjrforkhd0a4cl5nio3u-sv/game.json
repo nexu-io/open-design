@@ -1,0 +1,80 @@
+{
+  "id": "76fjrforkhd0a4cl5nio3u-sv",
+  "title": "Golfing",
+  "description": "Endless Golf is a mobile-first canvas mini-golf game. Players drag near the ball, pull back to aim, and release to shoot through procedurally generated holes with pars, fairways, sand, water, and wall hazards. UI overlays show hole name, par, stroke totals, holes completed, best streak, loading/timeout screens, and a post-hole score card with \"Next Hole.\" Visual style is bright top-down 2D golf with dark translucent HUD panels. Built in React/Tone/runtime wrappers; no external game assets are loaded.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/6a49d2249d70912d4c8f77443da4e54884b6100958bf08181ceb281fceb55795",
+  "entry": "index.html",
+  "controls": "Drag near the ball, pull back to aim, release to shoot, and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "无尽高尔夫",
+      "description": "《无尽高尔夫》是一款专为移动端打造的俯视 2D 迷你高尔夫游戏。在球旁拖动拉弓瞄准，松手即可击球，挑战随机生成的球洞，穿越球道、沙坑、水域和墙壁障碍。深色半透明界面会显示球洞名称、标准杆数、总杆数、完成洞数、最佳连胜记录以及每洞结束后的记分卡与“下一洞”按钮，整体画面明快清爽。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "エンドレス・ゴルフ",
+      "description": "自動生成される多彩なコースを攻略する見下ろし視点のミニゴルフゲーム。ボールの近くをドラッグし、後ろに引いて狙いを定めて離すだけの直感操作で、フェアウェイ・バンカー・池・壁の障害物を越えてカップインを目指そう。ホール数、パー、打数、連続クリア記録を競えます。",
+      "controls": "ボール付近をドラッグして後ろに引き、狙いを定めて離すとショット。画面の案内に従って操作します。"
+    },
+    "ko": {
+      "title": "골핑",
+      "description": "절차적으로 생성되는 다양한 코스를 공략하는 탑다운 미니 골프 게임입니다. 공 근처를 드래그해 뒤로 당겨 조준한 뒤 놓으면 샷이 날아갑니다. 페어웨이, 모래 벙커, 워터 해저드, 벽 장애물을 피해 파를 기록하고 최고 연속 클리어 기록에 도전하세요.",
+      "controls": "공 근처를 드래그해 뒤로 당겨 조준한 뒤 놓아 샷을 날리고, 화면 안내에 따라 진행하세요."
+    },
+    "de": {
+      "title": "Endlos-Golf",
+      "description": "Ein kurzweiliges Minigolf-Spiel aus der Vogelperspektive mit immer neuen, prozedural erzeugten Bahnen. Ziehe am Ball zurück, um Kraft und Richtung zu bestimmen, und lass los, um Fairways, Sandbunker, Wasserhindernisse und Banden zu meistern. Behalte Par, Schläge und deine beste Serie im Blick.",
+      "controls": "Am Ball ziehen zum Zielen, loslassen zum Schlagen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Golf Infini",
+      "description": "Un jeu de mini-golf en vue de dessus avec des parcours générés de façon procédurale. Tirez près de la balle en arrière pour viser et ajuster la puissance, puis relâchez pour franchir fairways, bunkers, plans d'eau et rebonds sur les murs. Suivez votre par, vos coups et votre meilleure série.",
+      "controls": "Glissez près de la balle pour viser en tirant vers l'arrière, relâchez pour frapper et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Бесконечный гольф",
+      "description": "Динамичный мини-гольф с видом сверху и процедурно генерируемыми лунками. Оттяните прицел от мяча, выберите силу и направление и отпустите, чтобы обойти песчаные ловушки, воду и стены. Следите за паром, количеством ударов и собственной серией побед.",
+      "controls": "Потяните от мяча назад для прицеливания и отпустите для удара; следуйте подсказкам на экране."
+    },
+    "es": {
+      "title": "Golf Infinito",
+      "description": "Un juego de minigolf en vista cenital con hoyos generados proceduralmente. Arrastra cerca de la bola, tira hacia atrás para apuntar y suelta para lanzar superando calles, arena, agua y muros. Controla el par, los golpes y tu mejor racha en cada tarjeta de puntuación.",
+      "controls": "Arrastra cerca de la bola hacia atrás para apuntar, suelta para golpear y sigue las indicaciones del juego."
+    },
+    "pt-br": {
+      "title": "Golfe Infinito",
+      "description": "Um jogo de minigolfe com visão superior e buracos gerados proceduralmente. Arraste perto da bola, puxe para trás para mirar e solte para tacar superando raias, areia, água e paredes. Acompanhe o par, o número de tacadas e sua maior sequência no placar.",
+      "controls": "Arraste perto da bola e puxe para mirar, solte para tacar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Golf Infinito",
+      "description": "Un minigolf con visuale dall'alto e buche generate proceduralmente. Trascina vicino alla pallina, tira indietro per mirare e rilascia per tirare superando fairway, sabbia, acqua e muretti. Tieni d'occhio par, colpi, buche completate e la tua serie migliore.",
+      "controls": "Trascina vicino alla pallina all'indietro per mirare, rilascia per colpire e segui gli avvisi a schermo."
+    },
+    "tr": {
+      "title": "Sonsuz Golf",
+      "description": "Prosedürel olarak oluşturulan parkurlara sahip, üstten görünümlü bir mini golf oyunu. Topun yanından geri çekerek nişan al ve bırak; çim, kum, su ve duvar engellerini aşarak topu deliğe sok. Par, vuruş sayısı ve en iyi serini takip et.",
+      "controls": "Topun yanından geriye doğru çekip nişan al, vurmak için bırak ve oyun içi yönergeleri izle."
+    }
+  }
+}

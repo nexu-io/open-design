@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171325">
+  <title>Apex Drift 3D</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" class="game" data-state="title" aria-label="Apex Drift 3D">
+    <canvas id="track-view" aria-label="3D race track"></canvas>
+    <div class="grade" aria-hidden="true"></div>
+    <div class="frame-lines" aria-hidden="true"></div>
+    <div id="speed-lines" class="speed-lines" aria-hidden="true"></div>
+
+    <div class="utility">
+      <button id="mute" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4z"/><g class="sound-waves"><path d="M15 9a4 4 0 0 1 0 6m2.8-8.8a8 8 0 0 1 0 11.6"/></g><path class="sound-slash" d="m15 10 5 5m0-5-5 5"/>
+        </svg>
+      </button>
+      <button id="pause" class="icon-button run-only" type="button" aria-label="Pause" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+      </button>
+      <button id="restart" class="icon-button run-only" type="button" aria-label="Restart" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.25 6.5M4 5.5V11h5.5"/></svg>
+      </button>
+    </div>
+
+    <section id="title" class="title-screen" aria-labelledby="title-heading">
+      <div class="brand">
+        <div class="track-tag">
+          <svg viewBox="0 0 20 14" fill="none" aria-hidden="true"><path d="m1 12 5.8-10 5.8 10m-8.5-3h5.3m4.1-7 5.5 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>
+          <span>ARCADE DRIFT SERIES</span>
+        </div>
+        <h1 id="title-heading" aria-label="Apex Drift 3D"><span>APEX</span><span>DRIFT<i>3D</i></span></h1>
+      </div>
+      <div class="title-bottom">
+        <div class="course" role="group" aria-label="Select course">
+          <button id="course-previous" class="course-arrow" type="button" aria-label="Previous course">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+          </button>
+          <div class="course-choice" aria-live="polite"><span id="course-setting" class="kicker"></span><strong id="course-choice"></strong></div>
+          <button id="course-next" class="course-arrow" type="button" aria-label="Next course">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+        <button id="play" class="primary" type="button">
+          <span>PLAY</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+        </button>
+        <div class="control-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" aria-hidden="true"><path d="M4 16h16v4H4zm8-13v8m-4-4 4 4 4-4"/></svg>
+          <span><strong>Hold</strong> to drift <b aria-hidden="true"></b> <strong>Release</strong> to boost</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Race information" hidden>
+      <div class="race-header">
+        <div><span id="course-number" class="kicker"></span><strong id="course-name"></strong></div>
+        <div class="score"><span class="kicker">SCORE</span><strong id="score">0</strong></div>
+      </div>
+      <div class="route-line" aria-hidden="true"><div id="route-fill"></div></div>
+      <div class="race-meters">
+        <div id="combo-gauge" class="combo-gauge" aria-label="Combo">
+          <span id="combo">×0</span><span class="kicker">COMBO</span><i aria-hidden="true"></i>
+        </div>
+        <div class="nitro-charge" aria-label="Nitro charge"><span class="kicker">NITRO</span><span id="nitro-charge"></span></div>
+      </div>
+      <div id="toast" class="toast" aria-live="polite" hidden></div>
+      <div class="race-bottom">
+        <div class="speed"><strong id="speed">0</strong><span>KM/H</span></div>
+        <div id="timing" class="timing" data-phase="straight">
+          <div class="timing-text"><strong id="timing-label">APPROACHING</strong><span id="timing-detail">Find your line</span></div>
+          <div class="timing-meter" aria-hidden="true"><div></div><i></i></div>
+        </div>
+        <div class="corner"><strong id="corner-count">01 / 06</strong><span>CORNER</span></div>
+      </div>
+    </section>
+
+    <section id="result" class="result-screen" aria-labelledby="result-heading" hidden>
+      <div class="result-card">
+        <div id="result-kicker" class="kicker"></div>
+        <h2 id="result-heading"></h2>
+        <p id="result-copy"></p>
+        <div id="result-score" class="result-score"><span class="kicker">SCORE</span><strong id="final-score"></strong></div>
+        <button id="result-action" class="primary" type="button">
+          <span id="result-action-label"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+        </button>
+        <button id="courses" class="courses-link" type="button">COURSE SELECT</button>
+      </div>
+    </section>
+    <noscript><p class="unavailable">Enable JavaScript to play Apex Drift 3D.</p></noscript>
+  </main>
+</body>
+</html>

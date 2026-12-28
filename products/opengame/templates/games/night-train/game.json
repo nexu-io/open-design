@@ -1,0 +1,80 @@
+{
+  "id": "night-train",
+  "title": "Night Train Letters",
+  "description": "Three unsent letters, a rain-soaked night train and a journey to the sea. Follow a quiet branching story of estranged sisters, a blue bicycle and the courage to be forgiven.",
+  "genre": "story",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Click / tap choices, or press 1–2. Click the passage or press Space to reveal it; Space again takes the first choice. Tab / Enter for buttons. P / Escape to pause. R to restart.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "夜行列车的信",
+      "description": "三封没寄出的信、一列雨夜列车、一段去海边的旅程。一个关于疏远的姐妹、一辆蓝色自行车和被原谅的勇气的分支故事。",
+      "controls": "点击选项或按 1–2 · 点击段落或按空格显示全文，再按空格选第一项 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "夜行列車の手紙",
+      "description": "出せなかった3通の手紙、雨の夜行列車、海への旅。離れた姉妹と青い自転車、赦しの勇気を描く分岐物語。",
+      "controls": "選択肢をクリック／タップ、または1–2。本文クリック／Space で全文表示、もう一度 Space で最初の選択肢。Tab／Enter でボタン操作。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "야간열차의 편지",
+      "description": "보내지 못한 편지 세 통, 비 내리는 야간열차와 바다로의 여행. 멀어진 자매와 파란 자전거, 용서받을 용기를 다룬 분기 이야기입니다.",
+      "controls": "선택지 클릭/탭 또는 1–2. 본문 클릭/Space로 공개하고 다시 Space로 첫 선택. Tab/Enter 버튼 조작. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Briefe im Nachtzug",
+      "description": "Drei ungesendete Briefe und ein regennasser Nachtzug ans Meer: eine verzweigte Geschichte über entfremdete Schwestern, ein blaues Fahrrad und Vergebung.",
+      "controls": "Auswahl anklicken/antippen oder 1–2. Text klicken/Space anzeigen, erneut Space für erste Wahl. Tab/Enter für Tasten. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Lettres du train de nuit",
+      "description": "Trois lettres non envoyées, un train de nuit pluvieux et la mer : une histoire à embranchements sur deux sœurs éloignées, un vélo bleu et le pardon.",
+      "controls": "Cliquez/touchez les choix ou 1–2. Cliquez le texte/Space pour révéler ; Space encore pour le premier choix. Tab/Enter : boutons. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Письма ночного поезда",
+      "description": "Три неотправленных письма, дождливый ночной поезд и путь к морю: ветвящаяся история о разлучённых сёстрах, синем велосипеде и прощении.",
+      "controls": "Клик/касание вариантов или 1–2. Клик по тексту/Space: раскрыть; повтор Space: первый вариант. Tab/Enter: кнопки. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Cartas del tren nocturno",
+      "description": "Tres cartas sin enviar, un tren nocturno lluvioso y un viaje al mar: una historia ramificada de hermanas distanciadas, una bicicleta azul y perdón.",
+      "controls": "Clic/toque en opciones o 1–2. Clic en texto/Space: revelar; otra vez Space: primera opción. Tab/Enter: botones. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Cartas do trem noturno",
+      "description": "Três cartas não enviadas, um trem noturno chuvoso e uma viagem ao mar: uma história ramificada sobre irmãs afastadas, uma bicicleta azul e perdão.",
+      "controls": "Clique/toque nas escolhas ou 1–2. Clique no texto/Space para revelar; Space novamente escolhe a primeira opção. Tab/Enter: botões. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Lettere del treno notturno",
+      "description": "Tre lettere mai spedite, un treno notturno piovoso e il mare: una storia ramificata di sorelle lontane, una bici blu e perdono.",
+      "controls": "Clicca/tocca le scelte o 1–2. Clic sul testo/Space: rivela; di nuovo Space: prima scelta. Tab/Enter: pulsanti. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Gece treninden mektuplar",
+      "description": "Gönderilmemiş üç mektup, yağmurlu gece treni ve denize yolculuk: uzaklaşmış kız kardeşler, mavi bisiklet ve affedilme cesareti üzerine dallanan hikâye.",
+      "controls": "Seçeneklere tıklayın/dokunun veya 1–2. Metne tık/Space: göster; tekrar Space: ilk seçim. Tab/Enter: düğmeler. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "genreId": "story",
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-landscape"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "merge-dream-home",
+  "title": "Merge Dream Home",
+  "description": "Drag and merge matching tools, flowers, and decor items on a cozy board to fulfill renovation orders and transform a fixer-upper villa into a dream home.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag identical items together on the merge board to craft higher-tier pieces and complete home makeover tasks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "装扮梦想家园二合",
+      "description": "女性向顶流二合消除装扮梦想家园：拖拽合并相同工具与花艺完成订单，亲手把老房子翻新装扮成绝美梦幻豪宅！",
+      "controls": "拖动两个相同物品合体升级完成装修订单，逐步解锁精致家具装扮梦想家园。"
+    },
+    "ja": {
+      "title": "アバタードリームホーム2合",
+      "description": "居心地の良いボード上で同じ道具や花、装飾アイテムをドラッグ＆マージしてリフォームの依頼を完了させ、荒れた別荘を夢のような豪邸に変えましょう。",
+      "controls": "マージボード上で同じアイテムをドラッグして高級なアイテムを作り出し、家のリフォームタスクを完了させましょう。"
+    },
+    "ko": {
+      "title": "아바타 드림 홈 투게더",
+      "description": "아늑한 게임 보드 위에서 같은 도구, 꽃, 장식 아이템들을 드래그하여 조합하세요. 주문을 완수함으로써 낡은 빌라를 꿈같은 명장원으로 탈바꿈시킬 수 있습니다.",
+      "controls": "합체 보드에서 동일한 아이템들을 함께 드래그하여 고급 아이템을 제작하고 집 꾸미기 과제를 완료하세요."
+    },
+    "de": {
+      "title": "Kleide Dein Traumhaus zusammen",
+      "description": "Ziehen und kombinieren Sie passende Werkzeuge, Blumen sowie Dekorationsartikel auf einem gemütlichen Spielfeld, um Renovierungsaufträge zu erfüllen und ein heruntergekommenes Anwesen in ein traumhaftes Zuhause zu verwandeln.",
+      "controls": "Ziehen Sie identische Gegenstände auf der Kombinationsfläche zusammen, um höherwertige Objekte zu erstellen und so Aufgaben zur Renovierung Ihres Zuhauses zu erfüllen."
+    },
+    "fr": {
+      "title": "Décorer la Maison de Rêves en Fusion 2",
+      "description": "Faites glisser et combinez des outils, des fleurs et des objets de décoration correspondants sur une interface agréable pour réaliser les commandes de rénovation et transformer une villa en besoin de réparations en une maison de rêve.",
+      "controls": "Faites glisser des objets identiques sur la table de fusion pour créer des éléments de niveau supérieur et accomplir ainsi les missions de rénovation de votre maison."
+    },
+    "ru": {
+      "title": "Декорируй свой мечтательный дом 2",
+      "description": "Перетаскивайте и объединяйте соответствующие инструменты, цветы и декоративные элементы на уютной панели, чтобы выполнить заказы на ремонт и превратить виллу в свой мечтательный дом.",
+      "controls": "Соединяйте идентичные предметы на панели слияния, чтобы создавать предметы более высокого уровня и выполнять задачи по ремонту дома."
+    },
+    "es": {
+      "title": "Diseña tu hogar de ensueño 2",
+      "description": "Arrastra y combina herramientas, flores y objetos de decoración que coincidan en una cómoda plataforma para cumplir con los encargos de renovación y transformar una villa en necesidad de reparaciones en una casa de ensueño.",
+      "controls": "Arrastra objetos idénticos uno junto al otro en la tabla de combinación para crear piezas de nivel superior y completar las tareas de renovación de tu hogar."
+    },
+    "pt-br": {
+      "title": "Decore sua Casa dos Sonhos 2",
+      "description": "Arraste e combine ferramentas, flores e itens de decoração que combinem entre si em uma interface aconchegante para atender aos pedidos de reforma e transformar uma vila em necessidade de reparos em uma casa dos sonhos.",
+      "controls": "Arraste itens idênticos juntos na placa de fusão para criar peças de nível mais alto e concluir as tarefas de reforma da sua casa."
+    },
+    "it": {
+      "title": "Abbellisci la tua casa dei sogni 2",
+      "description": "Trascina e fonde strumenti, fiori e oggetti decorativi simili su una piattaforma accogliente per completare i compiti di ristrutturazione e trasformare una villa in stato di abbandono in una casa da sogno.",
+      "controls": "Trascina oggetti identici sul pannello di fusione per creare elementi di livello superiore e completare le attività di ristrutturazione della tua casa."
+    },
+    "tr": {
+      "title": "Hayal Evi İkili Birleştirme",
+      "description": "Yenileme siparişlerini yerine getirmek ve eski bir villayı rüya gibi bir eve dönüştürmek için rahat bir arayüzde aynı aletleri, çiçekleri ve dekoratif eşyaları sürükleyip birleştirin.",
+      "controls": "Birleştirme panelinde aynı eşyaları bir araya getirerek daha üst düzeydeki nesneler oluşturun ve ev dekorasyonu görevlerini tamamlayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

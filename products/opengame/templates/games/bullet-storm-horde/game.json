@@ -1,0 +1,88 @@
+{
+  "id": "bullet-storm-horde",
+  "title": "Bullet Storm Horde",
+  "description": "Weave through endless monster swarms while your auto-firing arsenal evolves into screen-filling volleys, spinning blades, and explosive skills.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag with one finger to dodge incoming enemy waves, gather XP gems, and choose roguelike weapon upgrades.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "还有谁突突突",
+      "description": "满屏弹幕肉鸽割草射击：单手风骚走位自动狂射、升级进化超武大招，体验以一敌百横扫怪潮的极致爽感！",
+      "controls": "按住屏幕拖动虚拟摇杆控制走位躲怪，拾取经验宝石升级挑选强力武器词条横扫全场。"
+    },
+    "ja": {
+      "title": "他にも誰かいるのか、ドトドトドト",
+      "description": "果てしないモンスターの群れを縫うように進みながら、自動発射機能を備えた武器が次第にスクリーンいっぱいに広がる連射、回転する刃、爆発的なスキルへと進化していく。",
+      "controls": "指一本でスクリーンをドラッグして敵の波を避け、経験値の宝石を集め、ローグライクスタイルの武器アップグレードを選択しましょう。"
+    },
+    "ko": {
+      "title": "또 누가 쏴대고 있나요",
+      "description": "끝없이 몰려드는 몬스터들 사이를 뚫고 나아가세요. 자동 사격 기능이 화면을 가득 채우는 연속 사격, 회전하는 칼날, 폭발적인 스킬들로 진화합니다.",
+      "controls": "한 손가락으로 화면을 드래그하여 적의 공격을 피하고, 경험치 보석을 수집하며, 로그라이크 스타일의 무기 업그레이드를 선택하세요."
+    },
+    "de": {
+      "title": "Wer sonst noch feuert ununterbrochen?",
+      "description": "Schlängle dich durch endlose Schwärme von Monstern, während deine automatisch abfeuernde Waffenkammer zu volle Bildschirme reichenden Salven, wirbelnden Klingen und explosiven Fähigkeiten entwickelt.",
+      "controls": "Ziehen Sie mit einem Finger, um herannahende Feindwellen zu umgehen, Erfahrungspunkte zu sammeln und mächtige Waffenupgrades auszuwählen."
+    },
+    "fr": {
+      "title": "Qui d'autre encore fait \"tut tut tut\"",
+      "description": "Faites-vous un chemin à travers d’innombrables hordes de monstres tandis que votre arsenal à tir automatique évolue en salves dévastatrices, lames tournoyantes et compétences explosives qui couvrent tout l’écran.",
+      "controls": "Faites glisser votre doigt sur l'écran pour esquiver les vagues d'ennemis, collecter des pierres de XP et sélectionner des améliorations d'armes dans ce jeu de type roguelike."
+    },
+    "ru": {
+      "title": "Кто ещё стреляет так быстро?",
+      "description": "Пробирайтесь сквозь бесконечные толпы монстров, пока ваше автоматически стреляющее оружие не превратится в мощные серии выстрелов, вращающиеся лезвия и взрывные способности, заполняющие весь экран.",
+      "controls": "Просто проводите пальцем по экрану, чтобы уклоняться от волн врагов, собирать камни опыта и выбирать усиления для оружия в стиле roguelike."
+    },
+    "es": {
+      "title": "¿Quién más dispara sin parar?",
+      "description": "Deslízate entre interminables enjambres de monstruos mientras tu arsenal de disparos automáticos evoluciona hacia ráfagas que llenan la pantalla, hojas giratorias y habilidades explosivas.",
+      "controls": "Arrastra con un dedo para esquivar las oleadas de enemigos que se acercan, recoge las gemas de experiencia y elige las mejoras de armas de estilo roguelike para dominar completamente el campo de batalla."
+    },
+    "pt-br": {
+      "title": "Quem mais está atirando sem parar?",
+      "description": "Desvie-se entre inúmeros enxames de monstros enquanto seu arsenal de ataques automáticos se transforma em sequências de tiros que preenchem a tela, lâminas giratórias e habilidades explosivas.",
+      "controls": "Arraste com um dedo para desviar as ondas de inimigos que se aproximam, colete as joias de experiência e escolha melhorias de armas no estilo roguelike para dominar o campo de batalha."
+    },
+    "it": {
+      "title": "Chi altro spara a raffica?",
+      "description": "Infiltrati tra infinite orde di mostri mentre il tuo arsenale a fuoco automatico si evolve in una serie di attacchi che riempiono lo schermo: lame rotanti e abilità esplosive.",
+      "controls": "Trascina con un dito per evitare le ondate di nemici in arrivo, raccogli le gemme di esperienza e scegli gli upgrade per le armi in stile roguelike per dominare la battaglia."
+    },
+    "tr": {
+      "title": "Başka kim var ki tüfek çekiyor?",
+      "description": "Sonsuz canavar sürülerinin arasından ilerlerken, otomatik ateş açan silahlarınız ekranı kaplayan saldırılar, dönen bıçaklar ve patlayıcı yeteneklere dönüşür.",
+      "controls": "Gelen düşman dalgalarından kaçınmak, XP taşları toplamak ve roguelike tarzında silah yükseltmeleri seçmek için tek bir parmağınızla ekrani sürükleyin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

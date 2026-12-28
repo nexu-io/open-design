@@ -1,0 +1,3 @@
+Default Slack wordmark uses static outlines traced once from supplied reference frame120. The reference video is absent from the project. All moving logo shapes are native Canvas geometry. Alternative words use bundled Inter900 under SIL OFL. Slack brand ownership remains with its rights holder, redistribution permission unverified.
+Reference https://www.pentagram.com/work/slack/story/
+SHA256 4bf8907fb5050aee1ee7ac171013ece79376a337c296aaa80729ec20ce07394b

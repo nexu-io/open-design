@@ -1,0 +1,86 @@
+{
+  "id": "fire-water-duo",
+  "title": "Fire & Water Duo",
+  "description": "Switch seamlessly between Fire and Water heroes to trigger color levers, cross opposing pools safely, and unlock temple exit doors together.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Move, jump, and switch between the red and blue characters to solve switches and reach both temple doors.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "红蓝最强搭档",
+      "description": "童年封神双人解谜红蓝最强搭档：灵活切换冰火双角色互踩机关、避开相克池水收集宝石，默契配合闯关！",
+      "controls": "操控红蓝搭档轮流走跳踩机关，收集对应宝石并双双抵达终点大门过关。"
+    },
+    "ja": {
+      "title": "レッド＆ブルーの最強コンビ",
+      "description": "火と水のヒーローをシームレスに切り替えながら、色付きのレバーを操作し、敵対する水域を安全に渡り、一緒に神殿の出口を開けよう。",
+      "controls": "赤と青のキャラクターを使って移動したりジャンプしたりしながら、スイッチを操作して両方の神殿の扉まで到達しよう。"
+    },
+    "ko": {
+      "title": "레드 앤 블루 최강 파트너",
+      "description": "화염과 물의 영웅들을 자유롭게 전환하여 색상이 맞는 레버를 작동시키고, 서로 반대되는 수역을 안전하게 통과하며, 함께 사원의 출구문을 열어나가세요.",
+      "controls": "이동하고, 점프하며, 빨간 캐릭터와 파란 캐릭터를 번갈아 가며 기계장치를 조작하고 두 개의 사원 문 모두에 도착하여 클리어하세요."
+    },
+    "de": {
+      "title": "Die stärkste Partnerschaft in Rot und Blau",
+      "description": "Wechseln Sie mühelos zwischen den Feuer- und Wasser-Helden, um Farbhebel zu aktivieren, über gegenüberliegende Pfützen sicher zu gelangen und gemeinsam die Ausgangstüren des Tempels zu öffnen.",
+      "controls": "Bewegen, springen und wechseln Sie zwischen den roten und blauen Charakteren, um Schalter zu aktivieren und beide Tempeltüren zu erreichen."
+    },
+    "fr": {
+      "title": "Les meilleurs partenaires en rouge et bleu",
+      "description": "Alternez sans effort entre les héros Feu et Eau pour actionner les leviers de couleur, traversez en toute sécurité les étangs opposés et ouvrez ensemble les portes de sortie du temple.",
+      "controls": "Déplacez-vous, sautez et alternez entre le personnage rouge et le personnage bleu pour activer les mécanismes et atteindre les deux portes du temple afin de réussir le niveau."
+    },
+    "ru": {
+      "title": "Самая сильная команда Красного и Синего",
+      "description": "Бесшовно переключайтесь между героями Огня и Воды, чтобы активировать цветные рычаги, безопасно пересекать противоположные бассейны и вместе открыть выходы из храма.",
+      "controls": "Используйте возможности красного и синего персонажей, чтобы перемещаться, прыгать и переключаться между ними, активировать механизмы и добраться до обеих дверей храма."
+    },
+    "es": {
+      "title": "Los mejores compañeros rojo y azul",
+      "description": "Cambia sin problemas entre los héroes Fuego y Agua para activar las palancas de colores, cruzar con seguridad los estanques opuestos y abrir juntos las puertas de salida del templo.",
+      "controls": "Muévete, salta y cambia entre los personajes rojo y azul para activar los mecanismos y llegar a ambas puertas del templo."
+    },
+    "pt-br": {
+      "title": "A Melhor Parceria Vermelho e Azul",
+      "description": "Altere com facilidade entre os heróis Fogo e Água para acionar alavancas de cor, atravessar piscinas opostas com segurança e abrir juntos as portas de saída do templo.",
+      "controls": "Mexa, salte e alterne entre os personagens vermelho e azul para acionar os mecanismos e alcançar as duas portas do templo."
+    },
+    "it": {
+      "title": "I migliori partner rossi e blu",
+      "description": "Passa senza problemi tra i personaggi rappresentanti il Fuoco e l’Acqua per attivare le leve colorate, attraversare in sicurezza gli stagni contrapposti e aprire insieme le porte di uscita del tempio.",
+      "controls": "Muoviti, salta e passa alternativamente tra i personaggi rosso e blu per attivare le meccaniche e raggiungere entrambe le porte del tempio."
+    },
+    "tr": {
+      "title": "Kırmızı ve Mavi En Güçlü Ortaklar",
+      "description": "Ateş ve Su kahramanları arasında sorunsuz bir şekilde geçiş yaparak renkli kolları harekete geçirin, zıt yöndeki havuzlardan güvenle geçin ve tapınağın çıkış kapılarını birlikte açın.",
+      "controls": "Kırmızı ve mavi karakterleri kullanarak hareket edin, zıplayın ve düğmeleri aktive edin; ardından her iki tapınak kapısına da ulaşarak bölümü geçin."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

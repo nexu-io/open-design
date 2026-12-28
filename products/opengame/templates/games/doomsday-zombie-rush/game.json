@@ -1,0 +1,88 @@
+{
+  "id": "doomsday-zombie-rush",
+  "title": "Doomsday Zombie Rush",
+  "description": "Hold the highway barricade against relentless zombie waves—collect loot, unlock automated gun turrets, expand your safe zone, and blast through escalating hordes.",
+  "genre": "shooter",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag on screen with the virtual joystick to move your survivor, auto-fire at approaching zombies, gather cash drops, and step onto pads to build turrets and upgrades.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "末日打僵尸",
+      "description": "超爽末日尸潮割草防线：端枪走位扫射满屏僵尸、捡钞票建自动炮台、解锁火力升级，在尸潮围攻下守住公路据点！",
+      "controls": "按住屏幕拖动虚拟摇杆控制角色移动与走位射击，收集掉落金币踩上解锁区建造炮台与升级装备。"
+    },
+    "ja": {
+      "title": "末日ゾンビラッシュ",
+      "description": "容赦ないゾンビの波から高速道路のバリケードを守り抜けろ。略奪品を集め、自動砲塔をアンロックし、安全地帯を拡大し、次第に増えていくゾンビの群れを撃破しろ！",
+      "controls": "仮想ジョイスティックを画面に沿ってドラッグして生存者を移動させ、近づいてくるゾンビに自動で攻撃を仕掛け、落ちてくるお金を集め、パッドに足を踏み入れて砲台を建設したり装備をアップグレードしたりしてください。"
+    },
+    "ko": {
+      "title": "망자의 난리",
+      "description": "끊임없이 밀려오는 좀비 물결을 막아 고속도로 바리케이드를 지키세요. 전리품을 수집하고 자동화된 대포탑을 활성화하여 안전 지역을 확장한 뒤, 점점 더 거세지는 좀비 무리를 물리치세요!",
+      "controls": "가상 조이스틱을 화면 위에서 드래그하여 생존자를 이동시키고, 다가오는 좀비들에게 자동으로 사격을 가하며, 떨어지는 골드를 수집하고, 특정 지점에 발을 올려 포탑을 건설하거나 장비를 업그레이드하세요."
+    },
+    "de": {
+      "title": "Zombiesturm am Weltende",
+      "description": "Halte die Autobahnbarrikade gegen die unerbittlichen Zombiewellen standhaft – sammle Beute, aktiviere automatische Geschütztürme, erweitere deine Sicherheitszone und vernichte die immer stärker werdenden Zombiehorden.",
+      "controls": "Draggen Sie mit dem virtuellen Joystick über den Bildschirm, um Ihren Überlebenden zu bewegen, feuern Sie automatisch auf herannahende Zombies, sammeln Sie fallende Geldmünzen und treten Sie auf spezielle Bereiche, um Türme zu bauen und Ausrüstung aufzurüsten."
+    },
+    "fr": {
+      "title": "Ruée de zombies de l’apocalypse",
+      "description": "Détenez la barricade sur l’autoroute face aux vagues incessantes de zombies : collectez du butin, déverrouillez des tourelles de tir automatiques, étendez votre zone de sécurité et anéantissez les hordes de plus en plus nombreuses.",
+      "controls": "Faites glisser le joystick virtuel sur l'écran pour déplacer votre survivant, tirez automatiquement sur les zombies qui s'approchent, ramassez les pièces d'or tombées au sol, et marchez sur les zones dédiées pour construire des tourelles et améliorer votre équipement."
+    },
+    "ru": {
+      "title": "Зомби на краю света",
+      "description": "Защищайте шоссейные баррикады от неумолимых волн зомби: собирайте добычу, активируйте автоматические огневые установки, расширяйте свою безопасную зону и уничтожайте все новые волны нападающих.",
+      "controls": "Держите виртуальный джойстик и проводите им по экрану, чтобы перемещать своего персонажа, автоматически стреляйте по приближающимся зомби, собирайте выпадающие монеты и ступайте на специальные площадки, чтобы строить башни и обновлять оборудование."
+    },
+    "es": {
+      "title": "Avalancha zombi del fin del mundo",
+      "description": "Defiende la barricada en la carretera contra las oleadas incesantes de zombis: reúne botín, desbloquea torretas de fuego automáticas, expande tu zona segura y elimina a las hordas cada vez más numerosas.",
+      "controls": "Arrastra el joystick virtual en la pantalla para mover a tu sobreviviente, dispara automáticamente contra los zombis que se acercan, recoge los objetos monetarios que caen y pisa en las zonas designadas para construir torretas y mejorar tu equipo."
+    },
+    "pt-br": {
+      "title": "Onda zumbi do apocalipse",
+      "description": "Defenda a barreira da estrada contra as ondas incessantes de zumbis: colete pilhagens, desbloqueie torres de fogo automáticas, expanda sua zona segura e elimine as hordas cada vez mais numerosas.",
+      "controls": "Arraste pelo tela com o joystick virtual para mover seu sobrevivente, dispare automaticamente contra os zumbis que se aproximam, colete os ourospadecos que caem e pise nas áreas indicadas para construir torres de defesa e atualizar seu equipamento."
+    },
+    "it": {
+      "title": "Orda zombi dell’apocalisse",
+      "description": "Mantieni la barricata sull’autostrada contro le ondate inarrestabili di zombi: raccogli bottini, sblocca torrette armate automatiche, espandi la tua zona sicura e distruggi le orde sempre più numerose di zombi.",
+      "controls": "Trascina lo joystick virtuale sullo schermo per muovere il tuo sopravvissuto, spara automaticamente contro i zombie che si avvicinano, raccogli i soldi che cadono e metti i piedi sui punti specificati per costruire torrette e migliorare l’equipaggiamento."
+    },
+    "tr": {
+      "title": "Kıyamette Zombi Akını",
+      "description": "Amansız zombi dalgalarına karşı otoyol barikatlarını koruyun; ganimet toplayın, otomatik top taretlerini aktive edin, güvenli bölgenizi genişletin ve giderek artan zombi sürülerini yok edin.",
+      "controls": "Kurtulan karakterinizi hareket ettirmek, yaklaşan zombilere otomatik olarak ateş açmak, düşen paraları toplamak ve taretler ile yükseltmeler inşa etmek için ekran üzerinde sanal joystick’u sürükleyin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

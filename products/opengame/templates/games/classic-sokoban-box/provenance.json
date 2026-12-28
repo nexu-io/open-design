@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "classic-sokoban-box",
+    "title": "Classic Sokoban"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b30af35ae5ff352d57827d000bf8c4e16f9c2af2f1f1de7f5d1ef39bc45b497f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "58b150392e11d733d4a36428f6a478ba5c547783b917153c61ce5c4aa4c31c93"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e889c8146ec0ce8a97de4dfd60042758a8337b7293a30ceeebdf245f98afc19"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ed71f1ea1dee09aa61242f32b2963015501a7a458fd1f5c23cc18fcb593af0b9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fa8cb83a2ebc77a9a85d161a3b1a13bc96ec1cdcaaa0954e4ca2395e3b836040"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f54ad898c2a6a6baa26fd68468aa9629b6ec21356b02f51c1d6bf05901b7a237"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5d0f62bb08dc73b7b86e772cf6ad02237d1fa52f85e8f61d0099c7db05214a32"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b14e906f9ebe54299fa868cd7e4ec0e705c9fc90598f24df72983fa9995ae53"
+    }
+  ]
+}

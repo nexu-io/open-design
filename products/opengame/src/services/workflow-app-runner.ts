@@ -1,0 +1,559 @@
+import { dramaScene } from './workflow-app-drama-scene.ts';
+import { randomUUID } from 'node:crypto';
+import {
+  workflowAssetContentPath,
+  type WorkflowAppArtifactRecord,
+  type WorkflowAppAtomicStepSpec,
+  type WorkflowAppDefinition,
+  type WorkflowAppRunInput,
+  type WorkflowAppRunRecord,
+  type WorkflowAppStepStatus,
+} from '../../shared/workflow-apps.ts';
+import type { Model } from '../../shared/gateway.ts';
+import { retryDramaSplits } from '../../shared/drama-ad-video.ts';
+import type { AuthContext } from '../contracts/auth.ts';
+import type { StoragePort } from '../contracts/storage.ts';
+import type { Logger } from '../infra/logger.ts';
+import type { MediaJobPort } from '../routes/models.ts';
+import { advanceDramaAdRun, checkDramaLandscape, preflightDramaProducts, type ResolveDramaProducts } from './workflow-app-drama-ad.ts';
+import {
+  DEFAULT_DRAMA_AD_CONFIG,
+  authFromSnapshot,
+  buildActorSnapshotFromAuth,
+  buildInitialWorkflowRunState,
+  buildSrtFromBeats,
+  compileDramaAdPlanFallback,
+  createDefaultWorkflowAppLlmPort,
+  parseMediaJobPayload,
+  renderPromptTemplate,
+  resolveLiveImageModel,
+  runArtifactUrl,
+  upsertStep,
+  upsertTrace,
+  type WorkflowAppAssetByteReader,
+  type WorkflowAppLlmPort,
+} from './workflow-app-runner-helpers.ts';
+import {
+  createFfmpegWorkflowAppStitcher,
+  hasLocalFfmpegBinary,
+  type WorkflowAppStitchPort,
+  type WorkflowAppStitchResult,
+} from './workflow-app-stitcher.ts';
+import {
+  DEFAULT_WORKSPACE_CONCURRENCY_LIMIT,
+  type ClaimWorkflowRunOptions,
+  type ClaimedWorkflowAppRun,
+  type WorkflowAppsStore,
+} from './workflow-apps-store.ts';
+
+export {
+  buildActorSnapshotFromAuth,
+  buildInitialWorkflowRunState,
+  buildSrtFromBeats,
+  compileDramaAdPlanFallback,
+  createDefaultWorkflowAppLlmPort,
+  createFfmpegWorkflowAppStitcher,
+  hasLocalFfmpegBinary,
+  type WorkflowAppAssetByteReader,
+  type WorkflowAppLlmPort,
+  type WorkflowAppStitchPort,
+  type WorkflowAppStitchResult,
+};
+
+export interface WorkflowAppRunnerDeps {
+  readonly store: WorkflowAppsStore;
+  readonly mediaJobs: Pick<MediaJobPort, 'submitGeneration' | 'getJob' | 'cancelJob'> & Partial<Pick<MediaJobPort, 'resumeJob'>>;
+  readonly resolveProducts?: ResolveDramaProducts;
+  readonly listModels?: (auth: AuthContext) => Promise<readonly Model[]>;
+  readonly storage?: Pick<StoragePort, 'putObject' | 'getObjectBuffer'>;
+  readonly readAssetBytes?: WorkflowAppAssetByteReader;
+  readonly llm?: WorkflowAppLlmPort;
+  readonly stitcher?: WorkflowAppStitchPort;
+  readonly logger?: Logger;
+  readonly workerId?: string;
+  readonly pollIntervalMs?: number;
+  readonly idleIntervalMs?: number;
+  readonly leaseMs?: number;
+  readonly concurrencyLimit?: number;
+  readonly onlySteps?: readonly string[];
+  readonly excludeSteps?: readonly string[];
+}
+
+export class WorkflowAppRunner {
+  private readonly store: WorkflowAppsStore;
+  private readonly mediaJobs: WorkflowAppRunnerDeps['mediaJobs'];
+  private readonly resolveProducts?: ResolveDramaProducts;
+  private readonly listModels?: (auth: AuthContext) => Promise<readonly Model[]>;
+  private readonly readAssetBytes?: WorkflowAppAssetByteReader;
+  private readonly llm: WorkflowAppLlmPort;
+  private readonly stitcher: WorkflowAppStitchPort;
+  private readonly logger?: Logger;
+  private readonly workerId: string;
+  private readonly pollIntervalMs: number;
+  private readonly idleIntervalMs: number;
+  private readonly leaseMs: number;
+  private readonly claimOptions: ClaimWorkflowRunOptions;
+
+  private stopped = false;
+  private timer: NodeJS.Timeout | undefined;
+  private inFlight: Promise<void> | null = null;
+
+  constructor(deps: WorkflowAppRunnerDeps) {
+    this.store = deps.store;
+    this.mediaJobs = deps.mediaJobs;
+    this.listModels = deps.listModels;
+    this.resolveProducts = deps.resolveProducts;
+    this.readAssetBytes = deps.readAssetBytes;
+    this.llm = deps.llm ?? createDefaultWorkflowAppLlmPort({ logger: deps.logger });
+    this.stitcher = deps.stitcher ?? createFfmpegWorkflowAppStitcher(deps.storage, deps.logger);
+    this.logger = deps.logger;
+    this.workerId = deps.workerId ?? `wf-runner-${randomUUID().slice(0, 8)}`;
+    this.pollIntervalMs = deps.pollIntervalMs ?? 500;
+    this.idleIntervalMs = deps.idleIntervalMs ?? 2_000;
+    this.leaseMs = deps.leaseMs ?? 90_000;
+    this.claimOptions = {
+      concurrencyLimit: deps.concurrencyLimit ?? DEFAULT_WORKSPACE_CONCURRENCY_LIMIT,
+      ...(deps.onlySteps?.length ? { onlySteps: deps.onlySteps } : {}),
+      ...(deps.excludeSteps?.length ? { excludeSteps: deps.excludeSteps } : {}),
+    };
+  }
+
+  sceneImage(actor: AuthContext, request: Parameters<typeof dramaScene>[2]) {
+    return dramaScene({ mediaJobs: this.mediaJobs, resolveProducts: this.resolveProducts, listModels: this.listModels },
+      actor, request);
+  }
+
+  async preflightProducts(
+    actor: AuthContext,
+    app: WorkflowAppDefinition,
+    items: readonly WorkflowAppRunInput[],
+    videoOnly = false,
+  ): Promise<void> {
+    const models = await preflightDramaProducts(
+      { resolveProducts: this.resolveProducts, listModels: this.listModels }, actor, app, items, videoOnly,
+    );
+    if (items.some(item => item.aspectRatio === '16:9')) {
+      checkDramaLandscape(app, items, models.length ? models : await this.listModels?.(actor) ?? []);
+    }
+  }
+
+  async planRetrySplits(actor: AuthContext, app: WorkflowAppDefinition, run: WorkflowAppRunRecord, videoModel: string) {
+    if (app.orchestratorKind !== 'drama_ad') return undefined;
+    const models = run.input.productReference || run.input.sceneReference
+      ? await preflightDramaProducts({ resolveProducts: this.resolveProducts, listModels: this.listModels },
+        actor, app, [{ ...run.input, videoModel }], true)
+      : await this.listModels?.(actor);
+    return retryDramaSplits(run, models?.find(m => m.modality === 'video' &&
+      (m.modelId === videoModel || m.id === videoModel)));
+  }
+
+  /** Trigger a prompt background tick after creating or confirming a run. */
+  nudge(): void {
+    if (this.stopped) return;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    if (!this.inFlight) {
+      this.scheduleNext(20);
+    }
+  }
+
+  startLoop(): () => Promise<void> {
+    this.stopped = false;
+    this.scheduleNext(100);
+    return async () => {
+      this.stopped = true;
+      if (this.timer) {
+        clearTimeout(this.timer);
+        this.timer = undefined;
+      }
+      if (this.inFlight) {
+        await this.inFlight;
+      }
+    };
+  }
+
+  private scheduleNext(delayMs: number): void {
+    if (this.stopped) return;
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.inFlight = this.runLoopTick()
+        .catch((error) => {
+          this.logger?.error('Workflow app runner loop tick failed', {
+            workerId: this.workerId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        })
+        .finally(() => {
+          this.inFlight = null;
+        });
+    }, delayMs);
+    this.timer.unref();
+  }
+
+  private async runLoopTick(): Promise<void> {
+    let processed = false;
+    try {
+      processed = await this.tickOnce();
+    } finally {
+      if (!this.stopped) {
+        this.scheduleNext(processed ? this.pollIntervalMs : this.idleIntervalMs);
+      }
+    }
+  }
+
+  /** Claims at most one runnable persisted run and advances it by one state transition. */
+  async tickOnce(): Promise<boolean> {
+    const claimed = await this.store.claimNextRunnableRun(this.workerId, this.leaseMs, this.claimOptions);
+    if (!claimed) return false;
+    try {
+      await this.advanceClaimedRun(claimed);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // Keep the planning checkpoint and any paid clip receipts persisted after the claim.
+      const latest = ['queued', 'plan', 'shots'].includes(claimed.run.currentStep)
+        ? await this.store.getRun(claimed.run, claimed.run.appSlug, claimed.run.runId)
+        : claimed.run;
+      if (latest?.status !== 'running') return true;
+      const { runId, appSlug, currentStep, state } = latest;
+      this.logger?.error('Workflow app run failed during advancement', { runId, appSlug, step: currentStep, error: message });
+      await this.store.updateRunProgress(latest.workspaceId, runId, {
+        status: 'failed',
+        errorMessage: message.slice(0, 1000),
+        state: {
+          ...state,
+          steps: upsertStep(state.steps, currentStep, {
+            status: 'failed',
+            finishedAt: new Date().toISOString(),
+            error: message.slice(0, 500),
+          }),
+        },
+        expectedLeaseOwner: this.workerId,
+        releaseLease: true,
+      });
+    }
+    return true;
+  }
+
+  /** Cancels any in-flight `mediaJobs` owned by the run when user cancels the batch item. */
+  async cancelInFlightMediaJobs(auth: AuthContext, run: WorkflowAppRunRecord): Promise<void> {
+    const jobIds = new Set<string>();
+    if (
+      run.state.turnaround?.mediaJobId &&
+      run.state.turnaround.status !== 'succeeded' &&
+      run.state.turnaround.status !== 'failed'
+    ) {
+      jobIds.add(run.state.turnaround.mediaJobId);
+    }
+    for (const shot of run.state.shots ?? []) {
+      if (shot.mediaJobId && shot.status !== 'succeeded' && shot.status !== 'failed') {
+        jobIds.add(shot.mediaJobId);
+      }
+    }
+    for (const step of run.state.steps) {
+      if (step.status !== 'succeeded' && step.status !== 'failed' && step.mediaJobIds) {
+        for (const id of step.mediaJobIds) {
+          if (id) jobIds.add(id);
+        }
+      }
+    }
+    for (const trace of run.state.traces) {
+      if (trace.mediaJobId && (trace.status === 'queued' || trace.status === 'running')) {
+        jobIds.add(trace.mediaJobId);
+      }
+    }
+    await Promise.all(
+      [...jobIds].map((jobId) =>
+        this.mediaJobs.cancelJob(auth, jobId).catch((error) => {
+          // fail-open: cancellation of already-terminal upstream jobs should not fail run cancellation.
+          this.logger?.warn('Failed to cancel in-flight workflow media job', {
+            runId: run.runId,
+            jobId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }),
+      ),
+    );
+  }
+
+  private async advanceClaimedRun(claimed: ClaimedWorkflowAppRun): Promise<void> {
+    const { run, actorSnapshot } = claimed;
+    const app = await this.store.getApp(run.appSlug, run.workspaceId);
+    if (!app) {
+      await this.store.updateRunProgress(run.workspaceId, run.runId, {
+        status: 'failed',
+        errorMessage: `Workflow app "${run.appSlug}" no longer exists`,
+        expectedLeaseOwner: this.workerId,
+        releaseLease: true,
+      });
+      return;
+    }
+
+    if ((run.input.productReference || run.input.sceneReference) && (!actorSnapshot?.scopes?.length ||
+      actorSnapshot.workspaceId !== run.workspaceId || actorSnapshot.userId !== run.userId)) {
+      throw new Error('Missing or inconsistent product photo authorization.');
+    }
+    const actor = authFromSnapshot(run, actorSnapshot);
+    if (app.orchestratorKind === 'drama_ad') {
+      await advanceDramaAdRun(
+        {
+          store: this.store,
+          mediaJobs: this.mediaJobs,
+          listModels: this.listModels,
+          resolveProducts: this.resolveProducts,
+          readAssetBytes: this.readAssetBytes,
+          llm: this.llm,
+          stitcher: this.stitcher,
+          logger: this.logger,
+          workerId: this.workerId,
+          leaseMs: this.leaseMs,
+        },
+        app,
+        run,
+        actor,
+      );
+      return;
+    }
+    await this.advanceAtomicChainRun(app, run, actor);
+  }
+
+  private async advanceAtomicChainRun(
+    app: WorkflowAppDefinition,
+    run: WorkflowAppRunRecord,
+    actor: AuthContext,
+  ): Promise<void> {
+    const specs: readonly WorkflowAppAtomicStepSpec[] = app.config.steps ?? [];
+    if (specs.length === 0) {
+      await this.store.updateRunProgress(run.workspaceId, run.runId, {
+        status: 'succeeded',
+        currentStep: 'completed',
+        expectedLeaseOwner: this.workerId,
+        releaseLease: true,
+      });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const values: Record<string, string | undefined> = {
+      title: run.title,
+      script: run.input.script,
+      adaptationNote: run.input.adaptationNote,
+      ...run.input.values,
+    };
+
+    let state = run.state;
+    let lastAsset: { assetId: string; versionId: string } | null = null;
+
+    for (const spec of specs) {
+      const existingStep = state.steps.find((s) => s.id === spec.id);
+      const existingOutput = state.outputs[spec.id];
+      if (existingStep?.status === 'succeeded') {
+        if (existingOutput?.assetId && existingOutput.versionId) {
+          lastAsset = { assetId: existingOutput.assetId, versionId: existingOutput.versionId };
+        }
+        continue;
+      }
+
+      const requestId = `${run.runId}_step_${spec.id}`;
+      const prompt = renderPromptTemplate(spec.promptTemplate, values) || run.title;
+
+      if (spec.kind === 'image' || spec.kind === 'video') {
+        const modality = spec.kind;
+        const requestedModel =
+          spec.model ||
+          (modality === 'image' ? DEFAULT_DRAMA_AD_CONFIG.imageModel : DEFAULT_DRAMA_AD_CONFIG.videoModel);
+        const existingJobId = existingStep?.mediaJobIds?.[0];
+        if (!existingJobId) {
+          if (!(await this.store.renewRunLease(run.workspaceId, run.runId, this.workerId, this.leaseMs))) {
+            return;
+          }
+        }
+        let liveModels: readonly Model[] = [];
+        if (!existingJobId && this.listModels) {
+          try {
+            liveModels = await this.listModels(actor);
+          } catch {
+            // fail-open: fall back to step model ID when live catalog lookup is unavailable.
+            liveModels = [];
+          }
+        }
+        const resolvedImage =
+          modality === 'image' ? resolveLiveImageModel(requestedModel, liveModels, spec.aspectRatio) : null;
+        const liveVideoModels = modality === 'video' ? liveModels.filter((m) => m.modality === 'video') : [];
+        const matchedVideo =
+          modality === 'video'
+            ? (liveVideoModels.find((m) => m.modelId === requestedModel) ?? liveVideoModels[0])
+            : undefined;
+        const model =
+          modality === 'image' ? (resolvedImage?.modelId ?? requestedModel) : (matchedVideo?.modelId ?? requestedModel);
+        const refList =
+          spec.usePreviousAssetRef && lastAsset
+            ? [
+                {
+                  assetId: lastAsset.assetId,
+                  versionId: lastAsset.versionId,
+                  role: modality === 'video' ? ('first_frame' as const) : ('reference' as const),
+                },
+              ]
+            : [];
+
+        const hasChainFrameRef = modality === 'video' && refList.length > 0;
+        const result = parseMediaJobPayload(
+          existingJobId
+            ? await this.mediaJobs.getJob(actor, existingJobId)
+            : await this.mediaJobs.submitGeneration(actor, {
+                modality,
+                mode: modality === 'video' ? 'text-to-video' : 'text-to-image',
+                model,
+                prompt,
+                requestId,
+                name: `${run.title} - ${spec.label}`,
+                parameters:
+                  modality === 'image'
+                    ? (resolvedImage?.parameters ?? {})
+                    : !hasChainFrameRef && spec.aspectRatio
+                      ? { ratio: spec.aspectRatio }
+                      : {},
+                ...(refList.length > 0 ? { references: refList } : {}),
+              }),
+        );
+
+        const stepStatus: WorkflowAppStepStatus =
+          result.state === 'completed'
+            ? 'succeeded'
+            : result.state === 'failed' || result.state === 'cancelled'
+              ? 'failed'
+              : 'running';
+
+        const outputs: Record<string, WorkflowAppArtifactRecord> = { ...state.outputs };
+        if (stepStatus === 'succeeded') {
+          const url =
+            result.assetId && result.versionId
+              ? workflowAssetContentPath(result.assetId, result.versionId)
+              : runArtifactUrl(run.appSlug, run.runId, spec.id);
+          outputs[spec.id] = {
+            slot: spec.id,
+            label: spec.label,
+            kind: modality,
+            mimeType: modality === 'image' ? 'image/png' : 'video/mp4',
+            assetId: result.assetId,
+            versionId: result.versionId,
+            url,
+            summary: spec.label,
+          };
+        }
+
+        state = {
+          ...state,
+          outputs,
+          steps: upsertStep(state.steps, spec.id, {
+            status: stepStatus,
+            startedAt: existingStep?.startedAt ?? nowIso,
+            ...(stepStatus === 'succeeded' || stepStatus === 'failed' ? { finishedAt: nowIso } : {}),
+            mediaJobIds: result.jobId ? [result.jobId] : existingStep?.mediaJobIds,
+            ...(result.error ? { error: result.error } : {}),
+          }),
+          traces: upsertTrace(state.traces, {
+            id: `trace_${requestId}`,
+            stepId: spec.id,
+            operation: modality === 'image' ? 'atomic_image' : 'atomic_video',
+            model,
+            requestId,
+            status:
+              result.state === 'completed'
+                ? 'succeeded'
+                : result.state === 'failed'
+                  ? 'failed'
+                  : result.state === 'cancelled'
+                    ? 'cancelled'
+                    : 'running',
+            startedAt: existingStep?.startedAt ?? nowIso,
+            ...(result.state === 'completed' || result.state === 'failed' ? { finishedAt: nowIso } : {}),
+            mediaJobId: result.jobId || existingJobId,
+            detail: result.error ?? spec.label,
+          }),
+        };
+
+        if (stepStatus === 'failed') {
+          await this.store.updateRunProgress(run.workspaceId, run.runId, {
+            status: 'failed',
+            currentStep: spec.id,
+            errorMessage: result.error || `${spec.label} failed`,
+            state,
+            expectedLeaseOwner: this.workerId,
+            releaseLease: true,
+          });
+          return;
+        }
+
+        const isStepDone = stepStatus === 'succeeded';
+        const hasMore =
+          !isStepDone ||
+          specs.some((s) => {
+            const rec = state.steps.find((st) => st.id === s.id);
+            return !rec || rec.status !== 'succeeded';
+          });
+        const updated = await this.store.updateRunProgress(run.workspaceId, run.runId, {
+          status: hasMore ? 'running' : 'succeeded',
+          currentStep: hasMore ? spec.id : 'completed',
+          state,
+          expectedLeaseOwner: this.workerId,
+          releaseLease: true,
+          nextPollDelayMs: isStepDone ? 0 : 2_500,
+        });
+        if (!updated && !existingJobId && result.jobId) {
+          await this.mediaJobs.cancelJob(actor, result.jobId).catch((error) => {
+            // fail-open: best-effort cleanup when an orphaned atomic-chain job loses its lease fence.
+            this.logger?.warn('Failed to cancel orphaned atomic-chain media job', {
+              runId: run.runId,
+              jobId: result.jobId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          });
+        }
+        return;
+      }
+
+      // Explicitly fail unsupported `llm` / `stitch` step kinds instead of silently marking them succeeded.
+      const errorMessage = `Unsupported atomic_chain step kind "${spec.kind}" on step "${spec.id}"`;
+      state = {
+        ...state,
+        steps: upsertStep(state.steps, spec.id, {
+          status: 'failed',
+          startedAt: existingStep?.startedAt ?? nowIso,
+          finishedAt: nowIso,
+          error: errorMessage,
+        }),
+        traces: upsertTrace(state.traces, {
+          id: `trace_${requestId}`,
+          stepId: spec.id,
+          operation: spec.kind === 'stitch' ? 'atomic_stitch' : 'atomic_llm',
+          model: spec.model ?? DEFAULT_DRAMA_AD_CONFIG.llmModel,
+          requestId,
+          status: 'failed',
+          startedAt: existingStep?.startedAt ?? nowIso,
+          finishedAt: nowIso,
+          detail: errorMessage,
+        }),
+      };
+      await this.store.updateRunProgress(run.workspaceId, run.runId, {
+        status: 'failed',
+        currentStep: spec.id,
+        errorMessage,
+        state,
+        expectedLeaseOwner: this.workerId,
+        releaseLease: true,
+      });
+      return;
+    }
+
+    await this.store.updateRunProgress(run.workspaceId, run.runId, {
+      status: 'succeeded',
+      currentStep: 'completed',
+      state,
+      expectedLeaseOwner: this.workerId,
+      releaseLease: true,
+    });
+  }
+}

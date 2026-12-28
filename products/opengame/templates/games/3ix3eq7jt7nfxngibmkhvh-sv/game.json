@@ -1,0 +1,80 @@
+{
+  "id": "3ix3eq7jt7nfxngibmkhvh-sv",
+  "title": "Line Draw Cash",
+  "description": "A mobile-friendly React canvas physics game: a ball falls and bounces off player-drawn cyan lines, earning cash on each collision. Players drag/touch to draw temporary line segments, spend money on upgrades for bounce value, max active lines, and bounciness, then keep optimizing earnings. UI shows cash and three upgrade buttons over a dark slate neon canvas, with floating +$ feedback and bounce/cash sound effects. Built with Matter.js physics, custom game loop, runtime asset loader, and Tone/audio fallbacks.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/067b715fd14685383eff74ab783450a98f4a47b2b880572dfac32cdfa51a5300",
+  "entry": "index.html",
+  "controls": "Click or drag to draw cyan lines, tap upgrade buttons to boost earnings, and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "画线弹球赚金币",
+      "description": "一款适配手机端的物理弹球小游戏：小球在下落过程中会弹在玩家绘制的青色线条上，每次碰撞都能赚取现金。你可以拖动或触屏画出临时线段，用赚来的钱升级单次弹跳收益、最大同时存在线条数和弹力，不断优化收益效率。深灰霓虹画布界面上显示当前现金与三项升级按钮，并配有飘字加钱提示和弹跳收款音效。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ライン・ドロー・キャッシュ",
+      "description": "落下するボールがプレイヤーの描いたシアン色のラインに跳ね返るたびにお金が貯まる物理パズルゲーム。ドラッグやタッチで仮のラインを描き、稼いだお金でバウンス単価・最大ライン数・反発力をアップグレードして収益をどんどん伸ばそう。ネオンが映えるダークスレート画面と爽快なバウンド効果音も魅力です。",
+      "controls": "ドラッグ／スワイプでラインを描き、画面内のボタンでアップグレード。画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "라인 드로우 캐시",
+      "description": "떨어지는 공이 내가 그린 시안색 선에 튕길 때마다 돈을 버는 물리 아케이드 게임입니다. 드래그나 터치로 선을 그려 공을 튕기고, 모은 돈으로 충돌 보상, 최대 선 개수, 탄성을 업그레이드해 수익을 극대화하세요. 어두운 네온 배경 위에서 펼쳐지는 시원한 연출과 효과음을 즐길 수 있습니다.",
+      "controls": "드래그하거나 스와이프해 선을 그리고, 화면 내 업그레이드 버튼과 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Line Draw Cash",
+      "description": "Ein physikbasiertes Geschicklichkeitsspiel: Ein fallender Ball prallt von selbst gezeichneten cyanfarbenen Linien ab und bringt bei jedem Treffer Geld ein. Ziehe mit Maus oder Finger temporäre Linien, investiere deine Einnahmen in Upgrades für Trefferwert, Linienlimit sowie Sprungkraft und optimiere deinen Gewinn im Neon-Look.",
+      "controls": "Zum Zeichnen von Linien klicken oder wischen, Upgrades antippen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Line Draw Cash",
+      "description": "Un jeu d'arcade physique dans lequel une balle rebondit sur les lignes cyan que vous tracez pour vous faire gagner de l'argent à chaque impact. Tracez des segments temporaires au doigt ou à la souris, puis améliorez la valeur des rebonds, le nombre maximal de lignes et le rebond pour maximiser vos gains.",
+      "controls": "Cliquez ou glissez pour tracer des lignes, touchez les améliorations et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Line Draw Cash",
+      "description": "Физическая аркада, где падающий шар отскакивает от нарисованных вами голубых линий и приносит деньги за каждое столкновение. Проводите временные линии, тратьте заработок на улучшение дохода за отскок, лимита линий и упругости, чтобы выжать максимум прибыли в стильном неоновом оформлении.",
+      "controls": "Кликайте или проводите пальцем, чтобы рисовать линии, нажимайте на улучшения и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Line Draw Cash",
+      "description": "Un juego arcade de física en el que una bola cae y rebota sobre las líneas cian que dibujas, generando dinero con cada impacto. Traza segmentos temporales arrastrando el dedo o el ratón e invierte tus ganancias en mejorar el valor por rebote, el máximo de líneas activas y la elasticidad.",
+      "controls": "Haz clic o desliza para dibujar líneas, pulsa los botones de mejora y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Line Draw Cash",
+      "description": "Um jogo arcade de física em que uma bola cai e quica nas linhas ciano que você desenha, gerando dinheiro a cada colisão. Deslize para traçar segmentos temporários e gaste seus ganhos em melhorias de valor por quique, limite de linhas ativas e elasticidade para multiplicar seus lucros.",
+      "controls": "Clique ou deslize para desenhar linhas, toque nos botões de melhoria e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Line Draw Cash",
+      "description": "Un gioco arcade basato sulla fisica in cui una pallina rimbalza sulle linee ciano che disegni, facendoti guadagnare denaro a ogni collisione. Traccia segmenti temporanei trascinando sullo schermo e investi i guadagni per potenziare valore dei rimbalzi, numero massimo di linee ed elasticità.",
+      "controls": "Clicca o trascina per disegnare linee, tocca i potenziamenti e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Line Draw Cash",
+      "description": "Düşen topun çizdiğin camgöbeği çizgilerden sekerek her çarpışmada para kazandırdığı fizik tabanlı bir arcade oyunu. Geçici çizgiler çizmek için sürükle, kazancınla sekme değeri, maksimum çizgi sayısı ve zıplama gücünü yükselterek gelirini katla.",
+      "controls": "Çizgi çizmek için tıkla veya kaydır, yükseltmelere dokun ve oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

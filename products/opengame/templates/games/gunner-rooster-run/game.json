@@ -1,0 +1,87 @@
+{
+  "id": "gunner-rooster-run",
+  "title": "Gunner Rooster",
+  "description": "Strap an oversized blaster onto a fearless cartoon rooster and storm wacky platform stages—blast goofy baddies, leap hazards, and collect golden feathers.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use move, jump, and fire controls to blast through side-scrolling stages as the heroic rooster.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "枪弹雄鸡",
+      "description": "魔性搞笑横版射击枪弹雄鸡：给暴躁大公鸡配上重机枪横冲直撞，跳台狂射奇葩小怪笑点密集爽感十足！",
+      "controls": "操控大公鸡奔跑跳跃并开火射击阻路敌人，一路闯关赢取丰厚奖励。"
+    },
+    "ja": {
+      "title": "ガンバレロック",
+      "description": "恐れを知らないカートゥーン風の雄鶏に巨大なブラスターを装着させ、奇妙なプラットフォームステージを駆け抜けよう。おかしな敵を撃ち倒し、危険を飛び越え、金色の羽を集めていこう。",
+      "controls": "英雄的な雄鶏として、移動、ジャンプ、射撃の操作を使って横スクロールステージを突破していきましょう。"
+    },
+    "ko": {
+      "title": "건탄 수탉",
+      "description": "무모한 만화 닭에 거대한 블래스터를 장착시켜 기이한 플랫폼 스테이지를 질주해 보세요. 우스꽝스러운 적들을 공격하고, 위험한 장애물들을 뛰어넘으며 황금 깃털들을 수집하세요!",
+      "controls": "영웅적인 수탉 캐릭터로 이동, 점프, 사격 조작을 사용하여 측면 스크롤 방식의 스테이지들을 극복해 나가세요."
+    },
+    "de": {
+      "title": "Der Schützenhahn",
+      "description": "Befestigen Sie eine überdimensionale Blastere Waffe an einen furchtlosen Zeichentrickhahn und stürmen Sie verrückte Plattformen – schießen Sie auf alberne Bösewichte, springen Sie über Gefahren und sammeln Sie goldene Federn.",
+      "controls": "Verwende die Steuerung für Bewegung, Sprung und Schuss, um als heldenhafter Hahn durch die horizontal scrollenden Level voranzukommen und Hindernisse zu beseitigen."
+    },
+    "fr": {
+      "title": "Le coq artilleur",
+      "description": "Attachez un lance-roquettes surdimensionné à un coq de dessin animé intrépide et foncez sur des niveaux de plateformes délirants : détruissez des méchants ridicules, sautez par-dessus des obstacles dangereux et ramassez des plumes d'or.",
+      "controls": "Utilisez les commandes de déplacement, de saut et de tir pour avancer dans les niveaux en scrolling latéral en tant que coq héroïque."
+    },
+    "ru": {
+      "title": "Петух-стрелок",
+      "description": "Установите мощный бластер на бесстрашного мультяшного петуха и отправляйтесь в захватывающие путешествия по странным платформенным уровням: расстреливайте смешных злодеев, прыгайте через опасности и собирайте золотые перья.",
+      "controls": "Используйте управления движением, прыжками и стрельбой, чтобы пробираться через уровни в стиле квестов с боковым скроллингом в роли героического петуха."
+    },
+    "es": {
+      "title": "El gallo artillero",
+      "description": "Coloca un potente blaster en un gallo de dibujos animados completamente temerario y lánzate a través de escenarios de plataformas llenos de locuras: dispara contra enemigos ridículos, salta por encima de peligros y recoge plumas doradas.",
+      "controls": "Usa los controles de desplazamiento, salto y disparo para abrirte paso a través de los niveles de desplazamiento lateral como el valiente gallo."
+    },
+    "pt-br": {
+      "title": "O galo artilheiro",
+      "description": "Coloque um poderoso blaster em um galo de desenho animado destemido e invada cenários de plataformas absurdos: dispare contra inimigos ridículos, pule sobre perigos e colete penas douradas.",
+      "controls": "Use os controles de movimento, salto e tiro para avançar pelas fases em estilo side-scrolling como o corajoso galo."
+    },
+    "it": {
+      "title": "Il gallo artigliere",
+      "description": "Attaccare un potente blaster su un coraggioso gallo dei fumetti e sfrecciare attraverso strane piattaforme: distruggere i nemici ridicoli, superare pericoli insidiosi e raccogliere piume dorate.",
+      "controls": "Usa i comandi di movimento, salto e sparo per superare i livelli in modalità scroll laterale nel ruolo del coraggioso gallo."
+    },
+    "tr": {
+      "title": "Nişancı Horoz",
+      "description": "Cesur bir çizgi film horozuna devasa bir blaster takın ve tuhaf platformlarda ilerleyin; saçma kötü adamları vurun, tehlikelerden atlayın ve altın tüyleri toplayın.",
+      "controls": "Kahraman horoz olarak hareket, zıplama ve ateşleme kontrollerini kullanarak yatay kaydırma tarzındaki seviyeleri aşın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151321">
+  <meta name="description" content="Ride a motorbike through traps and obstacles. Tap or swipe to play.">
+  <title>Moto Trap</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title" aria-label="Moto Trap">
+    <div class="viewport">
+      <canvas id="track" tabindex="-1" aria-label="Three-lane motorcycle racing track"></canvas>
+      <div class="title-wash"></div>
+    </div>
+
+    <section class="title" id="title" aria-labelledby="game-title">
+      <div class="series"><i aria-hidden="true"></i> CANYON RACING</div>
+      <h1 id="game-title"><span>MOTO</span><strong>TRAP</strong></h1>
+      <p class="tagline">Dodge traps. Charge up. Ride the canyon.</p>
+      <div class="setup">
+        <label class="stage-choice" for="stage">
+          <span>SELECT STAGE</span>
+          <select id="stage" aria-describedby="stage-zone"></select>
+        </label>
+        <button class="play" id="play" type="button"><i aria-hidden="true"></i>PLAY</button>
+      </div>
+      <p class="zone" id="stage-zone"></p>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Race status" hidden>
+      <div class="hud-stage">
+        <span class="label" id="hud-stage"></span>
+        <b id="hud-name"></b>
+        <div class="progress" id="progress" role="progressbar" aria-label="Race progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      </div>
+      <div class="hud-score"><span class="label">SCORE</span><b id="score">00000</b></div>
+      <div class="hud-status">
+        <span class="label">BIKE INTEGRITY</span>
+        <div class="integrity" id="integrity" aria-label="3 of 3 integrity"><i></i><i></i><i></i></div>
+      </div>
+    </section>
+
+    <div class="transport">
+      <button id="pause" class="quiet" type="button" data-action="pause" hidden>Pause</button>
+      <button id="sound" class="quiet" type="button" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+    </div>
+
+    <div class="guide" id="guide">
+      <span><kbd>←</kbd><kbd>→</kbd> Steer</span>
+      <span><kbd>↑</kbd> Hop</span>
+      <span><kbd>↓</kbd> Boost</span>
+      <span class="touch-hint">Tap a lane or swipe</span>
+    </div>
+
+    <div class="race-foot" id="race-foot" hidden>
+      <div class="timing">
+        <span class="label" id="race-hint">Collect 3 cells to boost</span>
+        <div class="charge" id="charge" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="pace"><b id="speed">0</b><span>KM/H</span></div>
+      </div>
+      <div class="touch-controls" aria-label="Race controls">
+        <button type="button" data-action="left" aria-label="Steer left">←</button>
+        <button type="button" data-action="right" aria-label="Steer right">→</button>
+        <button type="button" data-action="jump">Hop</button>
+        <button type="button" data-action="boost" id="boost">Boost</button>
+      </div>
+    </div>
+
+    <section class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result">
+        <p class="label" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div class="result-actions">
+          <button type="button" class="play" id="continue"></button>
+          <button type="button" class="quiet" id="stages" data-action="title">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

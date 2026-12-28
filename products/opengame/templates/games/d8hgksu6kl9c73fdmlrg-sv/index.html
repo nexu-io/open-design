@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0e19">
+  <title>Super Escape</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Super Escape arcade game">
+    <canvas id="field" aria-label="Game field. Move with WASD, arrows or drag. Press Space or tap to fire a charged super shield."></canvas>
+    <div class="bezel" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="brand"><i aria-hidden="true"></i> SUPER<span>ESCAPE</span></div>
+      <div class="signal" aria-hidden="true"><i></i> LIVE FEED</div>
+    </header>
+
+    <section id="title-screen" class="screen title-screen" aria-labelledby="game-title">
+      <div class="hero">
+        <div class="eyebrow"><span></span> NEON SURVIVAL ARCADE <span></span></div>
+        <h1 id="game-title">SUPER <em>ESCAPE</em></h1>
+        <p>Dodge drones. Charge your shield.</p>
+      </div>
+
+      <div class="launch">
+        <div class="stage-picker" aria-label="Starting stage">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage"><i></i></button>
+          <div class="stage-readout" aria-live="polite">
+            <div class="eyebrow"><span id="stage-kind">STAGE</span> <span id="stage-number">01</span> / <span id="stage-total">08</span></div>
+            <strong id="stage-name">Neon Wake</strong>
+          </div>
+          <button id="next" class="arrow forward" type="button" aria-label="Next stage"><i></i></button>
+        </div>
+        <div class="mode-picker" role="group" aria-label="Game mode">
+          <button id="mode-run" type="button" aria-pressed="true">Full run</button>
+          <button id="mode-single" type="button" aria-pressed="false">Single stage</button>
+        </div>
+        <button id="play" class="primary" type="button"><i aria-hidden="true"></i> PLAY</button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="scoreboard">
+        <div class="stat"><span>SCORE</span><strong id="score">000000</strong></div>
+        <div class="stat timer"><span id="live-stage">STAGE 01</span><strong id="time">00:22</strong></div>
+        <div class="stat"><span>SESSION BEST</span><strong id="best">000000</strong></div>
+      </div>
+      <div id="boss-meter" class="boss-meter" hidden>
+        <span id="boss-name"></span><div class="meter-track"><div id="boss-life"></div></div>
+      </div>
+      <div class="run-tools">
+        <div class="hull"><span>HULL</span><div id="hull" role="img" aria-label="Hull integrity"></div></div>
+        <button id="power" class="power" type="button" disabled>
+          <span id="power-label">SUPER</span><span class="charge" aria-hidden="true"></span>
+        </button>
+        <button id="pause" class="pause" type="button" aria-label="Pause"><i aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="result-screen" class="screen result-screen" aria-labelledby="result-title" hidden>
+      <div class="summary">
+        <div class="eyebrow" id="result-tag"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-note"></p>
+        <button id="result-action" class="primary" type="button"></button>
+        <button id="menu" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="control-hint"><span id="move-hint">WASD / ARROWS</span> move <b></b> <span id="power-hint">SPACE</span> super</div>
+      <button id="sound" class="sound" type="button" aria-label="Sound" aria-pressed="true"><i aria-hidden="true"></i></button>
+    </footer>
+  </main>
+</body>
+</html>

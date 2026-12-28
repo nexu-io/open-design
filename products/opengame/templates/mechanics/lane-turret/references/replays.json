@@ -1,0 +1,107 @@
+{
+  "cases": [
+    {
+      "id": "wave-clear",
+      "label": "A wave needs enough time and spawns with no enemies left",
+      "labelZh": "时间、出兵数都达标且场上清空才进入下一波",
+      "actions": [
+        [
+          5.99,
+          6,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          1,
+          0
+        ],
+        [
+          6,
+          6,
+          1,
+          1
+        ],
+        [
+          6,
+          6,
+          1,
+          0
+        ]
+      ],
+      "expected": {
+        "outcomes": [
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "detail": "All three conditions must be met together.",
+      "detailZh": "三项条件必须同时满足。"
+    },
+    {
+      "id": "win-loss",
+      "label": "Clear ten waves to win. Lose at zero lives.",
+      "labelZh": "守完十波获胜，生命归零失败",
+      "actions": [
+        [
+          6,
+          14,
+          9,
+          0,
+          1
+        ],
+        [
+          6,
+          15,
+          10,
+          0,
+          1
+        ],
+        [
+          6,
+          15,
+          10,
+          0,
+          0
+        ]
+      ],
+      "expected": {
+        "outcomes": [
+          "continue",
+          "win",
+          "loss"
+        ]
+      },
+      "detail": "Losing the last life takes priority over a clear.",
+      "detailZh": "生命归零优先于清波结算。"
+    },
+    {
+      "id": "upgrades",
+      "label": "The seventh kill drops a card with three upgrade choices",
+      "labelZh": "第七次击杀掉卡，可三选一强化",
+      "actions": [
+        6,
+        7,
+        "power",
+        "rate",
+        "spread"
+      ],
+      "expected": {
+        "drops": [
+          false,
+          true
+        ],
+        "power": 2,
+        "interval": 0.1794,
+        "spread": 2,
+        "health": 8,
+        "upgrades": 3
+      },
+      "detail": "Damage, shot speed and extra lanes carry forward.",
+      "detailZh": "伤害、射速和弹道都会保留到下一波。"
+    }
+  ]
+}

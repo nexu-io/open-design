@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "war-master",
+    "title": "War Master"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9f18696220c1dc9919b409765537b3bb6a360312521c0f541a0209c8a324cf62"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "68eac280dd3e37a9c69ab9dae6ec5a9e82c90af4658f8ebba9757b41f28810c7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4ef377b2c0778ee54cd82b2aee846db7875914d433a1bc520b50394c05993fe5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8e24343280941d8662ec1841ea77808083f830653bef02c81680a2f604e3846d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "352dfc466a724717aaf1bd95cf19a372976397dd17d33c2104ce19301224ae6d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c8c306764c338cbb2ce6ff3f1a30f9d1e76bbb3db368b62f082bf86396e5583b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0fcb409792366661198d3fa814c0888c24ba8575dbf5cddc231c5fc43aebfbab"
+    }
+  ]
+}

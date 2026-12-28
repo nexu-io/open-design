@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "vita-mahjong-pairs",
+    "title": "Vita Mahjong Pairs"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "fd2e831f94acca0e3f0a84374981bc9cb7820df99b2a6661879006094209ffbd"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "28a8026d14b0a93182206c95c3c3ca31d233041985bd103b916a499df085d820"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8180e5d649143409aeaa7a47a49fc19fbb96d8033414176f3e3760615f6aca7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f642db2878af1c00e6d0dd97905be00ad5f0f75ec78224f4a7c0d9943a14a030"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f0372b6bf2416b6bfb333f696acabff08787a0d688f0a7cf43499f8bfc0afea5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d858cb93179bf66b504509ea74e362890b711339c3cd471353b18c1bd9a4431c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4a43491e521e10feccc96b7ea58a9614753db8ef72c39b7e8de88ebeeecf3e3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2797e6323b5273fdfa1d07c1a0f5b36a8ba3064b23279bd88246b7f8aa615299"
+    }
+  ]
+}

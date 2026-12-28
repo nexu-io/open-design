@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c181c">
+  <meta name="description" content="Dig, build, pour water and spawn creatures in a physics sandbox.">
+  <title>Dirtnap | Sandbox</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-phase="ready">
+  <svg class="symbol-library" aria-hidden="true">
+    <symbol id="icon-mark" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z M3 7l9 5 9-5 M12 12v10 M7 9l9-5"/></symbol>
+    <symbol id="icon-dig" viewBox="0 0 24 24"><path d="m15.5 6.5 3-3a1.4 1.4 0 0 1 2 2l-3 3m0-2-7.5 7.5m-2.8-2.2 5 5-2.8 2.8c-1.7 1.7-4.3 1.6-6.4 1.3-.3-2.1-.4-4.7 1.4-6.4l2.8-2.7Z"/></symbol>
+    <symbol id="icon-build" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5m18 4-9 5-9-5"/></symbol>
+    <symbol id="icon-water" viewBox="0 0 24 24"><path d="M12 3c4 5.1 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 2-5.9 6-11Zm-3 11a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="icon-spawn" viewBox="0 0 24 24"><path d="M7.5 10C2 2 9-1 10 8m6.5 2C22 2 15-1 14 8M12 8c4.8 0 8 3 8 7s-3.2 6-8 6-8-2-8-6 3.2-7 8-7Z M9 14h.1m5.9 0h.1m-3.6 3h1"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path class="solid" d="M7.5 4.9a.9.9 0 0 1 1.35-.77l11 6.9a1.15 1.15 0 0 1 0 1.94l-11 6.9a.9.9 0 0 1-1.35-.77z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+    <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></symbol>
+    <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z M16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="icon-next" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"/></symbol>
+  </svg>
+
+  <main id="game">
+    <canvas id="world" tabindex="0" aria-label="3D sandbox. Use arrow keys to move the brush and Space to apply it."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div id="popups" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <svg class="logo" aria-hidden="true"><use href="#icon-mark"/></svg>
+      <span>DIRTNAP <i></i> SANDBOX</span>
+    </header>
+
+    <section class="landing" id="landing" aria-labelledby="game-title">
+      <p class="eyebrow"><span></span> THE TERRAIN LAB</p>
+      <h1 id="game-title">Dirtnap<span>.</span></h1>
+      <p class="subtitle">Sandbox</p>
+      <p class="intro">Dig, build, pour water and spawn creatures in a living physics sandbox.</p>
+      <label class="stage-label" for="stage-select">Choose a stage</label>
+      <div class="stage-picker">
+        <select id="stage-select"></select>
+        <svg aria-hidden="true"><use href="#icon-down"/></svg>
+      </div>
+      <button class="primary play" id="play"><svg aria-hidden="true"><use href="#icon-play"/></svg>Play</button>
+    </section>
+
+    <aside class="preview-caption" aria-hidden="true">
+      <span class="signal"></span> LIVE DIORAMA
+    </aside>
+
+    <section class="hud" id="hud" aria-label="Stage status" hidden>
+      <div class="stage-card">
+        <p id="stage-index" class="eyebrow"></p>
+        <h2 id="stage-name"></h2>
+        <ol id="objectives"></ol>
+        <p id="free-hint" hidden>Shape the terrain at your own pace.</p>
+      </div>
+      <div class="score-card">
+        <span class="eyebrow"><svg aria-hidden="true"><use href="#icon-star"/></svg> Score</span>
+        <strong id="score">0</strong>
+      </div>
+    </section>
+
+    <footer class="dock" id="dock" hidden>
+      <p id="tool-hint"></p>
+      <div class="tools" id="tools" aria-label="Sandbox tools"></div>
+      <p class="input-hint"><span class="pointer-hint">Tap or drag to shape</span><span class="keyboard-hint">Arrows to aim <b>·</b> Space to use tool</span></p>
+    </footer>
+
+    <div class="utilities">
+      <button class="icon-button" id="sound" title="Mute sound" aria-label="Mute sound" aria-pressed="false">
+        <svg aria-hidden="true"><use href="#icon-sound"/></svg>
+      </button>
+      <button class="icon-button" id="pause" title="Pause" aria-label="Pause" hidden>
+        <svg aria-hidden="true"><use href="#icon-pause"/></svg>
+      </button>
+    </div>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-card">
+        <svg class="result-icon" aria-hidden="true"><use href="#icon-star"/></svg>
+        <p class="eyebrow" id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="continue" class="primary"></button>
+        <div class="overlay-actions">
+          <button id="retry">Restart</button>
+          <button id="stage-menu">Stage menu</button>
+        </div>
+      </div>
+    </section>
+
+    <p id="graphics-error" role="alert" hidden>3D preview is unavailable. Open this game in a browser with WebGL enabled.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

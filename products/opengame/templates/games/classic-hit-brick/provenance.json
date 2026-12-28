@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "classic-hit-brick",
+    "title": "Neon Hit Brick"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b1ffb3a1495a89f3be316a87978966494942bd32c87ca29a98cb96851fbfe0b1"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e8799546c65d6ab8fde725feda69750ff422b25aacf1f8c90cc28cbfb2683cb4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b847e681de2c64439832a5d495503d3784727dd9f88e588cd8b927ac0fed3864"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "016b17c2af08047f36fac35e426e73a951af47b3a60a9055e62e35d5b1d4b5fd"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "14ec77c06d9481aa55c8560327b8874ebec42bf8f18d35f270c2527f9020184e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1003d4f51b0138367ecae1a0c4bf1adb8eb03adbda0bff234f7e33073e7867d2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "61b223770170f4f504417c2a5b75fd7d3177a5a738f49b50703be0a072155147"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "26d008d28fd98bf0a1256e06f003ad4e0f3e1615e487071709cfc65ce1f60bb6"
+    }
+  ]
+}

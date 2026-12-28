@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bug-catcher-3d",
+    "title": "Bug Catcher 3D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b5ae20f9fe5423d63ba3c77ac527a04b2d2b60d2b8ddd4c12b7c1a0c51ccf493"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cd0836bae7d6eec84667ba9c2af14655db0e2681f6589aeaf0b089c46e56446f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6dcbdc571b313502787b4c93cb5e6cc7e70ba35b3e18944bddc5c7c9c31eabde"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7db51857c80da181cd11e24b0061331d7211f1b5282d6bdba1388249bb839273"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af45c3b6eda17129ded6b19de9967c55b67415ef3d333adeb7a118a3603b89d7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "852d023d34eceeb8a21c9b472a168b9ec1210921f5cd9844cf6309363d0d11c2"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2a0cf685b5253ecc54e376f5e101236b1f62807cb8b65a0a446055bb2671899"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5aa3267b161de92b61985888a0051789454db63982a9533c04fb0b7eb90c5a06"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "64835ad15aa296efee8b17e912db006ffb420536b72feb9bbf0f3114ef2eeb5b"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

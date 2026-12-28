@@ -1,0 +1,37 @@
+{
+  "source": {
+    "game": "neon-drift",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/neon-drift/index.html",
+    "anchors": [
+      "reset",
+      "update",
+      "project"
+    ]
+  },
+  "state": [
+    "cars",
+    "lane",
+    "speed",
+    "boostFuel",
+    "nearMiss",
+    "distance"
+  ],
+  "branches": [
+    "Traffic is dangerous inside the depth window (−0.07, 0.045).",
+    "Within 0.23 lane units is a crash. A first pass inside 0.49 awards 0.12 boost.",
+    "Boost spends 0.25 fuel per second. Coasting recharges at 0.12 × recharge per second."
+  ],
+  "events": {
+    "trafficPassed": [
+      "lane",
+      "nearMiss",
+      "boostFuel"
+    ],
+    "runEnded": [
+      "distance"
+    ]
+  },
+  "ends": "A vehicle collision ends the distance run.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

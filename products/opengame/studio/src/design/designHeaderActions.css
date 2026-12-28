@@ -1,0 +1,36 @@
+/* Unified Design Editor Top-Right Header Actions (Share & Export matched 1:1) */
+:root[data-motion-ui][data-motion-studio] .om-design-header-group .om-design-header-action,
+.om-design-header-group .om-design-header-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 6%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 12%, transparent);
+  box-shadow: none;
+  transition: background-color 140ms var(--motion-ease-out), border-color 140ms var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-design-header-group .om-design-header-action:hover,
+.om-design-header-group .om-design-header-action:hover {
+  background: color-mix(in srgb, var(--motion-strong) 11%, var(--motion-bg));
+  border-color: color-mix(in srgb, var(--motion-strong) 22%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-design-header-group .om-design-header-primary,
+.om-design-header-group .om-design-header-primary {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}

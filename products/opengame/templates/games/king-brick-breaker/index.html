@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d1b">
+  <title>King Brick Breaker · 王者打砖块</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" data-phase="ready" aria-label="King Brick Breaker">
+    <canvas id="field" aria-label="Playfield. Drag to aim and release to fire. You can also aim with the arrow keys and fire with Space."></canvas>
+
+    <header class="masthead" aria-hidden="true">
+      <span class="brand-mark"></span>
+      <span><strong>KING</strong><small>BRICK BREAKER</small></span>
+    </header>
+
+    <section id="hud" class="hud" aria-label="Game stats" hidden>
+      <div><span>STAGE</span><strong id="hud-stage">01</strong></div>
+      <div><span>SCORE</span><strong id="hud-score">0</strong></div>
+      <div><span>BRICKS LEFT</span><strong id="hud-left">0</strong></div>
+    </section>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="subtitle" lang="zh-CN">王者打砖块</p>
+        <h1 id="game-title"><span>KING</span> BRICK BREAKER</h1>
+        <p class="instructions">Drag to aim. Release to unleash.</p>
+      </div>
+      <div class="start-panel">
+        <div class="stage-switch" aria-label="Choose a stage">
+          <button id="stage-prev" class="arrow" aria-label="Previous stage">‹</button>
+          <div class="stage-info" aria-live="polite">
+            <small id="stage-number"></small>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="stage-next" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <button id="play" class="primary"><span class="play-icon"></span>PLAY</button>
+      </div>
+    </section>
+
+    <section id="status-screen" class="status-screen" aria-labelledby="result-title" hidden>
+      <div class="status-card">
+        <p id="result-stage" class="subtitle"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-primary" class="primary"></button>
+        <button id="result-secondary" class="secondary"></button>
+        <button id="result-menu" class="menu-link">Stage select</button>
+      </div>
+    </section>
+
+    <footer class="controls">
+      <button id="sound" class="corner-button" aria-pressed="true" aria-label="Sound">
+        <span class="sound-icon" aria-hidden="true"></span>
+      </button>
+      <p id="hint" hidden>Drag to aim · Release to fire</p>
+      <button id="recall" class="secondary recall" hidden>Recall balls</button>
+      <button id="pause" class="corner-button" aria-label="Pause" hidden>
+        <span class="pause-icon" aria-hidden="true"></span>
+      </button>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#201c30">
+  <title>Daily Drift 3D · 天天飙车 3D</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" aria-label="Daily Drift 3D">
+    <canvas id="track" aria-label="Race view. Hold and drag left or right to steer."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="speed-fx" aria-hidden="true"></div>
+
+    <section id="title-screen" class="screen">
+      <div class="masthead">
+        <p class="eyebrow"><span class="flag" aria-hidden="true"></span> SUNSET STREET SERIES</p>
+        <h1><span>Daily</span><span>Drift <em>3D</em></span></h1>
+      </div>
+      <div class="start-menu">
+        <div class="stage-picker">
+          <button id="stage-prev" class="arrow" type="button" aria-label="Previous stage">‹</button>
+          <div class="stage-caption" aria-live="polite">
+            <span id="stage-meta" class="eyebrow"></span>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="stage-next" class="arrow" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button id="play" class="primary play" type="button"><span>Play</span><span class="play-glyph" aria-hidden="true"></span></button>
+        <div class="menu-footer">
+          <button id="garage-open" class="quiet" type="button">Garage <span id="wallet"></span></button>
+          <button id="sound" class="quiet" type="button" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="race-hud" class="screen race-hud" aria-label="Race information" hidden>
+      <div class="race-top">
+        <div class="race-rank"><b id="rank">4</b><span>/ 4<br>POS</span></div>
+        <div class="race-label"><strong id="race-name"></strong><span id="distance"></span></div>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="telemetry"><span id="speed"></span><small>KM/H</small></div>
+      <div id="race-hint" class="race-hint">Hold &amp; drag to steer</div>
+      <div id="popups" class="popups" aria-hidden="true"></div>
+      <div class="race-bottom">
+        <button id="pause" class="quiet pause" type="button" aria-label="Pause race"><i aria-hidden="true"></i></button>
+        <div class="score"><span>SCORE</span><strong id="score"></strong></div>
+        <button id="turbo" class="turbo" type="button" disabled><i aria-hidden="true"></i><span>Turbo</span></button>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="overlay" aria-labelledby="pause-heading" hidden>
+      <div class="panel">
+        <p class="eyebrow">SUNSET STREET SERIES</p>
+        <h2 id="pause-heading">Race paused</h2>
+        <button id="resume" class="primary" type="button">Resume</button>
+        <button id="pause-retry" class="secondary" type="button">Restart race</button>
+        <button id="pause-menu" class="quiet" type="button">Stage select</button>
+      </div>
+    </section>
+
+    <section id="result-screen" class="overlay" aria-labelledby="result-title" hidden>
+      <div class="panel result-panel">
+        <p id="result-kicker" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <dl class="results">
+          <div><dt>Score</dt><dd id="result-score"></dd></div>
+          <div><dt>Race time</dt><dd id="result-time"></dd></div>
+          <div><dt>Credits</dt><dd id="result-credits"></dd></div>
+        </dl>
+        <button id="result-primary" class="primary" type="button"></button>
+        <button id="result-replay" class="secondary" type="button">Race again</button>
+        <button id="result-menu" class="quiet" type="button">Stage select</button>
+      </div>
+    </section>
+
+    <section id="garage-screen" class="overlay" aria-labelledby="garage-heading" hidden>
+      <div class="panel garage-panel">
+        <p class="eyebrow">SUNSET STREET SERIES</p>
+        <h2 id="garage-heading">Garage</h2>
+        <div class="garage-summary"><span>Merge matching cars to level up.</span><strong id="garage-credits"></strong></div>
+        <div id="inventory" class="inventory"></div>
+        <div id="garage-message" class="garage-message" role="status"></div>
+        <button id="buy" class="primary" type="button">Buy Kestrel · 120 CR</button>
+        <button id="garage-close" class="quiet" type="button">Back to stage select</button>
+      </div>
+    </section>
+
+    <div id="notice" role="status" hidden></div>
+  </main>
+</body>
+</html>

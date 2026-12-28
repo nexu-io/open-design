@@ -1,0 +1,232 @@
+{
+  "id": "tpl-comic-changan-16x9",
+  "name": "赛博长安 · 16:9 国风赛博漫剧模板",
+  "description": "赛博长安国风漫剧：剧本分镜直出国风赛博漫画格（Nano Banana 3），联动 Seedance 2.0 动效与 BytePlus TTS 中文配音合成 16:9 漫剧。",
+  "category": "comic-drama",
+  "kind": "comic-drama",
+  "aspectRatio": "16:9",
+  "author": "OpenTV",
+  "badge": "漫剧精选",
+  "estCost": "~$0.34",
+  "posterGradient": "linear-gradient(135deg, #12101a 0%, #271b3d 52%, #592616 100%)",
+  "posterAccent": "#f0b429",
+  "posterTag": "国风赛博",
+  "tags": [
+    "赛博长安",
+    "漫剧",
+    "国风赛博",
+    "Toonflow"
+  ],
+  "i18n": {
+    "en-US": {
+      "name": "Cyber Chang'an · 16:9 Guofeng Motion Comic",
+      "description": "Generate cyber guofeng comic panels with Nano Banana 3, animate with Seedance 2.0, and stitch 16:9 motion comics with BytePlus TTS narration.",
+      "badge": "Comic",
+      "posterTag": "GUOFENG COMIC",
+      "tags": [
+        "comic-drama",
+        "guofeng",
+        "cyberpunk"
+      ]
+    }
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "nodes": [
+    {
+      "id": "c-script",
+      "type": "script",
+      "position": {
+        "x": 80,
+        "y": 360
+      },
+      "data": {
+        "label": "漫剧分镜脚本",
+        "nodeType": "script",
+        "status": "idle",
+        "model": "deepseek-v4.1-flash",
+        "prompt": "赛博长安夜幕，剑客沈清立于全息朱雀门下，青铜光纹佩剑出鞘震散无人机群。",
+        "presets": {
+          "styleId": "style-guofeng-cyber-comic",
+          "paletteId": "palette-ink-crimson-gold"
+        }
+      }
+    },
+    {
+      "id": "c-char-shenqing",
+      "type": "image",
+      "position": {
+        "x": 80,
+        "y": -60
+      },
+      "data": {
+        "label": "角色三视图 · 沈清",
+        "nodeType": "image",
+        "role": "character",
+        "status": "idle",
+        "mode": "text-to-image",
+        "model": "google/nano-banana-3/text-to-image",
+        "aspectRatio": "16:9",
+        "prompt": "Character turnaround reference sheet (front view, side profile, back view) on clean neutral studio background, cyber guofeng anime swordsman Shen Qing in dark ink embroidered Tang dynasty robe with glowing bronze-circuit cybernetic forearm and bronze-etched jian sword, crisp cel-shaded ink linework, consistent design"
+      }
+    },
+    {
+      "id": "c-panel-1",
+      "type": "image",
+      "position": {
+        "x": 620,
+        "y": 80
+      },
+      "data": {
+        "label": "漫剧画格 1",
+        "nodeType": "image",
+        "status": "idle",
+        "mode": "image-to-image",
+        "model": "google/nano-banana-3/edit",
+        "aspectRatio": "16:9",
+        "prompt": "Cyber guofeng motion comic panel, swordsman in dark ink embroidered Tang robe with cybernetic forearm beneath holographic Vermilion Gate lanterns, crisp ink linework"
+      }
+    },
+    {
+      "id": "c-panel-2",
+      "type": "image",
+      "position": {
+        "x": 620,
+        "y": 440
+      },
+      "data": {
+        "label": "漫剧画格 2",
+        "nodeType": "image",
+        "status": "idle",
+        "mode": "image-to-image",
+        "model": "google/nano-banana-3/edit",
+        "aspectRatio": "16:9",
+        "prompt": "Dynamic wide-angle comic panel, bronze-glowing jian sword slashing holographic rain droplets in neon Tang dynasty night street"
+      }
+    },
+    {
+      "id": "c-vid-1",
+      "type": "video",
+      "position": {
+        "x": 1240,
+        "y": 80
+      },
+      "data": {
+        "label": "动态漫片段 1",
+        "nodeType": "video",
+        "status": "idle",
+        "model": "doubao-seedance-2-0",
+        "aspectRatio": "16:9",
+        "durationSec": 5,
+        "prompt": "Wind blowing robe and lanterns swaying, subtle parallax camera push-in."
+      }
+    },
+    {
+      "id": "c-vid-2",
+      "type": "video",
+      "position": {
+        "x": 1240,
+        "y": 440
+      },
+      "data": {
+        "label": "动态漫片段 2",
+        "nodeType": "video",
+        "status": "idle",
+        "model": "doubao-seedance-2-0",
+        "aspectRatio": "16:9",
+        "durationSec": 5,
+        "prompt": "Sword light arc sweeps across frame with glowing ember sparks."
+      }
+    },
+    {
+      "id": "c-tts",
+      "type": "audio",
+      "position": {
+        "x": 1240,
+        "y": 800
+      },
+      "data": {
+        "label": "侠客旁白配音",
+        "nodeType": "audio",
+        "status": "idle",
+        "model": "byteplus-tts-2",
+        "mode": "text-to-speech",
+        "voiceId": "zh_male_m191_uranus_bigtts",
+        "speakerVoice": "zh_male_m191_uranus_bigtts",
+        "audioTrackKind": "voiceover",
+        "dialogueText": "千机城禁令再严，也锁不住长安夜里的这一剑。",
+        "prompt": "千机城禁令再严，也锁不住长安夜里的这一剑。"
+      }
+    },
+    {
+      "id": "c-editor",
+      "type": "editor",
+      "position": {
+        "x": 1860,
+        "y": 360
+      },
+      "data": {
+        "label": "漫剧合成器",
+        "nodeType": "editor",
+        "status": "idle",
+        "aspectRatio": "16:9",
+        "resolution": "1080p"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "ce-1",
+      "source": "c-script",
+      "target": "c-panel-1"
+    },
+    {
+      "id": "ce-2",
+      "source": "c-script",
+      "target": "c-panel-2"
+    },
+    {
+      "id": "ce-char-1",
+      "source": "c-char-shenqing",
+      "target": "c-panel-1",
+      "sourceHandle": "out_image",
+      "targetHandle": "ref_image"
+    },
+    {
+      "id": "ce-char-2",
+      "source": "c-char-shenqing",
+      "target": "c-panel-2",
+      "sourceHandle": "out_image",
+      "targetHandle": "ref_image"
+    },
+    {
+      "id": "ce-3",
+      "source": "c-panel-1",
+      "target": "c-vid-1"
+    },
+    {
+      "id": "ce-4",
+      "source": "c-panel-2",
+      "target": "c-vid-2"
+    },
+    {
+      "id": "ce-5",
+      "source": "c-script",
+      "target": "c-tts"
+    },
+    {
+      "id": "ce-6",
+      "source": "c-vid-1",
+      "target": "c-editor"
+    },
+    {
+      "id": "ce-7",
+      "source": "c-vid-2",
+      "target": "c-editor"
+    },
+    {
+      "id": "ce-8",
+      "source": "c-tts",
+      "target": "c-editor"
+    }
+  ]
+}

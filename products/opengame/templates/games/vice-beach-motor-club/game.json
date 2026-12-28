@@ -1,0 +1,80 @@
+{
+  "id": "vice-beach-motor-club",
+  "title": "Vice Beach: Neon Drift Club",
+  "description": "Tear across sunset Art Deco palms and rain-slicked Liberty bridges in a 3D ASCII convertible — chain drifts, slipstream boosts, paint-trading bumps, and garage upgrades.",
+  "genre": "racing",
+  "style": "ascii",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "W/S or Up/Down to drive, A/D or Left/Right to steer, hold Space to drift, double-tap Space for nitro, C to cycle 4 cameras (including cockpit).",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-24T00:00:00.000Z",
+  "orientation": "landscape",
+  "i18n": {
+    "zh-CN": {
+      "title": "罪恶海滩：霓虹夜飙",
+      "description": "开上白色复古敞篷车，在日落棕榈海滩与雨夜自由城大桥狂飙！贴尾吸风、弯道甩尾攒氮气、直接撞飞对手，赢了积分还能进车库改装引擎和撞击装甲。",
+      "controls": "W/S 或上下键油门刹车，A/D 或左右键转向，入弯按住空格漂移充能，双击空格喷射氮气，C 键切换四种镜头（含第一人称驾驶舱）！"
+    },
+    "ja": {
+      "title": "罪悪ビーチ：ネオンナイトドリフト",
+      "description": "3D ASCIIスタイルのコンバーチブルカーで、夕日に照らされたアール・デコ調のヤシ並木や雨に濡れたリバティ橋を駆け抜けよう！チェーンドリフト、スリップストリームによる加速、バンパー同士の衝突でポイントを稼ぎ、ガレージでエンジンや装甲をアップグレードしよう。",
+      "controls": "W/Sキーまたは上下キーで前進/後進、A/Dキーまたは左右キーで方向転換、スペースキーを押したままでドリフト、スペースキーを二回押してナイトロを使用、Cキーで4種類のカメラ視点を切り替え可能（第一人称視点のコックピットも含む）。"
+    },
+    "ko": {
+      "title": "죄악의 해변: 네온 나이트 드라이브",
+      "description": "3D ASCII 컨버터블을 몰고 노을 진 아르데코 야자수 길과 비에 젖은 리버티 브리지를 질주하세요. 연속 드리프트, 슬립스트림 부스트, 차체 부딪히기, 차고 업그레이드까지 모두 즐길 수 있습니다.",
+      "controls": "W/S나 위·아래 방향키로 달리고 A/D나 좌우 방향키로 조향하세요. 스페이스를 길게 누르면 드리프트, 두 번 누르면 니트로가 발동합니다. C로 운전석을 포함한 4가지 시점을 전환하세요."
+    },
+    "de": {
+      "title": "Sündhaftes Strand: Neon-Nachtrennen",
+      "description": "Fahren Sie mit einem weißen Retro-Cabriolet über den sonnenuntergangsroten Art-Déco-Palmenstrand und die vom Regen glänzenden Brücken von Liberty City! Nutzen Sie den Traktionsvorteil beim Schlittern, beschleunigen Sie mit dem Winddruck, tauschen Sie Beschädigungen am Fahrzeug aus und verbessern Sie Ihr Fahrzeug in der Garage.",
+      "controls": "Fahre mit W/S oder ↑/↓ und lenke mit A/D oder ←/→. Halte die Leertaste zum Driften oder drücke sie zweimal für Nitro. C wechselt zwischen 4 Kameras, auch ins Cockpit."
+    },
+    "fr": {
+      "title": "Vice Beach : Course de Nuit au Neon",
+      "description": "Défoncez à travers les palmiers de style Art Déco au coucher du soleil et les ponts de Liberty City trempés de pluie dans une décapotable 3D en ASCII ! Faites des dérapages contrôlés, profitez de l’effet de vent portant pour accélérer, provoquez des collisions pour gagner des points, et améliorez votre véhicule en rénovant son moteur ou son blindage dans le garage.",
+      "controls": "W/S ou Haut/Bas pour conduire, A/D ou Gauche/Droite pour diriger, maintenez la touche Espace pour faire des dérapages, double-tappez la touche Espace pour activer le nitro, C pour alterner entre les 4 caméras (y compris la vue du cockpit)."
+    },
+    "ru": {
+      "title": "Греховный пляж: Ночные гонки в нейоновом свете",
+      "description": "Мчитесь по пляжам в стиле Ар-деко на закате и по мостам в дождливом Нью-Йорке на белом ретро-кабриолете! Используйте эффекты тяги воздуха, развороты на высокой скорости для накопления азота, сбивайте соперников с пути и после победы модифицируйте свой автомобиль в гараже, меняя двигатель и усиливая броню.",
+      "controls": "W/S или ↑/↓ — газ и тормоз, A/D или ←/→ — поворот. Удерживай пробел для дрифта, нажми дважды для нитро. C переключает 4 камеры, включая вид из кабины."
+    },
+    "es": {
+      "title": "Playa del Pecado: Carreras Nocturnas de Neón",
+      "description": "Deslízate entre las palmeras de estilo Art Deco al atardecer y los puentes de Liberty City empapados por la lluvia en un descapotable retro de 3D. Realiza maniobras de derrapaje en cadena, aprovecha la corriente de aire generada por tus movimientos para acelerar, colisiona con tus oponentes y, al ganar puntos, podrás mejorar el motor y el blindaje de tu vehículo en el garaje.",
+      "controls": "W/S o Arriba/Abajo para conducir, A/D o Izquierda/Derecha para girar, mantén presionado el Espacio para realizar maniobras de derrapaje, pulsa dos veces el Espacio para activar el nitro, y C para cambiar entre las 4 cámaras disponibles (incluida la cabina de piloto)."
+    },
+    "pt-br": {
+      "title": "Praia do Pecado: Corrida Noturna em Neon",
+      "description": "Atravessar as palmeiras em estilo Art Deco ao pôr do sol e as pontes da Liberdade molhadas pela chuva em um conversível 3D em ASCII! Derrapagens em sequência, impulsos gerados pelo vento, colisões para trocar pintura e melhorias no carro na oficina.",
+      "controls": "W/S ou Cima/BAixo para dirigir, A/D ou Esquerda/Direita para virar, mantenha pressionado o Espaço para fazer drift, duplique o clique no Espaço para usar nitro, C para alternar entre as 4 câmeras (incluindo a câmera do cockpit)!"
+    },
+    "it": {
+      "title": "Vice Beach: Drift notturno al neon",
+      "description": "Sfreccia tra le palme in stile Art Deco al tramonto e i ponti di Liberty City bagnati dalla pioggia a bordo di una decappottabile bianca in stile vintage! Sfrutta le derivate d’aria, accumula nitro durante le curve e sfida gli avversari a colpi diretti; in più, guadagnando punti, potrai modificare il motore e rafforzare l’armatura della tua vettura nel garage.",
+      "controls": "W/S o Su/Giù per guidare, A/D o Sinistra/Destra per sterzare, tenere premuto lo spazio per effettuare il drift, premere due volte lo spazio per attivare il nitro, C per cambiare tra le 4 telecamere disponibili (inclusa quella del cockpit)."
+    },
+    "tr": {
+      "title": "Günah Sahili: Neon Gece Yarışı",
+      "description": "Gün batımının altında, Art Deco tarzı palmiye ağaçlarının ve yağmurla ıslanmış Liberty Köprüleri’nin üzerinden beyaz bir retro açık araba ile hızla ilerleyin! Zincirli kaymalar, rüzgarın etkisiyle hız artışları, çarpışmalar sonucu hasar gören araçlar ve garajda yapılan yükseltmeler… Hepsi bu oyunda sizi bekliyor.",
+      "controls": "W/S veya yukarı/aşağı oklarıyla sür, A/D veya sol/sağ oklarıyla yön ver. Drift için Boşluk tuşunu basılı tut, nitro için iki kez bas. C ile kokpit dâhil 4 kamera arasında geçiş yap."
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-web",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-landscape"
+  ]
+}

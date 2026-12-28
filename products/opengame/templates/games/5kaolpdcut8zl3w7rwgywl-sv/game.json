@@ -1,0 +1,80 @@
+{
+  "id": "5kaolpdcut8zl3w7rwgywl-sv",
+  "title": "Galaxy Map Explorer",
+  "description": "3D Galaxy Creator is a full-screen React/Three.js sandbox where users build a small galaxy by selecting emoji tools and clicking the scene. Tools create planets, stars, humans, asteroids, and black holes; objects animate with rotation/motion, humans orbit nearby planets, and stars/black holes glow. UI overlays show title, Galaxy Score, selector buttons, and instructions. Drag rotates the camera, scroll zooms, taps vibrate, and score updates via Seaverse leaderboard.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/a15894f2e146c92bee7e9aaa94c58dcb89ffbbb040100576f207a043d67b4388",
+  "entry": "index.html",
+  "controls": "Click to place celestial objects, drag to rotate the camera, scroll to zoom, and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "星系地图探索者",
+      "description": "《3D 星系创造者》是一款全屏 3D 沙盒作品，玩家可通过选择表情符号工具并点击场景来打造专属迷你星系。工具可生成行星、恒星、人类、小行星和黑洞，天体带有自转与运动动画，人类会绕附近行星运行，恒星与黑洞还会发光。界面展示标题、星系评分、工具选择按钮与操作说明，支持拖拽旋转视角、滚轮缩放、点击震动反馈以及排行榜分数更新。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ギャラクシーマップ・エクスプローラー",
+      "description": "絵文字ツールを選んで画面をクリックするだけで自分だけの小さな銀河を作れる3Dサンドボックスゲーム。惑星・恒星・人類・小惑星・ブラックホールを自由に配置すると、天体が回転しながら動き出し、人類は近くの惑星を周回し、星やブラックホールが美しく輝きます。スコアランキングにも対応。",
+      "controls": "クリックで天体を配置、ドラッグでカメラ回転、スクロールで拡大・縮小。画面の案内に従って操作します。"
+    },
+    "ko": {
+      "title": "갤럭시 맵 익스플로러",
+      "description": "이모지 도구를 선택해 화면을 클릭하며 나만의 작은 은하를 만드는 3D 샌드박스 게임입니다. 행성, 별, 인간, 소행성, 블랙홀을 배치하면 천체들이 회전하며 움직이고, 인간은 가까운 행성 주위를 공전하며, 별과 블랙홀이 빛납니다. 은하 점수를 높여 순위표에 도전해 보세요.",
+      "controls": "클릭으로 천체 배치, 드래그로 카메라 회전, 스크롤로 확대/축소하며 화면 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Galaxie-Karten-Entdecker",
+      "description": "Eine interaktive 3D-Weltraum-Sandbox, in der du mit Emoji-Werkzeugen deine eigene kleine Galaxie erschaffst. Platziere Planeten, Sterne, Menschen, Asteroiden und Schwarze Löcher: Alles bewegt und dreht sich lebendig, Menschen umkreisen nahe Planeten und Sterne leuchten eindrucksvoll. Sammle Galaxie-Punkte für die Bestenliste.",
+      "controls": "Klicken zum Platzieren von Objekten, Ziehen zum Drehen der Kamera, Scrollen zum Zoomen."
+    },
+    "fr": {
+      "title": "Explorateur de Galaxie",
+      "description": "Un bac à sable spatial en 3D où vous bâtissez votre propre petite galaxie à l'aide d'outils émojis. Placez planètes, étoiles, humains, astéroïdes et trous noirs : chaque élément s'anime, les humains gravitent autour des planètes voisines et les astres s'illuminent. Faites grimper votre score galactique dans le classement.",
+      "controls": "Cliquez pour placer des objets, glissez pour pivoter la caméra et faites défiler pour zoomer."
+    },
+    "ru": {
+      "title": "Исследователь карты галактики",
+      "description": "Трёхмерная космическая песочница, где вы создаёте собственную мини-галактику с помощью инструментов-эмодзи. Размещайте планеты, звёзды, людей, астероиды и чёрные дыры: объекты вращаются и оживают, люди выходят на орбиту вокруг планет, а звёзды сияют. Набирайте галактические очки и поднимайтесь в таблице лидеров.",
+      "controls": "Нажимайте, чтобы размещать объекты, перетаскивайте для вращения камеры, прокручивайте для масштаба."
+    },
+    "es": {
+      "title": "Explorador del Mapa Galáctico",
+      "description": "Un sandbox espacial en 3D donde construyes tu propia mini galaxia eligiendo herramientas de emojis y tocando la escena. Crea planetas, estrellas, humanos, asteroides y agujeros negros: todo cobra vida con rotaciones, órbitas y destellos luminosos mientras sumas puntos galácticos en la clasificación.",
+      "controls": "Haz clic para colocar objetos, arrastra para girar la cámara, haz scroll para acercar o alejar y sigue las indicaciones."
+    },
+    "pt-br": {
+      "title": "Explorador do Mapa Galáctico",
+      "description": "Um sandbox espacial em 3D onde você cria sua própria pequena galáxia escolhendo ferramentas de emoji e clicando na cena. Adicione planetas, estrelas, humanos, asteroides e buracos negros: os corpos giram em movimento, humanos orbitam planetas próximos e estrelas brilham enquanto sua pontuação sobe no placar.",
+      "controls": "Clique para criar objetos, arraste para girar a câmera, role para dar zoom e siga as dicas na tela."
+    },
+    "it": {
+      "title": "Esploratore Mappa Galattica",
+      "description": "Una sandbox spaziale 3D in cui costruisci la tua piccola galassia scegliendo strumenti emoji e cliccando nello spazio. Crea pianeti, stelle, umani, asteroidi e buchi neri: gli oggetti ruotano, gli umani orbitano attorno ai pianeti vicini e le stelle brillano mentre scali la classifica.",
+      "controls": "Clicca per posizionare gli elementi, trascina per ruotare la visuale, scorri per fare zoom."
+    },
+    "tr": {
+      "title": "Galaksi Haritası Kaşifi",
+      "description": "Emoji araçlarını seçip sahneye tıklayarak kendi küçük galaksini kurduğun 3B uzay sandbox oyunu. Gezegenler, yıldızlar, insanlar, asteroitler ve kara delikler oluştur; cisimler dönsün, insanlar yakın gezegenlerin yörüngesinde dolaşsın ve yıldızlar parlasın. Galaksi skorunu artırarak liderlik tablosuna gir.",
+      "controls": "Cisim yerleştirmek için tıkla, kamerayı döndürmek için sürükle, yakınlaştırmak için kaydır."
+    }
+  }
+}

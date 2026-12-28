@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161a32">
+  <title>Slipstream Circuit</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" class="cabinet" data-phase="title" aria-label="Slipstream Circuit rocket racing game">
+    <canvas id="track" aria-label="Rocket race course" tabindex="0" aria-describedby="controls"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <header class="masthead">
+      <span class="insignia" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>SLIPSTREAM <b>RACING</b></span>
+    </header>
+    <section id="title-panel" class="title-panel" aria-labelledby="game-title">
+      <p class="eyebrow">SUNSET TRIALS</p>
+      <h1 id="game-title">SLIPSTREAM<br><em>CIRCUIT</em></h1>
+      <p class="intro">Charge your rocket. Clear the canyon.</p>
+      <div class="launch-controls">
+        <button id="play" class="primary">Play <span aria-hidden="true">→</span></button>
+        <label class="stage-picker">
+          <span>Stage</span>
+          <select id="stages" aria-label="Select stage"></select>
+        </label>
+      </div>
+    </section>
+    <aside id="stage-preview" class="stage-preview" aria-label="Selected course">
+      <span id="course-region" class="eyebrow"></span>
+      <strong id="course-name"></strong>
+      <span id="course-hint"></span>
+    </aside>
+    <section id="race-hud" class="race-hud" aria-label="Race information" hidden>
+      <div class="race-info">
+        <span id="race-stage" class="eyebrow"></span>
+        <strong id="race-score">0</strong>
+        <span id="race-time">0.00 s</span>
+      </div>
+      <div id="race-progress" class="race-progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="charge-box">
+        <div><span id="charge-label">ROCKET READY</span><span id="race-speed"></span></div>
+        <div id="charge-meter" class="charge-meter" role="meter" aria-label="Rocket charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      </div>
+    </section>
+    <section id="status-panel" class="status-panel" role="dialog" aria-labelledby="status-title" aria-modal="true" hidden>
+      <p id="status-overline" class="eyebrow"></p>
+      <h2 id="status-title"></h2>
+      <p id="status-copy"></p>
+      <div class="status-actions">
+        <button id="status-primary" class="primary"></button>
+        <button id="status-secondary" class="secondary"></button>
+        <button id="course-menu" class="secondary">Stages</button>
+      </div>
+    </section>
+    <footer class="foot">
+      <p id="controls"><span class="gesture" aria-hidden="true"></span><span id="control-copy"></span></p>
+      <div class="tools">
+        <button id="pause" class="tool" aria-label="Pause" title="Pause" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+        <button id="sound" class="tool" aria-label="Mute sound" title="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script data-og-skin>
+/* 1-click remix adapter, same in every template that ships looks; the game itself is untouched.
+   ?skin=<id> reads the pictures below from skins/<id>/assets/ (a picture the look lacks stays the original),
+   and the Studio's remix panel is told when the game is ready, and can start it with og-start. */
+(function () {
+  var cfg = {"skins":["candy","ice","pagoda"],"files":["sky.webp","stone.webp"],"hero":{"file":"stone.webp","name":"stone","align":"fill"},"params":[["speed",0.5,2,1],["width",0.6,1.4,1],["perfect",0.5,3,1],["goal",10,60,30]]};
+  var q = new URLSearchParams(location.search).get("skin");
+  var skin = q && cfg.skins.indexOf(q) >= 0 ? q : "";
+  window.OG_SKIN = skin; // the theme in play ("" for the original), for games that tone their scene by theme
+  var src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"), heroImages = [], fileImages = {};
+  if (skin || cfg.hero) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true, enumerable: src.enumerable, get: src.get,
+      set: function (value) {
+        var m = /^(\.\/)?assets\/([^\/?#]+)$/.exec(String(value));
+        // Remember the hero's picture objects, so a hero the player picks can be swapped into them.
+        if (m && cfg.hero && m[2] === cfg.hero.file && heroImages.indexOf(this) < 0) heroImages.push(this);
+        // Every listed picture is remembered too, so a theme drawn in the Studio can be swapped in live.
+        if (m && cfg.files.indexOf(m[2]) >= 0) { var list = fileImages[m[2]] = fileImages[m[2]] || []; if (list.indexOf(this) < 0) list.push(this); }
+        if (m && skin && cfg.files.indexOf(m[2]) >= 0) {
+          // If the look's copy fails, retry the original before the game's own onerror hears about it.
+          var img = this, original = String(value), gameOnError = img.onerror;
+          img.onerror = function () { img.onerror = gameOnError; src.set.call(img, original); };
+          value = (m[1] || "") + "skins/" + skin + "/assets/" + m[2];
+        }
+        src.set.call(this, value);
+      },
+    });
+    if (skin && cfg.keyart) document.write("<style>.keyart{background-image:url('skins/" + skin + "/assets/" + cfg.keyart + "')!important}</style>");
+  }
+  // Tunable numbers: the game reads OG_TUNE; the address carries the player's values on load (?speed=1.4),
+  // and the remix panel changes them live with og-tune, without restarting the round.
+  var tune = window.OG_TUNE = {};
+  (cfg.params || []).forEach(function (p) {
+    var v = parseFloat(new URLSearchParams(location.search).get(p[0]));
+    tune[p[0]] = isFinite(v) ? Math.min(p[2], Math.max(p[1], v)) : p[3];
+  });
+  if (parent === window) return;
+  // The remix panel sometimes loads this frame before it has a size; games that size their canvas from the
+  // window then start with NaN and stop. Start over once the frame has been laid out.
+  if (!innerWidth || !innerHeight) {
+    addEventListener("resize", function again() { if (innerWidth && innerHeight) { removeEventListener("resize", again); location.reload(); } });
+    return;
+  }
+  // The same can happen mid-game when the Studio lays the panel out again: the frame is 0×0 for a moment and the
+  // game's resize handler divides by zero. Such a resize never reaches the game; the next real size does.
+  addEventListener("resize", function (e) { if (!innerWidth || !innerHeight) e.stopImmediatePropagation(); }, true);
+  var tell = function (event, mode) { try { parent.postMessage({ type: "og-state", event: event, mode: mode }, "*"); } catch (e) {} };
+  var button = function () { var b = document.getElementById("start"); return b && !b.disabled && b.offsetParent !== null ? b : null; };
+  var started = false;
+  var markStarted = function () { if (!started) { started = true; tell("level_start", "play"); } };
+  addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#start")) markStarted(); }, true);
+  // The player's hero: fitted into the original picture's size (keeping its proportions) so the game draws it unstretched.
+  var heroTurn = 0;
+  var swapHero = function (url) {
+    var pic = new Image(), turn = ++heroTurn;
+    // The theme's own hero is a file under assets/; anything else (a preset, an upload, an AI drawing) is the
+    // player's. Games whose hero has several poses draw the player's one picture with code motion instead.
+    var own = String(url).split(/[?#]/)[0], tail = "assets/" + cfg.hero.file;
+    // The theme's own hero may come as "assets/x", "./assets/x" or a longer path ending in "/assets/x".
+    window.__ogHeroCustom = !(own === tail || own === "./" + tail || own.slice(-tail.length - 1) === "/" + tail);
+    pic.onload = function () {
+      if (turn !== heroTurn) return; // a later pick arrived first; it wins
+
+      heroImages.forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        // "fill" (a texture, like Stack the Moon's stone) covers the whole picture; otherwise proportions are kept.
+        var fill = cfg.hero.align === "fill", k = Math.min(w / pic.naturalWidth, h / pic.naturalHeight), dw = fill ? w : pic.naturalWidth * k, dh = fill ? h : pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, cfg.hero.align === "bottom" ? h - dh : (h - dh) / 2, dw, dh);
+        // A frame without its own origin cannot read the canvas back; then the picture goes in as it is.
+        try { src.set.call(img, c.toDataURL("image/png")); } catch (err) { src.set.call(img, url); }
+      });
+    };
+    src.set.call(pic, url); // not through the setter above, so the loader is never registered as a hero picture
+  };
+  // A picture of a drawn theme: fitted into the original picture's size so the game draws it where it drew the
+  // original. Backdrops fill that size ("cover"); cut-outs keep their proportions ("contain").
+  var fileTurn = {};
+  var swapFile = function (file, url, fit) {
+    var pic = new Image(), turn = fileTurn[file] = (fileTurn[file] || 0) + 1;
+    pic.onload = function () {
+      if (turn !== fileTurn[file]) return;
+      (fileImages[file] || []).forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var k = (fit === "cover" ? Math.max : Math.min)(w / pic.naturalWidth, h / pic.naturalHeight), dw = pic.naturalWidth * k, dh = pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        try { src.set.call(img, c.toDataURL(fit === "cover" ? "image/jpeg" : "image/png", 0.9)); } catch (err) { src.set.call(img, url); }
+      });
+      if (file === cfg.keyart) {
+        var style = document.getElementById("og-keyart") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "og-keyart" }));
+        style.textContent = ".keyart{background-image:url('" + String(url).replace(/'/g, "%27") + "')!important}";
+      }
+    };
+    // Set straight on the element, so this loader is never itself registered as a picture to replace.
+    src.set.call(pic, url);
+  };
+  var fileFor = function (name) { for (var i = 0; i < cfg.files.length; i++) if (cfg.files[i].replace(/\.[^.]+$/, "") === name) return cfg.files[i]; return ""; };
+  var heldByPanel = false, panelHold = false, startWanted = false;
+  var go = function () { if (started || panelHold) return; startWanted = false; if (window.__omGame) { window.__omGame.start(); markStarted(); } else if (button()) button().click(); };
+  // Let the game draw a couple of frames of its own first; starting before its first frame can stall its loop.
+  var later = function (fn) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(fn, 150); }); }); };
+  var running = function () { try { return ["playing", "play", "upgrade"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // Only a pause, never a finished round: resuming an ended game would replay its fall.
+  var pausedNow = function () { try { return ["paused", "pause"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // In Studio, grabbing a slider takes focus from the game, and these games pause themselves on blur.
+  // Players tune while they play: a number that arrives right after such a blur carries the game on.
+  // Any other blur (another window, a hidden tab) and the panel's own hold keep the game's pause.
+  var blurPaused = false;
+  addEventListener("blur", function (e) {
+    if (e.target !== window) return;
+    blurPaused = running() && !panelHold;
+    if (!blurPaused) return;
+    // The game's own blur pause focuses its menu button. Hiding that focused button on resume would pull focus
+    // into this frame, away from the slider, so the button is not focused for this one pause.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    setTimeout(function () { HTMLElement.prototype.focus = focus; }, 0);
+  }, true);
+  // Back in the game, a pause the player then chooses is theirs. (A game focusing its own pause menu is not that.)
+  addEventListener("focus", function (e) { if (e.target === window) blurPaused = false; }, true);
+  var carryOn = function () {
+    // Games without resume() toggle with pause(); pausedNow() makes sure that toggle resumes.
+    var go = typeof window.resume === "function" ? window.resume : typeof window.pause === "function" ? window.pause : null;
+    if (!blurPaused || panelHold || document.hidden || !pausedNow() || !go) return;
+    blurPaused = false;
+    // resume() may focus the canvas; that would pull focus back from the slider the player is using.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    try { go(); } finally { HTMLElement.prototype.focus = focus; }
+  };
+  addEventListener("message", function (e) {
+    var type = e.data && e.data.type;
+    // While the Agent edits a copy the panel asks the game to hold still; games with their own pause() follow.
+    // Some games' pause() toggles, and they pause themselves on blur: only pause a running game, only undo our own pause.
+    // A start asked for while the panel holds the game waits for og-resume.
+    if (type === "og-pause") { panelHold = true; if (!heldByPanel && running() && typeof window.pause === "function") { window.pause(); heldByPanel = !running(); } return; }
+    if (type === "og-resume") { panelHold = false; if (heldByPanel && !running()) (typeof window.resume === "function" ? window.resume : window.pause)(); heldByPanel = false; if (startWanted) later(go); return; }
+    if (type === "og-tune" && e.data.params && typeof e.data.params === "object") {
+      (cfg.params || []).forEach(function (p) {
+        var v = Number(e.data.params[p[0]]), old = tune[p[0]];
+        if (!isFinite(v)) return;
+        v = Math.min(p[2], Math.max(p[1], v));
+        if (v === old) return;
+        tune[p[0]] = v;
+        // Numbers a game only reads at the start of a round (a time limit) get the difference applied right away.
+        if (typeof window.__ogTuned === "function") window.__ogTuned(p[0], old, v);
+        carryOn();
+      });
+      return;
+    }
+    // A small frame of the game for the remix panel's theme card (null when the canvas cannot be read).
+    if (type === "og-snapshot") {
+      var shot = null, game = document.querySelector("canvas");
+      try {
+        var sw = Math.min(640, Math.max(64, e.data.width | 0 || 320)), sh = Math.min(360, Math.max(36, e.data.height | 0 || 180));
+        var sc = document.createElement("canvas"); sc.width = sw; sc.height = sh;
+        sc.getContext("2d").drawImage(game, 0, 0, sw, sh);
+        shot = sc.toDataURL("image/webp", 0.72);
+      } catch (err) {}
+      try { parent.postMessage({ type: "og-snapshot", id: e.data.id, src: shot }, "*"); } catch (err) {}
+      return;
+    }
+    if (type === "og-asset" && typeof e.data.src === "string" && e.data.name !== (cfg.hero && cfg.hero.name) && fileFor(e.data.name)) {
+      swapFile(fileFor(e.data.name), e.data.src, e.data.fit === "cover" ? "cover" : "contain");
+      return;
+    }
+    if (type === "og-asset" && cfg.hero && e.data.name === cfg.hero.name && typeof e.data.src === "string") {
+      swapHero(e.data.src);
+      // Picking a hero in the panel takes focus from the game, and these games pause themselves on blur;
+      // unless the panel holds the game, carry on so the player sees the new hero running.
+      if (!panelHold && started && pausedNow() && typeof window.resume === "function") window.resume();
+      return;
+    }
+    if (type !== "og-start" || started) return;
+    startWanted = true;
+    later(go);
+  });
+  var wait = setInterval(function () {
+    var game = window.__omGame, ready = document.readyState === "complete" && (game ? game.state().assetsReady >= 16 : button());
+    if (!ready) return;
+    clearInterval(wait);
+    var phase = game ? game.state().phase : "";
+    tell("ready", game ? (phase === "ready" ? "menu" : "play") : "menu");
+  }, 100);
+})();
+</script><meta name="theme-color" content="#0b1423"><link rel="icon" href="data:,"><title>Stack the Moon</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080e19;color:#f4ead6;font-family:Georgia,serif}button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:2px solid #ffe0a0;outline-offset:5px}button{transition:background .2s,transform .2s}button:hover{transform:translateY(-2px)}button:active{transform:translateY(1px)}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}.grain{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 15vw #0009;z-index:2}.bar{position:fixed;z-index:3;inset:24px 30px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.eyebrow{font:11px/1.6 system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#d6bc87}.brand{font-size:20px;letter-spacing:.04em}.tools{display:flex;gap:8px}.tool{border:1px solid #e9d9b438;background:#101b26;padding:10px 14px;border-radius:30px;font:11px system-ui;letter-spacing:.08em}.overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;padding:9vw;background:linear-gradient(90deg,#060f20ed,#060f2080 55%,#060f2020)}.overlay[hidden]{display:none}.intro{max-width:530px;animation:arrive .7s ease both}h1{font-size:clamp(52px,7.5vw,108px);font-weight:400;line-height:.95;letter-spacing:-.055em;margin:22px 0}p{font-size:17px;line-height:1.75;color:#c5c8cf;max-width:400px}.primary{background:#efcc86;color:#192235;border:1px solid #ffe9b5;padding:17px 30px;min-width:195px;border-radius:3px;font:12px system-ui;letter-spacing:.18em;text-transform:uppercase;box-shadow:0 8px 35px #0005}.hint{font:11px/1.8 system-ui;letter-spacing:.1em;color:#aeb6c6;margin-top:22px}.rule{height:1px;width:65px;background:#d6bc87;margin:25px 0}.foot{position:fixed;bottom:24px;left:30px;right:30px;z-index:3;display:flex;justify-content:space-between;gap:20px;font:10px/1.6 system-ui;letter-spacing:.18em;text-transform:uppercase;color:#b9bfc9;pointer-events:none}.pause{background:#070e1ae8;justify-content:center;text-align:center;padding:24px}.pause h1{font-size:64px}.pause p{margin-inline:auto}.pause .primary{margin:8px}.hud{position:fixed;top:92px;left:30px;z-index:3;font:11px/1.7 system-ui;letter-spacing:.2em;pointer-events:none}.hud strong{display:block;font:54px Georgia;color:#fff1cf;letter-spacing:-.04em}.toast{position:fixed;top:26%;left:50%;transform:translate(-50%,-50%);z-index:4;font:italic 28px Georgia;color:#ffe1a0;pointer-events:none;text-shadow:0 3px 15px #000;opacity:0;transition:opacity .15s}.toast.show{opacity:1}@keyframes arrive{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@media(max-width:600px){.bar{inset:18px 18px auto}.brand{font-size:16px}.tool{padding:9px 11px}.overlay{padding:26px;background:linear-gradient(90deg,#060f20e8,#060f2066)}h1{font-size:66px}p{font-size:15px}.foot{left:18px;right:18px;bottom:18px;font-size:9px}.hud{left:18px;top:85px}.hud strong{font-size:40px}.intro{max-width:350px}.eyebrow{font-size:10px}.pause h1{font-size:45px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.overlay{overflow-y:auto;padding:clamp(24px,7vh,72px) clamp(24px,9vw,160px)}.intro{margin-block:auto}@media(max-height:550px){.overlay{padding:24px 7vw}.overlay h1{font-size:54px;margin:12px 0}.overlay p{font-size:14px;line-height:1.5}.overlay .rule{margin:15px 0}.overlay .hint{margin-top:12px}.overlay .primary{padding:14px 24px}}</style><script src="./sdk.js"></script></head><body><canvas id="game" aria-label="Stack the Moon game scene"></canvas><div class="grain"></div><header class="bar"><div><div class="eyebrow">A little closer to the stars</div><div class="brand">Stack the Moon</div></div><div class="tools"><button class="tool" id="sound" aria-pressed="true">Sound on</button><button class="tool" id="pauseButton" aria-label="Pause game">Ⅱ Pause</button></div></header><div class="hud" id="hud">HEIGHT<strong id="score">00</strong><span id="best">BEST 00</span></div><div class="toast" id="notice" role="status"></div><section class="overlay" id="title"><div class="intro"><div class="eyebrow">A little closer to the stars</div><h1>Stack<br>the Moon</h1><div class="rule"></div><p>Build a quiet wonder above the clouds.<br>One stone. One breath. One perfect landing.</p><button class="primary" id="start">Begin the ascent ↗</button><div class="hint">Click / tap / Space · P to pause</div></div></section><section class="overlay pause" id="pause" hidden><div><div class="eyebrow">Take a breath</div><h1>Paused</h1><p>Your place is safe. The world can wait.</p><button class="primary" id="resume">Continue</button><button class="tool" id="restart">Start over</button></div></section><footer class="foot"><span id="caption">Click / tap / Space · P to pause</span><span id="chapter">A little closer to the stars</span></footer><script>
+const $=id=>document.getElementById(id), canvas=$('game'), ctx=canvas.getContext('2d');
+let width=900,height=700,scale=1,dpr=1,state='title',last=0,time=0,shake=0,sound=true,audio=null;
+const particles=[],held=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fit(){const old=width;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);height=700;width=innerWidth/innerHeight*height;scale=innerHeight/height;if(typeof resizeWorld==='function')resizeWorld(old);}
+addEventListener('resize',fit);
+function image(src){const im=new Image();im.src=src;return im;}
+function cover(im,x,y,w,h){if(!im.complete||!im.naturalWidth)return;let s=Math.max(w/im.width,h/im.height);ctx.drawImage(im,x+(w-im.width*s)/2,y+(h-im.height*s)/2,im.width*s,im.height*s);}
+function wake(){if(!audio){const A=window.AudioContext||window.webkitAudioContext;if(A)audio=new A();}if(audio?.state==='suspended')audio.resume().catch(()=>{});}
+function tone(freq=440,duration=.12,type='sine',volume=.05){if(!sound||!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*.6),audio.currentTime+duration);g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration);}
+function burst(x,y,color,n=22){if(reduced)return;for(let i=0;i<n&&particles.length<160;i++)particles.push({x,y,vx:(Math.random()-.5)*180,vy:(Math.random()-.65)*160,life:1,color});}
+function dust(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=130*dt;if(p.life<=0){particles.splice(i,1);continue;}ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,2+p.life*2,2+p.life*2);}ctx.globalAlpha=1;}
+let noticeTimer;function notice(s){$('notice').textContent=s;$('notice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').classList.remove('show'),1300);}
+function pause(){if(state==='play'){state='pause';held.clear();if(typeof releaseInput==='function')releaseInput();$('pause').hidden=false;}else if(state==='pause'){state='play';$('pause').hidden=true;}}
+$('pauseButton').onclick=()=>{wake();pause();};$('resume').onclick=()=>{wake();pause();};$('restart').onclick=()=>{wake();$('pause').hidden=true;start();};$('sound').onclick=()=>{wake();sound=!sound;$('sound').textContent=sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',String(sound));};
+addEventListener('keydown',e=>{if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();held.add(e.key.toLowerCase());if(e.repeat)return;wake();if(e.key==='Escape'||e.key.toLowerCase()==='p')pause();if(e.key.toLowerCase()==='r'&&state!=='title'){start();$('pause').hidden=true;}});addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
+addEventListener('blur',()=>{held.clear();if(state==='play')pause();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pause();});
+$('start').onclick=()=>{wake();start();};
+function frame(ms){const dt=Math.min((ms-last)/1000||0,.033);last=ms;if(state==='play')time+=dt;ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);ctx.clearRect(0,0,width,height);ctx.save();if(shake>0&&!reduced){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake=Math.max(0,shake-dt*35);}draw(dt);ctx.restore();requestAnimationFrame(frame);}
+
+const sky=image('./assets/sky.webp'),stone=image('./assets/stone.webp');
+let blocks=[],moving,falling=[],cam=0,streak=0,score=0,best=0;
+try{best=Number((window.__ogSdkStorage||localStorage).getItem('stack-the-moon-best'))||0;}catch{}
+if(window.OpenDesignGameSDK?.storage?.get){Promise.resolve(window.OpenDesignGameSDK.storage.get('stack-the-moon-best')).then(v=>{const n=Number(v)||0;if(n>best){best=n;$('best').textContent='BEST '+String(best).padStart(2,'0');}}).catch(()=>{});}
+$('best').textContent='BEST '+String(best).padStart(2,'0');
+function resizeWorld(old){if(!blocks.length)return;const ratio=Math.min(1,width/old);for(const b of [...blocks,...falling,...(moving?[moving]:[])]){b.x=(b.x-old/2)*ratio+width/2;b.w*=ratio;}if(moving)moving.x=Math.max(8,Math.min(width-moving.w-8,moving.x));}
+function start(){state='play';$('title').hidden=true;$('pause').hidden=true;const initialWidth=Math.min(210,width*.56)*OG_TUNE.width;blocks=[{x:(width-initialWidth)/2,w:initialWidth}];cam=0;streak=0;score=0;falling=[];particles.length=0;time=0;next();updateHud();$('caption').textContent='Click / tap / Space to place a stone';}
+// The stone width applies to the stone that is moving now, and to every new tower.
+window.__ogTuned=function(id,o,n){if(id==='width'&&(state==='play'||state==='pause')&&moving)moving.w=Math.max(8,moving.w*n/o)};
+function next(){let top=blocks.at(-1);moving={x:blocks.length%2?Math.max(10,width/2-330):Math.min(width-top.w-10,width/2+240),w:top.w,dir:blocks.length%2?1:-1};}
+function updateHud(){$('score').textContent=String(score).padStart(2,'0');$('best').textContent='BEST '+String(best).padStart(2,'0');$('chapter').textContent=score>=OG_TUNE.goal?'Above the clouds':Math.floor(score*3/OG_TUNE.goal)+'/3 · To the moon';}
+function end(){state='end';tone(120,.6,'triangle');$('title').hidden=false;$('title').querySelector('h1').innerHTML='A little<br>higher.';$('title').querySelector('p').textContent='You placed '+score+' stones among the stars. Best ascent: '+best+'. Take a breath and build again.';$('start').textContent='Try again ↗';}
+function drop(){if(state!=='play')return;const top=blocks.at(-1),left=Math.max(top.x,moving.x),right=Math.min(top.x+top.w,moving.x+moving.w),overlap=right-left,y=570-blocks.length*28+cam;if(overlap<=0){falling.push({...moving,y,vy:0});shake=10;end();return;}const perfect=Math.abs(moving.x-top.x)<7*OG_TUNE.perfect;let b={x:perfect?top.x:left,w:perfect?Math.min(top.w,moving.w):overlap};if(perfect){streak++;if(streak>=3){b.w=Math.max(b.w,Math.min(230*Math.max(1,OG_TUNE.width),width*.7,b.w+6));b.x-=3;}notice(streak>=3?'Perfect × '+streak+' · stone restored':'Perfect landing');tone(480+streak*65,.22);burst(b.x+b.w/2,y,'#ffe0a0',35);}else{streak=0;tone(250+score*7,.12,'triangle');let fx=moving.x<top.x?moving.x:right;falling.push({x:fx,w:moving.w-overlap,y,vy:0});burst(left,y,'#b3d5ef',10);}blocks.push(b);score++;shake=perfect?3:5;if(score>best){best=score;try{(window.__ogSdkStorage||localStorage).setItem('stack-the-moon-best',String(best));}catch{}}updateHud();if(score===OG_TUNE.goal)notice('The moon is yours · keep climbing');next();}
+canvas.addEventListener('pointerdown',()=>{wake();if(state==='title'||state==='end')return;drop();});addEventListener('keydown',e=>{if(e.key===' '&&!e.repeat){if(state==='title'||state==='end')start();else drop();}});
+function block(b,y,alpha=1){if(b.w<=0)return;ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor='#93c7ff30';ctx.shadowBlur=14;ctx.fillStyle='#18374f';ctx.beginPath();ctx.roundRect(b.x,y,b.w,26,3);ctx.fill();ctx.shadowBlur=0;ctx.save();ctx.beginPath();ctx.roundRect(b.x,y,b.w,26,3);ctx.clip();if(stone.complete&&stone.naturalWidth)ctx.drawImage(stone,b.x,y,b.w,26);ctx.fillStyle='#1d4a6b55';ctx.fillRect(b.x,y,b.w,26);ctx.restore();ctx.fillStyle='#c8e7f5';ctx.globalAlpha=alpha*.7;ctx.fillRect(b.x+2,y,b.w-4,2);ctx.fillStyle='#071827';ctx.fillRect(b.x+2,y+23,b.w-4,3);ctx.globalAlpha=alpha;ctx.fillStyle='#f8d28f';ctx.shadowColor='#ffbf59';ctx.shadowBlur=10;if(b.w>35)for(let i=18;i<b.w-12;i+=36)ctx.fillRect(b.x+i,y+9,6,9);ctx.restore();}
+function draw(dt){cover(sky,0,-cam*.025,width,height+80);const wash=ctx.createLinearGradient(0,0,0,height);wash.addColorStop(0,'#071b3510');wash.addColorStop(1,window.OG_SKIN?'#07172d30':'#07172d9a');ctx.fillStyle=wash;ctx.fillRect(0,0,width,height);for(let i=0;i<36;i++){let x=(i*137.3)%width,y=(i*71.7+Math.sin(time*.2+i)*5)%440;ctx.globalAlpha=.3+.25*Math.sin(time+i);ctx.fillStyle='#fff1be';ctx.fillRect(x,y,1.4,1.4);}ctx.globalAlpha=1;if(!blocks.length){for(let i=0;i<8;i++)block({x:width*.72-80+i*2,w:160-i*5},590-i*28);return;}if(state==='play'){cam+=(Math.max(0,(blocks.length-9)*28)-cam)*Math.min(1,dt*5);moving.x+=moving.dir*(115+Math.min(score*9,190))*OG_TUNE.speed*dt;const lo=Math.max(8,width/2-330),hi=Math.min(width-moving.w-8,width/2+330-moving.w);if(moving.x>hi){moving.x=hi;moving.dir=-1;}if(moving.x<lo){moving.x=lo;moving.dir=1;}}const baseY=598+cam;ctx.fillStyle='#0d2136';ctx.beginPath();ctx.ellipse(width/2,baseY,160,20,0,0,Math.PI*2);ctx.fill();blocks.forEach((b,i)=>{const y=570-i*28+cam;if(y>-30&&y<height+30)block(b,y);});if(state==='play'||state==='pause'){const y=570-blocks.length*28+cam;ctx.save();ctx.setLineDash([3,6]);ctx.strokeStyle='#d9efff40';ctx.beginPath();ctx.moveTo(moving.x+moving.w/2,y+26);ctx.lineTo(moving.x+moving.w/2,570-(blocks.length-1)*28+cam);ctx.stroke();ctx.restore();block(moving,y);}if(state==='play'||state==='end'){for(let i=falling.length-1;i>=0;i--){const b=falling[i];b.vy+=600*dt;b.y+=b.vy*dt;block(b,b.y,.8);if(b.y>height+40)falling.splice(i,1);}dust(dt);}}
+fit();requestAnimationFrame(frame);
+</script></body></html>

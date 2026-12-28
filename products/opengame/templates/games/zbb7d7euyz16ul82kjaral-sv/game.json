@@ -1,0 +1,80 @@
+{
+  "id": "zbb7d7euyz16ul82kjaral-sv",
+  "title": "Stacking",
+  "description": "Canvas-based \"STACK\" arcade game. Users tap/click to start, then tap to drop a moving block onto the stack; overlap is kept, misses end the run, and near-perfect drops award bonuses, combo, particles, and a \"PERFECT!\" pop-up. Screens include loading/timeout overlays, start prompt, in-game score/combo HUD, and game-over retry. Visual style is neon gradient blocks on a dark grid backdrop. Built with React, Tailwind, Tone/runtime helpers; no external game assets are loaded.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/b0aba9e68165db31eb6a2ebb375235ea2746b754470d3a3a44df3f0fbcbf54fb",
+  "entry": "index.html",
+  "controls": "Tap or click to start, then tap at the right moment to drop each block onto the stack.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "叠叠乐街机",
+      "description": "一款基于画布的“叠高高”街机游戏。轻点或点击即可开始，随后抓准时机落下移动方块堆叠高塔；重叠部分得以保留，彻底落空则挑战结束，近乎完美的落点会触发加分、连击、粒子特效以及“完美！”弹窗。包含加载与超时遮罩、开始提示、局内得分与连击显示及结算重玩界面。画面在深色网格背景上呈现霓虹渐变方块，基于 React 与 Tailwind 构建，无需加载外部游戏素材。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スタッキング",
+      "description": "タイミングよくブロックを積み上げていくネオングラデーションの『STACK』風アーケードゲームです。タップまたはクリックでスタートし、動くブロックを下に落とすと重なった部分だけが残り、外れると終了します。ほぼ完璧な位置に落とすとボーナスとコンボ、パーティクル演出とともに「PERFECT!」が表示されます。",
+      "controls": "タップまたはクリックで開始し、タイミングよくタップしてブロックを落とします。"
+    },
+    "ko": {
+      "title": "스태킹",
+      "description": "어두운 그리드 배경 위에서 네온 그라데이션 블록을 쌓아 올리는 'STACK' 스타일 아케이드 게임입니다. 터치나 클릭으로 시작해 움직이는 블록을 떨어뜨리면 겹치는 부분만 남고, 빗나가면 게임이 끝납니다. 거의 완벽하게 맞추면 보너스와 콤보, 파티클 효과와 함께 'PERFECT!' 문구가 뜹니다.",
+      "controls": "터치하거나 클릭해 시작하고, 타이밍에 맞춰 눌러 블록을 떨어뜨립니다."
+    },
+    "es": {
+      "title": "Stacking",
+      "description": "Un juego arcade al estilo STACK con bloques de degradado neón sobre una cuadrícula oscura. Toca o haz clic para empezar y vuelve a tocar para soltar cada bloque en movimiento sobre la pila: solo se conserva la parte superpuesta y fallar termina la partida. Los drops casi perfectos otorgan bonificaciones, combos, partículas y un aviso de «PERFECT!».",
+      "controls": "Toca o haz clic para empezar y pulsa en el momento justo para soltar cada bloque."
+    },
+    "fr": {
+      "title": "Stacking",
+      "description": "Un jeu d'arcade inspiré de STACK avec des blocs néon dégradés sur une grille sombre. Touchez ou cliquez pour démarrer, puis relâchez chaque bloc en mouvement sur la pile : seule la partie superposée est conservée et un échec met fin à la partie. Les placements quasi parfaits rapportent bonus, combos, particules et un message « PERFECT! ».",
+      "controls": "Touchez ou cliquez pour démarrer, puis appuyez au bon moment pour lâcher le bloc."
+    },
+    "de": {
+      "title": "Stacking",
+      "description": "Ein Arcade-Spiel im Stil von STACK mit Neon-Farbverläufen auf dunklem Rasterhintergrund. Tippe oder klicke zum Starten und lasse den beweglichen Block auf den Stapel fallen: Nur der Überlappungsbereich bleibt erhalten, ein Fehlschlag beendet die Runde. Nahezu perfekte Treffer geben Boni, Kombos und ein „PERFECT!“ samt Partikeln.",
+      "controls": "Zum Starten tippen oder klicken und im richtigen Moment tippen, um den Block fallen zu lassen."
+    },
+    "pt-br": {
+      "title": "Stacking",
+      "description": "Um jogo arcade no estilo STACK com blocos em degradê neon sobre uma grade escura. Toque ou clique para começar e toque novamente para soltar cada bloco em movimento na pilha: apenas a parte sobreposta permanece e errar encerra a partida. Encaixes quase perfeitos rendem bônus, combo, partículas e o aviso \"PERFECT!\".",
+      "controls": "Toque ou clique para iniciar e toque no momento certo para soltar o bloco."
+    },
+    "ru": {
+      "title": "Башня блоков",
+      "description": "Аркадная игра в стиле STACK с неоновыми градиентными блоками на тёмной сетке. Нажмите, чтобы начать, и сбрасывайте движущиеся блоки на башню: сохраняется только перекрывающаяся часть, а промах завершает попытку. Почти идеальное попадание даёт бонус, комбо, частицы и всплывающую надпись «PERFECT!».",
+      "controls": "Нажмите для старта и вовремя касайтесь экрана, чтобы сбрасывать блоки."
+    },
+    "it": {
+      "title": "Stacking",
+      "description": "Un gioco arcade in stile STACK con blocchi sfumati al neon su una griglia scura. Tocca o fai clic per iniziare e tocca al momento giusto per far cadere il blocco in movimento sulla pila: resta solo la parte sovrapposta, mentre mancare il bersaglio termina la partita. Gli incastri quasi perfetti danno bonus, combo, particelle e la scritta \"PERFECT!\".",
+      "controls": "Tocca o fai clic per iniziare e tocca al momento giusto per rilasciare il blocco."
+    },
+    "tr": {
+      "title": "Stacking",
+      "description": "Karanlık ızgara arka planında neon gradyan bloklarla oynanan STACK tarzı bir arcade oyunu. Başlamak için dokunun veya tıklayın, ardından hareket eden bloğu yığının üstüne bırakın: yalnızca üst üste gelen kısım kalır ve ıskalamak turu bitirir. Neredeyse kusursuz inişler bonus, kombo, parçacık efektleri ve 'PERFECT!' uyarısı kazandırır.",
+      "controls": "Başlamak için dokunun veya tıklayın, ardından bloğu bırakmak için doğru anda dokunun."
+    }
+  }
+}

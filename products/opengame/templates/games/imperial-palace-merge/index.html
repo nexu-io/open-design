@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#211019">
+  <meta name="description" content="Merge matching courtiers, earn tribute, and rise from palace maid to Empress.">
+  <title>Imperial Palace Merge</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="palace" aria-label="Imperial Palace Merge" data-screen="title">
+    <canvas id="court" aria-label="Court board. Use arrows to move between spaces and Space or Enter to select, place, or summon."></canvas>
+    <div class="crest" aria-hidden="true"><span>宫</span></div>
+
+    <section id="title" class="overlay title-screen" aria-labelledby="game-title">
+      <header class="title-heading">
+        <p class="kicker" lang="zh">宫廷合成晋升记</p>
+        <h1 id="game-title">Imperial Palace<br><em>Merge</em></h1>
+      </header>
+      <div class="title-card">
+        <p class="kicker chapter-label"><span></span> Court Chapters <span></span></p>
+        <label class="sr-only" for="chapter">Choose a chapter</label>
+        <div class="chapter-picker"><select id="chapter"></select></div>
+        <button class="gold play" data-action="start">Play <span aria-hidden="true">›</span></button>
+        <button class="text-button" data-action="wardrobe">Royal Wardrobe</button>
+      </div>
+    </section>
+
+    <section id="hud" class="overlay" aria-label="Court controls" hidden>
+      <div class="chapter-line"><span id="chapter-label" class="kicker"></span><button class="tool" data-action="pause">Pause</button></div>
+      <h2 id="chapter-name"></h2>
+      <div class="score-strip">
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <div><span>Tribute</span><strong id="tribute">0</strong></div>
+        <div><span id="timer-label">Promotions</span><strong id="timer">0</strong></div>
+      </div>
+      <div class="edict"><span class="kicker">Royal Edict</span><strong id="goal"></strong></div>
+      <div class="lower-controls">
+        <p id="instruction">Tap an empty space to summon. Drag matching ranks together.</p>
+        <button class="gold summon" data-action="summon"><span class="summon-mark" aria-hidden="true"></span><span>Summon<small id="next-rank"></small></span><strong id="remaining"></strong></button>
+      </div>
+    </section>
+
+    <section id="modal" class="overlay modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="dialog">
+        <p id="modal-label" class="kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <div id="closet" hidden></div>
+        <div id="modal-actions"></div>
+      </div>
+    </section>
+    <div id="announcement" class="sr-only" aria-live="polite"></div>
+  </main>
+</body>
+</html>

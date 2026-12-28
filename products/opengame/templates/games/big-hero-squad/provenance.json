@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "big-hero-squad",
+    "title": "Big Hero Squad"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "100d0566501e5eb7a8c50aa16f24b94eb0ab1907146d89401946be826b4050bb"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "97866a5e8abffc407ad566cff4470eeb7aa9f5a8fb5100702d97e94a3dfd49b5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c40e200dc7aff7f9c42901239f847d1c7cb43438f99861457ec0730bf2b6f867"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f9f9fe551c401c747bd43dfc864e26c11aebdaa9e022d709188d8c93c21dedd"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fa41564dafcd6a37c2dfaf9b86c1edda26f8a0d448a63147fc7e41e693476b94"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "67abbf52092857ca11d6591581e1bd195077a49664003f0c69cffb561bd933df"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "071c0c585f938b964730ad4aad7ea63d4711e6bfa6b7329beec95afcd1007728"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "74f5b0ca6d9936315e1a58e618ef67c1094416c36bf6fe95fe910f79c5b4365f"
+    }
+  ]
+}

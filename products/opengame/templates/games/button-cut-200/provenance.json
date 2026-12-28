@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "button-cut-200",
+    "title": "Button Cut 200"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bc513746496d2d52faecf247599201f0e23a407abe917e5f688e56ab51363caf"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bd00007fec03f7fc0436c529a03dde250bac36801924c2d3cf29a1a69f8da0e4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "931490421d8da34d011338a9cfa7f09f535a7e0394cfda261cf6294348bb2259"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94dfb2f4b89100912ec4a0ffeca0554e41ba8dddde62655b8f155641765f3bd6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1100c048666bf4d43facf6ea6bf92ece1ce1ff3316159bd78f161d414c67c433"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d5241252b56e6ca6fff574ad3cff17089d9a13117a3b749648357db6d885b47e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d0caf623f1fe88a4984201df50a89deabed31af26b47857b59506549ab6076c4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b7e706101bebcb46f53d42ad567ec09bf017b79588e751e10ef2c77d2585e2ed"
+    }
+  ]
+}

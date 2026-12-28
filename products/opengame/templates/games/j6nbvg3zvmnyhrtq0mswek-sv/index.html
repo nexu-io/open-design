@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a17">
+  <title>Synth Drift</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" class="cabinet" data-phase="title" aria-label="Synth Drift">
+    <canvas id="field" aria-label="Flight corridor. Drag the right half to steer and hold the left half to rewind. Keyboard: W and S or arrow keys to steer, Space to rewind."></canvas>
+
+    <div class="masthead" aria-hidden="true">
+      <span class="signal-icon"><i></i><i></i><i></i></span>
+      <span>FORM 01 / DRIFT UNIT</span>
+    </div>
+
+    <section id="title-panel" class="title-panel" aria-labelledby="title">
+      <div class="eyebrow"><span class="status-light"></span> SIGNAL ONLINE</div>
+      <h1 id="title">SYNTH<span class="title-colon">:</span><br><em>DRIFT</em></h1>
+      <p class="tagline">Thread the corridor. Reverse your mistakes.</p>
+
+      <div class="stage-picker">
+        <label class="micro" for="stage">SELECT STAGE</label>
+        <div class="select-shell">
+          <select id="stage"></select>
+        </div>
+        <p id="briefing" class="briefing"></p>
+      </div>
+      <button id="play" class="launch" type="button">PLAY <span class="arrow" aria-hidden="true"></span></button>
+    </section>
+
+    <div id="hud" class="hud" hidden>
+      <div>
+        <div class="micro">SCORE</div>
+        <output id="score" class="score">0000</output>
+      </div>
+      <div class="hud-stage">
+        <div id="stage-number" class="micro"></div>
+        <div id="stage-name" class="hud-name"></div>
+        <div id="stage-progress" class="stage-progress" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div id="flight-tools" class="flight-tools" hidden>
+      <div class="charge-label micro"><span id="charge-mode">REWIND BUFFER</span><span id="charge-time">3.0 S</span></div>
+      <meter id="charge" min="0" max="3" value="3" aria-label="Rewind buffer in seconds"></meter>
+      <div class="gestures">
+        <span><i class="rewind-glyph" aria-hidden="true"></i> Hold left to rewind</span>
+        <span>Drag right to steer <i class="steer-glyph" aria-hidden="true"></i></span>
+      </div>
+    </div>
+
+    <section id="result-panel" class="result-panel" aria-labelledby="result-title" hidden>
+      <p id="result-label" class="eyebrow"></p>
+      <h2 id="result-title"></h2>
+      <p id="result-copy" class="result-copy"></p>
+      <button id="primary" type="button" class="launch"><span id="primary-label"></span><span class="arrow" aria-hidden="true"></span></button>
+      <button id="stages" type="button" class="text-button">Stage select</button>
+    </section>
+
+    <footer class="footer">
+      <span id="footer-caption" class="micro">TIME REVERSAL ARCADE</span>
+      <button id="pause" type="button" class="utility" hidden><span class="pause-glyph" aria-hidden="true"></span> Pause</button>
+      <button id="sound" type="button" class="utility" aria-label="Mute audio" aria-pressed="false"><span class="sound-glyph" aria-hidden="true"><i></i><i></i><i></i></span><span id="sound-label">Sound on</span></button>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142f2a">
+  <title>Village Defense</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Village Defense">
+    <canvas id="scene" aria-label="Village battlefield. Use the arrow keys or drag to move and aim. Press Space for Dawnburst."></canvas>
+
+    <section id="title-screen" aria-labelledby="title-heading">
+      <header class="masthead">
+        <div class="crest" aria-hidden="true"><span></span></div>
+        <h1 id="title-heading">Village<br><em>Defense</em></h1>
+        <p>Hold the line. Bring the village home.</p>
+      </header>
+      <div class="title-dock panel">
+        <div class="stage-row">
+          <div><span class="eyebrow">Campaign</span><strong id="stage-name"></strong></div>
+          <label class="stage-picker"><span class="sr-only">Campaign stage</span><select id="stage-select"></select></label>
+        </div>
+        <button class="button primary" data-action="armory">Play <i class="arrow" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="armory" class="overlay" aria-labelledby="armory-heading" hidden>
+      <div class="panel dialog">
+        <p class="eyebrow" id="armory-stage"></p>
+        <h2 id="armory-heading" tabindex="-1">The Armory</h2>
+        <p>Open the starter chests and pick your gear.</p>
+        <div id="chests" class="chests"></div>
+        <button class="button primary" data-action="start">Battle <i class="arrow" aria-hidden="true"></i></button>
+        <button class="button quiet" data-action="title">Back to campaign</button>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Battle status" hidden>
+      <header class="battle-head">
+        <div class="battle-controls">
+          <button class="icon-button" id="pause" data-action="pause" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+          <button class="icon-button" id="sound" data-action="mute" aria-label="Mute audio" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i></button>
+        </div>
+        <div class="battle-readout">
+          <div class="hud-line"><span id="wave-label"></span><strong id="score"></strong></div>
+          <div class="health-line"><meter id="health" min="0" max="100" value="100" aria-label="Village integrity"></meter><span id="health-value"></span></div>
+        </div>
+      </header>
+      <div id="announcement" aria-hidden="true"></div>
+      <footer class="battle-dock">
+        <div class="battle-hint"><strong id="battle-stage"></strong><span>Drag to move and aim</span></div>
+        <button id="skill" class="skill" data-action="skill"><i class="skill-icon" aria-hidden="true"></i><span><strong>Dawnburst</strong><small id="skill-status"></small></span></button>
+      </footer>
+    </section>
+
+    <section id="modal" class="overlay" aria-labelledby="modal-heading" hidden>
+      <div class="panel dialog">
+        <p id="modal-kicker" class="eyebrow"></p>
+        <h2 id="modal-heading" tabindex="-1"></h2>
+        <p id="modal-copy"></p>
+        <div id="choices"></div>
+        <button id="modal-action" class="button primary"></button>
+        <button class="button quiet" data-action="title">Back to campaign</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

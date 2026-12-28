@@ -1,0 +1,80 @@
+{
+  "id": "sky-rocket-flyball",
+  "title": "Sky Rocket Ball",
+  "description": "Launch a turbo energy ball skyward through narrow rings and bouncing bumpers—chain boosts to soar into orbit.",
+  "genre": "casual",
+  "genreId": "arcade",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or drag to angle your launch and bounce past obstacles while collecting star rings on your climb.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "一飞冲天弹球",
+      "description": "爽快弹射冲天街机：精准控向借助弹板与加速环扶摇直上，冲破云霄挑战最高飞行高度！",
+      "controls": "点击或拖动控制弹球发射与转向，穿过加速环躲避障碍一路升空。"
+    },
+    "ja": {
+      "title": "スカイロケット・ボール",
+      "description": "光のエネルギーボールを大空へ弾き上げ、加速リングとバンパーを繋いで宇宙の彼方へ駆け上がれ！",
+      "controls": "タップやドラッグで発射角を調整し、障害物をかわしながらスターリングを通過しよう。"
+    },
+    "ko": {
+      "title": "스카이 로켓 플라이볼",
+      "description": "터보 에너지 볼을 하늘 높이 쏘아 올려 좁은 링과 범퍼를 타고 궤도까지 날아오르세요!",
+      "controls": "탭이나 드래그로 발사 방향을 조절하며 장애물을 피해 별 링을 통과하세요."
+    },
+    "es": {
+      "title": "Bola Cohete Celeste",
+      "description": "Lanza una esfera de energía hacia el cielo a través de aros y rebotadores: encadena impulsos hasta alcanzar la órbita.",
+      "controls": "Toca o arrastra para orientar tu lanzamiento y rebotar recogiendo anillos estelares."
+    },
+    "fr": {
+      "title": "Balle Fusée Céleste",
+      "description": "Propulsez une boule d'énergie vers les cieux à travers des anneaux étroits et des bumpers pour filer en orbite.",
+      "controls": "Touchez ou glissez pour ajuster votre angle et grimper en traversant les anneaux d'étoiles."
+    },
+    "de": {
+      "title": "Himmelsraketen-Ball",
+      "description": "Katapultiere eine Turbo-Energiekugel himmelwärts durch schmale Ringe und Prellböcke – verkette Boosts bis in den Orbit.",
+      "controls": "Tippe oder ziehe zum Zielen beim Start und pralle durch Sternenringe an Hindernissen vorbei nach oben."
+    },
+    "pt-br": {
+      "title": "Bola Foguete Celeste",
+      "description": "Lance uma esfera de energia aos céus por aros estreitos e rebatedores: encadeie impulsos até entrar em órbita.",
+      "controls": "Toque ou arraste para mirar seu lançamento e subir atravessando anéis estelares."
+    },
+    "ru": {
+      "title": "Небесный Ракетный Шар",
+      "description": "Запустите турбо-шар энергии ввысь сквозь узкие кольца и бамперы — объединяйте ускорения и взлетайте на орбиту.",
+      "controls": "Нажимайте или тяните для выбора угла полёта, обходите преграды и собирайте звёздные кольца."
+    },
+    "it": {
+      "title": "Sfera Razzo Celeste",
+      "description": "Lancia una sfera energetica verso il cielo tra anelli stretti e respingenti: concatena spinte turbo fino in orbita.",
+      "controls": "Tocca o trascina per direzionare il lancio e rimbalzare attraverso gli anelli stellari."
+    },
+    "tr": {
+      "title": "Gökyüzü Roket Topu",
+      "description": "Turbo enerji topunu dar halkalar ve tamponlar arasından gökyüzüne fırlatın; hızlanmaları zincirleyip yörüngeye çıkın.",
+      "controls": "Yön vermek ve yıldız halkalarından geçerek tırmanmak için dokunun veya sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-parking-sort",
+    "mechanic-sports-ball",
+    "format-2d"
+  ]
+}

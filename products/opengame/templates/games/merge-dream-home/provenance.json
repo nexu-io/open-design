@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "merge-dream-home",
+    "title": "Merge Dream Home"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f282345ba92e2fc7669cc3b40656d39068cf95076112cb7207df344a48941586"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e58a3a8ad4864d0317e14407f78970a7c5d06f802ecf33a921b5a6786de648c6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e90b3b1e654cf11d5116015781b106dbfed76da0201c97bc571a2c1a0d4cf287"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "823ab23a8e367828282492b514c5492ac1888f0855101230509d4002755e23a7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e2de94995c3c96ff9a1c72a9d092e8147f61ca937a5dcfb8ad60bf95893fa91"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00b86d1d3b4c31455a77dfa396d108435766042f5b4cf0f89768ed7289354c69"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "27e249e721be9498cd3a492326581000bec9f7be58ea769f669d1d8d6baab021"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51211eb34cc365e2554bf1d64dbcd5d80f3d6cc2a29c8eb31227d812609078ed"
+    }
+  ]
+}

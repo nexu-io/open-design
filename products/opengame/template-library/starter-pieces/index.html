@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shape Assembly</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      main {
+        background: #161516;
+        color: white;
+        gap: 65px;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(2, 180px);
+      }
+      i {
+        height: 180px;
+        background: #ff663c;
+        border-radius: 90px 0 0;
+      }
+      i:nth-child(2) {
+        background: #ac93ff;
+        transform: rotate(90deg);
+      }
+      i:nth-child(3) {
+        background: #e7fd75;
+        transform: rotate(-90deg);
+      }
+      i:last-child {
+        background: #54d6eb;
+        border-radius: 50%;
+      }
+      h1 {
+        font-size: 105px;
+        letter-spacing: -6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="stage"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="5"
+      data-fps="30"
+      data-width="1920"
+      data-height="1080"
+    >
+      <section>
+        <i></i>
+        <i></i>
+        <i></i>
+        <i></i>
+      </section>
+      <h1>Forma</h1>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+
+      tl.from(
+        'i',
+        {
+          x: (i) => (i % 2 ? 780 : -780),
+          y: (i) => (i < 2 ? -520 : 520),
+          rotation: 270,
+          stagger: 0.16,
+          duration: 1.1,
+          ease: 'back.out',
+        },
+        0,
+      )
+        .from('h1', { opacity: 0, y: 70 }, 1.45)
+        .to('section', { rotation: 360, duration: 1.5, ease: 'power3.inOut' }, 2.25);
+
+      tl.to('#stage', { opacity: 0, duration: 0.35 }, 5 - 0.35);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

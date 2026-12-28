@@ -1,0 +1,21 @@
+.om-studio-community .om-hub-editorial-title-block p:has(.om-studio-community-learn) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-8) var(--motion-space-12);
+}
+.om-studio-community-learn {
+  border-radius: var(--motion-radius-full);
+  background: linear-gradient(110deg, var(--motion-yearend-arcade-violet), var(--motion-yearend-arcade-neon));
+  color: var(--motion-yearend-arcade-white);
+  font-weight: var(--motion-weight-semibold);
+  text-decoration: none;
+}
+.om-studio-community-learn:is(:hover, :focus-visible) {
+  filter: brightness(1.05);
+  text-decoration: none;
+}
+.om-studio-community-learn:active {
+  filter: brightness(0.92);
+}

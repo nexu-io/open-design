@@ -1,0 +1,140 @@
+.om-app-sidebar-slot {
+  transition:
+    flex-basis 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-right-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width, flex-basis;
+}
+
+.om-app-sidebar-slot > .om-app-sidebar {
+  transform: translateX(0);
+  opacity: 1;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-app-sidebar-slot[data-collapsed='true'] > .om-app-sidebar {
+  transform: translateX(-16px);
+  opacity: 0;
+}
+
+@keyframes om-app-sidebar-drawer-in {
+  from {
+    transform: translateX(-100%);
+    opacity: 0.92;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.om-app-sidebar-drawer {
+  animation: om-app-sidebar-drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes om-app-collapsed-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.om-app-collapsed-bar {
+  animation: om-app-collapsed-bar-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-app-sidebar-slot,
+  .om-app-sidebar-slot > .om-app-sidebar,
+  .om-app-sidebar-hover-pill,
+  .om-app-sidebar-hover-icon > [data-variant='line'],
+  .om-app-sidebar-hover-icon > [data-variant='fill'],
+  .om-app-sidebar-item-icon {
+    transition: none;
+  }
+  .om-app-sidebar-drawer,
+  .om-app-collapsed-bar {
+    animation: none;
+  }
+  .om-app-sidebar-hover-pill {
+    display: none;
+  }
+}
+
+/* Sliding hover-glide highlight pill across sidebar navigation & task rows */
+.om-app-sidebar {
+  position: relative;
+  isolation: isolate;
+}
+
+.om-app-sidebar-primary,
+.om-app-sidebar-scroll {
+  position: relative;
+  z-index: 1;
+}
+
+.om-app-sidebar-head,
+.om-app-sidebar-bonus,
+.om-app-sidebar-upgrade,
+.om-app-sidebar-foot {
+  position: relative;
+  z-index: 2;
+  background: var(--design-shell);
+}
+
+.om-app-sidebar-hover-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--motion-radius-md);
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  opacity: 0;
+  will-change: transform, width, height, opacity;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-hover-pill {
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-hover);
+}
+
+.om-app-sidebar-hover-pill[data-visible='true'] {
+  opacity: 1;
+}
+
+.om-app-sidebar-hover-pill[data-on-active='true'] {
+  opacity: 0;
+}
+
+.om-app-sidebar-hover-pill[data-instant='true'] {
+  transition: none;
+}
+
+@media (hover: none) {
+  .om-app-sidebar-hover-pill {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-hover-pill='true'] :is(
+    .om-app-sidebar-item:not(.om-app-sidebar-external):not(.om-app-sidebar-split-main):not([data-active='true']),
+    .om-app-sidebar-split:not([data-active='true']):not([data-open='true']),
+    .om-sa-chat-row:not([data-active]):not([data-active='true']):not(:has(> .om-sa-chat-more[data-popup-open]))
+  ):hover {
+    background: transparent;
+    background-color: transparent;
+  }
+}

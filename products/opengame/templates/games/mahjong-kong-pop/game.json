@@ -1,0 +1,89 @@
+{
+  "id": "mahjong-kong-pop",
+  "title": "Mahjong Kong Pop",
+  "description": "Combine classic Chinese Mahjong Chow, Pong, and Kong melds with brisk puzzle clearing—build winning hands rapidly for explosive score combos.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap Mahjong tiles to assemble valid sequences (Chow), triplets (Pong), or quads (Kong) and clear the table.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "麻将吃碰杠",
+      "description": "国风创新玩法麻将吃碰杠：把传统麻将吃碰杠胡牌规则融入爽快消除，连杠清屏爆分超刺激！",
+      "controls": "点击挑选麻将牌组成顺子吃、刻子碰或四张杠触发消除爆分，清空牌堆通关。"
+    },
+    "ja": {
+      "title": "マージャンチーパンガン",
+      "description": "伝統的な中国式麻雀の「チョウ」「ポン」「コン」のルールをスピーディーなパズルゲームと組み合わせ、素早く勝利の手を構築して爆発的な得点を狙おう！",
+      "controls": "マジョンゲームのタイルをタップして有効なシーケンス（チョウ）、トリプル（ポン）、またはクワッド（コン）を組み合わせてテーブルをクリアしましょう。"
+    },
+    "ko": {
+      "title": "마작 먹고 튕기고 막기",
+      "description": "고전적인 중국 마작의 ‘초우’, ‘퐁’, ‘콩’ 규칙을 신속한 퍼즐 클리어 요소와 결합하여, 빠르게 유리한 핸드를 구성하고 폭발적인 점수를 얻어보세요!",
+      "controls": "마작 타일을 탭하여 유효한 순서(초우), 세 장의 조합(퐁), 또는 네 장의 조합(콩)을 만들어 테이블을 비워내세요."
+    },
+    "de": {
+      "title": "Mahjong Chow, Pong und Kong",
+      "description": "Kombinieren Sie die klassischen chinesischen Mahjong-Regeln von Chow, Pong und Kong mit dynamischen Puzzlespielen – bauen Sie schnell gewinnbringende Kombinationen auf und erzielen Sie so explosive Punktzahlen!",
+      "controls": "Tippen Sie die Mahjong-Tiles an, um gültige Sequenzen (Chow), Dreiergruppen (Pong) oder Vierergruppen (Kong) zu bilden und so den Tisch zu leeren."
+    },
+    "fr": {
+      "title": "Mahjong Chow, Pong et Kong",
+      "description": "Combinez les règles classiques du mahjong chinois (comme les combinaisons “Chow”, “Pong” et “Kong”) avec des niveaux de puzzle rapides et dynamiques : assemblez rapidement des mains gagnantes pour réaliser des combinaisons qui vous rapporteront de gros points !",
+      "controls": "Cliquez sur les tuiles de mahjong pour former des séquences valides (Chow), des trios (Pong) ou des quads (Kong) et vider la table."
+    },
+    "ru": {
+      "title": "Маджонг: Съедание, столкновение и блокировка",
+      "description": "Сочетайте классические правила китайского маджонана типов «Чао», «Понг» и «Конг» с быстрыми головоломками для очистки экрана — быстро формируйте выигрышные комбинации и получайте огромные очки!",
+      "controls": "Нажимайте на тайлы маджонана, чтобы сформировать действительные комбинации («Чао»), тройки («Понг») или квадры («Конг») и очистить игровой стол."
+    },
+    "es": {
+      "title": "Mahjong Combinaciones y Puntos Explosivos",
+      "description": "Combina los clásicos conceptos de juego del mahjong chino, como los combos “Chow”, “Pong” y “Kong”, con una dinámica de eliminación de piezas rápida y emocionante: forma combinaciones ganadoras con rapidez para obtener puntos explosivos.",
+      "controls": "Haz clic en las fichas de mahjong para formar secuencias válidas (Chow), tríos (Pong) o cuartetos (Kong) y así vaciar la mesa."
+    },
+    "pt-br": {
+      "title": "Mahjong Chow, Pong e Kong",
+      "description": "Combine as clássicas regras de Mahjong Chow, Pong e Kong com uma dinâmica de resolução de quebra-cabeças rápida e eficiente — monte mãos vencedoras com rapidez para conseguir combinações que gerem pontos explosivos!",
+      "controls": "Toque nas peças de mahjong para formar sequências válidas (Chow), trios (Pong) ou sequências de quatro peças (Kong) e limpar a mesa."
+    },
+    "it": {
+      "title": "Mahjong Chow, Pong e Kong",
+      "description": "Unisci i classici meccanismi di gioco del Mahjong cinese, come “Chow”, “Pong” e “Kong”, con un sistema di eliminazione dei pezzi veloce e dinamico: crea rapidamente combinazioni vincenti per ottenere punteggi elevati!",
+      "controls": "Tocca le tessere di mahjong per formare sequenze valide (Chow), gruppi di tre tessere (Pong) o sequenze di quattro tessere (Kong) e liberare il tavolo."
+    },
+    "tr": {
+      "title": "Mahjong Kong Eşleştirmesi",
+      "description": "Klasik Çin Mahjong oyunundaki “Chow”, “Pong” ve “Kong” mekaniklerini hızlı bulmaca çözme özelliğiyle birleştirin; patlayıcı skor kombinasyonları için hızla kazanan eller oluşturun.",
+      "controls": "Geçerli diziler (Chow), üçlüler (Pong) veya dörtlüler (Kong) oluşturmak için mahjong taşlarına tıklayın ve masayı temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#392038">
+  <title>Catch Piggy: Toy Pile Match</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Catch Piggy: Toy Pile Match">
+    <canvas id="playfield" aria-label="Toy pile. Tap visible toys to collect them." tabindex="0"></canvas>
+
+    <header class="masthead">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+      <span>THE TOY BOX</span>
+    </header>
+
+    <section id="title-screen" aria-label="Start game">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> THE TRIPLE MATCH PUZZLE <span></span></p>
+        <h1>Catch<span>Piggy<span class="title-dot">!</span></span></h1>
+        <p class="subtitle">Toy Pile Match</p>
+      </div>
+      <div class="start-panel">
+        <div class="stage-picker">
+          <button type="button" id="prev" aria-label="Previous stage">‹</button>
+          <label><span id="stage-caption">STAGE 01 / 10</span><select id="stages" aria-label="Choose stage"></select></label>
+          <button type="button" id="next" aria-label="Next stage">›</button>
+        </div>
+        <button type="button" class="primary" id="play">PLAY <span aria-hidden="true">▶</span></button>
+        <p class="tip">Pick toys from the pile. Match three of a kind.</p>
+      </div>
+    </section>
+
+    <section id="play-hud" aria-label="Game controls" hidden>
+      <div class="scoreboard">
+        <div><span id="level-label">STAGE 01</span><strong id="score">0</strong></div>
+        <div class="clock"><span id="clock-label">TIME LEFT</span><strong id="time">0:00</strong></div>
+        <button type="button" id="pause" aria-label="Pause"><span class="tool-icon" data-icon="pause" aria-hidden="true"></span></button>
+        <div class="progress" role="progressbar" aria-label="Toys matched" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-fill"></div></div>
+      </div>
+      <div class="tray-readout"><span id="tray-message">MATCH 3 OF A KIND</span><span id="tray-count">0 / 7</span></div>
+      <div class="boosters" aria-label="Power-ups">
+        <button type="button" data-boost="freeze"><span class="tool-icon" data-icon="freeze" aria-hidden="true"></span><span>Freeze</span><b>1</b></button>
+        <button type="button" data-boost="auto_match"><span class="tool-icon" data-icon="auto_match" aria-hidden="true"></span><span>Auto-Match</span><b>1</b></button>
+        <button type="button" data-boost="pop_out"><span class="tool-icon" data-icon="pop_out" aria-hidden="true"></span><span>Pop-Out</span><b>1</b></button>
+      </div>
+    </section>
+
+    <button type="button" id="sound" aria-label="Sound" aria-pressed="true"><span class="tool-icon" data-icon="sound" aria-hidden="true"></span></button>
+
+    <section id="overlay" aria-labelledby="end-title" hidden>
+      <div class="dialog">
+        <p class="eyebrow" id="end-caption"></p>
+        <h2 id="end-title"></h2>
+        <p id="end-text"></p>
+        <button type="button" class="primary" id="continue"></button>
+        <button type="button" id="replay">Play again</button>
+        <button type="button" id="home">Stage select</button>
+      </div>
+    </section>
+    <div id="announcement" class="sr-only" role="status"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

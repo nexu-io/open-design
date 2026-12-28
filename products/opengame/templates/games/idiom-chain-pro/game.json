@@ -1,0 +1,87 @@
+{
+  "id": "idiom-chain-pro",
+  "title": "Idiom Chain Pro",
+  "description": "Link timeless four-character Chinese idioms head-to-tail across crisp ink-paper stages—relaxing wordplay that boosts vocabulary effortlessly.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap candidate characters to complete intersecting four-character idiom chains.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典成语接龙",
+      "description": "国风益智经典成语接龙：首尾相连填词闯关，海量成语题库层层解锁，休闲涨知识两不误！",
+      "controls": "点击下方汉字填入空白格完成四字成语接龙，全部连成即可过关。"
+    },
+    "ja": {
+      "title": "クラシックな成語の連鎖",
+      "description": "鮮やかな墨紙のステージを通じて、時を超えた四字熟語をつなげていきましょう。リラックスした言葉遊びを通じて、自然と語彙力をアップさせることができます。",
+      "controls": "候補となる文字をタップして、交差する四字熟語の連鎖を完成させてください。"
+    },
+    "ko": {
+      "title": "고전 속담 연속 맞히기",
+      "description": "시원한 명암의 스테이지에서 시간을 초월한 중국 사자성어들을 연결하며 즐기세요. 재미있는 단어 놀이를 통해 어휘력을 쉽게 키울 수 있습니다.",
+      "controls": "대상 한자를 탭하여 교차하는 네 글자 성어 연결을 완성하세요."
+    },
+    "de": {
+      "title": "Klassische Idiom-Spiel",
+      "description": "Verbinden Sie zeitlose, vierzeilige chinesische Idiome von Anfang bis Ende auf klaren, schwarz-weißen Spielbrettern – ein entspannendes Wortspiel, das Ihr Wortschatz mühelos erweitert.",
+      "controls": "Tippen Sie die gewünschten Zeichen ein, um vierzeilige Idiom-Ketten zu vervollständigen."
+    },
+    "fr": {
+      "title": "Chain de proverbes classiques",
+      "description": "reliez des idiomes chinois de quatre caractères, intemporels, bout à bout sur des étapes délicatement dessinées en encre et papier : un jeu de mots relaxant qui vous permettra d'enrichir votre vocabulaire sans effort.",
+      "controls": "Cliquez sur les caractères candidats pour compléter les chaînes de proverbes à quatre caractères qui se croisent."
+    },
+    "ru": {
+      "title": "Классическая игра в подборку идиом",
+      "description": "Соединяйте бессмертные китайские идиомы из четырех иероглифов друг с другом на ясно очерченных этапах игры, созданных на бумаге с чернилами — это способ легко и без усилий расширить свой словарный запас, попутно наслаждаясь приятной игрой слов.",
+      "controls": "Нажмите на подходящие символы, чтобы завершить формирование пересекающихся четырехбуквенных идиоматических последовательностей."
+    },
+    "es": {
+      "title": "Clásico Juego de Secuencias de Idiomas Chinos",
+      "description": "Une de manera magistral idiomas chinos de cuatro caracteres a lo largo de escenarios vívidos creados con tinta y papel, ofreciendo un entretenido juego de palabras que te ayuda a ampliar tu vocabulario sin esfuerzo.",
+      "controls": "Haz clic en los caracteres candidatos para completar las cadenas de idiomas de cuatro caracteres que se intersecan."
+    },
+    "pt-br": {
+      "title": "Jogo de Idiomas Clássicos",
+      "description": "Conecte idiomas chineses de quatro caracteres atemporais, um após o outro, em cenários nítidos de papel e tinta. Um jogo de palavras relaxante que ajuda a expandir o vocabulário sem esforço.",
+      "controls": "Clique nos caracteres candidatos para completar as sequências de provérbios de quatro caracteres que se cruzam."
+    },
+    "it": {
+      "title": "Classici giochi di collegamento di idiomi cinesi",
+      "description": "Collega senza soluzione di continuità idiomi cinesi di quattro caratteri in sequenze ordinate su scenari realizzati con inchiostro e carta di alta qualità: un divertente gioco di parole che ti aiuterà ad ampliare facilmente il tuo vocabolario.",
+      "controls": "Tocca i caratteri candidati per completare le catene di idiomi composti da quattro caratteri che si intersecano."
+    },
+    "tr": {
+      "title": "Klasik Atasözleri Zinciri Oyunu",
+      "description": "Zamanın ötesindeki dört karakterli Çince deyimler, taze mürekkep ve kağıt üzerindeki sahnelerde birbirine bağlanarak sunulur; kelime oyunlarıyla kelime dağarcığınızı kolayca geliştirebilirsiniz.",
+      "controls": "Örtüşen dört karakterli deyim zincirlerini tamamlamak için aday karakterlere tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

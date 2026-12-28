@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pinball-rush",
+    "title": "Pinball Rush"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cfecdac80c1b9f8b803686fdf827110c88dfe6551f4e40e46d34381a47298280"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "adf720dda5539c7e4433bba7032dd68e26ddc5d2de15ff10267864fed6431fdc"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a256694b33383ef5f3a5383d5b4a9cd9998c45f4111ebdbcfa2ba3abffdaa53"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b4cac0921fcb354bb3d835dd070f09623036a890c35d6fbf3d84c256b99d2f97"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3a03690d71c86fc990be8953bde05f5ec49f8b71e45ea30e5d835fe53ed67d2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fd7597e380083de9435bbe471a94c24b96f2a7f0e2680c3d88d2a63667346393"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a791bac7eca33dade2e57ad60fdf5c6b0f07440e4a24a0f0bf34d9336f219c40"
+    }
+  ]
+}

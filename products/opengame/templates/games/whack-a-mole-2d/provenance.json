@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "whack-a-mole-2d",
+    "title": "Whack-a-Mole Arcade"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ac8e8c1ec10d610893443f34ebd289adcebc095ad8b73feaa81f7bdb2ce1398b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c73cc16e48f8c9603ff4e7faf36e75b33fcc555d6b590745759d29c3de8b5c8"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "21b58329664dd64df76839b66f90db2ad8081be391486eeba2e2df849bd90623"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7205e6b80f969edc15ca5829c0dfd21f7bf95762bfa1e26e2ba9017d26bc4e10"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b621cfca4ec3edc034c238a2e6e6da8916a5b285e95a026468582a5df2705a97"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53fc0181c2aeb3e58d162b282c1972c06e817def53bda7f5598ece999d7a3128"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5548565ebafe0c53e9e52d893b3099c7edcb9595fa5c9f0b99df1a06976caf8a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "847b50a0c835e3e005d2d776d783f4551562ca18f1a36c8eca58aaab9c7bf122"
+    }
+  ]
+}

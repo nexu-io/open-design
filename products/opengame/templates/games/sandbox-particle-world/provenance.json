@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sandbox-particle-world",
+    "title": "Particle World"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a3ad2f007304f3192ce541393a05120b7afa02b60f94c2f917274ce266ee3393"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8996597a8837fe60e90d0d24442cfc61a1dfb395310e451a736d61c9e620bcb0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c4ad25815f4df4f8712c7fdd009c70545d786f3470f9a2777f3a7e8537bdf1f2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06a9d87a48fa49202ea2d763d2fbe48d1aabd5923b71bfaada3b193e041d82e9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5165f2a13142e80c87a36913d2cc6b1905e457b13b5708c9e8bdb35ab25f3522"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3c1553feb480d0bfe4edf842d4d3d3e4c4ae86f9c9c6126150b9c85945bc3755"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c3031ae6efd63361b8f6f6b56cc7d1d15486395f136d63d28c55affd945e3dd"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

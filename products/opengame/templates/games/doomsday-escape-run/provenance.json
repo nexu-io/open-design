@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "doomsday-escape-run",
+    "title": "Doomsday Escape"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9cc3c204f933359c3daeeb3cf811664cda6d3b7f7e62f10e25936f56ffe6aa7e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3b81bc05a05bdc5b5388c2d3e1b34d88ba6f41d9527084e56ae69e40a038850"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4828eef3f0a33c8c16fc1bd6cbfc7a0a4e98f3a2c562d5c2af1beaf665ffcdda"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8456847cbce3ce8dfdcbe6755767768b1e0f4cf95c64468655fd6ec5645afcf2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e5b3a0241a4911cfa9e61342b736960f9d62b29c9cd14289a45a205ae146d000"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07ec76d4e501a4682a4c339774a07ca2e2fb378030eabca67f817c49f1ebe8e7"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8441c74f09b7a451674869412988f230eefd22375269402f510adcacd91773c2"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "59f4170172cea214b9b4e5cf4d660d9945bf811f07e15e168bd8c926493eca00"
+    }
+  ]
+}

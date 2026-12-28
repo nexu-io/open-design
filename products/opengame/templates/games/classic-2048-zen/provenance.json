@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "classic-2048-zen",
+    "title": "Classic 2048 Zen"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "28bb122b0871a97461e99ba1e305911be715185351a4e7e9cda1fbf83ba65bea"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e8e9575de5665a642f9de60bf49c769bc28a7920a7b1b16a587830f2801ab50"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f14ebc46fd1cfa4320e05929f5aaf8920ed1bab5adc03a2208ea711c5adead6"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "082885f981ea834acac20ea9df8c7ec33b84d71e9c5c9ef3b45943202705e185"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e43d0ee3baa0ab5905c2bd3c3cd1d10b234db3a14953553146c246e0fbd9f675"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4822fe3cb4e97196dd5695fd19596216370ec005b1b56a9dbae24ef3a4c6e592"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eef09d27ee546bb7fb3ad15e1daafb89f941f7730a739a9bbb96a442c849f449"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a8fff17c07d8d15196eb439a7b23ab518b17a095a53a71867bd035a7840ad25"
+    }
+  ]
+}

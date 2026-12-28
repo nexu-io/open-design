@@ -1,0 +1,112 @@
+{
+  "zh-CN": {
+    "Not saved to Assets": "未存入素材库",
+    "Saved to Assets": "已存入素材库",
+    "Too large to save to Assets": "文件过大，无法存入素材库",
+    "Over the Assets storage limit, not saved": "超出素材库存储限制，未存入",
+    "Could not save to Assets": "存入素材库失败",
+    "Saving to Assets…": "正在存入素材库…",
+    "View in Assets": "在素材库中查看",
+    "Save to Assets": "存入素材库",
+    "Could not save to Assets. Please try again.": "存入素材库失败，请重试。"
+  },
+  "ja": {
+    "Not saved to Assets": "アセットに未保存",
+    "Saved to Assets": "アセットに保存済み",
+    "Too large to save to Assets": "サイズが大きすぎてアセットに保存できません",
+    "Over the Assets storage limit, not saved": "アセットの保存制限を超えたため保存されていません",
+    "Could not save to Assets": "アセットに保存できませんでした",
+    "Saving to Assets…": "アセットに保存中…",
+    "View in Assets": "アセットで表示",
+    "Save to Assets": "アセットに保存",
+    "Could not save to Assets. Please try again.": "アセットに保存できませんでした。もう一度お試しください。"
+  },
+  "ko": {
+    "Not saved to Assets": "에셋에 저장되지 않음",
+    "Saved to Assets": "에셋에 저장됨",
+    "Too large to save to Assets": "파일이 너무 커서 에셋에 저장할 수 없음",
+    "Over the Assets storage limit, not saved": "에셋 저장 한도를 초과해 저장되지 않음",
+    "Could not save to Assets": "에셋에 저장하지 못함",
+    "Saving to Assets…": "에셋에 저장하는 중…",
+    "View in Assets": "에셋에서 보기",
+    "Save to Assets": "에셋에 저장",
+    "Could not save to Assets. Please try again.": "에셋에 저장하지 못했습니다. 다시 시도하세요."
+  },
+  "de": {
+    "Not saved to Assets": "Nicht in Assets gespeichert",
+    "Saved to Assets": "In Assets gespeichert",
+    "Too large to save to Assets": "Zu groß zum Speichern in Assets",
+    "Over the Assets storage limit, not saved": "Über dem Speicherlimit für Assets, nicht gespeichert",
+    "Could not save to Assets": "Speichern in Assets fehlgeschlagen",
+    "Saving to Assets…": "Wird in Assets gespeichert…",
+    "View in Assets": "In Assets ansehen",
+    "Save to Assets": "In Assets speichern",
+    "Could not save to Assets. Please try again.": "Speichern in Assets fehlgeschlagen. Bitte erneut versuchen."
+  },
+  "fr": {
+    "Not saved to Assets": "Non enregistré dans les ressources",
+    "Saved to Assets": "Enregistré dans les ressources",
+    "Too large to save to Assets": "Trop volumineux pour les ressources",
+    "Over the Assets storage limit, not saved": "Limite de stockage des ressources dépassée, non enregistré",
+    "Could not save to Assets": "Échec de l’enregistrement dans les ressources",
+    "Saving to Assets…": "Enregistrement dans les ressources…",
+    "View in Assets": "Voir dans les ressources",
+    "Save to Assets": "Enregistrer dans les ressources",
+    "Could not save to Assets. Please try again.": "Échec de l’enregistrement dans les ressources. Veuillez réessayer."
+  },
+  "ru": {
+    "Not saved to Assets": "Не сохранено в ресурсах",
+    "Saved to Assets": "Сохранено в ресурсах",
+    "Too large to save to Assets": "Слишком большой файл для ресурсов",
+    "Over the Assets storage limit, not saved": "Превышен лимит хранилища ресурсов, не сохранено",
+    "Could not save to Assets": "Не удалось сохранить в ресурсах",
+    "Saving to Assets…": "Сохранение в ресурсах…",
+    "View in Assets": "Открыть в ресурсах",
+    "Save to Assets": "Сохранить в ресурсах",
+    "Could not save to Assets. Please try again.": "Не удалось сохранить в ресурсах. Повторите попытку."
+  },
+  "es": {
+    "Not saved to Assets": "No guardado en Recursos",
+    "Saved to Assets": "Guardado en Recursos",
+    "Too large to save to Assets": "Demasiado grande para guardar en Recursos",
+    "Over the Assets storage limit, not saved": "Supera el límite de almacenamiento de Recursos; no se guardó",
+    "Could not save to Assets": "No se pudo guardar en Recursos",
+    "Saving to Assets…": "Guardando en Recursos…",
+    "View in Assets": "Ver en Recursos",
+    "Save to Assets": "Guardar en Recursos",
+    "Could not save to Assets. Please try again.": "No se pudo guardar en Recursos. Inténtalo de nuevo."
+  },
+  "pt-BR": {
+    "Not saved to Assets": "Não salvo em Recursos",
+    "Saved to Assets": "Salvo em Recursos",
+    "Too large to save to Assets": "Grande demais para salvar em Recursos",
+    "Over the Assets storage limit, not saved": "Excede o limite de armazenamento de Recursos; não foi salvo",
+    "Could not save to Assets": "Não foi possível salvar em Recursos",
+    "Saving to Assets…": "Salvando em Recursos…",
+    "View in Assets": "Ver em Recursos",
+    "Save to Assets": "Salvar em Recursos",
+    "Could not save to Assets. Please try again.": "Não foi possível salvar em Recursos. Tente novamente."
+  },
+  "it": {
+    "Not saved to Assets": "Non salvato in Risorse",
+    "Saved to Assets": "Salvato in Risorse",
+    "Too large to save to Assets": "Troppo grande per salvarlo in Risorse",
+    "Over the Assets storage limit, not saved": "Supera il limite di archiviazione delle Risorse, non salvato",
+    "Could not save to Assets": "Impossibile salvare in Risorse",
+    "Saving to Assets…": "Salvataggio in Risorse…",
+    "View in Assets": "Visualizza in Risorse",
+    "Save to Assets": "Salva in Risorse",
+    "Could not save to Assets. Please try again.": "Impossibile salvare in Risorse. Riprova."
+  },
+  "tr": {
+    "Not saved to Assets": "Varlıklara kaydedilmedi",
+    "Saved to Assets": "Varlıklara kaydedildi",
+    "Too large to save to Assets": "Varlıklara kaydetmek için çok büyük",
+    "Over the Assets storage limit, not saved": "Varlık depolama sınırı aşıldı, kaydedilmedi",
+    "Could not save to Assets": "Varlıklara kaydedilemedi",
+    "Saving to Assets…": "Varlıklara kaydediliyor…",
+    "View in Assets": "Varlıklarda görüntüle",
+    "Save to Assets": "Varlıklara kaydet",
+    "Could not save to Assets. Please try again.": "Varlıklara kaydedilemedi. Lütfen tekrar deneyin."
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "id": "phantom-shooter",
+  "title": "Phantom Shooter",
+  "description": "Line up slick action-movie shots as a stealth agent—aim clean angles, neutralize rival henchmen in rapid firefights, and clear every tactical stage.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold and drag to aim your laser sight, release to fire crisp shots, and clear all targets in each mission.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "幽灵射手",
+      "description": "爽快特工潜行枪战闯关：化身王牌幽灵特工拉线精准瞄准，枪枪爆头或巧借角度干脆利落清剿全员目标！",
+      "controls": "按住拖动控制射击方向与瞄准线，松手开火消灭关卡内全部敌人。"
+    },
+    "ja": {
+      "title": "ファントム・シューター",
+      "description": "ステルスエージェントとして、アクション映画のような見事なショットを連発し、絶妙な角度から狙いを定め、速射戦で敵の手下たちを次々と倒し、すべての戦術ステージをクリアしよう。",
+      "controls": "レーザーサイトをホールドしてドラッグすると照準が合い、手を離すと正確に発射できます。各ミッションで設定されたすべてのターゲットを倒してください。"
+    },
+    "ko": {
+      "title": "퍼펫 슈터",
+      "description": "은밀 요원으로서 스릴 넘치는 액션 영화 같은 장면들을 연출해 보세요. 정확한 각도에서 조준하여 적의 부하들을 빠르게 제거하고, 모든 전술적 장애물들을 깨끗이 제거해 나가세요.",
+      "controls": "레이저 조준기를 조작하려면 클릭하고 드래그하여 조준한 후, 버튼을 놓아 정확히 사격하여 각 미션의 모든 목표물을 제거하세요."
+    },
+    "de": {
+      "title": "Phantomschütze",
+      "description": "Stelle dich als heimlicher Agent in actionreichen Szenen ein – zielle aus perfekten Winkeln, neutralisiere rivalisierende Handlanger in schnellen Schusswechseln und erledige alle Ziele auf jeder taktischen Ebene.",
+      "controls": "Halten Sie die Steuerung fest und ziehen Sie sie, um die Schussrichtung und die Ziellinie anzupassen; lassen Sie sie los, um präzise Schüsse abzufeuern und alle Ziele in jeder Mission zu eliminieren."
+    },
+    "fr": {
+      "title": "Tireur fantôme",
+      "description": "Alignez-vous avec les scènes d'action spectaculaires des films d'action : visez depuis des angles idéaux, neutralisez les hommes de main de vos rivaux lors de fusillades rapides, et nettoyez chaque étape tactique.",
+      "controls": "Tenez et tirez pour ajuster la direction du viseur laser, lâchez pour tirer des coups précis et éliminez tous les cibles dans chaque mission."
+    },
+    "ru": {
+      "title": "Призрачный стрелок",
+      "description": "Применяйте классические сцены из боевиков в качестве тайного агента: выбирайте удачные углы обстрела, быстро уничтожайте вражеских подручных в перестрелках и преодолевайте каждый тактический этап.",
+      "controls": "Удерживайте и перетаскивайте контроллер, чтобы настроить направление лазерного прицела; отпустите его, чтобы открыть огонь и уничтожить всех врагов на уровне. Так вы выполните все задачи в каждой миссии."
+    },
+    "es": {
+      "title": "Tirador fantasma",
+      "description": "Aliniee secuencias cinematográficas de acción mientras actúas como un agente encubierto: apunta desde ángulos óptimos, neutraliza a los secuaces enemigos en enfrentamientos rápidos y supera con éxito cada etapa táctica.",
+      "controls": "Mantén presionado y arrastra para ajustar la dirección del disparo y la línea de visión; suelta para disparar con precisión y elimina a todos los objetivos en cada misión."
+    },
+    "pt-br": {
+      "title": "Atirador fantasma",
+      "description": "Alinhe sequências cinematográficas de ação intensa enquanto agente furtivo: aponte em ângulos precisos, neutralize os capangas rivais em tiroteios rápidos e elimine todos os alvos em cada fase tática.",
+      "controls": "Segure e arraste para direcionar o visor a laser, solte para atirar com precisão e elimine todos os alvos em cada missão."
+    },
+    "it": {
+      "title": "Tiratore fantasma",
+      "description": "Assumi il ruolo di un agente segreto e sferra attacchi veloci e precisi come in un film d’azione: mira da angolazioni strategiche, neutralizza i nemici in rapidi scontri a fuoco e supera ogni fase del livello con efficacia.",
+      "controls": "Tenete premuto e trascinate per mirare con il mirino laser, rilasciate per sparare colpi precisi e eliminate tutti gli obiettivi in ogni missione."
+    },
+    "tr": {
+      "title": "Hayalet Nişancı",
+      "description": "Bir gizli ajan olarak akıcı aksiyon filmi sahneleri gibi hareket edin; doğru açılardan nişan alın, hızlı çatışmalarda rakip adamları etkisiz hale getirin ve her taktiksel aşamayı başarıyla geçin.",
+      "controls": "Lazer nişangahınızı hedeflemek için basılı tutup sürükleyin, ateş etmek için bırakın; her görevde tüm hedefleri yok edin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

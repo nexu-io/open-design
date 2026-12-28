@@ -1,0 +1,88 @@
+{
+  "id": "bubble-bath-pop",
+  "title": "Bubble Bath Pop",
+  "description": "Pop shimmering rainbow soap bubbles rising across a playful bathtub arena—chain sparkling bursts before bubbles float away.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Aim and shoot bubbles into matching color groups to pop sparkling soapy chains.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "浴室打水泡",
+      "description": "清新欢乐休闲浴室打水泡：瞄准升腾的七彩肥皂泡泡连发射击触发满屏爆裂，清脆解压一局接一局！",
+      "controls": "瞄准发射彩色泡泡凑齐同色爆破，清空全场水泡赢取高分。"
+    },
+    "ja": {
+      "title": "バスタブで泡を作る",
+      "description": "遊び心あふれるバスタブのアリーナで、キラキラと輝く虹色の石鹸泡が上昇していき、次々と爆裂を起こしながら消えていく。",
+      "controls": "同じ色のバブルを狙って撃ち、キラキラと輝く石の連鎖を爆破しましょう。"
+    },
+    "ko": {
+      "title": "목욕탕에서 거품 만들기",
+      "description": "재미있는 욕조 공간에서 솟아오르는 무지갯빛 비누 거품들, 거품들이 사라지기 전에 연이어 터지며 화면을 가득 채우는 반짝임… 이것이 바로 ‘청신 즐거운 휴식용 욕조 거품놀이’입니다!",
+      "controls": "동일한 색상의 거품들을 조준하여 터뜨려 반짝이는 비누 거품 사슬을 제거하세요."
+    },
+    "de": {
+      "title": "Badewasserblasen",
+      "description": "Schimmernde, regenbogenfarbene Seifenblasen steigen in einer verspielten Badewannenumgebung auf, lösen eine Kette funkelnder Explosionen aus, bevor sie schließlich davonschweben.",
+      "controls": "Zielen Sie und schießen Sie Bubbles in gleichfarbige Gruppen, um funkelnde, seifige Ketten zum Platzen zu bringen."
+    },
+    "fr": {
+      "title": "Bulle de bain",
+      "description": "Des bulles de savon arc-en-ciel scintillantes s’élèvent dans une baignoire ludique : de multiples éclats lumineux se succèdent avant que les bulles ne disparaissent.",
+      "controls": "Ciblez et tirez des bulles de la même couleur pour faire éclater les chaînes scintillantes de mousse."
+    },
+    "ru": {
+      "title": "Пузырьки в ванне",
+      "description": "Радужные мыльные пузырьки, взлетающие над игровой ванной, вызывают серию блестящих взрывов перед тем, как исчезнуть.",
+      "controls": "Направляйте и стреляйте в пузырьки соответствующих цветов, чтобы разрушить блестящие мыльные цепочки."
+    },
+    "es": {
+      "title": "Burbujas en el baño",
+      "description": "Burbujas de jabón de arcoíris que se elevan en un ambiente de baño relajante y divertido: disparos precisos contra estas burbujas que estallan en una explosión de colores, ofreciendo un momento de relajación y diversión uno tras otro.",
+      "controls": "Apunta y dispara burbujas del mismo color para hacer estallar las cadenas de espuma brillante."
+    },
+    "pt-br": {
+      "title": "Bolhas de Banho",
+      "description": "Bolhas de sabão coloridas e cintilantes subindo em uma alegre arena de banheira: disparos precisos contra essas bolhas desencadeiam uma explosão de cores por toda a tela, proporcionando momentos de relaxamento e diversão!",
+      "controls": "Aponte e dispare bolhas da mesma cor para quebrar as cadeias de bolhas espumosas."
+    },
+    "it": {
+      "title": "Bolle di sapone nel bagno",
+      "description": "Sfere di sapone arcobaleno scintillanti che si sollevano nell’arena di una vasca da bagno allegra e giocosa: una serie di esplosioni luminose prima che le bolle scompaiano nell’aria.",
+      "controls": "Mirare e sparare bolle dello stesso colore per far esplodere le catene di bolle scintillanti e schiumose."
+    },
+    "tr": {
+      "title": "Banyoda Köpük Oyunu",
+      "description": "Eğlenceli bir banyo küveti ortamında yükselen, ışıltılı gökkuşağı rengindeki sabun köpükleri… Köpükler uçup giderken ardı ardına patlayarak ekranı dolduruyorlar. Taze ve rahatlatıcı bir oyun… Bölüm bölüm devam ediyor!",
+      "controls": "Aynı renk gruplarındaki baloncukları hedef alıp ateşleyin; böylece ışıldayan, sabunumsu zincirleri patlatın."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-organizing-unpack",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

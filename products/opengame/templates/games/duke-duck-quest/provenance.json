@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "duke-duck-quest",
+    "title": "Duke Duck Adventure"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0115cb953582f2be4c93935643999e01c05d8c5765a92af876df6c3233f8c03f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c21959d776c61e813f3a715e722e213d5b72ae4a0631693585ef195c4707407"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "169c5c1a089611a5ae4c02692ce0273208da588098ea2cc98dfe2024db4f52b4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2bcbd781587c133b63c67ff9157bb856b123def12c609217efaf0e40249fd86b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "22fb7ea367215e2ecefd8908e15dba2d26599219bb747884076eac2159a6e53e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1556edec992149b149776e4bd651f50df616229c188a99eef9bb4f6fb95e6edf"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a8cf2791941da5c8936fb214118bcc541ac1c90fe69e1375b03d83c2ed788f58"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "630cec8fb768d34ad84a760271ed32cd56b79ef52576cce779230482cd6e4970"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# @title: Champion Trophy Chalice
+# @desc: Victory reward goblet with stepped plinth, revolved ornate cup, mirrored bezier scroll handles, and crown gem
+# @movable:
+# @param cup_h = 1.65 | 1.1..2.4 | Overall trophy height (m)
+cup_h = 1.65
+
+# Stepped hexagonal trophy plinth
+plinth = cyl(0.56, 0.22, segs=6, z0=0) | bevel("top_rim", 0.04, segs=2)
+  | add(cyl(0.44, 0.14, segs=6, z0=0.20) | bevel("top_rim", 0.03))
+  | mat("secondary", color=(0.24, 0.26, 0.32), metallic=0.20, roughness=0.55)
+
+# Graceful revolved chalice body (hollow top rim!)
+cup = revolve([
+  (0.0, 0.32), (0.34, 0.32), (0.28, 0.40), (0.11, 0.50),
+  (0.16, 0.64), (0.10, 0.78), (0.24, 0.92), (0.44, 1.16),
+  (0.50, 1.46), (0.54, cup_h), (0.46, cup_h), (0.42, 1.44),
+  (0.32, 1.12), (0.14, 0.98), (0.0, 0.98)
+], segs=24) | smooth(35)
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.90, roughness=0.22)
+
+# Twin bezier swept scroll handles
+_handle_path = bezier([(0.44, 0, 1.48), (0.78, 0, 1.56), (0.82, 0, 1.14), (0.34, 0, 0.98)], segs=22)
+_handle_r = sweep([(-0.042, -0.028), (0.042, -0.028), (0.032, 0.028), (-0.032, 0.028)], _handle_path, scale_end=0.80)
+handles = _handle_r | add(_handle_r | mirror(x))
+  | mat("primary", color=(0.94, 0.84, 0.56), metallic=0.85, roughness=0.24)
+
+# Front plaque badge + levitating star gem above cup
+plaque = box(0.36, 0.06, 0.14) | bevel("vertical", 0.02) | move(0, -0.49, 0.11)
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.40, roughness=0.30)
+
+crown_gem = loft([
+  (0.0, [(0.01,0),(0,0.01),(-0.01,0),(0,-0.01)]),
+  (0.18, [(0.16,0),(0,0.16),(-0.16,0),(0,-0.16)]),
+  (0.36, [(0.01,0),(0,0.01),(-0.01,0),(0,-0.01)])
+]) | move(0, 0, cup_h - 0.16)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.10)

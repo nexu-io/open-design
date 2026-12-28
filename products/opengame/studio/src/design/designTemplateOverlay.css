@@ -1,0 +1,39 @@
+.om-design-tpl-remix-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--motion-space-24);
+  background: var(--motion-overlay);
+}
+
+.om-design-tpl-remix-card {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-12);
+  padding: var(--motion-space-14) var(--motion-space-20);
+  border-radius: var(--motion-radius-lg);
+  border: 1px solid var(--motion-border);
+  background: var(--motion-bg);
+  color: var(--motion-text);
+  box-shadow: var(--motion-shadow-lg);
+}
+
+.om-design-tpl-remix-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-2);
+}
+
+.om-design-tpl-remix-copy strong {
+  font-size: var(--motion-text-sm);
+  font-weight: 600;
+  color: var(--motion-text);
+}
+
+.om-design-tpl-remix-copy span {
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+}

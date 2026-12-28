@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1118">
+  <title>Warfield Tactics</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Warfield Tactics">
+    <canvas id="field" aria-label="Battlefield. Drag or tap a soldier and a destination. With the board focused, use the arrow keys and Enter to deploy." tabindex="-1"></canvas>
+    <section id="hud" class="hud" hidden aria-label="Battle status">
+      <div class="chapter"><span id="stage-number" class="eyebrow"></span><span id="score" class="score"></span></div>
+      <h1 id="stage-name"></h1>
+      <div class="orders"><span id="enemy-count"></span><i></i><span id="ally-count"></span></div>
+    </section>
+
+    <section id="title-screen" class="screen title-screen" aria-labelledby="game-title">
+      <div class="rule" aria-hidden="true"><i></i></div>
+      <h1 id="game-title">Warfield<br><em>Tactics</em></h1>
+      <p class="title-caption">Build your formation. Win the field.</p>
+      <label class="stage-field"><span class="eyebrow">Stage</span><select id="stage-select" aria-label="Select stage"></select></label>
+      <button id="play" class="primary" type="button">Play<span class="arrow" aria-hidden="true"></span></button>
+    </section>
+
+    <section id="controls" class="controls" hidden aria-label="Formation orders">
+      <p id="brief" class="brief"></p>
+      <div id="roster" class="roster" aria-label="Troop counters"></div>
+      <button id="battle" class="primary" type="button">Battle<span class="arrow" aria-hidden="true"></span></button>
+    </section>
+
+    <section id="modal" class="screen modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="rule" aria-hidden="true"><i></i></div>
+      <p id="modal-kicker" class="eyebrow"></p>
+      <h2 id="modal-title"></h2>
+      <p id="modal-detail"></p>
+      <button id="modal-action" class="primary" type="button"></button>
+      <button id="modal-exit" class="quiet" type="button">Stage selection</button>
+    </section>
+
+    <div class="utilities">
+      <button id="sound" class="quiet" type="button" aria-pressed="false">Sound on</button>
+      <button id="pause" class="quiet" type="button" hidden>Pause</button>
+    </div>
+    <div id="announcement" class="sr-only" aria-live="polite"></div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "save-the-dog",
+    "title": "Save the Pup"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "7d486c17f9da3229776ba1f8a3ac81ce72fd2b08b00d55bb2414760641b8fbf1"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "63bc9c5090aeb0c63b80fe54a9c941c668773100d98812516b7703a0aaffdc22"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "137bbe0e0fcadbfca73271cc90fd47e709d8e6a568264a687b1b56d980598482"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "16277b2dd188cb53cbcd2610d865b3264970a78e8c0be2dd714e037e9c6b51b3"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cec754454f3b6f819ea359edb0800200990a7410fd3a982b9ee317510a93ac19"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b9fcce83ae875783c29843f29931e995232dbef5fc201772d32af81ce731718c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fe8151d1dd5f9f52391a7a322e0f06af771c5758a4f93907631f7aa9cd907f3c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5528819053eeb31a590aee200c9ceb4d843274f690cd9d639b4bd26badf7e22e"
+    }
+  ]
+}

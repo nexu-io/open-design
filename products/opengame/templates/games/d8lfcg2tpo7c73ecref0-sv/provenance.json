@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8lfcg2tpo7c73ecref0-sv",
+    "title": "Your Nightmare Hunt"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9308664b4f807f74bb20dd32aee5b378e9155e211ad2c3550a74ede96f6177e6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "45ee876d436bab0309b24d3beab61b516fab31a52bbed3097d017fbfb477904b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "09765365c02839744383b2cf0bdaef0cab072f7bcf0113667af17c954e173b3f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b110d3feec615bdcf9255e3ee158ac4fa8a530d8413bf7b99c678eeece71972f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ce81cb5d623a08ca87d28405970d388c01244c4c63264070c340c5c63159a812"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9092e9cbc9ad5e7f4a06732e21567c869a0232386b79caa46caf27a628e31a29"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd7043cfc703cd14e44a32a7dfb57722fb4df3cb2aaa96628d321a064239144a"
+    }
+  ]
+}

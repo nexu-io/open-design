@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1021">
+  <title>Block Blast Master</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Block Blast Master">
+    <canvas id="scene" tabindex="0" aria-label="Block puzzle board. Use 1, 2 or 3 to choose a shape, arrow keys to move it, and Enter to place it." aria-describedby="help"></canvas>
+    <div class="shell" id="play-ui">
+      <header class="masthead">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>BLOCK BLAST <em>MASTER</em></span>
+      </header>
+      <section class="hud" aria-label="Game status">
+        <div class="score"><span>Score</span><strong id="score">0</strong></div>
+        <div class="stat"><span>Best</span><strong id="best">0</strong></div>
+        <div class="stat"><span>Combo</span><strong id="combo">—</strong></div>
+      </section>
+      <div class="stage">
+        <div class="objective">
+          <div class="stage-copy"><strong id="stage-name"></strong><span id="goal"></span></div>
+          <progress id="progress" aria-label="Stage goal" max="1" value="0"></progress>
+        </div>
+      </div>
+      <div id="board" aria-hidden="true"></div>
+      <div class="tray-label">SHAPE TRAY</div>
+      <div id="tray" aria-hidden="true"></div>
+      <footer class="footer">
+        <button id="pause" type="button" class="icon-button" aria-label="Pause" title="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+        <p id="help">Drag a shape. Fill a row or column.</p>
+        <button id="sound" type="button" class="icon-button" aria-label="Mute sound" aria-pressed="false" title="Mute sound"><span class="sound-icon" aria-hidden="true"></span></button>
+      </footer>
+    </div>
+    <div class="overlay" id="overlay">
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <div class="emblem" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <h1 id="panel-title">BLOCK BLAST <span>MASTER</span></h1>
+        <p id="panel-copy">Fit the shapes. Clear the lines.<br>Keep the combo alive.</p>
+        <div id="mode-row" class="mode-row">
+          <label for="mode">Mode</label>
+          <select id="mode"></select>
+        </div>
+        <button class="primary" id="primary" type="button" data-action="start">Play</button>
+        <div class="secondary-row">
+          <button id="retry" class="secondary" type="button" hidden>Restart</button>
+          <button id="menu" class="secondary" type="button" hidden>Stage select</button>
+        </div>
+      </section>
+    </div>
+    <p class="sr-only" id="announcement" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

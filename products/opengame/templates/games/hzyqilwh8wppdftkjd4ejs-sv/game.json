@@ -1,0 +1,80 @@
+{
+  "id": "hzyqilwh8wppdftkjd4ejs-sv",
+  "title": "Flappy Bingle",
+  "description": "A mobile-first Flappy Bird-style canvas game. Tap/click anywhere to start and flap, dodge pipes, collect powerups, and earn stars. Includes 50 level goals plus many endless variants, moving pipes, shields, shrink/ghost/slow/double/invincible/freeze/float/5x boosts, high scores, unlockable color skins, shop, and how-to-play screens. Minimal flat style: light gray background, black pipes, bold uppercase UI, red/yellow accents. Progress persists in localStorage; Tone.js synth sounds are used.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/5070faf3735bddebefd6f3124237868fd2faa0ffc622b643e5392be2cf809144",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "飞翔小鸟 Bingle",
+      "description": "一款移动端优先的《像素鸟》风格画布游戏。轻点或点击屏幕任意位置即可开始并振翅飞翔，躲避管道、收集增益道具并赢取星星。游戏包含 50 个关卡目标与多种无尽模式变体，提供移动管道、护盾，以及缩小、幽灵、减速、双倍、无敌、冻结、漂浮、5 倍积分等强化效果，还支持高分记录、可解锁配色皮肤、商店与玩法说明界面。采用极简扁平美术风格：浅灰背景、黑色管道、醒目大写字母界面配以红黄点缀，进度保存于本地存储，并搭配合成器音效。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Flappy Bingle",
+      "description": "モバイル向けのFlappy Bird風キャンバスアクションゲーム。画面をタップ・クリックしてスタート＆羽ばたき、障害物のパイプをよけながらパワーアップアイテムやスターを集めよう。50種類のステージ目標に加え、多彩なエンドレスモード、動くパイプ、シールドや縮小・ゴースト・スロー・ダブル・無敵・フリーズ・フロート・5倍ブーストなどの強化効果を搭載。ハイスコア記録、アンロック可能なカラースキン、ショップ、遊び方ガイドも完備しています。ライトグレーの背景に黒いパイプ、赤と黄色のアクセントを効かせたミニマルなフラットデザインに、Tone.jsによるシンセサウンドを採用。進行状況はlocalStorageに自動保存されます。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Flappy Bingle",
+      "description": "모바일 환경에 최적화된 플래피 버드 스타일의 캔버스 게임입니다. 화면 아무 곳이나 탭하거나 클릭해 시작하고 날아올라 파이프를 피하며 파워업과 별을 모아보세요. 50개의 스테이지 목표와 다양한 무한 모드, 움직이는 파이프, 보호막, 축소·고스트·슬로우·더블·무적·프리즈·플로트·5배 부스트 등 다채로운 효과를 지원합니다. 최고 기록 저장, 잠금 해제 가능한 컬러 스킨, 상점, 플레이 방법 안내 화면도 갖추고 있습니다. 밝은 회색 배경과 검은 파이프, 굵은 대문자 UI, 빨강/노랑 포인트의 미니멀 플랫 스타일과 Tone.js 신스 사운드를 적용했으며, 진행 상황은 localStorage에 저장됩니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Flappy Bingle",
+      "description": "Ein für Mobilgeräte optimiertes Canvas-Spiel im Stil von Flappy Bird. Tippe oder klicke irgendwo, um zu starten und zu flattern, weiche Röhren aus, sammle Power-ups und verdiene Sterne. Dich erwarten 50 Levelziele sowie zahlreiche Endlos-Varianten, bewegliche Röhren, Schilde und Boosts wie Schrumpfen, Geist, Zeitlupe, Doppelpunkte, Unverwundbarkeit, Einfrieren, Schweben und 5x-Multiplikator – inklusive Highscores, freischaltbaren Farbskins, Shop und Spielanleitung. Minimalistischer Flat-Stil mit hellgrauem Hintergrund, schwarzen Röhren, markanter Großbuchstaben-UI, rot-gelben Akzenten und Tone.js-Synth-Sounds. Der Fortschritt wird im localStorage gespeichert.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Flappy Bingle",
+      "description": "Un jeu sur canvas inspiré de Flappy Bird, pensé d'abord pour le mobile. Touchez ou cliquez n'importe où pour démarrer et battre des ailes, évitez les tuyaux, ramassez des bonus et gagnez des étoiles. Profitez de 50 objectifs de niveau ainsi que de nombreuses variantes infinies, de tuyaux mobiles, de boucliers et de bonus variés (rétrécissement, fantôme, ralenti, double, invincibilité, gel, flottement et x5), avec meilleurs scores, skins de couleur à débloquer, boutique et écran d'aide. Style plat minimaliste mêlant fond gris clair, tuyaux noirs, interface en majuscules audacieuses et touches rouge/jaune, accompagné de sons synthé Tone.js. La progression est sauvegardée dans le localStorage.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Flappy Bingle",
+      "description": "Мобильная аркада на Canvas в духе Flappy Bird. Нажимайте в любом месте экрана, чтобы взлететь и махать крыльями, уклоняйтесь от труб, собирайте усиления и зарабатывайте звёзды. Вас ждут 50 целевых уровней и множество бесконечных режимов, движущиеся трубы, щиты и бонусы: уменьшение, призрак, замедление, удвоение, неуязвимость, заморозка, парение и ускорение 5x, а также рекорды, открываемые цветовые скины, магазин и экран обучения. Минималистичный плоский дизайн со светло-серым фоном, чёрными трубами, крупным интерфейсом и красно-жёлтыми акцентами дополнен синтезаторным звуком Tone.js, а прогресс сохраняется в localStorage.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Flappy Bingle",
+      "description": "Un juego en canvas al estilo Flappy Bird diseñado para móviles. Toca o haz clic en cualquier parte para empezar y aletear, esquiva tuberías, recoge potenciadores y gana estrellas. Incluye 50 objetivos de nivel y múltiples variantes infinitas, tuberías móviles, escudos y mejoras como encogimiento, fantasma, cámara lenta, puntos dobles, invencibilidad, congelación, flotación y potenciador x5, además de puntuaciones máximas, aspectos de color desbloqueables, tienda y pantalla de instrucciones. Estilo plano minimalista con fondo gris claro, tuberías negras, interfaz en mayúsculas llamativa, acentos rojos y amarillos y audio sintetizado con Tone.js. El progreso se guarda en localStorage.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Flappy Bingle",
+      "description": "Um jogo em canvas no estilo Flappy Bird feito primeiro para celular. Toque ou clique em qualquer lugar para começar e bater asas, desvie dos canos, pegue poderes e conquiste estrelas. Conta com 50 objetivos de fase e diversas variações infinitas, canos móveis, escudos e bônus de encolher, fantasma, câmera lenta, pontos em dobro, invencibilidade, congelar, flutuar e 5x, além de recordes, visuais de cores desbloqueáveis, loja e tela de instruções. Visual flat minimalista com fundo cinza-claro, canos pretos, interface em letras maiúsculas marcantes, detalhes em vermelho/amarelo e sons sintetizados com Tone.js. O progresso fica salvo no localStorage.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Flappy Bingle",
+      "description": "Un gioco canvas in stile Flappy Bird pensato per il mobile. Tocca o clicca ovunque per iniziare e battere le ali, schiva i tubi, raccogli potenziamenti e ottieni stelle. Include 50 obiettivi di livello e tante varianti infinite, tubi mobili, scudi e bonus come rimpicciolimento, fantasma, rallentatore, punteggio doppio, invincibilità, congelamento, fluttuazione e moltiplicatore 5x, oltre a record, skin di colore sbloccabili, negozio e schermata guida. Stile flat minimale con sfondo grigio chiaro, tubi neri, interfaccia in maiuscolo deciso, accenti rossi e gialli e suoni synth Tone.js. I progressi vengono salvati in localStorage.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Flappy Bingle",
+      "description": "Mobil öncelikli, Flappy Bird tarzı bir canvas oyunu. Başlamak ve kanat çırpmak için herhangi bir yere dokunun veya tıklayın, borulardan kaçın, güçlendiricileri toplayın ve yıldız kazanın. 50 seviye hedefinin yanı sıra birçok sonsuz mod, hareketli borular, kalkanlar ve küçülme, hayalet, yavaşlatma, iki kat puan, yenilmezlik, dondurma, süzülme ve 5x güçlendirmeleri, yüksek skorlar, açılabilir renk görünümleri, mağaza ve nasıl oynanır ekranları içerir. Açık gri arka plan, siyah borular, kalın büyük harfli arayüz, kırmızı/sarı vurgular ve Tone.js synth sesleriyle minimalist düz tasarıma sahiptir; ilerleme localStorage üzerinde saklanır.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

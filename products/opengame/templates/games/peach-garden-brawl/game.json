@@ -1,0 +1,80 @@
+{
+  "id": "peach-garden-brawl",
+  "title": "Peach Garden Brawl",
+  "description": "Command chibi Three Kingdoms heroes in explosive tactical skirmishes—chain ultimate combos and conquer rival warlords.",
+  "genre": "strategy",
+  "genreId": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap hero portraits and formation slots to deploy your lineup and unleash ultimate abilities during combat.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "三国桃园乱斗",
+      "description": "Q 版三国策略乱斗 RPG：集结桃园名将自由搭配阵容，手动释放炫酷合击必杀技横扫千军。",
+      "controls": "布阵上阵武将进入战斗，怒气蓄满后点击武将头像释放大招。"
+    },
+    "ja": {
+      "title": "桃園乱闘・三国バトル",
+      "description": "ちびキャラ三国武将が暴れ回るド派手な戦略乱闘！連携必殺技を決めて群雄をなぎ倒そう。",
+      "controls": "武将を陣形に配置して出撃し、ゲージが溜まったらアイコンをタップしてド派手な必殺技を発動しよう。"
+    },
+    "ko": {
+      "title": "도원결의 난투 삼국",
+      "description": "귀여운 SD 삼국지 영웅들을 지휘해 통쾌한 전략 난투를 펼치고 궁극기 콤보로 적장을 제압하세요.",
+      "controls": "영웅 초상화와 진형 슬롯을 탭해 출전시키고, 전투 중 분노가 차면 궁극기를 발동하세요."
+    },
+    "es": {
+      "title": "Batalla del Jardín de Melocotón",
+      "description": "Dirige a héroes chibi de los Tres Reinos en escaramuzas tácticas explosivas: encadena habilidades definitivas y derrota señores de la guerra.",
+      "controls": "Toca los retratos de héroes y puestos de formación para desplegar tu equipo y desatar sus habilidades definitivas."
+    },
+    "fr": {
+      "title": "Bagarre du Jardin des Pêchers",
+      "description": "Menez des héros chibi des Trois Royaumes dans des escarmouches tactiques explosives et enchaînez des coups ultimes contre vos rivaux.",
+      "controls": "Touchez les portraits et emplacements de formation pour déployer vos héros et déclencher leurs techniques ultimes en combat."
+    },
+    "de": {
+      "title": "Pfirsichgarten-Brawl",
+      "description": "Befehlige knuffige Helden der Drei Reiche in explosiven taktischen Gefechten – verkette Spezialangriffe und besiege rivalisierende Kriegsherren.",
+      "controls": "Tippe auf Heldenporträts und Formationsfelder, um dein Team einzusetzen und im Kampf ultimative Fähigkeiten auszulösen."
+    },
+    "pt-br": {
+      "title": "Briga do Jardim de Pêssego",
+      "description": "Comande heróis chibi dos Três Reinos em confrontos táticos explosivos, encadeie golpes supremos e vença senhores da guerra rivais.",
+      "controls": "Toque nos retratos dos heróis e espaços da formação para escalar seu time e ativar habilidades supremas em combate."
+    },
+    "ru": {
+      "title": "Битва в Персиковом Саду",
+      "description": "Командуйте чиби-героями Троецарствия в зрелищных тактических схватках, комбинируйте ультимейты и побеждайте полководцев.",
+      "controls": "Нажимайте на портреты героев и ячейки строя для расстановки и активируйте суперспособности в бою."
+    },
+    "it": {
+      "title": "Rissa del Giardino dei Peschi",
+      "description": "Comanda eroi chibi dei Tre Regni in esplosive battaglie tattiche: concatena mosse finali e sconfiggi i signori della guerra rivali.",
+      "controls": "Tocca i ritratti degli eroi e gli slot di formazione per schierare la squadra e attivare le abilità supreme."
+    },
+    "tr": {
+      "title": "Şeftali Bahçesi Kavgası",
+      "description": "Sevimli Üç Krallık kahramanlarını patlayıcı taktik savaşlarda yönetin, nihai kombolar yapın ve rakip derebeylerini yenin.",
+      "controls": "Dizilişinizi kurmak için kahraman portrelerine dokunun ve savaş sırasında nihai yetenekleri serbest bırakın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-rpg-idle",
+    "mechanic-slg-sim",
+    "format-anime"
+  ]
+}

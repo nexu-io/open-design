@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08121a">
+  <title>Base Defense Battle</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title">
+    <canvas id="field" aria-label="Battlefield with armored invaders and the command outpost"></canvas>
+    <div class="frame" aria-hidden="true"></div>
+
+    <header class="masthead" id="masthead">
+      <span class="insignia" aria-hidden="true"></span>
+      <div><strong>OUTPOST COMMAND</strong><small>CAMPAIGN CONTROL</small></div>
+    </header>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="title-kicker"><span></span> 基地保卫战</div>
+      <h1 id="game-title">BASE DEFENSE<br><em>BATTLE</em></h1>
+      <p>Build your line. Hold the outpost.</p>
+      <div class="title-actions">
+        <div class="stage-nav">
+          <button id="previous" class="step-control" type="button" aria-label="Previous stage">‹</button>
+          <label class="stage-select">
+            <span id="stage-count">STAGE 01 / 10</span>
+            <select id="stage" aria-label="Choose stage"></select>
+          </label>
+          <button id="following" class="step-control" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button id="play" class="primary" type="button"><span class="triangle" aria-hidden="true"></span> PLAY</button>
+      </div>
+    </section>
+
+    <div class="combat-ui" id="combat-ui" hidden>
+      <header class="hud">
+        <div class="hud-heading">
+          <button id="pause" class="pause" type="button" aria-label="Pause game"><span aria-hidden="true"></span></button>
+          <div><small id="mission-number"></small><strong id="mission-name"></strong></div>
+        </div>
+        <div class="telemetry">
+          <div class="core-stat"><small>CORE <b id="hp"></b></small><meter id="health" min="0" max="100" aria-label="Core integrity"></meter></div>
+          <div><small>SUPPLY</small><strong id="credits"></strong></div>
+          <div><small>SCORE</small><strong id="score"></strong></div>
+        </div>
+      </header>
+      <div class="wave-status" aria-live="polite">
+        <span id="wave"></span><strong id="wave-status"></strong>
+      </div>
+      <div class="pad-layer" id="pads"></div>
+      <div class="support-bar">
+        <div class="orders" id="orders"><span id="hint"></span><button id="launch" type="button">SEND WAVE</button></div>
+        <div class="support-actions">
+          <button class="skill strike" id="airstrike" type="button"><span class="skill-icon" aria-hidden="true"></span><span>AIRSTRIKE<small id="airstrike-status"></small></span></button>
+          <button class="skill emp" id="emp" type="button"><span class="skill-icon" aria-hidden="true"></span><span>EMP PULSE<small id="emp-status"></small></span></button>
+        </div>
+      </div>
+    </div>
+
+    <section class="overlay" id="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-panel">
+        <small id="overlay-tag"></small>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <div class="overlay-actions">
+          <button class="primary" id="continue" type="button"></button>
+          <button class="secondary" id="retry" type="button">RESTART STAGE</button>
+          <button class="secondary" id="campaign" type="button">STAGE SELECT</button>
+          <button class="secondary" id="mute" type="button" aria-pressed="false">SOUND ON</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

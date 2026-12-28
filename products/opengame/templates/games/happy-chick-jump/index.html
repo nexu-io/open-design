@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#243e41">
+  <title>Happy Chick Hop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Happy Chick Hop">
+    <canvas aria-label="Playfield. Tap or hold either side, or use the left and right arrow keys."></canvas>
+
+    <div class="title layer" id="title-screen">
+      <header class="wordmark">
+        <h1><span>Happy Chick</span><strong>HOP</strong></h1>
+        <p>快乐小鸡跳跳乐</p>
+      </header>
+      <div class="start-panel">
+        <label for="stage">Choose a stage</label>
+        <select id="stage"></select>
+        <button class="primary" id="play" type="button">Play</button>
+        <p>Tap or hold either side to steer.</p>
+      </div>
+    </div>
+
+    <div class="hud layer" id="hud" hidden>
+      <div class="readout">
+        <span id="course"></span>
+        <div class="meters">
+          <span><small>Score</small><b id="score">0</b></span>
+          <span><small>Seeds</small><b id="seeds">0</b></span>
+        </div>
+      </div>
+      <div class="flight-controls">
+        <span id="left-hint" aria-hidden="true">‹</span>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause" title="Pause"><i class="pause-icon"></i></button>
+        <span id="right-hint" aria-hidden="true">›</span>
+      </div>
+    </div>
+
+    <div class="overlay layer" id="overlay" hidden>
+      <section class="dialog" aria-labelledby="status-heading">
+        <p class="status-label" id="status-level"></p>
+        <h2 id="status-heading"></h2>
+        <p id="summary"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="secondary" id="stages" type="button">Stage select</button>
+      </section>
+    </div>
+    <button id="sound" class="icon-button sound" type="button" aria-label="Mute sound" title="Mute sound">
+      <i class="sound-icon"></i>
+    </button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

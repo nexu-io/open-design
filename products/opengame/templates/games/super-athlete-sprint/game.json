@@ -1,0 +1,79 @@
+{
+  "id": "super-athlete-sprint",
+  "title": "Super Athlete Games",
+  "description": "Compete across energetic track-and-field events—sprint past rivals, vault hurdles with split-second timing, and claim stadium gold.",
+  "genre": "racing",
+  "genreId": "racing",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap rhythmically to accelerate down the track and time jump/action taps to clear hurdles and launch record throws.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "超级运动员大赛",
+      "description": "热血卡通超级田径运动会：冲刺短跑、极限跨栏、纵身跳远，凭节奏与精准时机摘取赛场金牌！",
+      "controls": "有节奏地点击屏幕全力加速冲刺，接近跨栏或起跳线时精准点击完成飞跃。"
+    },
+    "ja": {
+      "title": "スーパーアスリート大会",
+      "description": "短距離走・ハードル・跳躍など熱い陸上競技に挑戦！リズムと絶妙なタイミングでライバルを抜き去り金メダルを掴め。",
+      "controls": "リズム良くタップして全力加速し、ハードルや踏切ラインに合わせてタイミング良くジャンプしよう。"
+    },
+    "ko": {
+      "title": "슈퍼 애슬리트 육상 대회",
+      "description": "박진감 넘치는 육상 종목에 출전하세요! 라이벌을 제치고 전력 질주하며 완벽한 타이밍으로 허들을 넘어 금메달을 차지하세요.",
+      "controls": "리듬감 있게 탭해 트랙을 가속하고 허들이나 도약선에서 정확한 순간에 점프하세요."
+    },
+    "es": {
+      "title": "Juegos Super Atleta",
+      "description": "Compite en vibrantes pruebas de atletismo: deja atrás a tus rivales en velocidad, salta vallas con precisión y gana el oro.",
+      "controls": "Toca con ritmo para acelerar en la pista y calcula cada salto para superar vallas y batir récords."
+    },
+    "fr": {
+      "title": "Jeux Super Athlète",
+      "description": "Enchaînez les épreuves d'athlétisme : sprintez devant vos rivaux, franchissez les haies au millimètre près et décrochez l'or.",
+      "controls": "Touchez en rythme pour accélérer sur la piste et synchronisez vos sauts pour franchir les haies."
+    },
+    "de": {
+      "title": "Super-Athletik Spiele",
+      "description": "Tritt in temporeichen Leichtathletik-Disziplinen an – sprinte Rivalen davon, überspringe Hürden im perfekten Timing und hol Stadion-Gold.",
+      "controls": "Tippe rhythmisch zum Beschleunigen auf der Bahn und drücke im richtigen Moment für Hürdensprünge und Rekordwürfe."
+    },
+    "pt-br": {
+      "title": "Jogos Super Atleta",
+      "description": "Dispute provas eletrizantes de atletismo: dispare à frente dos rivais, salte barreiras no tempo exato e conquiste o ouro.",
+      "controls": "Toque no ritmo para acelerar na pista e acerte o instante do salto para superar barreiras e bater recordes."
+    },
+    "ru": {
+      "title": "Игры Суператлета",
+      "description": "Соревнуйтесь в динамичной лёгкой атлетике: обгоняйте соперников в спринте, идеально преодолевайте барьеры и берите золото стадиона.",
+      "controls": "Ритмично нажимайте для ускорения на дорожке и вовремя жмите прыжок перед барьерами."
+    },
+    "it": {
+      "title": "Giochi Super Atleta",
+      "description": "Gareggia in energiche discipline di atletica: scatta davanti ai rivali, supera gli ostacoli al momento esatto e vinci l'oro.",
+      "controls": "Tocca a ritmo per accelerare in pista e scegli l'attimo perfetto per saltare gli ostacoli e segnare record."
+    },
+    "tr": {
+      "title": "Süper Atlet Oyunları",
+      "description": "Enerjik atletizm branşlarında yarışın; rakiplerinizi deparla geçin, engelleri tam zamanında aşın ve stadyum altınını kazanın.",
+      "controls": "Pistte hızlanmak için ritmik dokunun, engelleri aşmak ve rekor kırmak için zıplamaları tam zamanlayın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-anime"
+  ]
+}

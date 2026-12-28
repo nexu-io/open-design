@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d16">
+  <title>Dig Deeper</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Dig Deeper">
+    <canvas id="mine" aria-label="Mine playfield"></canvas>
+
+    <header class="masthead">
+      <div class="brand"><i class="crest" aria-hidden="true"></i><div>DEEPFIELD<small>MINING DIVISION</small></div></div>
+      <div id="hud" class="hud" hidden>
+        <div><small>DEPTH</small><strong id="depth">0 m</strong></div>
+        <div><small>GEMS</small><strong id="gems">0 / 2</strong></div>
+        <div><small>SCORE</small><strong id="score">0</strong></div>
+        <div><small>BEST</small><strong id="hud-best">0</strong></div>
+      </div>
+    </header>
+
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <p class="eyebrow"><span></span> MINING EXPEDITION</p>
+      <h1 id="game-title">DIG <span>DEEPER</span></h1>
+      <p class="intro">Break through the rock. Bring back the gems.</p>
+      <button id="play" class="primary"><i class="play-icon" aria-hidden="true"></i>PLAY</button>
+      <div class="stage-field">
+        <label for="stage">EXPEDITION SITE</label>
+        <div class="stage-picker">
+          <button id="prev" class="arrow" aria-label="Previous stage">‹</button>
+          <select id="stage" aria-label="Expedition site"></select>
+          <button id="next" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <p id="stage-brief" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <div id="hint" class="hint" hidden>Tap or swipe beside the miner to dig</div>
+
+    <section id="overlay" class="overlay" hidden aria-labelledby="overlay-title">
+      <div class="result-card">
+        <p id="overlay-kicker" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <button id="continue" class="primary"></button>
+        <button id="return" class="secondary">SITE SELECT</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span><i aria-hidden="true"></i><span id="record">FIELD RECORD <b id="best">0</b></span><span id="site-name" hidden></span></span>
+      <span id="footer-right">TAP / SWIPE TO DIG</span>
+      <div id="actions" hidden>
+        <button id="audio" class="utility" aria-label="Mute sound" aria-pressed="false">SOUND ON</button>
+        <button id="pause" class="utility">PAUSE</button>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+{
+  "id": "bug-sprint-2d",
+  "title": "Bug Sprint 2D",
+  "description": "Race across colorful garden leaves and forest branches as a speedy little beetle—leap pitfalls, dodge hungry predators, and blast through side-scrolling courses.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap jump and action controls to leap over gaps, bounce off springs, and sprint to the finish line.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "虫虫快跑",
+      "description": "精致横版卡通跑酷虫虫快跑：化身敏捷小甲虫在微观花园赛道极速冲刺，灵活二段跳越过沟壑与天敌冲向终点！",
+      "controls": "点击屏幕跳跃与冲刺按钮越过障碍沟壑，收集奖励冲刺终点。"
+    },
+    "ja": {
+      "title": "むしむしダッシュ2D",
+      "description": "色とりどりの庭の葉や森の枝を駆け抜けながら、速足の小さな甲虫になって疾走しよう。落とし穴を飛び越え、空腹の捕食者を避けながら、横スクロールのコースを駆け抜けてゴールを目指そう！",
+      "controls": "ジャンプやアクションコントロールをタップして隙間を飛び越え、スプリングから弾き返りながらフィニッシュラインまで猛ダッシュしよう。"
+    },
+    "ko": {
+      "title": "벌레달리기",
+      "description": "다채로운 정원의 잎사귀와 숲속 나뭇가지들 사이를 빠른 속도로 질주하는 작은 딱정벌레가 되어 보세요. 함정을 뛰어넘고, 굶주린 포식자들을 피하며, 측면 스크롤 방식의 코스들을 가로지르며 달려나가세요!",
+      "controls": "점프 및 액션 컨트롤을 사용하여 틈을 넘고 스프링에서 튕겨나며 결승선을 향해 질주하세요."
+    },
+    "de": {
+      "title": "Käfersprint 2D",
+      "description": "Rase als schnelles kleines Käfer über bunte Gartenblätter und Waldzweige – springe über Fallgruben, weiche hungrigen Raubtieren aus und durchquere die horizontal scrollenden Strecken mit atemberaubender Geschwindigkeit!",
+      "controls": "Tippen Sie auf die Sprung- und Aktionstasten, um über Lücken zu springen, von Federn abzuprallen und zum Ziel zu sprinten."
+    },
+    "fr": {
+      "title": "Course d’insectes 2D",
+      "description": "Coursez à travers des feuilles de jardin colorées et des branches d’arbre en tant que petit scarabée vif et agile : sautez par-dessus les pièges, esquivez les prédateurs affamés et foncez à toute vitesse sur les pistes en scrolling latéral !",
+      "controls": "Appuyez sur les boutons de saut et d’action pour franchir les crevasses, rebondir sur les ressorts et sprinter jusqu’à la ligne d’arrivée."
+    },
+    "ru": {
+      "title": "Жучиный спринт 2D",
+      "description": "Гоняйтесь по красочным листьям сада и веткам леса в облике проворного маленького жука: прыгайте через ловушки, уклоняйтесь от голодных хищников и преодолевайте уровни в стиле плоскопанорамных гонок.",
+      "controls": "Нажимайте на кнопки прыжка и действий, чтобы преодолевать препятствия, отскакивать от пружин и мчаться к финишной линии."
+    },
+    "es": {
+      "title": "Carrera de insectos 2D",
+      "description": "Corre a través de hojas de jardín coloridas y ramas de bosque como un veloz escarabajo: salta por trampas, esquiva a depredadores hambrientos y supera rápidamente los niveles de este juego de correda en pantalla lateral.",
+      "controls": "Toca los botones de salto y acción para superar los huecos, rebotar en los resortes y llegar a la línea de meta a toda velocidad."
+    },
+    "pt-br": {
+      "title": "Corrida de insetos 2D",
+      "description": "Corra pelas folhas coloridas do jardim e pelos galhos da floresta como um pequeno besouro veloz: salte sobre armadilhas, desvie-se de predadores famintos e cruze com rapidez os percursos em tela horizontal!",
+      "controls": "Toque nos botões de salto e ação para pular sobre obstáculos, rebater em molas e correr até a linha de chegada."
+    },
+    "it": {
+      "title": "Corsa degli insetti 2D",
+      "description": "Corri tra le foglie colorate del giardino e i rami della foresta come un veloce piccolo scarabeo: salta oltre le trappole, schiva i predatori affamati e supera velocemente i percorsi a scorrimento orizzontale.",
+      "controls": "Tocca i pulsanti per saltare e muoverti rapidamente per superare le crepe, rimbalzare sulle molle e correre verso la linea di arrivo."
+    },
+    "tr": {
+      "title": "Böcek Koşusu 2D",
+      "description": "Renkli bahçe yaprakları ve orman dalları üzerinde hızlı bir böcek olarak koşun; tuzaklardan atlayın, aç yırtıcılardan kaçının ve yatay kaydırma tarzındaki parkurları hızla geçin!",
+      "controls": "Boşlukları aşmak, yaylardan sıçramak ve bitiş çizgisine doğru hızla ilerlemek için zıplama ve hareket kontrol tuşlarına basın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

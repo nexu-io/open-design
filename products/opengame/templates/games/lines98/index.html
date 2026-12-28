@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e5e7e7">
+  <title>Lines 98 · 经典连珠 98</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main id="game" data-phase="title">
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span lang="zh-CN">经典连珠 98</span>
+    </header>
+
+    <section id="title" class="title">
+      <h1>Lines <em>98</em></h1>
+      <p>Five in a row. Make room for more.</p>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Game status" hidden>
+      <div class="stage-line"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="meters">
+        <div><span class="label">Score</span><strong id="score">0</strong></div>
+        <div><span class="label">Lines</span><strong id="lines">0 / 2</strong></div>
+        <div class="up-next"><span class="label">Next stones</span><div id="forecast"></div></div>
+      </div>
+      <div id="goal-track" class="goal-track" role="progressbar" aria-label="Stage goal" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0"><i></i></div>
+    </section>
+
+    <div id="board" class="board" tabindex="-1" role="application" aria-label="Puzzle board"
+      aria-describedby="board-help">
+      <span id="board-help" class="sr-only">Arrow keys move the cursor. Press Enter or Space to select a stone or move it to an empty square.</span>
+    </div>
+
+    <footer id="setup" class="setup">
+      <div class="stage-picker">
+        <label for="stages">Stage</label>
+        <select id="stages"></select>
+      </div>
+      <button type="button" id="play" class="primary">Play <span aria-hidden="true"></span></button>
+      <p>Tap or swipe to move a stone.</p>
+    </footer>
+
+    <footer id="controls" class="controls" hidden>
+      <p id="hint" aria-live="polite">Tap a stone or swipe it to an open tile.</p>
+      <div class="control-row">
+        <button type="button" id="pause">Pause</button>
+        <button type="button" id="sound" aria-pressed="true">Sound on</button>
+      </div>
+    </footer>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="outcome" aria-describedby="summary">
+        <h2 id="outcome"></h2>
+        <p id="summary"></p>
+        <button type="button" id="continue" class="primary"></button>
+        <button type="button" id="stage-menu" class="secondary">Stage menu</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

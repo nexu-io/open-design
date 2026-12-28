@@ -1,0 +1,81 @@
+{
+  "id": "block-blast-master",
+  "title": "Block Blast Master",
+  "description": "Addictive 8x8 wooden-and-neon block-placement puzzle—fit polyomino pieces cleanly to blast full rows and columns in combos!",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag each of the three block shapes onto the grid to complete full rows or columns and clear space.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "方块爆破大师",
+      "description": "全球爆火《方块爆破大师》：将各式俄罗斯方块形状拖入 8×8 棋盘，凑满整行或整列瞬间引爆炫酷连消！",
+      "controls": "按住底部三个候选方块拖放至棋盘空位，填满任意整行或整列即消除。"
+    },
+    "ja": {
+      "title": "ブロックブラスト・マスター",
+      "description": "世界中で大ヒットの8×8ブロック配置パズル！3種のブロックを盤面にはめ込み、縦横一列を一気に爆破コンボしよう。",
+      "controls": "下にある3つのブロック形状を盤面の空きマスへドラッグして配置し、縦または横一列を埋めて消去しよう。"
+    },
+    "ko": {
+      "title": "블록 블래스트 마스터",
+      "description": "중독성 최강의 8x8 블록 배치 퍼즐! 다양한 도형 블록을 빈칸에 딱 맞춰 가로·세로 한 줄을 통쾌하게 폭파하세요.",
+      "controls": "아래 세 가지 블록 모양을 보드 빈칸으로 드래그해 배치하고 가로·세로 줄을 완성해 없애세요."
+    },
+    "es": {
+      "title": "Maestro Explosión de Bloques",
+      "description": "Adictivo puzle 8x8 de encaje de bloques: coloca piezas con precisión para explotar filas y columnas completas en combo.",
+      "controls": "Arrastra cada una de las tres figuras al tablero para completar líneas o columnas enteras y liberar espacio."
+    },
+    "fr": {
+      "title": "Maître Block Blast",
+      "description": "Casse-tête addictif 8x8 : placez vos pièces polyominos avec finesse pour faire exploser lignes et colonnes entières en combo !",
+      "controls": "Glissez chacune des trois formes sur la grille afin de compléter des rangées ou colonnes entières."
+    },
+    "de": {
+      "title": "Block-Blast Meister",
+      "description": "Süchtig machendes 8x8-Blockplatzier-Puzzle – setze Polyomino-Formen geschickt ein, um ganze Reihen und Spalten in Kombos zu sprengen!",
+      "controls": "Ziehe jedes der drei Blockteile aufs Raster, um vollständige Zeilen oder Spalten zu füllen und Platz zu schaffen."
+    },
+    "pt-br": {
+      "title": "Mestre Block Blast",
+      "description": "Viciante quebra-cabeça 8x8 de encaixe de blocos: posicione peças com precisão para detonar linhas e colunas inteiras em combo!",
+      "controls": "Arraste cada uma das três formas para a grade até completar linhas ou colunas inteiras."
+    },
+    "ru": {
+      "title": "Мастер Блок-Бласт",
+      "description": "Затягивающая головоломка 8x8 с фигурами: укладывайте блоки на поле так, чтобы взрывать целые строки и столбцы сериями!",
+      "controls": "Перетаскивайте три доступные фигуры на сетку, заполняя целые ряды или столбцы."
+    },
+    "it": {
+      "title": "Maestro Block Blast",
+      "description": "Coinvolgente puzzle 8x8 di incastro blocchi: posiziona i polimini con astuzia per far esplodere intere righe e colonne in combo!",
+      "controls": "Trascina ciascuna delle tre forme sulla griglia per completare file o colonne intere e liberare spazio."
+    },
+    "tr": {
+      "title": "Blok Patlatma Ustası",
+      "description": "Bağımlılık yapan 8x8 blok yerleştirme bulmacası: tam satır ve sütunları kombolarla patlatmak için parçaları akıllıca yerleştirin!",
+      "controls": "Tam satır veya sütunları doldurup alan açmak için üç blok şeklini ızgaraya sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-sports-ball",
+    "mechanic-board-card",
+    "format-2d"
+  ],
+  "genreId": "puzzle"
+}

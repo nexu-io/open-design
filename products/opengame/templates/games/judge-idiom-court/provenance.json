@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "judge-idiom-court",
+    "title": "Judge Idiom Court"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bd692e0f46ba5d929a4886e7f66cdbb3a96fdf67d291105e6259b977121c6088"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "efdec2052cd04d5c8e25a2eaa6fdf943e465b79814555b0172d3a97e7c3fc964"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "adb24c565421bdfb0ddac85b4356aa2e252c2ad9cbd99f5aba862a871b008218"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0fda403cf94055060a9b18628cfd76c7d07e3d795e415d2b0fefd239dedcb4c5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "432153da4e4f639a6cbe65d741443f59ec7b76386b5ed2f3ee414c5da465c585"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b137674857ec0af2c637939769123dee578971a7e63e28e899bfcf92d25126cc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3cd07bde7681eb1f86867b053ce9dee4b61417d9abdbbe74489ef47663c2f2c1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a41ba0937b5a0ca19a17734cade9cda1fd4031971124207d00095f7911a665f6"
+    }
+  ]
+}

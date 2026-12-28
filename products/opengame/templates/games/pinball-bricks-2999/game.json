@@ -1,0 +1,89 @@
+{
+  "id": "pinball-bricks-2999",
+  "title": "Pinball Bricks 2999",
+  "description": "Aim a growing stream of bouncing pinballs across 2,999 numbered brick stages—nail banked top-wall angles to shred hundreds of blocks in one volley.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim your dotted trajectory line, then release to fire a stream of bouncing balls that chip down numbered bricks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "数字弹球大闯关",
+      "description": "超耐玩 2999 关经典物理弹球消砖块：一指拉线找准黄金反弹死角，几十颗弹球连环撞击清光满屏数字砖块超解压！",
+      "controls": "按住拖动瞄准虚线角度后松手发射弹球串，利用多次反弹清空所有数字砖块。"
+    },
+    "ja": {
+      "title": "デジタルピンボール大冒険",
+      "description": "2,999の番号付きブロックスが配置されたステージで、次々と弾き返るピンボールを狙い、天井の角度を見極めて一度の攻撃で数百個ものブロックを破壊しよう。",
+      "controls": "点線で示された軌道線に沿ってドラッグして狙いを定めたら、手を離して弾球を発射しましょう。弾球は何度も跳ねながら数字が書かれたレンガを壊していきます。"
+    },
+    "ko": {
+      "title": "디지털 핀볼 대난투",
+      "description": "2,999개의 숫자가 적힌 블록 스테이지에서 계속 튕기는 핀볼들을 조준하세요. 상단 벽의 특정 각도를 정확히 공격하면 한 번의 타격으로 수백 개의 블록을 한 번에 파괴할 수 있습니다.",
+      "controls": "점선으로 표시된 궤적선을 드래그하여 조준한 후 놓으면, 튕기는 공들이 숫자가 적힌 벽돌들을 부수며 나아갑니다."
+    },
+    "de": {
+      "title": "Digitales Pinball-Abenteuer",
+      "description": "Zielen Sie auf eine wachsende Flut springender Bälle ab, die sich über 2.999 nummerierte Level mit Steinblöcken bewegen – nutzen Sie geschickt die speziellen Winkel an den oberen Wänden, um mit einem einzigen Schuss Hunderte von Blöcken zu zerstören.",
+      "controls": "Ziehen Sie, um die Linie Ihrer angedeuteten Flugbahn einzustellen, und lassen Sie dann los, um eine Reihe von springenden Bällen abzufeuern, die die nummerierten Ziegelsteine zerstören."
+    },
+    "fr": {
+      "title": "Numéro de Bille : Aventure dans les Couloirs",
+      "description": "Plongez dans un flot incessant de billes de billard qui rebondissent sur 2 999 niveaux de briques numérotés : maîtrisez les angles des parois pour détruire des centaines de blocs d’un seul coup.",
+      "controls": "Tenez enfoncé pour ajuster l’angle de la ligne de trajectoire pointillée, puis relâchez pour lancer une série de billes rebondissantes qui détruiront les briques numérotées."
+    },
+    "ru": {
+      "title": "Цифровой пинбол: Битва на 2048 уровнях",
+      "description": "Направляй поток шариков для пинбола в кирпичи на 2999 уровнях. Подбери угол отскока от верхней стены, чтобы одним залпом разбить сотни блоков.",
+      "controls": "Удерживая кнопку, проведите курсор по пунктирной линии для наведения, затем отпустите, чтобы выпустить поток отскакивающих мячиков, которые разобьют все номерные кирпичики."
+    },
+    "es": {
+      "title": "Gran Aventura de Bola de Pinball Digital",
+      "description": "Apunta a un flujo constante de bolas de pinball que rebotan a través de 2,999 niveles compuestos por ladrillos numerados; aprovecha al máximo los ángulos de las paredes superiores para destruir cientos de bloques en un solo disparo.",
+      "controls": "Arrastra para ajustar el ángulo de la trayectoria de las bolas y suelta para disparar un flujo de esferas que romperán los ladrillos numerados."
+    },
+    "pt-br": {
+      "title": "Digital Pinball Adventure",
+      "description": "Aponte para o fluxo contínuo de bolas de pinball pulando por 2.999 fases numeradas de tijolos — aproveite os ângulos das paredes superiores para destruir centenas de blocos com um único lançamento.",
+      "controls": "Arraste para ajustar o ângulo da linha de trajetória pontilhada e solte para lançar uma sequência de bolas que vão quebrar as peças numeradas."
+    },
+    "it": {
+      "title": "Palline Digitali: Avventura nei 2048 Livelli",
+      "description": "Mira a colpire una serie crescente di biglie che rimbalzano attraverso 2.999 livelli composti da mattoni numerati: sfrutta al meglio gli angoli delle pareti superiori per distruggere centinaia di blocchi in un unico colpo.",
+      "controls": "Trascina per impostare l’angolo della traiettoria tratteggiata, poi rilascia per far partire una serie di palle che rimbalzeranno e distruggeranno i mattoni numerati."
+    },
+    "tr": {
+      "title": "Dijital Pinball Macerası",
+      "description": "2.999 numaralı seviyelerde zıplayan pinball toplarını hedef alın; üst duvarlardaki özel açıları kullanarak bir hamlede yüzlerce bloku yok edin.",
+      "controls": "Noktalı hedef çizgisini sürükleyerek hedef alın, ardından bırakarak sayılı tuğlaları yıkan bir dizi top fırlatın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

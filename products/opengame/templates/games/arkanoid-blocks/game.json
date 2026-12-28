@@ -1,0 +1,80 @@
+{
+  "id": "arkanoid-blocks",
+  "title": "Arkanoid Blocks",
+  "description": "Arkanoid Blocks is a classic brick-breaker arcade game. Slide the paddle to keep the ball in play, bounce it off the walls, and smash every block to clear each stage. Watch out for tricky layouts as the levels get harder and aim for a clean sweep of the board.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Click, drag, or swipe to move the paddle and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "打砖块大作战",
+      "description": "《打砖块大作战》是一款经典的街机打砖块游戏。滑动挡板接住弹球，利用墙壁反弹击碎所有砖块即可通关。随着关卡推进，砖块布局会越来越刁钻，考验你的反应与控球技巧，向全清过关发起冲击吧。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "アルカノイド・ブロックス",
+      "description": "パドルを左右に動かしてボールを跳ね返し、ステージ上のブロックをすべて壊していく定番ブロック崩しアーケード。壁の反射を活かして効率よく破壊し、次第に手ごわくなる配置をパーフェクトクリアしましょう。",
+      "controls": "クリックまたはスワイプでパドルを操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "알카노이드 블록스",
+      "description": "패들을 움직여 공을 튕기고 화면의 모든 블록을 부수는 정통 벽돌깨기 아케이드 게임입니다. 벽 반사를 활용해 점점 까다로워지는 스테이지를 깔끔하게 클리어해 보세요.",
+      "controls": "클릭 또는 스와이프로 패들을 조작하고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Arkanoid Blocks",
+      "description": "Ein klassischer Brick-Breaker im Arcade-Stil: Bewege das Paddle, halte den Ball im Spiel, nutze Abpraller an den Wänden und zerschlage jeden Block, um die immer kniffligeren Level komplett abzuräumen.",
+      "controls": "Klicken oder wischen, um das Paddle zu steuern, und den Spielhinweisen folgen."
+    },
+    "fr": {
+      "title": "Arkanoid Blocks",
+      "description": "Un grand classique du casse-briques arcade. Faites glisser la raquette pour garder la balle en jeu, utilisez les rebonds sur les parois et détruisez chaque bloc pour vider des niveaux de plus en plus corsés.",
+      "controls": "Cliquez ou glissez pour déplacer la raquette et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Arkanoid Blocks",
+      "description": "Классический аркадный арканоид: двигайте платформу, удерживайте мяч в игре, используйте отскоки от стен и разбивайте все блоки. Проходите всё более хитрые уровни и зачищайте поле начисто.",
+      "controls": "Нажимайте или проводите по экрану для управления платформой и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Arkanoid Blocks",
+      "description": "Un clásico arcade rompeladrillos. Desliza la pala para mantener la bola en juego, aprovéchate de los rebotes en las paredes y destruye todos los bloques para superar niveles cada vez más desafiantes.",
+      "controls": "Haz clic o desliza para mover la pala y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Arkanoid Blocks",
+      "description": "Um clássico arcade de quebrar blocos. Deslize a barra para manter a bola em jogo, use os rebotes nas paredes e destrua todos os blocos para limpar fases cada vez mais desafiadoras.",
+      "controls": "Clique ou deslize para mover a barra e siga as instruções do jogo."
+    },
+    "it": {
+      "title": "Arkanoid Blocks",
+      "description": "Un grande classico arcade rompi-mattoni. Fai scorrere la racchetta per tenere in gioco la pallina, sfrutta i rimbalzi sulle pareti e distruggi ogni blocco per completare livelli sempre più impegnativi.",
+      "controls": "Clicca o trascina per muovere la racchetta e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Arkanoid Blocks",
+      "description": "Klasik bir tuğla kırma arcade oyunu. Topu oyunda tutmak için raketi kaydır, duvarlardan sektir ve giderek zorlaşan bölümlerdeki tüm blokları temizle.",
+      "controls": "Raketi hareket ettirmek için tıkla veya kaydır, oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

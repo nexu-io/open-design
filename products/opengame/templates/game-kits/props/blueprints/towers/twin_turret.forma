@@ -1,0 +1,36 @@
+# @title: Twin Pulse Turret
+# @desc: Armored defense turret with stepped octagonal base, glowing ring, independent turret_head, and hollow twin barrels
+# @movable: turret_head
+# @param barrel_len = 1.10 | 0.7..1.6 | Twin barrel length (m)
+# @param base_r = 1.05 | 0.8..1.4 | Base pedestal radius (m)
+barrel_len = 1.10
+base_r = 1.05
+
+base_pedestal = cyl(base_r, 0.30, segs=8, z0=0) | bevel("top_rim", 0.06, segs=2)
+  | add(cyl(base_r*0.72, 0.44, segs=8, z0=0.26) | bevel("top_rim", 0.05, segs=2))
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.60, roughness=0.40)
+
+energy_ring = pipe(base_r*0.78, base_r*0.68, 0.11) | align_z0(0.42)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)
+
+# Independent rotating turret_head (body + twin barrels + ammo drum)
+_head_hull = loft([
+  (0.68, [(-0.58, -0.52), (0.54, -0.44), (0.54, 0.44), (-0.58, 0.52)]),
+  (1.24, [(-0.46, -0.42), (0.42, -0.34), (0.42, 0.34), (-0.46, 0.42)])
+]) | bevel("top_rim", 0.05, segs=2)
+_sensor = box(0.32, 0.36, 0.18) | bevel("top_rim", 0.03) | move(-0.14, 0, 1.32)
+turret_head = _head_hull | add(_sensor)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.35, roughness=0.32)
+
+twin_barrels = (pipe(0.09, 0.055, barrel_len) | rot(0, 90, 0) | move(0.38 + barrel_len*0.5, -0.20, 0.96))
+  | add(pipe(0.09, 0.055, barrel_len) | rot(0, 90, 0) | move(0.38 + barrel_len*0.5, 0.20, 0.96))
+  | add(cyl(0.125, 0.16, segs=12, axis=x) | move(0.38 + barrel_len - 0.04, -0.20, 0.96))
+  | add(cyl(0.125, 0.16, segs=12, axis=x) | move(0.38 + barrel_len - 0.04, 0.20, 0.96))
+  | mat("trim", color=(0.20, 0.23, 0.28), metallic=0.85, roughness=0.28)
+
+side_shields = (box(0.56, 0.12, 0.34) | bevel("top_rim", 0.03) | move(-0.04, -0.52, 0.96))
+  | add(box(0.56, 0.12, 0.34) | bevel("top_rim", 0.03) | move(-0.04, 0.52, 0.96))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.25, roughness=0.32)
+
+visor = box(0.08, 0.24, 0.09) | move(0.04, 0, 1.34)
+  | mat("glass", color=(0.08, 0.24, 0.38), metallic=0.20, roughness=0.08)

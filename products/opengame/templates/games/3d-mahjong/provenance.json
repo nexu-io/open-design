@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "3d-mahjong",
+    "title": "3D Physics Mahjong"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0c58fc39b7fe4fa9449cd7ec7c33d9e99f3a732f794224befcc8a0af2f3bf7d6"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "35bd9da93c0d55dfd62256012f4a095e72fa99b5dbc483c387c791a1ce388993"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1d74ce88c4aa2a7f079fcf7a276197bdc25182a9e160ba750b9ccf0d5eb2d3d4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db7d0907e7230ac03ff10f9574ede06edb6c358134b730f70fdf2230f1fe806c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5eb8899756976a0aea59f8a64cff205531abb06342c8585ca04a0c30c4deca5c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6a0bb4c3f89031752e3aad5374b3af9c63a83e815b9f125dc7cde9f94d6f0aaa"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "34a97f5937f129b5e1638b1b1681101ef19bb1a31c6cec121bbdc07a349ea2b5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b89e5b9cb48e5c98c74aed13fd52c6691dd7cd3fae3c485085150d676d3875f2"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f61133980b633ad4fd59474c85f21bfecb6f054cfc650f11d1b5ff1869091fe4"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

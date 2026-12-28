@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "haunted-dorm-clash",
+    "title": "Haunted Dorm Clash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0504ee47590ad84c32febac445a0119864682961d95089369aa2670ee126d815"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "97b7bb2880e709ccb3e45919cece1876351efebb288757abb9bb187f2e9a117f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6254b998ac140df626952eff144d2a002bd211f986cd4e7247548b525987c103"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1b6dcbcb4963bc5cc0640eb8906e7120408d4dcf9fac33d03ac3658a6635e202"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1bdb971659026193dd8a9b986b157ab01a4e503a5792669998b03fef404b6697"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dfcf077bb69528808730ac387917e763a70116e5b9140629c73973a9dcef5ef8"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8627c7547b971d2672c2dfb0653258e2133bfdec62918c3f418e731b39e3dde7"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "44bd54510622361fe96d73eba6c96a8ac1eb9b6e20bf8a2e0dedaa30f89ffdd0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b81742ad380e1dfd6f9fa37a68c60c452fc24d83d5f7d14f159aeac886c4d335"
+    }
+  ]
+}

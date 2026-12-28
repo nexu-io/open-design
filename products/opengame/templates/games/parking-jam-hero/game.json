@@ -1,0 +1,88 @@
+{
+  "id": "parking-jam-hero",
+  "title": "Parking Jam Hero",
+  "description": "Unclog chaotic city parking lots by choosing the right exit order for gridlocked cars without scraping bumpers.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or swipe vehicles along their lane direction to drive them safely out of the crowded lot.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "挪车超人",
+      "description": "微信畅玩榜常驻爆款挪车解谜：面对纵横交错堵死出口的停车场，理清先后顺序依次把每辆小车丝滑开出马路。",
+      "controls": "点击或顺着车身方向滑动车辆，只要前方通道无遮挡即可顺利驶出停车场。"
+    },
+    "ja": {
+      "title": "車移動ヒーロー",
+      "description": "渋滞した車々の正しい出口順序を選択して、駐車場の混乱を解消しましょう。バンパーを擦ることなく、車をスムーズに道路に出すことができます。",
+      "controls": "車両をその走行レーンの方向にタップまたはスワイプして、混雑した駐車場から安全に出庫させてください。"
+    },
+    "ko": {
+      "title": "차량 이동 영웅",
+      "description": "혼잡한 도시 주차장에서 범퍼를 긁지 않고 차량들이 나갈 수 있는 순서를 정확히 선택하여 교통 체증을 해소하세요.",
+      "controls": "차량을 각각의 차선 방향으로 탭하거나 스와이프하여 붐비는 주차장에서 안전하게 빠져나오세요."
+    },
+    "de": {
+      "title": "Parkplatz-Held",
+      "description": "Entstopfen Sie chaotische Stadtparkplätze, indem Sie die richtige Ausfahrtreihenfolge für die verkehrsbehinderten Fahrzeuge wählen – ohne dabei die Stoßstangen zu beschädigen.",
+      "controls": "Tippen oder streichen Sie die Fahrzeuge in ihrer Fahrtrichtung entlang, um sie sicher aus dem überfüllten Parkplatz zu fahren."
+    },
+    "fr": {
+      "title": "Super Héros du Dépassement",
+      "description": "Dégagez les parkings chaotiques de la ville en choisissant le bon ordre de sortie pour les voitures embouteillées, tout en évitant de rayer leurs pare-chocs.",
+      "controls": "Cliquez ou faites glisser les véhicules dans la direction de leur voie pour les faire sortir en toute sécurité du parking bondé."
+    },
+    "ru": {
+      "title": "Герой парковки",
+      "description": "Разберитесь с хаотичным положением автомобилей на городских парковках, выбрав правильный порядок их выезда, чтобы не поцарапать бамперы.",
+      "controls": "Нажимайте или проводите пальцем по транспортным средствам в направлении их движения, чтобы безопасно вывести их с переполненной парковки."
+    },
+    "es": {
+      "title": "Superhéroe del Estacionamiento",
+      "description": "Desatascue los caóticos estacionamientos urbanos eligiendo el orden correcto de salida para los vehículos atrapados en un atasco, sin arañar los parachoques.",
+      "controls": "Haga clic o deslice los vehículos en la dirección de su carril para guiarlos de manera segura fuera del estacionamiento abarrotado."
+    },
+    "pt-br": {
+      "title": "Super Herói do Estacionamento",
+      "description": "Desobstrua os caóticos estacionamentos urbanos escolhendo a ordem correta de saída para os carros parados, sem arranhar os para-choques.",
+      "controls": "Toque ou deslize os veículos na direção de suas faixas para guiá-los com segurança para fora do estacionamento lotado."
+    },
+    "it": {
+      "title": "Supereroe del Spostamento delle Auto",
+      "description": "Svuota i parcheggi caotici della città scegliendo l’ordine giusto per far uscire le auto bloccate, senza graffiare i paraurti.",
+      "controls": "Tocca o sfiora i veicoli nella direzione della loro corsia per farli uscire in sicurezza dal parcheggio affollato."
+    },
+    "tr": {
+      "title": "Araba Hareketlendirme Kahramanı",
+      "description": "Tıkanık şehir otoparklarını, araçların tamponlarını çizmeden doğru çıkış sırasını seçerek açın.",
+      "controls": "Kalabalık otoparktan güvenli bir şekilde çıkmak için araçları şerit yönünde tıklayın veya kaydırın; önünüzde herhangi bir engel olmaması yeterlidir."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-parking-sort",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

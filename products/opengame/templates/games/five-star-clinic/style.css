@@ -1,0 +1,274 @@
+/* These colors belong to the exported game artwork. */
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  color-scheme: dark;
+  color: #f2f8ff;
+  background: #0b1324;
+  --muted: #b2c4d7;
+  --mint: #9ff3d1;
+  --gold: #ffdc94;
+  --panel: #152943;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #263c55, #121e33 53%, #0b1324 85%);
+}
+[hidden] { display: none !important; }
+#clinic {
+  position: relative;
+  width: min(100vw, 56.25dvh, 520px);
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #172d45;
+  box-shadow: 0 0 80px #060d1eda;
+  container-type: inline-size;
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+button, select {
+  min-width: 0;
+  min-height: 36px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button { touch-action: manipulation; }
+button:disabled { cursor: default; }
+button:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid #e5fff4;
+  outline-offset: 2px;
+}
+button:active:not(:disabled) { filter: brightness(.92); }
+.masthead {
+  position: absolute;
+  top: 14px;
+  left: 17px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  pointer-events: none;
+}
+.masthead strong { font-size: 11px; letter-spacing: .14em; }
+.brand-mark {
+  position: relative;
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 10px;
+  background: linear-gradient(150deg, #d9ffee, #78deb9);
+  box-shadow: 0 4px 14px #70e8bd36, inset 0 1px #fff;
+}
+.brand-mark::before, .brand-mark::after {
+  content: '';
+  position: absolute;
+  inset: 42% 24%;
+  background: #22645d;
+  border-radius: 2px;
+}
+.brand-mark::after { transform: rotate(90deg); }
+.showcase {
+  position: absolute;
+  top: 13%;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #d2e2ef;
+  font-size: 9px;
+  letter-spacing: .22em;
+  font-weight: 800;
+  pointer-events: none;
+}
+.showcase span { width: 25px; height: 1px; background: #92d9cd99; }
+.hud { position: absolute; top: max(50px, 7.7%); left: 4.1%; right: 4.1%; }
+.ledger {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: calc(100% - 48px);
+  padding: 7px 4px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #213a56, #172944);
+  box-shadow: 0 5px 15px #090f2490, inset 0 1px #6c91af82;
+}
+.ledger div { padding-inline: 9px 3px; }
+.ledger div + div { border-left: 1px solid #88a8c337; }
+.ledger small, .ledger strong { display: block; }
+.ledger small { color: var(--muted); font-size: 10px; }
+.ledger strong { font-size: clamp(14px, 5cqw, 22px); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.ledger div:first-child strong { color: var(--mint); }
+.ledger div:last-child strong { color: var(--gold); }
+.icon-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 100%;
+  max-height: 53px;
+  border: 0;
+  border-radius: 13px;
+  background: #283f59;
+  box-shadow: inset 0 1px #6c91af82, 0 5px 15px #090f2460;
+}
+.pause-mark { display: block; width: 11px; height: 13px; margin: auto; border-inline: 3px solid #e4f3ff; }
+.shiftline {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 6px 2px 0;
+  font-size: 10px;
+  color: #bed3e9;
+}
+.glass {
+  border: 1px solid #6a92a767;
+  background: linear-gradient(155deg, #29435cec, #14263fed 62%, #10213a);
+  box-shadow: 0 13px 35px #071125ab, inset 0 1px #c0e6ef38;
+}
+.title-sheet {
+  position: absolute;
+  inset: auto 5% max(3%, env(safe-area-inset-bottom)) 5%;
+  display: grid;
+  justify-items: stretch;
+  border-radius: 24px;
+  padding: clamp(14px, 4.7cqw, 25px);
+  text-align: center;
+}
+.rating { display: flex; justify-content: center; gap: 5px; }
+.rating i {
+  display: block;
+  width: 13px;
+  height: 13px;
+  background: linear-gradient(#fff1bf, #eaa45d);
+  clip-path: polygon(50% 0, 64% 33%, 100% 38%, 73% 63%, 81% 100%, 50% 81%, 19% 100%, 27% 63%, 0 38%, 36% 33%);
+}
+.rating i:nth-child(3) { transform: scale(1.2); }
+h1, h2, p { margin: 0; }
+h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(32px, 11cqw, 56px);
+  font-weight: 870;
+  letter-spacing: -.075em;
+  line-height: .99;
+  text-shadow: 0 3px #112139;
+}
+h1 em { display: block; color: var(--mint); font-style: normal; }
+.title-sheet p { color: #c8daeb; font-size: clamp(11px, 3.3cqw, 15px); line-height: 1.35; }
+.title-sheet label { margin: 14px 0 5px; color: var(--muted); text-align: left; font-size: 11px; font-weight: 750; }
+.title-sheet select {
+  width: 100%;
+  padding: 0 9px;
+  border: 1px solid #7699b36b;
+  border-radius: 10px;
+  background: #182d47;
+  font-size: clamp(12px, 3.55cqw, 15px);
+}
+.primary {
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #bbfae0, #78dcb4);
+  color: #102f35;
+  font-weight: 850;
+  box-shadow: inset 0 1px #e8fff4, 0 4px #367d71, 0 7px 14px #06182370;
+}
+.title-sheet .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 43px;
+  margin: 10px 0 3px;
+}
+.play-mark { width: 9px; height: 11px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.control-sheet {
+  position: absolute;
+  inset: 74% 3.5% max(1.5%, env(safe-area-inset-bottom)) 3.5%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 4px;
+  padding: 7px 10px;
+  border-radius: 19px;
+}
+.ward-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.ward-tabs button, .ward-action, .dialog-actions button {
+  border: 0;
+  border-radius: 9px;
+  background: #34516a;
+  box-shadow: inset 0 1px #7893ac66;
+  font-size: clamp(10px, 3.1cqw, 14px);
+  font-weight: 750;
+}
+.ward-tabs button { min-height: 35px; padding: 0 3px; }
+.ward-tabs button[aria-pressed="true"] { color: #133740; background: #a3e6d4; }
+.ward-tabs button[data-due="true"]::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 3px 3px;
+  border-radius: 50%;
+  background: #ffce67;
+  box-shadow: 0 0 5px #ffce67;
+}
+.ward-heading { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 32px; }
+.ward-heading strong, .ward-heading small { display: block; }
+.ward-heading strong { font-size: clamp(13px, 4.25cqw, 18px); line-height: 1.1; }
+.ward-heading small { color: var(--muted); font-size: 10px; }
+#ward-status { font-size: 10px; color: #c6deec; text-align: right; }
+.actions { display: flex; gap: 6px; }
+.actions button {
+  flex: 1;
+  padding: 2px 3px;
+  min-height: 40px;
+  font-size: clamp(10px, 3.25cqw, 14px);
+  white-space: nowrap;
+}
+.actions button:disabled { color: #a8b9ca; background: #253b52; box-shadow: inset 0 1px #647a8c55; }
+#collect:not(:disabled) { background: linear-gradient(#fff1bf, #f5bd70); box-shadow: inset 0 1px #fff9dd, 0 3px #96714c; }
+#tip { color: #c7d8e8; font-size: clamp(9px, 2.75cqw, 12px); line-height: 1.25; min-height: 2.5em; }
+.scrim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #081426be;
+}
+.dialog { width: min(100%, 330px); padding: 24px 17px 17px; border-radius: 20px; text-align: center; }
+.dialog .brand-mark { margin: 0 auto 12px; }
+.dialog h2 { font-size: 31px; letter-spacing: -.055em; line-height: 1; }
+.dialog p { margin: 11px 0 16px; color: #cbddec; font-size: 14px; }
+.dialog .primary { width: 100%; min-height: 43px; }
+.dialog-actions { display: flex; gap: 5px; margin-top: 13px; }
+.dialog-actions button { flex: 1; padding-inline: 4px; }
+@media (min-width: 580px) {
+  #clinic::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-inline: 1px solid #8abbd34a;
+    pointer-events: none;
+  }
+}
+@media (max-height: 630px) {
+  .masthead { top: 8px; left: 12px; }
+  .masthead .brand-mark { width: 27px; height: 27px; flex-basis: 27px; }
+  .hud { top: max(48px, 7.7%); }
+  .ledger { padding-block: 3px; }
+  .ledger strong { font-size: 14px; }
+  .ward-tabs button { min-height: 26px; }
+  .actions button { min-height: 30px; }
+  .title-sheet label { margin-top: 8px; }
+}
+@media (max-height: 500px) {
+  .control-sheet { top: 71%; padding: 4px 6px; }
+  .ward-heading { min-height: 23px; }
+  .ward-tabs button, .actions button { min-height: 22px; }
+  .title-sheet { padding-block: 10px; }
+}

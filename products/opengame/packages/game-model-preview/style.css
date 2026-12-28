@@ -1,0 +1,16 @@
+@import "tailwindcss" source(none);
+@import "../design-system/tailwind.css";
+@import "open-design-ui/tokens.css";
+@import "../design-system/base.css";
+@import "../design-system/controls.css";
+@import "../design-system/material.css";
+@import "../design-system/studio/control-recipes.css";
+@import "../design-system/studio/adapter.css";
+@import "../design-system/studio/control-states.css";
+@import "../design-system/studio/application.css";
+
+@source "./index.html";
+@source "../../studio/src/motion/ModelAssetPreview.tsx";
+@source "../../studio/src/motion/gameAssetPreview";
+@source "../../studio/src/components/ui";
+@source "../../node_modules/open-design-ui/dist/chunks/*.js";

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "thumb-pinball-pop",
+    "title": "Thumb Pinball Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "83af16887428c589572284ee9c6f07c80536d65152c9ce837a84a6f2a843b4bd"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "915fa7b0592dd6eb213c5b239a09023b873713c622a5722a7ad8ab2dbc9ef2e0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9008e7f6a356cb932eead9b4e823007c92b080db94bd0d89b6fbc5147f883916"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9cb5f3990df5b484eeef7db6048c267607fed6e3a638ce72a9c35e16602b90e6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "45684dd55d15c2b77e049dd94fafb6eb8ab9918516e9d593b3158a5328599df7"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ea7f8081945cf1630359967a5d7daea3a0d88ce5a19fb3ab8488b3545ef0403"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cfe450cc9276351f69c513af105ab1510714843c3abe44a37678a1d727f2ab7f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "09c2e3d86bd93c7e23f3f1538b959c19981fbd05aa41a6c7257c3d4692052eef"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mandarin-star-pop",
+    "title": "Imperial Star Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "79eeee1a24150984a996aa4aceac7e0a88c1539445cfdd53d5c4f6f80c767907"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a51fb61eedf00299f4279c78fa9b5f63e14c21836aefbc55784e00f412c17d8"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da33e67cda66339bbad788f1d1bd35ae942aaf296ab4c5f33cc6c0262d5b1ddc"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "23433b8992922e441f15e53c744c444226983c2318834075a9429f2426634a2c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87dd260ec9a37167540a51e8c364b97b074b7352e3e825296beebe6e630e881a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "65389c4f0b653129f3334e6f08fae7b48695ddce7fe8d097e5131d324b1057aa"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1445fda1ecc7d10adb9f354a04be8b749e91aa4d6648f6a89621221dd48cd5f0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c591cd0e84a7b2019c54efc52f0ee72597209437de9bcd8f34f5da69e75faeeb"
+    }
+  ]
+}

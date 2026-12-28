@@ -1,0 +1,88 @@
+{
+  "id": "tank-drift-ace",
+  "title": "Tank Drift Ace",
+  "description": "Steer a nimble mini-tank around destructible battlefields—dodge mortar shells, upgrade double cannons, and blast rival armor into smithereens.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to maneuver your tank while auto-aiming and firing shells at enemy turrets and tanks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "我坦克开得贼溜",
+      "description": "抖音爆款动作射击我坦克开得贼溜：单指灵活操控小坦克风骚走位躲炮弹，升级双管加农炮横扫敌军装甲团！",
+      "controls": "拖动摇杆操控坦克灵活闪避弹幕，自动瞄准开火摧毁全场敌军坦克与炮台。"
+    },
+    "ja": {
+      "title": "私のタンクはめちゃくちゃ軽快に動く",
+      "description": "可破壊可能な戦場を駆け抜けながら機敏なミニタンクを操作し、迫撃砲の砲弾を回避し、二連装砲をアップグレードして敵軍の装甲車両を粉々に破壊しよう。",
+      "controls": "レバーを操作してタンクを移動させながら、自動的に目標を追跡し、敵の砲塔やタンクに砲弾を撃ち込んで破壊しましょう。"
+    },
+    "ko": {
+      "title": "내 탱크는 진짜 민첩해요",
+      "description": "가연성이 높은 전장에서 기민한 미니 탱크를 조종하며 박격포 탄환을 피하고, 쌍관포를 업그레이드하여 적의 갑옷을 완전히 파괴하세요.",
+      "controls": "타겟을 자동으로 조준하며 드래그를 통해 탱크를 움직여 적의 포탑과 탱크를 공격하세요."
+    },
+    "de": {
+      "title": "Mein Panzer fährt wirklich rasant.",
+      "description": "Steuere einen wendigen Mini-Tank über zerstörbare Schlachtfelder – weiche Granaten aus, upgradee die Doppelkanonen und zerstöre die Panzer der Gegner in Stücke.",
+      "controls": "Ziehen Sie den Joystick, um Ihr Tank geschickt zu manövrieren, während er automatisch zielt und Geschosse auf feindliche Türme und Panzer abfeuert."
+    },
+    "fr": {
+      "title": "Je conduis mon tank avec une grande dextérité",
+      "description": "Dirigez un mini-tanque agile à travers des champs de bataille destructibles : esquivez les obus de mortier, améliorez vos canons doubles et réduisez en miettes l’armure de vos adversaires.",
+      "controls": "Tirez sur la manette pour manœuvrer votre tank et viser automatiquement les tourelles et les tanks ennemis avant de tirer."
+    },
+    "ru": {
+      "title": "Мой танк ездит очень ловко",
+      "description": "Управляйте ловким мини-танком по разрушаемым полям битвы: уклоняйтесь от минометных снарядов, модернизируйте двухствольные пушки и разносите вражескую бронетехнику на куски.",
+      "controls": "Тяните контроллер, чтобы управлять движением танка и одновременно автоматически наводить оружие и стрелять по вражеским башням и танкам."
+    },
+    "es": {
+      "title": "Conduzco mi tanque como un experto.",
+      "description": "Conduce un ágil mini-tanque por campos de batalla destructibles: esquiva proyectiles de mortero, actualiza tus cañones dobles y reduce a pedazos el blindaje enemigo.",
+      "controls": "Arrastra el joystick para maniobrar tu tanque mientras este apunta automáticamente y dispara proyectiles contra las torretas y tanques enemigos."
+    },
+    "pt-br": {
+      "title": "Meu tanque é super ágil",
+      "description": "Dirija o ágil minitanque pelos campos de batalha destrutíveis: desvie-se de granadas de morteiro, atualize os canhões duplos e reduza a armadura dos inimigos em pedaços.",
+      "controls": "Arraste o controle para manobrar seu tanque enquanto ele mira automaticamente e dispara projéteis contra as torres e tanques inimigos."
+    },
+    "it": {
+      "title": "Guido il mio carro armato con grande abilità",
+      "description": "Guida con agilità un minuscolo carro armato attraverso campi di battaglia distruttibili: schiva i proiettili di mortaio, aggiorna i cannoni doppio e distruggi completamente l’armatura dei tuoi avversari.",
+      "controls": "Trascina il joystick per manovrare il tuo carro armato, mentre il sistema di puntamento automatico mira e spara proiettili contro le torrette e i carri armati nemici."
+    },
+    "tr": {
+      "title": "Tankımı çok hızlı kullanıyorum",
+      "description": "Hareketli bir minitankı yıkılabilir savaş alanlarında kullanın; havan mermilerinden kaçının, çift topu yükseltin ve düşman zırh birliklerini paramparça edin.",
+      "controls": "Tankınızı hareket ettirmek için çubuğu sürükleyin; aynı zamanda otomatik nişanlanma özelliğiyle düşman taretlerine ve tanklarına mermi atın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-action-arcade",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

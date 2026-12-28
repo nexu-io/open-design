@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101619">
+  <title>Dungeon Escape Horde</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="stage" aria-label="Dungeon Escape Horde">
+    <canvas id="field" aria-label="Dungeon playfield"></canvas>
+    <header class="masthead"><span class="seal" aria-hidden="true"></span><span>THE UNDERCRYPT</span></header>
+    <section id="hud" aria-label="Run status" hidden>
+      <div class="status"><span id="room"></span><span id="clock"></span></div>
+      <div class="meter health" role="progressbar" id="health" aria-label="Health"><i></i></div>
+      <div class="meter experience" role="progressbar" id="experience" aria-label="Experience"><i></i></div>
+      <div class="readout"><span id="rank"></span><span id="score"></span></div>
+      <button id="pause" class="icon pause" type="button" aria-label="Pause"><span></span></button>
+      <div id="boss" hidden><span id="boss-name"></span><div class="meter boss" id="boss-health" role="progressbar" aria-label="Guardian health"><i></i></div></div>
+      <p id="objective" role="status"></p>
+    </section>
+    <section id="title" class="overlay title" aria-labelledby="title-name">
+      <div class="title-copy">
+        <p class="eyebrow">A CRYPT SURVIVAL GAME</p>
+        <h1 id="title-name">Dungeon<br>Escape <em>Horde</em></h1>
+        <p class="subtitle">Break the horde. Open the gate.</p>
+      </div>
+      <div class="entry">
+        <label for="stage-select">CHOOSE A CRYPT</label>
+        <div class="select-wrap"><select id="stage-select"></select></div>
+        <button id="play" class="primary" type="button"><span>PLAY</span><span aria-hidden="true">→</span></button>
+        <p class="hint">Drag to move <b>·</b> Auto-cast spells</p>
+      </div>
+    </section>
+    <section id="dialog" class="overlay shade" role="dialog" aria-modal="true" aria-labelledby="dialog-name" hidden>
+      <div class="panel">
+        <p class="eyebrow" id="dialog-tag"></p>
+        <h2 id="dialog-name"></h2>
+        <p id="dialog-copy"></p>
+        <div id="choices"></div>
+        <div id="menu">
+          <button id="continue" class="primary" type="button"></button>
+          <button id="restart" class="quiet" type="button">Restart crypt</button>
+          <button id="crypts" class="quiet" type="button">Choose a crypt</button>
+        </div>
+      </div>
+    </section>
+    <button id="sound" class="icon sound" type="button" aria-label="Mute sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 10h3l5-4v12l-5-4H4z"></path><path class="waves" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"></path><path class="muted" d="m16 10 4 4m0-4-4 4"></path>
+      </svg>
+    </button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+{
+  "id": "find-the-cow",
+  "title": "Find the Cow",
+  "description": "Solve clever color-region logic grid puzzles inspired by viral Queens brain teasers—place exactly one cheeky creature in every row, column, and colored zone with no two touching.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap grid squares to mark empty cells or place a creature so every row, column, and colored region holds exactly one without touching diagonally or orthogonally.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "找牛大作战",
+      "description": "超上头的彩色区域逻辑推理棋盘：每种颜色区域、每行、每列有且仅有 1 只目标且互不相邻，步步排除越玩越停不下来！",
+      "controls": "点击格子标记排除或放置目标，满足每行、每列、每种颜色区域各 1 只且互不相邻即可通关。"
+    },
+    "ja": {
+      "title": "ファインド・ザ・カウ・バトル",
+      "description": "人気のクイーンズ式頭脳トリックにインスパイアされた、クリエイティブなカラーゾーンロジックパズルです。各行、各列、各カラーゾーンに、重ならないようにちょうど1匹のキャラクターを配置してください。",
+      "controls": "グリッドのマスをタップして空のセルにマークをつけたり、クリーチャーを配置したりして、各行、各列、各色の領域にそれぞれ1体だけが入るようにし、対角線上や直角方向に重ならないようにしてクリアしましょう。"
+    },
+    "ko": {
+      "title": "찾아라 소, 대작전",
+      "description": "바이러스처럼 퍼진 ‘퀸즈 브레인 테이저’에서 영감을 받은 이 논리 퍼즐에서는 각 행, 열, 색상 구역에 단 하나의 캐릭터만을 배치해야 하며, 서로 접촉해서는 안 됩니다. 정말 머리를 깨야 하는 재미있는 게임입니다!",
+      "controls": "그리드 사각형을 탭하여 빈 칸을 표시하거나 생물을 배치하세요. 각 행, 열, 색상 구역마다 정확히 하나씩만 배치해야 하며, 대각선이나 직선 방향으로 인접해서는 안 됩니다."
+    },
+    "de": {
+      "title": "Suche das Rind in Action",
+      "description": "Lösen Sie raffinierte Logikrätsel mit farbigen Bereichen – inspiriert von den viralen Denkspielen von „Queens“: Platzieren Sie genau eine „freche“ Kreatur in jeder Zeile, Spalte und farbigen Zone, wobei keine zwei Kreaturen aneinander berühren dürfen. Je weiter Sie spielen, desto schwieriger wird es – Sie werden gar nicht mehr aufhören können!",
+      "controls": "Tippen Sie auf die Felder des Gitters, um leere Zellen zu markieren oder Kreaturen darin zu platzieren, sodass jede Zeile, Spalte und farbige Region genau eine Kreatur enthält – und diese dabei weder diagonal noch rechtwinklig aneinander angrenzen."
+    },
+    "fr": {
+      "title": "La Grande Bataille de la recherche du Bœuf",
+      "description": "Résolvez des puzzles de logique sur grille de zones colorées, inspirés des énigmes populaires de Queens — placez exactement une créature dans chaque ligne, chaque colonne et chaque zone de couleur, en veillant à ce que aucune d’entre elles ne touche une autre.",
+      "controls": "Cliquez sur les cases du gril pour marquer les cellules vides ou placer une créature de manière que chaque ligne, chaque colonne et chaque région de couleur contiennent exactement une créature sans qu’elles ne se touchent ni diagonalement ni orthogonalement."
+    },
+    "ru": {
+      "title": "Поиски коровы: великая битва",
+      "description": "Решайте умные логические головоломки с цветными зонами, вдохновленные популярными головоломками в стиле Queens Brain Teasers: разместите ровно по одному смешному персонажу в каждой строке, столбце и цветной зоне, при этом ни один из них не должен соприкасаться с другими.",
+      "controls": "Нажимайте на клетки сетки, чтобы отметить пустые ячейки или разместить существа так, чтобы в каждой строке, столбце и по одному существу в каждом цветном блоке, причем они не должны соприкасаться ни диагонально, ни перпендикулярно."
+    },
+    "es": {
+      "title": "Gran Batalla para Encontrar al Vaca",
+      "description": "Resuelve ingeniosos rompecabezas de lógica basados en zonas de colores, inspirados en los populares acertijos cerebrales de “Queens” que se han vuelto virales: coloca exactamente una criatura en cada fila, columna y zona de color, asegurándote de que ninguna dos se toquen entre sí.",
+      "controls": "Haz clic en las casillas de la cuadrícula para marcar las celdas vacías o colocar una criatura, de modo que cada fila, columna y región de un mismo color contenga exactamente una criatura, sin que estas se crucen ni se alineen en ángulo recto."
+    },
+    "pt-br": {
+      "title": "Batalha para Encontrar o Gado",
+      "description": "Resolva quebra-cabeças lógicos de áreas coloridas, inspirados nos desafios cerebrais virais da série “Queens” – coloque exatamente uma criatura em cada linha, coluna e área colorida, de modo que nenhuma delas toque outra.",
+      "controls": "Clique nos quadrados da grade para marcar as células vazias ou colocar uma criatura, de modo que cada linha, coluna e região de cor contenha exatamente uma criatura, sem que elas se toquem na diagonal ou de forma ortogonal."
+    },
+    "it": {
+      "title": "La Grande Battaglia per Trovare il Bue",
+      "description": "Risolvi intelligenti enigmi logici a griglia di zone colorate, ispirati ai famosi quiz mentali di “Queens” diventati virali: posiziona esattamente una creatura in ogni riga, colonna e zona colorata, assicurandoti che nessuna di esse si tocchi con un’altra. Più giochi, più diventerà difficile smettere!",
+      "controls": "Tocca i quadratini della griglia per segnalare le celle vuote o per posizionare una creatura, in modo che ogni riga, colonna e area di colore contenga esattamente una creatura ciascuna, senza che queste si sovrappongano né si tocchino in modo diagonale o ortogonale."
+    },
+    "tr": {
+      "title": "İnek Arama Mücadelesi",
+      "description": "Viral hale gelen “Queens zeka bulmacalarından” ilham alan, zekice tasarlanmış renkli bölge mantık bulmacalarını çözün: Her satırda, sütunda ve renkli alanda yalnızca bir tane yaratık bulunmalı ve hiçbiri birbirine temas etmemelidir. Adım adım çözerek bu eğlenceli oyunu bitiremezsiniz!",
+      "controls": "Boş hücreleri işaretlemek veya bir yaratığı yerleştirmek için ızgara karelerine tıklayın; her satırda, her sütunda ve her renkli bölgede yalnızca bir yaratık bulunmalı ve bunlar birbirine çapraz veya dik olarak temas etmemelidir. Böylece oyunu tamamlayabilirsiniz."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-board-card",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

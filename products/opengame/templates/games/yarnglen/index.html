@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eee2f3">
+  <title>Yarnglen · 毛线谷</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="frame" id="frame" data-phase="ready">
+    <canvas id="world" width="1280" height="720" aria-label="Yarnglen puzzle board. Tap tiles, swipe, or use arrow keys." tabindex="-1"></canvas>
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span> YARNGLEN</div>
+      <button class="quiet sound" id="sound" type="button" aria-pressed="true">Sound on</button>
+    </header>
+
+    <section class="title" id="title" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="kicker"><span class="stitched-star" aria-hidden="true"></span> A STITCHED ISLAND ADVENTURE</p>
+        <h1 id="game-title">Yarnglen</h1>
+        <p class="lede">A little yarn goes a long way.<br>Stitch your path across seven islands.</p>
+      </div>
+      <div class="launch">
+        <label class="stage-field" for="stage">
+          <span class="stage-icon" aria-hidden="true"></span>
+          <span class="stage-copy"><span class="label">CHOOSE A STAGE</span><select id="stage"></select></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button class="primary" id="play" type="button"><span class="triangle" aria-hidden="true"></span>Play</button>
+        <p class="controls">Tap or swipe to move <span aria-hidden="true">·</span> Arrow keys work too</p>
+      </div>
+    </section>
+
+    <section class="play-hud" id="play-hud" aria-label="Puzzle status" hidden>
+      <div class="stage-info">
+        <p class="kicker" id="island"></p>
+        <h2 id="stage-name"></h2>
+        <p id="tip" class="tip"></p>
+        <div class="basket">
+          <div><span class="label">YARN IN BASKET</span><strong id="yarn"></strong></div>
+          <div id="spools" class="spools" aria-hidden="true"></div>
+        </div>
+        <p class="gear" id="gear"></p>
+      </div>
+      <div class="score-strip">
+        <div><span class="label">BLOOMS</span><strong id="blooms"></strong></div>
+        <div><span class="label">SCORE</span><strong id="score"></strong></div>
+      </div>
+      <div class="play-actions">
+        <button class="quiet" id="pause" type="button">Pause</button>
+        <button class="quiet" id="restart" type="button">Restart</button>
+        <button class="quiet" id="rewind" type="button" hidden>Mend</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <div class="island-tag" id="island-tag" aria-hidden="true">
+      <span class="island-index" id="island-index"></span>
+      <span><span class="label">STITCHED ISLANDS</span><strong id="island-preview"></strong></span>
+    </div>
+
+    <div class="veil" id="veil" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-copy">
+        <p class="kicker" id="dialog-kicker"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button class="primary" id="dialog-primary" type="button"></button>
+        <div class="dialog-actions">
+          <button class="quiet" id="dialog-mend" type="button" hidden>Mend last step</button>
+          <button class="quiet" id="stages" type="button">Stage selection</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

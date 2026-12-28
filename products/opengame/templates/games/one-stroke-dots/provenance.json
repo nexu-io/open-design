@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "one-stroke-dots",
+    "title": "One Stroke Dots"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "878380ac0fbfff0374869819aa5022126309d0cc13e5a6f46d4684a2fddbae36"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eeb3fb3b8a0f6d13edeeb4b1f191e9d0f47b99c324582301bd95415fea107b28"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "719fb9ec70df3c4e3d1ffae809f8ea2eedea4de45466d3251d6a6bb124340e66"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4c6afb182a4e61c78fbc3b5170fb4c5763e12ac30f724574d8359885d239a341"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "25a61306fd17181b69cabe408dfd0367f2e64c0f0e1698fde5525e0f6b27727c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b0af4e0ceb854a0cfcbd9142e07e662af052b314f9186529b2e7e7deb28421ce"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "77fc06a3c557d4a7a386107b9ffa2fd49f6a52feb5dafcaf9fb2a91e46e6bd86"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7af95b60f28d0222ba017e06bce94266b1f3cdf2647e9393fc5907b800c8864"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "fruit-link-match",
+    "title": "Fruit Link Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "278c64fba10d0c53f68f0c6ded8701b9838978ed9fcff2cae1b0ca0b38637549"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f8aeb5f106d470872c918732caa6f86f3c45fab2da47f3abb85cc42e8d9f1e69"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "43545b67a119eba15b8424e39532be138431e4303fbf74e938cc57eacc3d77a0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f55788613185001ffc740d12705fe7eaae1409799ecff704bb9cb78a4ea995dc"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06003b73ffb2ac00daa15faef754809ec1f46f2e9b01d403078acede7e2906a8"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b452e989e38940f1910f97cb56aac90f2ef81ee39a2043b0f30fd871607ca59f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00a2d5e5f2e943b6cebe904265fe01e9d492f8f3453ddc889835e097bc214678"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7a86ca71c44df4475ef7da70ff2a7b7f20ec88d735797812e332de01ee9a7c52"
+    }
+  ]
+}

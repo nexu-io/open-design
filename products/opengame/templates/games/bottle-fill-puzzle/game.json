@@ -1,0 +1,88 @@
+{
+  "id": "bottle-fill-puzzle",
+  "title": "Bottle Fill Puzzle",
+  "description": "Drop bouncy fruits and clever physics shapes into quirky glass jars—pack every piece cleanly below the rim line without a single overflow.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or drag horizontally above the bottle mouth to position each item and drop it neatly inside the jar.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "烧脑挑战装满瓶子",
+      "description": "抖音魔性物理装瓶收纳挑战：看准水果尺寸和物理弹跳落点逐一投入玻璃瓶，完美塞满不溢出才算真高手！",
+      "controls": "按住拖动控制上方水果投放位置，松手下落将所有水果稳稳装入玻璃瓶中不溢出。"
+    },
+    "ja": {
+      "title": "頭を使うボトル詰めチャレンジ",
+      "description": "弾力のあるフルーツや巧妙に設計された物理的な形状のオブジェクトを個性的なガラス瓶に入れて、一滴もこぼさずにすべてを縁の下にきれいに収めましょう。",
+      "controls": "ボトルの口の上を横にタップまたはドラッグして各アイテムの位置を調整し、きれいに瓶の中に落としてください。"
+    },
+    "ko": {
+      "title": "두뇌를 자극하는 병 채우기 도전",
+      "description": "바운스하는 과일들과 독특한 물리학 원리를 활용한 도형들을 기이한 모양의 유리병에 넣어보세요. 단 한 조각도 넘치지 않게 가장자리 아래까지 깔끔하게 채워보세요!",
+      "controls": "병 입구 위를 가로로 탭하거나 드래그하여 각 재료의 위치를 조절한 후, 아래로 놓아 모든 재료를 병 안에 깔끔하게 담으세요."
+    },
+    "de": {
+      "title": "Denkspiel: Flaschen füllen",
+      "description": "Legen Sie springende Früchte sowie geschickt gestaltete Objekte mit physikalischen Eigenschaften in ausgefallene Glasflaschen – füllen Sie alle Teile sauber unter den Rand, ohne dass etwas überläuft.",
+      "controls": "Tippen oder ziehen Sie horizontal über den Mund der Flasche, um jedes Gegenstück an die richtige Position zu bringen und es anschließend ordentlich in die Flasche zu fallen lassen."
+    },
+    "fr": {
+      "title": "Défi cérébral : remplir les bouteilles",
+      "description": "Placez des fruits rebondissants et des formes géométriques astucieuses dans des bocaux en verre originaux : empilez chaque élément proprement en dessous du bord du bocal, sans que rien ne déborde.",
+      "controls": "Tapotez ou faites glisser horizontalement au-dessus de l'ouverture du bocal pour positionner chaque élément et le faire tomber délicatement à l'intérieur."
+    },
+    "ru": {
+      "title": "Умный трюк: наполнение бутылок",
+      "description": "Выкладывайте эластичные фрукты и умно спланированные физические конструкции в необычные стеклянные банки — аккуратно расставляйте каждый элемент ниже края банки, чтобы ничего не выливалось.",
+      "controls": "Нажмите или проведите пальцем горизонтально над отверстием бутылки, чтобы правильно расположить каждый предмет, а затем опустите его внутрь банки – он аккуратно поместится там, не выливаясь наружу."
+    },
+    "es": {
+      "title": "Desafío intelectual: Llenar las botellas",
+      "description": "Coloca frutas resbaladizas y formas geométricas basadas en las leyes de la física en extraños frascos de vidrio: asegúrate de que cada pieza quede colocada ordenadamente por debajo del borde del frasco, sin que nada se derrame.",
+      "controls": "Toca o arrastra horizontalmente por encima de la boca de la botella para posicionar cada objeto y dejarlo caer de manera ordenada dentro del frasco."
+    },
+    "pt-br": {
+      "title": "Desafio Intelectual: Encher Garrafas",
+      "description": "Coloque frutas elásticas e formas que obedecem às leis da física dentro de potes de vidro peculiares — encaixe cada peça de forma ordenada abaixo da borda, sem que nada transborde.",
+      "controls": "Toque ou arraste horizontalmente acima da boca da garrafa para posicionar cada item e deixá-lo cair delicadamente dentro do frasco."
+    },
+    "it": {
+      "title": "Intensa sfida: riempire le bottiglie",
+      "description": "Metti frutti elastici e forme realizzate seguendo le leggi della fisica all’interno di barattoli di vetro originali: sistemali tutti in modo ordinato sotto il bordo, senza che nemmeno una goccia trabocchi.",
+      "controls": "Tocca o trascina orizzontalmente sopra l’apertura della bottiglia per posizionare ogni oggetto e farlo cadere con cura all’interno del barattolo, in modo che non fuoriesca."
+    },
+    "tr": {
+      "title": "Beyin Zorlayan Şişe Doldurma Meydan Okuması",
+      "description": "Hareketli meyveleri ve akıllıca tasarlanmış fiziksel şekilleri tuhaf görünümlü cam kavanozlara yerleştirin; hiçbir parçanın dışarı taşmamasını sağlayarak her birini kenar çizgisinin altına düzgünce yerleştirin.",
+      "controls": "Her bir malzemeyi yerleştirmek için şişe ağzının hemen üstünde yatay olarak dokunun veya sürükleyin; ardından bırakın ki tüm meyveler şişenin içine düzgünce yerlesin ve taşmasın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

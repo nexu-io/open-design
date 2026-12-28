@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#130f1b">
+  <title>Red Dot Clash</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="arena" class="arena" aria-label="Red Dot Clash">
+    <canvas id="field" aria-label="Playfield. Drag to steer or use the arrow keys."></canvas>
+    <div class="frame" aria-hidden="true"></div>
+
+    <header class="top">
+      <div class="wordmark">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>RED DOT<br>CLASH</span>
+      </div>
+      <div id="live-hud" class="live-hud" hidden>
+        <div><span>Score</span><strong id="score">00000</strong></div>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause game"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> SURVIVAL CIRCUIT <span></span></p>
+        <h1 id="game-title">RED DOT<br><em>CLASH</em></h1>
+        <p class="tagline">Seize the energy. Outlast the swarm.</p>
+      </div>
+      <div class="launch">
+        <div class="stages">
+          <button id="previous" class="icon-button" type="button" aria-label="Previous stage"><span class="chevron left" aria-hidden="true"></span></button>
+          <div class="stage-picker">
+            <label for="stage">Select stage</label>
+            <select id="stage"></select>
+            <div id="stage-progress" class="stage-progress" aria-hidden="true"></div>
+          </div>
+          <button id="following" class="icon-button" type="button" aria-label="Next stage"><span class="chevron" aria-hidden="true"></span></button>
+        </div>
+        <button id="play" class="primary" type="button">PLAY <span class="play-icon" aria-hidden="true"></span></button>
+        <p class="control-note"><span class="steer-icon" aria-hidden="true"></span> Drag anywhere to steer</p>
+      </div>
+    </section>
+
+    <aside id="mission" class="mission" aria-label="Stage progress" hidden>
+      <div class="wave"><span id="stage-label"></span><strong id="wave"></strong></div>
+      <div class="meter" role="progressbar" aria-label="Survival time" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="time-bar"></i></div>
+      <div class="round-details">
+        <span><i class="energy-icon" aria-hidden="true"></i> <b id="energy"></b></span>
+        <span id="combo" class="combo" hidden></span>
+        <span id="shields" class="shields" aria-label="Shields"></span>
+      </div>
+    </aside>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="stages" class="text-button" type="button">Stage Select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

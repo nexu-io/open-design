@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101817">
+  <title>Comeback Life Quest</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" class="game" data-phase="title" aria-label="Comeback Life Quest">
+    <canvas id="world" aria-hidden="true"></canvas>
+    <header class="top">
+      <div class="wordmark"><span class="seal" aria-hidden="true">✦</span> The Night Market</div>
+      <div class="tools">
+        <button id="sound" class="icon" type="button" aria-label="Mute sound" aria-pressed="false"><span aria-hidden="true">♪</span></button>
+        <button id="pause" class="icon" type="button" data-action="pause" aria-label="Pause" hidden><span aria-hidden="true">Ⅱ</span></button>
+      </div>
+    </header>
+    <section id="title" class="screen title">
+      <div class="art" id="title-art"></div>
+      <div class="title-card">
+        <div class="local-title" lang="zh-Hans">逆袭大冒险</div>
+        <h1>Comeback<br><em>Life Quest</em></h1>
+        <p>Empty pockets. One market stall.<br>How far can you turn your luck around?</p>
+        <label class="picker">
+          <span>Chapter</span>
+          <select id="chapter" aria-label="Choose a chapter"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button class="primary" data-action="start" type="button">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+    <section id="playfield" class="screen playfield" aria-label="Market shift" hidden>
+      <div class="hud">
+        <div><small>Wallet</small><b id="wallet"></b></div>
+        <div><small>Reputation</small><b id="status"></b></div>
+        <div><small>Time left</small><b id="clock"></b></div>
+      </div>
+      <div class="art" id="shift-art">
+        <div class="chapter-tag"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+        <div id="combo" class="combo" hidden></div>
+        <p id="stage-caption" class="stage-caption"></p>
+      </div>
+      <div class="workbench">
+        <div class="goal"><span id="goal"></span><span id="orders"></span></div>
+        <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+        <div id="ticket" class="ticket">
+          <div><small id="prompt-label">Customer order</small><strong id="prompt"></strong></div>
+          <span id="prompt-icon" class="task-mark" aria-hidden="true"></span>
+        </div>
+        <div class="tasks" id="tasks"></div>
+        <div class="actions">
+          <button id="upgrade" class="secondary" data-action="upgrade" type="button"></button>
+          <button id="decision" class="secondary opportunity" data-action="decision" type="button"></button>
+        </div>
+      </div>
+    </section>
+    <div id="overlay" class="overlay" hidden>
+      <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1"></section>
+    </div>
+    <div id="announce" class="sr-only" role="status"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

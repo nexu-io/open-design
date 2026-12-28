@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "flip-bros",
+    "title": "Flip Bros"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9bc03d40d8860e45947676dbe4ca866357e06652497faaf8e5fac14c022bb5da"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5171f38fd4bfd10a734befdef693dda1974596d7f04f27d595c8d4c136020a72"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6eef639dc360c8fb54e201500ab5e59844b8f16f422e81144eccacf9fdf90b44"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8feebcdcabefb88bbeefc382de1404c9b1888cef0319c355a1f11e5e601dd3fa"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8bb341881ff3349586638af03785975376a2aa4555c4cd66d326b77ef45c9b29"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1857480020bab9448040ec913b20b7ff5a537c6cbebdbf20c5d82ea091b0fb04"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "258650d980854f0a7f0a83c6efcb38b1fe5f2baaa8b67bc98710a9b1f7a8f7c0"
+    }
+  ]
+}

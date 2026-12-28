@@ -1,0 +1,105 @@
+{
+  "id": "arrow-out-3d",
+  "title": "Arrow Out 3D",
+  "description": "Rotate and inspect a floating 3D cluster of directional arrow blocks, tapping unobstructed pieces to launch them free until the entire structure vanishes.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap any unblocked arrow cube to slide it out in its pointing direction; drag to orbit the 3D puzzle cluster.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 箭头消消乐",
+      "description": "旋转观察悬浮在空中的 3D 立体箭头方块阵，找准毫无遮挡的突破口逐个弹射清空，解压又烧脑。",
+      "controls": "点击前方无阻挡的箭头方块即可沿方向弹出，单指拖动可 360° 旋转视角观察结构。"
+    },
+    "ja": {
+      "title": "3D 矢印ブロックパズル",
+      "description": "空中に浮かぶ3Dの方向矢印ブロック群を回転させて観察し、障害物のない部分をタップして次々と射出し、構造全体が消えるまで排除し続けよう。思考を駆り立てられる、刺激的なゲームプレイだ。",
+      "controls": "障害物のない矢印キューブをタップすると、指し示す方向に沿って滑り出します。ドラッグすると、3Dパズルのクラスターを360°回転させて観察できます。"
+    },
+    "ko": {
+      "title": "3D 화살표 퍼즐",
+      "description": "떠 있는 3D 방향키 모양의 블록들을 회전시켜 살펴보고, 막힘 없는 부분들을 탭하여 하나씩 발사해 전체 구조가 사라질 때까지 모두 제거하세요.",
+      "controls": "막히지 않은 화살 모양의 큐브를 탭하면 가리키는 방향으로 밀려나오며, 드래그하면 3D 퍼즐 구조를 360° 회전시켜 볼 수 있습니다."
+    },
+    "de": {
+      "title": "3D Pfeile-Spiel",
+      "description": "Rotieren und untersuchen Sie einen schwebenden 3D-Cluster aus Richtungszeichenblöcken – tippen Sie auf die unbehinderten Elemente, um sie einzeln abzuschießen, bis die gesamte Struktur verschwunden ist. Ein spannendes und anspruchsvolles Spielverfahren.",
+      "controls": "Tippen Sie auf einen unblockierten Pfeilwürfel, um ihn in die angezeigte Richtung hinauszuschieben; ziehen Sie ihn, um den 3D-Puzzelklumpen aus verschiedenen Winkeln zu betrachten."
+    },
+    "fr": {
+      "title": "3D Arrow Puzzle",
+      "description": "Rotatez et examinez un ensemble 3D de blocs en forme d'flèches orientées qui flottent dans les airs ; tapotez les éléments non obstrués pour les faire décoller un par un jusqu'à ce que toute la structure disparaisse. Une tâche à la fois stimulante et exigeante.",
+      "controls": "Cliquez sur n’importe quel cube à flèche non bloqué pour le faire glisser dans la direction indiquée ; faites-le glisser avec un doigt pour faire tourner la vue à 360° et observer la structure du puzzle 3D."
+    },
+    "ru": {
+      "title": "3D Игра с стрелками",
+      "description": "Повертайте и рассматривайте 3D-кластер направленных стреловидных блоков, выбирайте не препятствующие движению элементы и отстреливайте их, пока вся структура не исчезнет. Это требует внимания и логического мышления.",
+      "controls": "Нажмите на любой незаблокированный квадратик со стрелкой, чтобы он выскочил в указанном направлении; перетащите его, чтобы вращать 3D-комплекс пазлов на 360°."
+    },
+    "es": {
+      "title": "3D Juego de Eliminación de Flechas",
+      "description": "Rota y examina un grupo 3D de bloques en forma de flechas que flotan en el aire; selecciona los elementos que no estén bloqueados y lanzalos uno por uno hasta que toda la estructura desaparezca. Es un desafío tanto mental como físico.",
+      "controls": "Toca cualquier cubo con flecha que no esté bloqueado para deslizarlo en la dirección en que apunta; arrástralo para rotar el conjunto del rompecabezas 3D en 360° y observar su estructura."
+    },
+    "pt-br": {
+      "title": "3D Jogo de Eliminação de Setas",
+      "description": "Gire e examine um grupo 3D flutuante de blocos com setas direcionais; clique nos blocos desobstruídos para lançá-los, eliminando-os um por um até que toda a estrutura desapareça. É uma tarefa que exige concentração e rapidez.",
+      "controls": "Toque em qualquer cubo de seta desbloqueado para que ele seja lançado na direção indicada; arraste-o para girar a estrutura 3D em 360°."
+    },
+    "it": {
+      "title": "3D Giochi di Eliminazione con frecce",
+      "description": "Ruota e osserva questo insieme 3D di blocchi a forma di frecce sospesi nell’aria; seleziona i pezzi non ostacolati e lanciali uno dopo l’altro fino a quando l’intera struttura non scomparirà. Un compito davvero impegnativo e stimolante per la mente.",
+      "controls": "Tocca qualsiasi cubo a forma di freccia non bloccato per farlo scivolare nella direzione indicata; trascinalo per ruotare di 360° l’intero insieme di pezzi del puzzle 3D."
+    },
+    "tr": {
+      "title": "3D Okları Yok Etme Oyunu",
+      "description": "Havada asılı duran 3D yönlendirme oku bloklarını döndürün ve inceleyin; engelsiz parçalara dokunarak onları fırlatın ve tüm yapı tamamen yok olana kadar devam edin. Bu süreç hem zihinsel bir meydan okuma hem de eğlenceli bir deneyimdir.",
+      "controls": "Engelsiz herhangi bir ok şeklindeki kareye tıklayarak onu işaret ettiği yönde fırlatın; 3D bulmaca kümesini incelemek için tek parmağınızla sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ],
+  "ads": {
+    "placements": [
+      {
+        "id": "extra_lives",
+        "kind": "rewarded",
+        "label": "Watch ad for +3 extra lives"
+      },
+      {
+        "id": "stage_clear",
+        "kind": "interstitial",
+        "label": "Interstitial between levels",
+        "minIntervalSec": 90
+      }
+    ]
+  }
+}

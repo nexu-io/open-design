@@ -1,0 +1,89 @@
+{
+  "id": "pipe-ball-sort",
+  "title": "Coin Stack Sort",
+  "description": "Sort and stack matching numbered coins across slotted trays, merge full stacks into higher-value chips, and unlock fresh slots in a deeply satisfying tactile sorting puzzle.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a coin stack to pick up matching chips and move them onto another matching or empty tray; deal fresh coins and tap Merge when a slot is full.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "超级解压管",
+      "description": "超丝滑硬币筹码归槽合成：把同面额硬币整齐码进同一卡槽，集满一键合成高阶筹码、解锁全新槽位，解压到停不下来。",
+      "controls": "点击筹码槽选择同面额硬币移入对应槽位，点「发牌」补充筹码，满槽点「合成」升级解锁更高目标。"
+    },
+    "ja": {
+      "title": "スーパー解圧チューブ",
+      "description": "番号入りのコインをスロット付きトレイに並べて分類し、同じ額面のコインを積み上げて高額なチップに合成しましょう。この手触り感豊かで満足感のあるパズルゲームで、新しいスロットも解放できます。",
+      "controls": "同じ額面のコインを選んでチップスタックをタップし、別の同じ額面のトレイや空のトレイに移動させます。スロットがいっぱいになったら新しいコインを補充し、「合成」をタップしてレベルアップし、より高い目標を解除しましょう。"
+    },
+    "ko": {
+      "title": "슈퍼 압축 해제 튜브",
+      "description": "번호가 매겨진 동전들을 슬롯이 있는 트레이에 올려놓고 분류한 뒤, 같은 액면가의 동전들을 깔끔하게 한 곳에 모아 고액의 동전으로 합성하세요. 이 과정을 통해 새로운 슬롯들을 열 수 있으며, 이 깊이 만족스러운 촉각적인 분류 퍼즐을 즐겨보세요.",
+      "controls": "동일 액면가의 코인을 골라 다른 동일 액면가의 슬롯이나 빈 슬롯에 옮기세요. 슬롯이 가득 차면 새로운 코인을 배치한 후 ‘합성’ 버튼을 눌러 레벨을 올리고 더 높은 목표를 해금하세요."
+    },
+    "de": {
+      "title": "Super Entpackungsröhre",
+      "description": "Sortiere und staple nummerierte Münzen auf den gefächerten Schalen, vereine vollständige Stapel zu wertvolleren Chips und öffne neue Fächer in diesem tief befriedigenden Tastgefühlsspiel.",
+      "controls": "Tippen Sie auf einen Geldstapel, um passende Chips abzurufen und sie auf einen anderen passenden oder leeren Tray zu bewegen; geben Sie neue Chips nach, und tippen Sie auf „Kombinieren“, wenn ein Tray voll ist."
+    },
+    "fr": {
+      "title": "Super Tube de Décompression",
+      "description": "Triez et empilez des pièces numérotées dans des plateaux perforés, fusionnez les piles complètes pour obtenir des jetons de plus grande valeur, et déverrouillez de nouveaux emplacements dans ce puzzle de tri tactile particulièrement satisfaisant.",
+      "controls": "Cliquez sur une pile de pièces pour en sélectionner les pièces de même valeur et les déplacer dans une autre pile de même valeur ou dans une traye vide ; distribuez de nouvelles pièces et cliquez sur « Fusionner » lorsque une traye est pleine."
+    },
+    "ru": {
+      "title": "Супер Устройство для Разархивации",
+      "description": "Сортируйте и складывайте номерные монеты в специальные пазы, объединяйте полные стопки в более ценные фишки и открывайте новые слоты в этой увлекательной головоломке на основе тактильных действий.",
+      "controls": "Нажмите на стопку монет, чтобы выбрать монеты того же номинала и переместить их в соответствующие слоты; добавьте новые монеты, нажав кнопку «Раздача», а когда слот заполнится, нажмите «Слияние» для получения более высокого результата."
+    },
+    "es": {
+      "title": "Super Tubo de Descompresión",
+      "description": "Clasa y apila monedas numeradas en los compartimentos correspondientes; une pilas completas para formar fichas de mayor valor y desbloquea nuevos espacios de almacenamiento en este fascinante rompecabezas táctil.",
+      "controls": "Toca una pila de monedas para seleccionar las fichas que coincidan con su valor y moverlas a otra bandeja que también contenga fichas del mismo valor o que esté vacía; repón monedas nuevas y, cuando una bandeja esté llena, pulsa “Combinar” para subir de nivel y desbloquear objetivos más avanzados."
+    },
+    "pt-br": {
+      "title": "Super Tubo de Descompressão",
+      "description": "Classifique e empilhe moedas numeradas em bandejas com fendas, una pilhas completas para formar fichas de maior valor e desbloqueie novas posições em um quebra-cabeça tátil extremamente satisfatório.",
+      "controls": "Toque na pilha de moedas para selecionar as moedas com o mesmo valor e movê-las para outra bandeja com o mesmo valor ou para uma bandeja vazia; distribua novas moedas e clique em “Combinar” quando uma bandeja estiver cheia."
+    },
+    "it": {
+      "title": "Super Tubo di Decompressione",
+      "description": "Ordina e accumula monete numerate all’interno di piatti forati, fonde pile complete per creare chip di maggior valore e sblocca nuove posizioni disponibili in questo puzzle tattile estremamente appagante.",
+      "controls": "Tocca un mazzo di monete per selezionare quelle dello stesso valore e spostarle in un altro riquadro corrispondente o vuoto; distribuisci nuove monete e, quando un riquadro è pieno, tocca “Fondi” per procedere con l’aggiornamento e sbloccare obiettivi più avanzati."
+    },
+    "tr": {
+      "title": "Süper Sıkıştırma Açma Tüpü",
+      "description": "Numaralı madeni paraları yuvalı tepsiler üzerinde sıralayıp üst üste koyun, tam sayıdaki paraları daha değerli fişler halinde birleştirin ve son derece tatmin edici bir dokunsal sıralama bulmacasında yeni yuvaları açın.",
+      "controls": "Eşleşen fişleri seçmek ve onları başka bir eşleşen veya boş rafın üzerine taşımak için bir fiş yığınını tıklayın; bir raf dolduğunda yeni fişler dağıtın ve “Birleştir” butonuna basın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

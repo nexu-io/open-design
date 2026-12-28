@@ -1,0 +1,27 @@
+@font-face {font-family:InterLocal;src:url('fonts/Inter-400.woff2')}
+@font-face {font-family:InterLocal;src:url('fonts/Inter-700.woff2');font-weight:700}
+* {box-sizing:border-box}
+html,body {margin:0;width:1080px;height:1920px;overflow:hidden;background:#00d131;font-family:InterLocal,sans-serif}
+#root {position:relative;width:1080px;height:1920px;overflow:hidden}
+.clip {position:absolute;inset:0}
+#stage {position:absolute;left:0;top:0;width:480px;height:854px;transform:scale(2.25);transform-origin:0 0;overflow:hidden}
+#product-scene {position:absolute;left:0;top:0;width:480px;height:854px}
+.headline {position:absolute;left:55px;right:24px;font-size:49px;line-height:.96;letter-spacing:-2px;font-weight:700;color:#111}
+.headline span,#closing-headline span {display:block;white-space:pre}
+#bank-headline {top:110px;left:20px;right:20px;text-align:center;font-size:64px;line-height:.98;letter-spacing:-3px}
+#savings-headline,#deposit-headline {top:130px}
+#savings-headline {color:#fff;transform:scaleX(1.13);transform-origin:0 0}
+#deposit-headline {transform:scaleX(1.03);transform-origin:0 0}
+#bank-headline {transform:scaleX(1.18);transform-origin:50% 0}
+#closing-headline {transform:scaleX(1.1);transform-origin:50% 0}
+#fees {position:absolute;inset:0;color:#111;font-weight:700;font-size:78px;letter-spacing:-5px}
+.fee-line {position:absolute;left:0;width:480px;text-align:center;line-height:100px;z-index:1}
+#fee-zero {top:234px}
+#fee-monthly {top:328px}
+#fee-word {top:441px}
+#fee-pill {position:absolute;background:#111;border-radius:70px;height:104px;left:120px;top:232px;width:240px}
+#closing-headline {position:absolute;left:20px;right:20px;top:340px;text-align:center;color:#fff;font-size:42px;line-height:.96;letter-spacing:-1.8px;font-weight:700}
+.brand-logo {position:absolute;left:178px;width:124px;height:124px}
+#opening-logo {top:288px}
+#closing-logo {top:323px}
+audio {display:none}

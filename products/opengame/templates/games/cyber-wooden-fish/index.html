@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080d14">
+  <meta name="description" content="Strike a digital wooden fish, collect merit, and find your rhythm.">
+  <title>Cyber Wooden Fish</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Cyber Wooden Fish">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <button id="sound" class="signature" type="button" aria-pressed="false" aria-label="Mute sound"><i aria-hidden="true"></i><span aria-hidden="true">SOUND ON</span></button>
+
+    <section id="title" class="screen" aria-labelledby="game-title">
+      <div class="hero">
+        <p class="kicker"><span aria-hidden="true"></span><span lang="zh-Hans">电子木鱼模拟</span><span aria-hidden="true"></span></p>
+        <h1 id="game-title">Cyber<span>Wooden Fish</span></h1>
+        <p class="subtitle">One strike. One moment of stillness.</p>
+      </div>
+      <div class="launch">
+        <div class="modes" role="group" aria-label="Mode">
+          <button id="journey-mode" type="button" aria-pressed="true">Journey</button>
+          <button id="free-mode" type="button" aria-pressed="false">Free play</button>
+        </div>
+        <div id="stage-picker" class="stage-picker">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage"><i aria-hidden="true"></i></button>
+          <div class="selection" aria-live="polite">
+            <span id="stage-index"></span>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="following" class="arrow next" type="button" aria-label="Next stage"><i aria-hidden="true"></i></button>
+        </div>
+        <p id="free-description" hidden>Set your own rhythm. Play for as long as you like.</p>
+        <button id="play" class="primary" type="button"><i class="play-mark" aria-hidden="true"></i> Play</button>
+        <p class="control-note">TAP OR PRESS <kbd>SPACE</kbd> TO STRIKE</p>
+      </div>
+    </section>
+
+    <section id="playfield" class="screen" aria-label="Playfield" hidden>
+      <div class="scoreboard">
+        <p id="round-name" class="kicker"></p>
+        <p id="points">0</p>
+        <p class="merit">MERIT</p>
+        <div id="progress-area" class="progress-area">
+          <progress id="progress" aria-label="Stage progress" value="0" max="8"></progress>
+          <span id="progress-text"></span>
+        </div>
+      </div>
+      <button id="pause" class="pause glass" type="button" aria-label="Pause"><i class="pause-mark" aria-hidden="true"></i></button>
+      <button id="strike" type="button" aria-label="Strike the wooden fish"></button>
+      <div class="play-dock">
+        <p id="strike-hint">Tap the fish to strike</p>
+        <div class="tool-row">
+          <button id="auto" class="glass" type="button" aria-pressed="false"><i class="cycle-mark" aria-hidden="true"></i>Auto-chant</button>
+          <button id="customize" class="glass" type="button"><i class="settings-mark" aria-hidden="true"></i>Customize</button>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="overlay" aria-labelledby="overlay-title">
+      <div class="panel">
+        <p id="overlay-kicker" class="kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <div id="preferences" hidden>
+          <fieldset>
+            <legend>Fish skin</legend>
+            <div id="skins" class="option-row"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Mallet tone</legend>
+            <div id="tones" class="option-row"></div>
+          </fieldset>
+          <label class="popup-field">Strike text <input id="popup" type="text" autocomplete="off" spellcheck="false" placeholder="+1 only"></label>
+          <button id="mute" class="glass" type="button" aria-pressed="false">Mute sound</button>
+        </div>
+        <button id="overlay-primary" type="button" class="primary"></button>
+        <button id="overlay-secondary" type="button" class="text-button">Return to title</button>
+      </div>
+    </dialog>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

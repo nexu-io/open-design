@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "marry-billionaire-sim",
+    "title": "Marry a Billionaire"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e6921c8176b8d0adb4471be4eb5b9092ab0b89fe02eae02484ee46726370e649"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "23f66c68ef7801341ab4f25e151d6361f62cbaad5ba7ac4242d2cd344be8576e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49abb258d6ef47a12031a7ce6b4711d1ecb53119e535d505a1601835212a3830"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "90987d51d893bd2a3841297e14efa719cc43525acb045d26a08cf39e69726fa8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "59725709d526476d0f9589b2b7979752ca807de07b46cdc8dbc6f3d437f4a9e6"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2e9a2f2f1516f5bc36d4052cb298293340534fe883716f6ba320930a4adcca12"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00e54c37db03357288d0f2230f3d73fc9bcd6abaf8df0134c888a16d60f3b03e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eb4a9864035b502efe36edc71f7aab5ec75c4b28d96375db4d7440f042b4a6ee"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080e18">
+  <title>Blade Spin Survivor</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Blade Spin Survivor">
+    <canvas id="arena" aria-label="Arena. Drag to move or use the arrow keys. Press Space to burst."></canvas>
+    <section class="hud" id="hud" aria-label="Run status" hidden>
+      <div class="hud-main">
+        <div class="eyebrow" id="wave"></div>
+        <progress id="health" aria-label="Health" max="5" value="5"></progress>
+        <div class="stats"><span id="score"></span><span id="blades"></span></div>
+      </div>
+      <div class="play-controls">
+        <button type="button" id="pause" aria-label="Pause">Ⅱ</button>
+        <button type="button" id="burst">Burst</button>
+      </div>
+    </section>
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <header class="title-copy">
+        <p class="eyebrow">The last light district</p>
+        <h1 id="game-title">BLADE<br>SPIN <span>SURVIVOR</span></h1>
+      </header>
+      <div class="launch">
+        <p id="brief"></p>
+        <div class="select-row">
+          <label>Stage<select id="stage"></select></label>
+          <label>Mode<select id="mode"></select></label>
+        </div>
+        <button type="button" class="primary" id="play">Play <span aria-hidden="true">▸</span></button>
+        <p class="hint">Drag to steer · Collect blades and gems</p>
+      </div>
+    </section>
+    <section class="overlay" id="overlay" aria-labelledby="outcome" hidden>
+      <div class="result">
+        <p class="eyebrow" id="result-stage"></p>
+        <h2 id="outcome"></h2>
+        <p id="result-detail"></p>
+        <button type="button" class="primary" id="continue"></button>
+        <div class="secondary"><button type="button" id="retry">Restart</button><button type="button" id="menu">Stages</button></div>
+      </div>
+    </section>
+    <button type="button" class="sound" id="sound" aria-pressed="false" aria-label="Mute sound" title="Mute sound">Sound on</button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

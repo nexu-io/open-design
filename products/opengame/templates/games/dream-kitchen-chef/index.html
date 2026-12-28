@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101c19">
+  <title>Dream Kitchen Chef</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="shell" data-phase="title">
+    <div id="stage">
+      <canvas id="kitchen" width="1280" height="720" aria-label="Kitchen playfield" aria-describedby="how-to-play"></canvas>
+      <div id="hud" hidden>
+        <div class="hud-progress">
+          <span class="eyebrow" id="shift-number"></span>
+          <strong id="shift-name"></strong>
+          <div class="hud-counts"><span id="served"></span><span id="missed"></span></div>
+        </div>
+        <div class="hud-score">
+          <span class="eyebrow">SHIFT EARNINGS</span>
+          <strong id="score">0</strong>
+          <span id="combo"></span>
+        </div>
+      </div>
+      <div id="play-tools" hidden>
+        <button id="sound" type="button" aria-pressed="false" aria-label="Mute sound">Sound on</button>
+        <button id="pause" type="button">Pause</button>
+      </div>
+    </div>
+
+    <section id="title-panel" class="panel" aria-labelledby="game-title">
+      <p class="eyebrow title-kicker"><span aria-hidden="true"></span><span id="region-name">Tuscan Terrace</span></p>
+      <h1 id="game-title">Dream<br> Kitchen <em>Chef</em></h1>
+      <p id="how-to-play" class="subtitle">Tap ingredients to cook, plate them when ready, and serve guests before their patience runs out.</p>
+      <div class="shift-picker">
+        <label class="eyebrow" for="stage-select">CHOOSE YOUR SHIFT</label>
+        <select id="stage-select"></select>
+      </div>
+      <div class="panel-actions">
+        <button class="primary" type="button" data-action="start">Play</button>
+        <button type="button" data-action="shop">Upgrades <span id="title-bank"></span></button>
+      </div>
+      <p class="key-hint">Keys <kbd>1–3</kbd> cook <kbd>Q/W</kbd> plate <kbd>A/S/D</kbd> serve</p>
+    </section>
+
+    <div id="touch-deck" hidden>
+      <div class="touch-tools"><button type="button" id="mobile-sound" aria-pressed="false" aria-label="Mute sound">Sound on</button><button type="button" data-action="pause">Pause</button></div>
+      <div class="touch-label eyebrow">COOK</div>
+      <div class="touch-row" id="touch-ingredients"></div>
+      <div class="touch-label eyebrow">PLATE</div>
+      <div class="touch-row" id="touch-grill"></div>
+      <div class="touch-label eyebrow">SERVE</div>
+      <div class="touch-row" id="touch-guests"></div>
+    </div>
+
+    <div id="modal-layer" hidden>
+      <section class="panel modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <p class="eyebrow" id="modal-kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p class="subtitle" id="modal-copy"></p>
+        <div id="shop-list" hidden></div>
+        <div class="panel-actions" id="modal-actions"></div>
+      </section>
+    </div>
+    <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

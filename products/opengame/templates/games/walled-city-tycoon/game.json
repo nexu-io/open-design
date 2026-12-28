@@ -1,0 +1,79 @@
+{
+  "id": "walled-city-tycoon",
+  "title": "Walled City Tycoon",
+  "description": "Manage a bustling retro tenement courtyard full of eccentric kung-fu tenants—upgrade noodle stalls, collect rent, and expand floors.",
+  "genre": "story",
+  "genreId": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap rooms and street stalls to upgrade businesses, recruit quirky staff, and collect rent as your courtyard booms.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "功夫城寨大亨",
+      "description": "爆笑港风怀旧模拟经营：接手热闹非凡的功夫城寨，招揽身怀绝技的奇葩租客、开茶楼面馆收租致富！",
+      "controls": "点击城寨房间与铺面升级设施、招募店员并收取租金，不断扩建繁华城寨。"
+    },
+    "ja": {
+      "title": "カンフー城塞マンション経営",
+      "description": "個性派カンフー住人が集うレトロな長屋城塞を経営！麺屋や茶楼を増築して家賃を集め、大繁盛の巨大城塞を築こう。",
+      "controls": "部屋や屋台をタップして施設を強化・店員を雇用し、どんどん家賃を回収して増床しよう。"
+    },
+    "ko": {
+      "title": "쿵푸 성채 아파트 타이쿤",
+      "description": "개성 넘치는 무림 고수 세입자들이 사는 복고풍 성채를 운영하세요! 국수 가게를 키우고 월세를 모아 층수를 넓혀 보세요.",
+      "controls": "방과 상점을 탭해 시설을 업그레이드하고 직원을 고용하며 임대료를 수거해 성채를 확장하세요."
+    },
+    "es": {
+      "title": "Magnate Ciudad Amurallada",
+      "description": "Administra un bullicioso patio retro lleno de peculiares inquilinos expertos en kung-fu: mejora puestos de fideos, cobra alquileres y construye pisos.",
+      "controls": "Toca habitaciones y puestos callejeros para mejorar negocios, contratar personal y recaudar alquileres."
+    },
+    "fr": {
+      "title": "Cité Fortifiée Tycoon",
+      "description": "Gérez une cour rétro animée peuplée de locataires excentriques experts en kung-fu : améliorez les échoppes, percevez les loyers et ajoutez des étages.",
+      "controls": "Touchez chambres et stands pour développer vos commerces, recruter du personnel et encaisser les loyers."
+    },
+    "de": {
+      "title": "Festungsstadt-Tycoon",
+      "description": "Verwalte einen lebhaften Retro-Wohnhof voller schräger Kung-Fu-Mieter – baue Nudelstände aus, kassiere Miete und errichte neue Stockwerke.",
+      "controls": "Tippe auf Zimmer und Straßenstände, um Geschäfte auszubauen, schräge Helfer anzuheuern und Mieten einzusammeln."
+    },
+    "pt-br": {
+      "title": "Magnata da Cidade Murada",
+      "description": "Administre um movimentado cortiço retrô cheio de inquilinos excêntricos de kung-fu: melhore barracas de macarrão, cobre aluguel e erga novos andares.",
+      "controls": "Toque nos quartos e barracas para melhorar comércios, contratar funcionários e coletar aluguéis."
+    },
+    "ru": {
+      "title": "Магнат Крепости Кунг-Фу",
+      "description": "Управляйте шумным ретро-двориком с чудаковатыми жильцами-мастерами кунг-фу: улучшайте лапшичные, собирайте аренду и надстраивайте этажи.",
+      "controls": "Нажимайте на комнаты и лавки для развития бизнеса, найма персонала и сбора арендной платы."
+    },
+    "it": {
+      "title": "Città Murata Tycoon",
+      "description": "Gestisci un vivace cortile rétro pieno di bizzarri inquilini esperti di kung-fu: potenzia bancarelle di noodle, riscuoti affitti e costruisci nuovi piani.",
+      "controls": "Tocca stanze e botteghe per migliorare le attività, assumere staff originale e raccogliere gli affitti."
+    },
+    "tr": {
+      "title": "Surlu Şehir İşletmesi",
+      "description": "Tuhaf kung-fu kiracılarıyla dolu hareketli bir retro avluyu yönetin; erişte tezgahlarını geliştirin, kira toplayın ve yeni katlar çıkın.",
+      "controls": "İşletmeleri büyütmek, personel almak ve kira toplamak için odalara ve sokak tezgahlarına dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-simulation",
+    "format-anime"
+  ]
+}

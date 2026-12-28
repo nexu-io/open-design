@@ -1,0 +1,35 @@
+# @title: Heavy Siege Mortar
+# @desc: Fortified artillery bunker with angled blast shields, turned heavy mortar barrel, and glowing breach ring
+# @movable: cannon_barrel
+# @param elev_deg = 26 | 10..55 | Cannon elevation angle (deg)
+# @param base_r = 1.25 | 0.9..1.6 | Bunker base radius (m)
+elev_deg = 26
+base_r = 1.25
+
+bunker = cyl(base_r, 0.42, segs=8, z0=0) | bevel("top_rim", 0.08, segs=2)
+  | add(cyl(base_r*0.80, 0.38, segs=8, z0=0.38) | bevel("top_rim", 0.06))
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.40, roughness=0.52)
+
+# Twin trunnion cradle cheeks
+_cheek = extrude2d([(-0.62, 0.0), (0.58, 0.0), (0.36, 0.88), (-0.48, 0.88)], -0.12, 0.12) | rot(90, 0, 0) | move(0, 0, 0.72)
+cradle = (_cheek | move(0, -0.46, 0)) | add(_cheek | move(0, 0.46, 0))
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.32, roughness=0.38)
+
+# Turned heavy siege mortar barrel with flared muzzle
+cannon_barrel = revolve([
+  (0.0, -0.75), (0.36, -0.75), (0.40, -0.45), (0.34, 0.35),
+  (0.30, 0.95), (0.38, 1.10), (0.38, 1.28), (0.24, 1.28),
+  (0.22, 0.20), (0.0, 0.20)
+], segs=20) | rot(0, 90 - elev_deg, 0) | move(0.10, 0, 1.28) | smooth(35)
+  | mat("trim", color=(0.20, 0.23, 0.28), metallic=0.86, roughness=0.28)
+
+# Front blast shield armor plate
+blast_shield = loft([
+  (0.70, [(0.45, -0.78), (0.62, -0.78), (0.62, 0.78), (0.45, 0.78)]),
+  (1.52, [(0.24, -0.66), (0.40, -0.66), (0.40, 0.66), (0.24, 0.66)])
+]) | cut(cyl(0.36, 0.90, segs=16, axis=x) | move(0.45, 0, 1.32))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.28, roughness=0.34)
+
+# Glowing charge core rings at breach
+charge_core = torus(0.37, 0.045) | rot(0, 90 - elev_deg, 0) | move(-0.25, 0, 1.12)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111820">
+  <title>Smash Room</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="room" aria-label="Smash Room">
+    <canvas id="scene" aria-label="3D break bay. Tap an object to smash it."></canvas>
+    <div class="scrim"></div>
+    <div id="popups" aria-hidden="true"></div>
+
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>BREAK BAY <small>DESTRUCTION WORKS</small></span>
+    </header>
+
+    <section id="title" class="title" aria-labelledby="game-title">
+      <span class="eyebrow"><i></i> THE FLOOR IS YOURS</span>
+      <h1 id="game-title">SMASH <span>ROOM</span></h1>
+      <p class="lede">Pick a tool. Break everything.</p>
+
+      <div class="setup">
+        <label class="stage-picker" for="stage">
+          <span class="label">ROOM</span>
+          <select id="stage"></select>
+        </label>
+        <div class="modes" role="group" aria-label="Game mode">
+          <button id="arcade" type="button" aria-pressed="true" title="Clear the room before time runs out">Arcade</button>
+          <button id="zen" type="button" aria-pressed="false" title="Smash at your own pace">Zen</button>
+        </div>
+      </div>
+      <button id="play" class="primary play" type="button">PLAY <span aria-hidden="true">↗</span></button>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Room status" hidden>
+      <div class="hud-group room-stat"><span class="label">ROOM</span><strong id="room-name"></strong></div>
+      <div class="hud-group"><span class="label">SCORE</span><strong id="score">0</strong></div>
+      <div class="hud-group"><span class="label">SMASHED</span><strong id="broken">0/6</strong><div id="progress" aria-hidden="true"><i></i></div></div>
+      <div class="hud-group clock"><span class="label">TIME</span><strong id="time">0:28</strong></div>
+    </section>
+
+    <div id="belt" class="belt" hidden>
+      <div class="target-readout"><span id="target"></span><strong id="chain"></strong></div>
+      <div id="tools" class="tools" role="group" aria-label="Tools"></div>
+    </div>
+
+    <div id="session" class="session">
+      <button id="sound" class="quiet" type="button" aria-pressed="false">Sound on</button>
+      <button id="pause" class="quiet" type="button" hidden>Pause</button>
+    </div>
+    <p class="hint">Tap or swipe objects <span>·</span> Arrows + Space</p>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result">
+        <span id="overlay-label" class="eyebrow"></span>
+        <h2 id="overlay-title"></h2>
+        <p id="summary"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="result-actions">
+          <button id="retry" class="quiet" type="button">Replay room</button>
+          <button id="rooms" class="quiet" type="button">Choose room</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

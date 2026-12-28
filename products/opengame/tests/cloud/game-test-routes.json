@@ -1,0 +1,12 @@
+{
+  "denied": [
+    "/mcp", "/auth/me", "/motion-api/games", "/api/health/ready", "/cloud-api/agent-runtimes",
+    "/cloud-api/games/import", "/cloud-api/games/external-feed", "/cloud-api/games/g1/play",
+    "/cloud-api/games/g1/publish", "/cloud-api/games/g1/export", "/cloud-api/games/a/preview"
+  ],
+  "malformed": [
+    "/cloud-api/games/..", "/cloud-api/games/./g1",
+    "/cloud-api/games/%67", "/cloud-api/games//a", "/cloud-api/games/a/",
+    "/cloud-api/games/a/../g1"
+  ]
+}

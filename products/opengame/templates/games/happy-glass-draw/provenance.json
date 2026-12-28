@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "happy-glass-draw",
+    "title": "Happy Glass Draw"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9670ab216ad31c3da1d0cda5d141805a81c5f15543f433eb98707fb6f8e27a71"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "071ccfb94cdbf9a7689db50282a8791fe6e1acf18e864059149b866e095db747"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7ec5f82b605d529c2579cbba916fc1a8d60ae12a374facb9e78245504e36fda5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d9cfe5b429bb2ccdb711987de10bcb12cf1abc07d603ff9f33078b72f3c10f6"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "41e5735a0cebb102aa757be80cf60246d8917ba153eb75b7fb4145355f8f00ef"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3870763b161b1a32fbd5de18ad929aa00c1a15703872987c8c37b72d441a69ef"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "54594135e58d5edc42d6c56321eca08e8567196c545d25bd7c9e3db0e1689dd0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fb9b39def15359417a8114118ecae1cd92a8f042e8cbe84ff910dfaead1d6dbb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5720206f973080dfb3c7ad3abeede3612175b6f65db2338c8b707910b7c04b18"
+    }
+  ]
+}

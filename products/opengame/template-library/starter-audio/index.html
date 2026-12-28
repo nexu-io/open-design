@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Arc One</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="assets/three.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        overflow: hidden;
+        font-family: Arial, sans-serif;
+      }
+      main {
+        width: 1920px;
+        height: 1080px;
+        position: relative;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 68% 27%, #fafbff, #d6dced 55%, #aeb8cd);
+        color: #15213b;
+      }
+      canvas {
+        position: absolute;
+        left: 755px;
+        top: 12px;
+      }
+      #shadow {
+        position: absolute;
+        left: 951px;
+        bottom: 52px;
+        width: 640px;
+        height: 73px;
+        background: radial-gradient(ellipse, #21346455, transparent 70%);
+        filter: blur(12px);
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 112px;
+        right: 112px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font: 26px monospace;
+        letter-spacing: 4px;
+      }
+      header {
+        top: 72px;
+      }
+      footer {
+        bottom: 66px;
+      }
+      header b {
+        font: bold 42px Arial;
+        letter-spacing: -2px;
+      }
+      h1 {
+        font-size: 160px;
+        letter-spacing: -10px;
+        position: absolute;
+        left: 97px;
+        top: 195px;
+      }
+      aside {
+        position: absolute;
+        left: 112px;
+        top: 435px;
+        width: 615px;
+      }
+      article {
+        padding: 24px 0;
+        font-size: 45px;
+        font-weight: bold;
+        letter-spacing: -1px;
+        border-top: 2px solid #14234a44;
+      }
+      small {
+        display: inline-block;
+        width: 90px;
+        color: #274de0;
+        font: 26px monospace;
+      }
+      svg {
+        position: absolute;
+        inset: 0;
+        stroke: #3155fe;
+        stroke-width: 3;
+        fill: none;
+      }
+      circle {
+        fill: #3155fe;
+        stroke: white;
+        stroke-width: 5;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      data-composition-id="main"
+      data-duration="12"
+      data-width="1920"
+      data-height="1080"
+      data-start="0"
+      data-fps="30"
+    >
+      <header>
+        <b>◖◗ &nbsp; ARC AUDIO</b>
+        WIRELESS / 01
+      </header>
+      <div id="shadow"></div>
+      <canvas id="product" width="1080" height="1080"></canvas>
+      <h1>Arc One.</h1>
+      <aside>
+        <article>
+          <small>01</small>
+          Noise cancellation
+        </article>
+        <article>
+          <small>02</small>
+          40-hour battery
+        </article>
+        <article>
+          <small>03</small>
+          Immersive stereo
+        </article>
+      </aside>
+      <svg width="1920" height="1080">
+        <g>
+          <path d="M680 486 H837 L984 633" />
+          <circle cx="984" cy="633" r="12" />
+        </g>
+        <g>
+          <path d="M680 586 H920 L1090 756" />
+          <circle cx="1090" cy="756" r="12" />
+        </g>
+        <g>
+          <path d="M680 686 H1300 L1410 576" />
+          <circle cx="1410" cy="576" r="12" />
+        </g>
+      </svg>
+      <footer>
+        OVER-EAR HEADPHONES
+        <span>STUDIO SERIES</span>
+      </footer>
+    </main>
+    <script>
+      const canvas = document.querySelector('canvas');
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        preserveDrawingBuffer: true,
+      });
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      const scene = new THREE.Scene(),
+        camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 70);
+      camera.position.z = 22;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x91a8d3, 1.08));
+      function light(x, y, z, intensity) {
+        const lamp = new THREE.DirectionalLight(0xffffff, intensity);
+        lamp.position.set(x, y, z);
+        scene.add(lamp);
+      }
+      light(-5, 7, 4, 1.15);
+      light(3, 3, -5, 1.7);
+      light(4, -1, 3, 0.48);
+      const product = new THREE.Group();
+      scene.add(product);
+      const shell = new THREE.MeshPhongMaterial({ color: 0x8390aa, specular: 0xbaccff, shininess: 58 });
+      const foam = new THREE.MeshPhongMaterial({ color: 0x192238, specular: 0x373e50, shininess: 14 });
+      const metal = new THREE.MeshPhongMaterial({ color: 0xc2cbde, specular: 0xffffff, shininess: 40 });
+      const accent = new THREE.MeshPhongMaterial({ color: 0x2043ee });
+      function mesh(parent, geo, mat, x, y, z) {
+        const obj = new THREE.Mesh(geo, mat);
+        obj.position.set(x, y, z);
+        parent.add(obj);
+        return obj;
+      }
+      // Elliptical arc and a padded inner band.
+      function band(radius, thickness, material, start, span) {
+        const arc = mesh(
+          product,
+          new THREE.TorusGeometry(radius, thickness, 24, 100, span),
+          material,
+          0,
+          0.85,
+          0,
+        );
+        arc.rotation.z = start;
+        arc.scale.z = 3.5;
+      }
+      band(2.83, 0.14, shell, -0.32, Math.PI + 0.64);
+      band(2.6, 0.17, foam, 0.22, Math.PI - 0.44);
+      for (const side of [-1, 1]) {
+        const cup = new THREE.Group();
+        product.add(cup);
+        cup.position.set(side * 2.48, -1.43, 0);
+        cup.rotation.z = -side * 0.14;
+        mesh(cup, new THREE.CylinderGeometry(0.108, 0.128, 1.32, 32), metal, side * 0.34, 1.84, 0);
+        const pad = mesh(cup, new THREE.TorusGeometry(1.21, 0.41, 32, 80), foam, -side * 0.55, 0, 0);
+        pad.rotation.y = Math.PI / 2;
+        pad.scale.y = 1.25;
+        const rim = mesh(cup, new THREE.CylinderGeometry(1.43, 1.43, 0.24, 96), foam, 0, 0, 0);
+        rim.rotation.z = Math.PI / 2;
+        rim.scale.x = 1.24;
+        const housing = mesh(cup, new THREE.SphereGeometry(1, 72, 48), shell, side * 0.08, 0, 0);
+        housing.scale.set(0.64, 1.76, 1.43);
+        const button = mesh(cup, new THREE.SphereGeometry(1, 24, 18), accent, side * 0.19, 0.26, 1.39);
+        button.scale.set(0.095, 0.22, 0.06);
+        for (let j = 0; j < 3; j++) {
+          mesh(
+            cup,
+            new THREE.CapsuleGeometry(0.055, j === 1 ? 0.54 : 0.26, 8, 12),
+            metal,
+            side * 0.71,
+            0,
+            (j - 1) * 0.19,
+          );
+        }
+      }
+      // A property setter also renders editor seeks that suppress GSAP callbacks.
+      const pose = {
+        get yaw() { return product.rotation.y; },
+        set yaw(angle) {
+          product.rotation.set(0.07, angle, -0.14, 'YXZ');
+          renderer.render(scene, camera);
+        },
+      };
+      pose.yaw = -0.58;
+      const tl = gsap.timeline({ paused: true });
+      tl.from('h1', { x: -130, opacity: 0, duration: 0.85 }, 0)
+        .from(pose, { yaw: -1.9, duration: 1.3, ease: 'power3.out' }, 0)
+        .to(pose, { yaw: 0.27, duration: 1.4, ease: 'power2.inOut' }, 3.1)
+        .to(pose, { yaw: 0.78, duration: 1.4, ease: 'power2.inOut' }, 6.1)
+        .to(pose, { yaw: Math.PI * 2 - 0.58, duration: 2.7, ease: 'power2.inOut' }, 9);
+      document.querySelectorAll('article').forEach((row, i) => {
+        const t = 1 + i * 3,
+          line = document.querySelectorAll('path')[i],
+          dot = document.querySelectorAll('circle')[i];
+        const length = line.getTotalLength();
+        line.style.strokeDasharray = length;
+        tl.from(row, { opacity: 0, y: 30, duration: 0.48 }, t)
+          .from(line, { strokeDashoffset: length, duration: 0.6 }, t + 0.2)
+          .from(dot, { opacity: 0, duration: 0.22 }, t + 0.6)
+          .to(line.parentNode, { opacity: 0, duration: 0.28 }, t + 1.78);
+      });
+      tl.set(product, { visible: true }, 12);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

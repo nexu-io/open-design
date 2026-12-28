@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#104250">
+  <title>River Pals Sail</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="game">
+    <canvas id="harbor" aria-label="Interactive 3D harbor"></canvas>
+    <div id="effects" class="effects" aria-hidden="true"></div>
+
+    <header class="hud" id="hud" hidden>
+      <div class="scorecard">
+        <span id="stage-name" class="eyebrow"></span>
+        <div class="scoreline"><strong id="score">0</strong><span>POINTS</span></div>
+      </div>
+      <div class="hud-end">
+        <button id="pause" class="icon-button" aria-label="Pause game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg></button>
+        <button id="sound" class="icon-button" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l4 4V6l-4 4H4m12-1a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="mute-mark" d="m15 9 6 6m0-6-6 6"/></svg></button>
+      </div>
+    </header>
+
+    <section class="title-layer" id="title" aria-labelledby="logo">
+      <div class="masthead">
+        <div class="eyebrow title-kicker"><i></i> A HARBOR PUZZLE <i></i></div>
+        <h1 id="logo">River Pals <em>Sail</em></h1>
+        <p>Match the pals. Clear the pier.</p>
+      </div>
+      <div class="ticket">
+        <div class="ticket-top"><span class="eyebrow">CHOOSE A STAGE</span><span id="stage-count"></span></div>
+        <div class="selector">
+          <button id="previous" class="arrow" aria-label="Previous stage">‹</button>
+          <label class="stage-choice"><span class="sr-only">Stage</span><select id="stage-select"></select></label>
+          <button id="next" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <button class="primary" id="play">PLAY <span aria-hidden="true">▸</span></button>
+      </div>
+    </section>
+
+    <section class="guide" id="guide" aria-label="Crossing progress" hidden>
+      <div class="guide-top"><span id="instruction"></span><strong id="progress"></strong></div>
+      <div class="meter" aria-hidden="true"><div id="fill"></div></div>
+      <p id="tip">Tap a front boat to send it to the dock.</p>
+    </section>
+    <div class="notice" id="notice" role="status" hidden></div>
+    <div class="sr-only" id="live" aria-live="polite"></div>
+
+    <div class="scrim" id="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <span id="end-label" class="eyebrow"></span>
+        <h2 id="end-title"></h2>
+        <p id="end-copy"></p>
+        <button class="primary" id="continue"></button>
+        <div class="dialog-actions">
+          <button id="restart">Restart</button>
+          <button id="home">Stage select</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

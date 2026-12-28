@@ -1,0 +1,25 @@
+.otv-project-title-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  -webkit-app-region: no-drag;
+}
+
+.otv-project-title-wrap:focus-within {
+  box-shadow: 0 1px var(--otv-accent);
+}
+
+.otv-project-title-wrap .otv-project-title {
+  height: auto;
+  padding: 0;
+}
+
+.otv-project-title-wrap .otv-project-title:focus {
+  box-shadow: none;
+}

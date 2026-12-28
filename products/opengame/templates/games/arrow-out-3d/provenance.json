@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "arrow-out-3d",
+    "title": "Arrow Out 3D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d59831b81a83d6c2f1c38396f2be38b2e66d53c85e322d42d6ac73609d1ec30b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7d60ed9d8df35672a57982fe05c37e3729071796b87ddd2a8a21ebdbda40fe9a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "05ee045445a204d20760d51dde78be7a4c3de3664d1fa22ee032940e4da43ae5"
+    },
+    {
+      "path": "src/block-art.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6425516c469d67c80d969092fffb6dcb3ee5eb5dbc5e155a99b9e3fcac94e61e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "180d844afc6738c099dffa38780bba3e71b003851c6568918ebc0cb52f5833df"
+    },
+    {
+      "path": "src/effects.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f561ac28a24c675dda5a9dbe353678cf6e1c5d69cbc35f94eb1efbfcefa58b78"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c118d123b8c258318f174f642a6b03c58f2b9774682342d26fd507f3c6a00f2e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4aee721e4cb1afd6fa7efbc851a24438984e7ea9fc9b5020cd73d45481b8ec8c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2512af2d0dbce8e10ac1628114f3fd96622b5588df0af222656b4845d45f99a1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "82960169282f99c47e087aac8740f4bd1cc735a668cffb4e82ba3a60af64d702"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.core.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "e5095029b707a44996205b1b4f56a247a56a2d4353f83a21348579f69fe39e7b"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "cd40667e0fbf561cb8f1659f11ba267bb44e77a3774c88e25b20f74673fd8ee2"
+    }
+  ]
+}

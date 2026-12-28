@@ -1,0 +1,79 @@
+{
+  "id": "fragile-glass-dash",
+  "title": "Fragile Glass Dash",
+  "description": "Steer a delicate crystal orb through razor-thin hazards—one brush shatters everything, so weave cleanly for endless high scores.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag or tap to steer your crystal smoothly around spikes and moving walls without a single collision.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "一碰就碎挑战",
+      "description": "极简高难手感挑战《一碰就碎》：丝滑操控脆弱琉璃穿梭尖刺机关，稍有擦碰即刻粉碎，冲击极限生存分！",
+      "controls": "手指滑动或点击精准控制移动方向，躲开一切障碍与边界。"
+    },
+    "ja": {
+      "title": "ガラスダッシュ挑戦",
+      "description": "一触れで砕け散る繊細なロケットを操り、鋭い障害物の隙間をすり抜けて限界スコアを狙うスリル満点アーケード！",
+      "controls": "ドラッグやタップで滑らかに操縦し、壁やトゲに一度も触れずに上昇しよう。"
+    },
+    "ko": {
+      "title": "유리 대시 챌린지",
+      "description": "스치기만 해도 산산조각 나는 유리 로켓을 조종해 좁은 장애물 사이를 아슬아슬하게 돌파하세요!",
+      "controls": "드래그나 탭으로 장애물과 벽에 닿지 않게 매끄럽게 조종하세요."
+    },
+    "es": {
+      "title": "Vuelo de Cristal",
+      "description": "Guía una frágil cápsula de cristal entre obstáculos afilados: un solo roce lo rompe todo en esta carrera sin fin.",
+      "controls": "Arrastra o toca para esquivar pinchos y paredes móviles sin un solo choque."
+    },
+    "fr": {
+      "title": "Course de Verre Fragile",
+      "description": "Pilotez une capsule fragile à travers des obstacles tranchants : le moindre contact la brise instantanément.",
+      "controls": "Glissez ou touchez pour slalomer sans heurter aucun mur ni piège."
+    },
+    "de": {
+      "title": "Kristall-Flug Dash",
+      "description": "Lenke eine zerbrechliche Glaskapsel durch messerscharfe Hindernisse – eine einzige Berührung lässt sie zerspringen!",
+      "controls": "Ziehe oder tippe, um deine Kapsel geschmeidig ohne Kollision an Stacheln und Wänden vorbeizusteuern."
+    },
+    "pt-br": {
+      "title": "Voo de Vidro Frágil",
+      "description": "Guie uma cápsula de cristal delicada por obstáculos afiados: um único toque estilhaça tudo nesta corrida infinita!",
+      "controls": "Arraste ou toque para desviar de espinhos e paredes móveis sem nenhuma colisão."
+    },
+    "ru": {
+      "title": "Хрупкий Кристалл",
+      "description": "Проведите хрупкий кристальный корабль сквозь острые преграды: одно касание разобьёт его вдребезги!",
+      "controls": "Проводите пальцем или нажимайте, чтобы плавно облетать шипы и стены без столкновений."
+    },
+    "it": {
+      "title": "Volo di Cristallo",
+      "description": "Guida una delicata capsula di cristallo tra ostacoli affilati: basta un tocco per mandarla in frantumi!",
+      "controls": "Trascina o tocca per schivare punte e pareti mobili senza mai urtarle."
+    },
+    "tr": {
+      "title": "Kırılgan Cam Koşusu",
+      "description": "Hassas kristal kapsülü keskin engellerin arasından geçirin; tek bir temas her şeyi paramparça eder!",
+      "controls": "Hiç çarpmadan diken ve duvarlardan sıyrılmak için sürükleyin veya dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-casual",
+    "mechanic-runner-parkour",
+    "format-2d"
+  ],
+  "genreId": "casual"
+}

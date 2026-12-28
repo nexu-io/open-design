@@ -1,0 +1,198 @@
+{
+  "id": "slime-swell",
+  "title": "Slime Swell",
+  "description": "Eat smaller city objects and outrank three rival slimes in sixty seconds.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to eat smaller objects and grow. Rival contact does not reduce your volume.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "史莱姆膨胀城",
+      "description": "拖动史莱姆吞掉较小物体，60 秒内与三个对手争夺体积排名。",
+      "controls": "拖动吞吃小物体成长；接触对手不会损失体积。"
+    },
+    "ja": {
+      "title": "スライムの街",
+      "description": "小さな街の物体を食べて成長し、60秒で3体のライバルスライムを上回ろう。",
+      "controls": "ドラッグで移動して自分より小さな物を食べます。ライバルとの接触では体積は減りません。"
+    },
+    "ko": {
+      "title": "슬라임 도시",
+      "description": "작은 도시 물체를 먹어 성장하고 60초 안에 라이벌 슬라임 세 마리를 앞서세요.",
+      "controls": "드래그로 작은 물체를 먹고 성장합니다. 라이벌과 닿아도 부피가 줄지 않습니다."
+    },
+    "de": {
+      "title": "Schleimstadt",
+      "description": "Friss kleinere Stadtobjekte und überhole drei Schleim-Rivalen in 60 Sekunden.",
+      "controls": "Ziehen, kleinere Objekte fressen und wachsen. Kontakt mit Rivalen verringert dein Volumen nicht."
+    },
+    "fr": {
+      "title": "Ville de slime",
+      "description": "Mangez les petits objets de la ville et dépassez trois slimes rivaux en soixante secondes.",
+      "controls": "Glissez pour manger plus petit et grandir. Le contact avec un rival ne réduit pas le volume."
+    },
+    "ru": {
+      "title": "Город слаймов",
+      "description": "Поглощайте мелкие городские объекты и обгоните трёх слизней-соперников за шестьдесят секунд.",
+      "controls": "Перетаскивайте, чтобы есть меньшие объекты и расти. Столкновение с соперником не уменьшает объём."
+    },
+    "es": {
+      "title": "Ciudad de slimes",
+      "description": "Come objetos pequeños de la ciudad y supera a tres slimes rivales en sesenta segundos.",
+      "controls": "Arrastra para comer objetos menores y crecer. Chocar con rivales no reduce el volumen."
+    },
+    "pt-br": {
+      "title": "Cidade de slimes",
+      "description": "Coma objetos menores da cidade e supere três slimes rivais em sessenta segundos.",
+      "controls": "Arraste para comer objetos menores e crescer. Contato com rivais não diminui seu volume."
+    },
+    "it": {
+      "title": "Città degli slime",
+      "description": "Mangia piccoli oggetti della città e supera tre slime rivali in sessanta secondi.",
+      "controls": "Trascina per mangiare oggetti più piccoli e crescere. Toccare i rivali non riduce il volume."
+    },
+    "tr": {
+      "title": "Slime şehri",
+      "description": "Küçük şehir nesnelerini yiyin ve altmış saniyede üç rakip slime’ı geçin.",
+      "controls": "Küçük nesneleri yemek ve büyümek için sürükleyin. Rakibe temas hacminizi azaltmaz."
+    }
+  },
+  "orientation": "portrait",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Slime city",
+        "thumb": "themes/original.webp",
+        "hero": "assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Strawberry slime",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Droplet slime",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "dino",
+        "name": "Dino island",
+        "thumb": "themes/dino.webp",
+        "hero": "skins/dino/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Strawberry slime",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Droplet slime",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "halloween",
+        "name": "Halloween",
+        "thumb": "themes/halloween.webp",
+        "hero": "skins/halloween/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Strawberry slime",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Droplet slime",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "time",
+        "label": "Round time",
+        "unit": "s",
+        "min": 30,
+        "max": 120,
+        "step": 5,
+        "default": 60
+      },
+      {
+        "id": "speed",
+        "label": "Slime speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "rival",
+        "label": "Rival speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "02",
+    "heroAi": {
+      "enabled": true,
+      "view": "front"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "00",
+          "role": "scene",
+          "file": "assets/00.webp",
+          "width": 192,
+          "height": 192,
+          "fit": "cover",
+          "view": "top-down",
+          "describe": "A seamless square map tile of a small town seen from directly above (ground, paths and tiny houses); it repeats in both directions, so all four edges must continue each other"
+        },
+        {
+          "asset": "02",
+          "role": "hero",
+          "file": "assets/02.webp",
+          "width": 192,
+          "height": 192,
+          "view": "front",
+          "describe": "A round jelly creature that grows by swallowing things, facing the viewer"
+        }
+      ]
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-portrait",
+    "format-reskinnable"
+  ]
+}

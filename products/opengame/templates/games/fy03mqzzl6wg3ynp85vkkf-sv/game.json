@@ -1,0 +1,80 @@
+{
+  "id": "fy03mqzzl6wg3ynp85vkkf-sv",
+  "title": "Orbit",
+  "description": "A React canvas music toy called \"ORBIT\": a dark sci-fi radar interface where users tap inside concentric circles to place or remove note nodes. A rotating cyan sweep line triggers each node as it passes, playing pentatonic synth tones with delay/reverb via Tone.js; tapped nodes briefly pulse, and a CLEAR button resets the composition. Visuals are minimalist navy/black with cyan HUD typography, mobile touch locking, loading/timeout overlays, and no persistence or scoring.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/49d1abfd30863b570e4636e2005e9bdc1c2918dca6e275d9770f90a283c0e91b",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "轨道雷达音序器",
+      "description": "《轨道雷达音序器》是一款极简暗夜科幻雷达风格的互动音乐玩具。点击同心圆轨道即可放置或移除音符节点，旋转的青色扫描线经过节点时会触发带有延迟与混响的五声音阶合成音色，同时节点会脉冲闪烁，点击“清除”按钮即可重置整段旋律。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Orbit",
+      "description": "同心円状のSFレーダー盤面をタップして音符ノードを配置・解除する音楽トイ「ORBIT」。回転するシアンのスキャンラインがノードを通過するたびに、ディレイとリバーブの効いたペンタトニック・シンセ音が響きます。ノードはタップでほのかに脈打ち、CLEARボタンでいつでもリセット可能です。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Orbit",
+      "description": "어두운 SF 레이더 형태의 동심원을 탭해 음표 노드를 배치하거나 제거하는 음악 토이 'ORBIT'입니다. 회전하는 청록색 스윕 라인이 노드를 지날 때마다 딜레이와 리버브가 더해진 펜타토닉 신스 사운드가 울려 퍼지며, CLEAR 버튼으로 구성을 초기화할 수 있습니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Orbit",
+      "description": "Ein Sci-Fi-Radar-Musikspielzeug („ORBIT“): Tippe in konzentrische Kreise, um Klangknoten zu setzen oder zu entfernen. Ein rotierender cyanfarbener Sweep-Strahl löst beim Vorbeiziehen pentatonische Synth-Töne mit Delay und Reverb aus; über CLEAR lässt sich die Komposition zurücksetzen.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Orbit",
+      "description": "Un jouet musical façon radar de science-fiction (« ORBIT ») : touchez les cercles concentriques pour placer ou retirer des nœuds sonores. Une ligne de balayage cyan rotative déclenche des notes synthétiques pentatoniques avec délai et réverbération à chaque passage, et le bouton CLEAR réinitialise votre création.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Orbit",
+      "description": "Музыкальная игрушка в стиле научно-фантастического радара («ORBIT»): нажимайте внутри концентрических кругов, чтобы ставить или убирать нотные узлы. Вращающийся голубой луч при прохождении через узел извлекает пентатонические синтезаторные звуки с дилеем и реверберацией, а кнопка CLEAR сбрасывает композицию.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Orbit",
+      "description": "Un juguete musical con interfaz de radar de ciencia ficción («ORBIT»): toca dentro de los círculos concéntricos para colocar o quitar nodos musicales. Un haz cian giratorio activa tonos de sintetizador pentatónicos con delay y reverb al pasar por cada nodo, y el botón CLEAR reinicia la composición.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Orbit",
+      "description": "Um brinquedo musical com visual de radar sci-fi (“ORBIT”): toque nos círculos concêntricos para adicionar ou remover nós musicais. Um feixe ciano giratório dispara notas de sintetizador pentatônicas com delay e reverb ao passar pelos nós, com botão CLEAR para recomeçar.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Orbit",
+      "description": "Un giocattolo musicale a radar fantascientifico («ORBIT»): tocca nei cerchi concentrici per inserire o rimuovere nodi sonori. Una linea ciano rotante attiva note synth pentatoniche con delay e riverbero al passaggio su ogni nodo, e il tasto CLEAR azzera la composizione.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Orbit",
+      "description": "Bilimkurgu radarı arayüzüne sahip müzik oyuncağı ('ORBIT'): Nota düğümleri eklemek veya kaldırmak için eş merkezli halkalara dokunun. Dönen camgöbeği tarama çizgisi her düğümden geçtiğinde delay ve reverb efektli pentatonik synth sesleri çalar; CLEAR düğmesiyle besteyi sıfırlayabilirsiniz.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

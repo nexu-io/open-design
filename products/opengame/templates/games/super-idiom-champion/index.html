@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071e1b">
+  <title>Super Idiom Champion | 超级成语状元</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="stage" aria-label="超级成语状元">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <header class="masthead">
+      <span class="brand-seal" aria-hidden="true">文</span>
+      <span>翰林书院<small>HANLIN ACADEMY</small></span>
+    </header>
+
+    <section id="title-screen" aria-labelledby="title">
+      <div class="title-copy">
+        <p class="eyebrow crest-rule">翰林 · 科举卷</p>
+        <h1 id="title">超级成语状元</h1>
+        <p class="subtitle" lang="en">SUPER IDIOM CHAMPION</p>
+      </div>
+      <div class="entry">
+        <div class="selectors">
+          <label>关卡<select id="level" aria-label="选择关卡"></select></label>
+          <label>模式<select id="mode" aria-label="选择模式">
+            <option value="classic">书院 · 不限时</option>
+            <option value="trial">殿试 · 限时</option>
+          </select></label>
+        </div>
+        <button class="primary" id="play" type="button">开卷答题 <span aria-hidden="true">→</span></button>
+        <button class="plain collection-link" id="open-collection" type="button">珍宝阁 <span id="treasure-count"></span></button>
+      </div>
+      <p class="title-foot crest-rule"><span id="rank">未入科</span><span id="record">最高分 0</span></p>
+    </section>
+
+    <section id="play-screen" aria-label="成语字阵" hidden inert>
+      <div class="play-tools">
+        <button id="pause" class="tool" type="button" aria-label="暂停">
+          <span class="pause-mark" aria-hidden="true"></span>
+        </button>
+        <button id="sound" class="tool" type="button" aria-label="声音" aria-pressed="true">
+          <span class="sound-mark" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="metrics">
+        <div><span>得分</span><strong id="score">0</strong></div>
+        <div><span>连对</span><strong id="streak">0</strong></div>
+        <div><span id="budget-label">容错</span><strong id="budget"></strong></div>
+      </div>
+      <div class="chapter">
+        <div><p id="chapter-index" class="eyebrow"></p><h2 id="chapter-name"></h2></div>
+        <span id="word-progress"></span>
+      </div>
+      <div id="board-controls" role="group" aria-label="选择字阵空格"></div>
+      <div class="clue-row">
+        <div class="clue-copy"><span id="direction"></span><p id="clue"></p></div>
+        <button id="hint" class="hint" type="button"></button>
+      </div>
+      <div id="tray-controls" role="group" aria-label="候选字"></div>
+      <p id="feedback" role="status" class="feedback"></p>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="dialog">
+        <div class="dialog-seal" aria-hidden="true" id="dialog-seal"></div>
+        <p id="overlay-kicker" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-body"></p>
+        <ul id="treasure-list" class="treasures" hidden></ul>
+        <button id="overlay-primary" class="primary" type="button"></button>
+        <button id="overlay-secondary" class="plain" type="button"></button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

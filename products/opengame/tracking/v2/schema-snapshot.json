@@ -1,0 +1,3011 @@
+{
+  "schemaVersion": 2,
+  "product": "opendesign",
+  "common": {
+    "account_id": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:@/-]+$"
+    },
+    "app_commit": {
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "maxLength": 7,
+      "pattern": "^[0-9a-f]{7}$"
+    },
+    "app_version": {
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "maxLength": 128
+    },
+    "attribution_scope": {
+      "type": "enum",
+      "required": false,
+      "nullable": false,
+      "enumValues": [
+        "platform"
+      ]
+    },
+    "browser": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 32
+    },
+    "country": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 2,
+      "pattern": "^[A-Z]{2}$"
+    },
+    "device_id": {
+      "type": "uuid",
+      "required": false,
+      "nullable": true
+    },
+    "device_type": {
+      "type": "enum",
+      "required": false,
+      "nullable": true,
+      "enumValues": [
+        "desktop",
+        "mobile",
+        "tablet",
+        "unknown"
+      ]
+    },
+    "distinct_id": {
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:@/-]+$"
+    },
+    "emitter": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "client",
+        "server",
+        "offline"
+      ]
+    },
+    "env": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "production",
+        "test",
+        "development"
+      ]
+    },
+    "event_id": {
+      "type": "uuid",
+      "required": true,
+      "nullable": false
+    },
+    "event_name": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "page_viewed",
+        "element_viewed",
+        "element_clicked",
+        "signin_finished",
+        "search_finished",
+        "work_created",
+        "work_usable_reached",
+        "work_load_finished",
+        "turn_finished",
+        "tool_call_finished",
+        "generation_finished",
+        "export_finished",
+        "share_created",
+        "feedback_submitted",
+        "turn_labeled",
+        "checkout_finished"
+      ]
+    },
+    "is_bot": {
+      "type": "boolean",
+      "required": true,
+      "nullable": false
+    },
+    "is_internal": {
+      "type": "boolean",
+      "required": true,
+      "nullable": false
+    },
+    "locale": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 32
+    },
+    "occurred_at": {
+      "type": "timestamp",
+      "required": true,
+      "nullable": false
+    },
+    "os": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 32
+    },
+    "product": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "opendesign"
+      ]
+    },
+    "received_at": {
+      "type": "timestamp",
+      "required": true,
+      "nullable": false
+    },
+    "region": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 64
+    },
+    "schema_version": {
+      "type": "integer",
+      "required": true,
+      "nullable": false,
+      "min": 2,
+      "max": 2
+    },
+    "studio": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "game",
+        "motion",
+        "design",
+        "super_agent",
+        "none"
+      ]
+    },
+    "surface": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "cloud_web",
+        "desktop",
+        "external_mcp",
+        "cli",
+        "other"
+      ]
+    },
+    "test_run_id": {
+      "type": "uuid",
+      "required": false,
+      "nullable": false
+    },
+    "timezone": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 64
+    },
+    "trace_id": {
+      "type": "string",
+      "required": false,
+      "nullable": false,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:@/-]+$"
+    },
+    "utc_offset_minutes": {
+      "type": "integer",
+      "required": false,
+      "nullable": true,
+      "min": -720,
+      "max": 840
+    },
+    "visit_id": {
+      "type": "uuid",
+      "required": false,
+      "nullable": true
+    },
+    "work_type": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "game",
+        "motion",
+        "prototype",
+        "ppt",
+        "website",
+        "design",
+        "other",
+        "none"
+      ]
+    },
+    "workspace_id": {
+      "type": "string",
+      "required": false,
+      "nullable": true,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:@/-]+$"
+    },
+    "workspace_type": {
+      "type": "enum",
+      "required": true,
+      "nullable": false,
+      "enumValues": [
+        "personal",
+        "team",
+        "none"
+      ]
+    }
+  },
+  "events": {
+    "checkout_finished": {
+      "priority": "P1",
+      "emitter": "server",
+      "owner": "amr_server",
+      "requireTraceId": true,
+      "fields": {
+        "amount_usd": {
+          "type": "number",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "billing_cycle": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "monthly",
+            "yearly",
+            "one_time"
+          ]
+        },
+        "checkout_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "checkout_kind": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "subscription",
+            "recharge",
+            "team_seat"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "entry_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "failure_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "upstream",
+            "product",
+            "infra",
+            "policy"
+          ]
+        },
+        "failure_code": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "session_expired",
+            "user_cancelled",
+            "card_declined",
+            "insufficient_funds",
+            "expired_card",
+            "incorrect_cvc",
+            "authentication_required",
+            "payment_method_failed",
+            "async_payment_failed",
+            "invoice_payment_failed",
+            "payment_failed",
+            "provider_error",
+            "policy_blocked",
+            "unknown_error"
+          ]
+        },
+        "hook_id": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "free_limit_gate",
+            "insufficient_balance_gate",
+            "plan_tier_gate",
+            "onetap_prompt",
+            "share_remix",
+            "pricing_cta",
+            "header_signin",
+            "cli_login",
+            "workspace_upgrade",
+            "recharge_prompt",
+            "campaign_cta",
+            "onboarding_signin",
+            "settings_signin",
+            "model_switcher_gate",
+            "artifact_upgrade",
+            "other_hook"
+          ]
+        },
+        "outcome": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "success",
+            "failure",
+            "cancelled"
+          ]
+        },
+        "plan_tier_target": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "go",
+            "plus",
+            "pro",
+            "max",
+            "team"
+          ]
+        }
+      }
+    },
+    "element_clicked": {
+      "priority": "P0",
+      "emitter": "client",
+      "owner": "opendesign_client",
+      "requireTraceId": false,
+      "fields": {
+        "area": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "onetap_prompt",
+            "entitlement_gate",
+            "campaign_banner",
+            "share_page",
+            "header",
+            "hero",
+            "nav",
+            "composer",
+            "template_library",
+            "game_gallery",
+            "studio_toolbar",
+            "publish_popover",
+            "pricing_table",
+            "skills_library",
+            "mcp_connect",
+            "onboarding",
+            "modal",
+            "banner",
+            "card",
+            "sidebar",
+            "template_detail",
+            "game_handoff",
+            "game_remix",
+            "game_leaderboard",
+            "trend_board",
+            "game_news",
+            "game_build_wait",
+            "game_share_guide",
+            "game_detail",
+            "game_community",
+            "game_publish",
+            "asset_create",
+            "creative_nav",
+            "explore_tabs",
+            "explore_spotlight",
+            "explore_featured",
+            "explore_feed",
+            "explore_collection",
+            "capability_index",
+            "studio_bar",
+            "model_overview",
+            "hub_hero",
+            "hub_videos",
+            "hub_header",
+            "hub_video_detail",
+            "hub_availability",
+            "template_guide",
+            "template_discovery",
+            "template_zero_result_skills",
+            "command_palette",
+            "settings_nav",
+            "provider_list",
+            "provider_detail",
+            "default_agent",
+            "local_agents",
+            "account",
+            "diagnostics",
+            "help_resources",
+            "top_nav",
+            "user_menu",
+            "workspace_rail",
+            "home_game_shelf",
+            "home_design_shelf",
+            "home_model_rail",
+            "explore_design",
+            "explore_seedance",
+            "explore_fable",
+            "prompt_starters",
+            "agent_approval",
+            "chat_action_card",
+            "free_asset_library",
+            "game_share_stats",
+            "brand_stories",
+            "design_studio",
+            "design_editor",
+            "workflow_hub",
+            "cinema_hero",
+            "motion_templates",
+            "studio_ideas",
+            "assets_library",
+            "render_queue",
+            "media_generator",
+            "feedback_card",
+            "offer_card",
+            "plugins_library"
+          ],
+          "maxLength": 128,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "open_enum": true
+        },
+        "element": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "prompt",
+            "gate",
+            "banner",
+            "modal",
+            "cta_primary",
+            "cta_secondary",
+            "sign_in",
+            "sign_up",
+            "upgrade",
+            "recharge",
+            "dismiss",
+            "make_one_like_this",
+            "remix",
+            "like",
+            "favorite",
+            "play",
+            "create",
+            "share",
+            "copy_link",
+            "regenerate_link",
+            "export",
+            "open_template",
+            "use_template",
+            "filter",
+            "sort",
+            "copy_instruction",
+            "download_resource",
+            "copy_config",
+            "nav_item",
+            "promo_video",
+            "start_entry",
+            "pricing_entry",
+            "manage_subscription",
+            "feedback",
+            "other",
+            "detail",
+            "handoff",
+            "remix_panel",
+            "level_clear",
+            "remix_ready",
+            "leaderboard",
+            "leaderboard_tab",
+            "trend_board",
+            "game_news",
+            "open",
+            "open_news_source",
+            "surprise_me",
+            "continue_in_agent",
+            "open_in_codex",
+            "edit_in_agent",
+            "share_from_guide",
+            "dismiss_share_guide",
+            "play_while_waiting",
+            "enable_notifications",
+            "back_to_build",
+            "play_built_game",
+            "dismiss_build_notice",
+            "skin_option",
+            "param_slider",
+            "reset_params",
+            "make_mine",
+            "compare_toggle",
+            "swap_hero",
+            "agent_suggestion",
+            "share_copy",
+            "remix_again",
+            "play_new_version",
+            "hero_option",
+            "hero_ai_open",
+            "hero_ai_generate",
+            "hero_ai_keep_current",
+            "theme_ai_open",
+            "theme_ai_generate",
+            "theme_ai_keep_current",
+            "choose_platform",
+            "download_package",
+            "open_platform_link",
+            "category_select",
+            "open_detail",
+            "close_detail",
+            "open_command",
+            "view_source",
+            "toggle_options",
+            "toggle_instruction",
+            "run_super_agent",
+            "copy_command",
+            "view_plans",
+            "guide",
+            "filter_clear",
+            "search_recovery",
+            "skill_fallback",
+            "open_skill_fallback",
+            "copy_brief",
+            "try_prompt",
+            "select_result",
+            "refresh_billing",
+            "reference_source_select",
+            "client_tab",
+            "palette",
+            "open_palette",
+            "section_select",
+            "open_collection",
+            "starter_prompt",
+            "random_inspiration",
+            "use_preset",
+            "remix_style",
+            "new_task",
+            "select_task",
+            "toggle_sidebar",
+            "brand_logo",
+            "open_account",
+            "toggle_theme",
+            "approve_action",
+            "always_allow_action",
+            "reject_action",
+            "use_in_chat",
+            "add_to_game",
+            "preview_audio",
+            "preview_refresh",
+            "share_social",
+            "open_external_preview",
+            "refresh_status",
+            "submit_game",
+            "create_trailer",
+            "fullscreen_toggle",
+            "community_post",
+            "community_topic",
+            "follow_creator",
+            "react_post",
+            "load_more",
+            "view_all",
+            "connect_provider",
+            "generate",
+            "export_start",
+            "download_export",
+            "cancel_export",
+            "retry_task",
+            "cancel_task",
+            "upload_asset",
+            "use_as_reference",
+            "switch_version",
+            "export_upsell_cta",
+            "feedback_card",
+            "feedback_dismiss",
+            "feedback_interview",
+            "recreate_template",
+            "workflow_card",
+            "brand_series",
+            "brand_work",
+            "viewport_toggle",
+            "open_in_editor",
+            "toggle_setting",
+            "manage_api_tokens",
+            "cursor_deeplink",
+            "card",
+            "open_external",
+            "install_plugin",
+            "design_module_select",
+            "design_format_select",
+            "image_scene_select"
+          ],
+          "maxLength": 128,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "open_enum": true
+        },
+        "entry_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "hook_id": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "free_limit_gate",
+            "insufficient_balance_gate",
+            "plan_tier_gate",
+            "onetap_prompt",
+            "share_remix",
+            "pricing_cta",
+            "header_signin",
+            "cli_login",
+            "workspace_upgrade",
+            "recharge_prompt",
+            "campaign_cta",
+            "onboarding_signin",
+            "settings_signin",
+            "model_switcher_gate",
+            "artifact_upgrade",
+            "other_hook"
+          ]
+        },
+        "nav_target": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "home",
+            "explore",
+            "studio",
+            "chat",
+            "template_detail",
+            "work_detail",
+            "share",
+            "pricing",
+            "account",
+            "settings",
+            "library",
+            "external",
+            "nano3",
+            "happywan",
+            "none"
+          ],
+          "maxLength": 128,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "open_enum": true
+        },
+        "option_value": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "all",
+            "game",
+            "motion",
+            "video",
+            "design",
+            "ppt",
+            "prototype",
+            "website",
+            "image",
+            "html",
+            "mobile_app",
+            "deck",
+            "document",
+            "poster",
+            "web_clone",
+            "live_artifact",
+            "webgl",
+            "text_to_image",
+            "image_edit",
+            "remove_background",
+            "relight",
+            "image_blend",
+            "template",
+            "skill",
+            "community",
+            "latest",
+            "popular",
+            "trending",
+            "recommended",
+            "likes",
+            "plays",
+            "on",
+            "off",
+            "like_add",
+            "like_remove",
+            "favorite_add",
+            "favorite_remove",
+            "close_button",
+            "backdrop",
+            "esc",
+            "escape_key",
+            "manual",
+            "other",
+            "clipboard_written",
+            "manual_fallback_shown",
+            "trend_board",
+            "primary",
+            "reported",
+            "estimate",
+            "sample",
+            "wechat",
+            "douyin_minigame",
+            "qq",
+            "taptap",
+            "xiaohongshu",
+            "douyin",
+            "playgama",
+            "crazygames",
+            "itch",
+            "telegram",
+            "openpaas",
+            "playable_ad",
+            "open_edit",
+            "recreate",
+            "pointer",
+            "keyboard",
+            "link",
+            "local",
+            "description",
+            "talking_head",
+            "product_promos",
+            "explainers",
+            "product_ads",
+            "brand_covers",
+            "motion_techniques",
+            "mcp",
+            "prev",
+            "next",
+            "preview_new_tab",
+            "use_with_agent"
+          ],
+          "maxLength": 128,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "open_enum": true
+        },
+        "page": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "home",
+            "explore",
+            "studio",
+            "chat",
+            "template_detail",
+            "work_detail",
+            "share",
+            "pricing",
+            "account",
+            "settings",
+            "library"
+          ]
+        },
+        "position": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 1
+        },
+        "scene": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "composer",
+            "gallery",
+            "leaderboard",
+            "community",
+            "my_works",
+            "templates",
+            "skills",
+            "mcp",
+            "video",
+            "game",
+            "design",
+            "agent",
+            "overview",
+            "search",
+            "other",
+            "image",
+            "audio",
+            "website",
+            "deck",
+            "document",
+            "prototype",
+            "mobile_app",
+            "poster",
+            "web_clone",
+            "live_artifact",
+            "webgl",
+            "coding",
+            "research",
+            "visualization",
+            "workflows",
+            "model_hub",
+            "plugins"
+          ]
+        },
+        "share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "template_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "element_viewed": {
+      "priority": "P1",
+      "emitter": "client",
+      "owner": "opendesign_client",
+      "requireTraceId": false,
+      "fields": {
+        "area": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "onetap_prompt",
+            "entitlement_gate",
+            "campaign_banner",
+            "share_page",
+            "header",
+            "hero",
+            "nav",
+            "composer",
+            "template_library",
+            "game_gallery",
+            "studio_toolbar",
+            "publish_popover",
+            "pricing_table",
+            "skills_library",
+            "mcp_connect",
+            "onboarding",
+            "modal",
+            "banner",
+            "card",
+            "sidebar",
+            "template_detail",
+            "game_handoff",
+            "game_remix",
+            "game_leaderboard",
+            "trend_board",
+            "game_news",
+            "game_build_wait",
+            "game_share_guide",
+            "game_detail",
+            "game_community",
+            "game_publish",
+            "asset_create",
+            "creative_nav",
+            "explore_tabs",
+            "explore_spotlight",
+            "explore_featured",
+            "explore_feed",
+            "explore_collection",
+            "capability_index",
+            "studio_bar",
+            "model_overview",
+            "hub_hero",
+            "hub_videos",
+            "hub_header",
+            "hub_video_detail",
+            "hub_availability",
+            "template_guide",
+            "template_discovery",
+            "template_zero_result_skills",
+            "command_palette",
+            "settings_nav",
+            "provider_list",
+            "provider_detail",
+            "default_agent",
+            "local_agents",
+            "account",
+            "diagnostics",
+            "help_resources",
+            "top_nav",
+            "user_menu",
+            "workspace_rail",
+            "home_game_shelf",
+            "home_design_shelf",
+            "home_model_rail",
+            "explore_design",
+            "explore_seedance",
+            "explore_fable",
+            "prompt_starters",
+            "agent_approval",
+            "chat_action_card",
+            "free_asset_library",
+            "game_share_stats",
+            "brand_stories",
+            "design_studio",
+            "design_editor",
+            "workflow_hub",
+            "cinema_hero",
+            "motion_templates",
+            "studio_ideas",
+            "assets_library",
+            "render_queue",
+            "media_generator",
+            "feedback_card",
+            "offer_card",
+            "plugins_library"
+          ],
+          "maxLength": 128,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "open_enum": true
+        },
+        "element": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "prompt",
+            "gate",
+            "banner",
+            "modal",
+            "cta_primary",
+            "cta_secondary",
+            "sign_in",
+            "sign_up",
+            "upgrade",
+            "recharge",
+            "dismiss",
+            "make_one_like_this",
+            "remix",
+            "like",
+            "favorite",
+            "play",
+            "create",
+            "share",
+            "copy_link",
+            "regenerate_link",
+            "export",
+            "open_template",
+            "use_template",
+            "filter",
+            "sort",
+            "copy_instruction",
+            "download_resource",
+            "copy_config",
+            "nav_item",
+            "promo_video",
+            "start_entry",
+            "pricing_entry",
+            "manage_subscription",
+            "feedback",
+            "other",
+            "detail",
+            "handoff",
+            "remix_panel",
+            "level_clear",
+            "remix_ready",
+            "leaderboard",
+            "leaderboard_tab",
+            "trend_board",
+            "game_news",
+            "open",
+            "open_news_source",
+            "surprise_me",
+            "continue_in_agent",
+            "open_in_codex",
+            "edit_in_agent",
+            "share_from_guide",
+            "dismiss_share_guide",
+            "play_while_waiting",
+            "enable_notifications",
+            "back_to_build",
+            "play_built_game",
+            "dismiss_build_notice",
+            "skin_option",
+            "param_slider",
+            "reset_params",
+            "make_mine",
+            "compare_toggle",
+            "swap_hero",
+            "agent_suggestion",
+            "share_copy",
+            "remix_again",
+            "play_new_version",
+            "hero_option",
+            "hero_ai_open",
+            "hero_ai_generate",
+            "hero_ai_keep_current",
+            "theme_ai_open",
+            "theme_ai_generate",
+            "theme_ai_keep_current",
+            "choose_platform",
+            "download_package",
+            "open_platform_link",
+            "category_select",
+            "open_detail",
+            "close_detail",
+            "open_command",
+            "view_source",
+            "toggle_options",
+            "toggle_instruction",
+            "run_super_agent",
+            "copy_command",
+            "view_plans",
+            "guide",
+            "filter_clear",
+            "search_recovery",
+            "skill_fallback",
+            "open_skill_fallback",
+            "copy_brief",
+            "try_prompt",
+            "select_result",
+            "refresh_billing",
+            "reference_source_select",
+            "client_tab",
+            "palette",
+            "open_palette",
+            "section_select",
+            "open_collection",
+            "starter_prompt",
+            "random_inspiration",
+            "use_preset",
+            "remix_style",
+            "new_task",
+            "select_task",
+            "toggle_sidebar",
+            "brand_logo",
+            "open_account",
+            "toggle_theme",
+            "approve_action",
+            "always_allow_action",
+            "reject_action",
+            "use_in_chat",
+            "add_to_game",
+            "preview_audio",
+            "preview_refresh",
+            "share_social",
+            "open_external_preview",
+            "refresh_status",
+            "submit_game",
+            "create_trailer",
+            "fullscreen_toggle",
+            "community_post",
+            "community_topic",
+            "follow_creator",
+            "react_post",
+            "load_more",
+            "view_all",
+            "connect_provider",
+            "generate",
+            "export_start",
+            "download_export",
+            "cancel_export",
+            "retry_task",
+            "cancel_task",
+            "upload_asset",
+            "use_as_reference",
+            "switch_version",
+            "export_upsell_cta",
+            "feedback_card",
+            "feedback_dismiss",
+            "feedback_interview",
+            "recreate_template",
+            "workflow_card",
+            "brand_series",
+            "brand_work",
+            "viewport_toggle",
+            "open_in_editor",
+            "toggle_setting",
+            "manage_api_tokens",
+            "cursor_deeplink",
+            "card",
+            "open_external",
+            "install_plugin",
+            "design_module_select",
+            "design_format_select",
+            "image_scene_select"
+          ],
+          "maxLength": 128,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "open_enum": true
+        },
+        "entry_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "hook_id": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "free_limit_gate",
+            "insufficient_balance_gate",
+            "plan_tier_gate",
+            "onetap_prompt",
+            "share_remix",
+            "pricing_cta",
+            "header_signin",
+            "cli_login",
+            "workspace_upgrade",
+            "recharge_prompt",
+            "campaign_cta",
+            "onboarding_signin",
+            "settings_signin",
+            "model_switcher_gate",
+            "artifact_upgrade",
+            "other_hook"
+          ]
+        },
+        "page": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "home",
+            "explore",
+            "studio",
+            "chat",
+            "template_detail",
+            "work_detail",
+            "share",
+            "pricing",
+            "account",
+            "settings",
+            "library"
+          ]
+        },
+        "position": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 1
+        },
+        "scene": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "composer",
+            "gallery",
+            "leaderboard",
+            "community",
+            "my_works",
+            "templates",
+            "skills",
+            "mcp",
+            "video",
+            "game",
+            "design",
+            "agent",
+            "overview",
+            "search",
+            "other",
+            "image",
+            "audio",
+            "website",
+            "deck",
+            "document",
+            "prototype",
+            "mobile_app",
+            "poster",
+            "web_clone",
+            "live_artifact",
+            "webgl",
+            "coding",
+            "research",
+            "visualization",
+            "workflows",
+            "model_hub",
+            "plugins"
+          ]
+        },
+        "share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "template_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "export_finished": {
+      "priority": "P1",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": true,
+      "fields": {
+        "attempt_no": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 1
+        },
+        "caller": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "own_agent",
+            "external_client"
+          ]
+        },
+        "chat_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "client_app": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "claude",
+            "codex",
+            "cursor",
+            "opencode",
+            "antigravity",
+            "workbuddy",
+            "windsurf",
+            "other"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "export_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "failure_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "upstream",
+            "product",
+            "infra",
+            "policy"
+          ]
+        },
+        "failure_code": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "invalid_project",
+            "missing_assets",
+            "insufficient_balance",
+            "entitlement_required",
+            "render_failed",
+            "browser_crashed",
+            "ffmpeg_failed",
+            "package_failed",
+            "upload_failed",
+            "timeout",
+            "internal_error",
+            "unknown_error"
+          ]
+        },
+        "failure_stage": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "validation",
+            "render",
+            "package",
+            "upload"
+          ]
+        },
+        "format": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "mp4",
+            "webm",
+            "gif",
+            "pptx",
+            "pdf",
+            "png",
+            "html_bundle",
+            "wechat_package",
+            "playable_ad",
+            "source_zip",
+            "douyin_minigame",
+            "taptap",
+            "playgama",
+            "openpaas"
+          ]
+        },
+        "has_manual_edit": {
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        "outcome": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "success",
+            "failure",
+            "cancelled",
+            "lost"
+          ]
+        },
+        "work_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "feedback_submitted": {
+      "priority": "P1",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": false,
+      "fields": {
+        "action": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "rate",
+            "update",
+            "clear"
+          ]
+        },
+        "chat_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "export_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "feedback_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "feedback_scene": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "turn",
+            "export",
+            "work"
+          ]
+        },
+        "has_note": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "rating": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "positive",
+            "negative",
+            "none"
+          ]
+        },
+        "reason_tags": {
+          "type": "array<enum>",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "did_not_follow_instructions",
+            "incomplete_result",
+            "too_slow",
+            "technical_error",
+            "poor_visual_quality",
+            "great_quality",
+            "fast_and_accurate",
+            "game_not_playable",
+            "game_controls_broken",
+            "game_gameplay_boring",
+            "game_assets_mismatch",
+            "motion_timing_off",
+            "motion_layout_broken",
+            "motion_export_quality",
+            "motion_audio_sync",
+            "design_layout_broken",
+            "design_style_mismatch",
+            "other"
+          ],
+          "maxItems": 10
+        },
+        "score": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 0,
+          "max": 10
+        },
+        "submission_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "turn_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "generation_finished": {
+      "priority": "P0",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": true,
+      "fields": {
+        "attempt_no": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 1
+        },
+        "billing_route": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "platform",
+            "byok"
+          ]
+        },
+        "caller": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "own_agent",
+            "external_client"
+          ]
+        },
+        "capability_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 64
+        },
+        "chat_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "client_app": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "claude",
+            "codex",
+            "cursor",
+            "opencode",
+            "antigravity",
+            "workbuddy",
+            "windsurf",
+            "other"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "error_code": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "error_reason": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "failure_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "upstream",
+            "product",
+            "infra",
+            "policy"
+          ]
+        },
+        "failure_code": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "invalid_input",
+            "unsupported_modality",
+            "insufficient_balance",
+            "entitlement_required",
+            "byok_auth_failed",
+            "policy_blocked",
+            "input_policy_rejected",
+            "output_policy_rejected",
+            "rate_limited",
+            "queue_full",
+            "upstream_error",
+            "upstream_timeout",
+            "download_failed",
+            "storage_failed",
+            "timeout",
+            "internal_error",
+            "unknown_error"
+          ]
+        },
+        "failure_stage": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "validation",
+            "queue",
+            "upstream",
+            "download",
+            "save"
+          ]
+        },
+        "generation_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "invalid_field": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "modality": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "image",
+            "video",
+            "audio",
+            "3d"
+          ]
+        },
+        "model_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "model_provider": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 64
+        },
+        "outcome": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "success",
+            "failure",
+            "cancelled",
+            "lost"
+          ]
+        },
+        "queue_ms": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 0
+        },
+        "turn_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "upstream_error_code": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "page_viewed": {
+      "priority": "P0",
+      "emitter": "client",
+      "owner": "opendesign_client",
+      "requireTraceId": false,
+      "fields": {
+        "is_owner_view": {
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        "load_ms": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 0
+        },
+        "page": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "home",
+            "explore",
+            "studio",
+            "chat",
+            "template_detail",
+            "work_detail",
+            "share",
+            "pricing",
+            "account",
+            "settings",
+            "library"
+          ]
+        },
+        "ref_share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "ref_work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "referral_code": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "referrer_kind": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "direct",
+            "internal",
+            "wechat",
+            "x",
+            "discord",
+            "reddit",
+            "search",
+            "other"
+          ]
+        },
+        "scene": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "composer",
+            "gallery",
+            "leaderboard",
+            "community",
+            "my_works",
+            "templates",
+            "skills",
+            "mcp",
+            "video",
+            "game",
+            "design",
+            "agent",
+            "overview",
+            "search",
+            "other",
+            "image",
+            "audio",
+            "website",
+            "deck",
+            "document",
+            "prototype",
+            "mobile_app",
+            "poster",
+            "web_clone",
+            "live_artifact",
+            "webgl",
+            "coding",
+            "research",
+            "visualization",
+            "workflows",
+            "model_hub",
+            "plugins"
+          ]
+        },
+        "share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "template_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "utm_campaign": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "utm_content": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "utm_medium": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "utm_source": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "utm_term": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "search_finished": {
+      "priority": "P1",
+      "emitter": "client",
+      "owner": "opendesign_client",
+      "requireTraceId": false,
+      "fields": {
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "filter_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "all",
+            "game",
+            "motion",
+            "video",
+            "design",
+            "ppt",
+            "prototype",
+            "website",
+            "arcade",
+            "puzzle",
+            "action",
+            "strategy",
+            "casual",
+            "marketing",
+            "social",
+            "product",
+            "education",
+            "official",
+            "community",
+            "other"
+          ]
+        },
+        "query_text": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 100,
+          "allowFreeText": true,
+          "max_length": 100
+        },
+        "result_count": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "search_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "search_scope": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "work",
+            "template",
+            "community",
+            "skill",
+            "asset"
+          ]
+        }
+      }
+    },
+    "share_created": {
+      "priority": "P1",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": false,
+      "fields": {
+        "caller": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "own_agent",
+            "external_client"
+          ]
+        },
+        "client_app": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "claude",
+            "codex",
+            "cursor",
+            "opencode",
+            "antigravity",
+            "workbuddy",
+            "windsurf",
+            "other"
+          ]
+        },
+        "is_regenerated": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "share_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "share_target": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "cloud_link",
+            "wechat_minigame",
+            "douyin_minigame",
+            "taptap",
+            "playable_ad",
+            "itch",
+            "other"
+          ]
+        },
+        "work_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "signin_finished": {
+      "priority": "P0",
+      "emitter": "server",
+      "owner": "amr_server",
+      "requireTraceId": true,
+      "fields": {
+        "attempt_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "entry_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "failure_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "upstream",
+            "product",
+            "infra",
+            "policy"
+          ]
+        },
+        "failure_code": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "invalid_credentials",
+            "invalid_token",
+            "invalid_request",
+            "invalid_email",
+            "email_not_verified",
+            "email_domain_blocked",
+            "account_banned",
+            "account_deleted",
+            "account_conflict",
+            "user_cancelled",
+            "oauth_access_denied",
+            "oauth_state_mismatch",
+            "oauth_callback_failed",
+            "oauth_upstream_error",
+            "challenge_expired",
+            "challenge_invalid",
+            "rate_limited",
+            "too_many_attempts",
+            "flow_expired",
+            "device_code_expired",
+            "device_code_not_found",
+            "signed_out",
+            "session_issue_failed",
+            "account_provision_failed",
+            "service_unavailable",
+            "internal_error",
+            "unknown_error"
+          ]
+        },
+        "failure_stage": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "challenge",
+            "oauth_callback",
+            "account_provision",
+            "session_issue"
+          ]
+        },
+        "first_touch_at": {
+          "type": "timestamp",
+          "required": false,
+          "nullable": false
+        },
+        "first_touch_ref_share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "first_touch_ref_work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "first_touch_referral_code": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "first_touch_referrer_kind": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "direct",
+            "internal",
+            "wechat",
+            "x",
+            "discord",
+            "reddit",
+            "search",
+            "other"
+          ]
+        },
+        "first_touch_utm_campaign": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "first_touch_utm_content": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "first_touch_utm_medium": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "first_touch_utm_source": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "first_touch_utm_term": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "hook_id": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "free_limit_gate",
+            "insufficient_balance_gate",
+            "plan_tier_gate",
+            "onetap_prompt",
+            "share_remix",
+            "pricing_cta",
+            "header_signin",
+            "cli_login",
+            "workspace_upgrade",
+            "recharge_prompt",
+            "campaign_cta",
+            "onboarding_signin",
+            "settings_signin",
+            "model_switcher_gate",
+            "artifact_upgrade",
+            "other_hook"
+          ]
+        },
+        "is_new_account": {
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        "last_touch_ref_share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "last_touch_ref_work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "method": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "google_onetap",
+            "google_oauth",
+            "github",
+            "email",
+            "device_code"
+          ]
+        },
+        "outcome": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "success",
+            "failure",
+            "cancelled"
+          ]
+        }
+      }
+    },
+    "tool_call_finished": {
+      "priority": "P1",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": true,
+      "fields": {
+        "caller": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "own_agent",
+            "external_client"
+          ]
+        },
+        "chat_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "client_app": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "claude",
+            "codex",
+            "cursor",
+            "opencode",
+            "antigravity",
+            "workbuddy",
+            "windsurf",
+            "other"
+          ]
+        },
+        "client_app_raw": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 32
+        },
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "failure_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "upstream",
+            "product",
+            "infra",
+            "policy"
+          ]
+        },
+        "failure_code": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "invalid_arguments",
+            "not_found",
+            "unauthorized",
+            "forbidden",
+            "insufficient_balance",
+            "rate_limited",
+            "upstream_error",
+            "policy_blocked",
+            "timeout",
+            "execution_error",
+            "internal_error",
+            "unknown_error"
+          ]
+        },
+        "is_internal_probe": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "outcome": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "success",
+            "failure",
+            "cancelled",
+            "lost"
+          ]
+        },
+        "tool_call_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "tool_name": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "opendesign_init",
+            "opendesign_read",
+            "opendesign_edit",
+            "opendesign_verify",
+            "opendesign_studio_action",
+            "opendesign_media",
+            "opendesign_assets",
+            "opendesign_templates",
+            "opendesign_export",
+            "opendesign_publish",
+            "opendesign_search",
+            "opendesign_inspect",
+            "shell_exec",
+            "file_read",
+            "file_write",
+            "file_edit",
+            "file_search",
+            "web_fetch",
+            "web_search",
+            "browser_preview",
+            "playtest_verify",
+            "media_generate",
+            "asset_manage",
+            "project_manage",
+            "render_export",
+            "web_publish",
+            "other_tool"
+          ]
+        },
+        "turn_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "turn_finished": {
+      "priority": "P0",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": true,
+      "fields": {
+        "attachment_count": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "attachment_kinds": {
+          "type": "array<enum>",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "file",
+            "folder",
+            "browser_annotation",
+            "runtime_errors",
+            "work_project",
+            "asset"
+          ],
+          "maxItems": 6
+        },
+        "cached_input_tokens": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 0
+        },
+        "chat_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "failure_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "upstream",
+            "product",
+            "infra",
+            "policy"
+          ]
+        },
+        "failure_code": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "insufficient_balance",
+            "entitlement_required",
+            "rate_limited",
+            "sandbox_start_failed",
+            "runtime_unavailable",
+            "model_error",
+            "model_timeout",
+            "context_overflow",
+            "tool_execution_failed",
+            "delivery_failed",
+            "policy_blocked",
+            "input_policy_rejected",
+            "output_policy_rejected",
+            "timeout",
+            "internal_error",
+            "unknown_error"
+          ]
+        },
+        "failure_stage": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "runtime_start",
+            "model",
+            "tool",
+            "delivery",
+            "timeout"
+          ]
+        },
+        "first_output_ms": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 0
+        },
+        "input_tokens": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 0
+        },
+        "is_context_compacted": {
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        "is_usable_after_turn": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "is_work_modified": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "is_work_usable_before_turn": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "model_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "outcome": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "success",
+            "failure",
+            "cancelled",
+            "lost"
+          ]
+        },
+        "output_tokens": {
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "min": 0
+        },
+        "tool_call_count": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "tool_failure_count": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "tool_sequence": {
+          "type": "array<enum>",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "opendesign_init",
+            "opendesign_read",
+            "opendesign_edit",
+            "opendesign_verify",
+            "opendesign_studio_action",
+            "opendesign_media",
+            "opendesign_assets",
+            "opendesign_templates",
+            "opendesign_export",
+            "opendesign_publish",
+            "opendesign_search",
+            "opendesign_inspect",
+            "shell_exec",
+            "file_read",
+            "file_write",
+            "file_edit",
+            "file_search",
+            "web_fetch",
+            "web_search",
+            "browser_preview",
+            "playtest_verify",
+            "media_generate",
+            "asset_manage",
+            "project_manage",
+            "render_export",
+            "web_publish",
+            "other_tool"
+          ],
+          "maxItems": 20
+        },
+        "turn_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "turn_index": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 1
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "turn_labeled": {
+      "priority": "P1",
+      "emitter": "offline",
+      "owner": "opendesign_offline",
+      "requireTraceId": false,
+      "fields": {
+        "chat_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "correction_kind": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "not_working",
+            "wrong_direction",
+            "visual_issue",
+            "other"
+          ]
+        },
+        "failure_type": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "none",
+            "misunderstanding",
+            "incomplete",
+            "tool_error",
+            "quality"
+          ]
+        },
+        "has_unmet_template_need": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "intent_stage": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "new_build",
+            "revise",
+            "consult",
+            "out_of_scope"
+          ]
+        },
+        "is_correction": {
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        "label_confidence": {
+          "type": "number",
+          "required": false,
+          "nullable": false,
+          "min": 0,
+          "max": 1
+        },
+        "label_model_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128
+        },
+        "label_version": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 32
+        },
+        "sample_reason": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "error_forced",
+            "feedback_forced",
+            "abandoned_forced",
+            "random_sample"
+          ]
+        },
+        "sample_weight": {
+          "type": "number",
+          "required": true,
+          "nullable": false,
+          "min": 1
+        },
+        "turn_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_sub_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "arcade",
+            "puzzle",
+            "action",
+            "platformer",
+            "shooter",
+            "strategy",
+            "rpg",
+            "casual",
+            "card_board",
+            "simulation",
+            "product_promo",
+            "social_short",
+            "data_story",
+            "explainer",
+            "ui_showcase",
+            "brand_intro",
+            "prototype",
+            "mobile_app",
+            "deck",
+            "document",
+            "web_clone",
+            "live_artifact",
+            "webgl",
+            "image_design",
+            "pitch_deck",
+            "landing_page",
+            "web_app",
+            "poster_banner",
+            "other"
+          ]
+        }
+      }
+    },
+    "work_created": {
+      "priority": "P0",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": false,
+      "fields": {
+        "caller": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "own_agent",
+            "external_client"
+          ]
+        },
+        "chat_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "client_app": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "claude",
+            "codex",
+            "cursor",
+            "opencode",
+            "antigravity",
+            "workbuddy",
+            "windsurf",
+            "other"
+          ]
+        },
+        "create_mode": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "brief",
+            "template",
+            "remix",
+            "blank",
+            "import"
+          ]
+        },
+        "ref_share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "source_work_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "template_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "work_load_finished": {
+      "priority": "P1",
+      "emitter": "client",
+      "owner": "opendesign_client",
+      "requireTraceId": true,
+      "fields": {
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "failure_category": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "user",
+            "upstream",
+            "product",
+            "infra",
+            "policy"
+          ]
+        },
+        "failure_code": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "network_error",
+            "not_found",
+            "forbidden",
+            "bundle_corrupt",
+            "runtime_error",
+            "webgl_unsupported",
+            "timeout",
+            "iframe_blocked",
+            "unknown_error"
+          ]
+        },
+        "is_owner_view": {
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        "load_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "load_scene": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "gallery",
+            "random_trial",
+            "share_page",
+            "studio_preview"
+          ]
+        },
+        "outcome": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "success",
+            "failure",
+            "cancelled"
+          ]
+        },
+        "share_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "work_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    },
+    "work_usable_reached": {
+      "priority": "P0",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": false,
+      "fields": {
+        "chat_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "has_manual_edit": {
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        "since_created_ms": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 0
+        },
+        "turn_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "usable_seq": {
+          "type": "integer",
+          "required": true,
+          "nullable": false,
+          "min": 1
+        },
+        "verification": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "playtest_passed",
+            "status_set",
+            "export_completed",
+            "preview_verified"
+          ]
+        },
+        "work_id": {
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        }
+      }
+    }
+  }
+}

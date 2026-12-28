@@ -1,0 +1,63 @@
+{
+  "parameters": {
+    "moves": {
+      "label": "Moves",
+      "unit": "",
+      "min": 10,
+      "max": 60,
+      "step": 1,
+      "default": 24
+    },
+    "target": {
+      "label": "Target score",
+      "unit": "",
+      "min": 1000,
+      "max": 4000,
+      "step": 100,
+      "default": 2200
+    },
+    "points": {
+      "label": "Points per match",
+      "unit": "×",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Give matching more moves and more points per clear.",
+      "descriptionZh": "步数更多，每次消除得分更高。",
+      "parameters": {
+        "moves": 32,
+        "target": 1800,
+        "points": 1.2
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "moves": 24,
+        "target": 2200,
+        "points": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Use fewer moves to reach a higher score.",
+      "descriptionZh": "用更少步数冲更高分。",
+      "parameters": {
+        "moves": 18,
+        "target": 2600,
+        "points": 1
+      }
+    }
+  }
+}

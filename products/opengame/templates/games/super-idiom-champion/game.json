@@ -1,0 +1,79 @@
+{
+  "id": "super-idiom-champion",
+  "title": "Super Idiom Champion",
+  "description": "Test your mastery across hundreds of clever idiom crosswords—unlock scholar titles, streak bonuses, and imperial treasures.",
+  "genre": "story",
+  "genreId": "story",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Select the right character from the tray to complete intersecting idioms and advance through ranks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "超级成语状元",
+      "description": "升级版国风《超级成语状元》：海量精妙成语填字关卡，连对晋升状元头衔并解锁古风书院收藏！",
+      "controls": "点击空白格再选择正确候选字，补全全部成语完成晋级挑战。"
+    },
+    "ja": {
+      "title": "スーパー成語チャンピオン",
+      "description": "数百の奥深い成語クロスワードに挑戦！連続正解で状元タイトルや古風な書院の秘宝を次々解放しよう。",
+      "controls": "下の候補から正しい漢字を選んで交差する成語を完成させ、科挙ランクを駆け上がろう。"
+    },
+    "ko": {
+      "title": "슈퍼 사자성어 장원급제",
+      "description": "수백 개의 정교한 성어 십자말풀이에 도전하세요! 연속 정답으로 장원 칭호와 고전 보물을 해금하세요.",
+      "controls": "빈칸을 고른 뒤 트레이에서 알맞은 한자를 선택해 교차하는 모든 성어를 완성하세요."
+    },
+    "es": {
+      "title": "Súper Campeón de Modismos",
+      "description": "Demuestra tu dominio en cientos de ingeniosos crucigramas de modismos: desbloquea títulos eruditos y tesoros imperiales.",
+      "controls": "Elige el carácter correcto de la bandeja para completar modismos entrelazados y ascender de rango."
+    },
+    "fr": {
+      "title": "Super Champion des Proverbes",
+      "description": "Testez votre maîtrise sur des centaines de grilles croisées de proverbes et débloquez titres d'érudit et trésors impériaux.",
+      "controls": "Sélectionnez le bon caractère dans la barre pour compléter les proverbes croisés et progresser."
+    },
+    "de": {
+      "title": "Super-Sprichwort-Champion",
+      "description": "Prüfe dein Können in Hunderten cleveren Redewendungs-Kreuzworträtseln – schalte Gelehrten-Titel, Serienboni und Schätze frei.",
+      "controls": "Wähle das passende Zeichen aus der Leiste, um sich kreuzende Sprichwörter zu vervollständigen und im Rang aufzusteigen."
+    },
+    "pt-br": {
+      "title": "Super Campeão de Provérbios",
+      "description": "Teste seu domínio em centenas de palavras cruzadas de provérbios: libere títulos acadêmicos e tesouros imperiais.",
+      "controls": "Escolha o caractere certo na bandeja para completar os provérbios cruzados e subir de patente."
+    },
+    "ru": {
+      "title": "Суперчемпион Идиом",
+      "description": "Испытайте эрудицию в сотнях хитроумных кроссвордов с идиомами — открывайте учёные звания и императорские сокровища.",
+      "controls": "Выбирайте нужный иероглиф из лотка, чтобы заполнять пересекающиеся идиомы и расти в ранге."
+    },
+    "it": {
+      "title": "Super Campione di Proverbi",
+      "description": "Metti alla prova la tua maestria in centinaia di cruciverba di proverbi: sblocca titoli da studioso e tesori imperiali.",
+      "controls": "Seleziona il carattere giusto dal vassoio per completare i proverbi incrociati e salire di grado."
+    },
+    "tr": {
+      "title": "Süper Deyim Şampiyonu",
+      "description": "Yüzlerce zekice deyim bulmacasında ustalığınızı sınayın; bilgin unvanları, seri bonusları ve hazineler açın.",
+      "controls": "Kesişen deyimleri tamamlamak ve rütbe atlamak için tepsiden doğru karakteri seçin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-word-trivia",
+    "format-2d"
+  ]
+}

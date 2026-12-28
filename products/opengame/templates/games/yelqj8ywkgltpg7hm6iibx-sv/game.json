@@ -1,0 +1,80 @@
+{
+  "id": "yelqj8ywkgltpg7hm6iibx-sv",
+  "title": "Hanging Net",
+  "description": "Built \"Hanging Net,\" a mobile-friendly React canvas physics toy. Users manipulate a suspended rope net with a stick figure: Move mode lets them drag net nodes to swing it, Cut mode slices rope segments by swiping, and a reset button rebuilds the scene. The screen has a dark blue gradient/starry backdrop, tan rope mesh, gold stickman, and simple top controls. It uses a custom canvas game loop, pointer/touch input, no declared media assets, and runtime loading/timeout overlays.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/26276b85532aec0d6c98e7679a9f17cce8b5c4eb3caec79992d251c91edfc415",
+  "entry": "index.html",
+  "controls": "Use Move mode to drag net nodes and swing, Cut mode to swipe and slice ropes, or Reset to rebuild.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "悬挂绳网",
+      "description": "一款适配移动端的 React 画布物理小玩具。玩家可自由摆弄一张挂着金色火柴人的悬空绳网：在移动模式下拖拽绳网节点使其晃动，切换至切割模式即可滑动切断绳索，点击重置按钮还能一键恢复场景。画面呈现深蓝星空渐变背景、棕褐色绳网与简洁的顶部控制栏，采用自定义画布物理循环与指针/触控交互，无需外部媒体素材，并内置运行时加载与超时遮罩。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ハンギング・ネット",
+      "description": "棒人間が乗った吊りロープネットを操作して遊ぶモバイル対応の物理キャンバストイです。移動モードではネットの結び目をドラッグして揺らすことができ、カットモードではスワイプでロープを切断できます。リセットボタンでいつでも元の状態に戻せます。星空のような濃紺の背景に、黄褐色のロープ網とゴールドの棒人間が映えるシンプルな画面構成です。",
+      "controls": "Moveモードでネットをドラッグして揺らし、Cutモードでスワイプしてロープを切ります。"
+    },
+    "ko": {
+      "title": "행잉 넷",
+      "description": "스틱맨이 매달린 밧줄 그물을 가지고 노는 모바일 친화적 물리 캔버스 토이입니다. Move 모드에서는 그물 매듭을 드래그해 흔들 수 있고, Cut 모드에서는 스와이프로 밧줄을 끊을 수 있으며, 초기화 버튼으로 장면을 다시 만들 수 있습니다. 별빛이 감도는 짙은 파란 배경 위에 황갈색 그물과 금색 스틱맨이 어우러진 깔끔한 구성을 갖췄습니다.",
+      "controls": "Move 모드에서 매듭을 드래그해 흔들고, Cut 모드에서 스와이프해 줄을 자릅니다."
+    },
+    "es": {
+      "title": "Red Colgante",
+      "description": "Un juguete físico en canvas adaptado a móviles donde manipulas una red de cuerdas suspendida con un muñeco de palos. El modo Move permite arrastrar los nodos para balancearla, el modo Cut corta las cuerdas al deslizar y el botón de reinicio reconstruye la escena sobre un fondo azul oscuro estrellado.",
+      "controls": "Usa el modo Move para arrastrar nodos y el modo Cut para cortar cuerdas deslizando."
+    },
+    "fr": {
+      "title": "Filet Suspendu",
+      "description": "Un jouet physique sur canevas adapté au mobile où vous manipulez un filet de cordes suspendu portant un bonhomme bâton. Le mode Move permet de tirer les nœuds pour le faire balancer, le mode Cut tranche les cordes d'un glissement et le bouton de réinitialisation reconstruit la scène sur un fond étoilé bleu nuit.",
+      "controls": "Mode Move pour tirer et balancer les nœuds, mode Cut pour trancher les cordes en glissant."
+    },
+    "de": {
+      "title": "Hängenetz",
+      "description": "Ein mobilfreundliches Physik-Canvas-Spielzeug rund um ein hängendes Seilnetz mit einem Strichmännchen. Im Move-Modus ziehst du Netzknoten zum Schwingen, im Cut-Modus durchtrennst du Seile per Wischbewegung und per Reset baust du die Szene neu auf. Vor einem dunkelblauen Sternenhimmel heben sich das braune Netz und das goldene Strichmännchen klar ab.",
+      "controls": "Im Move-Modus Netzknoten zum Schwingen ziehen, im Cut-Modus Seile per Wisch durchtrennen."
+    },
+    "pt-br": {
+      "title": "Rede Suspensa",
+      "description": "Um brinquedo de física em canvas para celular e desktop em que você manipula uma rede de cordas suspensa com um boneco palito. No modo Move você arrasta os nós para balançar, no modo Cut corta as cordas deslizando e o botão de reset recria a cena diante de um fundo azul-escuro estrelado.",
+      "controls": "Use o modo Move para arrastar nós e o modo Cut para cortar cordas deslizando."
+    },
+    "ru": {
+      "title": "Подвесная сеть",
+      "description": "Физическая интерактивная игрушка, где вы управляете подвесной верёвочной сетью со стикменом. В режиме Move можно тянуть и раскачивать узлы сети, в режиме Cut — перерезать верёвки взмахом, а кнопка сброса заново восстанавливает сцену. На тёмно-синем звёздном фоне выделяются светло-коричневая сетка и золотистый человечек.",
+      "controls": "В режиме Move тяните узлы сети, в режиме Cut проводите пальцем, чтобы перерезать верёвки."
+    },
+    "it": {
+      "title": "Rete Sospesa",
+      "description": "Un giocattolo fisico su canvas ottimizzato per mobile in cui manipoli una rete di corde sospesa con uno stickman. La modalità Move consente di trascinare i nodi per farla oscillare, la modalità Cut taglia le corde scorrendo e il pulsante reset ricostruisce la scena su uno sfondo blu notte stellato.",
+      "controls": "Usa Move per trascinare i nodi della rete e Cut per tagliare le corde scorrendo."
+    },
+    "tr": {
+      "title": "Asılı Ağ",
+      "description": "Üzerinde çöp adam bulunan asılı bir ip ağını kontrol ettiğiniz mobil uyumlu bir fizik oyuncağı. Move modunda ağ düğümlerini sürükleyip sallayabilir, Cut modunda kaydırarak ipleri kesebilir ve sıfırlama düğmesiyle sahneyi yeniden kurabilirsiniz. Yıldızlı koyu mavi arka plan üzerinde altın çöp adam ve halat ağıyla sade bir görünüme sahiptir.",
+      "controls": "Move modunda düğümleri sürükleyip sallayın, Cut modunda kaydırarak ipleri kesin."
+    }
+  }
+}

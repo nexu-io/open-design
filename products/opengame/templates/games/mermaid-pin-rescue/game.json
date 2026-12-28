@@ -1,0 +1,87 @@
+{
+  "id": "mermaid-pin-rescue",
+  "title": "Mermaid Pin Rescue",
+  "description": "Solve 20 handcrafted undersea pin-pulling puzzles—divert sharks and lava while guiding sparkling ocean water safely to reunite the little mermaid.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap pins to remove barriers in sequence, neutralize ocean traps, and rescue the mermaid.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "美人鱼拔针救援",
+      "description": "海底奇幻主题美人鱼拔针救援 20 关：巧妙拉动海宫插销挡住鲨鱼与毒液、放水营救被困美人鱼，关卡精致又烧脑！",
+      "controls": "按逻辑顺序点击拔除插销，隔离危险生物并引流清水救出小美人鱼。"
+    },
+    "ja": {
+      "title": "人魚の針抜き救助",
+      "description": "20の手作りによる海底パズルを解いてください。サメや溶岩を回避しながら、キラキラと輝く海の水を安全に導いて、小さな人魚を再会させましょう。",
+      "controls": "ピンを順番にタップして障害物を取り除き、海中のトラップを無効化し、人魚を救出しましょう。"
+    },
+    "ko": {
+      "title": "인어 바늘 뽑기 구조대",
+      "description": "20개의 정교하게 제작된 해저 퍼즐을 풀어보세요. 상어와 용암을 피하며 반짝이는 바닷물을 안전하게 이동시켜 작은 인어를 구해내세요.",
+      "controls": "먼저 핀들을 차례대로 눌러 장애물을 제거하고, 바다 속의 함정들을 무력화한 후 인어를 구해내세요."
+    },
+    "de": {
+      "title": "Rette die Meerjungfrau",
+      "description": "Lösen Sie 20 handgefertigte Unterwasser-Rätsel, bei denen Sie Haie und Lava ablenken müssen, während Sie gleichzeitig das funkelnde Ozeanwasser sicher leiten, um die kleine Meerjungfrau wiederzufinden.",
+      "controls": "Tippe auf die Schrauben, um die Barrieren in der richtigen Reihenfolge zu beseitigen, die ozeanischen Fallen zu deaktivieren und die Meerjungfrau zu retten."
+    },
+    "fr": {
+      "title": "Sauve la sirène",
+      "description": "Résolvez 20 puzzles sous-marins conçus avec soin, où vous devrez détourner les requins et la lave tout en dirigeant avec prudence les eaux scintillantes de l’océan pour réunir la petite sirène.",
+      "controls": "Cliquez sur les broches dans l’ordre logique pour enlever les obstacles, neutraliser les pièges sous-marins et sauver la sirène."
+    },
+    "ru": {
+      "title": "Спаси русалку",
+      "description": "Решите 20 тщательно спроектированных подводных головоломок, в которых вам нужно отвлекать акул и лаву, одновременно направляя сверкающую морскую воду в безопасное место, чтобы помочь маленькой русалочке воссоединиться со своими родными.",
+      "controls": "Нажимайте на штифты в определенной последовательности, чтобы устранить препятствия, нейтрализовать опасные ловушки в океане и спасти морскую фею."
+    },
+    "es": {
+      "title": "Rescata a la sirena",
+      "description": "Resuelve 20 rompecabezas submarinos elaborados con cuidado: desvía a los tiburones y la lava mientras guías con seguridad las aguas del océano para que la pequeña sirena pueda reunirse con sus seres queridos.",
+      "controls": "Haga clic en los pernos en orden lógico para eliminar las barreras, neutralizar las trampas oceánicas y rescatar a la sirena."
+    },
+    "pt-br": {
+      "title": "Salve a sereia",
+      "description": "Resolva 20 quebra-cabeças submarinos feitos à mão, desvie tubarões e lava enquanto direciona com segurança as águas cintilantes do oceano para reunir a pequena sereia.",
+      "controls": "Clique sequencialmente nos pinos para remover as barreiras, neutralizar as armadilhas oceânicas e salvar a sereia."
+    },
+    "it": {
+      "title": "Salva la sirena",
+      "description": "Risolvi 20 enigmi creati con cura sott’acqua: distra i squali e la lava, mentre dirigi con attenzione le onde marine per far riunire la piccola sirena.",
+      "controls": "Tocca i pulsanti nella sequenza corretta per rimuovere gli ostacoli, neutralizzare le trappole oceaniche e salvare la sirena."
+    },
+    "tr": {
+      "title": "Denizkızını Kurtar",
+      "description": "20 adet el yapımı, deniz altı temalı bulmacayı çözün; köpekbalıklarını ve lavları engellerken, parıldayan okyanus sularını güvenli bir şekilde yönlendirerek küçük denizkızını kurtarın.",
+      "controls": "Engelleri sırayla kaldırmak, okyanus tuzaklarını etkisiz hale getirmek ve denizkızını kurtarmak için pimlere tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

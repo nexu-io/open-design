@@ -1,0 +1,89 @@
+{
+  "id": "hexa-clear-puzzle",
+  "title": "Hexa Clear Puzzle",
+  "description": "Fit jewel-like hexagonal block clusters onto a honeycomb board to wipe complete lines in three directions and ignite blazing combo streaks.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag hexagonal shapes from the tray onto open cells to complete full lines across any of the three axes.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "六边形消除",
+      "description": "烧脑解压蜂巢消除六边形消除：拖动多彩六边形拼块填满任意方向一整条直线瞬间清屏，手感丝滑无比！",
+      "controls": "将下方六边形组合拖入蜂巢盘面，沿任意三个方向填满整排即可触发消除。"
+    },
+    "ja": {
+      "title": "六角形クリアパズル",
+      "description": "ハチの巣のような盤上に宝石のような六角形のブロックを配置し、3つの方向で直線上のブロックをすべて消して、燃え盛る連鎖反応を引き起こそう。",
+      "controls": "トレイから六角形の図形を空いているセルにドラッグして、3つの軸のいずれかに沿って全ての線を埋め尽くせばクリアです。"
+    },
+    "ko": {
+      "title": "육각형 제거",
+      "description": "꿀벌집 모양의 보드에 보석처럼 반짝이는 육각형 블록들을 배치하여 세 방향으로 일렬을 이루게 하고, 불타오르는 연쇄 반응을 일으켜 보세요!",
+      "controls": "트레이에서 육각형 모양의 조각들을 빈 칸에 드래그하여 세 개의 축 중 어느 한 축으로도 가로선을 완성하세요."
+    },
+    "de": {
+      "title": "Hexagonale Auflösung",
+      "description": "Platzieren Sie die funkelnden, juwelähnlichen hexagonalen Blöcke auf dem Wabenbrett, um in drei Richtungen ganze Linien zu löschen und so leuchtende Kombinationseffekte auszulösen.",
+      "controls": "Ziehen Sie die hexagonalen Formen vom Tray auf freie Felder und füllen Sie damit Reihen entlang beliebiger drei Achsen, um eine Löschung auszulösen."
+    },
+    "fr": {
+      "title": "Élimination Hexagonale",
+      "description": "Disposez des groupes de blocs hexagonaux scintillants sur une grille en forme de ruche pour effacer des lignes complètes dans trois directions et déclencher des séquences de combinaisons incendieuses.",
+      "controls": "Déplacez les formes hexagonales du plateau dans les cases vides pour former des lignes complètes dans n’importe lequel des trois axes."
+    },
+    "ru": {
+      "title": "Игра \"Удаление шестиугольников\"",
+      "description": "Размещайте красивые шестигранные блоки, похожие на драгоценности, на платформе в форме пчелиного улья, чтобы прочерчивать целые линии в трёх направлениях и вызывать взрывные комбинационные эффекты.",
+      "controls": "Перетащите шестиугольные фигуры с поддона на свободные клетки, чтобы заполнить целые строки вдоль любой из трех осей."
+    },
+    "es": {
+      "title": "Eliminación de Hexágonos",
+      "description": "Coloca grupos de bloques hexagonales, similares a joyas, en una tabla en forma de panal de abejas para eliminar líneas completas en tres direcciones y desencadenar impresionantes secuencias de combinaciones.",
+      "controls": "Arrastra las formas hexagonales del bandejo hacia las casillas vacías para completar líneas completas en cualquiera de los tres ejes."
+    },
+    "pt-br": {
+      "title": "Eliminação Hexagonal",
+      "description": "Arrume grupos de blocos hexagonais coloridos em uma placa em forma de colmeia para limpar linhas inteiras em três direções e desencadear sequências de combinações impressionantes.",
+      "controls": "Arraste as formas hexagonais da bandeja para as células vazias a fim de completar linhas inteiras em qualquer um dos três eixos."
+    },
+    "it": {
+      "title": "Eliminazione a Hexagoni",
+      "description": "Posiziona i gruppi di blocchi esagonali, simili a gioielli, su una griglia a forma di alveare per cancellare intere linee in tre direzioni e attivare potenti sequenze di azioni consecutive.",
+      "controls": "Trascina le forme esagonali dal vassoio nelle caselle libere per completare linee intere su uno qualsiasi dei tre assi."
+    },
+    "tr": {
+      "title": "Altıgen Silme Oyunu",
+      "description": "Arı kovanı desenli bir tahtaya mücevher gibi parlak altıgen blokları yerleştirin; üç farklı yönde tam hatları temizleyerek parlak kombinasyon etkileri yaratın.",
+      "controls": "Üç eksenin herhangi birinde tam hatlar oluşturmak için tepedeki altıgen şekilleri boş hücrelere sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

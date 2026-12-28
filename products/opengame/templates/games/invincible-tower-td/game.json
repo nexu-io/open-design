@@ -1,0 +1,89 @@
+{
+  "id": "invincible-tower-td",
+  "title": "Invincible Tower TD",
+  "description": "Command an unstoppable line of elemental towers across tactical chokepoints—chain slow fields with AoE blasts to obliterate massive enemy rushes.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap map nodes to build and upgrade towers, manage gold wisely, and unleash hero skills on tough waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "塔防无敌",
+      "description": "爽快割草感策略塔防无敌：合理搭配冰冻减速与范围爆破炮塔，卡准路口火力交叉覆盖，怪潮寸步难行！",
+      "controls": "点击路径旁据点建造升级各类炮塔，合理分配金币并释放技能全歼敌军。"
+    },
+    "ja": {
+      "title": "タワーディフェンス アイボリッシュ",
+      "description": "戦術的な要所に元素タワーの防衛線を構築し、範囲攻撃で敵の突撃を阻止しよう。広範囲の遅延効果と爆風砲塔を組み合わせて、敵の進路を徹底的に封鎖しよう。",
+      "controls": "地図上のノードをタップして砲塔を建設・アップグレードし、ゴールドを賢く使い分け、難しい波に立ち向かってヒーロースキルを発動しよう。"
+    },
+    "ko": {
+      "title": "타워 디펜스 언리미티드",
+      "description": "전술적 요충지에 요소타워들을 배치하여 적의 대규모 공격을 막아내세요. 광역 폭발 공격으로 적들의 이동 속도를 늦추고, 교차로에서는 화력을 교차시켜 적들의 진격을 완전히 차단하세요.",
+      "controls": "지도상의 노드를 탭하여 타워를 건설하고 업그레이드하며, 골드를 현명하게 관리하고, 강력한 적들을 상대로 영웅의 스킬을 활용하세요."
+    },
+    "de": {
+      "title": "Unbesiegbare Turmverteidigung",
+      "description": "Befehlen Sie eine unaufhaltsame Linie aus elementaren Türmen an taktischen Engpässen – verbinden Sie Felder mit Eisfeldeffekten und Bereichszerstörungsschüssen, um massive feindliche Angriffe zu zerstören.",
+      "controls": "Tippen Sie auf Kartenknoten, um Türme zu bauen und aufzurüsten, verwalten Sie Ihr Gold klug und setzen Sie die Heldenfähigkeiten gegen starke Feindwellen ein."
+    },
+    "fr": {
+      "title": "Tour de défense invincible",
+      "description": "Dirigez une ligne inarrêtable de tours élémentales à travers les points stratégiques clés : enchaînez les zones ralenties avec des attaques à rayon d’action pour anéantir les assauts massifs de l’ennemi.",
+      "controls": "Cliquez sur les nœuds de la carte pour construire et améliorer les tours, gérer votre or avec intelligence, et déclencher les compétences de vos héros face à des vagues d’adversaires redoutables."
+    },
+    "ru": {
+      "title": "Непобедимая башенная оборона",
+      "description": "Расположите непреодолимую линию элементальных башен в стратегически важных точках — используйте эффект замедления и областные взрывы, чтобы блокировать мощные атаки врага.",
+      "controls": "Нажимайте на узлы карты, чтобы строить и улучшать башни, разумно распределяйте золото и использовайте способности героев, чтобы уничтожить врагов."
+    },
+    "es": {
+      "title": "Torre Defensa Invencible",
+      "description": "Comanda una línea imparable de torres elementales en los puntos estratégicos clave: utiliza campos que ralentizan al enemigo en combinación con ataques de área para destruir cualquier intento enemigo de carga masiva.",
+      "controls": "Haz clic en los nodos de la mapa para construir y mejorar torres, gestiona tus monedas con inteligencia y activa las habilidades de tus héroes para derrotar a los enemigos en cada oleada."
+    },
+    "pt-br": {
+      "title": "Torre de Defesa Invencível",
+      "description": "Comande uma linha incontrolável de torres elementais em pontos estratégicos críticos — use campos que desaceleram os inimigos em combinação com ataques de área para destruir qualquer investida massiva do adversário.",
+      "controls": "Toque nos nós do mapa para construir e atualizar torres, gerencie o ouro com inteligência e utilize as habilidades dos heróis para derrotar as ondas inimigas mais difíceis."
+    },
+    "it": {
+      "title": "Torri Invincibili TD",
+      "description": "Comanda una linea inarrestabile di torri elementali posizionate nei punti chiave tattici: utilizza campi che rallentano gli avversari in combinazione con attacchi a area per distruggere le massicce offensive nemiche.",
+      "controls": "Tocca i nodi sulla mappa per costruire e potenziare le torri, gestisci con saggezza le risorse in oro e attiva le abilità dei tuoi eroi per sconfiggere le ondate nemiche più ostili."
+    },
+    "tr": {
+      "title": "Kule Savunması: yenilmez",
+      "description": "Taktiksel kritik noktalarda durdurulamaz bir elemansal kule hattı kurun; geniş alanlı patlamalarla yavaşlatma etkisi yaratarak düşman saldırılarını yok edin.",
+      "controls": "Harita üzerindeki nodlara tıklayarak kuleler inşa edin ve yükseltin, altınları akıllıca kullanın ve zorlu düşman dalgalarına karşı kahraman yeteneklerinizi kullanın."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

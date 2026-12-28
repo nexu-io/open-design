@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16382f">
+  <meta name="description" content="A double-jump sheep runner through ten hand-built pasture trails.">
+  <title>Fluffy Sheep Dash</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" aria-label="Fluffy Sheep Dash">
+    <canvas id="field" aria-label="Pasture playfield. Tap or press Space to jump."></canvas>
+
+    <section class="title" id="title" aria-labelledby="game-title">
+      <header class="wordmark">
+        <p class="eyebrow"><span></span> THE PASTURE CUP <span></span></p>
+        <h1 id="game-title">Fluffy Sheep <strong>Dash</strong></h1>
+      </header>
+      <div class="launch panel">
+        <div class="stage-picker">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage">‹</button>
+          <label class="stage-field">
+            <span id="stage-count" class="kicker">TRAIL 01 / 10</span>
+            <select id="stages" aria-label="Select trail"></select>
+          </label>
+          <button id="forward" class="arrow" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <p class="controls">Tap to jump <b>·</b> Tap again to double-jump</p>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Run status" hidden>
+      <div class="scoreboard">
+        <div><span class="kicker">SCORE</span><strong id="score">0000</strong></div>
+        <div><span class="kicker">CLOVERS</span><strong id="clovers">0</strong></div>
+      </div>
+      <div class="progress">
+        <div class="trail"><span id="trail"></span><span id="percent"></span></div>
+        <progress id="distance" max="1" value="0" aria-label="Trail progress"></progress>
+      </div>
+    </section>
+
+    <section class="overlay" id="overlay" aria-labelledby="result-title" hidden>
+      <div class="panel result">
+        <p class="kicker" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-info"></p>
+        <button class="primary" id="result-main" type="button"></button>
+        <button class="secondary" id="result-menu" type="button">Trail select</button>
+      </div>
+    </section>
+
+    <div class="utilities">
+      <button id="mute" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="sound-on" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause" title="Pause" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+      </button>
+    </div>
+  </main>
+</body>
+</html>

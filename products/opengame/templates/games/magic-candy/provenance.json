@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "magic-candy",
+    "title": "Magic Candy"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2688245044a31e9acaccaf5e574b41b1cd346ea651eba9624e72d55385972af7"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6dfdf72e5ae37e4755893c46e3c67071f88fd3bac921a36a218c6decba7d80b0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f98a0f8718ef18a8cabb6df84282a41b291b4bdae85c17c9c39b72289d95cad4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0290b044ffea52223a6b0b405162d5cdb00198653724ee7a10389d3561aadd2c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b7c82e59a6ea2ff0bc8a56f9a203d968199fc1541d26e6a36667fcf7f99d6153"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9bc7c2ce5b82003ef754b3763fe64f126b282346bd8ffc782588c6c56443ccde"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "879f0bd216d682064fb9ab73ebd32900ba5ab62d5060b695fc502640dc2f55a6"
+    }
+  ]
+}

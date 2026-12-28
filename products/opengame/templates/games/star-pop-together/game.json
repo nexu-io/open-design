@@ -1,0 +1,79 @@
+{
+  "id": "star-pop-together",
+  "title": "Star Pop Party",
+  "description": "Tap big clusters of matching glowing stars for massive score multipliers—plan ahead to leave zero stragglers behind.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap any group of two or more adjacent same-color stars to burst them and clear the stage target.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "一起消灭星星",
+      "description": "全民经典《一起消灭星星》：巧妙积攒大片同色星群一指点爆，满屏星火连炸刷出梦幻超高分！",
+      "controls": "点击两个及以上相邻同色星星即可消除，单次消除越多得分呈倍飙升。"
+    },
+    "ja": {
+      "title": "スターポップ・パーティー",
+      "description": "同じ色の星をまとめて一撃爆破！大きな塊を作って一気に消すほど得点が跳ね上がる王道ポップスター。",
+      "controls": "隣り合う2個以上の同色スターをタップして消し、ステージ目標スコアを突破しよう。"
+    },
+    "ko": {
+      "title": "스타 팝 파티",
+      "description": "같은 색 별을 크게 모아 한 번에 터뜨려 초대형 배율 점수를 노리는 클래식 팝스타 퍼즐!",
+      "controls": "인접한 같은 색 별 2개 이상을 탭해 터뜨리고 스테이지 목표 점수를 돌파하세요."
+    },
+    "es": {
+      "title": "Fiesta Explota Estrellas",
+      "description": "Toca grandes bloques de estrellas brillantes para multiplicar tu puntuación y planifica para no dejar piezas sueltas.",
+      "controls": "Toca cualquier grupo de dos o más estrellas vecinas del mismo color para reventarlas y superar el objetivo."
+    },
+    "fr": {
+      "title": "Fête Éclate-Étoiles",
+      "description": "Éclatez de vastes groupes d'étoiles lumineuses pour des multiplicateurs géants et anticipez pour vider le plateau.",
+      "controls": "Touchez tout groupe d'au moins deux étoiles adjacentes de même couleur pour atteindre le score cible."
+    },
+    "de": {
+      "title": "Sternen-Pop Party",
+      "description": "Tippe große Gruppen leuchtender Sterne für riesige Punktemultiplikatoren an und plane klug, damit kein Einzelstein übrig bleibt.",
+      "controls": "Tippe eine beliebige Gruppe aus zwei oder mehr gleichfarbigen Nachbarsternen an, um das Levelziel zu knacken."
+    },
+    "pt-br": {
+      "title": "Festa Estoura Estrelas",
+      "description": "Toque em grandes blocos de estrelas brilhantes para multiplicadores enormes e planeje para não deixar sobras.",
+      "controls": "Toque em qualquer grupo de duas ou mais estrelas vizinhas da mesma cor para bater a meta."
+    },
+    "ru": {
+      "title": "Звёздная Вечеринка Поп",
+      "description": "Лопайте крупные скопления сияющих звёзд ради огромных множителей и планируйте ходы без лишних остатков.",
+      "controls": "Нажимайте на группы из двух и более соседних звёзд одного цвета, чтобы набрать целевой счёт."
+    },
+    "it": {
+      "title": "Festa Scoppia Stelle",
+      "description": "Tocca grandi gruppi di stelle luminose per moltiplicatori enormi e pianifica con cura per non lasciare stelle isolate.",
+      "controls": "Tocca qualsiasi gruppo di due o più stelle adiacenti dello stesso colore per raggiungere il punteggio richiesto."
+    },
+    "tr": {
+      "title": "Yıldız Patlatma Partisi",
+      "description": "Dev puan çarpanları için büyük parlak yıldız kümelerine dokunun ve geride tek taş bırakmadan plan yapın.",
+      "controls": "Patlatmak ve bölüm hedefine ulaşmak için bitişik iki veya daha fazla aynı renkli yıldıza dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-2d"
+  ]
+}

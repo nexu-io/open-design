@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#211e39">
+  <title>Goofy Crazy TD</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Goofy Crazy TD">
+    <canvas id="field" width="390" height="780" aria-label="Candy defense battlefield"></canvas>
+
+    <section id="title" class="overlay" aria-labelledby="wordmark">
+      <header class="title-lockup">
+        <p class="subtitle"><span></span> THE SNACKYARD DEFENSE <span></span></p>
+        <h1 id="wordmark"><span>Goofy</span><strong>Crazy TD</strong></h1>
+      </header>
+      <div class="title-tray tray">
+        <div class="selectors">
+          <label class="select-field"><span>Stage</span><select id="stage"></select></label>
+          <label class="select-field"><span>Mode</span><select id="mode"></select></label>
+        </div>
+        <button class="primary play" data-action="start">PLAY <span class="triangle" aria-hidden="true"></span></button>
+        <p class="title-tip">Build turrets. Fuse twins. Protect the snacks.</p>
+      </div>
+    </section>
+
+    <section id="game-ui" class="overlay" aria-label="Game controls" hidden>
+      <header class="hud">
+        <div class="numbers">
+          <div class="stat" title="Base health"><span class="symbol heart" aria-hidden="true"></span><span><small>BASE</small><b id="lives"></b></span></div>
+          <div class="stat" title="Coins"><span class="symbol coin" aria-hidden="true"></span><span><small>COINS</small><b id="coins"></b></span></div>
+          <div class="stat score" title="Score"><span class="symbol star" aria-hidden="true"></span><span><small>SCORE</small><b id="score"></b></span></div>
+        </div>
+        <div id="utilities">
+          <button class="icon-button" data-action="pause" aria-label="Pause" title="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+          <button class="icon-button" data-action="mute" aria-label="Mute sound" aria-pressed="false" title="Toggle sound"><i class="speaker" aria-hidden="true"></i></button>
+        </div>
+      </header>
+      <div id="slots" class="slots" aria-label="Tower slots"></div>
+      <div class="dock tray">
+        <div class="dock-heading">
+          <div><p id="stage-name"></p><p id="status"></p></div>
+          <button id="dismiss" data-action="cancel" class="dismiss" aria-label="Close tower controls" hidden>×</button>
+        </div>
+        <div id="tower-actions" class="tower-actions" aria-label="Tower actions" hidden></div>
+        <div class="dock-actions">
+          <button id="rush" data-action="skill" class="dock-button rush"><span class="star symbol" aria-hidden="true"></span><span><b>Sugar Rush</b><small id="charge"></small></span></button>
+          <button id="wave" data-action="start_wave" class="dock-button primary"><span><b id="wave-label"></b><small id="wave-note"></small></span><span class="triangle" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="dialog" class="overlay shade" role="dialog" aria-modal="true" aria-labelledby="dialog-heading" hidden>
+      <div class="dialog-card tray">
+        <p id="dialog-kicker" class="subtitle"></p>
+        <h2 id="dialog-heading"></h2>
+        <p id="dialog-note"></p>
+        <button id="dialog-main" class="primary"></button>
+        <button id="dialog-restart" class="secondary" data-action="restart">Restart stage</button>
+        <button class="text-button" data-action="title">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

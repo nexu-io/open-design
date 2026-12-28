@@ -1,0 +1,89 @@
+{
+  "id": "base-defense-battle",
+  "title": "Base Defense Battle",
+  "description": "Fortify your command outpost against wave after wave of armored invaders—place turrets, call airstrikes, and upgrade firepower to keep the base standing.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap build slots to place and upgrade defense turrets, and trigger special support skills during boss waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "基地保卫战",
+      "description": "热血策略塔防基地保卫战：部署重机枪炮塔与导弹阵列，灵活升级火力防线，抵御一波波装甲敌军猛烈进攻！",
+      "controls": "点击空位部署并升级防御炮塔，关键时刻释放强力支援技能守住基地防线。"
+    },
+    "ja": {
+      "title": "基地防衛戦",
+      "description": "波のように押し寄せる装甲敵軍に対して、司令基地を強化しましょう。砲塔を配置し、空爆を要請し、火力を強化して基地を守り抜きましょう。",
+      "controls": "ビルドスロットをタップして防御砲塔を配置・アップグレードし、ボス戦の際には特別な支援スキルを発動して基地の防衛線を守りましょう。"
+    },
+    "ko": {
+      "title": "기지 방어전",
+      "description": "연이은 기갑 침략자들의 공격에 맞서 지휘 거점을 강화하세요. 포탑을 배치하고 공습을 요청하며 화력을 업그레이드하여 기지를 지켜내세요.",
+      "controls": "건물 구성 슬롯을 탭하여 방어 타워를 배치하고 업그레이드하세요. 보스 공격 시점에는 특수 지원 스킬을 사용하여 기지 방어선을 지키세요."
+    },
+    "de": {
+      "title": "Basisverteidigungskampf",
+      "description": "Stärken Sie Ihre Kommandobasis gegen Welle um Welle heranrückender gepanzerter Angreifer – platzieren Sie Geschütztürme, rufen Sie Luftangriffe hervor und verbessern Sie Ihre Feuerkraft, um die Basis zu verteidigen.",
+      "controls": "Tippen Sie die Bauplätze an, um Verteidigungstürme zu platzieren und aufzurüsten, und aktivieren Sie spezielle Unterstützungsfähigkeiten während der Angriffe auf die Bosse."
+    },
+    "fr": {
+      "title": "Bataille de Défense de la Base",
+      "description": "Renforcez votre poste de commandement face à vagues successives d’envahisseurs blindés : placez des tourelles, lancez des attaques aériennes et améliorez constamment votre puissance de feu pour maintenir la base en état de défense.",
+      "controls": "Cliquez sur les emplacements disponibles pour déployer et améliorer les tours de défense, et activez les compétences de soutien spéciales lors des vagues d’adversaires principaux."
+    },
+    "ru": {
+      "title": "Битва за базу",
+      "description": "Укрепите свою командную базу перед натиском волн бронированных врагов: разместите пушечные башни, вызовите воздушную поддержку и модернизируйте огневую мощь, чтобы защитить базу.",
+      "controls": "Нажимайте на слоты для размещения объектов, чтобы разместить и улучшить оборонительные башни, а также активируйте специальные поддерживающие способности во время атак боссов."
+    },
+    "es": {
+      "title": "Batalla de Defensa de la Base",
+      "description": "Fortalezca su puesto de mando contra oleada tras oleada de invasores blindados: instale torretas, solicite ataques aéreos y mejore su potencia de fuego para que la base permanezca a salvo.",
+      "controls": "Haz clic en los espacios disponibles para colocar y mejorar las torres de defensa, y activa las habilidades de apoyo especiales en los momentos cruciales durante las oleadas de enemigos."
+    },
+    "pt-br": {
+      "title": "Batalha de Defesa da Base",
+      "description": "Fortaleça sua base de comando contra onda após onda de invasores blindados: instale torres de canhões, solicite ataques aéreos e aprimore sua capacidade de fogo para manter a base segura.",
+      "controls": "Clique nas posições disponíveis para instalar e aprimorar as torres de defesa, e ative as habilidades de suporte especiais durante as ondas de inimigos mais fortes."
+    },
+    "it": {
+      "title": "Battaglia di Difesa della Base",
+      "description": "Rafforza la tua postazione di comando contro ondata dopo ondata di invasori corazzati: posiziona torrette, richiedi attacchi aerei e potenzia le tue armi per difendere la base a tutti i costi.",
+      "controls": "Tocca le caselle di configurazione per posizionare e potenziare le torri di difesa, e attiva le abilità di supporto speciali durante le ondate di nemici più pericolosi."
+    },
+    "tr": {
+      "title": "Üs Savunma Savaşı",
+      "description": "Zırhlı işgalcilerin dalgalarına karşı komuta üssünüzü güçlendirin: Taretler yerleştirin, hava saldırıları düzenleyin ve ateş gücünüzü yükselterek üssünüzün ayakta kalmasını sağlayın.",
+      "controls": "Defans kulelerini yerleştirmek ve yükseltmek için inşa alanlarına tıklayın; zorlu düşman dalgaları sırasında özel destek yeteneklerini kullanarak üs savunmasını koruyun."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

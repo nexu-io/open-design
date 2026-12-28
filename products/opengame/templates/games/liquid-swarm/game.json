@@ -1,0 +1,80 @@
+{
+  "id": "liquid-swarm",
+  "title": "Liquid Swarm",
+  "description": "Liquid Swarm, a playable HTML5 game template.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/7a88205d3b62e0c8e2204abac31c0fc8073e440b306966c4084a8a56322ab78b",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "流体蜂群",
+      "description": "《流体蜂群》，一款可直接试玩的 HTML5 游戏模板。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "リキッド・スウォーム",
+      "description": "すぐにプレイできるHTML5ゲームテンプレート「リキッド・スウォーム」。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "리퀴드 스웜",
+      "description": "바로 플레이할 수 있는 HTML5 게임 템플릿, 리퀴드 스웜입니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Liquid Swarm",
+      "description": "Liquid Swarm – eine direkt spielbare HTML5-Spielvorlage.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Liquid Swarm",
+      "description": "Liquid Swarm, un modèle de jeu HTML5 jouable immédiatement.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Жидкий рой",
+      "description": "Жидкий рой — готовый к игре HTML5-шаблон.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Enjambre Líquido",
+      "description": "Enjambre Líquido, una plantilla de juego HTML5 lista para jugar.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Enxame Líquido",
+      "description": "Enxame Líquido, um modelo de jogo HTML5 pronto para jogar.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Sciame Liquido",
+      "description": "Sciame Liquido, un modello di gioco HTML5 subito giocabile.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Sıvı Sürü",
+      "description": "Doğrudan oynanabilir bir HTML5 oyun şablonu: Sıvı Sürü.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

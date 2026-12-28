@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cliff-escape-jump",
+    "title": "Cliff Escape Run"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1b4b47c2e7448f930ecf39bcbb0474fb335111eebf79c27829bd679b5d11acc2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3147f713ffc618785bba748e46b8b077c2aab625b40d3936f5a85ffc3fceff88"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "80473bf38ea60c8d074e6779eaeba985108d1cc0f403af46b4e5348adf3ea24a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "597e59cfdf5c9b81cf13c7bf2ee1dea6040faac125c652c983211093cafa1bcb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "405451a146445d8e9f1907bfc12253866aa24cc48ac8352d14b461e166d2036d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af661bf7c62076c18a58b726c9f83a73426d734b1a18e8a475c063892babd69a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0011b343432f277bafed24cb7fb484d697a6d8d39441f7471ce1bbc8c8387d1b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3be97857ef784a2c39d7e60a52e10c897488f6ddf0cf7f7e01ddeed6dba8a3b"
+    }
+  ]
+}

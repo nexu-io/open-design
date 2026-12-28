@@ -1,0 +1,88 @@
+{
+  "id": "tetris-blast-boom",
+  "title": "Tetris Blast Boom",
+  "description": "Drag vibrant polyomino pieces onto a clean 8x8 grid to blast full rows and columns in dazzling chain combos—no timer stress, pure brainy flow.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag each block shape onto the board to complete full horizontal or vertical lines and trigger combo blasts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "俄罗斯方块大爆炸",
+      "description": "抖音超火拖拽方块消除俄罗斯方块大爆炸：自由摆放彩色积木填满整行或整列瞬间引爆清屏，连消爽到停不下来！",
+      "controls": "拖动下方彩色方块放入棋盘空位，填满任意一整行或一整列即可触发爆炸消除。"
+    },
+    "ja": {
+      "title": "テトリス ブラスト ボム",
+      "description": "鮮やかなポリオミノのブロックをクリーンな8x8のグリッドにドラッグして、眩しい連鎖反応で全行や全列を爆破しよう。タイマーのプレッシャーなしで、純粋に頭を使って楽しめるゲームだ。",
+      "controls": "各種ブロックをボード上にドラッグして、横または縦の線を完全に埋め尽くすと、コンボ爆発が発動します。"
+    },
+    "ko": {
+      "title": "테트리스 대폭발",
+      "description": "생동감 넘치는 폴리오미노 조각들을 깨끗한 8x8 그리드 위에 끌어놓고, 눈부신 연쇄 조합을 통해 행과 열을 모두 제거해 보세요. 타이머의 압박도 없고, 오직 집중력만 필요합니다.",
+      "controls": "각각의 블록 모양을 보드 위로 드래그하여 수평선이나 수직선을 완성시키면 연쇄 폭발이 발생합니다."
+    },
+    "de": {
+      "title": "Explosive Tetrominos",
+      "description": "Ziehen Sie lebendige Polyomino-Teile auf ein sauberes 8x8-Gitter und lösen Sie beeindruckende Kettenreaktionen aus, um ganze Reihen und Spalten zu zerstören – ohne Zeitdruck, nur reine Logik und Spielfreude.",
+      "controls": "Draggen Sie jede der quadratischen Blöcke auf das Spielfeld, um vollständige horizontale oder vertikale Linien zu bilden und so Kombinationsexplosionen auszulösen."
+    },
+    "fr": {
+      "title": "Tétrominos explosifs",
+      "description": "Déplacez avec aisance des pièces de polyomino sur un gril net de 8x8 pour faire exploser des lignes et des colonnes entières grâce à des combinaisons en chaîne éblouissantes. Pas de pression due à un chronomètre, juste un plaisir pur et intellectuel.",
+      "controls": "Déplacez chaque forme de bloc sur le plateau pour remplir des lignes horizontales ou verticales complètes et déclencher ainsi des explosions en série."
+    },
+    "ru": {
+      "title": "Взрывные тетромино",
+      "description": "Перетаскивайте яркие элементы пазлов по чистой сетке 8x8, чтобы сбивать целые строки и столбцы с помощью впечатляющих комбинаций — без давления от таймера, только интеллектуальное удовольствие от процесса.",
+      "controls": "Перетащите каждый квадратик на доску, чтобы заполнить полные горизонтальные или вертикальные линии и вызвать комбинированные взрывы."
+    },
+    "es": {
+      "title": "Tetrominós explosivos",
+      "description": "Arrastra vibrantes piezas de poliomino sobre una cuadrícula limpia de 8x8 para hacer estallar filas y columnas completas a través de impresionantes combinaciones en cadena. Sin presión de tiempo, solo la diversión de usar tu cerebro al máximo.",
+      "controls": "Arrastra cada forma de bloque hacia el tablero para completar líneas horizontales o verticales y así desencadenar explosiones en cadena."
+    },
+    "pt-br": {
+      "title": "Tetraminós explosivos",
+      "description": "Arraste peças coloridas de poliominoes em uma grade limpa de 8x8 para explodir linhas e colunas inteiras com combinações sequenciais deslumbrantes. Sem pressão do cronômetro, apenas a diversão intelectual de arrumar as peças da maneira certa.",
+      "controls": "Arraste cada forma de bloco para dentro do tabuleiro a fim de completar linhas horizontais ou verticais e desencadear explosões em sequência."
+    },
+    "it": {
+      "title": "Tetramini esplosivi",
+      "description": "Trascina pezzi di poligono colorati su una griglia pulita 8x8 per far esplodere intere righe e colonne grazie a combinazioni sequenziali spettacolari: nessuna pressione da parte di un timer, solo il piacere di usare la mente per completare i livelli.",
+      "controls": "Trascina ciascun blocco sulla scacchiera per completare linee orizzontali o verticali e attivare le esplosioni combinate."
+    },
+    "tr": {
+      "title": "Patlayan Tetrominolar",
+      "description": "Canlı renkli poliominoları temiz bir 8x8 ızgaraya sürükleyin ve göz kamaştırıcı zincir kombinasyonlarıyla tüm satırları ve sütunları patlatın. Zaman sınırlaması yok, sadece zihinsel bir eğlence…",
+      "controls": "Herhangi bir yatay veya dikey çizgiyi tamamlayarak kombinasyon patlamalarını tetiklemek için her bir blok şeklini tahtaya sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

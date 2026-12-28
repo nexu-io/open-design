@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "moto-trap",
+    "title": "Moto Trap"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e39d5f1c7e7da1832abe1f2635a4f2ac3858428b5208acc2802fceacb7dbc0ce"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f671283c6bb3806c336e1a33b80ba17842a3b4e8189ca91612a4a9e4432f4e4a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6a3d6ab6c7ec3c99e18ef6652eb51cd9db21d7173a1972b2d05edd5100af50c5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c02510bb23b92626e03a601b87af0701b920f1a3ee9018baf6574b90433ee829"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71d33b7d602fd5be13aa1f9ff6cd138d2c4aff2cc0e7b14e215c5c814747a19f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "324dd9bfbc01a3277e46c72eba2b5cbafaf5daae90e57f83475772354d1228c1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "44dbecdf4a0b3db41bf21145ded4b1d85eef70bcf9b21330638523107649267f"
+    }
+  ]
+}

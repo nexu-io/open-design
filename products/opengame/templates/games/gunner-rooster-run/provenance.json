@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "gunner-rooster-run",
+    "title": "Gunner Rooster"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "7709f31bda0a16ad7f16f12db21c87eb193b9b2e303965174a7b1ae64c6f6d8f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5b15558d9cedd1e90d34df55f03af375fcdd48bcfc9eac1ae071b5f33bfc11bf"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51743df5ac71f0ba2fca36ab9e3ad5d4937ee172f471331810d2186d7e28c222"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffca37d6e2a6155733f33d10649a52cb68f072d004922ad50fad325342d33692"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "750a7fe158843f7cd1de3e7f0b49aa3b27531033469173e4517e4c98223aca53"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5111360882b794513451a73cb6ae5ff53ec24a872008f76c965f8ca0c31b0c98"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1089a7a1829741a8ace2b589ffaf64690d831cda7fd420c776cddfa64a6f6984"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae62d39a48ba9dade4a8d18e1d2d164c6d5eba56f140c32ca8659b1978d0512e"
+    }
+  ]
+}

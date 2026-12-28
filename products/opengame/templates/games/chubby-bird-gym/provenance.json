@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "chubby-bird-gym",
+    "title": "Chubby Bird Gym"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f3ebe3cb9d8aa4b26c79faabf7b0c8cfb7a5b34251b089bef870874f4ab59199"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aebdcf17ec8931d0575ce4457c79a4ad639ed0c0e5abf7fefb16450e64c09919"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2c51d980b21728768f553ba814c71506c8a9a9b47d9e00ab58599bb37cb38c28"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3770b257477b66228cdc622844cadfdce9dc15089b3303a1e9b48e64f6cee829"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4f49e5fac2b900b7eb89c34afc8760ae9d4faa6c9ab96dc509c00e295f9f7442"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0bebcea9cf11ede62d8a6dc784fb1f4b1f6197759026191eae1d26c44b992567"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c4307e10c6b77abec3de61b9bc5d0f00c13ab0081d34236131a70defb4cfa7b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "796af95f577c36aaa36a6f3885796308e12570c5d399051150a27e0004c9a4b0"
+    }
+  ]
+}

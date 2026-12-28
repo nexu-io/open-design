@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "yarnglen",
+    "title": "Yarnglen"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3e28898b4b0d7b9158980f1ab85bc5c4993fe2a457cfcc3e8516a7a030a2c280"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "493aafc8b05ee482504339fe77e7bab93b524c3a16016fb3d72dfa84cb893cf4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2e38b0b68dac5fdefc7d018fd1c0a3e42e3b0d577af29fee03aa7e10d9b24f2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7be993856d487db3930fed18e21bfb16521a9603de982954c867cb819651c68"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "efeb33bad5c708e049547b4bb26be6648815307bc82eeea204371720a2fc0b5e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2b716e961d1a442a621cf75a371a3bef30adaa2a3affe8b9b1559d34f69575a0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a19a7f78f65dc6c6fa6f2e08876f0ccd7fb2d459e30fc9ae063ca8819bc40160"
+    }
+  ]
+}

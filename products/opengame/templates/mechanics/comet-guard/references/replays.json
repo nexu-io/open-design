@@ -1,0 +1,98 @@
+{
+  "cases": [
+    {
+      "id": "shoot-first",
+      "label": "Destroy a wave-three comet before it hits the station",
+      "labelZh": "在撞击空间站前击毁第三波彗星",
+      "actions": [
+        3,
+        1,
+        1,
+        1,
+        true,
+        false,
+        0,
+        0
+      ],
+      "expected": {
+        "shield": 1,
+        "score": 75,
+        "hp": 0,
+        "lost": false
+      },
+      "detail": "Destroy a wave-three comet before it hits the station.",
+      "detailZh": "在撞击空间站前击毁第三波彗星。"
+    },
+    {
+      "id": "leave-comet",
+      "label": "A living comet hits the station during ship invulnerability",
+      "labelZh": "飞船无敌时，未击毁的彗星仍能撞中空间站",
+      "actions": [
+        3,
+        2,
+        3,
+        0,
+        true,
+        false,
+        0.5,
+        0
+      ],
+      "expected": {
+        "shield": 1,
+        "score": 0,
+        "hp": 3,
+        "lost": false
+      },
+      "detail": "A living comet hits the station during ship invulnerability.",
+      "detailZh": "飞船无敌时，未击毁的彗星仍能撞中空间站。"
+    },
+    {
+      "id": "shield-empty",
+      "label": "The last shield ends the run",
+      "labelZh": "最后一格护盾耗尽即结束",
+      "actions": [
+        1,
+        1,
+        2,
+        0,
+        false,
+        true,
+        0,
+        0
+      ],
+      "expected": {
+        "shield": 0,
+        "score": 0,
+        "hp": 2,
+        "lost": true
+      },
+      "detail": "The last shield ends the run.",
+      "detailZh": "最后一格护盾耗尽即结束。"
+    },
+    {
+      "id": "wave-clear",
+      "label": "A cleared wave restores one shield up to five",
+      "labelZh": "清波只恢复一格护盾，上限五格",
+      "actions": [
+        1,
+        0,
+        0,
+        5
+      ],
+      "expected": [
+        {
+          "wave": 2,
+          "remaining": 9,
+          "shield": 5
+        },
+        {
+          "wave": 2,
+          "remaining": 9,
+          "shield": 4
+        }
+      ],
+      "detail": "A cleared wave restores one shield up to five.",
+      "detailZh": "清波只恢复一格护盾，上限五格。"
+    }
+  ]
+}

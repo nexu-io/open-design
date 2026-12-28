@@ -1,0 +1,81 @@
+{
+  "id": "tank-factory-merge",
+  "title": "Tank Factory Merge",
+  "description": "Merge armored tanks in your factory bay to unlock heavy cannons and railguns, then deploy them to crush waves of enemy armor.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag matching tanks together to merge higher-tier armor and place them on frontline slots to fire automatically.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "合成坦克防线",
+      "description": "策略合成坦克塔防射击：在兵工厂两两合成升级重型战车与电磁炮坦克，部署前线火力轰碎敌军波次。",
+      "controls": "拖动同等级坦克合成进阶型号，部署到战线阵位自动拦截射击敌军。"
+    },
+    "ja": {
+      "title": "戦車工場マージ防衛",
+      "description": "工場で戦車を合成して重砲やレールガン戦車へ進化させ、前線に配備して敵戦車部隊を吹き飛ばす戦略シューティング防衛。",
+      "controls": "同じランクの戦車をドラッグして合成し、前線スロットに配置すると自動で敵を迎え撃ちます。"
+    },
+    "ko": {
+      "title": "탱크 팩토리 머지",
+      "description": "공장에서 탱크를 합성해 중화포와 레일건 전차를 해금하고 최전선에 배치해 몰려오는 적 기갑 부대를 격파하세요.",
+      "controls": "같은 등급의 탱크를 드래그해 상위 모델로 합성하고 전선 슬롯에 배치해 자동 사격하세요."
+    },
+    "es": {
+      "title": "Fábrica de Tanques Merge",
+      "description": "Fusiona tanques blindados en tu fábrica para desbloquear cañones pesados y rieles de plasma, y aplasta oleadas de enemigos.",
+      "controls": "Arrastra tanques iguales para fusionarlos en modelos superiores y colócalos en la línea del frente para disparar solos."
+    },
+    "fr": {
+      "title": "Usine de Chars Merge",
+      "description": "Fusionnez vos chars blindés dans votre usine pour débloquer canons lourds et railguns, puis repoussez les vagues ennemies.",
+      "controls": "Glissez deux chars identiques pour les fusionner et placez-les sur la ligne de front où ils tirent automatiquement."
+    },
+    "de": {
+      "title": "Panzerfabrik Merge",
+      "description": "Verschmelze Panzer in deiner Fabrik zu schweren Geschützen und Railguns und setze sie ein, um feindliche Panzerwellen zu zermalmen.",
+      "controls": "Ziehe gleiche Panzer zusammen, um höhere Stufen zu bauen, und platziere sie an der Front für automatisches Feuer."
+    },
+    "pt-br": {
+      "title": "Fábrica de Tanques Merge",
+      "description": "Funda tanques blindados na sua fábrica para liberar canhões pesados e railguns, e esmague ondas de blindados inimigos.",
+      "controls": "Arraste tanques iguais para fundir modelos mais fortes e posicione-os na linha de frente para disparo automático."
+    },
+    "ru": {
+      "title": "Завод Танков: Слияние",
+      "description": "Объединяйте танки на заводе, открывайте тяжёлые пушки и рельсотроны и разворачивайте их против волн вражеской бронетехники.",
+      "controls": "Перетаскивайте одинаковые танки для слияния и выставляйте их на передовую для автоматического огня."
+    },
+    "it": {
+      "title": "Fabbrica di Carri Merge",
+      "description": "Fondi carri armati nella tua fabbrica per sbloccare cannoni pesanti e railgun, poi schierali per distruggere le ondate nemiche.",
+      "controls": "Trascina carri uguali per fonderli in modelli superiori e posizionali in prima linea per aprire il fuoco automatico."
+    },
+    "tr": {
+      "title": "Tank Fabrikası Birleştir",
+      "description": "Ağır toplar ve raylı silahlar açmak için fabrikanızda tankları birleştirin, ardından düşman zırhlı dalgalarını ezmek için cepheye dizin.",
+      "controls": "Aynı seviye tankları birleştirmek için sürükleyin ve otomatik ateş etmeleri için ön cephe yuvalarına yerleştirin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-match-merge",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "format-anime"
+  ]
+}

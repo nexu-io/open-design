@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "joy-tile-connect",
+    "title": "Joy Tile Connect"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "244dc2ff8fb2321ab92a9a6a352ad154836c129f7d3055bba7b89a1bbf57001f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "710d3b70a9a2cfb40bb2f6ce1547022a02daf948da75b4ed94a73e7137d48898"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94e5a2f2a6ddacd89d1737e8a856bd6fa2142f5503c56363f5d78894bf4741de"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "076f8ae87c5f413e3d2cf099ebc93fa7cd2ad836d8f69f7ca7e9440cb6346074"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a7efd85d70ab103d50f6651c9f2896f452cbb6d4f71b6d9bd967c8f5c19616c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b58e5433b86d895897b82083914f691e78df1fbc939a0735509255e23522f72b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a0c7249f74adcde4b3a491595e1c210a8073fff0cec24343d6245378fe646ccb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e873cd45fe68a723a1f21ea4b1cdc2ed90b9025514489aae1410eda819ec8119"
+    }
+  ]
+}

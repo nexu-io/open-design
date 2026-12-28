@@ -1,0 +1,63 @@
+{
+  "parameters": {
+    "speed": {
+      "label": "March speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "army": {
+      "label": "Starting army",
+      "unit": "",
+      "min": 4,
+      "max": 40,
+      "step": 1,
+      "default": 12
+    },
+    "foe": {
+      "label": "Enemy army",
+      "unit": "×",
+      "min": 0.5,
+      "max": 1.5,
+      "step": 0.05,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "March more slowly with a bigger squad and a smaller enemy camp.",
+      "descriptionZh": "走得慢一点，开局人更多，终点敌人更少。",
+      "parameters": {
+        "speed": 0.8,
+        "army": 20,
+        "foe": 0.75
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "speed": 1,
+        "army": 12,
+        "foe": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "March faster with fewer soldiers and a stronger enemy camp.",
+      "descriptionZh": "走得更快，开局人更少，终点敌人更强。",
+      "parameters": {
+        "speed": 1.5,
+        "army": 8,
+        "foe": 1.1
+      }
+    }
+  }
+}

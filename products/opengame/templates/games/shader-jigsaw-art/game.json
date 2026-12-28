@@ -1,0 +1,80 @@
+{
+  "id": "shader-jigsaw-art",
+  "title": "Luminous Jigsaw Art",
+  "description": "Relaxing illuminated jigsaw puzzles with sleek shader effects—snap shimmering art tiles into place to reveal vivid masterpieces.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag scattered puzzle pieces onto the glowing canvas until every edge snaps into the finished painting.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "光影流彩拼图",
+      "description": "高颜值光影特效拼图：伴随柔和流光着色器动效，将散落拼块逐一归位拼出绝美艺术插画。",
+      "controls": "按住并拖动拼图块至正确位置自动吸附，拼完完整画面即可过关。"
+    },
+    "ja": {
+      "title": "光影アート・ジグソーパズル",
+      "description": "美しいシェーダー光彩が彩る癒やしのアートジグソー！輝くピースをはめ込み、色鮮やかな名画を完成させよう。",
+      "controls": "散らばったパズルピースを正しい位置へドラッグして吸着させ、一枚のイラストを完成させよう。"
+    },
+    "ko": {
+      "title": "루미너스 아트 직소 퍼즐",
+      "description": "은은한 셰이더 빛 효과가 돋보이는 힐링 아트 직소! 반짝이는 조각을 맞춰 생동감 넘치는 명화를 완성하세요.",
+      "controls": "흩어진 퍼즐 조각을 캔버스의 올바른 위치로 드래그해 맞춰 그림을 완성하세요."
+    },
+    "es": {
+      "title": "Rompecabezas Arte Luminoso",
+      "description": "Relajantes rompecabezas ilustrados con suaves efectos de luz: encaja piezas brillantes para revelar vibrantes obras de arte.",
+      "controls": "Arrastra las piezas sueltas al lienzo iluminado hasta que todas encajen y completen la ilustración."
+    },
+    "fr": {
+      "title": "Puzzle Art Lumineux",
+      "description": "Puzzles artistiques apaisants aux effets lumineux raffinés : assemblez les pièces scintillantes pour révéler de superbes tableaux.",
+      "controls": "Glissez les pièces éparses sur la toile jusqu'à ce que chaque bord s'emboîte parfaitement."
+    },
+    "de": {
+      "title": "Leuchtendes Kunst-Puzzle",
+      "description": "Entspannende beleuchtete Puzzles mit edlen Shader-Effekten – setze schimmernde Teile zu lebendigen Kunstwerken zusammen.",
+      "controls": "Ziehe verstreute Puzzleteile auf die leuchtende Leinwand, bis jedes Stück einrastet und das Bild vollendet."
+    },
+    "pt-br": {
+      "title": "Quebra-Cabeça Arte Luminosa",
+      "description": "Quebra-cabeças artísticos relaxantes com efeitos luminosos elegantes: encaixe peças brilhantes para revelar lindas ilustrações.",
+      "controls": "Arraste as peças soltas para a tela iluminada até que todas se encaixem formando a obra."
+    },
+    "ru": {
+      "title": "Сияющий Арт-Пазл",
+      "description": "Умиротворяющие пазлы с мягким шейдерным свечением: собирайте сияющие фрагменты в яркие художественные полотна.",
+      "controls": "Перетаскивайте кусочки пазла на холст, пока каждый фрагмент не встанет на своё место."
+    },
+    "it": {
+      "title": "Puzzle d'Arte Luminoso",
+      "description": "Rilassanti puzzle illustrati con eleganti effetti shader luminosi: incastra le tessere scintillanti per svelare splendidi capolavori.",
+      "controls": "Trascina i pezzi sparsi sulla tela luminosa finché ogni bordo non scatta al posto giusto."
+    },
+    "tr": {
+      "title": "Işıltılı Sanat Yapbozu",
+      "description": "Zarif ışık efektli dinlendirici sanat yapbozları: canlı başyapıtları ortaya çıkarmak için parlayan parçaları yerine oturtun.",
+      "controls": "Tüm kenarlar yerine oturup tablo tamamlanana kadar dağınık parçaları tuvale sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d"
+  ]
+}

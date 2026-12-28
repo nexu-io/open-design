@@ -1,0 +1,88 @@
+{
+  "id": "sheep-farm-tycoon",
+  "title": "Sheep Farm Tycoon",
+  "description": "Raise fluffy sheep across sunlit green pastures—shear wool, craft cozy textiles, expand barns, and build a thriving countryside ranch.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap pastures and workshops to breed sheep, shear wool, upgrade production lines, and sell goods for coins.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "小羊农场经营",
+      "description": "治愈系放置牧场小羊农场经营：在青青草原养满圆滚滚的小绵羊，剪羊毛加工纺织品卖大钱，扩建你的梦幻田园牧场！",
+      "controls": "点击升级牧场与加工坊、饲养更多小羊剪毛售卖，不断扩建繁华的田园农场。"
+    },
+    "ja": {
+      "title": "小羊農場経営",
+      "description": "日差しが差し込む緑の牧草地でふわふわの羊を飼育し、羊毛を刈って心地よい織物を作り、納屋を拡張して、繁栄する田園の牧場を築き上げましょう。",
+      "controls": "牧草地や工房をクリックして羊を飼育し、羊毛を刈り取り、生産ラインをアップグレードして商品を売り、コインを稼ぎましょう。"
+    },
+    "ko": {
+      "title": "양 농장 경영",
+      "description": "햇살이 가득한 푸른 목초지에서 털복숭이 양들을 키우고, 양모를 깎아 따뜻한 직물을 만들어 팔아 돈을 벌며, 헛간을 확장하여 번창하는 시골 목장을 만들어 보세요!",
+      "controls": "목초지와 작업장을 클릭하여 양을 키우고 양모를 깎아 생산 라인을 업그레이드한 후, 제품을 판매하여 코인을 획득하세요."
+    },
+    "de": {
+      "title": "Schafsfarmmanagement",
+      "description": "Züchten Sie flauschige Schafe auf sonnendurchfluteten grünen Weiden, scheren Sie ihre Wolle, fertigen Sie gemütliche Textilien an, erweitern Sie Ihre Scheunen und bauen Sie ein blühendes ländliches Ranch-Geschäft auf!",
+      "controls": "Klicken Sie auf Weiden und Werkstätten, um Schafe zu züchten, Wolle zu scheren, Produktionslinien zu upgraden und Waren gegen Münzen zu verkaufen."
+    },
+    "fr": {
+      "title": "Gestion de la ferme de moutons",
+      "description": "Élevez de doux moutons sur des pâturages verts ensoleillés : tondez leur laine, fabriquez des textiles chaleureux, agrandissez vos écuries et construisez une ferme de campagne prospère.",
+      "controls": "Cliquez sur les pâturages et les ateliers pour élever des moutons, tondre leur laine, améliorer les lignes de production et vendre les produits pour obtenir des pièces."
+    },
+    "ru": {
+      "title": "Управление овечьей фермой",
+      "description": "Воспитывайте пушистых овец на солнечных зеленых пастбищах, стригите их шерсть, изготавливайте уютные текстильные изделия, расширяйте амбары и создавайте процветающий сельский ранчо.",
+      "controls": "Нажимайте на пастбища и мастерские, чтобы разводить овец, стричь шерсть, модернизировать производственные линии и продавать товары в обмен на монеты."
+    },
+    "es": {
+      "title": "Granja de Ovejas y Negocios",
+      "description": "Cría ovejas esponjosas en praderas verdes y soleadas: corta su lana, confecciona textiles acogedores, amplía los graneros y construye una próspera granja en el campo.",
+      "controls": "Haz clic en los pastizales y talleres para criar ovejas, esquilar su lana, mejorar las líneas de producción y vender los productos para obtener monedas."
+    },
+    "pt-br": {
+      "title": "Fazenda de Ovelhas para Administrar",
+      "description": "Crie ovelhas fofas em pastagens verdes e ensolaradas: toque lã, produza tecidos aconchegantes, expanda os celeiros e construa uma fazenda rural próspera.",
+      "controls": "Clique em pastagens e oficinas para criar ovelhas, tosar lã, aprimorar as linhas de produção e vender os produtos em troca de moedas."
+    },
+    "it": {
+      "title": "Gestione della Fattoria di Agnelli",
+      "description": "Alleva pecore soffici in praterie verdi e soleggiate: tosa la lana, realizza tessuti confortevoli, espandi i magazzini e costruisci un prospero ranch rurale.",
+      "controls": "Tocca i pascoli e i laboratori per allevare pecore, tosare la lana, migliorare le linee di produzione e vendere i prodotti in cambio di monete."
+    },
+    "tr": {
+      "title": "Küçük Koyun Çiftliği İşletmeciliği",
+      "description": "Güneş ışığı altındaki yeşil otlaklarda tüylü koyunlar yetiştirin; yünlerini kesip sıcak tekstiller üretin, ahırları genişletin ve gelişen bir kırsal çiftlik kurun.",
+      "controls": "Otlaklara ve atölyelere tıklayarak koyun yetiştirin, yün kesin, üretim hatlarını geliştirin ve elde ettiğiniz ürünleri madeni paralar karşılığında satın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "mechanic-rpg-idle",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "scope": "Browser dependencies used by this composition, with their original licenses.",
+  "files": [
+    {
+      "file": "gsap-3.14.2/dist/gsap.min.js",
+      "url": "https://registry.npmjs.org/gsap/-/gsap-3.14.2.tgz#dist/gsap.min.js",
+      "sha256": "c174bfce53a729418d57a8ad8625e7247c793a22fef8e2851e3cfa3de9cd8280",
+      "bytes": 72779,
+      "license": "GSAP Standard No Charge License"
+    },
+    {
+      "file": "gsap-3.14.2/README.md",
+      "url": "https://registry.npmjs.org/gsap/-/gsap-3.14.2.tgz#README.md",
+      "sha256": "36224e521bdd9b79dc74ef262effc1a636d960b9be918bc2412ed69f9eee27b0",
+      "bytes": 6199,
+      "license": "GSAP Standard No Charge License"
+    },
+    {
+      "file": "fonts/inter-b30dd38f082a.woff2",
+      "url": "https://raw.githubusercontent.com/google/fonts/e1d6480102fed30739fead0faee463101f892c8f/ofl/inter/Inter%5Bopsz,wght%5D.ttf",
+      "sourceSha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+      "transformation": "FontTools 4.61.1 pins the optical size to the original static faces' default of 14, then saves the full weight axis and character set as WOFF2 with Brotli 1.2.0.",
+      "sha256": "b30dd38f082a2881ab101fae208a027706103f0f0cb73fccd0e73218258da5a6",
+      "bytes": 236640,
+      "license": "OFL-1.1"
+    },
+    {
+      "file": "fonts/inter.css",
+      "url": "https://fonts.googleapis.com/css2?family=Inter:wght@300..900&display=block",
+      "sha256": "3bcc7be9069e42c71580f107ec3826752de25eed7ce922726c63bb1583fb051e",
+      "bytes": 162,
+      "license": "OFL-1.1",
+      "transformation": "Local @font-face for the bundled full-coverage variable font."
+    },
+    {
+      "file": "fonts/inter-OFL.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt",
+      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+      "bytes": 4377,
+      "license": "OFL-1.1"
+    },
+    {
+      "file": "gsap-3.14.2/LICENSE.txt",
+      "url": "https://gsap.com/community/standard-license/",
+      "sha256": "7a80b07c07db0ae2b7570bc0c8c32ccb0c99ae8b5c7fd3d8b6960b5fe1c81b3b",
+      "bytes": 5494,
+      "license": "GSAP Standard No Charge License"
+    }
+  ]
+}

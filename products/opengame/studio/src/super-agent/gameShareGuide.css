@@ -1,0 +1,128 @@
+/* "Share your game" tip: the game boards' pointing hand taps the Share button, holding a short bubble. */
+.om-sa-share-guide {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.om-sa-share-guide-target {
+  display: inline-flex;
+  align-items: center;
+}
+
+.om-sa-share-guide[data-active] .om-sa-share-guide-target button {
+  animation: om-sa-share-guide-pulse 1.05s var(--motion-ease-out) infinite;
+}
+
+/* A zero-size point on the Share button; the hand's fingertip and the bubble are placed around it. */
+.om-sa-share-guide-layer {
+  position: fixed;
+  z-index: 190;
+  width: 0;
+  height: 0;
+}
+
+.om-sa-share-guide-hand {
+  position: absolute;
+  left: -9px;
+  top: -6px;
+  z-index: 1;
+  display: inline-flex;
+  width: 46px;
+  height: 60px;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 20% 10%;
+  animation: om-sa-share-guide-hand-nudge 1.05s var(--motion-ease-out) infinite;
+}
+
+.om-sa-share-guide-hand img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The bubble tucks under the hand: its right end sits beneath the palm, so hand and bubble read as one cue.
+   The extra end padding keeps the close button clear of the palm. */
+.om-sa-share-guide-bubble {
+  position: absolute;
+  right: -4px;
+  top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  padding-block: var(--motion-space-4);
+  padding-inline: var(--motion-space-12) 22px;
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-raised);
+  box-shadow: var(--motion-shadow-md);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: om-sa-share-guide-in var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+.om-sa-share-guide-text {
+  display: grid;
+}
+
+.om-sa-share-guide-line {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+  transition: opacity var(--motion-duration-slow) var(--motion-ease-out), transform var(--motion-duration-slow) var(--motion-ease-out);
+}
+
+.om-sa-share-guide-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+}
+
+.om-sa-share-guide-emoji {
+  font-size: var(--motion-text-body);
+  line-height: 1;
+}
+
+.om-sa-share-guide-line[data-current] {
+  opacity: 1;
+  transform: none;
+}
+
+.om-sa-share-guide-close[data-odui-component="button"] {
+  flex-shrink: 0;
+  color: var(--motion-dim);
+}
+
+@keyframes om-sa-share-guide-hand-nudge {
+  0%, 100% { transform: translate3d(5px, 6px, 0) scale(1); }
+  50% { transform: translate3d(-4px, -4px, 0) scale(0.95); }
+}
+
+@keyframes om-sa-share-guide-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@keyframes om-sa-share-guide-in {
+  from { opacity: 0; transform: translate3d(0, -4px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-sa-share-guide-hand,
+  .om-sa-share-guide-bubble,
+  .om-sa-share-guide[data-active] .om-sa-share-guide-target button {
+    animation: none;
+  }
+
+  .om-sa-share-guide-line {
+    transform: none;
+    transition: none;
+  }
+}

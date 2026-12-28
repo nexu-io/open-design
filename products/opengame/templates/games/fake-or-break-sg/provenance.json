@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "fake-or-break-sg",
+    "title": "Fake or Break"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f912269d380de588039fa8a2da98738ede1a7319d7339a51a8b654aa17408311"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6deb80bcb8ad7f9d60351d45fc883b2a0bf3bf595e0c14a4733aebca459923b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "041a676e3efc07d914db3e0526cf2ac2ea41d25dd53f294d9e64036ba08a1d92"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "83600faddeaea53afb92b038ca127085f8badd7f18f2efe86104964465a3fe63"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "92a0b92ffeed7bcf7dd019288e595d8ab6e1723bd5b3e2644b9d3f327ccbaa2f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c080f5ade49b14e3027d7d01c0142a1a126cdf7418a6769c8e2bada1cc4b4cbe"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3707b1cea04dc478ed5d349ba0584a64e89287b5ed8aa64e90c297f74fd68969"
+    }
+  ]
+}

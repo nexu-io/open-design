@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111d33">
+  <title>Five-Star Clinic Tycoon</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="clinic" data-phase="ready">
+    <canvas id="playfield" aria-label="Isometric clinic floor with four wards and a waiting room"></canvas>
+
+    <header class="masthead">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <strong>FIVE-STAR CLINIC</strong>
+    </header>
+
+    <section class="showcase" id="showcase" aria-hidden="true">
+      <span></span> THE NEIGHBORHOOD CLINIC <span></span>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Shift progress" hidden>
+      <div class="ledger">
+        <div><small>Balance</small><strong id="cash">$0</strong></div>
+        <div><small>Cured</small><strong id="progress">0 / 8</strong></div>
+        <div><small>Time left</small><strong id="clock">0:40</strong></div>
+      </div>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause"><span class="pause-mark" aria-hidden="true"></span></button>
+      <div class="shiftline"><strong id="shift"></strong><span id="walkouts"></span></div>
+    </section>
+
+    <section class="title-sheet glass" id="title-sheet" aria-labelledby="title">
+      <div class="rating" aria-label="Five stars"><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 id="title">Five-Star Clinic <em>Tycoon</em></h1>
+      <p>From neighborhood practice to the city's busiest clinic.</p>
+      <label for="stage">Choose a shift</label>
+      <select id="stage"></select>
+      <button type="button" id="play" class="primary"><span>Play shift</span><i class="play-mark" aria-hidden="true"></i></button>
+    </section>
+
+    <section class="control-sheet glass" id="controls" aria-label="Ward management" hidden>
+      <div id="ward-tabs" class="ward-tabs" aria-label="Choose ward"></div>
+      <div class="ward-heading">
+        <div><strong id="ward-name"></strong><small id="ward-info"></small></div>
+        <span id="ward-status"></span>
+      </div>
+      <div class="actions">
+        <button class="primary" id="collect" type="button"></button>
+        <button class="ward-action" id="build" type="button" hidden></button>
+        <button class="ward-action" id="upgrade" type="button"></button>
+        <button class="ward-action" id="hire" type="button"></button>
+      </div>
+      <p id="tip"></p>
+    </section>
+
+    <section id="overlay" class="scrim" hidden>
+      <div class="dialog glass" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="dialog-actions">
+          <button id="retry" type="button">Restart shift</button>
+          <button id="menu" type="button">Shift select</button>
+          <button id="mute" type="button" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

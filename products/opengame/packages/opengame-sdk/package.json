@@ -1,0 +1,110 @@
+{
+  "name": "@opendesignai/game-sdk",
+  "version": "0.1.0",
+  "private": false,
+  "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nexu-io/opengame.git",
+    "directory": "packages/opengame-sdk"
+  },
+  "homepage": "https://github.com/nexu-io/opengame/tree/main/packages/opengame-sdk",
+  "type": "module",
+  "sideEffects": false,
+  "description": "Modular, channel-agnostic GameBridge SDK base and multi-platform runtime drivers for OpenGame",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "game-sdk": "dist/cli.mjs",
+    "opendesign-game-sdk": "dist/cli.mjs",
+    "opengame-sdk": "dist/cli.mjs"
+  },
+  "files": [
+    "dist",
+    "AGENT.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.mjs"
+    },
+    "./types": {
+      "types": "./dist/types-only.d.ts"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core.mjs",
+      "require": "./dist/core.cjs"
+    },
+    "./ads": {
+      "types": "./dist/modules/ads/index.d.ts",
+      "import": "./dist/ads.mjs",
+      "require": "./dist/ads.cjs"
+    },
+    "./storage": {
+      "types": "./dist/modules/storage.d.ts",
+      "import": "./dist/storage.mjs",
+      "require": "./dist/storage.cjs"
+    },
+    "./device": {
+      "types": "./dist/modules/device.d.ts",
+      "import": "./dist/device.mjs",
+      "require": "./dist/device.cjs"
+    },
+    "./share": {
+      "types": "./dist/modules/share.d.ts",
+      "import": "./dist/share.mjs",
+      "require": "./dist/share.cjs"
+    },
+    "./ui": {
+      "types": "./dist/modules/ui.d.ts",
+      "import": "./dist/ui.mjs",
+      "require": "./dist/ui.cjs"
+    },
+    "./engagement": {
+      "types": "./dist/modules/engagement.d.ts",
+      "import": "./dist/engagement.mjs",
+      "require": "./dist/engagement.cjs"
+    },
+    "./analytics": {
+      "types": "./dist/modules/analytics/index.d.ts",
+      "import": "./dist/analytics.mjs",
+      "require": "./dist/analytics.cjs"
+    },
+    "./bridges": {
+      "types": "./dist/bridges/index.d.ts",
+      "import": "./dist/bridges.mjs",
+      "require": "./dist/bridges.cjs"
+    },
+    "./mock": {
+      "types": "./dist/mock.d.ts",
+      "import": "./dist/mock.mjs",
+      "require": "./dist/mock.cjs"
+    },
+    "./preset-minigame": {
+      "types": "./dist/presets/minigame.d.ts",
+      "import": "./dist/presets/minigame.mjs",
+      "require": "./dist/presets/minigame.cjs"
+    },
+    "./cocos": {
+      "types": "./dist/engines/cocos.d.ts",
+      "import": "./dist/engines/cocos.mjs",
+      "require": "./dist/engines/cocos.cjs"
+    },
+    "./laya": {
+      "types": "./dist/engines/laya.d.ts",
+      "import": "./dist/engines/laya.mjs",
+      "require": "./dist/engines/laya.cjs"
+    }
+  }
+}

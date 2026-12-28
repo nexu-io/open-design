@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "phantom-shooter",
+    "title": "Phantom Shooter"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d943b643a6a81d632da674343c0c7008003c75e07922cba819fe3d7173d0ce57"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5375c921c5d5a2d7678e3d596d2899641340510587391cd450644509516c4db5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef1062b907dab55792c6771eac55ea9a33c7a858d22eba61cd102b4d5b0173db"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5afdc29be12144029b420799b97002972afc769c378fc0624c8c667d28bfa16a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c5e830ee5cb380b3a18e31369ca5e927d8262695a6c7834f77c2cb579ab6a6f2"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8276010176dba25951001c31d1bf7e821c391d48f69d3b0b8c8fd83c960b794d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8922249b79cdd8a24e5b7e3b652404feec484065d4cc60df3b01624f878372a2"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d4d7e115f10b9e4e4e2e7d7c2f020a5aaa5684cb12ed37ab36570b48e8d9bd88"
+    }
+  ]
+}

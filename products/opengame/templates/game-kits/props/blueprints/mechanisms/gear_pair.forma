@@ -1,0 +1,35 @@
+# @title: Meshing Involute Gear Mechanism
+# @desc: Exact meshing dual involute spur gear puzzle mechanism with independent gear_drive and gear_driven nodes
+# @movable: gear_drive, gear_driven
+# @param z1 = 16 | 10..24 | Drive gear tooth count
+# @param z2 = 10 | 8..18 | Driven gear tooth count
+# @param mod = 0.09 | 0.06..0.14 | Gear module (m)
+z1 = 16
+z2 = 10
+mod = 0.09
+dist = mod * (z1 + z2) * 0.5
+
+# Heavy cast mounting plate
+base_plate = loft([
+  (0.0, [(-0.95, -0.78), (dist + 0.68, -0.62), (dist + 0.68, 0.62), (-0.95, 0.78)]),
+  (0.18, [(-0.90, -0.74), (dist + 0.64, -0.58), (dist + 0.64, 0.58), (-0.90, 0.74)])
+]) | bevel("top_rim", 0.03)
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.45, roughness=0.48)
+
+# Independent drive gear (centered at 0,0) with recessed spokes
+gear_drive = gear(z1, module=mod, h=0.22, bore=0.18) | align_z0(0.20)
+  | cut(cyl(0.14, 0.30, segs=12) | move(0.42, 0, 0.30) | radial(6, r=0, axis=z))
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.72, roughness=0.28)
+
+# Independent meshing driven gear at exact center distance!
+gear_driven = gear(z2, module=mod, h=0.22, bore=0.14) | rot(0, 0, 180.0 / z2) | align_z0(0.20) | move(dist, 0, 0)
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.86, roughness=0.25)
+
+# Axle caps with glowing core indicators
+axles = (cyl(0.16, 0.34, segs=16, z0=0.16) | bevel("top_rim", 0.03))
+  | add(cyl(0.12, 0.34, segs=16, z0=0.16) | bevel("top_rim", 0.03) | move(dist, 0, 0))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.45, roughness=0.32)
+
+glow_caps = (cyl(0.08, 0.04, segs=14, z0=0.49))
+  | add(cyl(0.06, 0.04, segs=14, z0=0.49) | move(dist, 0, 0))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.12)

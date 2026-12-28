@@ -1,0 +1,87 @@
+{
+  "id": "giant-rush-3d",
+  "title": "Giant Rush 3D",
+  "description": "Sprint down vibrant 3D obstacle lanes, collect same-colored stickmen to bulk up into a towering colossus, smash through brick walls, and KO the rival boss at the finish.",
+  "genre": "platformer",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag left and right to steer your runner through matching color crowds, dodge hazards, and tap rapidly in the final boss clash.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "奔跑吧巨人 3D",
+      "description": "全球超休闲亿级爆款奔跑吧巨人：赛道吃同色小人疯狂变大变强，撞碎障碍一路狂飙到终点一拳打飞大 Boss！",
+      "controls": "按住左右滑动吸收同色小人壮大体型，躲避异色陷阱并在终点连点暴揍巨型 Boss。"
+    },
+    "ja": {
+      "title": "走れ！巨人3D",
+      "description": "色とりどりの3D障害物コースを猛ダッシュし、同じ色のスティックマンを集めて巨大な巨人に変身させ、レンガの壁を突破し、ゴールでライバルのボスを倒そう！",
+      "controls": "左右にスワイプして同色の群衆の中を進み、危険を避け、最終ボス戦では素早くタップして攻撃しましょう。"
+    },
+    "ko": {
+      "title": "달려라 거인 3D",
+      "description": "생동감 넘치는 3D 장애물 코스를 질주하며 같은 색상의 스틱맨들을 모아 거대한 존재로 키워내고, 벽돌로 만들어진 장애물들을 부수며 결승선에서 라이벌 보스를 물리치세요!",
+      "controls": "왼쪽과 오른쪽을 드래그하여 같은 색상의 캐릭터들 사이를 빠르게 이동하며 위험을 피하고, 최종 보스 전투에서는 빠르게 탭을 눌러 강력한 공격을 가하세요."
+    },
+    "de": {
+      "title": "Lauf, Riese, lauf 3D",
+      "description": "Sprinten Sie down vibranten 3D-Hindernisparcours, sammeln Sie gleichfarbige Figuren, um sich in einen riesigen Koloss zu verwandeln, brechen Sie Mauersteine nieder und besiegen Sie den gegnerischen Boss am Ziel.",
+      "controls": "Schieben Sie nach links und rechts, um Ihren Läufer durch gleichfarbige Menge zu führen, Gefahren zu umgehen und im finalen Kampf gegen den Boss schnell zu tippen."
+    },
+    "fr": {
+      "title": "Courons, Géants 3D",
+      "description": "Dépassez à toute vitesse des pistes 3D remplies d’obstacles, collectez des personnages de la même couleur pour vous transformer en un colosse imposant, brisez des murs en briques et renversez le boss rival au finish.",
+      "controls": "Faites glisser vers la gauche ou la droite pour diriger votre personnage à travers des groupes de personnages de la même couleur, évitez les dangers, et tapotez rapidement lors de la confrontation finale contre le boss géant."
+    },
+    "ru": {
+      "title": "Беги, гиганте, в 3D",
+      "description": "Мчитесь по ярким 3D трассам с препятствиями, собирайте маленьких персонажей одного цвета, чтобы превратиться в гигантского колосса, пробивайтесь сквозь кирпичные стены и нокаутируйте главного противника у финиша!",
+      "controls": "Перемещайтесь влево и вправо, чтобы направлять своего персонажа среди толп людей одинакового цвета, избегайте опасностей и быстро нажимайте клавиши во время битвы с главным злодеем."
+    },
+    "es": {
+      "title": "Corre, Gigante 3D",
+      "description": "Corre a toda velocidad por vibrantes pistas 3D llenas de obstáculos, reúne personajes del mismo color para convertirte en un coloso imponente, rompe muros de ladrillo y derrota al jefe enemigo en la meta.",
+      "controls": "Arrastra hacia la izquierda y la derecha para guiar a tu personaje a través de grupos de personajes del mismo color, esquiva los peligros y pulsa rápidamente durante el enfrentamiento contra el jefe final."
+    },
+    "pt-br": {
+      "title": "Corra, Gigante 3D",
+      "description": "Corra pelas vibrantes pistas 3D cheias de obstáculos, colete bonecos da mesma cor para se transformar em um colosso imenso, quebre paredes de tijolos e nocaute o inimigo no final da corrida!",
+      "controls": "Deslize para a esquerda e para a direita para guiar seu personagem por meio de grupos de pessoas da mesma cor, evite perigos e, no confronto final contra o Boss, toque rapidamente na tela."
+    },
+    "it": {
+      "title": "Corri, Gigante 3D",
+      "description": "Sfida le vibranti piste 3D piene di ostacoli, raccogli i personaggi dello stesso colore per trasformarti in un colosso imponente, rompi muri di mattoni e sconfiggi il rivale finale con un pugno deciso!",
+      "controls": "Sposta a sinistra e a destra per guidare il tuo personaggio attraverso le folle di esseri dello stesso colore, evita gli ostacoli e premi rapidamente durante lo scontro finale contro il boss gigante."
+    },
+    "tr": {
+      "title": "Koşan Dev 3D",
+      "description": "Canlı 3D engellerle dolu yollarda hızla ilerleyin, aynı renkteki küçük karakterleri toplayarak devasa bir varlık haline gelin, tuğla duvarları yıkın ve bitiş noktasında rakip patronu nakavt edin!",
+      "controls": "Sol ve sağa kaydırarak koşucunuzu aynı renkteki kalabalıkların arasından yönlendirin, tehlikelerden kaçının ve final boss savaşında hızlıca dokunmatik ekranı kullanın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-sports-ball",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

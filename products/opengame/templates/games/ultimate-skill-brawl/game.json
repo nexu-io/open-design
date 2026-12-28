@@ -1,0 +1,80 @@
+{
+  "id": "ultimate-skill-brawl",
+  "title": "Master Of Ultimates",
+  "description": "Combine martial arts ultimates and roguelike buffs to wipe out waves of rival fighters in stylish fast-paced arena combat.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to move and dodge attacks; stop or tap to trigger martial arts skills and select new ultimate scrolls on level-up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "我真有绝招肉鸽",
+      "description": "武侠肉鸽动作割草：走位闪避强敌围攻，不断组合绝世武学秘籍与大招，满屏连招打出爆炸伤害。",
+      "controls": "滑动摇杆走位闪避并自动释放绝招，每过一波三选一学习新秘籍强化流派。"
+    },
+    "ja": {
+      "title": "究極奥義バトル",
+      "description": "多彩な武術の奥義とローグライク強化を組み合わせ、襲い来るライバル格闘家たちをド派手に吹き飛ばすアクションバトル。",
+      "controls": "ドラッグで移動・回避し、立ち止まりやタップで奥義を炸裂。レベルアップで新たな秘伝書を獲得しよう。"
+    },
+    "ko": {
+      "title": "궁극기 마스터 난투",
+      "description": "화려한 무술 궁극기와 로그라이크 버프를 조합해 몰려오는 라이벌 격투가들을 단숨에 쓸어버리는 스타일리시 액션 아레나.",
+      "controls": "드래그로 이동하며 공격을 피하고, 멈추거나 탭해 무술 스킬을 발동한 뒤 레벨업 시 새 비급을 선택하세요."
+    },
+    "es": {
+      "title": "Maestro de Técnicas Definitivas",
+      "description": "Combina artes marciales definitivas y mejoras roguelike para barrer oleadas de luchadores rivales en combates de arena trepidantes.",
+      "controls": "Arrastra para moverte y esquivar; detente o toca para lanzar técnicas marciales y elige nuevos pergaminos al subir de nivel."
+    },
+    "fr": {
+      "title": "Maître des Techniques Ultimes",
+      "description": "Combinez techniques martiales ultimes et bonus roguelike pour balayer des vagues d'adversaires dans des combats d'arène nerveux.",
+      "controls": "Glissez pour bouger et esquiver ; arrêtez-vous ou touchez pour lancer vos techniques et choisissez de nouveaux parchemins."
+    },
+    "de": {
+      "title": "Meister der Ultimates",
+      "description": "Kombiniere Kampfkunst-Ultimates und Roguelike-Buffs, um Wellen rivalisierender Kämpfer in stylischen, rasanten Arena-Gefechten auszuschalten.",
+      "controls": "Ziehe zum Ausweichen und Bewegen; stoppe oder tippe für Kampfkunst-Skills und wähle beim Levelaufstieg neue Schriftrollen."
+    },
+    "pt-br": {
+      "title": "Mestre dos Golpes Supremos",
+      "description": "Combine golpes supremos de artes marciais e bônus roguelike para varrer ondas de lutadores rivais em arenas aceleradas.",
+      "controls": "Arraste para se mover e esquivar; pare ou toque para disparar golpes marciais e escolha novos pergaminhos ao subir de nível."
+    },
+    "ru": {
+      "title": "Мастер Суперприёмов",
+      "description": "Сочетайте приёмы боевых искусств и рогалик-усиления, чтобы сметать волны соперников в стремительных и стильных боях на арене.",
+      "controls": "Двигайтесь джойстиком, уклоняясь от ударов; останавливайтесь или нажимайте для активации приёмов и выбирайте свитки усилений."
+    },
+    "it": {
+      "title": "Maestro delle Mosse Finali",
+      "description": "Combina tecniche marziali supreme e potenziamenti roguelike per spazzare via ondate di lottatori rivali in rapidi scontri d'arena.",
+      "controls": "Trascina per muoverti e schivare; fermati o tocca per scatenare mosse marziali e scegli nuove pergamene a ogni livello."
+    },
+    "tr": {
+      "title": "Nihai Teknikler Ustası",
+      "description": "Hızlı ve şık arena dövüşlerinde rakip savaşçı dalgalarını silip süpürmek için dövüş sanatı nihai güçlerini ve roguelike desteklerini birleştirin.",
+      "controls": "Hareket edip kaçınmak için sürükleyin; teknikleri tetiklemek için durun veya dokunun ve seviye atlayınca yeni parşömenler seçin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

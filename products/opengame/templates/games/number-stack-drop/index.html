@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8efd7">
+  <title>Number Stack Merge</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Number Stack Merge">
+    <canvas id="scene" aria-label="Number Stack Merge playfield" aria-describedby="controls" tabindex="-1"></canvas>
+    <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z"/>
+        <path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/>
+        <path class="sound-off" d="m16 10 4 4m0-4-4 4"/>
+      </svg>
+    </button>
+    <section id="title-screen" aria-labelledby="game-title">
+      <header class="wordmark">
+        <h1 id="game-title">Number Stack<br><em>Merge</em></h1>
+        <p>Drop tiles. Grow bigger numbers.</p>
+      </header>
+      <div class="title-actions">
+        <label class="stage-picker">
+          <span id="selection-label">Choose a stage</span>
+          <select id="stage" aria-label="Choose a stage or Endless mode"></select>
+        </label>
+        <button id="play" class="primary" type="button"><span class="play-mark" aria-hidden="true"></span>Play</button>
+      </div>
+      <p class="title-tip">Matching neighbors merge and double.</p>
+    </section>
+
+    <section id="hud" hidden aria-label="Game status">
+      <div class="game-heading">
+        <strong id="stage-name"></strong>
+        <span id="stage-number"></span>
+      </div>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.4" height="14" rx="1.5"/><rect x="13.6" y="5" width="3.4" height="14" rx="1.5"/></svg>
+      </button>
+      <dl class="metrics">
+        <div><dt>Score</dt><dd id="score">0</dd></div>
+        <div><dt id="goal-label">Goal</dt><dd id="goal">4</dd></div>
+        <div><dt id="moves-label">Moves left</dt><dd id="moves">5</dd></div>
+      </dl>
+      <div id="drop-targets" class="visually-hidden" aria-label="Drop by column"></div>
+      <p id="controls">Tap a column to drop</p>
+    </section>
+
+    <section id="overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <div class="result-card">
+        <span id="result-mark" aria-hidden="true"></span>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="result-actions">
+          <button id="retry" class="secondary" type="button">Restart</button>
+          <button id="home" class="secondary" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+    <p id="announcement" class="visually-hidden" role="status"></p>
+  </main>
+</body>
+</html>

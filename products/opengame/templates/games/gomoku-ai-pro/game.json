@@ -1,0 +1,88 @@
+{
+  "id": "gomoku-ai-pro",
+  "title": "Gomoku AI Pro",
+  "description": "Challenge a sharp offline Five-in-a-Row AI on a warm wooden Go board—set clever double-three traps, block threats, and connect five stones first.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap any empty grid intersection on the board to place your stone and connect five in a row horizontally, vertically, or diagonally.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "AI 五子棋",
+      "description": "国民经典对弈 AI 五子棋：离线随时迎战智能电脑棋手，步步布阵活三冲四抢先连成五子一举定胜负！",
+      "controls": "点击木质棋盘上的空交叉点落子，率先在横、竖或斜方向连成五颗同色棋子即获胜。"
+    },
+    "ja": {
+      "title": "AI ごしょくぎ",
+      "description": "温かい木製の囲碁盤の上で、高性能なオフライン五子棋AIに挑戦しよう。賢明な「二連三」の罠を仕掛け、脅威を防ぎ、先に5つの石をつなげて勝利を手に入れよう！",
+      "controls": "ボード上の空いているマスをタップして石を置き、横、縦、または斜めに5つ同じ色の石を並べて先に勝利を収めましょう。"
+    },
+    "ko": {
+      "title": "AI 오섯자기",
+      "description": "따뜻한 나무 바둑판 위에서 뛰어난 오프라인 5줄 연속 AI와 대결해 보세요. 영리한 ‘더블 쓰리’ 전략을 사용해 위협을 막고, 먼저 5개의 돌을 연결하여 승리를 거머쥐세요!",
+      "controls": "보드 위의 빈 교차점을 탭하여 자신의 말을 놓고, 가로, 세로 또는 대각선 방향으로 5개를 연결하면 승리합니다."
+    },
+    "de": {
+      "title": "Gomoku gegen die KI",
+      "description": "Stelle dich einem geschickten offline-AI-Spieler im Go-Spiel auf einem warmen Holzbrett. Stelle kluge „Doppel-Drei-Fallen“ auf, blockiere Bedrohungen und schaffe als Erster eine Vierer- oder Fünferreihe, um den Sieg zu sichern!",
+      "controls": "Tippen Sie auf eine beliebige leere Kreuzung auf dem Brett, um Ihren Stein zu platzieren, und bilden Sie anschließend fünf Steine in einer Reihe – horizontal, vertikal oder diagonal –, um zu gewinnen."
+    },
+    "fr": {
+      "title": "Gomoku contre l’IA",
+      "description": "Défiez un puissant adversaire IA en mode hors ligne sur un plateau de Go en bois : tendez des pièges astucieux avec des combinaisons de trois pierres, bloquez les menaces et connectez vos cinq pierres en premier pour remporter la victoire !",
+      "controls": "Cliquez sur n’importe quel point vide du plateau pour placer votre pierre et formez ainsi cinq pierres de la même couleur horizontalement, verticalement ou diagonalement pour gagner."
+    },
+    "ru": {
+      "title": "Гомоку против ИИ",
+      "description": "Вызовите искусного оффлайн-ИИ игрока в го на теплой деревянной доске: расставьте хитрые засады в виде комбинаций из трех камней, блокируйте угрозы и первыми соедините пять камней, чтобы одержать победу!",
+      "controls": "Нажмите на любую свободную точку сетки на доске, чтобы поставить свою фигуру, и сформируйте ряд из пяти фигур одного цвета горизонтально, вертикально или диагонально – тогда вы победите."
+    },
+    "es": {
+      "title": "Gomoku contra la IA",
+      "description": "Desafía a un hábil AI para el juego de Go en modo sin conexión sobre un tablero de madera: coloca trampas inteligentes con tres piedras en formación, bloquea las amenazas y consigue conectar primero cinco piedras para decidir la victoria.",
+      "controls": "Haz clic en cualquier intersección vacía del tablero para colocar tu pieza y consigue conectar cinco piezas del mismo color en línea horizontal, vertical o diagonal para ganar."
+    },
+    "pt-br": {
+      "title": "Gomoku contra a IA",
+      "description": "Desafie um inteligente AI de Go offline, capaz de jogar de forma avançada: monte armadilhas inteligentes com três pedras, bloqueie as ameaças e consiga conectar cinco pedras primeiro para vencer!",
+      "controls": "Clique em qualquer interseção vazia do tabuleiro para colocar sua peça e forme uma sequência de cinco peças da mesma cor na horizontal, vertical ou diagonal para vencer."
+    },
+    "it": {
+      "title": "Gomoku contro l’IA",
+      "description": "Risali in battaglia contro un astuto avversario AI offline nel gioco del Go su una piattaforma in legno: tendi abili trappole con tre pietre ciascuna, blocca le minacce e cerca di collegare per primo le cinque pietre per decidere la vittoria!",
+      "controls": "Tocca qualsiasi intersezione libera della scacchiera per posizionare la tua pietra e cerca di formare una sequenza di cinque pietre dello stesso colore orizzontalmente, verticalmente o diagonalmente per vincere."
+    },
+    "tr": {
+      "title": "Yapay Zekâya Karşı Gomoku",
+      "description": "Sıcak bir ahşap Go tahtasında ustaca hazırlanmış çift üçlü tuzaklar kurun, tehditleri engelleyin ve ilk siz beş taşı birleştirerek maçı kazanın!",
+      "controls": "Taşınızı yerleştirmek için tahtadaki herhangi bir boş kesişime tıklayın ve yatay, dikey veya çapraz yönde beş taşı aynı renkte bir araya getirerek kazanın."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-puzzle-casual",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

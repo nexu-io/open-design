@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080917">
+  <title>Neon Hit Brick</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Neon Hit Brick">
+    <canvas id="court" aria-label="Brick breaker playfield" tabindex="0"></canvas>
+    <header class="scoreboard" aria-label="Scoreboard">
+      <div class="score"><span class="label">SCORE</span><strong id="score">000000</strong></div>
+      <div class="round"><span class="label">STAGE</span><strong id="round">01<span> / 10</span></strong></div>
+      <div class="stock"><span class="label">LIVES</span><span id="lives" aria-label="3 lives"></span></div>
+      <div id="progress" class="progress" role="progressbar" aria-label="Bricks cleared" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+    </header>
+
+    <section id="menu" class="panel title-panel" aria-labelledby="title">
+      <h1 id="title">NEON HIT <em>BRICK</em></h1>
+      <div class="selector">
+        <button id="previous" type="button" aria-label="Previous stage"><span class="chevron left" aria-hidden="true"></span></button>
+        <label class="stage-choice">
+          <span id="stage-number" class="label">STAGE 01</span>
+          <strong id="stage-name">First Light</strong>
+          <select id="stage-select" aria-label="Choose a stage"></select>
+        </label>
+        <button id="next" type="button" aria-label="Next stage"><span class="chevron" aria-hidden="true"></span></button>
+      </div>
+      <button id="play" type="button" class="primary"><span class="play-icon" aria-hidden="true"></span> Play</button>
+      <p class="hint">Drag to move <span aria-hidden="true">·</span> Catch boosts</p>
+    </section>
+
+    <section id="dialog" class="panel result-panel" aria-labelledby="result-title" hidden>
+      <p id="result-stage" class="label"></p>
+      <h2 id="result-title"></h2>
+      <p id="result-copy"></p>
+      <button id="continue" class="primary" type="button"></button>
+      <button id="home" class="secondary" type="button">Stage select</button>
+    </section>
+
+    <button id="serve" class="serve" type="button" hidden>Launch ball</button>
+
+    <footer class="controls">
+      <button id="audio" class="utility" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l4 4V6l-4 4H4Z"/><path class="waves" d="M15 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/><path class="mute" d="m16 10 4 4m0-4-4 4"/></svg>
+      </button>
+      <span id="footer-hint" class="label">DRAG OR USE ARROW KEYS</span>
+      <button id="pause" class="utility" type="button" aria-label="Pause" title="Pause" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+      </button>
+    </footer>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+</body>
+</html>

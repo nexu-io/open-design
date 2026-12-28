@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10232e">
+  <title>Soccer Blitz 2D · 足球快斗</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="arena" id="arena" data-phase="title">
+    <canvas id="pitch" width="1280" height="720" aria-label="Soccer Blitz beach pitch"></canvas>
+
+    <header class="masthead" aria-label="Soccer Blitz Beach Cup">
+      <span class="crest" aria-hidden="true"></span>
+      <div class="wordmark">BLITZ <span>LEAGUE</span><small>BEACH CUP</small></div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="hero">
+        <h1 id="game-title">Soccer<br><em>Blitz <span>2D</span></em></h1>
+        <p>Sprint, leap and volley your way through the Beach Cup.</p>
+      </div>
+
+      <div class="stage-card">
+        <label for="stage-select">STAGE SELECT</label>
+        <select id="stage-select"></select>
+        <p id="stage-note"></p>
+        <div class="stage-facts"><span id="stage-time"></span><span id="stage-target"></span></div>
+        <button class="primary" type="button" data-action="start"><span class="play-mark" aria-hidden="true"></span> PLAY</button>
+      </div>
+    </section>
+
+    <div id="match-hud" class="match-hud" hidden>
+      <div class="scoreboard" aria-label="Match score">
+        <div class="side you"><span>YOU</span><strong id="score">0</strong></div>
+        <div class="clock"><span id="clock-label">TIME</span><strong id="clock">0:45</strong></div>
+        <div class="side rival"><strong id="rival-score">0</strong><span>RIVAL</span></div>
+      </div>
+      <p class="match-info"><span id="venue"></span><span id="match-target"></span></p>
+    </div>
+
+    <section id="outcome" class="outcome" aria-labelledby="outcome-title" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="outcome-stage"></p>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-detail"></p>
+        <button id="outcome-action" class="primary" type="button"></button>
+        <button class="quiet" type="button" data-action="title">Stage select</button>
+      </div>
+    </section>
+
+    <footer class="bottom-bar">
+      <div class="utility">
+        <button id="sound" class="quiet" type="button" aria-label="Toggle sound" aria-pressed="true"><span class="speaker" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+        <button id="pause" class="quiet" type="button" data-action="pause" hidden><span class="pause-mark" aria-hidden="true"></span>Pause</button>
+      </div>
+      <div class="keyboard-guide" id="keyboard-guide"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump</span><span><kbd>Space</kbd> Kick</span></div>
+      <div class="touch-controls" id="touch-controls" aria-label="Match controls" hidden>
+        <div class="touch-group">
+          <button type="button" data-hold="left" aria-label="Move left"><span aria-hidden="true">←</span></button>
+          <button type="button" data-hold="right" aria-label="Move right"><span aria-hidden="true">→</span></button>
+        </div>
+        <div class="touch-group">
+          <button type="button" data-hold="jump"><span aria-hidden="true">↑</span>Jump</button>
+          <button type="button" data-hold="kick"><span class="bolt" aria-hidden="true"></span>Kick</button>
+        </div>
+      </div>
+    </footer>
+    <p class="sr-only" id="announcement" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

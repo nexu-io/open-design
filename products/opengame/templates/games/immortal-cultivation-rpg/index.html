@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071612">
+  <title>Immortal Path RPG</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Immortal Path RPG">
+    <canvas id="scene" aria-label="Animated cultivation arena. Tap during a trial to meditate."></canvas>
+    <div class="frame" aria-hidden="true"></div>
+
+    <header class="utility">
+      <button id="sound" class="utility-button" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="sound-wave" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" class="utility-button" type="button" data-action="pause" aria-label="Pause" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+      </button>
+    </header>
+
+    <section id="title-screen" class="screen" aria-label="Choose a trial">
+      <div class="title">
+        <span class="eyebrow ornament" lang="zh-CN">修了个仙</span>
+        <h1>Immortal<br>Path <span>RPG</span></h1>
+        <p>Walk the path to ascension.</p>
+      </div>
+      <div class="entry">
+        <div class="trial">
+          <label class="eyebrow" for="stage-select">Choose a trial</label>
+          <div class="trial-row">
+            <button class="stepper" type="button" id="previous" aria-label="Previous trial">‹</button>
+            <div class="selection">
+              <span id="trial-number" aria-hidden="true"></span>
+              <select id="stage-select"></select>
+            </div>
+            <button class="stepper" type="button" id="next" aria-label="Next trial">›</button>
+          </div>
+          <p id="trial-story"></p>
+        </div>
+        <button class="primary play" type="button" data-action="start"><i aria-hidden="true"></i>Play</button>
+        <p class="entry-note">Meditate <b></b> Forge <b></b> Ascend</p>
+      </div>
+    </section>
+
+    <section id="play-screen" class="screen" aria-label="Trial" hidden>
+      <div class="chapter">
+        <span id="chapter-count" class="eyebrow ornament"></span>
+        <h2 id="chapter-name"></h2>
+        <p id="chapter-story"></p>
+      </div>
+      <div class="vitals">
+        <div>
+          <span class="vital-label">Cultivator <strong id="health-text"></strong></span>
+          <div id="health-meter" class="meter" role="progressbar" aria-label="Cultivator vitality" aria-valuemin="0"><span></span></div>
+        </div>
+        <div>
+          <span class="vital-label"><span id="enemy-name"></span> <strong id="enemy-text"></strong></span>
+          <div id="enemy-meter" class="meter enemy" role="progressbar" aria-label="Guardian vitality" aria-valuemin="0"><span></span></div>
+        </div>
+      </div>
+      <div class="deck">
+        <div class="ledger">
+          <div><span>Realm</span><strong id="realm"></strong></div>
+          <div><span>Equipped</span><strong id="relic"></strong></div>
+          <div class="qi"><span>Spirit Qi</span><strong id="qi"></strong></div>
+        </div>
+        <div class="techniques">
+          <button type="button" data-action="meditate" id="meditate">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14c-4 0-6-3-6-7 3 1 5 2 6 5 1-3 3-4 6-5 0 4-2 7-6 7Zm0 0c-5-1-8-1-10-3 0 5 4 8 10 8s10-3 10-8c-2 2-5 2-10 3Zm-2-7 2-4 2 4"/></svg>
+            Meditate <small id="tap-gain"></small>
+          </button>
+          <button type="button" data-action="forge" id="forge">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 15 9-11 3-1-1 4-9 10m-5-4 6 6m-4-3-4 4"/></svg>
+            Forge <small id="forge-cost"></small>
+          </button>
+          <button type="button" data-action="breakthrough" id="breakthrough">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 5 9-5 10-5-10 5-9Zm0 5v9m-9-3 2 4m16-4-2 4"/></svg>
+            Breakthrough <small id="realm-cost"></small>
+          </button>
+        </div>
+        <button class="primary battle" id="battle" type="button" data-action="battle">Begin auto-battle</button>
+      </div>
+    </section>
+
+    <div id="overlay" class="veil" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="verdict">
+        <span id="overlay-label" class="eyebrow ornament"></span>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-text"></p>
+        <button class="primary" id="overlay-action" type="button"></button>
+        <button class="text-button" type="button" data-action="title">Trial selection</button>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

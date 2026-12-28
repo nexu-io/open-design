@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "color-jump-arcade",
+    "title": "Color Jump Switch"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "aeaee6457fea79a9f96f2890ff9700fe0aa71bc98782f2fb5efeb59dc3078668"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87c25a8e50de5d232a86a0ab92c5e331c279028cc943ac35e8cc4d16359a851c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6ce8beff9f0f5e70f57cc6c2d7beed49d7ef6923a951650d7a089b1b36367e78"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a625c4cd07fa4798a53a96f8e74e4d7bf30fe2d3b51783e415bcebc21c075c20"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0f7d6c495bc629677a4c4842a1b910000f03358f8040b1ec47896168874eda36"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c1340ddb13fa7a184a9559d8a181d6d40e33d34085791afc9bba295f714df657"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fcdf7dd8763089126c40a986f5449e343db4274028fb5f1b44e6d95e39e376e6"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df5133205d41f8c3071465d4241dc3bff197b4b5d34605e2b11719bc0b370afb"
+    }
+  ]
+}

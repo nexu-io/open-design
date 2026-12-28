@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#201027">
+  <title>Catwalk Queen Run 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Catwalk Queen Run 3D">
+    <canvas id="runway" aria-label="3D runway" tabindex="0"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <div id="game-controls" class="game-controls">
+      <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false"><i class="speaker" aria-hidden="true"></i></button>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause show" hidden><i class="pause-icon" aria-hidden="true"></i></button>
+    </div>
+
+    <header id="hud" class="hud" hidden>
+      <div class="hud-body">
+        <div class="hud-score">
+          <span class="eyebrow">Runway score</span>
+          <div><strong id="score">0</strong><span id="goal"></span></div>
+        </div>
+        <div class="hud-show">
+          <span class="eyebrow" id="show-number"></span>
+          <strong id="show-name"></strong>
+          <div class="theme-text"><i class="theme-dot"></i><span id="show-theme"></span></div>
+        </div>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Runway progress" aria-valuenow="0"><div id="progress-fill"></div></div>
+      <div class="hud-foot"><div id="stains" class="stains" role="img" aria-label="Three clean chances"><i></i><i></i><i></i></div><span id="combo"></span></div>
+    </header>
+
+    <section id="title" class="title-screen" aria-labelledby="title-heading">
+      <div class="masthead">
+        <p class="eyebrow collection">The garden runway</p>
+        <h1 id="title-heading">Catwalk<span>Queen</span></h1>
+        <p class="wordmark-caption">Run 3D</p>
+      </div>
+      <div class="start-panel surface">
+        <div class="stage-meta"><label class="eyebrow" for="stage">Select show</label><span id="stage-theme" class="theme-text"><i class="theme-dot"></i><span id="stage-theme-name"></span></span></div>
+        <div class="select-wrap"><select id="stage"></select></div>
+        <button id="play" class="primary" type="button">PLAY <span class="play-icon" aria-hidden="true"></span></button>
+        <p class="instruction">Swipe or use arrow keys. Match your look and dodge mud.</p>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="overlay" aria-labelledby="pause-heading" hidden>
+      <div class="dialog surface">
+        <p class="eyebrow">Backstage</p>
+        <h2 id="pause-heading">Show paused</h2>
+        <button id="resume" class="primary" type="button">RESUME</button>
+        <button id="exit-pause" class="secondary" type="button">Choose a show</button>
+      </div>
+    </section>
+
+    <section id="finish-screen" class="overlay" aria-labelledby="finish-heading" hidden>
+      <div class="dialog surface">
+        <p id="finish-eyebrow" class="eyebrow"></p>
+        <h2 id="finish-heading"></h2>
+        <p id="finish-message"></p>
+        <dl class="results">
+          <div><dt>Score</dt><dd id="finish-score"></dd></div>
+          <div><dt>Best streak</dt><dd id="finish-combo"></dd></div>
+        </dl>
+        <button id="finish-action" class="primary" type="button"></button>
+        <button id="exit-finish" class="secondary" type="button">Choose a show</button>
+      </div>
+    </section>
+
+    <div id="error" class="overlay" hidden><p class="dialog surface">This runway needs WebGL 2 to start.</p></div>
+    <noscript><p class="dialog surface">Enable JavaScript to play.</p></noscript>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

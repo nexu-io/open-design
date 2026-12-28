@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "neon-hunter-defense",
+    "title": "Neon Hunter Defense"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e82c959413d045d03e93eb8c079a75ca7add2fa402c6d928422dd4e4a13277e8"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e1815aaaa844e27bcd8d0747d5c833c8dbb70572040955ac6c28b51c06bcc47"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "122ade170bcb726d1bb12ffd327c7bfd53db2bb40439cddaaf1b63bc220afc18"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "57af7b68bbce3cf3530d648f2679528ff6aaf08bf933368dda7b07fe5afee608"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df99508c8163c87ce5dcf3e61feb3e0f463462a1e6959a9e4748394d46f6a1d8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "74a10941f2d1fa8120edd3ddbf06cda00f003d104cb685237e315b13344f23b0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f32d54d0ea5841009db69a3fcd6e5b1b1de90fbd0312330ea3a5612bb719cb1b"
+    }
+  ]
+}

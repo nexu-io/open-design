@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hanzi-brain-spot",
+    "title": "Hanzi Brain Spot"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1a61b7e271da31bb1f4ea08315a2a9edcdcd68acd478c46db0c2df67f96828a2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7888f8613574c51042c6dd662d66f2d8b8cab7c2b5570e62c6ccaccd4f3674e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c43807bbce3f8bd27b3c83304f96f92d261f12a4636ad502cc66ec3df0a47257"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "abada7550b7c04cc4599042c6aec9ddfbd0b04686028d1a8ccdfc558e7b1a44a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "282e903a83e4cabf854d929f6934a0a68fe5d4cfd2292990e248ec38f22a1a7f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "69fe2948061d52d77cd03b1d379c9f3e1bfa358249e5d2925cfd9d8634459fa2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9578bf18cecb3d0d5e75bd8659ebbb12814e8322218e3891b605c4573e8be08a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c46d66b78a4970df3a1921329ebddaae65107ccb63c6f73ab8675be6b91b6219"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1425">
+  <title>Ace Archer</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" data-state="title" aria-label="Ace Archer">
+    <canvas id="arena" tabindex="0" aria-label="Dungeon arena. Drag or use the arrow keys to move. Stop to shoot."></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="effects" id="effects" aria-hidden="true"></div>
+
+    <div class="top-controls">
+      <button type="button" id="mute" class="utility" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i><span>Sound on</span></button>
+      <button type="button" id="pause" class="utility" hidden><i class="pause-icon" aria-hidden="true"></i>Pause</button>
+    </div>
+
+    <section class="hud" id="hud" hidden aria-label="Room status">
+      <div class="room-line">
+        <div><p class="eyebrow" id="room-index"></p><h2 id="room-name"></h2></div>
+        <div class="score"><span>Score</span><strong id="score">0</strong></div>
+      </div>
+      <div class="health-line">
+        <span class="health-mark" aria-hidden="true">+</span>
+        <div class="health-track" id="health" role="progressbar" aria-label="Health"><div id="health-fill"></div></div>
+        <span id="health-value"></span>
+      </div>
+      <div id="room-progress" class="room-progress" aria-label="Dungeon progress"></div>
+    </section>
+
+    <section class="boss-hud" id="boss-hud" hidden aria-label="Boss health">
+      <span id="boss-name"></span>
+      <div class="boss-track" id="boss-health" role="progressbar" aria-label="Boss health"><div id="boss-fill"></div></div>
+    </section>
+
+    <div class="playing-footer" id="playing-footer" hidden>
+      <div class="built-skills" id="built-skills" aria-label="Equipped skills"></div>
+      <div class="play-hint" id="play-hint"><span><i class="drag-mark" aria-hidden="true"></i> Drag to dodge</span><span><i class="arrow-mark" aria-hidden="true"></i> Release to shoot</span></div>
+    </div>
+    <div class="joystick" id="joystick" hidden aria-hidden="true"><div id="joystick-knob"></div></div>
+
+    <section class="title-layer" id="title-layer" aria-labelledby="title">
+      <div class="title-brand">
+        <div class="crest" aria-hidden="true"><i></i><b></b><em></em></div>
+        <p class="eyebrow ruled">The Twilight Vaults</p>
+        <h1 id="title"><span>Ace</span> <span>Archer</span></h1>
+        <p class="title-line">Outrun the dark. Stand and strike.</p>
+      </div>
+      <div class="title-panel">
+        <div class="selectors">
+          <label class="selector"><span>Stage</span><select id="stage-select" aria-label="Stage"></select></label>
+          <label class="selector mode"><span>Mode</span><select id="mode-select" aria-label="Mode"></select></label>
+        </div>
+        <button type="button" class="primary" id="start">Play <span aria-hidden="true">›</span></button>
+        <div class="title-controls"><span><i class="drag-mark" aria-hidden="true"></i> Drag to dodge</span><span><i class="arrow-mark" aria-hidden="true"></i> Release to shoot</span></div>
+      </div>
+    </section>
+
+    <section class="overlay" id="overlay" hidden aria-labelledby="overlay-title" role="dialog" aria-modal="true">
+      <div class="dialog">
+        <p class="eyebrow ruled" id="overlay-kicker"></p>
+        <h2 id="overlay-title" tabindex="-1"></h2>
+        <p id="overlay-caption"></p>
+        <div id="skill-options" class="skill-options" hidden></div>
+        <button type="button" class="primary" id="overlay-primary"></button>
+        <div class="secondary-actions">
+          <button type="button" id="overlay-restart" class="secondary">Restart run</button>
+          <button type="button" id="overlay-title-button" class="secondary">Title screen</button>
+        </div>
+      </div>
+    </section>
+    <p class="webgl-notice" id="webgl-notice" role="status" hidden>This device could not open the 3D arena. Reload with WebGL enabled.</p>
+  </main>
+</body>
+</html>

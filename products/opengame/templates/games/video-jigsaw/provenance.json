@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "video-jigsaw",
+    "title": "Video Jigsaw"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "assets/ember-tide.mp4",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "dc8e3bef03cf65c57529c233d20808c2f715cdfe4a4b157e26caa491cc70df23"
+    },
+    {
+      "path": "assets/moon-jelly.mp4",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3f66940a0a96e2d121a84bb26f91dc6f7ba478fb08536ba15fd1ccd9010cc568"
+    },
+    {
+      "path": "assets/violet-drift.mp4",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "5e1206804959ab398e060b2969f229fb7c83e0f6d0152288f4fea9ca1b0e5cdc"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bcaa5400a563b59253ac1e0686a12c5582318f2520c119c49d372ef4481d4b9a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00a6a8428741fd6f1f9c5d1f42835f9a1c7b536fe473a20ef83e236ff25b6a42"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "78aaef80b0bb76ce212213931a6c2f91ec255bba3da6a1d25c2f060a726731b5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ac97dcb4af0af8bf1b81e4417a71ab1e47d3fd83431a6faad849dd124b847b7f"
+    },
+    {
+      "path": "src/film.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "72061d04394250c10a0eaa04ad4f59954cb8553c5dada29e0cfb9b636a81b07a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c8410608152d7123e28e3b419e2a6d6afc86aac1870a8849ed76bc605631053e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d79292dfc5e571d3ae7f84f774eeff7da1fbd2fb31dab5985e285366f0355cf8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "992fd6f2b40e53f67507f5c9f6d3c24f6244bafc631f0a7e59b71c0b10f92417"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d90b81ed86010c26b192c7a82f8ae0eeb9f0869aeca5358e6c5fd91d5aa2eb6a"
+    }
+  ]
+}

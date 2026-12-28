@@ -1,0 +1,294 @@
+{
+  "streaming-asr": {
+    "repo": "csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20",
+    "folder": "streaming-asr/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20",
+    "revision": "98590b7ed6443e77b714204da2757d75e1a642f4",
+    "files": [
+      {
+        "path": "bpe.model",
+        "size": 244836,
+        "sha256": "bcae393dbc5611be5ffa4c7ae0841558978a5a4f484008cb9dff3a2cc97ebe01"
+      },
+      {
+        "path": "bpe.vocab",
+        "size": 12564,
+        "sha256": "d0b642f3a2eacd5fadefdeff9e0e1358cab729647cbb7fe58cf738e1f7407029"
+      },
+      {
+        "path": "decoder-epoch-99-avg-1.int8.onnx",
+        "size": 13091040,
+        "sha256": "1a70c593d71e53f023f5f55b0b4cfff5055abb786ee3992e5f63dc2e273cc4fa"
+      },
+      {
+        "path": "decoder-epoch-99-avg-1.onnx",
+        "size": 13876452,
+        "sha256": "2e3b5ec371f8899ee6acd829fd753ba45772df57a91bdf37cde3136354e7db7d"
+      },
+      {
+        "path": "encoder-epoch-99-avg-1.int8.onnx",
+        "size": 181895032,
+        "sha256": "8fa764187a261844f859d7143ebaa563af5d10adfece4c18a8f414c88cba2a9b"
+      },
+      {
+        "path": "encoder-epoch-99-avg-1.onnx",
+        "size": 330083505,
+        "sha256": "709f0ed53a734b7942f170127e7547b566cb29c4afc5e67719f314c3d63ccb10"
+      },
+      {
+        "path": "joiner-epoch-99-avg-1.int8.onnx",
+        "size": 3228404,
+        "sha256": "1ed689c5ed19dbaa725d9d191bb4822b5f4855a39e1ffd28cbc1f340d25b2ee0"
+      },
+      {
+        "path": "joiner-epoch-99-avg-1.onnx",
+        "size": 12833618,
+        "sha256": "5f2adc585dd1bec6421c8bb8660d2a73fc8b9ceb24491ef51399ba2a2f0fc31b"
+      },
+      {
+        "path": "no-state-epoch-99-avg-1.int8.onnx",
+        "size": 6451206,
+        "sha256": "b6775a8e596b02ce33acf607b14e09e9e220039daf1ae06d2f1432e4cedfc86e"
+      },
+      {
+        "path": "no-state-epoch-99-avg-1.onnx",
+        "size": 25487624,
+        "sha256": "207592f0be5592ea421420e219e93c43f6ac47f67de6ebff7985850a2e2f3c13"
+      },
+      {
+        "path": "tokens.txt",
+        "size": 56317,
+        "sha256": "a8e0e4ec53810e433789b54a5c0134a7eaa2ffca595a6334d54c00da858841d3"
+      },
+      {
+        "path": "with-state-epoch-999-avg-1.int8.onnx",
+        "size": 6434917,
+        "sha256": "3caf2d7f3af4fa2b8c19b45b69cf797d095f60759ca378a1b9f8ccbb44625120"
+      },
+      {
+        "path": "with-state-epoch-999-avg-1.onnx",
+        "size": 25474644,
+        "sha256": "961413c7df6a9c99d543f7dbe6eea05a2734a9a5910cfb1c44103870dcd56ccf"
+      }
+    ]
+  },
+  "livekit-eou": {
+    "repo": "livekit/turn-detector",
+    "folder": "turn-detector",
+    "revision": "87e35fcb1e60a569bea70346191c4886ea92e281",
+    "files": [
+      {
+        "path": "added_tokens.json",
+        "size": 605,
+        "sha256": "58b54bbe36fc752f79a24a271ef66a0a0830054b4dfad94bde757d851968060b"
+      },
+      {
+        "path": "config.json",
+        "size": 738,
+        "sha256": "ce173959a04af7e0a3219cf97ee70cc4635f97272ee885e8fc855bde6012c787"
+      },
+      {
+        "path": "languages.json",
+        "size": 1296,
+        "sha256": "05a16e11e4282173331dbf140624048e581a727ba45c361bed35e3014ad68187"
+      },
+      {
+        "path": "merges.txt",
+        "size": 1671853,
+        "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+      },
+      {
+        "path": "onnx/model_q8.onnx",
+        "size": 396316457,
+        "sha256": "bd2c30776882138a1d95a07faddc13756fe1a35bef6323505f1124fca349bc9c"
+      },
+      {
+        "path": "special_tokens_map.json",
+        "size": 613,
+        "sha256": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd"
+      },
+      {
+        "path": "tokenizer.json",
+        "size": 11421896,
+        "sha256": "9c5ae00e602b8860cbd784ba82a8aa14e8feecec692e7076590d014d7b7fdafa"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "size": 4860,
+        "sha256": "83df6c86106c7f332995b3c456bc6a424cc46ee348bf4e0ae1b5410c63f4393f"
+      },
+      {
+        "path": "vocab.json",
+        "size": 2776833,
+        "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      }
+    ]
+  },
+  "sensevoice": {
+    "repo": "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
+    "folder": "sensevoice/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
+    "revision": "2365baeacb507f821a0c8120fcee3d484dba7a07",
+    "files": [
+      {
+        "path": "model.int8.onnx",
+        "size": 239233841,
+        "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+      },
+      {
+        "path": "tokens.txt",
+        "size": 315894,
+        "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+      }
+    ]
+  },
+  "dexter-0.8b": {
+    "repo": "SteelmanLabs/Dexter-1-0.8B",
+    "folder": "dexter/Dexter-1-0.8B",
+    "revision": "145b45ae6225c1623f0da38c93705b7cb0a6a4c6",
+    "files": [
+      {
+        "path": "config.json",
+        "size": 26,
+        "sha256": "8adea425017f5883b9a8ea1471edf623332891faf003e018a4356bdaed88d53f"
+      },
+      {
+        "path": "model_settings.json",
+        "size": 308,
+        "sha256": "a8abcd35b70e40b2e25e99161fe21b9371439e6bf3884f3da1583630d0384d09"
+      },
+      {
+        "path": "pretrained_model/config.json",
+        "size": 883,
+        "sha256": "95caed4e8ce6f4f0ffd008975ebe009c558ef317a85d4a817bb670e5d35fa63e"
+      },
+      {
+        "path": "pretrained_model/model.safetensors",
+        "size": 4433456944,
+        "sha256": "55ba0e092d13f1369c4c2966d5d9c35be05011b38d0451a3bd19b5839fa13639"
+      },
+      {
+        "path": "pretrained_model/policy_preprocessor_step_5_normalizer_processor.safetensors",
+        "size": 368,
+        "sha256": "3f72decee9d0bb0ae2d22153de5542b74efdc28b8c1eadd04c51876bf231101c"
+      },
+      {
+        "path": "processor/chat_template.jinja",
+        "size": 7755,
+        "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+      },
+      {
+        "path": "processor/config.json",
+        "size": 2584,
+        "sha256": "84670ee6ab7185bc4b4fe7a65a9d4fc86ea7196ec994b26fc6102b19887cca93"
+      },
+      {
+        "path": "processor/merges.txt",
+        "size": 3353259,
+        "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+      },
+      {
+        "path": "processor/preprocessor_config.json",
+        "size": 390,
+        "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+      },
+      {
+        "path": "processor/tokenizer.json",
+        "size": 12807982,
+        "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      },
+      {
+        "path": "processor/tokenizer_config.json",
+        "size": 16709,
+        "sha256": "49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c"
+      },
+      {
+        "path": "processor/video_preprocessor_config.json",
+        "size": 385,
+        "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+      },
+      {
+        "path": "processor/vocab.json",
+        "size": 6722759,
+        "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      }
+    ]
+  },
+  "whisper-base-global": {
+    "repo": "ggerganov/whisper.cpp",
+    "folder": "models/whisper-base-global",
+    "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "files": [
+      {
+        "path": "ggml-base.bin",
+        "size": 147951465,
+        "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
+      }
+    ]
+  },
+  "qwen2.5-vl-7b": {
+    "repo": "mlx-community/Qwen2.5-VL-7B-Instruct-4bit",
+    "folder": "mlx-vlm/qwen2.5-vl-7b-4bit",
+    "revision": "fdcc572e8b05ba9daeaf71be8c9e4267c826ff9b",
+    "files": [
+      {
+        "path": "added_tokens.json",
+        "size": 605,
+        "sha256": "58b54bbe36fc752f79a24a271ef66a0a0830054b4dfad94bde757d851968060b"
+      },
+      {
+        "path": "chat_template.json",
+        "size": 1050,
+        "sha256": "ad60d90252ed0b0705ba14e2d0ad0fec0beac1ea955642b54059b36052d8bc96"
+      },
+      {
+        "path": "config.json",
+        "size": 1660,
+        "sha256": "f14d63e180dbe3692f4be18f7a66ab9a75dce0e4814c1e36cec2ce705b758015"
+      },
+      {
+        "path": "merges.txt",
+        "size": 1671853,
+        "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+      },
+      {
+        "path": "model-00001-of-00002.safetensors",
+        "size": 5330940405,
+        "sha256": "f80072ac0e82a2ace0740eab995f6f9ae2623adb55e6906e21c2f8edca537803"
+      },
+      {
+        "path": "model-00002-of-00002.safetensors",
+        "size": 306561369,
+        "sha256": "016bd9d3596e9b824f5a527875e5830414552c950eee794e98efb44c1cd8dc6a"
+      },
+      {
+        "path": "model.safetensors.index.json",
+        "size": 107528,
+        "sha256": "4bce2d33fff4203033576e2e35dbdd78fec40604879f256045c4204d3441e359"
+      },
+      {
+        "path": "preprocessor_config.json",
+        "size": 350,
+        "sha256": "f2058c716eef96ccaed1cc1e2d0c08306b62586d535b28d9d08e691b2fab7ca0"
+      },
+      {
+        "path": "special_tokens_map.json",
+        "size": 613,
+        "sha256": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd"
+      },
+      {
+        "path": "tokenizer.json",
+        "size": 11421896,
+        "sha256": "9c5ae00e602b8860cbd784ba82a8aa14e8feecec692e7076590d014d7b7fdafa"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "size": 7256,
+        "sha256": "2f58f4bbd7bbce15d683f525954ef3a92cd82f5e06415a9c513859bf8ab72436"
+      },
+      {
+        "path": "vocab.json",
+        "size": 2776833,
+        "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      }
+    ]
+  }
+}

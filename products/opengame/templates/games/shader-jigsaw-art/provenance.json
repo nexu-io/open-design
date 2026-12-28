@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "shader-jigsaw-art",
+    "title": "Luminous Jigsaw Art"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "fa562dfcd6791542f301ec04ac6af32b44fdb9a4004bfd21bf748e248e211bd2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "78d0207deaab608f7f6692421260fd6ab007486d96e27b0db41683b1289895b9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "246515ca01808fb567217d351d79faa6c886a1cbee0bc18e03cd86d1ffdd1085"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "03d0bf016d2c2dd1d73dc599e0b38cecf45d2885d52b32d8661adb9d4cec55da"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ff835a5ad670e766364a5054b39b36a836940f55c842c34f24823b34eae977b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "47aaa17d031baa93c9b7811b1e54312fce606eadf8f325f9eb9c1d951ba39175"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d4394f6476f4ee884b671dae6612d23fe26f05f2f8009140c34d935b0a59d96c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3196ab7fc175d9d7fc826d17c73f85867fe94a62a8e1f85cfdac31e53bfa6460"
+    }
+  ]
+}

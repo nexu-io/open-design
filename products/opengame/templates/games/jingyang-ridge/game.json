@@ -1,0 +1,80 @@
+{
+  "id": "jingyang-ridge",
+  "title": "Jingyang Ridge",
+  "description": "Wu Song meets the white-browed tiger on Jingyang Ridge, painted in ink wash. Read the pounce, swipe and tail-sweep tells, dodge into a safe lane and punish the tiger while it recovers.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Left / Right or A / D dodge · Space / J / click strike · touch buttons on phones · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-23T00:00:00.000Z",
+  "updatedAt": "2026-11-23T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "景阳冈",
+      "description": "水墨风《水浒传》武松打虎。看清猛虎扑、掀、剪的起手，闪到安全的位置，趁它落空时连拳打虎。",
+      "controls": "← → 或 A / D 闪避 · 空格 / J / 点击 出拳 · 手机用屏幕按钮 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "景陽岡",
+      "description": "水墨画の景陽岡で武松と虎が対決。飛びかかり、爪、尾の予兆を読み、安全な列へ避けて反撃しよう。",
+      "controls": "左右矢印／A／D で回避、Space／J／クリックで攻撃。スマートフォンは画面ボタン。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "경양강",
+      "description": "수묵화 경양강에서 무송과 호랑이가 대결합니다. 덮치기, 할퀴기와 꼬리 공격을 읽고 안전한 칸으로 피한 뒤 반격하세요.",
+      "controls": "좌우 방향키/A/D 회피, Space/J/클릭 공격. 휴대폰은 화면 버튼. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Jingyang-Pass",
+      "description": "Wu Song trifft im Tuschebild auf den Tiger am Jingyang-Grat. Lies Sprung-, Klauen- und Schwanzangriffe, weiche aus und kontere in den Erholungspausen.",
+      "controls": "Links/rechts oder A/D ausweichen; Space/J/Klick angreifen. Touch-Tasten auf Handys. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Col de Jingyang",
+      "description": "Wu Song affronte le tigre sur la crête de Jingyang, peinte à l’encre. Lisez ses bonds, griffes et coups de queue, esquivez puis ripostez.",
+      "controls": "Gauche/droite ou A/D : esquiver ; Space/J/clic : frapper. Boutons tactiles sur mobile. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Перевал Цзинъян",
+      "description": "У Сун встречает тигра на перевале Цзинъян в стиле тушевой живописи. Читайте прыжки, когти и взмахи хвоста, уклоняйтесь и контратакуйте.",
+      "controls": "Влево/вправо или A/D: уклонение; Space/J/клик: удар. На телефоне — экранные кнопки. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Paso de Jingyang",
+      "description": "Wu Song se enfrenta al tigre en la cresta Jingyang, pintada en tinta. Lee saltos, zarpazos y barridos de cola; esquiva y contraataca.",
+      "controls": "Izquierda/derecha o A/D: esquivar; Space/J/clic: golpear. Botones táctiles en móvil. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Passagem de Jingyang",
+      "description": "Wu Song enfrenta o tigre na serra Jingyang em uma pintura de tinta. Leia os saltos, garras e cauda, desvie para uma faixa segura e contra-ataque.",
+      "controls": "Esquerda/direita ou A/D: desviar; Space/J/clique: atacar. Botões por toque no celular. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Passo di Jingyang",
+      "description": "Wu Song incontra la tigre sulla cresta Jingyang dipinta a inchiostro. Leggi balzi, artigli e coda, schiva e contrattacca mentre recupera.",
+      "controls": "Sinistra/destra o A/D: schiva; Space/J/clic: colpisci. Pulsanti touch sui telefoni. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Jingyang Geçidi",
+      "description": "Mürekkep resmindeki Jingyang Sırtı’nda Wu Song kaplanla karşılaşır. Sıçrama, pençe ve kuyruk işaretlerini okuyup güvenli şeride kaçın ve toparlanırken vurun.",
+      "controls": "Sol/sağ veya A/D: kaçın; Space/J/tık: vur. Telefonda ekran düğmeleri. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-landscape"
+  ]
+}

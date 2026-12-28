@@ -1,0 +1,33 @@
+.om-tv-studio-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--od-card, var(--od-panel)) 12%, var(--od-bg));
+}
+
+/* Reserve top clearance for the floating host controls (.om-stage-top-right-bar / .om-app-collapsed-bar)
+   strictly within Short Drama Studio without touching shared shell stylesheets. */
+.om-app-stage-body .om-tv-studio-host:not([hidden]) {
+  padding-block-start: var(--stage-inset, 0px);
+}
+
+.om-tv-studio-host[hidden] {
+  display: none;
+}
+
+.om-tv-studio-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: color-mix(in srgb, var(--od-card, var(--od-panel)) 12%, var(--od-bg));
+}

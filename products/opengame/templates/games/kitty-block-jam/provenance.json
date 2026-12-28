@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "kitty-block-jam",
+    "title": "Kitty Block Jam"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1794f74c5ff0c959c690d8932a9d188ea8d44f3bbaf111750d566a5874dfe1db"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd07a5278171d9095e0904bd1c9c81d374cff73e9da26877968d297c381c881d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cbcc896b069881f6e404fede0d16bc2711e144954f1eeb10936539a8e16ba5cd"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0bc49955259111b115c84997a3c557919457b9f563b83360c0113beed7e2baa6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ee9cdbee45334863aecdb779611b89a758c198fbffe65024addd75e9c3a12d7"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "31dcb701d60292ffb7c4eb1463346e312b12cd162eb668b09f0bb498924b1261"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7d5e47b8be0dd5579f056537ac1913e959964bffccb2d4044559770fb0d74f46"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c53cb149d1a943460939485e5e70bfa39c9d41c8265ffc59d2de8b24e3c210b2"
+    }
+  ]
+}

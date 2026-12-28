@@ -1,0 +1,88 @@
+{
+  "id": "cloud-2048-match",
+  "title": "Cloud 2048 Match",
+  "description": "Drop fluffy sky-blue number tiles onto dreamy cloud columns—chain cascading 2048 merges in a soothing, ultra-smooth arcade puzzler.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a column to drop the active number tile onto matching numbers and chain higher merges.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "浮云 2048 消消乐",
+      "description": "清新治愈浮云 2048 消消乐：在蓝天白云间落下数字云朵触发连锁合成升级，轻松合出 2048 超级减压！",
+      "controls": "点击任意一列投放数字方块，相同数字碰撞自动合体升级冲击 2048 以上高分。"
+    },
+    "ja": {
+      "title": "ふうん 2048 マッチゲーム",
+      "description": "幻想的な雲の柱の上に淡い青色の数字タイルを落としましょう。連鎖的に起こる2048の合成効果で、心地よく、スムーズにパズルを解いていけます。これこそが最高のストレス解消アーケードパズルです！",
+      "controls": "列をタップしてアクティブな数字のタイルを同じ数字の上に落とし、連鎖的に合体してより高得点を目指そう。"
+    },
+    "ko": {
+      "title": "플로우잉 클라우드 2048 매치",
+      "description": "옅은 하늘색 숫자 타일들을 꿈같은 구름 기둥 위에 떨어뜨려보세요. 연쇄적으로 일어나는 2048 합성 효과가 부드럽고 매끄러운 아케이드 퍼즐 게임을 선사합니다.",
+      "controls": "열 중 하나를 탭하여 활성화된 숫자 타일을 같은 숫자들 위에 떨어뜨려 연쇄적으로 합체시켜 더 높은 점수를 얻으세요."
+    },
+    "de": {
+      "title": "Schwebende Wolken 2048 - Puzzle-Spiel",
+      "description": "Lassen Sie flauschige, himmelblaue Zahlenspielsteine auf die traumhaften Wolkenkolonnen fallen – durch Kettenreaktionen entstehen 2048-Kombinationen, die zu einem beruhigenden und äußerst flüssigen Arcade-Puzzle führen.",
+      "controls": "Tippen Sie auf eine Spalte, um die aktive Zahlenscheibe auf passende Zahlen fallen zu lassen und so höhere Kombinationen zu erzielen."
+    },
+    "fr": {
+      "title": "Nuages Flottants 2048 : Le Jeu de Désencher",
+      "description": "Déposez des tuiles numériques d'un bleu ciel doux et léger sur des colonnes de nuages oniriques : des combinaisons 2048 se déclenchent en chaîne, créant un puzzle de type arcade apaisant et incroyablement fluide.",
+      "controls": "Cliquez sur une colonne pour faire tomber la tuile numérique active sur des nombres correspondants et déclencher ainsi des fusionnations successives pour atteindre des scores élevés de plus de 2048."
+    },
+    "ru": {
+      "title": "Облачный 2048",
+      "description": "Опускайте пушистые синие числовые плитки на облака-столбы — они соединяются в цепочки, вызывая реакции типа “2048”, что создает расслабляющую и идеально плавную аркадную головоломку.",
+      "controls": "Нажмите на любую колонку, чтобы опустить числовой блок на совпадающие числа и вызвать последовательные слияния, что приведет к получению более высоких баллов (2048 и выше)."
+    },
+    "es": {
+      "title": "Nubes Flotantes 2048: Juego de Puzles",
+      "description": "Coloca placas numéricas de color azul cielo esponjoso sobre las columnas de nubes oníricas; las combinaciones en cadena de 2048 se despliegan en un rompecabezas arcade relajante y de gran fluidez.",
+      "controls": "Toca una columna para colocar el azulejo numérico activo sobre números que coincidan, y así generar fusiones sucesivas que te ayuden a alcanzar puntuaciones más altas, superando los 2048 puntos."
+    },
+    "pt-br": {
+      "title": "Nuvens Flutuantes 2048: Jogo de Combinação",
+      "description": "Solte peças numeradas em azul céu sobre colunas de nuvens encantadoras — crie cadeias de combinações 2048 em um quebra-cabeças relaxante e extremamente fluído.",
+      "controls": "Toque na coluna para soltar o bloco numérico ativo sobre números iguais, provocando fusões que levem a pontuações mais altas acima de 2048."
+    },
+    "it": {
+      "title": "Nuvole Fluttuanti 2048: Giochi di Combinazione",
+      "description": "Posiziona piastrelle numeriche di un azzurro cielo soffice su colonne di nuvole incantevoli: i complessi meccanismi di fusione del gioco 2048 si attivano in sequenza, creando un puzzle arcade rilassante e estremamente fluido.",
+      "controls": "Tocca una colonna per far cadere il blocco numerico attivo su numeri che si abbiano in comune, così da creare catene di fusioni che portino a livelli più alti e a punteggi più elevati, superando i 2048."
+    },
+    "tr": {
+      "title": "Bulutlar 2048 Patlatma Oyunu",
+      "description": "Rüya gibi berrak mavi bulut sütunlarının üzerine tüylü sayı taşlarını bırakın; huzur verici ve son derece akıcı bir arcade bulmacasında 2048’lik zincirleme reaksiyonlar başlatın ve rahatlayın!",
+      "controls": "Bir sütuna tıklayarak aktif sayı bloğunu eşleşen sayıların üzerine bırakın ve daha yüksek seviyedeki birleşmeleri tetikleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

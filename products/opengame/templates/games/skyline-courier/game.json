@@ -1,0 +1,220 @@
+{
+  "id": "skyline-courier",
+  "title": "Skyline Courier",
+  "description": "One courier. Three last deliveries. Run, leap and kick off walls to deliver all three parcels in 90 seconds.",
+  "genre": "platformer",
+  "style": "3d",
+  "setting": "cyberpunk",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "A / D or arrows move · W / Up / Space jump and wall-jump · mouse/touch hold direction pads and tap Jump · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "天际快递员",
+      "description": "穿过霓虹雨夜，在屋顶间奔跑、跳跃和蹬墙，90 秒内将三个包裹送达城市高处。",
+      "controls": "A / D 或方向键移动 · W / 上方向键 / 空格跳跃、蹬墙跳 · 鼠标或触屏按住方向按钮，点击跳跃 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "天空の配達人",
+      "description": "最後の配達は3件。走り、跳び、壁を蹴って90秒以内にすべての荷物を届けよう。",
+      "controls": "A／D／矢印で移動、W／上矢印／Space でジャンプ・壁ジャンプ。タッチ方向パッドとジャンプにも対応。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "하늘 배달부",
+      "description": "배달원 한 명과 마지막 배달 세 건. 달리고 뛰며 벽을 차고 90초 안에 소포 세 개를 모두 배달하세요.",
+      "controls": "A/D/방향키 이동, W/위 방향키/Space 점프·벽 점프. 터치 방향 패드와 점프 버튼 지원. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Himmelskurier",
+      "description": "Ein Kurier, drei letzte Lieferungen. Renne, springe und stoße dich von Wänden ab, um in 90 Sekunden alle Pakete zuzustellen.",
+      "controls": "A/D/Pfeile bewegen, W/Oben/Space springen und Wandsprung. Richtungsfelder halten und Springen tippen. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Coursier du ciel",
+      "description": "Un coursier, trois dernières livraisons. Courez, sautez et rebondissez sur les murs pour livrer les trois colis en 90 secondes.",
+      "controls": "A/D/flèches : déplacer ; W/Haut/Space : saut et saut mural. Pavés directionnels et bouton de saut tactiles. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Небесный курьер",
+      "description": "Один курьер, три последние доставки. Бегите, прыгайте и отталкивайтесь от стен, чтобы доставить три посылки за 90 секунд.",
+      "controls": "A/D/стрелки: движение; W/Вверх/Space: прыжок и прыжок от стены. Сенсорные направления и прыжок. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Mensajero del cielo",
+      "description": "Un mensajero y tres últimas entregas. Corre, salta y rebota en paredes para entregar tres paquetes en 90 segundos.",
+      "controls": "A/D/flechas: mover; W/Arriba/Space: salto y salto de pared. Paneles direccionales y salto táctiles. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Entregador do céu",
+      "description": "Um entregador e três últimas entregas. Corra, salte e use paredes para entregar três pacotes em 90 segundos.",
+      "controls": "A/D/setas: mover; W/Cima/Space: salto e salto na parede. Direcionais e salto por toque. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Corriere del cielo",
+      "description": "Un corriere, tre ultime consegne. Corri, salta e rimbalza sui muri per consegnare tre pacchi in 90 secondi.",
+      "controls": "A/D/frecce: muovi; W/Su/Space: salto e salto a muro. Direzioni e salto touch. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Gökyüzü kuryesi",
+      "description": "Bir kurye, son üç teslimat. Koşun, zıplayın ve duvarlardan sekerek üç paketi 90 saniyede teslim edin.",
+      "controls": "A/D/oklar: hareket; W/Yukarı/Space: zıpla ve duvar zıplaması. Dokunmatik yön ve zıplama düğmeleri. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Neon courier",
+        "thumb": "themes/original.webp",
+        "hero": "assets/courier.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Robot courier",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Cat courier",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "jungle",
+        "name": "Jungle courier",
+        "thumb": "themes/jungle.webp",
+        "hero": "skins/jungle/assets/courier.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Robot courier",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Cat courier",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "snow",
+        "name": "Mountain postman",
+        "thumb": "themes/snow.webp",
+        "hero": "skins/snow/assets/courier.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Robot courier",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Cat courier",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "desert",
+        "name": "Desert messenger",
+        "thumb": "themes/desert.webp",
+        "hero": "skins/desert/assets/courier.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Robot courier",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Cat courier",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "time",
+        "label": "Shift time",
+        "unit": "s",
+        "min": 30,
+        "max": 180,
+        "step": 5,
+        "default": 90
+      },
+      {
+        "id": "run",
+        "label": "Run speed",
+        "unit": "×",
+        "min": 0.6,
+        "max": 1.8,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "jump",
+        "label": "Jump power",
+        "unit": "×",
+        "min": 0.7,
+        "max": 1.4,
+        "step": 0.05,
+        "default": 1
+      },
+      {
+        "id": "gravity",
+        "label": "Gravity",
+        "unit": "×",
+        "min": 0.6,
+        "max": 1.4,
+        "step": 0.05,
+        "default": 1
+      }
+    ],
+    "heroAsset": "courier",
+    "heroAi": {
+      "enabled": true
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "city",
+          "role": "scene",
+          "file": "assets/city.webp",
+          "width": 800,
+          "height": 450,
+          "describe": "The city backdrop behind a rooftop parkour run, seen from the side: skyline, rooftops and sky filling the whole picture"
+        },
+        {
+          "asset": "courier",
+          "role": "hero",
+          "file": "assets/courier.webp",
+          "width": 160,
+          "height": 220,
+          "describe": "A courier hero carrying a parcel, mid-run, standing on its feet"
+        }
+      ]
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-landscape",
+    "format-reskinnable"
+  ]
+}

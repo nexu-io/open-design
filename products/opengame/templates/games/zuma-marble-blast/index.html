@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071713">
+  <title>Zuma Marble Blast</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="arcade" aria-label="Zuma Marble Blast">
+    <canvas id="board" width="1280" height="720" aria-label="Marble track. Aim with mouse or touch. Use left and right arrows to aim with a keyboard and Space to fire."></canvas>
+
+    <header class="hud" id="hud" hidden>
+      <div class="hud-copy">
+        <span class="caption">SCORE</span><strong id="score">0</strong>
+      </div>
+      <div class="hud-copy stage-info">
+        <span class="caption" id="stage-number">STAGE 01</span><strong id="stage-name"></strong>
+      </div>
+    </header>
+
+    <footer class="game-tools" id="game-tools" hidden>
+      <div class="danger">
+        <span class="caption" id="pressure-label">SKULL DISTANCE</span>
+        <meter id="pressure" aria-labelledby="pressure-label" min="0" max="1" low=".35" high=".75" optimum="1" value="1"></meter>
+      </div>
+      <div class="tools">
+        <button id="shuffle" class="quiet" type="button" title="Swap marbles (X)">Swap</button>
+        <button id="sound" class="quiet" type="button" aria-pressed="true">Sound</button>
+        <button id="pause" class="quiet" type="button">Pause</button>
+      </div>
+    </footer>
+
+    <section class="overlay" id="title-screen" aria-labelledby="game-title">
+      <div class="title-card">
+        <p class="kicker">THE JUNGLE RELICS</p>
+        <h1 id="game-title"><span>Zuma</span> Marble Blast</h1>
+        <p class="lede">Match three marbles before the chain reaches the skull.</p>
+        <label class="stage-picker"><span>STAGE</span><select id="level" aria-label="Stage"></select></label>
+        <button id="play" class="primary" type="button">Play</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="status-screen" aria-labelledby="status-title" hidden>
+      <div class="title-card result-card">
+        <p class="kicker" id="status-kicker"></p>
+        <h2 id="status-title"></h2>
+        <p class="lede" id="status-copy"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="menu" class="quiet" type="button">Stage menu</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

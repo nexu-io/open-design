@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081025">
+  <title>Plane Fight Arcade | 雷霆飞机大战</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" aria-label="Plane Fight Arcade">
+    <canvas id="flight" aria-label="Flight playfield. Drag to steer or use the arrow keys."></canvas>
+    <section id="hud" class="hud" aria-label="Flight status" hidden>
+      <div class="score">
+        <span>SCORE</span>
+        <output id="score">000000</output>
+      </div>
+      <div class="status">
+        <span id="sector"></span>
+        <span id="hull" role="img"></span>
+      </div>
+      <div id="boss" class="boss" hidden>
+        <label id="boss-name" for="boss-hull"></label>
+        <progress id="boss-hull" max="1" value="1"></progress>
+      </div>
+      <div class="flight-controls">
+        <button id="pause" class="pause" type="button" aria-label="Pause" title="Pause (P)">
+          <span aria-hidden="true"></span>
+        </button>
+        <button id="bomb" class="bomb" type="button" title="Use bomb (Space)">
+          <i aria-hidden="true"></i> BOMB <b id="bomb-count"></b>
+        </button>
+      </div>
+    </section>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <header class="brand">
+        <span class="brand-wings" aria-hidden="true"></span>
+        <h1 id="title">PLANE FIGHT<br><em>ARCADE</em></h1>
+        <p lang="zh-CN">雷霆飞机大战</p>
+      </header>
+      <div class="dispatch">
+        <div class="stage-picker">
+          <button id="prev-stage" type="button" aria-label="Previous stage"><i aria-hidden="true"></i></button>
+          <label class="stage-label" for="stage">
+            <span id="stage-number" aria-hidden="true"></span>
+            <span id="stage-name" aria-hidden="true"></span>
+            <select id="stage" aria-label="Select stage"></select>
+          </label>
+          <button id="next-stage" type="button" aria-label="Next stage"><i aria-hidden="true"></i></button>
+        </div>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true"></span></button>
+        <p class="hint">Drag to steer <b>·</b> Auto-fire enabled</p>
+      </div>
+    </section>
+
+    <section id="debrief" class="debrief" aria-labelledby="debrief-title" hidden>
+      <div class="debrief-card">
+        <p id="debrief-label"></p>
+        <h2 id="debrief-title"></h2>
+        <p id="debrief-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="menu" class="quiet" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

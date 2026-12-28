@@ -1,0 +1,98 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #fff3d9;
+  color-scheme: dark;
+  --gold: #f5cb83;
+  --quiet: #cfdbbf;
+  --ink: #162d28;
+  --shell: #132a27;
+}
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--shell); overscroll-behavior: none; }
+[hidden] { display: none !important; }
+button, select { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button { border: 0; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+#scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+.layout {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100vw, 52dvh);
+  height: min(100dvh, 192.3077vw);
+  transform: translate(-50%, -50%);
+  container-type: inline-size;
+  pointer-events: none;
+}
+.layout :is(button, select) { pointer-events: auto; }
+.mast { position: absolute; top: 3.1%; left: 6.15%; right: 6.15%; display: flex; justify-content: space-between; align-items: flex-start; }
+.wordmark { display: flex; align-items: center; gap: 2.5cqw; color: var(--gold); font-size: 3.1cqw; font-weight: 800; letter-spacing: .19em; }
+.wordmark i { width: 4.25cqw; aspect-ratio: 1; background: var(--gold); clip-path: polygon(50% 0, 63% 36%, 100% 50%, 63% 64%, 50% 100%, 37% 64%, 0 50%, 37% 36%); }
+.score { min-width: 16cqw; display: grid; text-align: right; }
+.score span, .eyebrow, .tray-caption, .stage-select span { color: var(--gold); font-size: 2.7cqw; font-weight: 800; letter-spacing: .16em; }
+.score strong { font-size: 5.5cqw; font-variant-numeric: tabular-nums; }
+h1, h2, p { margin: 0; }
+.menu, .panel {
+  position: absolute;
+  left: 6.15%;
+  right: 6.15%;
+  padding: 5.6cqw 5.4cqw;
+  text-align: center;
+  border-radius: 7.2cqw;
+  background: linear-gradient(155deg, #284d43ef, #122e2aed 70%);
+  box-shadow: inset 0 1px #f6dc9d55, 0 5cqw 12cqw #08171191;
+}
+.menu { top: 45.6%; }
+.menu h1 { font-size: 11.9cqw; line-height: .98; letter-spacing: -.055em; margin-top: 2.5cqw; }
+.menu em { color: var(--gold); font-weight: 750; }
+.menu p, .panel p { color: var(--quiet); font-size: 3.75cqw; line-height: 1.48; margin: 3.3cqw 0 4cqw; }
+.stage-select {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  text-align: left;
+  min-height: 11.5cqw;
+  padding-inline: 3.5cqw 2cqw;
+  border-radius: 3.2cqw;
+  background: #0e2624;
+}
+.stage-select select { flex: 1; min-width: 0; min-height: 11.5cqw; padding-right: 1.5cqw; font-size: 3.65cqw; background: transparent; border: 0; }
+.stage-select option { background: var(--shell); }
+.primary {
+  width: 100%;
+  min-height: 13cqw;
+  margin-top: 2.5cqw;
+  padding: 1.5cqw 4cqw;
+  border-radius: 3.5cqw;
+  background: linear-gradient(#ffe8b4, #f0be70);
+  box-shadow: inset 0 1px #fff3d3, 0 1cqw #98653c, 0 2.3cqw 5cqw #081b1888;
+  color: var(--ink);
+  font-size: 4.8cqw;
+  font-weight: 850;
+}
+.primary span { margin-left: 1.6cqw; }
+.primary:hover { filter: brightness(1.07); }
+.primary:active { transform: translateY(.6cqw); }
+.board-head { position: absolute; top: 9.4%; left: 6.15%; right: 6.15%; }
+.board-head h2 { font-size: 8cqw; letter-spacing: -.06em; line-height: 1.1; margin: 1cqw 0; }
+.board-head p, .board-help { font-size: 3.3cqw; color: var(--quiet); }
+.board-help { position: absolute; top: 74.35%; width: 100%; text-align: center; }
+.tray-caption { position: absolute; top: 75.3%; left: 8%; right: 8%; min-height: 8cqw; display: flex; align-items: center; justify-content: space-between; }
+.tray-caption button, .utility, .secondary {
+  min-height: 11.3cqw;
+  padding: 0 3cqw;
+  background: #102924ee;
+  border-radius: 3cqw;
+  font-size: 3.4cqw;
+  font-weight: 670;
+  letter-spacing: normal;
+}
+.tray-caption button:disabled { opacity: .54; cursor: default; }
+:is(.utility, .secondary, .tray-caption button:enabled):hover { background: #35574b; }
+.footer { position: absolute; bottom: 2.2%; left: 6.15%; right: 6.15%; display: flex; justify-content: space-between; }
+.panel { top: 36%; }
+.panel h2 { margin-top: 2cqw; font-size: 9.5cqw; letter-spacing: -.06em; }
+.secondary { margin-top: 4cqw; width: 100%; }
+.notice { position: absolute; bottom: 5.5%; width: 100%; text-align: center; color: var(--gold); font-size: 3.2cqw; font-weight: 700; text-shadow: 0 1px 4px #102924; }

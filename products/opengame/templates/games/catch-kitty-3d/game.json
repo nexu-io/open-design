@@ -1,0 +1,87 @@
+{
+  "id": "catch-kitty-3d",
+  "title": "Catch Kitty 3D",
+  "description": "Dive into a lively tumbling basket of cute kitties, toys, and treats—pluck matching trios into your tray before it fills up.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap matching kitties and trinkets in the pile to collect three of a kind in your bottom slots; use booster props anytime.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "开心抓猫猫",
+      "description": "超萌抓大鹅同款堆叠找物三消：在满满一筐 Q 弹小猫与可爱杂货堆里眼疾手快揪出三个同款，配齐洗牌、回退与磁铁道具。",
+      "controls": "点击物品堆中的小猫或道具装入下方卡槽，凑齐三个同款立即消除，注意别让卡槽塞满。"
+    },
+    "ja": {
+      "title": "ハッピーキャッチキャット",
+      "description": "可愛い猫たち、おもちゃ、おやつがいっぱいの活気に満ちたバスケットの中に飛び込んで、トレイがいっぱいになる前に同じものを3つずつ見つけて取り出してください。",
+      "controls": "山積みになっている猫や小物をタップして、下のスロットに同じものを3つ集めて消してください。いつでもブースターアイテムを使うことができます。"
+    },
+    "ko": {
+      "title": "즐거운 고양이 잡기",
+      "description": "귀여운 고양이들, 장난감들, 간식들이 가득한 활기찬 바구니 속으로 뛰어들어보세요. 바구니가 가득 차기 전에 같은 것들을 세 개씩 골라내세요.",
+      "controls": "더미 위에 있는 고양이나 소품들을 탭하여 같은 종류를 세 개 모아 아래 슬롯에 넣으세요. 필요할 때마다 부스터 아이템을 사용해도 됩니다."
+    },
+    "de": {
+      "title": "Fröhliches Kätzchenfangen",
+      "description": "Tauchen Sie ein in einen lebhaften Haufen niedlicher Katzen, Spielzeuge und Leckereien – schnappen Sie vorher drei gleiche Elemente und legen Sie sie auf Ihr Spielfeld, bevor es voll wird.",
+      "controls": "Tippe auf passende Kätzchen und Gegenstände in der Stapelansammlung, um drei gleiche Stücke in die unteren Fächer zu bringen – nutze Booster-Gegenstände jederzeit."
+    },
+    "fr": {
+      "title": "Attrapez les minous joyeux",
+      "description": "Plongez dans un panier animé rempli de chatons mignons, de jouets et de friandises : attrapez rapidement des groupes de trois éléments identiques avant que le panier ne soit plein.",
+      "controls": "Cliquez sur les petits chats ou les objets présents dans la pile pour rassembler trois exemplaires de la même sorte et les placer dans les emplacements en bas de l’écran ; utilisez les objets renforçants à tout moment."
+    },
+    "ru": {
+      "title": "Веселая ловля котяток",
+      "description": "Погрузитесь в веселую кучу милых котяток, игрушек и лакомств! Быстро находите группы из трех одинаковых предметов, прежде чем тарелка заполнится до края.",
+      "controls": "Нажимайте на кошек и предметы, находящиеся в стопке, чтобы собрать по три единицы одного вида и поместить их в нижние слоты; используйте усиливающие предметы в любой момент."
+    },
+    "es": {
+      "title": "Atrapa a los gatitos felices",
+      "description": "Sumérgete en un cesto lleno de gatitos adorables, juguetes y golosinas: ¡aparta rápidamente grupos de tres elementos idénticos antes de que el cesto se llene!",
+      "controls": "Haz clic en los gatitos o objetos del montón para colocarlos en los slots inferiores. Reúne tres piezas iguales para eliminarlas de inmediato; recuerda que no debes llenar los slots al tope. Puedes utilizar los objetos potenciadores en cualquier momento."
+    },
+    "pt-br": {
+      "title": "Pega o Gatinho Feliz",
+      "description": "Mergulhe nessa cesta animada repleta de gatinhos fofos, brinquedos e petiscos: encontre grupos de três itens iguais antes que a cesta fique cheia.",
+      "controls": "Clique nos gatinhos ou objetos na pilha para reunir três itens iguais nos espaços abaixo; use os objetos potentes sempre que quiser."
+    },
+    "it": {
+      "title": "Cattura felici gattini",
+      "description": "Immergiti in un cesto pieno di gattini adorabili, giocattoli e leccornie: trova rapidamente gruppi di tre elementi simili e mettili nel tuo raccoglitore prima che si riempia.",
+      "controls": "Tocca i gattini e gli oggetti presenti nel mucchio per raccogliere tre esemplari dello stesso tipo e inserirli nelle caselle inferiori; utilizza gli oggetti potenziatori quando vuoi."
+    },
+    "tr": {
+      "title": "Mutlu Kedi Yakalama",
+      "description": "Sevimli kedilerin, oyuncakların ve atıştırmalıkların bulunduğu bu hareketli sepetin içine dalmaya hazır mısınız? Sepet dolmadan önce üçerli eşleşen grupları hızlıca seçip tepenize alın.",
+      "controls": "Yığındaki kedi figürlerini ve eşyaları tıklayarak alttaki yuvalara üç tane aynı şeyi yerleştirin ve hemen yok edin. Yuvaların dolmasına izin vermeyin. İstediğiniz zaman güçlendirici eşyaları da kullanabilirsiniz."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

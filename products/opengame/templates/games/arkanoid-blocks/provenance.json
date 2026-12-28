@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "arkanoid-blocks",
+    "title": "Arkanoid Blocks"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f1f607ffa2f0df89a312054a6b598160ec43bebffdbef14bf44a97528a0d22ca"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3838c97102828dcacd8972ff8b797548a8a6959ea9a7bafe8d548b92b60de841"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "54f2d5401f91924cacd809c745bed60cd588285e4f4364675cf689e161a69ee1"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2e1b22d6e8fe7a108bde08f8ae2f451150edc47955ac151b7094ebef23eaadab"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "540653006461cd47aca6a9f460b99469dac468957fe0b09207f82af355c27623"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a847bc756fe582b7caf139b6ff9915e3495d5dd5d3e1789bc8d5c3c51cbccb1b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f0fbb9e381860739aa7e36855d2d8e27736e1d55abba31ddb48a5a41f0fe9b55"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "764e8c063fa79308bea87902e493ffa45091657b03ae2a644227bea84f7ec058"
+    }
+  ]
+}

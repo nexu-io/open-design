@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "fruit-slash-frenzy",
+    "title": "Fruit Slash Frenzy"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e26d42949e06c1c4809b5bb6478eb9e7eebe64863ac96a36c37a240ef5020b6e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3b85417dc4330b6ea54291761246f05bc2fa5c6353f881932e9e3fb96140dce1"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f7094f6eec0eeba1fde04c09802939dc5111ac42e81faee4d74f2a54baa8e26"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5b7d791d608861da0cc060ffe803e158547dc9c013b21a8f4992e8781793991d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3afede126c065aa59fbd7e00cf4d78eaab0be0bf2838cf1907668957429c7e4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f34976e3b5e0737883a2a27bf9b8a9e0c27ab8919ecf264a1b8788d2a21fc285"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "633e87ef9c267b309fe9ed8ed8cfaa9086576f1e58f50ff6f4bf1eedac9b4585"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ab3f50ca9f4df2de1770fdf52ba2a1c2f5916bf0ac0410f6b4d2e8d5a643509"
+    }
+  ]
+}

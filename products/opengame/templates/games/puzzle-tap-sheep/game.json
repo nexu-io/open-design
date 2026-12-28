@@ -1,0 +1,80 @@
+{
+  "id": "puzzle-tap-sheep",
+  "title": "Puzzle Tap Triple",
+  "description": "Crisp layered triple-tile puzzle—uncover buried icons strategically and match three of a kind before your 7-slot tray fills up.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unblocked tiles to drop them into your tray; match three identical tiles to clear space and win.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "方块叠叠羊三消",
+      "description": "丝滑耐玩叠层三消《Puzzle Tap》：层层揭开压底图标，巧用 7 格卡槽凑齐三消，用道具绝境翻盘！",
+      "controls": "点击未被遮挡的方块落入卡槽，凑齐三个相同图标自动消除。"
+    },
+    "ja": {
+      "title": "パズルタップ三消スタック",
+      "description": "何層にも重なったタイルを戦略的にめくり、7枠トレイが埋まる前に同じ絵柄3枚を揃えて全消しする中毒パズル！",
+      "controls": "重なっていない表面タイルをタップしてトレイに入れ、3つ揃えて次々消していこう。"
+    },
+    "ko": {
+      "title": "퍼즐 탭 트리플 매치",
+      "description": "겹겹이 쌓인 타일을 전략적으로 걷어내며 7칸 트레이가 차기 전에 같은 그림 3개를 맞춰 모두 클리어하세요!",
+      "controls": "가려지지 않은 위쪽 타일을 탭해 트레이로 내리고 같은 타일 3개를 모아 없애세요."
+    },
+    "es": {
+      "title": "Puzzle Tap Tríos",
+      "description": "Adictivo puzle de fichas por capas: descubre iconos ocultos con estrategia y reúne tríos antes de llenar tu bandeja de 7 ranuras.",
+      "controls": "Toca fichas desbloqueadas para bajarlas a tu bandeja y junta tres iguales para despejar espacio."
+    },
+    "fr": {
+      "title": "Puzzle Tap Triples",
+      "description": "Casse-tête de tuiles empilées : dévoilez les couches cachées avec tactique et formez des trios avant de remplir les 7 cases.",
+      "controls": "Touchez les tuiles accessibles pour les placer dans la barre ; trois tuiles identiques disparaissent."
+    },
+    "de": {
+      "title": "Puzzle-Tap Dreiermatch",
+      "description": "Knackiges Mehrschicht-Kachelpuzzle – decke verdeckte Symbole strategisch auf und sammle Drillinge, bevor deine 7-Feld-Leiste voll ist.",
+      "controls": "Tippe freie Kacheln in deine Ablage; drei identische Kacheln verschwinden und schaffen neuen Platz."
+    },
+    "pt-br": {
+      "title": "Puzzle Tap Triplo",
+      "description": "Viciante quebra-cabeça de peças em camadas: revele ícones escondidos com estratégia e forme trios antes de lotar os 7 espaços.",
+      "controls": "Toque em peças livres para enviar à bandeja e junte três iguais para abrir espaço."
+    },
+    "ru": {
+      "title": "Пазл Тап: Тройки",
+      "description": "Увлекательная многослойная головоломка: вскрывайте нижние плитки с умом и собирайте тройки, пока не заполнились 7 слотов.",
+      "controls": "Нажимайте на открытые плитки, чтобы спустить их на панель, и собирайте по три одинаковые."
+    },
+    "it": {
+      "title": "Puzzle Tap Tris",
+      "description": "Raffinato rompicapo a tessere sovrapposte: scopri le icone sottostanti con strategia e forma tris prima di riempire i 7 slot.",
+      "controls": "Tocca le tessere libere per spostarle nel vassoio e abbina tre simboli uguali per liberare spazio."
+    },
+    "tr": {
+      "title": "Üçlü Taş Dokunuşu",
+      "description": "Katmanlı üçlü taş bulmacası: 7 yuvalı tepsiniz dolmadan gizli simgeleri stratejikçe açın ve üçlüler eşleştirin.",
+      "controls": "Tepsinize almak için engelsiz taşlara dokunun; alan açmak için üç aynı taşı eşleştirin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ]
+}

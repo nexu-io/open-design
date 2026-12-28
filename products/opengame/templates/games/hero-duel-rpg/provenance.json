@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hero-duel-rpg",
+    "title": "Hero Duel Arena"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "da3c7018b78028992c89c47bee86ba2e1592ad8e2448db916d448efbecb6564b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "427cf2290f0fccfc8bfa6ba2f7736c52fc2ea3948906ce11e8f4ad208c43a511"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5e94e67607972c84c8571522cb90abbf5b97372a9dd8251ac49b8e2213a8548a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ff2fec38d34f3177cda8065b4b16c8038f711bfa189e0d4104afa607a81aecd7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9d53717d09174037ef9bbd01f167b7cbe9bac1294c0f312b49fe43e9b6f6a731"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "73a2d9506c0ec76ddc0b8d11c8e36e4d6e70170658d9afa85a22e50cdebcc3f7"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5e0073fc39e6c5423324d1997d5e9c4d546ba71a002ac4346d5de8a97efd625"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e0e9a52e8c27b12812c43d0397923eb55efca08517a7dede273182605dfca3fc"
+    }
+  ]
+}

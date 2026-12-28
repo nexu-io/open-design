@@ -1,0 +1,87 @@
+{
+  "id": "unbolt-escape-jam",
+  "title": "Unbolt Escape Jam",
+  "description": "Twist free trapped latches, iron bars, and color-coded bolts to spring open every locked contraption and break out cleanly.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap bolts and empty sockets strategically to detach every locking bar blocking your escape.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "关不住我拆锁",
+      "description": "魔性拆螺丝闯关关不住我：拧松层层铁锁与机关螺栓，破解严密机关顺利脱身，节奏紧凑越玩越爽！",
+      "controls": "点击拆移关键螺栓到空孔，卸掉所有挡路铁片机关即可成功脱困。"
+    },
+    "ja": {
+      "title": "私を閉じ込めることはできない、ロックを解除する",
+      "description": "閉じ込められたラッチや鉄棒、色分けされたボルトをひねって、すべてのロックされた装置を解き放ち、スムーズに脱出しよう。",
+      "controls": "戦略的にボルトをタップし、空洞にあるソケットを空にして、脱出を阻むすべてのロックバーを外してください。"
+    },
+    "ko": {
+      "title": "나를 가둘 수 없어, 자물쇠를 열어버려!",
+      "description": "잠긴 래치, 철창, 그리고 색상으로 구분된 볼트들을 풀어 모든 잠긴 기계장치를 열고 깔끔하게 탈출하세요.",
+      "controls": "탈출을 막는 모든 잠금 바를 제거하기 위해 볼트와 빈 소켓을 전략적으로 조작하세요."
+    },
+    "de": {
+      "title": "Schrauben lösen und entkommen",
+      "description": "Drehe die eingerasteten Verschlüsse, Eisenstäbe sowie farblich gekennzeichneten Bolzen, um alle verschlossenen Mechanismen zu öffnen und unbeschadet zu entkommen.",
+      "controls": "Drücken Sie die Bolzen und leeren Sie die Öffnungen strategisch aus, um alle Verriegelungselemente zu entfernen, die Ihrem Entkommen im Wege stehen."
+    },
+    "fr": {
+      "title": "Dévisse et évade-toi",
+      "description": "Dévissez les loquets emprisonnés, les barres de fer et les boulons codés par couleur pour ouvrir chaque mécanisme verrouillé et vous échapper sans encombre.",
+      "controls": "Cliquez stratégiquement sur les vis et les orifices vides pour détacher toutes les barres de verrouillage qui vous empêchent de vous échapper."
+    },
+    "ru": {
+      "title": "Открути и сбеги",
+      "description": "Откручивайте зажимы, железные прутья и болты с цветовыми кодами, чтобы освободить все заблокированные устройства и без проблем сбежать.",
+      "controls": "Аккуратно нажимайте на болты и выдвигайте их из пустот, чтобы снять все блокирующие пути элементы механизма и освободиться."
+    },
+    "es": {
+      "title": "Desatornilla y escapa",
+      "description": "Gira los pestillos atrapados, las barras de hierro y los tornillos de colores distintos para abrir cada mecanismo cerrado y escapar sin problemas.",
+      "controls": "Haga clic y desplace los pernos clave hacia los orificios vacíos, y retire todas las piezas de metal que bloqueen el paso para liberarse con éxito."
+    },
+    "pt-br": {
+      "title": "Desparafuse e escape",
+      "description": "Gire para soltar trancos presos, barras de ferro e parafusos codificados por cor, e assim abrir todas as armadilhas trancadas e escapar com sucesso.",
+      "controls": "Clique estrategicamente nos parafusos e nos soquetes vazios para remover todas as barras de bloqueio que impedem sua fuga."
+    },
+    "it": {
+      "title": "Svita e scappa",
+      "description": "Svita i chiavistelli incastrati, le sbarre di ferro e i bulloni codificati per colore, per aprire ogni meccanismo chiuso a chiave e fuggire indisturbato.",
+      "controls": "Tocca i bulloni e svuota strategicamente le cavità per rimuovere ogni barra di blocco che ti impedisce di fuggire."
+    },
+    "tr": {
+      "title": "Vidaları Sök ve Kaç",
+      "description": "Sıkışıp kalmış kilitleri, demir parmaklıkları ve renk kodlu cıvataları çevirerek tüm kilitli düzenekleri açın ve sorunsuz bir şekilde kaçın!",
+      "controls": "Kaçışınızı engelleyen tüm kilitli çubukları sökmek için somunlara ve boş yuvalara stratejik olarak dokunun."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-screw-puzzle",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ring-stack-match",
+    "title": "Ring Stack Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "fe5b97114fe004e7cb3984bbbf5f4904ca9f0a3491574d57e8f66c3f668f87e8"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5e5da2f67c1c4ca1407753dcaeb2a969db012d971d2d9a601f4d903b6dfcd83b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5a16961c572a0c00656b7cbdc73ba097fd5be33e14da29f9a00c1f548580ba6a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5c8d5ad10c399d7f21b3c95b3c4ec334f93608761aabc61ed606c6daad8ab66"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a38d90934e247df987a8b5e0c1164e9fb11498ec8e361cb197cc8958e1aaa27"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "03fa9564774360018250052ff55a71e652da4b93607e727365542c8bb163688f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5da6d86d5a4b9c86239488f0bc3992d207134e12c1285f11fb0c358542aa4a93"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "67475e567e3d290233212de506873b83f19110faa278999634199c33c406b64f"
+    }
+  ]
+}

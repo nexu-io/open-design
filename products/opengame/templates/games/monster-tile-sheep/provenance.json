@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "monster-tile-sheep",
+    "title": "Critter Tile Battle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a11e1c45759078ca32fc449f6a50bd2f0c1e93237b92df2e4500b361692e71da"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "67a1e2b131fe8206b22af6ae68e0ea1d4b9f1c111238531e263fbd0392e516fe"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7d596a273ade2070b94670419252f4ef9385f94f971534a995f04cd4666ece24"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "54cbba56d81063dd207e9ea8ab92daba3a32ffea0cf986199f34710030ab4850"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71a1315a61c1dc7d0de62fae2128a923d90644de8e1e9cc4204a0555da01c164"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b684932b229b3878296f34145452f2a0a6e81370b7a03bbdb206c2ad85d748c1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "273162c43e348d5e5c1b375fe8266901c2c7f3e371b520895bfb9a80fc0dc825"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7294da313f46489bfb61d76ca838472ed6956ef1b32a55f355d4d562c1e4f587"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "id": "ball-match",
+  "title": "Jelly Ball Chain Pop",
+  "description": "Trace long glossy chains across a 3D bubble grid, pop huge clusters before moves run dry, and drop bombs to blast through tight goals.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and drag through adjacent balls of the same color, then release to pop. Trigger bombs when moves get tight.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-24T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "弹珠连线爆爆乐",
+      "description": "一指划过满屏果冻感立体彩球，连得越长、爆得越爽！步数紧巴巴的时候甩出一颗骷髅炸弹瞬间清场，专治各种不开心。",
+      "controls": "按住相邻的同色彩球一笔连到底，松手立刻噼里啪啦消一片，攒够金币随时炸翻全场！"
+    },
+    "ja": {
+      "title": "ビー玉連鎖爆弾パズル",
+      "description": "3Dの泡状グリッド上で光沢のある長いチェーンを描き、アクションが尽きる前に巨大なクラスターを爆破し、狭い目標地点を突破するために爆弾を投下しよう。",
+      "controls": "同じ色の隣接するボールを押してドラッグし、離すと一気に消えます。動きが詰まったときに爆弾を起動しましょう。"
+    },
+    "ko": {
+      "title": "볼 연결 폭발의 즐거움",
+      "description": "3D 버블 그리드 위를 길게 뻗은 반짝이는 색색의 고리들을 이용해, 움직임이 끝나기 전에 거대한 과일 덩어리들을 터뜨려버리세요. 막힌 상황에서는 해골 폭탄을 던져서 적들을 순식간에 제거하세요.",
+      "controls": "같은 색상의 인접한 공들을 누르고 드래그한 후 놓으면 폭발합니다. 상황이 좁아질 때는 폭탄을 사용하세요."
+    },
+    "de": {
+      "title": "Ballschlangen-Explosions-Spiel",
+      "description": "Zeichne lange, glänzende Ketten über ein 3D-Grid aus bunten Kugeln – zerstöre große Gruppen dieser Kugeln, bevor deine Möglichkeiten zur Bewegung aufgebraucht sind, und setze Bomben ein, um schwierige Ziele zu durchbrechen.",
+      "controls": "Drücken Sie und ziehen Sie benachbarte Bälle derselben Farbe mit einer Bewegung durch, lassen Sie dann los – sofort explodieren sie und entfernen so mehrere Bälle auf einmal. Aktivieren Sie Bomben, wenn die Situation zu eng wird."
+    },
+    "fr": {
+      "title": "Billes en chaîne : Détente et explosion",
+      "description": "Tracez de longues chaînes brillantes à travers un réseau 3D de bulles, faites exploser de gros groupes de boules avant que vos mouvements ne deviennent impossibles, et lancez des bombes pour atteindre vos cibles en toute facilité.",
+      "controls": "Pressez et faites glisser vos doigts sur les billes de la même couleur voisines, puis relâchez pour qu’elles éclatent. Déclenchez des bombes lorsque la situation devient tendue."
+    },
+    "ru": {
+      "title": "Пазлы с шариками: взрывная игра",
+      "description": "Наносите длинные, блестящие цепочки из пузырьков на трехмерной сетке, разрушайте огромные группы шаров прежде, чем у вас закончатся возможности для действий, и сбрасывайте бомбы, чтобы пробиться к цели в труднодоступных местах.",
+      "controls": "Нажмите и проведите курсором по соседним шарам одного цвета, затем отпустите, чтобы они взорвались. Активируйте бомбы, когда ситуация становится критической."
+    },
+    "es": {
+      "title": "Juego de conexiones de bolas explosivas",
+      "description": "Traza largas cadenas brillantes a través de una red de burbujas en 3D; estalla grupos enormes de bolas antes de que se agoten tus movimientos, y lanza bombas para abrir paso en objetivos difíciles de alcanzar.",
+      "controls": "Presiona y arrastra las bolas adyacentes del mismo color en una sola acción, luego suelta para que exploten todas juntas. Activa las bombas cuando la situación se vuelva complicada."
+    },
+    "pt-br": {
+      "title": "Jogo de Ligação de Bolas Explosivas",
+      "description": "Crie longas cadeias brilhantes em uma grade 3D de bolas coloridas; estoure grupos grandes de bolas antes que suas ações acabem e use bombas para destruir os alvos difíceis.",
+      "controls": "Pressione e arraste as bolas adjacentes da mesma cor, depois solte para que elas explodam. Ative as bombas quando a situação ficar crítica."
+    },
+    "it": {
+      "title": "Palline Collegate: Esplosione di Gioia",
+      "description": "Traccia lunghe catene lucide su una griglia 3D di bolle: fai esplodere grandi gruppi di palline prima che le tue mosse si esauriscano, e usa le bombe per distruggere gli obiettivi più ostici.",
+      "controls": "Premi e trascina le palle adiacenti dello stesso colore in una sola direzione, poi rilascia per farle esplodere tutte insieme. Attiva le bombe quando la situazione diventa critica."
+    },
+    "tr": {
+      "title": "Bilye Zinciri Patlatma Eğlencesi",
+      "description": "3D baloncuk ızgarasında uzun, parlak zincirler oluşturun; hamleleriniz tükendiğinde devasa grupları patlatın ve dar alanları geçmek için bombalar kullanın.",
+      "controls": "Aynı renkteki bitişik toplara basıp sürükleyin, sonra bırakın ki patlasınlar. Durum sıkıştığında bombaları patlatın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "mechanic-action-arcade",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

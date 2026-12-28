@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Draw To Smash Logic Puzzle, a playable HTML5 game template.">
+  <meta name="theme-color" content="#f8e9da">
+  <title>Draw To Smash Logic Puzzle</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" class="cabinet" data-phase="ready" aria-label="Draw To Smash Logic Puzzle">
+    <canvas id="field" aria-label="Puzzle playfield. Draw inside the dotted box, or use the arrow keys and press Enter to start and drop a stroke." tabindex="-1"></canvas>
+    <header class="topbar">
+      <div class="wordmark"><span class="brand-icon" aria-hidden="true"><i></i></span> SHELL<span>LAB</span></div>
+      <div class="tools">
+        <button id="sound" class="icon-button" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4"/><path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="mute-mark" d="m16 9 5 6m0-6-5 6"/></svg>
+        </button>
+        <button id="pause" class="icon-button session" type="button" aria-label="Pause" title="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+        </button>
+      </div>
+    </header>
+    <section id="title-screen" class="title-screen">
+      <div class="title-panel">
+        <h1>Draw to <br><em>Smash<span>.</span></em></h1>
+        <p>Draw a shape. Let it drop. <br>Crack every egg in one shot.</p>
+        <div class="launch">
+          <label class="stage-picker"><span>CHOOSE STAGE</span><select id="stage"></select></label>
+          <button id="play" class="primary" type="button"><span class="play-icon" aria-hidden="true"></span> Play</button>
+        </div>
+      </div>
+    </section>
+    <section id="hud" class="hud" aria-label="Score and stage" hidden>
+      <div class="hud-info"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="hud-info"><span>EGGS</span><strong id="egg-count"></strong></div>
+      <div class="hud-info"><span>SCORE</span><strong id="score"></strong></div>
+      <div class="hud-info ink-info"><span aria-hidden="true">INK</span><div class="ink-track" role="meter" aria-label="Ink remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="ink"></i></div></div>
+    </section>
+    <footer class="bottom">
+      <p id="prompt" aria-live="polite">Drag to draw <span aria-hidden="true">·</span> Release to drop</p>
+      <div class="session bottom-actions">
+        <button id="hint" class="minor" type="button" aria-pressed="false">Hint</button>
+        <button id="reset" class="minor" type="button">Retry</button>
+      </div>
+    </footer>
+    <section id="dialog" class="dialog" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <div id="result-mark" class="result-mark" aria-hidden="true"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="result-actions">
+          <button id="stages" class="minor" type="button">Stages</button>
+          <button id="continue" class="primary" type="button"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

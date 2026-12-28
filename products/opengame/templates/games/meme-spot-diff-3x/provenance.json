@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "meme-spot-diff-3x",
+    "title": "Meme Spot The Diff"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "fa92017ded93302d7503706bcc749039d9b52ce1033f55dfe189ed7e1d8cda12"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "05fd2c2c3aab1688c3a1386bbf3519a1332e445e06f7276636a5a8bed43771a9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a454d7c00425d9e0267e725b86fa917a75ab444658dc4b17fd9d4d74ac65a3b1"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "83c9cd7fe4b3cfa43f25f51d3281f7c256622bec29e90d832ef5383efa254911"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9b2b47325309fd99932dca653b24dd0b21fc266e6d7e8280f9890395c7c0eb44"
+    },
+    {
+      "path": "src/illustrations.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1946e5b96d1be48ea6d4a125da8cf38ace8739a02d437e516e32c161bafc2067"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7cd64aa76b5917afc6bf5d26f4a6a50bd0da1b1caaf025ce94f6f7cd4f2612c6"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc823a33c096f38e212230a4b6354506fafd06235f4a415e7646db8d082c861b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "abf6f3f871c8825487c524fcdd4e9e26ba91a28b6a0daf46f05984513756c743"
+    }
+  ]
+}

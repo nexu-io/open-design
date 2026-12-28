@@ -1,0 +1,88 @@
+{
+  "id": "breakout-fire",
+  "title": "Breakout Squad",
+  "description": "Lead a 3D tactical squad down action-packed city streets, multiply troops through power gates, upgrade weapons, and blast through enemy barricades.",
+  "genre": "shooter",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag left and right to steer your squad through bonus gates and fire automatically at incoming enemies and bosses.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "激战突围",
+      "description": "3D 都市小队突围射击跑酷：左右滑屏穿越增益门扩充火力小队、升级武器，横扫沿途敌军与关底 Boss。",
+      "controls": "按住并左右拖动控制小队走位，自动开火射击敌人，优先穿过增益大门壮大队伍与火力。"
+    },
+    "ja": {
+      "title": "激戦突围",
+      "description": "3D戦術小隊を率いてアクション満載の都市の街路を駆け抜け、パワーゲートを通じて部隊を増強し、武器をアップグレードして敵のバリケードを突破しよう。",
+      "controls": "左右にドラッグして小隊をボーナスゲートを通過させ、接近する敵やボスに自動的に射撃を行います。"
+    },
+    "ko": {
+      "title": "격전 돌파",
+      "description": "액션으로 가득 찬 도시 거리에서 3D 전술 특수부대를 이끌고, 파워 게이트를 통해 병력을 확장하고, 무기를 업그레이드하여 적의 바리케이드를 뚫고 나아가세요.",
+      "controls": "왼쪽이나 오른쪽으로 드래그하여 팀을 보너스 게이트를 통과시키고, 다가오는 적들과 보스들을 자동으로 공격하세요."
+    },
+    "de": {
+      "title": "Kampf um Durchbruch",
+      "description": "Führen Sie eine 3D-taktische Einheit durch actiongeladene Stadtstraßen, vermehren Sie Ihre Truppen mithilfe von Power-Gates, verbessern Sie Ihre Waffen und brechen Sie durch feindliche Barrikaden.",
+      "controls": "Draggen Sie nach links und rechts, um Ihre Einheit durch Bonus-Tore zu dirigieren, und feuern Sie automatisch auf anrückende Feinde und Bosse."
+    },
+    "fr": {
+      "title": "Bataille Éperdue pour la Libération",
+      "description": "Dirigez une unité tactique 3D dans les rues bondées en action, multipliez vos troupes à travers les portails de puissance, améliorez vos armes et détruissez les barrages ennemis sur votre chemin.",
+      "controls": "Tirez vers la gauche ou la droite pour diriger votre équipe à travers les portes bonus, et tirez automatiquement sur les ennemis et les boss qui se présentent."
+    },
+    "ru": {
+      "title": "Ожесточенный прорыв",
+      "description": "Руководите 3D тактическим отрядом по оживленным городским улицам, увеличивайте численность войск с помощью порталов усиления, модернизируйте оружие и прорывайтесь сквозь вражеские баррикады.",
+      "controls": "Двигайте контроллер влево и вправо, чтобы направлять свою группу через бонусные порталы, и автоматически стреляйте по приближающимся врагам и боссам."
+    },
+    "es": {
+      "title": "Lucha Desesperada por la Liberación",
+      "description": "Lidera a una unidad táctica 3D por las calles llenas de acción de la ciudad, multiplica tus tropas a través de las puertas de poder, actualiza tus armas y elimina todas las barreras enemigas.",
+      "controls": "Arrastra hacia la izquierda o la derecha para guiar a tu escuadrón a través de las puertas de bonificación y dispara automáticamente contra los enemigos y jefes que se acercan."
+    },
+    "pt-br": {
+      "title": "Batalha Explosiva pela Liberdade",
+      "description": "Lide com uma equipe tática 3D pelas ruas movimentadas da cidade, multiplique suas tropas através das portas de poder, atualize suas armas e elimine todas as barreiras inimigas.",
+      "controls": "Arraste para a esquerda e para a direita para guiar sua equipe através das portas bônus e atire automaticamente contra inimigos e chefes que se aproximarem."
+    },
+    "it": {
+      "title": "Assalto e fuga",
+      "description": "Guida una squadra tattica 3D per le strade affollate della città: moltiplica le tue truppe attraverso i portali del potere, migliora le tue armi e distruggi le barricate nemiche.",
+      "controls": "Trascina a sinistra e a destra per guidare la tua squadra attraverso i portali bonus e spara automaticamente contro i nemici e i boss che si avvicinano."
+    },
+    "tr": {
+      "title": "Çatışma Kaçışı",
+      "description": "Aksiyon dolu şehir sokaklarında 3D taktik bir takımı yönetin; güç kapıları aracılığıyla birliklerinizi çoğaltın, silahlarınızı geliştirin ve düşman barikatlarını yıkın.",
+      "controls": "Sürenizi sola ve sağa sürükleyerek ekstra yetenek kapılarından geçirin ve yaklaşan düşmanlara ve bosslara otomatik olarak ateş açın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-runner-parkour",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

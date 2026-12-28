@@ -1,0 +1,88 @@
+{
+  "id": "catch-goose-3d",
+  "title": "Catch the Goose 3D",
+  "description": "Rummage through a bustling 3D pile of everyday props and farm items, match three identical objects in your tray, and clear the entire mountain to catch the elusive big goose.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap 3D objects in the pile to send them into your bottom tray; match three identical items to clear them before the tray fills up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "抓大鹅 3D",
+      "description": "微信畅玩榜现象级爆款抓大鹅 3D：在堆满立体萌物的 3D 大盆里眼疾手快挑出三个相同物品消除，清空全场抓住大鹅！",
+      "controls": "点击盆中立体物品放入下方槽位，凑齐三个相同物品即可消除，清空全部关卡道具即可通关抓鹅。"
+    },
+    "ja": {
+      "title": "捕まえろ！大きなガチョウ 3D",
+      "description": "日常的な小道具や農具でいっぱいの3Dの山の中から、同じものを3つ見つけ出してトレイに並べ、この山全体をクリアして手に入りにくい大きなガチョウを捕まえよう！",
+      "controls": "山積みになっている3Dアイテムをタップして下のトレイに移動させ、同じアイテムを3つ集めて消去しましょう。トレイがいっぱいになる前に全てクリアできれば、ステージをクリアできます。"
+    },
+    "ko": {
+      "title": "잡아라! 큰 거위 3D",
+      "description": "붐비는 3D 형태의 일상용품과 농장 재료들 속에서 같은 물건 세 개를 찾아내 전체 구역을 정리하고, 잡기 힘든 그 큰 거위를 잡아보세요!",
+      "controls": "더미에 있는 3D 아이템들을 탭하여 아래 트레이에 옮기세요. 트레이가 가득 차기 전에 같은 아이템 세 개를 맞춰서 제거하세요. 모든 레벨의 아이템을 다 제거하면 ‘잡기 게임: 거위’를 클리어할 수 있습니다."
+    },
+    "de": {
+      "title": "Fang die große Gans 3D",
+      "description": "Wühle dich durch einen chaotischen 3D-Haufen aus alltäglichen Gegenständen und Bauernhofutensilien, finde drei identische Objekte auf deinem Tablett und räume den ganzen Haufen leer, um den flüchtigen großen Gänser zu fangen!",
+      "controls": "Tippen Sie die 3D-Objekte in der Stapelansammlung an, um sie in den unteren Fach zu befördern. Vereinen Sie drei identische Objekte, um sie zu entfernen, bevor das Fach voll wird."
+    },
+    "fr": {
+      "title": "Attrapez la grande oie 3D",
+      "description": "Fouillez dans ce amas 3D animé de objets du quotidien et d’accessoires de ferme, assemblez trois objets identiques sur votre plateau, et nettoyez toute la pile pour attraper ce gros oie si esquiveux !",
+      "controls": "Cliquez sur les objets 3D dans la pile pour les envoyer dans le compartiment en bas ; assemblez trois objets identiques pour les éliminer avant que le compartiment ne soit rempli."
+    },
+    "ru": {
+      "title": "Ловля большой гуси 3D",
+      "description": "Разбирайтесь среди беспорядочно разбросанных 3D предметов из повседневной жизни и сельскохозяйственного инвентаря, собирайте по три одинаковых предмета на своей площадке и очищайте всю эту кучу, чтобы поймать эту ускользающую большую гусь.",
+      "controls": "Нажмите на 3D-объекты, находящиеся в стопке, чтобы отправить их в нижний ящик; соберите три одинаковых предмета, чтобы убрать их, прежде чем ящик заполнится."
+    },
+    "es": {
+      "title": "Atrapa al Gran Ganso 3D",
+      "description": "Rebusca entre un montón 3D lleno de objetos cotidianos y elementos de granja; junta tres objetos idénticos en tu bandeja y limpia toda la montaña para atrapar al escurridizo ganso grande.",
+      "controls": "Haz clic en los objetos tridimensionales del montón para enviarlos a la bandeja inferior; junta tres objetos idénticos para eliminarlos antes de que la bandeja se llene."
+    },
+    "pt-br": {
+      "title": "Pegar o Ganso Grande 3D",
+      "description": "Procure entre uma montanha 3D repleta de objetos cotidianos e itens de fazenda, encontre três objetos idênticos na sua bandeja e limpe toda a área para capturar o esquivo ganso grande!",
+      "controls": "Toque nos objetos 3D na pilha para enviá-los para a bandeja inferior; combine três itens idênticos para eliminá-los antes que a bandeja fique cheia."
+    },
+    "it": {
+      "title": "Cattura l'oca grande 3D",
+      "description": "Cerca tra una confusa pila 3D di oggetti di uso quotidiano e attrezzi da fattoria: trova tre oggetti identici e eliminali per liberare l’intera area e catturare quell’elusivo grande oca.",
+      "controls": "Tocca gli oggetti 3D presenti nel mucchio per inviarli nella tray in basso; fai quadrare tre oggetti identici per eliminarli prima che la tray si riempia."
+    },
+    "tr": {
+      "title": "Büyük Kazı Yakala 3D",
+      "description": "Gündelik eşyalar ve çiftlik malzemelerinden oluşan bu hareketli 3D yığınında üç tane aynı nesneyi bulup sepetinize koyun ve tüm yığığı temizleyerek o kaçınılması zor büyük kazı yakalayın!",
+      "controls": "Yığındaki 3D nesneleri tıklayarak alttaki rafa gönderin; raf dolmadan önce üç tane aynı nesneyi eşleştirerek onları temizleyin. Tüm seviyedeki nesneleri temizlediğinizde “Kaz Yakalama” oyununu tamamlamış olacaksınız."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-match-merge",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

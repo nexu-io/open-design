@@ -1,0 +1,79 @@
+{
+  "id": "hero-duel-rpg",
+  "title": "Hero Duel Arena",
+  "description": "Step into a tactical fantasy duel arena—upgrade blades, cast elemental spells, and defeat rival champions wave after wave.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap skill cards and attack controls to strike enemies, collect loot, and upgrade your champion between rounds.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "勇者决斗 RPG",
+      "description": "奇幻勇者养成决斗 RPG：强化武器装备、搭配元素技能连招，在竞技场一路击败各路强敌登顶。",
+      "controls": "点击技能与攻击按键展开勇者对决，战后消耗金币升级武器与天赋属性。"
+    },
+    "ja": {
+      "title": "勇者決闘アリーナ",
+      "description": "武器を鍛えて属性魔法を操り、立ちはだかる強敵チャンピオンを次々と倒していくファンタジー決闘RPG。",
+      "controls": "スキルカードや攻撃ボタンをタップして敵を撃破し、手に入れた戦利品でラウンド間に勇者を強化しよう。"
+    },
+    "ko": {
+      "title": "용사 결투 아레나",
+      "description": "전술 판타지 결투장에 입장해 무기를 강화하고 원소 마법을 펼쳐 몰려오는 라이벌 챔피언을 차례로 쓰러뜨리세요.",
+      "controls": "스킬 카드와 공격 버튼을 탭해 적을 공격하고, 라운드마다 전리품으로 용사를 업그레이드하세요."
+    },
+    "es": {
+      "title": "Arena de Duelo de Héroes",
+      "description": "Entra en una arena táctica de duelos fantásticos: mejora espadas, lanza hechizos elementales y derrota campeones rivales oleada tras oleada.",
+      "controls": "Toca las cartas de habilidad y ataques para golpear enemigos, recoger botín y mejorar a tu campeón entre rondas."
+    },
+    "fr": {
+      "title": "Arène de Duel de Héros",
+      "description": "Entrez dans une arène tactique de fantasy : améliorez vos lames, lancez des sorts élémentaires et terrassez des champions rivaux vague après vague.",
+      "controls": "Touchez les cartes de compétence et boutons d'attaque pour frapper l'ennemi et renforcer votre champion entre les manches."
+    },
+    "de": {
+      "title": "Helden-Duell Arena",
+      "description": "Betritt eine taktische Fantasy-Duellarena – verbessere Klingen, wirke Elementarzauber und besiege rivalisierende Champions Welle für Welle.",
+      "controls": "Tippe auf Fähigkeitskarten und Angriffe, um Feinde zu treffen, Beute zu sammeln und deinen Helden zwischen den Runden zu stärken."
+    },
+    "pt-br": {
+      "title": "Arena de Duelo de Heróis",
+      "description": "Entre em uma arena tática de fantasia: aprimore lâminas, lance magias elementais e derrote campeões rivais onda após onda.",
+      "controls": "Toque nas cartas de habilidade e ataques para golpear inimigos, coletar saques e evoluir seu campeão entre rodadas."
+    },
+    "ru": {
+      "title": "Арена Дуэлей Героев",
+      "description": "Выходите на тактическую фэнтези-арену: улучшайте клинки, творите заклинания стихий и побеждайте соперников волну за волной.",
+      "controls": "Нажимайте на карты навыков и атаки, собирайте добычу и усиливайте чемпиона между раундами."
+    },
+    "it": {
+      "title": "Arena Duello Eroi",
+      "description": "Scendi in una tattica arena fantasy: potenzia lame, lancia incantesimi elementali e sconfiggi campioni rivali ondata dopo ondata.",
+      "controls": "Tocca le carte abilità e i comandi d'attacco per colpire i nemici, raccogliere bottino e potenziare il tuo eroe tra un round e l'altro."
+    },
+    "tr": {
+      "title": "Kahraman Düello Arenası",
+      "description": "Taktiksel bir fantastik düello arenasına çıkın; kılıçları geliştirin, element büyüleri yapın ve rakip şampiyonları dalga dalga alt edin.",
+      "controls": "Düşmanlara vurmak için yetenek kartlarına ve saldırılara dokunun, turlar arasında ganimetlerle kahramanınızı güçlendirin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-rpg-idle",
+    "format-anime"
+  ],
+  "genreId": "story"
+}

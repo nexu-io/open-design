@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "immortal-cultivation-rpg",
+    "title": "Immortal Path RPG"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "57d7ebbea742c27e32f85cb8c0282d9535ee81e52288a18674e286377d0d8e03"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae8dc074b9cf0d667497f2e34692d6d7d62a7468aeaadbfe45d520701229662d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a56b037dea51151ac7921d05d9802d7ba9c7eeee0d5c8b574aa66d26173cb3b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "16cff1278d0a4b24ef84820dc720f185e60a82194cace385100b1a78b2090982"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "19edf8228a59bdb055d45130ee4dba0c26a1d3b50154d0aff4cc92c62c5df365"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f30b5c1de6f1fa1fad0056262ef277022ea5f94ce20acf4f3a3220d165741cd8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b43ba79e75b8c9871d07fd1ef5f0fd8c4252431c8d1556893a9e329ae8493427"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e6b8bacfc9449ab51d383e9d6569b535152e1cc6294a5bc368f988f4aed3d722"
+    }
+  ]
+}

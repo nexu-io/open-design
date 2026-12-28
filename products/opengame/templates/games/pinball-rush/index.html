@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090915">
+  <title>Pinball Rush</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Pinball Rush arcade table">
+    <canvas id="table" aria-label="Pinball playfield. Tap the left or right half to flip, or use the arrow keys. Press Space to launch."></canvas>
+
+    <header class="hud" id="hud" hidden>
+      <button class="pause" id="pause" type="button" aria-label="Pause" title="Pause (Esc)"><span aria-hidden="true"></span></button>
+      <div class="score"><span class="hud-label">SCORE</span><strong id="score">0</strong></div>
+      <div class="objective"><span id="stage-label" class="hud-label">TABLE 01</span><strong id="goal">1,800</strong></div>
+      <div class="balls" id="balls" aria-label="3 balls remaining"><i></i><i></i><i></i></div>
+      <progress id="progress" max="100" value="0" aria-label="Score goal"></progress>
+      <div id="shots" class="shots"></div>
+    </header>
+
+    <div class="screen" id="title-screen">
+      <div class="record">BEST <strong id="best">0</strong></div>
+      <section class="title-panel" aria-labelledby="title">
+        <div class="brand" aria-hidden="true"><span></span>ARCADE PINBALL<span></span></div>
+        <h1 id="title">PINBALL <em>RUSH</em></h1>
+        <div class="stage-picker">
+          <button class="step" id="previous" type="button" aria-label="Previous table">‹</button>
+          <div class="stage-choice">
+            <label for="stage">SELECT TABLE</label>
+            <select id="stage"></select>
+          </div>
+          <button class="step" id="next" type="button" aria-label="Next table">›</button>
+        </div>
+        <button class="primary" id="play" type="button">PLAY <span aria-hidden="true"></span></button>
+      </section>
+      <div class="screen-foot"><span class="touch-copy">TAP OR SWIPE TO FLIP</span><span class="keyboard-copy">USE ARROW KEYS TO FLIP</span></div>
+    </div>
+
+    <button id="launch" class="launch" type="button" hidden><span class="launch-label">SHOOTER READY</span><span class="touch-copy">TAP TO LAUNCH</span><span class="keyboard-copy">PRESS SPACE TO LAUNCH</span></button>
+    <div id="flip-hint" class="flip-hint" hidden><span>‹ LEFT FLIP</span><span>RIGHT FLIP ›</span></div>
+
+    <div class="screen modal" id="status-screen" hidden>
+      <section class="status-panel" aria-labelledby="status-title">
+        <p id="status-kicker" class="brand"></p>
+        <h2 id="status-title"></h2>
+        <p id="status-detail"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <div class="secondary-row">
+          <button class="secondary" id="tables" type="button">Tables</button>
+          <button class="secondary" id="sound" type="button" aria-pressed="true">Sound on</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

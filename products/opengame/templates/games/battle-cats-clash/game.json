@@ -1,0 +1,102 @@
+{
+  "id": "battle-cats-clash",
+  "title": "Battle Cats Clash",
+  "description": "Deploy bizarre, lovable cat warriors from your home tower to push across the lane, smash quirky enemy waves, and topple the rival fortress.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap cat unit icons as your funds refill to summon squads and fire your base cannon at enemy lines.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "猫咪大作战",
+      "description": "魔性横版推塔猫咪大作战：召唤各具奇葩绝技的萌猫大军出击对推，攒能量放基地大炮一举推翻敌方堡垒！",
+      "controls": "随资金增长点击召唤不同兵种的猫咪出击推线，击破敌方基地即可获胜。"
+    },
+    "ja": {
+      "title": "ネコたちの大戦争",
+      "description": "自分の拠点タワーから個性豊かで愛らしい猫戦士たちを派遣し、レーンを突破し、変わった形をした敵軍を撃破し、敵の要塞を崩壊させよう！",
+      "controls": "資金が回復するにつれて猫のユニットアイコンをタップして部隊を召喚し、敵陣に向かって基地砲を発射して勝利を目指そう。"
+    },
+    "ko": {
+      "title": "고양이 대전쟁",
+      "description": "당신의 홈 타워에서 기이하면서도 사랑스러운 고양이 전사들을 파견하여 라인을 따라 전진하고, 독특한 적들을 물리치며, 적의 요새를 무너뜨리세요!",
+      "controls": "자금이 회복되면 고양이 유닛 아이콘을 탭하여 부대를 소환하고, 적진을 향해 기지 대포를 발사하세요."
+    },
+    "de": {
+      "title": "Katzengroßkampf",
+      "description": "Schicken Sie bizarre, aber liebenswerte Katzenkrieger von Ihrer Heimatfestung aus in die Schlacht, drängen Sie die feindlichen Truppen zurück, zerstören Sie ihre seltsamen Angriffswellen und erobern Sie die gegnerische Festung!",
+      "controls": "Tippen Sie auf die Symbole der Katzen-Einheiten, sobald sich Ihr Kapital erhöht – so können Sie Truppen aufrufen und die Kanonen an Ihrer Basis gegen die feindlichen Linien einsetzen."
+    },
+    "fr": {
+      "title": "Bataille des chats",
+      "description": "Déployez des guerriers félins étranges mais adorables depuis votre tour de base pour avancer le long de la ligne de combat, détruire les vagues d’ennemis originales et renverser la forteresse de votre rival.",
+      "controls": "Lorsque vos fonds se reconstituent, cliquez sur les icônes des unités de chats pour rappeler des escadrons et tirer le canon de votre base sur les lignes ennemies."
+    },
+    "ru": {
+      "title": "Котиные битвы",
+      "description": "Расставьте своих странных, но милых кошачьих воинов у своей домашней башни, чтобы они продвигались вперед по линии боя, разбивали необычные волны врагов и сносили вражеские крепости.",
+      "controls": "По мере пополнения вашего фонда нажимайте на иконки котов-бойцов, чтобы вызвать их подразделения и использовать артиллерию вашей базы против вражеских позиций."
+    },
+    "es": {
+      "title": "Gran Batalla de Gatos",
+      "description": "Despliega a estos extraños pero adorables guerreros gatunos desde tu torre base para avanzar por el camino del juego, destruir las oleadas enemigas y derribar la fortaleza rival.",
+      "controls": "Haz clic en los iconos de las unidades gatunas a medida que se recargan tus fondos para invocar escuadrones y disparar el cañón de tu base contra las líneas enemigas."
+    },
+    "pt-br": {
+      "title": "Batalha dos Gatos",
+      "description": "Desvie os estranhos, adoráveis guerreiros gatos da sua torre base para avançar pela trilha, destruir as ondas inimigas e derrubar o castelo rival.",
+      "controls": "Toque nas íconas das unidades de gato quando seus fundos se recarregarem para convocar esquadrões e disparar o canhão da sua base contra as linhas inimigas."
+    },
+    "it": {
+      "title": "Gran Battaglia dei Gatti",
+      "description": "Schiera i tuoi strani e adorabili guerrieri gatti dalla tua torre di partenza, fai avanzare le loro truppe lungo la linea di battaglia, distruggi le ondate nemiche piene di stranezze e rovescia la fortezza avversaria!",
+      "controls": "Tocca le icone delle unità felini man mano che i tuoi fondi aumentano per inviare squadre all’attacco e sparare il cannone della tua base contro le linee nemiche."
+    },
+    "tr": {
+      "title": "Kedi Savaşları",
+      "description": "Evinizin kulesinden çıkan, tuhaf ve sevimli kedi savaşçılarını kullanarak rakip hatları ele geçirin, ilginç düşman dalgalarını yıkın ve rakip kaleleri yerle bir edin!",
+      "controls": "Fonlarınız yükseldikçe farklı türdeki kedi birimlerini çağırarak hattı ilerletin ve düşman hatlarına üs topunuzu ateşleyin."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ],
+  "ads": {
+    "placements": [
+      {
+        "id": "fortress_revive",
+        "kind": "rewarded",
+        "label": "Watch ad to repair fortress 50% & push enemies back"
+      },
+      {
+        "id": "stage_clear",
+        "kind": "interstitial",
+        "label": "Interstitial between stages",
+        "minIntervalSec": 90
+      }
+    ]
+  }
+}

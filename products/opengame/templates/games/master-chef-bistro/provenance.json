@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "master-chef-bistro",
+    "title": "Master Chef Bistro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a1032f4b859ae49be48aa87c6cbb4a53c5baf22fae521797c595c6768b028013"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a61537c8a1a88db57e99e798e30bd5f52f7be8ff002ca76523c36fb2bbe7d387"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "21cdbb6508b8e7d3641f1c5e928f92a93df9239ac68c2e1f053147c4aeccbb76"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0b192da1425b9c1f630ed0ce081c3490988e6beea4dcaee539b1ef3c0bb0acd5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "44880d668f293c9663ef55330e5dd018e8ba0c55d7d1514f217e0dde719879c8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8162caaae2be762cf9a30f62468a446fd87215d90b0d1a8e7825c71e008ddc47"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "809261c0211d88d59e8dc5c2dad040f943e1659947ac2550639625445e6a7355"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c3d5945d013bd437806bf9e854b6a92524c17ad0474d7a36353443a4f911e114"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2ea78b70ec690f9d921835a5121c9a0f3ab56fdcdfac2757e6dbd98c85bd6b18"
+    }
+  ]
+}

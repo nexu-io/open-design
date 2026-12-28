@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "olby2zob1sqdgtqnu3mlj0-sv",
+    "title": "Spiral Circles"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51a3415d9ca4628e1ac557450cc63513eabbf03ddc690120650653cca6587b3c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df1933b61150fc94f1a67f8cf5fa06d26db80281acefd85c9ae2ea02648f4809"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "21d22089e8fe432ad909f7304c22d23089cee3cab170fefe21044a0811707d32"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99d15a7eacd5891d3502b2adac2563910667b6064e22a41ccf87311dca4b3c54"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b65d68de22ac660b30919368b344a2844f2e67f8c3c6df8ed0a27e93c8fa7a36"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dde0b42cf8a39e5d243aafd723b87665835195193a81b17559fb93a34257b6f4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cff5a377d7d3bc117f3221d0863c4ab91e81421cfa4c3ad1c5a27dc6a6e349f2"
+    }
+  ]
+}

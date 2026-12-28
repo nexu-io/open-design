@@ -1,0 +1,10 @@
+@font-face {
+  font-family: Inter;
+  src: url('fonts/Inter-variable-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+html, body { margin: 0; overflow: hidden; }
+#harvey-canvas { position: absolute; inset: 0; display: block; width: 1280px; height: 720px; }
+
+#soft-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 25%, rgba(0,0,0,.25) 100%); }

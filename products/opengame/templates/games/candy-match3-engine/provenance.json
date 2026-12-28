@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "candy-match3-engine",
+    "title": "Sweet Tile Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "53d58f516ff63da61a5c25a16e7d2166e26e375017b3bdb239ebfa07c2c2a6d6"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a5349eb07a836c0b855f6f53b2a4bcdcab320b63ffd96f25479421f7b6b5629e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a66f4e14ec263c09e5884dd1d795003951a33f75693afe34ca02e5361a47e84c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c5cebe5c172a53578adfafb1fafe669ae94050760d420fb0bac6840c983f22c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e5732f0017c48bdfd3f760e01f97b314a1388519f2a74bf5b49d95decc50b3a0"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a06f8ba75ac3d43515cf50578d5bf52bdf11fb99e16c6fef76cfe605d914ff53"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9df70e66ad4d89a080161e5642ca823eac291bfff8dbc50b311f3c5e29be2ab9"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a69af9a6dfcece08df6d993bf2d52aac3ef8dc69dc41db07833d9c4cfc147116"
+    }
+  ]
+}

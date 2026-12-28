@@ -1,0 +1,376 @@
+/* OpenDesign Motion adapter. The shared token JSON owns all UI colors. */
+:root[data-motion-ui] :is(input, textarea)::placeholder { color: var(--motion-placeholder); opacity: 1; }
+
+:root[data-motion-ui] .motion-timeline-zoom [data-studio-control="timeline-zoom"] { margin-inline: 0; }
+
+body { font-family: var(--motion-font-sans); font-size: var(--motion-text-md); }
+button, input, select, textarea { font-family: inherit; }
+.hf-dock { --dv-tabs-and-actions-container-height: 34px; --dv-tab-font-size: var(--motion-text-sm); --dv-tabs-and-actions-container-font-size: var(--motion-text-sm); }
+.hf-dock .dv-tabs-and-actions-container { padding: 0 6px; align-items: center; }
+/* Keep selected labels legible even when Dockview injects its theme rules later. */
+:root[data-motion-ui] .hf-dock {
+  --dv-activegroup-visiblepanel-tab-color: var(--motion-strong);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--motion-strong);
+  --dv-activegroup-hiddenpanel-tab-color: var(--motion-text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--motion-text);
+}
+:root[data-motion-ui] .hf-dock .dv-groupview .dv-tabs-container > .dv-tab.dv-active-tab { color: var(--motion-strong); font-weight: var(--motion-weight-semibold); box-shadow: none; }
+/* A single panel title has no sibling tab to switch to. */
+:root[data-motion-ui] .hf-dock .dv-groupview .dv-tabs-container:not(:has(> .dv-tab ~ .dv-tab)) > .dv-tab.dv-active-tab { box-shadow: none; cursor: default; }
+:root[data-motion-ui] .motion-player-controls button:not(.hf-od-primary):enabled { color: var(--motion-text); }
+:root[data-motion-ui] .motion-header-history-actions button:disabled { color: color-mix(in srgb, var(--motion-strong) 30%, var(--motion-panel)); opacity: 1; cursor: not-allowed; }
+:root[data-motion-ui] .motion-player-controls button:not(.hf-od-primary):enabled:hover { color: var(--motion-strong); }
+:root[data-motion-ui] .motion-player-controls button:not(.hf-od-primary)[aria-pressed="true"]:not([data-studio-control="mute"]):enabled { color: var(--motion-strong); background: light-dark(var(--motion-inset), var(--motion-chrome-active)); }
+.hf-dock .dv-tab { border-radius: 0; height: 34px; padding: 0 6px; min-width: 0; }
+:root[data-motion-ui] .hf-dock .dv-tabs-container .hf-dock-tab { gap: 4px; font-size: 11.5px; }
+.hf-dock .dv-scrollable { height: 34px; }
+.hf-dock-tab-fill { height: 34px; border-radius: 0; background: transparent; }
+.hf-dock .dv-right-actions-container { align-self: center; }
+.motion-icon { display: block; flex-shrink: 0; fill: currentColor; stroke: none; stroke-linecap: round; stroke-linejoin: round; }
+.motion-brand { display: flex; align-items: center; gap: 10px; min-width: 196px; color: var(--motion-strong); text-decoration: none; }
+.motion-brand-mark { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--motion-radius-step-7); color: var(--motion-on-action); background: var(--motion-action); }
+.motion-brand strong { display: block; font-size: var(--motion-text-heading); font-weight: var(--motion-weight-semibold); letter-spacing: -.35px; line-height: 19px; }
+.motion-brand small { display: block; font-size: var(--motion-text-step-9); color: var(--motion-dim); letter-spacing: .06em; }
+.motion-project-control { display: flex; gap: 9px; align-items: center; min-width: 0; flex: 1; }
+.motion-project-dot { width: 5px; height: 5px; background: var(--motion-accent); border-radius: 50%; flex-shrink: 0; }
+.motion-project-control select { color: var(--motion-strong); background: transparent; border: 0; padding: 8px 2px; min-width: 120px; max-width: 260px; font-size: var(--motion-text-md); text-overflow: ellipsis; }
+.motion-project-control option { color: var(--motion-text); background: var(--motion-panel); }
+.motion-save-state { display: inline-flex; align-items: center; gap: 4px; padding: 5px; border: 0; border-radius: var(--motion-radius-sm); background: transparent; color: var(--motion-dim); font-size: var(--motion-text-xs); white-space: nowrap; cursor: pointer; }
+.motion-save-state:hover { color: var(--motion-strong); background: var(--motion-hover); }
+.motion-button, .motion-icon-button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; border: 1px solid var(--motion-border); border-radius: var(--motion-radius-sm); background: var(--motion-raised); color: var(--motion-text); height: 32px; padding: 0 11px; font-size: var(--motion-text-sm); font-weight: var(--motion-weight-medium); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background var(--motion-duration-fast) ease, color var(--motion-duration-fast) ease; }
+.motion-button:hover, .motion-icon-button:hover { background: var(--motion-hover); }
+.motion-button-primary { background: var(--motion-action); border-color: var(--motion-action); color: var(--motion-on-action); }
+.motion-button-primary:hover { background: var(--motion-action-hover); }
+.motion-button-quiet, .motion-icon-button { background: transparent; border-color: transparent; }
+.motion-icon-button { width: 28px; height: 28px; padding: 0; }
+.motion-button:disabled, .motion-icon-button:disabled { opacity: .45; cursor: default; }
+.motion-button.is-active { color: var(--motion-accent); background: var(--motion-accent-soft); }
+.motion-message { background: var(--motion-warning-soft); color: var(--motion-warning); padding: 8px 18px; font-size: var(--motion-text-sm); flex-shrink: 0; }
+.motion-library { position: fixed; inset: var(--om-desktop-safe-top, 0px) 0 0 0; margin: auto; width: min(1130px, calc(100vw - 64px)); max-height: calc(100dvh - var(--om-desktop-safe-top, 0px) - 48px); padding: 36px; background: var(--motion-panel); color: var(--motion-text); border: 1px solid var(--motion-border); border-radius: var(--motion-radius-xl); box-shadow: var(--motion-shadow-lg); }
+.motion-library::backdrop { background: var(--motion-overlay); backdrop-filter: blur(4px); }
+.motion-library-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.motion-eyebrow { font-size: var(--motion-text-step-10); letter-spacing: .18em; font-weight: var(--motion-weight-semibold); color: var(--motion-dim); margin: 0 0 16px; }
+.motion-library h1 { font-family: var(--motion-font-display); font-size: var(--motion-text-display); font-weight: var(--motion-weight-medium); color: var(--motion-strong); line-height: 1.4; margin: 0; }
+.motion-library h1 span { box-shadow: inset 0 -.3em var(--motion-highlight); }
+.motion-library-intro { font-size: var(--motion-text-md); line-height: 1.8; color: var(--motion-muted); margin: 16px 0 30px; }
+.motion-template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.motion-template-card { border: 1px solid var(--motion-border); border-radius: var(--motion-radius-md); overflow: hidden; background: var(--motion-raised); }
+.motion-template-poster { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; background: var(--motion-inset); border-bottom: 1px solid var(--motion-border); }
+.motion-template-poster img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.motion-template-play { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; border-radius: 50%; width: 40px; height: 40px; background: var(--motion-panel); color: var(--motion-strong); box-shadow: var(--motion-shadow-sm); opacity: 0; transition: opacity var(--motion-duration-fast); }
+.motion-template-poster:hover .motion-template-play, .motion-template-poster:focus-visible .motion-template-play { opacity: 1; }
+.motion-template-duration { position: absolute; right: 10px; bottom: 10px; padding: 2px 6px; background: var(--motion-panel); color: var(--motion-muted); border: 1px solid var(--motion-border); border-radius: var(--motion-radius-sm); font: 10px var(--motion-font-mono); }
+.motion-template-content { padding: 20px; }
+.motion-template-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--motion-dim); font: 10px var(--motion-font-mono); margin-bottom: 12px; }
+.motion-template-meta span:first-child { color: var(--motion-accent); font-family: var(--motion-font-sans); }
+.motion-template-content h2 { font-size: var(--motion-text-step-18); font-weight: var(--motion-weight-semibold); color: var(--motion-strong); margin: 0 0 10px; }
+.motion-template-content p { color: var(--motion-muted); font-size: var(--motion-text-sm); line-height: 1.8; min-height: 44px; margin: 0 0 24px; }
+.motion-template-content .motion-button { width: 100%; justify-content: space-between; }
+.motion-library-foot { display: flex; justify-content: space-between; gap: 16px; margin-top: 26px; font-size: var(--motion-text-xs); line-height: 1.7; color: var(--motion-dim); }
+.motion-library-credit { white-space: nowrap; }
+.motion-error { color: var(--motion-danger); }
+.motion-connection { display: grid; place-content: center; gap: 14px; height: 100%; text-align: center; background: var(--motion-bg); color: var(--motion-dim); }
+@media(max-width: 1120px) { .motion-save-state { display: none; } }
+@media(max-width: 900px) { .motion-library { padding: 28px; width: calc(100vw - 32px); } .motion-template-grid { gap: 12px; } .motion-template-content { padding: 14px; } }
+@media(max-width: 650px) { .motion-library { width: calc(100vw - 20px); max-height: calc(100dvh - var(--om-desktop-safe-top, 0px) - 20px); padding: 22px; } .motion-library h1 { font-size: var(--motion-text-step-26); } .motion-template-grid { grid-template-columns: 1fr; } .motion-template-content p { min-height: 0; } .motion-library-foot { display: block; } .motion-library-credit { display: block; margin-top: 8px; } }
+@media(prefers-reduced-motion: reduce) { .motion-button, .motion-icon-button, .motion-template-play { transition: none; } }
+
+.motion-preview-well { margin: 0; border: 0; background: var(--motion-bg); }
+.motion-preview-frame { box-shadow: none; }
+:root[data-motion-ui] .motion-asset-thumbnail { background: var(--motion-inset); }
+.motion-asset-name-input { box-sizing: border-box; width: 100%; min-width: 0; padding: 2px 4px; border: 1px solid var(--motion-border-strong); border-radius: var(--motion-radius-sm); background: var(--motion-inset); color: var(--motion-strong); font-size: var(--motion-text-step-10); line-height: 14px; outline: none; }
+.motion-asset-name-input[aria-invalid="true"] { border-color: var(--motion-danger); }
+
+/* The sash stays transparent around the one-pixel divider. */
+:root[data-motion-ui] .hf-dock .dv-split-view-container > .dv-sash-container > .dv-sash,
+:root[data-motion-ui] .hf-dock .dv-split-view-container > .dv-sash-container > .dv-sash:is(:hover, :active, :focus-visible) { background: transparent; }
+.hf-dock .dv-sash::after { content: ''; position: absolute; pointer-events: none; background: transparent; transition: background 120ms; }
+.hf-dock .dv-horizontal > .dv-sash-container > .dv-sash::after { width: 1px; height: 100%; top: 0; left: 2px; }
+.hf-dock .dv-vertical > .dv-sash-container > .dv-sash::after { height: 1px; width: 100%; left: 0; top: 2px; }
+.hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after { background: var(--motion-accent); }
+
+/* Shared Slider styling for transport seek and timeline zoom preserves host tokens and hit areas. */
+:root[data-motion-ui] [data-studio-control="seek-preview"] [data-slider-control]:not([data-disabled]),
+:root[data-motion-ui] [data-studio-control="timeline-zoom"] [data-slider-control]:not([data-disabled]) { cursor: pointer; }
+:root[data-motion-ui] [data-studio-control="seek-preview"] [data-slider-control][data-disabled] { cursor: default; }
+:root[data-motion-ui] [data-studio-control="timeline-zoom"] [data-slider-control][data-disabled] { cursor: not-allowed; }
+:root[data-motion-ui] [data-studio-control="timeline-zoom"] [data-slider-control] > div { background: var(--motion-border-strong); }
+:root[data-motion-ui] [data-studio-control="timeline-zoom"] [data-slider-control] > div > div:first-child { background: var(--motion-text); }
+:root[data-motion-ui] [data-studio-control="timeline-zoom"] [data-slider-control] > div > div:last-child { width: var(--motion-space-6); height: var(--motion-space-6); background: var(--motion-text); box-shadow: none; }
+
+/* The preview seek slider inherits its progress fill and track height from the host transport. */
+:root[data-motion-ui] [data-studio-control="seek-preview"] [data-slider-control] { height: var(--motion-space-28); }
+:root[data-motion-ui] [data-studio-control="seek-preview"] [data-slider-control] > div {
+  height: var(--preview-seek-track-height, var(--motion-space-2));
+  background: var(--motion-border-strong);
+}
+:root[data-motion-ui] [data-studio-control="seek-preview"] [data-slider-control] > div > div:first-child {
+  background: var(--preview-progress-fill, var(--motion-brand));
+}
+:root[data-motion-ui] [data-studio-control="seek-preview"] [data-slider-control] > div > div:last-child {
+  background: var(--preview-progress-fill, var(--motion-text));
+  box-shadow: none;
+}
+
+/* Product chrome occupies one row; Studio owns all editor panels below it. */
+.motion-studio-header { flex-wrap: wrap; min-height: 52px; height: auto; gap: 20px; padding: 10px 16px; }
+.motion-studio-header > div:first-child { min-width: 0; gap: 16px; }
+.motion-studio-header > div:last-child { flex-shrink: 0; flex-wrap: wrap; max-width: 100%; margin-left: auto; gap: 10px; }
+.motion-studio-header .motion-brand { min-width: 0; flex-shrink: 0; }
+.motion-studio-header .motion-project-control { gap: 8px; }
+.motion-studio-header .motion-project-control select { height: 30px; padding: 0 3px; min-width: 100px; max-width: 240px; font-size: var(--motion-text-sm); }
+.motion-studio-header .motion-workspace-actions { display: flex; align-items: center; gap: 2px; padding-right: 12px; margin-right: 2px; border-right: 1px solid var(--motion-border); }
+.motion-studio-header .motion-button { height: 28px; padding: 0 9px; font-size: var(--motion-text-xs); }
+.motion-studio-header [data-testid="header-export"] { background: var(--motion-action); color: var(--motion-on-action); }
+.motion-studio-header [data-testid="header-export"]:enabled:hover { background: var(--motion-action-hover); }
+:root[data-motion-studio] .motion-player-controls .motion-player-play:enabled { color: var(--motion-accent); }
+:root[data-motion-studio] .motion-player-play svg { fill: currentColor; }
+@media(max-width: 1100px) {
+  .motion-studio-header { gap: 12px; padding-inline: 12px; }
+  .motion-studio-header > div:first-child { gap: 10px; }
+  .motion-studio-header > div:last-child { gap: 6px; }
+  .motion-studio-header .motion-project-control select { min-width: 80px; max-width: 180px; }
+  .motion-studio-header .motion-workspace-actions { padding-right: 6px; }
+}
+@media(max-width: 760px) {
+  .motion-studio-header { flex-wrap: wrap; gap: 8px; }
+  .motion-studio-header > div:first-child, .motion-studio-header > div:last-child { width: 100%; }
+  .motion-studio-header > div:last-child { justify-content: flex-end; flex-wrap: wrap; row-gap: 6px; }
+  .motion-studio-header .motion-workspace-actions { margin-right: auto; }
+}
+
+.motion-connections { width: min(760px, calc(100vw - 32px)); }
+.motion-connection-hosts, .motion-connection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.motion-connection-description { font-size: var(--motion-text-sm); line-height: 1.7; margin: 18px 0; color: var(--motion-muted); }
+.motion-connection-code { white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.8 var(--motion-font-mono); background: var(--motion-inset); border: 1px solid var(--motion-border); border-radius: var(--motion-radius-md); padding: 16px; margin: 16px 0; }
+.motion-connections details { margin-top: 24px; font-size: var(--motion-text-sm); }
+.motion-connections summary { cursor: pointer; color: var(--motion-muted); }
+
+.motion-history-actions { display: flex; align-items: center; gap: 2px; }
+.motion-history-actions > button, .motion-history-actions > span > button { width: 28px; height: 28px; }
+.motion-history-actions .motion-button { width: auto; }
+.motion-layout-menu { min-width: 224px; }
+.motion-menu-label { padding: 7px 9px 4px; color: var(--motion-dim); font-size: var(--motion-text-step-10); }
+.motion-menu-hint { max-width: 224px; padding: 8px 9px 5px; color: var(--motion-dim); font-size: var(--motion-text-step-10); line-height: 1.6; }
+.motion-history-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--motion-text); font-size: var(--motion-text-sm); }
+.motion-history-toolbar { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--motion-border); }
+.motion-history-toolbar-compact { padding: 4px 12px 12px; }
+.motion-history-toolbar strong { display: block; margin-bottom: 5px; font-size: var(--motion-text-md); font-weight: var(--motion-weight-semibold); }
+.motion-history-toolbar > div > span { display: block; color: var(--motion-dim); font-size: var(--motion-text-xs); line-height: 1.6; }
+.motion-history-toolbar .motion-button { font-size: var(--motion-text-xs); height: 28px; }
+.motion-history-filters { display: flex; flex-shrink: 0; gap: 4px; padding: 10px 12px; }
+.motion-history-filters button { padding: 5px 9px; border: 0; border-radius: var(--motion-radius-sm); background: transparent; color: var(--motion-muted); font-size: var(--motion-text-xs); cursor: pointer; }
+.motion-history-filters button[aria-pressed="true"] { color: var(--motion-strong); background: light-dark(var(--motion-inset), var(--motion-chrome-active)); font-weight: var(--motion-weight-semibold); }
+.motion-history-filters span { margin-left: 4px; font: 10px var(--motion-font-mono); }
+.motion-history-list { flex: 1; min-height: 70px; overflow: auto; padding: 0 8px 8px; }
+.motion-history-entry { display: block; width: 100%; margin-bottom: 4px; padding: 10px; border: 1px solid transparent; border-radius: var(--motion-radius-sm); background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.motion-history-entry:hover { background: var(--motion-hover); }
+.motion-history-entry[aria-pressed="true"] { background: light-dark(var(--motion-inset), var(--motion-chrome-active)); border-color: var(--motion-border); }
+.motion-history-entry-heading { display: flex; align-items: center; gap: 6px; }
+.motion-history-entry-heading strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--motion-text-sm); font-weight: var(--motion-weight-medium); }
+.motion-history-badge { flex-shrink: 0; border: 1px solid var(--motion-border); border-radius: var(--motion-radius-step-3); padding: 1px 4px; color: var(--motion-muted); font-size: var(--motion-text-step-9); }
+.motion-history-badge-latest { border-color: transparent; background: var(--motion-accent-soft); color: var(--motion-accent); }
+.motion-history-entry-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 6px; color: var(--motion-dim); font-size: var(--motion-text-step-10); line-height: 1.6; }
+.motion-history-empty { padding: 24px 12px; color: var(--motion-control-disabled); text-align: center; line-height: 1.8; }
+.motion-history-detail { flex-shrink: 0; padding: 14px 16px; border-top: 1px solid var(--motion-border); background: light-dark(var(--motion-panel), var(--motion-floating-surface)); }
+.motion-history-detail-title { margin-bottom: 8px; color: var(--motion-muted); font-size: var(--motion-text-xs); }
+.motion-history-detail ul { max-height: 90px; overflow: auto; margin: 0 0 14px; padding: 0; list-style: none; }
+.motion-history-detail li { display: flex; gap: 12px; align-items: center; padding: 3px 0; font-size: var(--motion-text-step-10); }
+.motion-history-detail code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10px/1.6 var(--motion-font-mono); }
+.motion-history-detail li > span { color: var(--motion-dim); flex-shrink: 0; }
+.motion-history-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.motion-history-detail .motion-button { flex: 1; height: 29px; padding-inline: 8px; font-size: var(--motion-text-xs); }
+.motion-history-detail p { margin: 10px 0 0; color: var(--motion-dim); font-size: var(--motion-text-step-10); line-height: 1.7; }
+.motion-history-peek { margin-top: 12px; padding: 10px; border-radius: var(--motion-radius-md); background: var(--motion-inset); border: 1px solid var(--motion-border-subtle); display: grid; gap: 8px; }
+.motion-history-peek-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--motion-radius-sm); background: var(--motion-raised); border: 1px solid var(--motion-border); color: var(--motion-strong); font-size: var(--motion-text-step-10); font-weight: var(--motion-weight-medium); }
+.motion-history-peek-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--motion-text-step-10); color: var(--motion-muted); }
+.motion-history-peek-files { max-height: 110px; overflow: auto; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.motion-history-peek-code { max-height: 180px; overflow: auto; margin: 0; padding: 8px; border-radius: var(--motion-radius-sm); background: var(--motion-panel); border: 1px solid var(--motion-border-subtle); font: 11px/1.5 var(--motion-font-mono); color: var(--motion-text); white-space: pre-wrap; word-break: break-word; }
+.motion-history-message { padding: 8px 16px; font-size: var(--motion-text-xs); line-height: 1.7; }
+@media(max-width: 1300px) {
+  .motion-studio-header { gap: 10px; }
+  .motion-studio-header > div:last-child { gap: 5px; }
+  .motion-studio-header .motion-project-control select { max-width: 155px; }
+  .motion-studio-header .motion-save-state { display: none; }
+}
+@media(max-width: 1040px) {
+  .motion-studio-header { flex-wrap: wrap; gap: 8px; }
+  .motion-studio-header > div:first-child, .motion-studio-header > div:last-child { width: 100%; }
+  .motion-studio-header > div:last-child { justify-content: flex-end; }
+  .motion-studio-header .motion-workspace-actions { margin-right: auto; }
+  .motion-studio-header .motion-save-state { display: inline-flex; }
+}
+
+.motion-language-button { flex-shrink: 1; min-width: 0; white-space: nowrap; }
+.motion-language-button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.motion-language-menu { width: 180px; max-width: calc(100vw - 24px); }
+:root[data-motion-ui] .hf-od-floating-surface.motion-language-menu {
+  max-height: min(280px, calc(100dvh - 24px), var(--available-height, 280px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--motion-floating-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  outline: none;
+  box-shadow: var(--motion-shadow-md);
+}
+.motion-language-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+
+/* Preview identity follows the live composition, including full-video navigation. */
+:root[data-motion-ui] .motion-composition-card[aria-current="true"] { background: light-dark(var(--motion-inset), var(--motion-chrome-active)); }
+:root[data-motion-ui] .motion-composition-card[aria-current="true"] .motion-composition-name { color: var(--motion-strong); font-weight: var(--motion-weight-semibold); }
+
+.motion-composition-placeholder { background: var(--motion-inset); color: var(--motion-dim); }
+.motion-composition-placeholder-mark {
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url('../../../packages/design-system/brand/loading-mark.svg') center / contain no-repeat;
+  mask: url('../../../packages/design-system/brand/loading-mark.svg') center / contain no-repeat;
+}
+
+:root[data-motion-ui] .hf-od-floating-surface.motion-speed-menu { background: var(--motion-floating-surface); border: 0; outline: none; box-shadow: var(--motion-shadow-sm); }
+
+:root[data-motion-ui] .hf-od-floating-surface.motion-preview-zoom-menu {
+  width: max-content;
+  max-width: var(--available-width);
+  min-width: 96px;
+  background: var(--motion-floating-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  outline: none;
+  box-shadow: var(--motion-shadow-sm);
+}
+
+/* Compact header layout is maintained in application.css. */
+.motion-studio-header-compact .motion-header-history-actions,
+.motion-studio-header-compact .motion-header-history-actions > .motion-history-actions { gap: 4px; }
+.motion-studio-header-compact .motion-header-history-actions { position: relative; }
+.motion-studio-header-compact .motion-header-history-actions::after { content: ""; position: absolute; top: 50%; right: -8px; width: 1px; height: 16px; transform: translateY(-50%); background: var(--motion-border); pointer-events: none; }
+.motion-studio-header-compact .motion-workspace-actions { padding-right: 0; margin-right: 0; border-right: 0; }
+.motion-community-link { flex-shrink: 0; }
+.motion-community-link img { display: block; }
+.motion-workspace-actions .motion-icon { color: var(--motion-strong); }
+/* Measure the editor host, including when it sits beside an open sidebar. */
+@container (max-width: 700px) {
+  .motion-studio-header-compact .motion-template-label { display: none; }
+  .motion-studio-header-compact .motion-header-history-actions::after { display: none; }
+  .motion-studio-header-compact .motion-workspace-actions .motion-button {
+    width: 28px;
+    padding: 0;
+  }
+}
+
+/* Wrap complete tool groups at their intrinsic widths, including translated
+ * caption states. Keep the slider and both zoom buttons together. */
+.motion-timeline-toolbar-shell .motion-timeline-icon-controls > div {
+  flex-wrap: wrap;
+  row-gap: var(--motion-space-4);
+}
+.motion-timeline-toolbar-shell .motion-timeline-icon-controls > div > div {
+  flex: none;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+
+@container (max-width: 640px) {
+  .motion-timeline-media-actions { flex-shrink: 0; }
+  .motion-timeline-icon-controls > div > div { gap: 0; }
+  .motion-timeline-caption-actions { gap: 0; }
+  :root[data-motion-ui] .motion-timeline-zoom { margin-inline: var(--motion-space-8) 0; }
+}
+
+@container (max-width: 580px) {
+  .motion-timeline-status-control > span { display: none; }
+  :root[data-motion-ui] .motion-timeline-toolbar-shell .motion-timeline-zoom [data-studio-control="timeline-zoom"] { width: var(--motion-space-32); }
+}
+
+/* Below the combined minimum width, center the two rows as a single block. */
+@container (max-width: 537px) {
+  .motion-timeline-toolbar-shell .motion-timeline-icon-controls > div > div {
+    margin-inline: auto;
+    gap: var(--motion-space-2);
+  }
+  .motion-timeline-caption-actions { gap: var(--motion-space-4); }
+}
+
+@container (max-width: 480px) {
+  .motion-studio-header-centered .motion-community-link { display: none; }
+  .motion-studio-header-centered .motion-github-link { min-height: 28px; width: 28px; padding: 0; }
+  .motion-studio-header-centered .motion-github-link > span { display: none; }
+  .motion-studio-header.motion-studio-header-centered > div:last-child { gap: var(--motion-space-8); }
+}
+
+@container (max-width: 420px) {
+  .motion-studio-header.motion-studio-header-centered { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--motion-space-6); }
+  .motion-studio-header.motion-studio-header-centered > div:last-child { gap: var(--motion-space-8); }
+  .motion-header-brand img { width: 72px; }
+}
+
+/* Timeline menus use the shared floating surface and the same menu typography. */
+:root[data-motion-ui] .hf-od-floating-surface.motion-context-menu {
+  font-family: var(--motion-font-sans);
+  background: var(--motion-floating-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  box-shadow: var(--motion-shadow-sm);
+}
+:root[data-motion-ui] .motion-context-menu [role="menuitem"] {
+  min-height: 28px;
+  padding: 6px 8px;
+  border-radius: var(--motion-radius-sm);
+  font-family: inherit;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-regular);
+  line-height: 16px;
+}
+:root[data-motion-ui] .motion-context-menu [role="group"] { border-color: var(--motion-border); }
+:root[data-motion-ui] .motion-context-menu [role="menuitem"]:not([data-tone="danger"]):is(:hover, :focus-visible) { background: var(--motion-hover); }
+
+/* Empty projects keep the preview mounted, but offer an actionable blank state. */
+.motion-preview-empty { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; overflow: auto; background: var(--motion-bg); color: var(--motion-text); padding: 20px; }
+.motion-preview-empty-content { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 360px; min-width: 0; margin: auto; text-align: center; }
+.motion-preview-empty-content p { margin: 0; font-size: var(--motion-text-body); line-height: 1.6; overflow-wrap: anywhere; }
+.motion-preview-empty-content button { min-height: 36px; }
+
+.motion-conflict-notice { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 94; width: min(420px, calc(100% - 32px)); max-height: calc(100% - 80px); overflow: auto; padding: 12px 16px; border-radius: var(--motion-radius-lg); background: var(--motion-panel); color: var(--motion-text); box-shadow: var(--motion-shadow-md); font-size: var(--motion-text-sm); line-height: 1.6; }
+.motion-conflict-notice p { margin: 0; overflow-wrap: anywhere; }
+.motion-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.motion-conflict-actions button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+/* Empty titles and lanes reuse the populated timeline's column and row geometry. */
+.motion-empty-timeline { position: absolute; left: 0; right: 12px; color: var(--motion-muted); font-size: var(--motion-text-xs); line-height: 1.25; pointer-events: none; }
+.motion-empty-timeline-label { position: absolute; inset-block: 0; left: 0; display: flex; align-items: center; padding: 0 6px; color: color-mix(in srgb, var(--motion-muted) 50%, var(--motion-panel)); }
+.motion-empty-timeline-lane { position: absolute; right: 0; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--motion-border); border-radius: var(--motion-radius-sm); }
+.motion-empty-timeline.is-drag-over .motion-empty-timeline-lane { border-color: var(--motion-accent); color: var(--motion-accent); }
+
+.motion-panel-empty-content { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+/* Compact secondary import control for the asset browser. */
+:root[data-motion-ui] button.motion-import-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; height: 28px; min-height: 28px; padding: 0 8px; border: 1px solid var(--motion-border); border-radius: var(--motion-radius-step-6); background: var(--motion-raised); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-medium); line-height: 16px; white-space: nowrap; }
+:root[data-motion-ui] button.motion-import-button:enabled { color: var(--motion-strong); }
+:root[data-motion-ui] button.motion-import-button:enabled:hover { background: var(--motion-hover); }
+/* The toolbar owns the single separator above both populated and empty timelines. */
+:root[data-motion-ui] :is([data-timeline-element-count], .motion-timeline-empty) { border-top: 0; }
+.motion-assets-empty-drop { width: min(240px, 100%); min-height: 132px; padding: 24px 16px; border: 1px dashed var(--motion-border); border-radius: var(--motion-radius-md); }
+
+/* Passive empty hints share the disabled-control tone in both themes. */
+.motion-panel-empty-content { color: color-mix(in srgb, var(--motion-strong) 30%, var(--motion-panel)); font-size: var(--motion-text-sm); line-height: 1.5; }
+.motion-panel-empty-content :is(svg, p) { color: inherit; font-size: inherit; }
+:root[data-motion-ui] .motion-timeline-zoom [data-odui-component="slider"][data-disabled],
+:root[data-motion-ui] .motion-timeline-zoom [data-odui-component="slider"][data-disabled] [data-slider-control] { cursor: not-allowed; }
+
+/* The outlined Import button needs spacing, not another divider. */
+:root[data-motion-ui] .motion-timeline-media-actions { border-left: 0; padding-left: 0; }
+:root[data-motion-ui] .motion-timeline-zoom { margin-right: 0; }
+:root[data-motion-ui] .motion-timeline-zoom::after { display: none; }
+
+.motion-sidebar-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--motion-border-strong) transparent;
+}
+
+.motion-editor-layout-menu { width: min(240px, calc(100vw - 16px)); max-height: var(--available-height); overflow-y: auto; }

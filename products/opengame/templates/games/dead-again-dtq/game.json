@@ -1,0 +1,80 @@
+{
+  "id": "dead-again-dtq",
+  "title": "Dead Again",
+  "description": "Dead Again is an intense action game where you fight to survive against relentless waves of zombies, vampires, ghosts, and other terrifying creatures. Armed with your skills and whatever weapons you can find, you must defend yourself as the enemies grow stronger and more aggressive over time. Every moment you survive pushes your limits further, forcing you to react faster and fight smarter. The challenge never stops, and neither does the onslaught. How long can you hold out against the darkness? Survive as long as you can… because in the end, it’s only a matter of time before you are DEAD AGAIN.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/c1efb1a86cc15e552bbeaf543bc174243ac607589cccb68bb0dbb872fbe5d64f",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "死里逃生",
+      "description": "《死里逃生》是一款节奏紧张的动作生存游戏，你将在尸潮、吸血鬼、幽灵等恐怖怪物的无尽围攻下浴血求生。凭借战斗技巧与搜寻到的武器拼死防守，而敌人也会随着时间推移变得愈发凶猛强大。每一秒的坚持都在挑战你的极限，迫使你做出更快的反应与更聪明的战斗选择。在黑暗吞噬一切之前，你能撑多久？全力活下去吧。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Dead Again",
+      "description": "ゾンビや吸血鬼、ゴーストなど恐ろしい怪物たちの容赦ない波状攻撃に立ち向かう緊迫のサバイバルアクション！手に入る武器と己のスキルを駆使し、時間とともに凶暴化する敵の猛攻を生き延びよう。闇の中でどこまで耐えられるか――すべては再び倒れる「DEAD AGAIN」までの挑戦だ。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Dead Again",
+      "description": "좀비, 뱀파이어, 유령 등 끔찍한 괴물들의 끊임없는 공세 속에서 살아남아야 하는 격렬한 액션 게임입니다. 시간이 지날수록 강해지고 거세지는 적들에 맞서 손에 넣은 무기와 실력으로 버텨내세요. 어둠 속에서 얼마나 오래 살아남을 수 있을까요? 결국 다시 쓰러질 때까지 치열한 생존 싸움이 계속됩니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Dead Again",
+      "description": "Dead Again ist ein intensives Actionspiel, in dem du gegen unerbittliche Wellen aus Zombies, Vampiren, Geistern und anderen Schrecken ums Überleben kämpfst. Nutze dein Können und jede verfügbare Waffe, während die Gegner immer stärker werden. Wie lange hältst du der Dunkelheit stand, bevor du erneut fällst?",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Dead Again",
+      "description": "Dead Again est un jeu d'action intense où vous luttez pour survivre face à des vagues incessantes de zombies, vampires, fantômes et autres créatures terrifiantes. Armé de vos réflexes et de tout ce que vous trouverez, tenez bon face à des ennemis toujours plus féroces avant de succomber à nouveau.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Dead Again",
+      "description": "Напряжённый экшен на выживание против бесконечных волн зомби, вампиров, призраков и других жутких тварей. Используйте навыки и любое найденное оружие, ведь враги с каждой минутой становятся сильнее и быстрее. Как долго вы продержитесь во тьме, прежде чем снова погибнете?",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Dead Again",
+      "description": "Dead Again es un intenso juego de acción en el que luchas por sobrevivir contra oleadas implacables de zombis, vampiros, fantasmas y otras criaturas aterradoras. Usa tu habilidad y cualquier arma que encuentres mientras los enemigos se vuelven más fuertes y agresivos. ¿Cuánto resistirás antes de caer otra vez?",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Dead Again",
+      "description": "Dead Again é um jogo de ação intenso no qual você luta para sobreviver a ondas implacáveis de zumbis, vampiros, fantasmas e outras criaturas aterrorizantes. Use suas habilidades e todas as armas que encontrar enquanto os inimigos ficam mais fortes. Quanto tempo você aguenta antes de morrer de novo?",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Dead Again",
+      "description": "Dead Again è un intenso gioco d'azione in cui lotti per sopravvivere a ondate implacabili di zombi, vampiri, fantasmi e altre creature spaventose. Affidati alle tue abilità e alle armi che trovi mentre i nemici diventano sempre più feroci. Quanto riuscirai a resistere prima di cadere di nuovo?",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Dead Again",
+      "description": "Zombiler, vampirler, hayaletler ve diğer korkunç yaratıkların bitmeyen dalgalarına karşı hayatta kalmaya çalıştığınız yoğun bir aksiyon oyunu. Düşmanlar giderek güçlenirken yeteneklerinizi ve bulduğunuz silahları kullanın. Karanlığa karşı ne kadar dayanabilirsiniz?",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

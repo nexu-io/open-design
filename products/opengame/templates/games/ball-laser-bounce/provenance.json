@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ball-laser-bounce",
+    "title": "Ball Laser Bounce"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "11dfc4cd21ced3d55c724abe1c55441f6f6f686dcc6fad6b93f6dfcaff85428c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6dbba29e0dd53528a1bfdf61399cd5653ffd330544bf811177f5a7f9ea3208b3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e72d1325e941037d5d344d7e880c21aa3976c9fdd5edbd9599cd2e940d56ff30"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1bfb46cd1fb45ae14e95ee7a794dd61568c2f7f1fd7ddf2dff5d4496043ef09f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c8610591ad45f260ee60c8bf9d5ea6cb3b083888bcd7d61e6bbbee730fb05f0e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eb474bf76c0701af80f3615225725594da54d92beb6032dce85e6e35699be2c2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d0130ac0e9b5d9130176992f442ffa182a14cfd656875f7bcb99e5a75d6f6dac"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7caa44b7bf9c03e40ed907646c24c3d9e7493aedf0d40446345a2383d3579329"
+    }
+  ]
+}

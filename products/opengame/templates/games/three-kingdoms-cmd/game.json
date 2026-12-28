@@ -1,0 +1,87 @@
+{
+  "id": "three-kingdoms-cmd",
+  "title": "Three Kingdoms Commander",
+  "description": "Lead legendary Three Kingdoms generals in punchy tactical skirmishes—summon cavalry, archers, and siege units at the right beat to storm rival castles.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap troop cards and general skills to deploy formations and overwhelm enemy armies.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "三国听我指挥",
+      "description": "热血Q版策略对战三国听我指挥：率领关羽张飞赵云排兵布阵，调遣步骑弓兵一路攻城拔寨横扫三国战场！",
+      "controls": "点击底部兵种与名将技能卡牌出兵冲锋，克制敌阵攻破敌方大本营。"
+    },
+    "ja": {
+      "title": "三国、私の指揮に従え",
+      "description": "伝説的な三国時代の将軍たちを率いて、タイミングを見計らって騎兵、弓兵、攻城部隊を動員し、敵の城を攻略しよう。",
+      "controls": "部隊カードや名将スキルをタップして編成を構築し、敵軍を圧倒しましょう。"
+    },
+    "ko": {
+      "title": "삼국, 내 지휘를 따르세요",
+      "description": "전설적인 삼국시대 장수들을 이끌고 박진감 넘치는 전술적 교전에 참여하세요. 적절한 타이밍에 기병대, 궁수대, 공성 부대를 동원하여 적의 성을 공격하세요.",
+      "controls": "트룹 카드와 장수 스킬을 탭하여 부대를 배치하여 적군을 압도하세요."
+    },
+    "de": {
+      "title": "Drei Reiche, folgen Sie meinen Befehlen",
+      "description": "Führen Sie legendäre Generäle der Drei Reiche in dynamischen taktischen Gefechten an – rufen Sie zu geeigneten Zeitpunkten Kavallerie, Bogenschützen und Belagerungseinheiten herbei, um die Burgen der Gegner zu stürmen.",
+      "controls": "Klicken Sie auf Truppen- und Generalfähigkeitskarten, um Formationen aufzustellen und feindliche Armeen zu überwältigen."
+    },
+    "fr": {
+      "title": "Trois Royaumes, suivez mes ordres",
+      "description": "Dirigez des généraux légendaires des Trois Royaumes dans des escarmouches tactiques dynamiques : appelez la cavalerie, les archers et les unités d’assaut au bon moment pour prendre d’assaut les châteaux rivaux.",
+      "controls": "Cliquez sur les cartes de troupes et les compétences de généraux pour déployer des formations et submerger les armées ennemies."
+    },
+    "ru": {
+      "title": "Три царства под моим командованием",
+      "description": "Руководите легендарными генералами эпохи Трех царств в динамичных тактических сражениях: вызывайте кавалерию, артиллерию и осадные войска в подходящий момент, чтобы штурмовать замки врагов.",
+      "controls": "Нажимайте на карты войск и навыков генералов, чтобы развернуть формации и нанести поражение вражеским армиям."
+    },
+    "es": {
+      "title": "Tres Reinos, a mis órdenes",
+      "description": "Lidera a legendarios generales de los Tres Reinos en intensos enfrentamientos tácticos: llama a caballería, arqueros y unidades de asedio en el momento justo para asaltar los castillos enemigos.",
+      "controls": "Haz clic en las tarjetas de tropas y habilidades de generales para desplegar formaciones y abrumar a los ejércitos enemigos."
+    },
+    "pt-br": {
+      "title": "Comando dos Três Reinos",
+      "description": "Lide com generais lendários dos Três Reinos em intensas batalhas táticas: convoque a cavalaria, arqueiros e unidades de cerco no momento certo para invadir os castelos rivais.",
+      "controls": "Clique nas cartas de tropas e habilidades de generais para desencadear ataques e dominar os exércitos inimigos."
+    },
+    "it": {
+      "title": "Comanda i Tre Regni con me",
+      "description": "Guida leggendari generali dei Tre Regni in incisive schermaglie tattiche: chiama a raccolta cavalleria, arcieri e unità d’assedio nel momento giusto per assediare e conquistare i castelli avversari.",
+      "controls": "Tocca le carte delle truppe e delle abilità dei generali per schierare le formazioni e sopraffare le armate nemiche."
+    },
+    "tr": {
+      "title": "Üç Krallık, Benim Komutlarıma Uyun",
+      "description": "Efsanevi Üç Krallık generallerini etkileyici taktiksel çatışmalarda yönlendirin; düşman kalelerini fethetmek için doğru zamanda süvarileri, okçuları ve kuşatma birimlerini seferber edin.",
+      "controls": "Ünite kartlarına ve komutan becerilerine tıklayarak formasyonlar oluşturun ve düşman ordularını yenin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

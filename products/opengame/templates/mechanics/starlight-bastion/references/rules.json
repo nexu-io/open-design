@@ -1,0 +1,44 @@
+{
+  "source": {
+    "game": "starlight-bastion",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/starlight-bastion/index.html",
+    "anchors": [
+      "spawn",
+      "upgrade",
+      "update"
+    ]
+  },
+  "state": [
+    "wave",
+    "enemies",
+    "remaining",
+    "crystal",
+    "player.hp",
+    "damage",
+    "rate",
+    "shield"
+  ],
+  "branches": [
+    "Charge increases damage, rapid fire reduces the shot interval, and shields heal and reduce impact damage.",
+    "A core hit removes the enemy and costs 12 × shield integrity. Player hits cost 18 × shield outside invulnerability.",
+    "An empty fifth wave wins only if the player and crystal both survive."
+  ],
+  "events": {
+    "upgradeChosen": [
+      "wave",
+      "damage",
+      "rate",
+      "shield"
+    ],
+    "crystalHit": [
+      "crystal"
+    ],
+    "defenseEnded": [
+      "wave",
+      "result"
+    ]
+  },
+  "ends": "Repel five waves. Losing the player or the crystal ends the run early.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

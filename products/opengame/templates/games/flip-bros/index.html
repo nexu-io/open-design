@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Flip Bros, a playable HTML5 game template.">
+  <title>Flip Bros</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title">
+    <canvas id="field" width="1280" height="720" aria-label="Flip Bros playfield"></canvas>
+
+    <section class="intro" id="intro" aria-labelledby="title">
+      <h1 id="title" aria-label="Flip Bros"><span>FLIP</span><span>BROS</span></h1>
+      <p>Two pilots. One switch.<br>Flip together to slip through the gates.</p>
+      <div class="launch">
+        <button class="primary" id="play" type="button">Play <span class="play-icon" aria-hidden="true"></span></button>
+        <label class="stage">Stage <select id="stage"></select></label>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Flight status" hidden>
+      <div class="flight">
+        <div><span id="flight-name"></span><strong id="score">0</strong></div>
+        <div id="shields" class="shields" role="img" aria-label="Flight shields"></div>
+      </div>
+      <progress id="progress" max="1" value="0" aria-label="Stage progress"></progress>
+      <button class="utility" id="pause" type="button" aria-label="Pause" title="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+    </section>
+
+    <p id="hint" class="hint" hidden>Tap, click, swipe or press Space to flip</p>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="summary">
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <div class="summary-actions">
+          <button class="primary" id="continue" type="button"></button>
+          <button class="utility" id="stages" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+
+    <button class="utility sound" id="sound" type="button" aria-pressed="false" aria-label="Mute sound" title="Mute sound">
+      <span class="speaker" aria-hidden="true"></span><span id="sound-label">Sound on</span>
+    </button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+{
+  "id": "olby2zob1sqdgtqnu3mlj0-sv",
+  "title": "Spiral Circles",
+  "description": "Interactive canvas toy: a dark full-screen spiral of 150 layered colored circles follows touch/drag input with smooth trailing motion. First interaction unlocks Tone.js audio, then dragging generates soft FM synth notes with delay/reverb based on movement speed. Minimal UI shows \"Touch and drag to explore the spiral\"; no scoring, levels, or end state. React runtime includes loading/timeout overlays, mobile-safe controls, and observability hooks.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/bc79c7154078d57c21224871158563459264c40a9b471ce94b7186f393754cb1",
+  "entry": "index.html",
+  "controls": "Touch and drag anywhere on the screen to move the spiral and play soft synth notes.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "螺旋光圈",
+      "description": "一款交互式画布玩具：深色全屏背景上，由 150 个叠层彩色圆圈组成的螺旋会伴随轻触与拖拽呈现出丝滑拖尾动态。首次交互将激活合成器音效，随后拖动会根据移动速度奏出带有延迟与混响的柔和调频合成音符。极简界面仅提示“轻触并拖拽探索螺旋”，不设积分、关卡或结束状态；运行时内含加载与超时遮罩、移动端安全触控及状态监控支持。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スパイラル・サークル",
+      "description": "暗いフルスクリーン上に150層のカラフルな円が描く螺旋が、タッチやドラッグに合わせて滑らかな残像とともに追従するインタラクティブ・キャンバストイです。最初の操作でオーディオが有効になり、ドラッグする速度に応じてディレイやリバーブのかかった柔らかなFMシンセ音が鳴り響きます。スコアやレベル、終了条件はなく、純粋に映像と音の変化を味わえます。",
+      "controls": "画面をタッチしてドラッグすると、螺旋が動きシンセ音が鳴ります。"
+    },
+    "ko": {
+      "title": "스파이럴 서클",
+      "description": "어두운 전체 화면 위에 150겹의 컬러 원으로 이루어진 나선이 터치와 드래그에 따라 부드러운 잔상을 남기며 따라오는 인터랙티브 캔버스 토이입니다. 첫 조작 시 오디오가 활성화되며, 움직이는 속도에 따라 딜레이와 리버브가 더해진 부드러운 FM 신스 사운드가 연주됩니다. 점수나 레벨, 종료 조건 없이 자유롭게 감상하고 탐색할 수 있습니다.",
+      "controls": "화면을 터치한 채 드래그해 나선의 움직임과 사운드를 탐색하세요."
+    },
+    "de": {
+      "title": "Spiralkreise",
+      "description": "Ein interaktives Canvas-Spielzeug: Auf einem dunklen Vollbildschirm folgt eine Spirale aus 150 farbigen Kreisen geschmeidig deinen Touch- und Ziehbewegungen. Mit der ersten Berührung wird der Ton aktiviert, sodass beim Ziehen je nach Geschwindigkeit sanfte FM-Synth-Klänge mit Delay und Hall entstehen. Ohne Punktestand, Level oder Spielende lädt alles zum freien Entdecken ein.",
+      "controls": "Berühren und ziehen, um die Spirale zu bewegen und Klänge zu erzeugen."
+    },
+    "fr": {
+      "title": "Cercles en Spirale",
+      "description": "Un jouet interactif sur canevas : sur un écran sombre en plein format, une spirale de 150 cercles colorés suit vos gestes avec une traînée fluide. La première interaction active l'audio, puis chaque glissement génère de douces notes de synthé FM avec délai et réverbération selon la vitesse. Sans score, niveau ni fin de partie, tout repose sur l'exploration sensorielle.",
+      "controls": "Touchez et faites glisser pour animer la spirale et jouer des notes."
+    },
+    "ru": {
+      "title": "Спиральные круги",
+      "description": "Интерактивная визуально-звуковая игрушка на весь экран: спираль из 150 разноцветных слоёв кругов плавно следует за касаниями и перетаскиванием на тёмном фоне. Первое касание включает звук, и движение порождает мягкие ноты FM-синтезатора с дилеем и реверберацией в зависимости от скорости. Здесь нет очков, уровней и проигрыша — только свободное созерцание.",
+      "controls": "Коснитесь экрана и ведите пальцем или курсором, чтобы управлять спиралью."
+    },
+    "es": {
+      "title": "Círculos en Espiral",
+      "description": "Un juguete interactivo en canvas a pantalla completa: sobre un fondo oscuro, una espiral de 150 círculos de colores sigue tus toques y arrastres con una estela fluida. La primera interacción activa el audio y deslizar genera suaves notas de sintetizador FM con eco y reverberación según la velocidad. Sin puntuación, niveles ni final, está pensado para explorar libremente.",
+      "controls": "Toca y arrastra por la pantalla para explorar la espiral y crear sonidos."
+    },
+    "pt-br": {
+      "title": "Círculos em Espiral",
+      "description": "Um brinquedo interativo em canvas em tela cheia: sobre um fundo escuro, uma espiral com 150 círculos coloridos acompanha seus toques e movimentos com rastro suave. O primeiro toque ativa o áudio, e arrastar gera notas suaves de sintetizador FM com delay e reverb conforme a velocidade. Sem pontuação, fases ou fim de jogo, é uma experiência livre de som e movimento.",
+      "controls": "Toque e arraste pela tela para explorar a espiral e gerar sons."
+    },
+    "it": {
+      "title": "Cerchi a Spirale",
+      "description": "Un giocattolo interattivo su canvas a schermo intero: su uno sfondo scuro, una spirale di 150 cerchi colorati segue tocco e trascinamento con scie fluide. La prima interazione attiva l'audio, poi trascinare genera morbide note synth FM con delay e riverbero in base alla velocità. Senza punteggi, livelli o fine partita, è puro relax visivo e sonoro.",
+      "controls": "Tocca e trascina sullo schermo per esplorare la spirale e suonare."
+    },
+    "tr": {
+      "title": "Sarmal Daireler",
+      "description": "Karanlık tam ekran bir yüzeyde 150 katmanlı renkli daireden oluşan bir sarmalın dokunma ve sürükleme hareketlerinizi akıcı izlerle takip ettiği etkileşimli bir deneyim. İlk dokunuş sesi etkinleştirir ve hareket hızınıza göre yankılı yumuşak FM synth notaları üretir. Puan, bölüm veya oyun sonu olmadan tamamen özgürce keşfetmek için tasarlanmıştır.",
+      "controls": "Sarmalı hareket ettirmek ve sesler üretmek için dokunup sürükleyin."
+    }
+  }
+}

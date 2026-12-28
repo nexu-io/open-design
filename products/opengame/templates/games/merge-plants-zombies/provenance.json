@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "merge-plants-zombies",
+    "title": "Merge Plants vs Zombies"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "149081a0a7950b0e86d5f21c986d6acaf94660640342b31fb647bbbecff4566a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2a144061deafd946798e458dcd50deca8377b4694b8357a00f6af078354f52e9"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b0f2ff06260dc041f672cc1212a672015361c3ce95a8dd92a79daa3801354173"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "41176f1a72334697eb864c8fd3439f8381c45f0154bca42ba6e8f44be650074c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "63bd549384c6859d36412f8561eff4832956b6317d94aa6fc35dc40bcb4cad0d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "221dbb3b7296ae01d7741c1607184bbe525ac2de8317f1daa22f40f9cda9933f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ddd71a6ce27c4ca5b63b9c18a08f7c0273527fde9ea4f49eb4b2c89ec619bc50"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b19ba29319deb41f73edf67c9d2f8c0bfcc3a4f8972e6ae6e47db9f6bfb8bac3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87405229b36c5e0bbf015fdc7484b041449efaeb14bdc3019ab53ac2d6bb0913"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+# @title: City Cargo Van
+# @desc: A delivery van with a sloping cab, cut wheel arches, rear cargo doors and inset side panels.
+# @movable:
+# @param wheelbase = 0.94 | 0.83..1.13 | Half wheelbase (m)
+wheelbase = 0.94
+
+body = (loft([
+  (0.22, [(-1.1778, -0.62), (1.1778, -0.62), (1.51, -0.4836), (1.51, 0.4836), (1.1778, 0.62), (-1.1778, 0.62), (-1.51, 0.4836), (-1.51, -0.4836)]),
+  (0.62, [(-1.2558, -0.67), (1.2558, -0.67), (1.61, -0.5226), (1.61, 0.5226), (1.2558, 0.67), (-1.2558, 0.67), (-1.61, 0.5226), (-1.61, -0.5226)]),
+  (0.82, [(-1.5, -0.64), (0.92, -0.64), (1.44, -0.51), (1.44, 0.51), (0.92, 0.64), (-1.5, 0.64)]),
+  (1.42, [(-1.44, -0.54), (0.55, -0.54), (0.82, -0.43), (0.82, 0.43), (0.55, 0.54), (-1.44, 0.54)])
+])) | cut(cyl(0.355, 0.51, segs=20, axis=y), at=[(-1 * wheelbase, -0.64, 0.3), (-1 * wheelbase, 0.64, 0.3), (1 * wheelbase, -0.64, 0.3), (1 * wheelbase, 0.64, 0.3)])
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+windshield = loft([
+  (0.89, [(1.306, -0.53), (1.413, -0.53), (1.413, 0.53), (1.306, 0.53)]),
+  (1.37, [(0.797, -0.45), (0.906, -0.45), (0.906, 0.45), (0.797, 0.45)])
+])
+  | mat("glass", color=(0.29,0.56,0.64), metallic=0.24, roughness=0.24)
+cargo_panels = (box(1.56, 0.063, 0.37) | bevel("all", 0.029) | move(-0.57, -0.602, 1.08))
+  | add(box(1.56, 0.063, 0.37) | bevel("all", 0.029) | move(-0.57, 0.602, 1.08))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+door_panels = (box(0.064, 0.43, 0.51) | bevel("all", 0.04) | move(-1.486, -0.23, 1.03))
+  | add(box(0.064, 0.43, 0.51) | bevel("all", 0.04) | move(-1.486, 0.23, 1.03))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+side_stripes = (box(1.54, 0.03, 0.078) | bevel("all", 0.012) | move(-0.59, -0.641, 0.959))
+  | add(box(1.54, 0.03, 0.078) | bevel("all", 0.012) | move(-0.59, 0.641, 0.959))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+bumpers = (box(0.18, 1.28, 0.21) | bevel("all", 0.046) | move(1.52, 0, 0.38))
+  | add(box(0.19, 1.3, 0.19) | bevel("all", 0.041) | move(-1.5, 0, 0.34))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+headlamps = (box(0.087, 0.25, 0.135) | bevel("all", 0.031) | move(1.551, -0.44, 0.626))
+  | add(box(0.087, 0.25, 0.135) | bevel("all", 0.031) | move(1.551, 0.44, 0.626))
+  | mat("emissive", color=(0.42,0.87,0.94), emissive=(0.20,0.55,0.62), roughness=0.36)
+tail_lamps = (box(0.057, 0.125, 0.163) | bevel("all", 0.03) | move(-1.526, -0.48, 0.724))
+  | add(box(0.057, 0.125, 0.163) | bevel("all", 0.03) | move(-1.526, 0.48, 0.724))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+tires = (cyl(0.3, 0.19, segs=20, axis=y) | move(-1 * wheelbase, -0.605, 0.3) | bevel("all", 0.021))
+  | add(cyl(0.3, 0.19, segs=20, axis=y) | move(-1 * wheelbase, 0.605, 0.3) | bevel("all", 0.021))
+  | add(cyl(0.3, 0.19, segs=20, axis=y) | move(1 * wheelbase, -0.605, 0.3) | bevel("all", 0.021))
+  | add(cyl(0.3, 0.19, segs=20, axis=y) | move(1 * wheelbase, 0.605, 0.3) | bevel("all", 0.021))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+wheel_hubs = (cyl(0.18, 0.032, segs=12, axis=y) | move(-1 * wheelbase, -0.703, 0.3))
+  | add(cyl(0.18, 0.032, segs=12, axis=y) | move(-1 * wheelbase, 0.703, 0.3))
+  | add(cyl(0.18, 0.032, segs=12, axis=y) | move(1 * wheelbase, -0.703, 0.3))
+  | add(cyl(0.18, 0.032, segs=12, axis=y) | move(1 * wheelbase, 0.703, 0.3))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)

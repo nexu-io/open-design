@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101721">
+  <title>Doomsday Escape</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="frame" class="frame" data-phase="title" aria-label="Doomsday Escape game">
+    <canvas id="field" width="1280" height="720" aria-label="Playfield. Drag, or use the left and right arrows, to steer."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <span class="signal-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>EVAC OPERATIONS</span>
+    </header>
+
+    <section id="title-panel" class="title-panel" aria-labelledby="title">
+      <p class="eyebrow"><span></span> EMERGENCY BROADCAST</p>
+      <h1 id="title">DOOMSDAY <em>ESCAPE</em></h1>
+      <p class="intro">Clear the streets. Bring your squad home.</p>
+      <div class="dispatch">
+        <label for="stage-select">ROUTE SELECT</label>
+        <select id="stage-select"></select>
+        <p id="brief" class="brief"></p>
+        <button id="play" class="primary" type="button"><span class="play-mark" aria-hidden="true"></span>PLAY</button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="run-head">
+        <span id="run-route" class="eyebrow"></span>
+        <strong id="run-name"></strong>
+      </div>
+      <div class="meters">
+        <div><span>SCORE</span><strong id="score">000000</strong></div>
+        <div><span>SQUAD</span><strong id="squad">01</strong></div>
+        <div class="armor-meter"><span>ARMOR</span><div id="armor" role="meter" aria-label="Armor" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4"></div></div>
+      </div>
+      <p id="run-call" class="run-call" aria-live="polite" hidden></p>
+      <div class="route-line">
+        <div class="route-readout"><span>EXTRACTION</span><strong id="remaining"></strong></div>
+        <div class="track"><div id="progress"></div></div>
+      </div>
+    </section>
+
+    <section id="result" class="result" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-kicker" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div id="result-stats"></div>
+        <div class="actions">
+          <button id="result-primary" type="button" class="primary"></button>
+          <button id="retry" type="button" class="secondary">Retry route</button>
+          <button id="routes" type="button" class="secondary">Route select</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="hint" class="hint"><strong>DRAG</strong> to steer <i></i> Auto-fire</span>
+      <div class="tools">
+        <button id="pause" type="button" class="utility" hidden>Pause</button>
+        <button id="sound" type="button" class="utility" aria-pressed="false">Sound On</button>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

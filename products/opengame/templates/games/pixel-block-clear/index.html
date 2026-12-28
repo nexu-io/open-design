@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d1b">
+  <title>Pixel Block Clear</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Pixel Block Clear">
+    <canvas id="field" aria-label="Pixel mosaic"></canvas>
+    <div class="scene">
+      <header id="title" class="title">
+        <p class="eyebrow"><span class="sigil" aria-hidden="true"></span>MOSAIC ARCADE</p>
+        <h1>PIXEL BLOCK <em>CLEAR</em></h1>
+      </header>
+
+      <section id="hud" class="hud" aria-label="Stage status" hidden>
+        <div class="hud-heading">
+          <div><p class="eyebrow" id="stage-index"></p><h2 id="stage-name"></h2></div>
+          <div class="score"><span>SCORE</span><strong id="score">0</strong></div>
+        </div>
+        <div class="progress-label"><span id="pixels"></span><span id="shot-count"></span></div>
+        <div class="progress" role="progressbar" aria-label="Pixels cleared" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+      </section>
+
+      <section id="setup" class="setup" aria-label="Start game">
+        <label for="stage-select" class="select-label">CHOOSE A STAGE</label>
+        <select id="stage-select"></select>
+        <button type="button" id="play" class="primary">Play <span aria-hidden="true">▶</span></button>
+        <p>Tap a cluster. Chain across gaps. Clear the mosaic.</p>
+      </section>
+
+      <p id="first-stage-tip" class="first-stage-tip" hidden>Large clusters can jump a one-pixel gap.</p>
+      <section id="controls" class="controls" aria-label="Game controls" hidden>
+        <p class="launcher-label" id="launcher-label">COLOR LAUNCHERS</p>
+        <div id="launchers" class="launchers" aria-labelledby="launcher-label"></div>
+        <div class="utility">
+          <button type="button" id="sound" aria-pressed="true">Sound on</button>
+          <button type="button" id="pause" aria-keyshortcuts="Escape">Pause</button>
+        </div>
+      </section>
+
+      <section id="overlay" class="overlay" aria-label="Game status" hidden>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="outcome">
+          <p class="eyebrow" id="outcome-kicker"></p>
+          <h2 id="outcome"></h2>
+          <p id="outcome-info"></p>
+          <button type="button" id="continue" class="primary"></button>
+          <div class="dialog-links">
+            <button type="button" id="retry">Restart</button>
+            <button type="button" id="menu">Stage select</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

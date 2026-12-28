@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10192b">
+  <title>Giant Rush 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Giant Rush 3D">
+    <canvas id="world" aria-label="3D track. Drag to steer. Tap to punch in the rival fight."></canvas>
+    <div class="grade" aria-hidden="true"></div>
+    <div class="popups" aria-hidden="true"></div>
+
+    <nav class="utility" aria-label="Game controls">
+      <button id="sound" class="icon-button" type="button" aria-label="Mute audio" aria-pressed="false"><span class="speaker" aria-hidden="true"></span><span class="waves" aria-hidden="true"></span></button>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause game" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+    </nav>
+
+    <section id="title-screen" class="title-screen" aria-label="Title screen">
+      <header class="wordmark">
+        <p class="kicker"><span aria-hidden="true"></span> SKYLINE SERIES <span aria-hidden="true"></span></p>
+        <h1>GIANT<br><em>RUSH <small>3D</small></em></h1>
+        <p class="subtitle" lang="zh-CN">奔跑吧巨人 3D</p>
+      </header>
+      <div class="launch glass">
+        <div class="stage-picker">
+          <button id="prev-stage" class="arrow" type="button" aria-label="Previous stage"><i aria-hidden="true"></i></button>
+          <div class="stage-label">
+            <p id="stage-number" class="eyebrow"></p>
+            <label class="stage-name">
+              <span id="stage-name"></span>
+              <select id="stage-select" aria-label="Select stage"></select>
+            </label>
+          </div>
+          <button id="next-stage" class="arrow" type="button" aria-label="Next stage"><i aria-hidden="true"></i></button>
+        </div>
+        <button id="play" class="primary" type="button">PLAY <i class="triangle" aria-hidden="true"></i></button>
+      </div>
+      <p class="launch-hint"><i aria-hidden="true"></i> DRAG TO STEER <span></span> TAP TO FIGHT</p>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run stats" hidden>
+      <div class="race-meta glass">
+        <div class="meta-row">
+          <p id="run-stage" class="eyebrow"></p>
+          <strong id="score">0</strong>
+        </div>
+        <div class="meter progress"><span id="progress"></span></div>
+        <div class="meta-row run-labels"><span id="mass"></span><span id="color-name"></span></div>
+      </div>
+    </section>
+    <div id="run-hint" class="run-hint glass" hidden><i aria-hidden="true"></i> DRAG TO STEER</div>
+    <section id="duel" class="duel" aria-label="Rival fight" hidden>
+      <div class="duel-bars glass">
+        <div class="meta-row"><span>RIVAL</span><span id="rival-value"></span></div>
+        <div class="meter"><span id="rival-health"></span></div>
+        <div class="meta-row guard-label"><span>YOUR GUARD</span><span id="guard-value"></span></div>
+        <div class="meter"><span id="guard-health"></span></div>
+      </div>
+      <button id="punch" class="primary punch" type="button">TAP TO PUNCH <i class="triangle" aria-hidden="true"></i></button>
+    </section>
+
+    <section id="end-screen" class="overlay" aria-label="Stage result" hidden>
+      <div class="result glass">
+        <p id="result-stage" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail" class="result-detail"></p>
+        <div id="result-stats" class="result-stats">
+          <div><strong id="final-score"></strong><span>SCORE</span></div>
+          <div><strong id="final-chain"></strong><span>BEST CHAIN</span></div>
+          <div><strong id="final-walls"></strong><span>WALLS</span></div>
+        </div>
+        <button id="result-primary" class="primary" type="button"></button>
+        <div class="result-actions">
+          <button id="retry" class="text-button" type="button">Restart</button>
+          <button id="menu" class="text-button" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <p id="render-error" class="render-error glass" role="alert" hidden>3D needs WebGL. Enable hardware acceleration or try a different browser.</p>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { boot } from './src/main.js';
+    boot(THREE);
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "chibi-3kingdoms",
+    "title": "Chibi Three Kingdoms"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "5de4829a7592b9ee545c1bf5ccc922d1cef022b9ad8cd2ffc0a66d2f0e5e649c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a26965a1b41a13da4ed3ef09e89acc0d164ff55a645694f90d79eb1f3cafe3a9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "657e9cce710cf03ede9313c9e9fdb68394566fa89b565be4060c20d9d0652a0a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "30b863bac2d55080a9030dd7d9d56e78a03b3ce42f2e6b085496d504fdd5cbf7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "95cd38e9ce0c3a40a25846f8b79d6d21d84fe77ae82456a99e397639bd245675"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8b92dde7898811be91a6b45b1ba2e13fd94b61335eba60d6eca5bebfc1d91f5c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2aadb15735185855897aee4af91b7ade096e428066ffdd048a7a43363c5f9bc"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dd74cc33159de06406c37d42ca90eb5fdeb00aebee63b3a287752dda585e5c6c"
+    }
+  ]
+}

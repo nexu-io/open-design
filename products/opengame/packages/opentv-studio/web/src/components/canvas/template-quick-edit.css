@@ -1,0 +1,38 @@
+.otv-quick-edit {
+  anchor-name: --otv-quick-edit;
+  position: absolute;
+  inset-block-start: var(--od-space-12);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  width: max-content;
+  max-width: calc(100% - var(--od-space-24));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--od-space-4);
+  padding: var(--od-space-4);
+  background: var(--otv-elevated);
+  color: var(--otv-text-1);
+  border: 1px solid var(--otv-border);
+  border-radius: var(--otv-radius-md);
+  box-shadow: var(--otv-shadow-md);
+}
+
+.otv-quick-edit-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-6);
+  padding-inline: var(--od-space-8) var(--od-space-12);
+  color: var(--otv-text-2);
+  border-inline-end: 1px solid var(--otv-border);
+  font-size: var(--od-text-sm);
+  font-weight: 500;
+}
+
+@media (max-width: 1100px) {
+  .otv-quick-edit-title {
+    display: none;
+  }
+}

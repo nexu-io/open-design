@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e1e2ef">
+  <title>Pill &amp; Syringe Sort</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main class="stage" id="stage">
+    <header class="mast">
+      <div class="wordmark"><i aria-hidden="true"></i><span>Capsule Lab</span></div>
+      <div class="mast-caption" id="mast-caption">Color sorting puzzle</div>
+    </header>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="title-card">
+        <h1 id="title">Pill &amp; Syringe<br><em>Sort</em></h1>
+        <p>Fill each syringe with one color.</p>
+        <div class="stage-picker">
+          <button id="previous" class="icon-button" aria-label="Previous stage"><span class="chevron left"></span></button>
+          <div class="stage-label" aria-live="polite">
+            <span id="stage-number"></span>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="forward" class="icon-button" aria-label="Next stage"><span class="chevron"></span></button>
+        </div>
+        <button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span>Play</button>
+      </div>
+    </section>
+
+    <section class="game-screen" id="game-screen" aria-label="Sorting board" hidden>
+      <header class="game-header">
+        <div class="level-name">
+          <span id="round-number"></span>
+          <h2 id="round-name"></h2>
+        </div>
+        <div class="counter"><span>Score</span><strong id="score">0</strong></div>
+        <div class="counter"><span>Moves</span><strong id="moves">0</strong></div>
+        <div class="counter"><span>Sorted</span><strong id="sorted">0</strong></div>
+      </header>
+      <div id="syringes" class="syringes" aria-label="Syringes"></div>
+      <footer class="game-footer">
+        <p id="hint" role="status"></p>
+        <nav aria-label="Game controls" class="controls">
+          <button id="undo" class="tool"><span class="undo-icon" aria-hidden="true"></span>Undo</button>
+          <button id="pause" class="tool"><span class="pause-icon" aria-hidden="true"></span>Pause</button>
+        </nav>
+      </footer>
+    </section>
+
+    <button id="mute" class="icon-button mute" aria-label="Mute sound" aria-pressed="false">
+      <span class="speaker" aria-hidden="true"></span>
+    </button>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog">
+        <div class="status-icon" id="status-icon" aria-hidden="true"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-detail"></p>
+        <button id="dialog-primary" class="primary"></button>
+        <div class="dialog-actions">
+          <button id="dialog-restart" class="tool">Restart</button>
+          <button id="dialog-stages" class="tool">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

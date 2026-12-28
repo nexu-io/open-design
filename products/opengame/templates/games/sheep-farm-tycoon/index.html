@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#22493b">
+  <title>Sheep Farm Tycoon</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="farm" class="farm" data-phase="ready" aria-label="Sheep Farm Tycoon">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <header class="toolbar">
+      <button id="sound" class="quiet" type="button" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+      <button id="pause" class="quiet" type="button" data-action="pause" hidden>Pause</button>
+    </header>
+
+    <section id="hud" class="hud" aria-label="Farm status" hidden>
+      <div class="order">
+        <div class="order-top">
+          <span class="stage-name" id="stageName"></span>
+          <span class="clock" id="clock"></span>
+        </div>
+        <div class="order-bottom">
+          <span>Sales goal</span>
+          <progress id="goal" aria-label="Sales goal"></progress>
+          <strong id="revenue"></strong>
+        </div>
+      </div>
+      <div class="inventory">
+        <div class="resource"><canvas data-icon="coin" width="64" height="64" aria-hidden="true"></canvas><div><span>Coins</span><strong id="coins"></strong></div></div>
+        <div class="resource"><canvas data-icon="sheep" width="64" height="64" aria-hidden="true"></canvas><div><span>Sheep</span><strong id="flockSize"></strong></div></div>
+        <div class="resource"><canvas data-icon="wool" width="64" height="64" aria-hidden="true"></canvas><div><span>Wool</span><strong id="wool"></strong></div></div>
+        <div class="resource"><canvas data-icon="cloth" width="64" height="64" aria-hidden="true"></canvas><div><span>Cloth</span><strong id="cloth"></strong></div></div>
+      </div>
+    </section>
+
+    <section id="controls" aria-label="Farm actions" hidden>
+      <button class="site barn" type="button" data-action="breed" aria-label="Barn, breed a lamb">Barn</button>
+      <button class="site loom" type="button" data-action="weave" aria-label="Loom, weave cloth">Loom</button>
+      <button class="site market" type="button" data-action="sell" aria-label="Market, sell cloth">Market</button>
+      <button class="site pasture" type="button" data-action="shear" aria-label="Pasture, shear sheep">Pasture</button>
+      <div class="deck">
+        <div class="deck-heading">
+          <h2>Farm work</h2>
+          <span id="streak"></span>
+        </div>
+        <div class="jobs">
+          <button class="job" type="button" data-action="breed"><canvas data-icon="sheep" width="64" height="64" aria-hidden="true"></canvas><span><strong>Breed</strong><small id="breedHint"></small></span></button>
+          <button class="job" type="button" data-action="shear"><canvas data-icon="shear" width="64" height="64" aria-hidden="true"></canvas><span><strong>Shear</strong><small id="shearHint"></small></span></button>
+          <button class="job" type="button" data-action="weave"><canvas data-icon="wool" width="64" height="64" aria-hidden="true"></canvas><span><strong>Weave</strong><small id="weaveHint"></small></span></button>
+          <button class="job" type="button" data-action="sell"><canvas data-icon="coin" width="64" height="64" aria-hidden="true"></canvas><span><strong>Sell</strong><small id="sellHint"></small></span></button>
+        </div>
+        <div class="upgrades">
+          <button type="button" data-action="upgrade_barn"><canvas data-icon="barn" width="64" height="64" aria-hidden="true"></canvas><span><strong>Expand barn</strong><small id="barnHint"></small></span></button>
+          <button type="button" data-action="upgrade_loom"><canvas data-icon="loom" width="64" height="64" aria-hidden="true"></canvas><span><strong>Upgrade loom</strong><small id="loomHint"></small></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="title" class="panel title" aria-labelledby="gameTitle">
+      <div class="seal"><canvas data-icon="sheep" width="64" height="64" aria-hidden="true"></canvas></div>
+      <h1 id="gameTitle">Sheep Farm<br><em>Tycoon</em></h1>
+      <p>Raise a flock and turn soft wool into gold.</p>
+      <label class="stage-picker">
+        <span>Stage</span>
+        <select id="stage" aria-label="Select stage"></select>
+      </label>
+      <button class="primary" type="button" data-action="start"><span aria-hidden="true" class="play-mark"></span>Play</button>
+    </section>
+
+    <div class="scrim" id="scrim" hidden></div>
+    <section id="result" class="panel result" aria-labelledby="resultTitle" hidden>
+      <div class="seal"><canvas data-icon="coin" width="64" height="64" aria-hidden="true"></canvas></div>
+      <h2 id="resultTitle"></h2>
+      <p id="resultDetail"></p>
+      <button id="continue" class="primary" type="button" data-action="resume">Resume</button>
+      <div class="result-options">
+        <button id="replay" class="quiet" type="button" data-action="restart">Restart</button>
+        <button class="quiet" type="button" data-action="home">Stages</button>
+      </div>
+    </section>
+
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>

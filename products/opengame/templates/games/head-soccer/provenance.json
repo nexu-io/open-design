@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "head-soccer",
+    "title": "Head Soccer 2022"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "85e9a36c18b2a2c6b45f99aec6e926aa712807287da32320a6ee6edde8c1cc5a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2978c40b8e8f4f6b774977723def1a26b7ad4fbdb26f7d5ad6ab130021b28944"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "19d35ad69b3f8a900b3dce9824e57c7483fe8bc6b226c4b6936db82fbc413114"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "173cb046007eb2fbcc4fcd26ed95e8e5d40a5bcaf645e875d9e3847675d05e3f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "21872c9e866573d0a731a9a7625bbddd17d7328bb76fd0cf9b8359d328f07b50"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aa1b2840aaedc77cdece50db646b4261e956e13b7d282b8a9c0aa7289506ea5a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "81205a1df41be9fa6cd0b30125182b9fe92bbd538370c052f4727bf9d00b23cd"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3a519b3557cda72b2a4befe87cce809e4a30182d484f9ae123618ba00602b88"
+    }
+  ]
+}

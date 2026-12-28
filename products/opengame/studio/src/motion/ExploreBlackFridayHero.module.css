@@ -1,0 +1,909 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  contain: layout style paint;
+  width: 100%;
+  height: calc(100dvh - 46px - var(--om-campaign-banner-height, 0px));
+  min-height: 320px;
+  display: grid;
+  place-items: center;
+  padding: 0 clamp(16px, 4vw, 56px);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--motion-black-friday-stage-black);
+  color: var(--motion-black-friday-ink-light);
+  transition: height 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.heroCollapsed {
+  height: var(--hero-collapsed-height, clamp(420px, calc((100dvh - 46px - var(--om-campaign-banner-height, 0px)) * 0.65), 640px));
+}
+
+.hero[data-instant="true"],
+.hero[data-instant="true"] .editorial,
+.hero[data-instant="true"] .scrollHairline {
+  transition: none;
+}
+
+/* Hold signature entrance keyframes until Explore actually becomes active */
+.hero[data-intro-active="false"] .stageGlow,
+.hero[data-intro-active="false"] .kicker,
+.hero[data-intro-active="false"] .serifRoman,
+.hero[data-intro-active="false"] .serifItalic,
+.hero[data-intro-active="false"] .cnHeadline,
+.hero[data-intro-active="false"] .thinClockRow,
+.hero[data-intro-active="false"] .metaLine,
+.hero[data-intro-active="false"] .actions,
+.hero[data-intro-active="false"] .scrollHint {
+  animation-play-state: paused;
+}
+
+/* Pause infinite ambient loops whenever the hero is scrolled offscreen or in a background tab */
+.hero[data-playing="false"] .ctaBeam::before,
+.hero[data-playing="false"] .scrollHairline::after,
+.heroCollapsed .scrollHairline::after {
+  animation-play-state: paused;
+}
+
+/* 3D Perspective Infinite Corridor — pure template media walls + dark void rhythm */
+.corridorStage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: calc(100dvh - 46px - var(--om-campaign-banner-height, 0px));
+  min-height: 580px;
+  transform: translateY(-50%);
+  z-index: 0;
+  contain: layout style paint;
+  perspective: var(--corridor-perspective, 600px);
+  perspective-origin: 50% 50%;
+  overflow: hidden;
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.heroCollapsed .corridorStage {
+  transform: translateY(calc(-50% + 14px));
+}
+
+.corridorCamera {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.wall {
+  --corridor-grid-line: color-mix(in srgb, var(--motion-black-friday-ink-light) 22%, transparent);
+  --corridor-void-fill: color-mix(in srgb, var(--motion-black-friday-ink-light) 3%, var(--motion-black-friday-stage-black));
+  position: absolute;
+  display: grid;
+  gap: 0;
+  padding: 0;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+  pointer-events: auto;
+  will-change: opacity;
+  background: var(--motion-black-friday-stage-black);
+}
+
+.wallLeft {
+  left: 0;
+  top: 0;
+  width: var(--corridor-tile-z, 210px);
+  height: 100%;
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(var(--corridor-rows, 3), 1fr);
+  transform-origin: left center;
+  transform: rotateY(90deg);
+}
+
+.wallRight {
+  right: 0;
+  top: 0;
+  width: var(--corridor-tile-z, 210px);
+  height: 100%;
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(var(--corridor-rows, 3), 1fr);
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+}
+
+.wallTop {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--corridor-tile-z, 210px);
+  grid-template-columns: repeat(var(--corridor-cols, 5), 1fr);
+  grid-template-rows: 1fr;
+  transform-origin: center top;
+  transform: rotateX(-90deg);
+}
+
+.wallBottom {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: var(--corridor-tile-z, 210px);
+  grid-template-columns: repeat(var(--corridor-cols, 5), 1fr);
+  grid-template-rows: 1fr;
+  transform-origin: center bottom;
+  transform: rotateX(90deg);
+}
+
+.tileVoid {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--corridor-void-fill);
+}
+
+.tileLogo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--corridor-void-fill);
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.tileLogoInner {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  opacity: 0.9;
+  transform: rotate(var(--tile-rot, 0deg)) scale(0.96);
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.tileLogoBadge {
+  width: 54px;
+  height: 54px;
+  padding: 10px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: var(--motion-radius-xl);
+  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 92%, var(--motion-black-friday-cream));
+}
+
+.tileLogoImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.tileLogoName {
+  font-family: var(--motion-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--motion-black-friday-ink-light) 68%, transparent);
+}
+
+.tileLogo:hover {
+  z-index: 2;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--motion-black-friday-flame) 18%, transparent) 0%,
+    color-mix(in srgb, var(--motion-neutral-n11) 96%, transparent) 78%
+  );
+}
+
+.tileLogo:hover .tileLogoInner {
+  opacity: 1;
+  transform: rotate(0deg) scale(1.1);
+}
+
+.tileArt {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--motion-black-friday-stage-black);
+}
+
+/* Crisp continuous 1px architectural grey grid hairlines across every wall, ring seam, and corner */
+.wallLeft > * {
+  border-right: 1px solid var(--corridor-grid-line);
+  border-bottom: 1px solid var(--corridor-grid-line);
+}
+
+.wallLeft > :first-child {
+  border-top: 1px solid var(--corridor-grid-line);
+}
+
+.wallRight > * {
+  border-left: 1px solid var(--corridor-grid-line);
+  border-bottom: 1px solid var(--corridor-grid-line);
+}
+
+.wallRight > :first-child {
+  border-top: 1px solid var(--corridor-grid-line);
+}
+
+.wallTop > * {
+  border-bottom: 1px solid var(--corridor-grid-line);
+}
+
+.wallTop > :not(:last-child) {
+  border-right: 1px solid var(--corridor-grid-line);
+}
+
+.wallBottom > * {
+  border-top: 1px solid var(--corridor-grid-line);
+}
+
+.wallBottom > :not(:last-child) {
+  border-right: 1px solid var(--corridor-grid-line);
+}
+
+.tileArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0.7;
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.tileArt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--motion-black-friday-ink-light) 48%, transparent);
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.tileArt:hover {
+  z-index: 2;
+}
+
+.tileArt:hover::after {
+  opacity: 1;
+}
+
+.tileArt:hover img {
+  opacity: 1;
+  transform: scale(1.045);
+}
+
+/* Whisper-soft redlight ambient stage wash breathing in during intro */
+.stageGlow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 44% 30% at 50% 54%,
+    color-mix(in srgb, var(--motion-black-friday-vermilion) 13%, transparent) 0%,
+    color-mix(in srgb, var(--motion-black-friday-flame) 5%, transparent) 52%,
+    transparent 80%
+  );
+  animation: stageGlowBreathe 1.4s cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+.voidVignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 38% 42% at 50% 50%,
+      color-mix(in srgb, var(--motion-black-friday-stage-black) 97%, transparent) 0%,
+      color-mix(in srgb, var(--motion-black-friday-stage-black) 90%, transparent) 48%,
+      color-mix(in srgb, var(--motion-black-friday-stage-black) 38%, transparent) 78%,
+      transparent 100%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--motion-black-friday-stage-black) 36%, transparent) 0%,
+      transparent 10%,
+      transparent 82%,
+      var(--motion-workspace) 100%
+    );
+}
+
+/* High-fashion editorial centerpiece */
+.editorial {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 760px);
+  max-width: 100%;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 16px;
+  pointer-events: none;
+  transform-origin: center center;
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.heroCollapsed .editorial {
+  transform: translateY(10px) scale(var(--hero-collapsed-scale, 0.94));
+}
+
+.heroCollapsed .headline {
+  gap: 6px;
+}
+
+.heroCollapsed .thinClockRow {
+  margin-top: 2px;
+}
+
+.heroCollapsed .actions {
+  margin-top: 2px;
+}
+
+/* Clean wide-tracked uppercase sans eyebrow */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 1;
+  color: color-mix(in srgb, var(--motion-black-friday-ink-light) 56%, transparent);
+  animation: fadeLift 680ms cubic-bezier(0.16, 1, 0.3, 1) 420ms both;
+}
+
+.kickerText {
+  letter-spacing: 0.36em;
+  padding-left: 0.36em;
+}
+
+.headline {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.serifDisplay {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.2em;
+  font-family: var(--motion-font-campaign-display);
+  font-size: clamp(56px, 7.8vw, 98px);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+  color: var(--motion-black-friday-ink-light);
+}
+
+/* Crisp optical dolly-focus settle on Create */
+.serifRoman {
+  font-style: normal;
+  animation: dollyFocus 860ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+/* 35mm film-halation overexposure peak -> silky milky-white settle on Unlimited */
+.serifItalic {
+  font-style: italic;
+  padding-right: 0.08em;
+  color: var(--motion-black-friday-ink-light);
+  text-shadow:
+    0 0 6px color-mix(in srgb, var(--motion-black-friday-ink-light) 92%, transparent),
+    0 0 16px color-mix(in srgb, var(--motion-black-friday-ink-light) 68%, transparent),
+    0 0 32px color-mix(in srgb, var(--motion-black-friday-cream) 46%, transparent),
+    0 0 58px color-mix(in srgb, var(--motion-black-friday-flame) 28%, transparent);
+  animation: filmHalationExpose 1.15s cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
+}
+
+/* Airy tracking-expansion reveal on subtitle line; tighter tracking & stronger weight for Latin/Cyrillic */
+.cnHeadline {
+  --headline-tracking-start: 0.06em;
+  --headline-tracking-end: 0.29em;
+  font-family: var(--motion-font-sans);
+  font-size: clamp(20px, 2.3vw, 30px);
+  font-weight: 100;
+  line-height: 1.24;
+  letter-spacing: var(--headline-tracking-end);
+  padding-left: var(--headline-tracking-end);
+  text-wrap: balance;
+  max-width: 100%;
+  color: color-mix(in srgb, var(--motion-black-friday-ink-light) 92%, transparent);
+  animation: trackingExpand 920ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both;
+}
+
+.modelName {
+  white-space: nowrap;
+}
+
+.hero[data-script="cjk"] .cnHeadline {
+  --headline-tracking-start: 0.04em;
+  --headline-tracking-end: 0.16em;
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 200;
+}
+
+.hero[data-script="latin"] .cnHeadline {
+  --headline-tracking-start: 0.01em;
+  --headline-tracking-end: 0.055em;
+  font-size: clamp(16px, 1.85vw, 23px);
+  font-weight: 300;
+}
+
+/* Ultralight harmonized REDLIGHT countdown */
+.thinClockRow {
+  --redlight: color-mix(in srgb, var(--motion-black-friday-vermilion) 76%, var(--motion-black-friday-flame));
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 8px 0 0;
+  color: var(--redlight);
+  animation: clockIgnite 780ms cubic-bezier(0.16, 1, 0.3, 1) 660ms both;
+}
+
+.thinClockItem {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.thinClockUnit {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  min-width: clamp(44px, 5vw, 62px);
+}
+
+.thinClockDigits {
+  font-family: var(--motion-font-sans);
+  font-size: clamp(28px, 3.3vw, 40px);
+  font-weight: 200;
+  line-height: 0.94;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  color: var(--redlight);
+  text-shadow:
+    0 0 12px color-mix(in srgb, var(--redlight) 52%, transparent),
+    0 0 28px color-mix(in srgb, var(--motion-black-friday-vermilion) 28%, transparent);
+}
+
+.thinClockLabel {
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-step-9);
+  font-weight: 300;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+  line-height: 1;
+  color: color-mix(in srgb, var(--motion-black-friday-ink-light) 38%, transparent);
+}
+
+.thinClockColon {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  height: clamp(26px, 3.1vw, 37px);
+  padding: 0 clamp(8px, 1.1vw, 14px);
+}
+
+.thinColonSq {
+  width: 3px;
+  height: 3px;
+  background: color-mix(in srgb, var(--redlight) 82%, transparent);
+  display: block;
+}
+
+.metaLine {
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  max-width: 100%;
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-sm);
+  font-weight: 200;
+  letter-spacing: 0.1em;
+  padding-left: 0.1em;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--motion-black-friday-ink-light) 56%, transparent);
+  animation: fadeLift 720ms cubic-bezier(0.16, 1, 0.3, 1) 920ms both;
+}
+
+.hero[data-script="latin"] .metaLine {
+  font-weight: 300;
+  letter-spacing: 0.025em;
+  padding-left: 0.025em;
+}
+
+.metaGroup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  row-gap: 4px;
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+}
+
+.metaBar {
+  width: 1px;
+  height: 10px;
+  margin: 0 11px;
+  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 26%, transparent);
+  flex: none;
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  pointer-events: auto;
+  animation: ctaArrive 780ms cubic-bezier(0.16, 1, 0.3, 1) 1040ms both;
+}
+
+/* Primary CTA: Animated Border Beam (1px orbiting luminous filament around obsidian core) */
+.ctaBeam {
+  --beam-ember: color-mix(in srgb, var(--motion-black-friday-vermilion) 82%, var(--motion-black-friday-flame));
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 1px;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, transparent);
+  text-decoration: none;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--motion-black-friday-stage-black) 76%, transparent);
+  transition:
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+  white-space: nowrap;
+}
+
+.ctaBeam::before {
+  content: '';
+  position: absolute;
+  width: 240%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 255deg,
+    var(--beam-ember) 295deg,
+    var(--motion-black-friday-cream) 334deg,
+    var(--motion-black-friday-ink-light) 348deg,
+    transparent 360deg
+  );
+  animation: beamSpin 3.8s linear infinite;
+  pointer-events: none;
+}
+
+.ctaBeamInner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 30px;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-black-friday-stage-black) 92%, var(--motion-black-friday-ink-light));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, transparent);
+  color: var(--motion-black-friday-ink-light);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-body);
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.hero[data-script="latin"] .ctaBeamInner {
+  letter-spacing: 0.03em;
+  padding: 0 26px;
+}
+
+.ctaArrow {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: block;
+  opacity: 0.72;
+  transition:
+    transform var(--motion-duration-fast) var(--motion-ease-out),
+    opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.ctaBeam:hover {
+  box-shadow:
+    0 14px 36px color-mix(in srgb, var(--motion-black-friday-stage-black) 78%, transparent),
+    0 0 28px color-mix(in srgb, var(--beam-ember) 34%, transparent);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+
+.ctaBeam:hover .ctaBeamInner {
+  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, var(--motion-black-friday-stage-black));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-black-friday-ink-light) 24%, transparent);
+}
+
+.ctaBeam:hover .ctaArrow {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+/* Minimal breathing scroll cue at the bottom edge of the full-bleed hero */
+.scrollHint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 2;
+  border: 0;
+  background: transparent;
+  padding: 8px 18px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: fadeLift 720ms cubic-bezier(0.16, 1, 0.3, 1) 1280ms both;
+}
+
+.heroCollapsed .scrollHint {
+  pointer-events: none;
+}
+
+.scrollHint:hover .scrollHairline {
+  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 28%, transparent);
+}
+
+.scrollHairline {
+  position: relative;
+  width: 1px;
+  height: 26px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 12%, transparent);
+  transition:
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.heroCollapsed .scrollHairline {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.scrollHairline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--motion-black-friday-ink-light) 70%, transparent) 62%,
+    transparent 100%
+  );
+  animation: scrollPulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) 1.5s infinite;
+}
+
+.hero :is(a, button):focus-visible {
+  outline: 1.5px solid var(--motion-black-friday-cream);
+  outline-offset: 3px;
+}
+
+/* Signature Opening Keyframes — compositor-only (transform & opacity) so the 3D corridor stays 60fps */
+@keyframes dollyFocus {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes filmHalationExpose {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.95);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes trackingExpand {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scaleX(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+}
+
+@keyframes clockIgnite {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ctaArrive {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes stageGlowBreathe {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes beamSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fadeLift {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes scrollPulse {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(200%);
+    opacity: 0;
+  }
+}
+
+@container discovery (max-width: 720px) {
+  .hero {
+    min-height: min(480px, calc(100dvh - 46px - var(--om-campaign-banner-height, 0px)));
+    padding: 40px 16px 56px;
+  }
+  .heroCollapsed {
+    height: auto;
+    min-height: 340px;
+    padding: 36px 16px 40px;
+  }
+  .heroCollapsed .editorial {
+    gap: 12px;
+    transform: none;
+  }
+  .corridorStage {
+    min-height: min(480px, calc(100dvh - 46px - var(--om-campaign-banner-height, 0px)));
+  }
+  .serifDisplay {
+    font-size: clamp(40px, 11.5cqi, 60px);
+  }
+  .cnHeadline {
+    --headline-tracking-end: 0.16em;
+    font-size: 17px;
+  }
+  .hero[data-script="latin"] .cnHeadline {
+    --headline-tracking-end: 0.03em;
+    font-size: 15px;
+  }
+  .ctaBeamInner {
+    padding: 0 22px;
+    font-size: var(--motion-text-md);
+  }
+  .voidVignette {
+    background:
+      radial-gradient(
+        ellipse 56% 56% at 50% 50%,
+        var(--motion-black-friday-stage-black) 0%,
+        color-mix(in srgb, var(--motion-black-friday-stage-black) 92%, transparent) 58%,
+        transparent 100%
+      ),
+      linear-gradient(180deg, transparent 86%, var(--motion-workspace) 100%);
+  }
+}
+
+@media (max-height: 680px) {
+  .hero {
+    padding-block: 24px 44px;
+  }
+  .editorial {
+    gap: 12px;
+  }
+  .heroCollapsed .editorial {
+    transform: translateY(4px) scale(var(--hero-collapsed-scale, 0.84));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .editorial,
+  .scrollHairline {
+    transition: none;
+  }
+  .stageGlow,
+  .kicker,
+  .serifRoman,
+  .serifItalic,
+  .cnHeadline,
+  .thinClockRow,
+  .metaLine,
+  .actions,
+  .scrollHint,
+  .scrollHairline::after,
+  .ctaBeam::before {
+    animation: none;
+  }
+}

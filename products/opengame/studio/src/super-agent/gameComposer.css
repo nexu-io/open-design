@@ -1,0 +1,665 @@
+/* Align Game Studio landing with the latest Design Studio & Motion Studio framed composer visual system. */
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] {
+  --sa-composer-max-width: clamp(840px, 70cqi, 960px);
+  min-block-size: 0;
+  margin-block-start: 0;
+  gap: var(--motion-space-18);
+  padding-block-start: clamp(var(--od-space-40), 5vh, var(--od-space-56));
+}
+
+.om-sa-stream[data-mode='game']:has([data-game-layout='tabs']) {
+  background-image: none;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero {
+  gap: var(--motion-space-6);
+  padding: var(--motion-space-16) var(--motion-space-24) var(--motion-space-16);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero-copy {
+  gap: var(--motion-space-10);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero-copy h2 {
+  font-weight: var(--motion-weight-bold);
+  letter-spacing: -0.025em;
+  line-height: 1.16;
+  color: var(--motion-strong);
+}
+
+@media (forced-colors: none) {
+  @supports (background-clip: text) {
+    :root:not([data-theme='paper'], [data-theme='light']) .om-sa-stream[data-mode='game'] [data-game-layout='tabs'] .om-sa-mode-hero-copy h2 {
+      background-image: linear-gradient(to bottom, var(--motion-neutral-n0) 32%, var(--motion-neutral-n3) 53%, var(--motion-neutral-n6) 90%);
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-showcase-panel {
+  margin-block-start: var(--motion-space-24);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-composer-group {
+  gap: 0;
+}
+
+/* Extend the translucent tab frame around the inline composer, matching Design Studio. */
+.om-sa-mode-composer-group:has(> .om-sa-game-deck) {
+  --sa-frame-surface: light-dark(var(--motion-inset), color-mix(in srgb, white 5.5%, transparent));
+  --sa-frame-edge: var(--motion-space-4);
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(max-content, 1fr));
+  width: auto;
+  max-width: none;
+  gap: 0;
+  margin-inline: calc(-1 * var(--sa-frame-edge));
+  margin-bottom: calc(-1 * var(--r6));
+  padding-inline: var(--od-space-10);
+  padding-block: var(--motion-space-6) calc(var(--motion-space-6) + var(--r6));
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--motion-radius-step-28) var(--motion-radius-step-28) 0 0;
+  background: var(--sa-frame-surface);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-sa-game-genre-strip.om-sa-game-deck[data-sweep]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    mask-image: linear-gradient(black calc(100% - var(--r6)), transparent);
+    --sa-sheen: light-dark(color-mix(in srgb, white 80%, transparent), color-mix(in srgb, white 11%, transparent));
+    background-image: linear-gradient(108deg,
+      transparent 8%, color-mix(in srgb, var(--sa-sheen) 20%, transparent) 32%,
+      var(--sa-sheen) 52%, color-mix(in srgb, var(--sa-sheen) 20%, transparent) 70%, transparent 92%);
+    background-repeat: no-repeat;
+    background-size: 44% 100%;
+    animation: om-sa-game-tab-sweep 5s linear infinite;
+  }
+
+  @keyframes om-sa-game-tab-sweep {
+    from { background-position: -80% 0; }
+    38%, 100% { background-position: 180% 0; }
+  }
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  flex: 0 0 auto;
+  gap: var(--motion-space-6);
+  height: 34px;
+  min-height: 34px;
+  padding-block: 0;
+  padding-inline: var(--od-space-10);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--motion-radius-sm);
+  color: var(--motion-muted);
+  font-size: var(--od-text-md);
+  font-weight: var(--motion-weight-regular);
+  white-space: nowrap;
+  transform: none;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card:focus-visible {
+  outline: 2px solid var(--motion-strong);
+  outline-offset: 1px;
+}
+
+/* Pure, shadow-free state polish matching Design Studio & Motion Studio tabs. */
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card:is(:enabled:hover, :active):not([aria-pressed='true']) {
+  color: var(--motion-strong);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card[aria-pressed='true'] {
+  --scene-icon-accent: var(--motion-brand);
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-semibold);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card[aria-pressed='true']:hover {
+  background: transparent;
+  box-shadow: none;
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-art {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  max-width: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  transform: none;
+  transform-origin: right center;
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-art:dir(rtl) {
+  transform-origin: left center;
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-art > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card:hover .om-sa-game-genre-art,
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card[data-active] .om-sa-game-genre-art {
+  transform: none;
+  outline: none;
+}
+
+.om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-name {
+  display: inline-block;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+@container sa-stream (max-width: 860px) {
+  .om-sa-game-genre-strip.om-sa-game-deck {
+    padding-inline: var(--od-space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .om-sa-game-genre-strip.om-sa-game-deck .om-sa-game-genre-card {
+    padding-inline: var(--od-space-8);
+    font-size: var(--od-text-sm);
+    gap: var(--od-space-5);
+  }
+}
+
+/* Integrated Game Studio composer card sitting directly inside the translucent tab frame. */
+.om-sa-stream[data-mode='game'] .om-sa-dock-slot[data-position='inline'] {
+  position: relative;
+  z-index: 4;
+}
+
+.om-sa-game-deck + .om-sa-dock-slot[data-position='inline'] .om-sa-composer[data-game-integrated] {
+  position: relative;
+  isolation: isolate;
+  padding: var(--motion-space-16);
+  border-radius: var(--r6);
+  border: 1px solid transparent;
+  background: var(--od-bg);
+  box-shadow: none;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-game-deck + .om-sa-dock-slot[data-position='inline'] .om-sa-composer[data-game-integrated]:focus-within {
+  border-color: color-mix(in srgb, var(--od-strong) 14%, transparent);
+  box-shadow: none;
+}
+
+.om-sa-game-deck + .om-sa-dock-slot[data-position='inline'] .om-sa-composer[data-game-integrated]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: calc(-1px - var(--sa-frame-edge));
+  top: calc(var(--r6) - 1px);
+  border: var(--sa-frame-edge) solid var(--sa-frame-surface);
+  border-top: 0;
+  border-radius: 0 0 var(--motion-radius-step-28) var(--motion-radius-step-28);
+}
+
+.om-sa-dock-slot[data-position='inline'] .om-sa-composer[data-game-integrated] .om-sa-composer-editor {
+  min-height: clamp(72px, 6cqi, 84px);
+  padding-inline: var(--od-space-2);
+}
+
+.om-sa-composer[data-game-integrated] .om-sa-composer-bar {
+  flex-wrap: wrap;
+  padding-top: var(--od-space-2);
+  gap: var(--od-space-8);
+}
+
+.om-sa-composer[data-game-integrated] .om-sa-composer-tools {
+  gap: var(--od-space-6);
+}
+
+.om-sa-composer[data-game-integrated] .om-sa-composer-icon-btn[data-mention-trigger='plus'] {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+}
+
+.om-sa-composer[data-game-integrated] .om-sa-composer-icon-btn[data-mention-trigger='plus']:hover:not(:disabled) {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 12%, transparent), var(--motion-hover));
+}
+
+/* Borderless click-only ghost selects in the Game Studio composer footer, matching Design & Marketing Studio. */
+.om-sa-game-footer-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-2);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger] {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 var(--od-space-8);
+  gap: var(--od-space-4);
+  border: 0;
+  border-radius: var(--od-radius-md);
+  background: transparent;
+  color: var(--motion-muted);
+  box-shadow: none;
+  font-size: var(--od-text-sm);
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger] > svg,
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger] .om-sa-pill-swap > svg,
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger] .om-sa-pill-ratio-icon {
+  color: currentColor;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger] .om-sa-pill-chevron {
+  opacity: 0.6;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger]:hover:not(:disabled) {
+  background: transparent;
+  border: 0;
+  color: var(--motion-muted);
+  box-shadow: none;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger]:is([data-active], [data-open]),
+.om-sa-stream[data-mode='game'] .om-sa-game-footer-controls .om-sa-composer-top-pill[data-ghost-trigger]:is([data-active], [data-open]):hover:not(:disabled) {
+  background: transparent;
+  border: 0;
+  color: var(--motion-strong);
+  box-shadow: none;
+  font-weight: var(--motion-weight-medium);
+}
+
+/* Align Game Studio's send button proportions and arrow glide with Design & Marketing Studio. */
+:root[data-motion-ui][data-motion-studio] .om-sa-stream[data-mode='game'] .om-sa-dock-slot .om-sa-send-btn.hf-od-primary {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  border-radius: var(--motion-radius-full);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms var(--motion-ease-out),
+    box-shadow 180ms var(--motion-ease-out);
+
+  & .om-sa-send-arrow {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  &:disabled {
+    opacity: 1;
+    background: var(--od-strong);
+    color: var(--od-bg);
+  }
+
+  &:disabled[data-sending] {
+    opacity: .6;
+  }
+
+  &:enabled:is(:hover, :focus-visible) {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--motion-strong) 20%, transparent);
+
+    & .om-sa-send-arrow {
+      transform: translateY(-1.5px);
+    }
+  }
+
+  &:enabled:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Match Design Studio & Motion Studio prompt typography and compact/expanded floating dock geometry. */
+.om-sa-stream[data-mode='game'] .om-sa-dock-slot:has(.om-sa-composer[data-game-integrated]) {
+  & .om-sa-composer-editor,
+  & .om-sa-dock-summary {
+    color: var(--od-dim);
+    font-size: var(--motion-text-body);
+    font-weight: var(--motion-weight-regular);
+  }
+
+  & .om-sa-composer-editor:focus,
+  & .om-sa-dock-summary:focus-visible {
+    color: var(--od-strong);
+    font-weight: var(--motion-weight-medium);
+  }
+
+  &[data-position='compact'] .om-sa-dock-frame {
+    width: min(480px, calc(100% - var(--motion-space-32)));
+    height: calc(var(--motion-space-4) * 11 + 2px);
+    border-radius: var(--motion-radius-full);
+    border-color: var(--od-outline-border);
+    background: var(--od-bg);
+
+    &::before { content: none; }
+
+    & > .om-sa-send-btn {
+      inset-inline-end: var(--motion-space-4);
+      bottom: var(--motion-space-4);
+    }
+  }
+
+  &[data-position='expanded'] .om-sa-dock-frame {
+    width: min(600px, calc(100% - var(--motion-space-32)));
+    border: 0;
+    border-radius: var(--r6);
+    background: var(--od-bg);
+  }
+}
+
+/* Unify Game Studio's template discovery section (nav, category filter tabs, search/sort, and gallery cards)
+   with Design Studio & Motion Studio's clean borderless gallery system. */
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-showcase-tabs .om-sa-game-showcase-tab {
+  color: var(--motion-muted);
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-showcase-tabs .om-sa-game-showcase-tab:is(:hover, :active) {
+  color: var(--motion-strong);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-showcase-tabs .om-sa-game-showcase-tab[aria-selected='true'] {
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-semibold);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-bar-surprise {
+  color: var(--motion-muted);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-bar-surprise:is(:hover, :focus-visible) {
+  color: var(--motion-strong);
+}
+
+/* Match Design Studio & Motion Studio's borderless soft-pill filter tabs instead of boxed store chips. */
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs {
+  gap: var(--motion-space-4);
+}
+
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab {
+  gap: var(--od-space-6);
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  color: var(--sa-category-ink);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  box-shadow: none;
+}
+
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab:not([data-active]):not([aria-selected='true']):hover {
+  border: 0;
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+}
+
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[aria-selected='true'],
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-active] {
+  border: 0;
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-semibold);
+  box-shadow: none;
+}
+
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-active]::before {
+  content: none;
+}
+
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured]:not([data-active]) {
+  color: var(--motion-warning);
+  font-weight: var(--motion-weight-medium);
+}
+
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured]:not([data-active]):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--motion-warning) 10%, transparent);
+  color: var(--motion-warning);
+}
+
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured][data-active],
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured][data-active]:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--motion-warning) 15%, transparent);
+  color: var(--motion-warning);
+  box-shadow: none;
+}
+
+/* Align Game Studio search & sort inputs with Design Studio's quiet search field. */
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-search,
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-sort > [role='combobox'] {
+  border-radius: var(--motion-radius-md);
+  background: light-dark(var(--motion-bg), var(--motion-inset));
+  border-color: var(--motion-border-subtle);
+  box-shadow: none;
+}
+
+/* Uniform 16:10 gallery grid & card anatomy matching Design Studio & Motion Studio (.om-sa-showcase-card). */
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-masonry {
+  gap: var(--motion-space-8);
+  margin: 0 calc(var(--motion-space-8) * -1);
+  width: calc(100% + var(--motion-space-16));
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-masonry-column {
+  gap: var(--motion-space-10);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-10);
+  padding: var(--motion-space-8);
+  border: 0;
+  border-radius: calc(var(--motion-radius-lg) + var(--od-radius-sm));
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  color: var(--motion-text);
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery']:hover {
+  background: var(--motion-hover);
+  box-shadow: none;
+  transform: translateY(-2px);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'][data-selected] {
+  background: color-mix(in srgb, var(--motion-accent) 8%, transparent);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'][data-selected]:hover {
+  background: color-mix(in srgb, var(--motion-accent) 12%, transparent);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-media {
+  position: relative;
+  width: 100%;
+  border-radius: var(--motion-radius-lg);
+  overflow: hidden;
+  background: var(--motion-inset);
+  box-shadow: var(--motion-shadow-xs);
+  transition: box-shadow var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery']:hover .om-sa-game-tile-media {
+  box-shadow: var(--motion-shadow-md);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'][data-selected] .om-sa-game-tile-media {
+  box-shadow: 0 0 0 2px var(--motion-accent), var(--motion-shadow-sm);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--motion-inset);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery']:hover .om-sa-game-tile-cover img {
+  transform: none;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-meta {
+  position: static;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  padding: 0 var(--od-space-2);
+  background: none;
+  color: var(--motion-text);
+  pointer-events: auto;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-meta .om-sa-showcase-meta {
+  flex: 1 1 auto;
+  padding: 0;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-meta strong {
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-text);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-meta small {
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery'] .om-sa-game-tile-play-meta .om-sa-showcase-action-cue {
+  display: none;
+  position: static;
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 var(--motion-space-10);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-strong);
+  color: var(--motion-bg);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.om-sa-stream[data-mode='game'] .om-sa-game-tile[data-card-style='gallery']:is(:hover, [data-playing], :has(> .om-sa-game-tile-media .om-sa-game-tile-cover:focus-visible)) .om-sa-game-tile-play-meta .om-sa-showcase-action-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-4);
+}
+
+/* Smooth left/right sliding active pill indicator across template filter tabs (Design, Motion, Game Studio). */
+.om-sa-showcase-tabs {
+  position: relative;
+  isolation: isolate;
+}
+
+.om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-active],
+  .om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[aria-selected='true'],
+  .om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-active]:is(:hover, :focus-visible),
+  .om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[aria-selected='true']:is(:hover, :focus-visible),
+  :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-active],
+  :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[aria-selected='true'],
+  :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-featured][data-active],
+  :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-featured][data-active]:is(:hover, :focus-visible) {
+    background: transparent;
+  }
+}
+
+.om-sa-showcase-tab-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--motion-radius-full);
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  will-change: transform, width;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-sa-showcase-tab-glide[data-featured='true'] {
+  background: color-mix(in srgb, var(--motion-warning) 15%, transparent);
+}
+
+.om-sa-showcase-tab-glide[data-instant='true'] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-sa-showcase-tab-glide {
+    display: none;
+  }
+}

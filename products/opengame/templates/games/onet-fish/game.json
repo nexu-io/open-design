@@ -1,0 +1,80 @@
+{
+  "id": "onet-fish",
+  "title": "Onet Fish",
+  "description": "Onet Fish is a tile-matching puzzle where you connect identical fish images through an available path to clear the board. Find two matching tiles and link them along an open route, removing every pair until all the tiles are gone. The crowded scenes grow busier as you progress.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/18da97333dd5492c04c77b58c7ff994fe88a17a48a5d3a9307757dcb34d7d1dc",
+  "entry": "index.html",
+  "controls": "Tap matching fish tiles to connect them along a clear path.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "深海鱼连连看",
+      "description": "《深海鱼连连看》是一款经典连连看益智游戏，你需要通过畅通路径连接相同的鱼类图案来消除整个棋盘。找出两张相同方块并沿无遮挡路线相连，成对消除直至清空所有方块；随着关卡推进，满屏图案也会变得愈发密集丰富。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "オネット・フィッシュ",
+      "description": "『オネット・フィッシュ』は、同じ魚の絵柄を空いているルートでつないで消していくタイルマッチパズルです。ペアになる2枚のタイルを見つけて障害物のない経路で結び、ボード上のタイルをすべて取り除きましょう。ステージが進むほど絵柄が増え、見ごたえのある盤面になっていきます。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "오넷 피시",
+      "description": "오넷 피시는 똑같은 물고기 그림 타일을 열린 경로로 연결해 보드를 비우는 타일 매칭 퍼즐입니다. 짝이 맞는 두 타일을 찾아 막히지 않은 길로 이어 모든 쌍을 제거해 보세요. 단계가 올라갈수록 타일이 더욱 빽빽해져 집중력이 필요합니다.",
+      "controls": "터치하거나 스와이프해 짝을 연결하고 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Onet Fisch",
+      "description": "Onet Fisch ist ein Tile-Matching-Puzzle, bei dem du identische Fischmotive über einen freien Weg verbindest, um das Spielfeld zu räumen. Finde zwei passende Steine, verknüpfe sie entlang einer offenen Linie und entferne jedes Paar, bis keine mehr übrig sind. Mit jedem Abschnitt werden die Felder dichter und kniffliger.",
+      "controls": "Zum Spielen tippen oder wischen und den Anweisungen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Onet Poisson",
+      "description": "Onet Poisson est un puzzle d'association de tuiles dans lequel vous reliez des poissons identiques par un chemin libre pour vider le plateau. Repérez deux tuiles identiques, connectez-les sans obstacle et éliminez toutes les paires. Les tableaux deviennent de plus en plus denses au fil de votre progression.",
+      "controls": "Touchez ou glissez pour relier les tuiles et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Онет Рыбки",
+      "description": "«Онет Рыбки» — головоломка на соединение одинаковых фишек с изображениями рыб по свободному пути. Находите пары совпадений, прокладывайте между ними открытую линию и очищайте поле до последней плитки. С каждым уровнем плиток становится больше, а искать пути — сложнее.",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Onet Peces",
+      "description": "Onet Peces es un rompecabezas de emparejar fichas en el que conectas peces idénticos mediante un camino libre para despejar el tablero. Encuentra dos fichas iguales, únelas por una ruta abierta y elimina cada pareja hasta vaciar la pantalla. Los tableros se vuelven más concurridos conforme avanzas.",
+      "controls": "Toca o desliza para conectar fichas y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Onet Peixes",
+      "description": "Onet Peixes é um quebra-cabeça de combinar peças no qual você liga peixes idênticos por um caminho livre para limpar o tabuleiro. Encontre dois blocos iguais, conecte-os por uma rota aberta e remova todos os pares até não restar nenhum. Os cenários ficam cada vez mais cheios conforme você avança.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Onet Pesci",
+      "description": "Onet Pesci è un puzzle di abbinamento in cui colleghi tessere con pesci identici lungo un percorso libero per svuotare il tabellone. Trova due tessere uguali, uniscile tramite una traiettoria aperta ed elimina ogni coppia fino a ripulire tutto. Avanzando, gli schemi diventano sempre più affollati.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Onet Balık",
+      "description": "Onet Balık, tahtayı temizlemek için aynı balık görsellerini açık bir yol üzerinden birleştirdiğiniz bir taş eşleştirme bulmacasıdır. Eşleşen iki taşı bulun, engelsiz bir rota ile bağlayın ve tüm taşlar bitene kadar çiftleri kaldırın. İlerledikçe sahneler daha kalabalık ve zorlu hale gelir.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

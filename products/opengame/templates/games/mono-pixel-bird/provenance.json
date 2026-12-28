@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mono-pixel-bird",
+    "title": "Mono Pixel Bird"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1b950c63ce805ab4d7d88f27f3419de909a9963513b8780b548213c1ccf721d4"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c5ec7e3a15ea7121e7672c2d7cada77070d5b3cd13923a3a1605302dc79b8b67"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "be73d57479a74e18107958afdc69e92451f9b18657869648c773f8ea061a031e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e9d5bd0d6b7aaeb41a304e6269da7f9ed0bd51147f2ab1795316ffadf4842e6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2f08b85b6e40ad8ec013685b6b01e11d2df1928ce8b95c639c696cb67e01ef8e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e1912496f46da091763b9f1527463cef3a5b54c07ca84c6fd0562d14f264056"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0d4df74eaa71f0dadbc1799fa4ebecc6710cd33c9ac47acccc2ecee9f23cc4fe"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1bb88cc2dc353903c3983fd848e0e096cdf9cea9e22b04dc88775189a5dee2c5"
+    }
+  ]
+}

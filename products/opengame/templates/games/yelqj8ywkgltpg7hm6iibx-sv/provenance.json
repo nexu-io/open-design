@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "yelqj8ywkgltpg7hm6iibx-sv",
+    "title": "Hanging Net"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c59551f7aa4b5c78fa9be013f24885e5c53592878ea1943cab592a4d3db0859f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2898b7e15fc401eb1838eed09dda4e2838af94f7a1dee4238e46c3f1f9872ba7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a0ddd1a9c01f1bbc93311bc2d3df336a1846ae663420d030e99693a726bd0200"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "03a2d3d09a3dde977322f66255835a08277eb1700b64f5db530a4bffe804027d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5621d3c4c183f01e871026ced90a3e66a048a5b4c81b8ab121fe8101b764aa3e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8acd8e3eaf2d46c636e81ffaaad3d08e65a5777ffba47aa47927406f6bce1c05"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2912bccae52d9e9836f445780a391e891c3381086350bc64edecfb7c24332a16"
+    }
+  ]
+}

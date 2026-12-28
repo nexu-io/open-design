@@ -1,0 +1,88 @@
+{
+  "id": "classic-jigsaw",
+  "title": "Classic Jigsaw",
+  "description": "Unwind with crisp interlocking jigsaw puzzles—drag curved pieces across the table, snap matching edges together, and reveal vibrant full-screen illustrations.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag scattered jigsaw pieces onto their matching positions on the board; correctly placed neighbors lock together smoothly.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典拼图游戏",
+      "description": "轻松治愈的经典拼图体验：拖动精美插画碎片对准凹凸接口咔哒拼合，一步步还原完整高清大图。",
+      "controls": "拖动散落的拼图碎片至正确位置，相邻正确碎片会自动吸附锁定，拼完一整幅画即通关。"
+    },
+    "ja": {
+      "title": "クラシックジグソーゲーム",
+      "description": "クリアで連動するジグソーパズルでリラックスしましょう。曲がったピースをテーブルの上で動かし、ぴったりと合う端を合わせると、鮮やかなフルスクリーンのイラストが現れます。",
+      "controls": "ボード上の適切な位置に散らばっているジグソーピースをドラッグして置くと、隣り合う正しいピース同士が自動的に吸着して固定されます。全てのピースを配置し終えるとクリアです。"
+    },
+    "ko": {
+      "title": "클래식 조각말 게임",
+      "description": "날렵하게 맞물리는 클래식 조각판 게임으로 긴장을 풀어보세요. 곡선형 조각들을 테이블 위에서 움직여 맞는 가장자리들을 딱 맞추면, 생생한 풀스크린 일러스트레이션이 드러납니다.",
+      "controls": "흩어진 조각난 퍼즐 조각들을 보드 위의 맞는 위치로 드래그하세요. 올바르게 배치된 인접한 조각들은 자동으로 서로 달라붙어 고정됩니다. 전체 그림을 완성하면 클리어됩니다."
+    },
+    "de": {
+      "title": "Klassisches Puzzlespiel",
+      "description": "Entspannen Sie sich bei klaren, miteinander verbundenen Puzzles: Bewegen Sie die geschwungenen Teile über den Tisch, fügen Sie die passenden Kanten zusammen und entdecken Sie lebendige, vollbildige Illustrationen.",
+      "controls": "Draggen Sie die verstreuten Puzzleteile an ihre passenden Positionen auf dem Board – korrekt platzierte Nachbarstücke verbinden sich automatisch miteinander. Sobald das gesamte Bild fertiggestellt ist, ist das Spiel abgeschlossen."
+    },
+    "fr": {
+      "title": "Classique jeu de puzzle",
+      "description": "Détendez-vous avec des puzzles en puzzle bien conçus : faites glisser les pièces courbes sur la table, assemblez les bords qui s’emboîtent, et révélez des illustrations en haute définition qui couvrent tout l’écran.",
+      "controls": "Déplacez les morceaux de puzzle dispersés jusqu'à leurs emplacements correspondants sur le plateau ; les morceaux adjacents bien placés s'assemblent automatiquement sans heurts. Une fois toute la image complétée, vous aurez réussi le niveau."
+    },
+    "ru": {
+      "title": "Классическая игра в щелкальницу",
+      "description": "Расслабьтесь вместе с изысканными взаимодействующими пазлами: перетаскивайте изогнутые детали по поверхности стола, соединяйте их края, и постепенно воссоздавайте полноэкранные изображения.",
+      "controls": "Перетащите рассыпанные кусочки пазла на их соответствующие места на доске — правильно расположенные соседние фрагменты автоматически сцепятся между собой. Как только вы соберете весь пазл, игра будет завершена."
+    },
+    "es": {
+      "title": "Clásico Juego de Puzles",
+      "description": "Relájese con estos nítidos y complejos puzles de rompecabezas: arrastre las piezas curvas por la superficie de la mesa, encaje sus bordes con precisión y descubra ilustraciones vibrantes que ocupan toda la pantalla.",
+      "controls": "Arrastra los fragmentos de puzzle dispersos hasta sus posiciones correspondientes en el tablero; los fragmentos adyacentes que estén colocados correctamente se unirán automáticamente. Al completar todo el dibujo, habrás superado el nivel."
+    },
+    "pt-br": {
+      "title": "Jogo de Puzzles Clássico",
+      "description": "Relaxe com quebra-cabeças clássicos e fáceis de usar: arraste as peças curvas pela mesa, encaixe as bordas corretamente e revele ilustrações vibrantes em tela inteira.",
+      "controls": "Arraste as peças de quebra-cabeça espalhadas até suas posições correspondentes no tabuleiro; as peças adjacentes que estiverem no lugar certo se fixarão automaticamente umas às outras. Ao completar a imagem, você passará no nível."
+    },
+    "it": {
+      "title": "Classico Gioco di Puzzle",
+      "description": "Rilassati con deliziose puzzle a incastro: trascina i pezzi curvi sul tavolo, fai combaciare i bordi e scopri illustrazioni vivide che occupano l’intero schermo.",
+      "controls": "Trascina i pezzi di puzzle sparsi nelle posizioni corrette sulla tavola: i pezzi adiacenti posizionati correttamente si attaccheranno automaticamente tra loro. Una volta completata l’intera immagine, il gioco sarà terminato."
+    },
+    "tr": {
+      "title": "Klasik Puzzle Oyunu",
+      "description": "Taze ve birbirine kenetlenen puzzle parçalarıyla rahatlayın: Kavisli parçaları masanın üzerinde sürükleyin, uyuşan kenarları birleştirin ve canlı, tam ekran resimleri ortaya çıkarın.",
+      "controls": "Dağınık bulunan puzzle parçalarını tahtadaki uygun pozisyonlarına sürükleyin; birbirine bitişik ve doğru yerleştirilmiş parçalar otomatik olarak birbirine kenetlenecektir. Tüm resmi tamamladığınızda oyunu geçmiş olacaksınız."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

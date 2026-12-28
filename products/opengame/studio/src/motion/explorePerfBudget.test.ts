@@ -1,0 +1,84 @@
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const readRepoFile = (relPath: string) => readFileSync(path.join(repoRoot, relPath), 'utf8');
+const statRepoFile = (relPath: string) => statSync(path.join(repoRoot, relPath));
+
+const EXPLORE_IMAGE_BUDGETS_BYTES: ReadonlyArray<{ path: string; maxBytes: number }> = [
+  { path: 'studio/src/motion/scene-art/yearend-arcade-pov-violet.webp', maxBytes: 150 * 1024 },
+  { path: 'studio/src/motion/scene-art/yearend-arcade-clean-plate.webp', maxBytes: 150 * 1024 },
+  { path: 'studio/src/motion/scene-art/yearend-arcade-left-rig.webp', maxBytes: 100 * 1024 },
+  { path: 'studio/src/motion/scene-art/yearend-arcade-right-hand.webp', maxBytes: 100 * 1024 },
+  { path: 'studio/src/motion/game/art/fable-left-racer.webp', maxBytes: 120 * 1024 },
+  { path: 'studio/src/super-agent/art/game-reference.webp', maxBytes: 120 * 1024 },
+];
+
+describe('Explore performance and media delivery budgets', () => {
+  it('keeps above-the-fold hero and Explore banner artwork within WebP byte budgets', () => {
+    for (const entry of EXPLORE_IMAGE_BUDGETS_BYTES) {
+      const size = statRepoFile(entry.path).size;
+      expect(size, `${entry.path} is ${size} bytes (budget ${entry.maxBytes} bytes)`).toBeLessThanOrEqual(entry.maxBytes);
+    }
+  });
+
+  it('keeps HomeGameShelf decoupled from the ~880 KB gameCommunityFeedData bundle', () => {
+    const source = readRepoFile('studio/src/motion/HomeGameShelf.tsx');
+    expect(source).not.toMatch(/from\s+['"][^'"]*gameCommunityFeedData['"]/);
+    expect(source).toMatch(/from\s+['"]\.\/game\/gameCommunityNavigation['"]/);
+  });
+
+  it('defers the bottom NewsColumn chunk on Explore behind IntersectionObserver', () => {
+    const source = readRepoFile('studio/src/motion/ExploreStudios.tsx');
+    expect(source).toContain('function DeferredNewsColumn');
+    expect(source).toContain('IntersectionObserver');
+    expect(source).toContain('<DeferredNewsColumn');
+  });
+
+  it('marks the Year-End Arcade Hero plate with eager high fetchPriority for LCP', () => {
+    const source = readRepoFile('studio/src/motion/ExploreYearEndArcadeHero.tsx');
+    expect(source).toContain('fetchPriority="high"');
+    expect(source).toContain('loading="eager"');
+    expect(source).toContain('yearend-arcade-clean-plate.webp');
+  });
+
+  it('injects modulepreload hints for the deferred main bundle in studio/vite.config.ts', () => {
+    const config = readRepoFile('studio/vite.config.ts');
+    expect(config).toContain('openmotionPreloadMainPlugin');
+    expect(config).toContain('rel="modulepreload"');
+    expect(config).toContain('rel="preload" as="style"');
+    expect(config).toContain("fileName: 'route-preloads.json'");
+  });
+
+  it('keeps ModeResourceShowcase decoupled from the ~880 KB gameCommunityFeedData bundle', () => {
+    const source = readRepoFile('studio/src/super-agent/ModeResourceShowcase.tsx');
+    expect(source).not.toMatch(/from\s+['"][^'"]*gameCommunityFeedData['"]/);
+    expect(source).not.toMatch(/import\s+\{[^}]*GameCommunityFeed[^}]*\}\s+from\s+['"][^'"]*GameCommunityFeed['"]/);
+    expect(source).toContain('LazyGameCommunityFeed');
+    expect(source).toMatch(/from\s+['"]\.\.\/motion\/game\/gameCommunityNavigation['"]/);
+  });
+
+  it('reserves layout heights eagerly to prevent CLS on Explore, Design Studio, and top navigation', () => {
+    const explore = readRepoFile('studio/src/motion/ExploreStudios.tsx');
+    expect(explore).not.toContain('<Suspense fallback={null}><HomeLanding');
+    expect(explore).toContain('minHeight:');
+
+    const designPage = readRepoFile('studio/src/design/scenes/DesignScenePage.tsx');
+    expect(designPage).toContain('om-design-template-grid-loading');
+    expect(designPage).toContain('fetchPriority="high"');
+
+    const designCss = readRepoFile('studio/src/design/design.css');
+    expect(designCss).toContain('.om-design-template-grid-loading');
+
+    const sidebarCss = readRepoFile('studio/src/motion/appSidebar.css');
+    expect(sidebarCss).toContain('.om-home-topnav-placeholder');
+  });
+
+  it('defers HomeLanding ambient model-card preview videos until after window load and idle', () => {
+    const source = readRepoFile('studio/src/motion/HomeLanding.tsx');
+    expect(source).toContain('requestIdleCallback');
+    expect(source).toContain("document.readyState === 'complete'");
+  });
+});

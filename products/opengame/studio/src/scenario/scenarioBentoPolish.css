@@ -1,0 +1,1305 @@
+.om-ads-campaign-action {
+  padding: 8px 10px;
+}
+
+.om-ads-campaign-action-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+
+/* Marketing Studio Template Lightbox — shares Community/ModelHub om-hub-lightbox glass design */
+.om-ads-lightbox-backdrop {
+  z-index: 220;
+}
+
+.om-ads-lightbox .om-hub-lightbox-cta.om-ads-recreate-primary {
+  border-radius: var(--motion-radius-full) !important;
+}
+
+.om-ads-lightbox .om-hub-lightbox-prompt,
+.om-ads-lightbox .om-hub-lightbox-prompt:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.om-ads-lightbox-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.om-ads-lightbox-secondary {
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: var(--motion-radius-full);
+  color: var(--motion-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.om-ads-lightbox-secondary:hover {
+  color: var(--motion-text);
+  background: color-mix(in srgb, var(--motion-text) 6%, transparent);
+}
+
+/* Marketing Studio Recreate Dialog: Inline Product Upload & Collapsible Prompt */
+.om-ads-lightbox-chip--fast {
+  color: var(--motion-accent) !important;
+  background: var(--motion-accent-soft) !important;
+}
+
+.om-ads-lightbox-upload {
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--motion-strong) 18%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 3.5%, transparent);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.om-ads-lightbox-upload:hover,
+.om-ads-lightbox-upload[data-filled="true"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--motion-strong) 24%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 5.5%, transparent);
+}
+
+.om-ads-lightbox-upload[data-error="true"] {
+  border-color: color-mix(in srgb, var(--motion-danger) 42%, transparent);
+  background: color-mix(in srgb, var(--motion-danger) 6%, transparent);
+}
+
+.om-ads-lightbox-upload-error {
+  color: var(--motion-danger) !important;
+}
+
+.om-ads-lightbox-upload-retry {
+  height: 24px !important;
+  padding: 0 8px !important;
+  border-radius: var(--motion-radius-full) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: var(--motion-danger) !important;
+  background: color-mix(in srgb, var(--motion-danger) 10%, transparent) !important;
+  flex-shrink: 0;
+}
+
+.om-ads-lightbox-upload-retry:hover {
+  background: color-mix(in srgb, var(--motion-danger) 16%, transparent) !important;
+}
+
+.om-ads-lightbox-upload-trigger,
+.om-ads-lightbox-upload-filled {
+  width: 100%;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 10px 12px !important;
+  border: 0 !important;
+  background: transparent !important;
+  text-align: left;
+}
+
+.om-ads-lightbox-upload-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-lightbox-upload-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-lightbox-upload-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.om-ads-lightbox-upload-copy strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--motion-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-ads-lightbox-upload-copy small {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--motion-strong) 56%, transparent);
+  line-height: 1.35;
+}
+
+.om-ads-lightbox-upload-remove {
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  border-radius: var(--motion-radius-full) !important;
+  color: color-mix(in srgb, var(--motion-strong) 62%, transparent) !important;
+}
+
+.om-ads-lightbox-upload-remove:hover {
+  color: var(--motion-strong) !important;
+  background: color-mix(in srgb, var(--motion-strong) 10%, transparent) !important;
+}
+
+.om-ads-lightbox-prompt-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 2px 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--motion-muted) !important;
+  cursor: pointer;
+}
+
+.om-ads-lightbox-prompt-toggle:hover {
+  color: var(--motion-strong) !important;
+}
+
+.om-ads-lightbox .om-hub-lightbox-prompt-box[data-collapsed="true"] {
+  flex: 0 0 auto;
+}
+
+
+.om-fr-history-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 4%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 12%, transparent);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 140ms var(--motion-ease-out), border-color 140ms var(--motion-ease-out);
+}
+
+.om-fr-history-trigger:hover {
+  background: color-mix(in srgb, var(--motion-strong) 8%, var(--motion-bg));
+  border-color: color-mix(in srgb, var(--motion-strong) 22%, transparent);
+}
+
+.om-fr-history-trigger > small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 10%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Centered Ads Studio Hero (Editorial Title + Centered Action Row) */
+.om-fr-hero-head--unified {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+  padding-top: 4px;
+  padding-bottom: clamp(32px, 4.4vh, 48px);
+}
+
+.om-fr-hero-head--unified .om-fr-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.om-fr-hero-head--unified .om-fr-hero-title {
+  text-align: center;
+  font-size: clamp(32px, 3.8vw, 48px);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.om-fr-hero-sub {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--motion-muted);
+}
+
+.om-fr-hero-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 860px;
+}
+
+.om-fr-hero-command-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 6px 6px 6px 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-strong) 4%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 12%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-strong) 6%, transparent);
+  transition: border-color 160ms var(--motion-ease-out), background-color 160ms var(--motion-ease-out);
+}
+
+.om-fr-hero-command-bar:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 20%, transparent);
+}
+
+.om-fr-hero-command-bar:focus-within {
+  border-color: color-mix(in srgb, var(--motion-strong) 28%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 5%, var(--motion-bg));
+  box-shadow: none;
+}
+
+.om-fr-hero-command-ico {
+  color: var(--motion-muted);
+  flex-shrink: 0;
+}
+
+.om-fr-hero-command-bar > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--motion-strong);
+  text-align: left;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-fr-hero-command-bar > input:focus,
+:root[data-motion-ui][data-motion-studio] .om-fr-hero-command-bar > input:focus-visible,
+.om-fr-hero-command-bar > input:focus,
+.om-fr-hero-command-bar > input:focus-visible,
+:root[data-motion-ui][data-motion-studio] .om-ads-compact-url input:focus,
+:root[data-motion-ui][data-motion-studio] .om-ads-compact-url input:focus-visible,
+.om-ads-compact-url input:focus,
+.om-ads-compact-url input:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.om-fr-hero-command-bar > input::placeholder {
+  color: var(--motion-muted);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-fr-hero-command-cta,
+.om-fr-hero-command-cta {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: var(--motion-weight-semibold);
+  flex-shrink: 0;
+  transition: opacity 150ms var(--motion-ease-out), background-color 150ms var(--motion-ease-out), transform 140ms var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-fr-hero-command-cta:disabled,
+.om-fr-hero-command-cta:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-fr-kits-motion-cta,
+.om-fr-kits-motion-cta {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: var(--motion-weight-medium);
+  background: color-mix(in srgb, var(--motion-strong) 4%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 12%, transparent);
+  color: var(--motion-strong);
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-fr-kits-motion-cta:hover,
+.om-fr-kits-motion-cta:hover {
+  background: color-mix(in srgb, var(--motion-strong) 8%, var(--motion-bg));
+  border-color: color-mix(in srgb, var(--motion-strong) 22%, transparent);
+}
+
+/* Larger, clearer editorial scale on Ads Studio Bento right agent rail */
+.om-fr-agent-rail .om-fr-agent-context-chip {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.om-fr-agent-rail .om-fr-agent-bubble-text {
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.om-fr-agent-rail .om-fr-agent-switch-btn {
+  padding-block: 11px;
+}
+
+.om-fr-agent-rail .om-fr-agent-switch-label {
+  font-size: 15px;
+}
+
+.om-fr-agent-rail .om-fr-agent-switch-index {
+  font-size: 13px;
+}
+
+.om-fr-agent-rail .om-fr-agent-composer input {
+  font-size: 14px;
+}
+
+.om-fr-agent-rail .om-fr-agent-model {
+  font-size: 12.5px;
+}
+
+@media (max-width: 680px) {
+  .om-fr-hero-action-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .om-fr-history-trigger {
+    justify-content: center;
+    height: 44px;
+  }
+}
+
+/* Ads Studio Hub: Recent Generated Campaign Kits Quick-Resume Strip */
+.om-fr-recent-kits {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.om-fr-recent-kits-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.om-fr-recent-kits-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--motion-muted);
+}
+
+.om-fr-recent-kits-title-wrap > h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--motion-strong);
+}
+
+.om-fr-recent-kits-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--motion-muted);
+  background: color-mix(in srgb, var(--motion-strong) 6%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.om-fr-recent-kits-new {
+  border-radius: 9px;
+}
+
+.om-fr-recent-kits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 12px;
+}
+
+.om-fr-recent-kit-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  text-align: left;
+  background: color-mix(in srgb, var(--motion-strong) 3%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--motion-ease-out),
+    background-color 160ms var(--motion-ease-out),
+    transform 160ms var(--motion-ease-out);
+}
+
+.om-fr-recent-kit-card:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 18%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 5.5%, var(--motion-bg));
+  transform: translateY(-1px);
+}
+
+.om-fr-recent-kit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.om-fr-recent-kit-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--motion-success);
+}
+
+.om-fr-recent-kit-status[data-tone="running"] {
+  color: var(--motion-warning);
+}
+
+.om-fr-recent-kit-status > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.om-fr-recent-kit-date {
+  font-size: 11px;
+  color: var(--motion-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.om-fr-recent-kit-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--motion-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-fr-recent-kit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--motion-muted);
+}
+
+.om-fr-recent-kit-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--motion-strong);
+  font-weight: 500;
+}
+
+/* ============================================================================
+   Refined Obsidian Step 1 Focus Setup Card & Unified Input Grammar
+   ============================================================================ */
+
+.om-ads-workspace[data-layout="focus"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100dvh - var(--om-desktop-safe-top, 0px));
+  padding: 24px 20px 36px;
+  overflow: hidden;
+  background: var(--motion-bg);
+}
+
+/* Ambient frosted Ads Studio backdrop behind the floating focus setup sheet */
+.om-ads-focus-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.om-ads-focus-backdrop-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 52px 48px 40px;
+  opacity: 0.56;
+  filter: blur(3px) saturate(0.9);
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+.om-ads-focus-backdrop-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.om-ads-focus-backdrop-head > strong {
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--motion-strong);
+}
+
+.om-ads-focus-backdrop-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 18px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.om-ads-focus-backdrop-card {
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--motion-strong) 6%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-focus-backdrop-card > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.om-ads-focus-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(640px 420px at 50% 45%, color-mix(in srgb, var(--motion-bg) 56%, transparent), color-mix(in srgb, var(--motion-bg) 82%, transparent));
+  backdrop-filter: blur(12px);
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-focus-slot {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-inspector--clean {
+  max-width: 720px;
+  height: min(628px, calc(100dvh - 88px));
+  max-height: calc(100dvh - 88px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--motion-strong) 3%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 12%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-strong) 8%, transparent),
+    var(--motion-shadow-lg);
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-inspector-body--compact {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 20px;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-flow-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--motion-strong) 18%, transparent) transparent;
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-inspector-footer--sticky {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.om-ads-focus-util-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.om-ads-focus-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--motion-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms var(--motion-ease-out), color 140ms var(--motion-ease-out);
+}
+
+.om-ads-focus-close-btn:hover {
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Balanced 2-Column Product Core (Left Visual Photo Slot + Right Title & Selling Points) */
+.om-ads-product-core-grid {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.om-ads-inspector--clean[data-layout="split"] .om-ads-product-core-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.om-ads-photo-col,
+.om-ads-fields-col,
+.om-ads-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.om-ads-fields-col {
+  gap: 12px;
+}
+
+.om-ads-field-group--grow {
+  flex: 1;
+}
+
+.om-ads-field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--motion-muted);
+}
+
+.om-ads-photo-slot {
+  position: relative;
+  flex: 1;
+  min-height: 152px;
+  width: 100%;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--motion-strong) 3%, var(--motion-bg));
+  border: 1px dashed color-mix(in srgb, var(--motion-strong) 16%, transparent);
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--motion-ease-out),
+    background-color 150ms var(--motion-ease-out);
+}
+
+.om-ads-inspector--clean[data-layout="split"] .om-ads-photo-slot {
+  min-height: 68px;
+  border-radius: 10px;
+}
+
+.om-ads-inspector--clean[data-layout="split"] .om-ads-photo-slot[data-filled="true"] {
+  min-height: 64px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--motion-strong) 3.5%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 9%, transparent);
+}
+
+.om-ads-inspector--clean[data-layout="split"] .om-ads-photo-slot[data-filled="true"]:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 18%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 5%, var(--motion-bg));
+}
+
+.om-ads-photo-slot:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 30%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 5.5%, var(--motion-bg));
+}
+
+.om-ads-photo-slot[data-filled="true"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--motion-strong) 12%, transparent);
+}
+
+.om-ads-photo-slot-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.om-ads-photo-slot-chip {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-bg) 80%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 14%, transparent);
+  transition: background-color 140ms var(--motion-ease-out), border-color 140ms var(--motion-ease-out);
+}
+
+.om-ads-photo-slot:hover .om-ads-photo-slot-chip {
+  background: color-mix(in srgb, var(--motion-bg) 92%, transparent);
+  border-color: color-mix(in srgb, var(--motion-strong) 24%, transparent);
+}
+
+/* Compact Obsidian Horizontal Photo Row inside 388px Right Split Drawer */
+.om-ads-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.om-ads-photo-row-thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 10%, transparent);
+  background: var(--motion-bg);
+}
+
+.om-ads-photo-row-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.om-ads-photo-row-copy > strong {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--motion-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-ads-photo-row-copy > small {
+  font-size: 11px;
+  color: var(--motion-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-ads-photo-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--motion-muted);
+  background: color-mix(in srgb, var(--motion-strong) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 10%, transparent);
+  transition: color 140ms var(--motion-ease-out), background-color 140ms var(--motion-ease-out);
+}
+
+.om-ads-photo-slot:hover .om-ads-photo-row-action {
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 11%, transparent);
+}
+
+.om-ads-photo-slot-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 10px;
+  text-align: center;
+}
+
+.om-ads-photo-slot-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 7%, transparent);
+}
+
+.om-ads-photo-slot-empty > strong {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--motion-strong);
+}
+
+.om-ads-photo-slot-empty > small {
+  font-size: 11px;
+  color: var(--motion-muted);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea--core,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea--core,
+.om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea--core {
+  flex: 1;
+  min-height: 90px;
+  resize: none;
+}
+
+/* Lightweight Inline Optional Chips */
+.om-ads-optional-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.om-ads-optional-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.om-ads-optional-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--motion-muted);
+  background: color-mix(in srgb, var(--motion-strong) 3.5%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+  cursor: pointer;
+  transition: background-color 140ms var(--motion-ease-out), color 140ms var(--motion-ease-out), border-color 140ms var(--motion-ease-out);
+}
+
+.om-ads-optional-chip:hover {
+  color: var(--motion-strong);
+  border-color: color-mix(in srgb, var(--motion-strong) 16%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 6%, var(--motion-bg));
+}
+
+.om-ads-optional-chip[data-active="true"] {
+  color: var(--motion-strong);
+  border-color: color-mix(in srgb, var(--motion-strong) 22%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 9%, var(--motion-bg));
+}
+
+.om-ads-optional-drawer {
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--motion-strong) 2.5%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+/* Desktop Split Footer in Focus Modal Mode (Left Secondary Link + Right Compact Primary CTA) */
+.om-ads-inspector-footer[data-split-footer="true"] {
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-inspector-footer[data-split-footer="true"] .om-ads-flow-cta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.om-ads-inspector-footer[data-split-footer="true"] .om-ads-demo-link--inline {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  color: var(--motion-muted);
+  border-radius: 8px;
+}
+
+.om-ads-inspector-footer[data-split-footer="true"] .om-ads-demo-link--inline:hover {
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 6%, transparent);
+}
+
+.om-ads-inspector-footer[data-split-footer="true"] .om-ads-flow-cta-row {
+  width: auto;
+  margin-left: auto;
+}
+
+.om-ads-inspector-footer[data-split-footer="true"] .om-ads-flow-primary-btn {
+  width: auto;
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.om-ads-inspector-footer[data-split-footer="true"] .om-ads-flow-back-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+@media (max-width: 640px) {
+  .om-ads-product-core-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .om-ads-inspector-footer[data-split-footer="true"] .om-ads-flow-cta-bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .om-ads-inspector-footer[data-split-footer="true"] .om-ads-flow-cta-row,
+  .om-ads-inspector-footer[data-split-footer="true"] .om-ads-flow-primary-btn {
+    width: 100%;
+  }
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-focus-header {
+  gap: 16px;
+  padding-bottom: 2px;
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-focus-title {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-focus-sub {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--motion-muted);
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-focus-fan {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--motion-strong) 3.5%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-flow-stepper {
+  border-radius: 11px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--motion-strong) 3%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 7%, transparent);
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-flow-step {
+  border-radius: 8px;
+}
+
+/* Unified Obsidian Input & Control Grammar across Setup Card & Drawer */
+.om-ads-inspector--clean .om-ads-flow-pane {
+  gap: 14px;
+}
+
+.om-ads-inspector--clean .om-ads-rail-block {
+  gap: 8px;
+}
+
+.om-ads-inspector--clean .om-ads-source-switch {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--motion-strong) 4%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-inspector--clean .om-ads-source-switch button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--motion-muted);
+  background: transparent;
+  transition: background-color 140ms var(--motion-ease-out), color 140ms var(--motion-ease-out);
+}
+
+.om-ads-inspector--clean .om-ads-source-switch button:hover {
+  color: var(--motion-strong);
+}
+
+.om-ads-inspector--clean .om-ads-source-switch button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--motion-strong) 14%, var(--motion-bg));
+  color: var(--motion-strong);
+  box-shadow: none;
+}
+
+.om-ads-inspector--clean .om-ads-compact-url {
+  height: 42px;
+  padding: 0 6px 0 13px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--motion-strong) 3.5%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 9%, transparent);
+}
+
+.om-ads-inspector--clean .om-ads-compact-url:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 16%, transparent);
+}
+
+.om-ads-inspector--clean .om-ads-compact-url:focus-within {
+  border-color: color-mix(in srgb, var(--motion-strong) 28%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 4.5%, var(--motion-bg));
+}
+
+.om-ads-inspector--clean .om-ads-compact-url-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.om-ads-upload-entry-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--motion-strong) 20%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 3%, var(--motion-bg));
+  transition: border-color 140ms var(--motion-ease-out), background-color 140ms var(--motion-ease-out);
+}
+
+.om-ads-upload-entry-card:hover,
+.om-ads-upload-entry-card[data-has-photos="true"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--motion-strong) 18%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 4.5%, var(--motion-bg));
+}
+
+.om-ads-upload-entry-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.om-ads-upload-entry-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--motion-strong);
+  line-height: 1.35;
+}
+
+.om-ads-upload-entry-copy span {
+  font-size: 11.5px;
+  color: var(--motion-muted);
+  line-height: 1.45;
+}
+
+.om-ads-upload-entry-btn {
+  height: 32px !important;
+  border-radius: 999px !important;
+  padding-inline: 14px !important;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.om-ads-inspector--clean .om-ads-url-helper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.om-ads-inspector--clean .om-ads-rail-link--sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--motion-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 140ms var(--motion-ease-out);
+}
+
+.om-ads-inspector--clean .om-ads-rail-link--sample:hover {
+  color: var(--motion-strong);
+}
+
+/* Fix EVERY FieldInput (productName, reviewSourceUrl, offer fields) to match exact obsidian recessed style */
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean input[data-form-control],
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean .om-studio-fields input,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean .om-ads-review-block input,
+.om-ads-shell--clean .om-ads-inspector--clean input[data-form-control],
+.om-ads-shell--clean .om-ads-inspector--clean .om-studio-fields input,
+.om-ads-shell--clean .om-ads-inspector--clean .om-ads-review-block input {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: var(--motion-strong);
+  background: color-mix(in srgb, var(--motion-strong) 3.5%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 9%, transparent);
+  box-shadow: none;
+  transition: border-color 140ms var(--motion-ease-out), background-color 140ms var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean input[data-form-control]::placeholder,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean .om-studio-fields input::placeholder,
+.om-ads-shell--clean .om-ads-inspector--clean input[data-form-control]::placeholder {
+  color: var(--motion-muted);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean input[data-form-control]:hover,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean .om-studio-fields input:hover,
+.om-ads-shell--clean .om-ads-inspector--clean input[data-form-control]:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 16%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 4%, var(--motion-bg));
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean input[data-form-control]:focus,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean .om-studio-fields input:focus,
+.om-ads-shell--clean .om-ads-inspector--clean input[data-form-control]:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--motion-strong) 28%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 4.5%, var(--motion-bg));
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea,
+.om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea {
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--motion-strong) 3.5%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 9%, transparent);
+  box-shadow: none;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea--compact,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea--compact,
+.om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea--compact {
+  min-height: 74px;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea:hover,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea:hover,
+.om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 16%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 4%, var(--motion-bg));
+}
+
+:root[data-motion-ui][data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea:focus,
+[data-motion-studio] .om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea:focus,
+.om-ads-shell--clean .om-ads-inspector--clean textarea.om-ads-clean-textarea:focus {
+  border-color: color-mix(in srgb, var(--motion-strong) 28%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 4.5%, var(--motion-bg));
+}
+
+.om-ads-inspector--clean .om-ads-offer-toggle {
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--motion-strong) 3%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+}
+
+.om-ads-inspector--clean .om-ads-offer-toggle:hover {
+  border-color: color-mix(in srgb, var(--motion-strong) 15%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 5%, var(--motion-bg));
+}
+
+.om-ads-inspector--clean .om-ads-review-block {
+  margin-top: 6px;
+  gap: 8px;
+}
+
+.om-ads-workspace[data-layout="focus"] .om-ads-flow-primary {
+  height: 44px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+

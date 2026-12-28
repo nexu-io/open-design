@@ -1,0 +1,65 @@
+{
+  "brand": {
+    "displayName": "OpenTV",
+    "candidateDisplayName": "OpenTV Candidate",
+    "shortName": "OpenTV",
+    "slug": "opentv",
+    "artifactPrefix": "OpenTV",
+    "websiteUrl": "https://opendesign.tv",
+    "copyright": "Copyright © OpenTV Contributors",
+    "maintainer": "OpenTV <maintainers@opentv.dev>"
+  },
+  "repository": {
+    "id": "1496612577",
+    "defaultSlug": "nexu-io/opentv"
+  },
+  "internal": {
+    "appId": "io.opentv.desktop",
+    "candidateAppId": "io.opentv.desktop.candidate",
+    "macBundleBaseName": "OpenTV",
+    "macExecutableName": "OpenTV",
+    "winExecutableName": "OpenTV",
+    "winCandidateInstallDirName": "OpenTV-Candidate",
+    "linuxExecutableName": "opentv",
+    "profileName": "OpenTV",
+    "candidateProfileName": "OpenTV Test",
+    "homeDirName": ".opentv",
+    "defaultProjectsDirName": "OpenTVProjects",
+    "cliCommand": "opentv",
+    "mcpServerName": "opentv",
+    "installerOwner": "@opentv/installer",
+    "tracertProduct": "opentv",
+    "signedConfigProduct": "opentv",
+    "sentryReleasePrefix": "opendesign-tv-desktop",
+    "updateFeedOrigin": "https://releases.open-design.ai",
+    "updateFeedPrefix": "opentv/desktop",
+    "updateFeedCompatArtifactPrefix": "OpenDesign-TV",
+    "deepLinkSchemes": ["opendesign-tv"],
+    "candidateDeepLinkSchemes": ["opendesign-tv-candidate"],
+    "updateProtocol": "opentv-update",
+    "candidateUpdateProtocol": "opentv-update-candidate",
+    "primaryArchiveExt": ".opendesign-tv.zip",
+    "winFileAssocProgIdPrefix": "OpenDesignTV"
+  },
+  "legacy": {
+    "displayNames": ["OpenDesign TV", "OpenTV"],
+    "candidateDisplayNames": ["OpenDesign TV Candidate", "OpenTV Candidate"],
+    "slugs": ["opendesign-tv", "opentv"],
+    "artifactPrefixes": ["OpenDesign-TV", "OpenTV"],
+    "macBundleNames": ["OpenDesign TV.app", "OpenTV.app"],
+    "candidateMacBundleNames": ["OpenDesign TV Candidate.app", "OpenTV Candidate.app"],
+    "macHelperNames": ["OpenDesign TV Helper", "OpenTV Helper"],
+    "archiveExtensions": ["odtv", "opentv.zip", "opendesign-tv.zip"],
+    "storagePrefixes": [
+      "opentv.",
+      "opentv_",
+      "opendesign.",
+      "opendesign_",
+      "opendesign-tv.",
+      "opendesign-tv_",
+      "od.opendesign.v1.",
+      "od.opendesign-tv.v1."
+    ],
+    "repositorySlugs": ["nexu-io/opendesign-tv", "nexu-io/opentv"]
+  }
+}

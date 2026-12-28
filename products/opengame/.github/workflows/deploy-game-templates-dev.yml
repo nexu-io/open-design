@@ -1,0 +1,127 @@
+name: Deploy game templates to Prism dev
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'templates/games/**'
+      - 'templates/game-edits/**'
+      - 'templates/game-downloads.json'
+      - 'shared/game-contract.ts'
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full main commit SHA with a verified template artifact
+        required: true
+        type: string
+      operation:
+        description: Preview changes or publish to dev
+        type: choice
+        options: [plan, publish]
+        default: plan
+      version:
+        description: New Prism dev version (required for publish)
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: opengame-prism-dev-${{ inputs.operation == 'plan' && github.run_id || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    if: github.event_name == 'push' && github.repository == 'nexu-io/opengame'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+      - run: git lfs pull --include='templates/games/**' --exclude=''
+      - name: Check tracked sources before packaging
+        run: |
+          node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
+          node .github/scripts/motion-scan.mjs source . "$RUNNER_TEMP/game-source-scan.json" "$RUNNER_TEMP/scanner/gitleaks"
+      - run: node scripts/game-template-publication.ts --stage-prism "$RUNNER_TEMP/prism-games"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: prism-games-${{ github.sha }}
+          path: ${{ runner.temp }}/prism-games/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
+
+  deploy:
+    needs: stage
+    if: >-
+      !cancelled() && github.repository == 'nexu-io/opengame' && github.ref == 'refs/heads/main' &&
+      (needs.stage.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    environment: prism-dev
+    timeout-minutes: 90
+    steps:
+      - name: Check out the importer from the trusted main workflow commit
+        uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/deploy-game-templates-dev.py
+            /scripts/prism_dev_warp.py
+          persist-credentials: false
+      - name: Import the staged catalog through the Prism dev gateway
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit || github.sha }}
+          OPERATION: ${{ inputs.operation || 'publish' }}
+          COMMIT_TIME: ${{ github.event.head_commit.timestamp }}
+          VERSION: ${{ inputs.version }}
+          OPENGAME_PRISM_MACHINE_WARP_URL: ${{ secrets.OPENGAME_PRISM_MACHINE_WARP_URL }}
+          OPENGAME_PRISM_MACHINE_WARP_TOKEN: ${{ secrets.OPENGAME_PRISM_MACHINE_WARP_TOKEN }}
+          OPENGAME_PRISM_FILES_WARP_URL: ${{ secrets.OPENGAME_PRISM_FILES_WARP_URL }}
+          OPENGAME_PRISM_FILES_WARP_TOKEN: ${{ secrets.OPENGAME_PRISM_FILES_WARP_TOKEN }}
+          OPENGAME_PRISM_CHANNEL_WARP_URL: ${{ secrets.OPENGAME_PRISM_CHANNEL_WARP_URL }}
+          OPENGAME_PRISM_CHANNEL_WARP_TOKEN: ${{ secrets.OPENGAME_PRISM_CHANNEL_WARP_TOKEN }}
+          OPENGAME_PRISM_DEV_CHANNEL_URL: ${{ secrets.OPENGAME_PRISM_DEV_CHANNEL_URL }}
+          APP_PRISM_INTERNAL_ORIGIN: ${{ secrets.OPENGAME_PRISM_INTERNAL_ORIGIN }}
+          OPENGAME_PRISM_PLAYER_URL: ${{ secrets.OPENGAME_PRISM_PLAYER_URL }}
+          OPENGAME_PRISM_WORKSPACE: ${{ secrets.OPENGAME_PRISM_WORKSPACE }}
+          OPENGAME_PRISM_FOLDER: ${{ secrets.OPENGAME_PRISM_FOLDER }}
+          PRISM_TOKEN: ${{ secrets.PRISM_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Enter the full main commit SHA."; exit 1; }
+          args=(--commit "$COMMIT")
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-game-templates-dev.yml/runs?branch=main&event=push&per_page=1" --jq '.workflow_runs[0].id')
+            if [[ "$latest" != "$GITHUB_RUN_ID" ]]; then
+              echo "Superseded by a newer template build." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            day=${COMMIT_TIME%%T*}
+            VERSION="0.${day//-/}.$GITHUB_RUN_NUMBER"
+            args+=(--build-run "$GITHUB_RUN_ID")
+          fi
+          private_dir=$(mktemp -d "$RUNNER_TEMP/prism-dev.XXXXXXXX")
+          trap 'rm -rf -- "$private_dir"' EXIT
+          case "$OPERATION" in
+            plan) ;;
+            publish)
+              [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Enter a dev version such as 1.2.3."; exit 1; }
+              args+=(--apply --version "$VERSION" --receipts "$private_dir/receipts")
+              ;;
+            *) exit 1 ;;
+          esac
+          if ! TMPDIR="$private_dir" python3 scripts/deploy-game-templates-dev.py "${args[@]}" > "$private_dir/result.log" 2>&1; then
+            echo "Prism dev import failed. See the recovery steps in docs/repository-storage.md."
+            exit 1
+          fi
+          echo "Completed $OPERATION for \`$COMMIT\`." >> "$GITHUB_STEP_SUMMARY"

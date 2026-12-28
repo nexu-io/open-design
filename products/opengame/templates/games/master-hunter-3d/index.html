@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101e19">
+  <title>Master Hunter 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="range" tabindex="-1">
+    <canvas id="world" aria-label="3D target range"></canvas>
+    <div class="grading" aria-hidden="true"></div>
+    <header class="mast">
+      <div class="mark" aria-hidden="true"><i></i></div>
+      <div>WILD RANGE<span>FIELD SERIES</span></div>
+    </header>
+    <section id="hud" class="hud" aria-label="Range stats" hidden>
+      <div class="metrics">
+        <div><span>SCORE</span><strong id="score">0000</strong></div>
+        <div><span>TARGETS</span><strong id="hits">0 / 7</strong></div>
+        <div><span>TIME</span><strong id="time">0:36</strong></div>
+      </div>
+      <div class="timer"><div id="timer-fill"></div></div>
+    </section>
+    <div id="effects" aria-hidden="true"></div>
+    <div id="reticle" aria-hidden="true" hidden><i></i><b></b></div>
+    <div id="flash" aria-hidden="true"></div>
+
+    <section id="title" class="title" aria-labelledby="game-title">
+      <div class="hero">
+        <p class="eyebrow"><span></span> THE WILDERNESS CIRCUIT</p>
+        <h1 id="game-title">MASTER<br>HUNTER <em>3D</em></h1>
+      </div>
+      <div class="briefing">
+        <div class="stage-picker">
+          <label for="stage">SELECT STAGE</label>
+          <div class="select-wrap"><select id="stage"></select></div>
+          <p id="stage-note"></p>
+        </div>
+        <button id="play" class="primary"><span>PLAY</span><span aria-hidden="true" class="arrow"></span></button>
+        <p class="control-hint">Hold and drag to aim. Release to fire.</p>
+      </div>
+    </section>
+
+    <footer id="field-controls" class="field-controls" hidden>
+      <button id="pause" class="utility" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+      <div><strong id="field-name"></strong><span id="field-hint">DRAG TO AIM · RELEASE TO FIRE</span></div>
+      <button id="sound" class="utility" aria-label="Sound" aria-pressed="true"><span aria-hidden="true">SFX</span></button>
+    </footer>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <div id="summary" class="summary" hidden>
+          <div><span>SCORE</span><strong id="final-score"></strong></div>
+          <div><span>ACCURACY</span><strong id="accuracy"></strong></div>
+          <div><span>BEST STREAK</span><strong id="streak"></strong></div>
+        </div>
+        <button id="reward-time" class="reward-cta" type="button" hidden>WATCH AD · +15S TIME</button>
+        <button id="continue" class="primary"><span id="continue-label"></span><span aria-hidden="true" class="arrow"></span></button>
+        <p id="ad-hint" class="ad-hint" role="status" hidden></p>
+        <div class="result-actions">
+          <button id="retry" class="secondary">Restart</button>
+          <button id="exit" class="secondary">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <p id="error" role="status" hidden></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

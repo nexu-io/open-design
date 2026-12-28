@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e3e9ed">
+  <title>Voxel Space 3D</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body data-phase="title">
+  <main id="game" aria-label="Voxel Space 3D">
+    <canvas id="scene" aria-label="Interactive voxel scene"></canvas>
+    <div id="effects" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span> VOXEL STUDIO</div>
+      <div class="header-interaction" id="live-actions" hidden>
+        <button type="button" class="small-button" id="pause" aria-label="Pause game" title="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+    </header>
+
+    <section id="intro" class="intro" aria-labelledby="title">
+      <p class="eyebrow"><span></span> LITTLE WORLDS WORKSHOP</p>
+      <h1 id="title">Voxel<br class="desktop-break"> Space <em>3D</em></h1>
+      <p class="tagline">Build a little world, one block at a time.</p>
+    </section>
+
+    <div class="world-caption" id="world-caption" aria-hidden="true"><span></span><span id="world-name"></span></div>
+
+    <section id="launcher" class="tray launcher" aria-label="Choose a stage and mode">
+      <div class="segmented" aria-label="Game mode">
+        <button type="button" data-mode="restore" aria-pressed="true">Restore</button>
+        <button type="button" data-mode="sandbox" aria-pressed="false">Free Build</button>
+      </div>
+      <div class="stage-picker">
+        <button type="button" id="previous" class="small-button arrow" aria-label="Previous stage">‹</button>
+        <label class="stage-label">
+          <span class="stage-kicker" id="stage-kicker"></span>
+          <select id="stages" aria-label="Stage"></select>
+        </label>
+        <button type="button" id="next" class="small-button arrow" aria-label="Next stage">›</button>
+      </div>
+      <button type="button" id="start" class="primary"><span class="play-icon" aria-hidden="true"></span><span>Play</span></button>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Stage progress" hidden>
+      <div>
+        <p class="eyebrow" id="level-tag"></p>
+        <h2 id="stage-name"></h2>
+      </div>
+      <div class="score" id="score-panel"><span>SCORE</span><strong id="score">0</strong></div>
+    </section>
+
+    <section id="workbench" class="tray workbench" aria-label="Voxel tools" hidden>
+      <div class="instruction-row">
+        <div>
+          <p class="instruction" id="instruction"></p>
+          <p class="control-hint">Drag to orbit <span>·</span> Tap to use your tool</p>
+        </div>
+        <span class="remaining" id="remaining"></span>
+      </div>
+      <div class="tool-row">
+        <div class="segmented tools" aria-label="Edit tool">
+          <button type="button" data-tool="build" aria-pressed="true">Build</button>
+          <button type="button" data-tool="clear" aria-pressed="false">Clear</button>
+          <button type="button" data-tool="inspect" aria-pressed="false">Inspect</button>
+        </div>
+        <button class="small-button arrow" id="reset-view" type="button" aria-label="Reset camera" title="Reset camera">↺</button>
+      </div>
+      <div class="swatches" id="swatches" aria-label="Block colors"></div>
+    </section>
+
+    <section id="end-panel" class="tray end-panel" aria-labelledby="end-title" hidden>
+      <p class="eyebrow" id="end-kicker"></p>
+      <h2 id="end-title"></h2>
+      <p id="end-copy"></p>
+      <button class="primary" type="button" id="continue"></button>
+      <div class="panel-actions">
+        <button class="small-button" type="button" id="restart">Restart</button>
+        <button class="small-button" type="button" id="home">Stage menu</button>
+      </div>
+    </section>
+    <button class="sound small-button" id="sound" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound"><span class="speaker" aria-hidden="true"></span></button>
+    <p id="notice" class="notice" role="status" hidden></p>
+  </main>
+</body>
+</html>

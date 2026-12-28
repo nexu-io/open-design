@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141222">
+  <title>Shanghai Vice: Bund Outlaw</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body data-phase="ready">
+  <main class="game" aria-label="Shanghai Vice: Bund Outlaw">
+    <canvas id="world" aria-label="3D Shanghai waterfront"></canvas>
+    <div class="grade" aria-hidden="true"></div>
+    <div id="popups" aria-hidden="true"></div>
+
+    <header class="mast">
+      <div class="identity"><span class="mark" aria-hidden="true"></span><span>SHANGHAI<br>VICE</span></div>
+      <span class="mast-line"></span>
+      <span class="edition">夜行档案 <span> / </span> HUANGPU AFTER DARK</span>
+    </header>
+
+    <section class="title" id="title-panel" aria-labelledby="title">
+      <div class="title-inner">
+        <div class="kicker"><span></span> SHANGHAI VICE <span class="slash">//</span> 罪恶魔都</div>
+        <h1 id="title">BUND<br><em>OUTLAW</em><span>.</span></h1>
+        <p class="intro">Outrun the waterfront patrol. Unleash your mecha when the road runs out.</p>
+        <div class="setup">
+          <div class="selectors">
+            <label>STAGE <select id="stage"></select></label>
+            <label>MODE <select id="mode"></select></label>
+          </div>
+          <p class="brief" id="brief"></p>
+          <button class="primary" id="play" type="button"><span class="play-symbol" aria-hidden="true"></span> PLAY <span class="button-end" aria-hidden="true">01</span></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="location" aria-hidden="true"><span>沿江大道</span><div><strong>THE BUND</strong><small>31°14′N &nbsp; 121°29′E</small></div></aside>
+
+    <section class="hud" id="hud" hidden aria-label="Race telemetry">
+      <div class="mission">
+        <div class="eyebrow" id="district"></div>
+        <strong id="mission-name"></strong>
+        <div class="mission-metrics"><span id="gates"></span><span id="timer"></span></div>
+        <div class="route" id="route" aria-label="Upcoming gates"></div>
+      </div>
+      <div class="heat">
+        <span class="eyebrow">PURSUIT LEVEL</span>
+        <div id="heat-marks" class="heat-marks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <span class="heat-value" id="heat-value"></span>
+      </div>
+      <div class="driver">
+        <div class="eyebrow" id="pilot"></div><strong id="form"></strong>
+        <label>ARMOR <progress id="armor" max="100" value="100"></progress></label>
+        <label>MECHA <progress id="charge" max="100" value="66"></progress></label>
+      </div>
+      <div class="telemetry">
+        <div class="speed"><strong id="speed">000</strong><span>KM/H</span></div>
+        <div class="score">SCORE <strong id="score">00000</strong></div>
+      </div>
+      <div class="race-actions">
+        <button class="quiet" id="sound-race" type="button" aria-pressed="false">Sound on</button>
+        <button class="quiet" id="pause" type="button">Pause</button>
+      </div>
+    </section>
+
+    <div class="touch" id="touch" hidden aria-label="Touch controls">
+      <div class="touch-drive">
+        <button data-hold="left" aria-label="Steer left">◀</button><button data-hold="right" aria-label="Steer right">▶</button>
+        <button data-hold="down" aria-label="Brake or reverse">Brake</button><button data-hold="up" aria-label="Accelerate">Drive</button>
+      </div>
+      <div class="touch-tools">
+        <button data-command="interact">Enter</button><button data-command="transform">Mecha</button>
+        <button data-command="fire">Beam</button><button data-command="switch">Swap</button>
+      </div>
+    </div>
+
+    <section class="overlay" id="overlay" hidden aria-labelledby="overlay-title">
+      <div class="overlay-card">
+        <div class="eyebrow" id="overlay-caption"></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-sub"></p>
+        <div id="overlay-stats" class="overlay-stats"></div>
+        <button class="primary" id="overlay-main" type="button"></button>
+        <div class="overlay-actions">
+          <button class="quiet" id="retry" type="button">Restart</button>
+          <button class="quiet" id="garage" type="button">Back to garage</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="dock" id="dock">
+      <div class="control-list" aria-label="Keyboard controls">
+        <span><kbd>WASD</kbd> Drive</span><span><kbd>F</kbd> Enter</span>
+        <span><kbd>RMB</kbd> Aim</span><span><kbd>V</kbd> Mecha</span>
+        <span><kbd>5</kbd> Beam</span><span><kbd>TAB</kbd> Swap</span>
+      </div>
+      <button id="sound" class="quiet sound" type="button" aria-pressed="false">Sound on</button>
+    </footer>
+    <p id="render-status" class="render-status" role="status" hidden>3D rendering is unavailable. Enable WebGL and reload to see the race.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,58 @@
+# @title: Widebody Drift Coupe
+# @desc: Stylized aerodynamic sports coupe with lofted body, cut wheel arches, curved cabin, GT wing, and glowing lamps
+# @movable: wheels
+# @param wheelbase = 1.24 | 1.0..1.5 | Half wheelbase (m)
+# @param spoiler_h = 1.18 | 0.95..1.45 | Rear GT wing height (m)
+# @param wheel_r = 0.34 | 0.28..0.42 | Wheel radius (m)
+wheelbase = 1.24
+spoiler_h = 1.18
+wheel_r = 0.34
+
+# Aerodynamic lofted widebody shell (along X) with real cut wheel wells
+body = loft([
+  (-2.05, [(-0.78, 0.22), (0.78, 0.22), (0.86, 0.50), (0.72, 0.84), (-0.72, 0.84), (-0.86, 0.50)]),
+  (-0.90, [(-0.84, 0.18), (0.84, 0.18), (0.94, 0.48), (0.80, 0.86), (-0.80, 0.86), (-0.94, 0.48)]),
+  ( 0.85, [(-0.84, 0.18), (0.84, 0.18), (0.94, 0.46), (0.78, 0.80), (-0.78, 0.80), (-0.94, 0.46)]),
+  ( 1.85, [(-0.78, 0.18), (0.78, 0.18), (0.84, 0.40), (0.68, 0.64), (-0.68, 0.64), (-0.84, 0.40)]),
+  ( 2.15, [(-0.66, 0.20), (0.66, 0.20), (0.70, 0.34), (0.56, 0.48), (-0.56, 0.48), (-0.70, 0.34)])
+]) | rot(0, 90, 0) | rot(90, 0, 0)
+  | cut(cyl(wheel_r + 0.06, 0.46, segs=18, axis=y), at=[(-wheelbase, -0.82, wheel_r), (-wheelbase, 0.82, wheel_r), (wheelbase, -0.82, wheel_r), (wheelbase, 0.82, wheel_r)])
+  | smooth(32)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.30, roughness=0.28)
+
+# Sleek greenhouse glass cabin
+cabin = loft([
+  (0.76, [(-1.05, -0.68), (0.62, -0.68), (0.62, 0.68), (-1.05, 0.68)]),
+  (1.06, [(-0.86, -0.58), (0.34, -0.58), (0.34, 0.58), (-0.86, 0.58)]),
+  (1.30, [(-0.62, -0.46), (0.08, -0.46), (0.08, 0.46), (-0.62, 0.46)])
+]) | bevel("top_rim", 0.05, segs=2) | smooth(35)
+  | mat("glass", color=(0.08, 0.24, 0.38), metallic=0.20, roughness=0.08)
+
+# Hood racing stripe & roof cap accent
+accent_stripes = (box(1.15, 0.34, 0.04) | move(1.18, 0, 0.72) | rot(0, 10, 0))
+  | add(box(0.68, 0.90, 0.05) | bevel("top_rim", 0.02) | move(-0.26, 0, 1.30))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.25, roughness=0.28)
+
+# Front splitter, rear diffuser, side skirts, and GT spoiler
+aero_kit = (box(0.45, 1.66, 0.06) | bevel("vertical", 0.04) | move(1.98, 0, 0.18))
+  | add(box(0.30, 1.56, 0.12) | move(-1.96, 0, 0.22))
+  | add(box(0.36, 1.76, 0.05) | bevel("vertical", 0.03) | move(-1.84, 0, spoiler_h))
+  | add(box(0.24, 0.05, 0.36) | move(-1.80, -0.54, spoiler_h - 0.18))
+  | add(box(0.24, 0.05, 0.36) | move(-1.80, 0.54, spoiler_h - 0.18))
+  | add(box(0.42, 0.04, 0.22) | move(-1.84, -0.88, spoiler_h + 0.02))
+  | add(box(0.42, 0.04, 0.22) | move(-1.84, 0.88, spoiler_h + 0.02))
+  | mat("secondary", color=(0.24, 0.28, 0.36), metallic=0.45, roughness=0.38)
+
+# Wheels (tires + inset alloy rims)
+_tire = cyl(wheel_r, 0.26, segs=20, axis=y)
+wheels = (_tire | move(-wheelbase, -0.82, wheel_r))
+  | add(_tire | move(-wheelbase, 0.82, wheel_r))
+  | add(_tire | move(wheelbase, -0.82, wheel_r))
+  | add(_tire | move(wheelbase, 0.82, wheel_r))
+  | mat("trim", color=(0.18, 0.20, 0.24), metallic=0.35, roughness=0.68)
+
+# LED headlights + rear lightbar
+lights = (box(0.08, 0.32, 0.10) | move(2.10, -0.44, 0.44))
+  | add(box(0.08, 0.32, 0.10) | move(2.10, 0.44, 0.44))
+  | add(box(0.08, 1.24, 0.09) | move(-2.06, 0, 0.62))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

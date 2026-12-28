@@ -1,0 +1,16 @@
+{
+  "domain": "media-studio",
+  "prefix": "--domain-media-studio-",
+  "scopes": [
+    "studio/src/motion/assets.css",
+    "studio/src/motion/AssetsPage.tsx"
+  ],
+  "tokens": {
+    "--domain-media-studio-featured-card-outline": "color-mix(in srgb, var(--motion-creation-home-accent) 42%, var(--ea-border-strong, var(--motion-border)))",
+    "--domain-media-studio-dock-blue": "color-mix(in srgb, var(--guide-blue) 44%, transparent)",
+    "--domain-media-studio-dock-blue-fade": "color-mix(in srgb, var(--guide-blue) 22%, transparent)",
+    "--domain-media-studio-video-sidebar-card": "color-mix(in srgb, var(--motion-neutral-n0) 5%, transparent)",
+    "--domain-media-studio-video-floor-blue": "color-mix(in srgb, var(--guide-blue) calc(33% * var(--video-floor-intensity)), transparent)",
+    "--domain-media-studio-video-floor-blue-fade": "color-mix(in srgb, var(--guide-blue) calc(17% * var(--video-floor-intensity)), transparent)"
+  }
+}

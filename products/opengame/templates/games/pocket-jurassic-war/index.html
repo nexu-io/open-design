@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102826">
+  <title>Pocket Jurassic Clash</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Pocket Jurassic Clash">
+    <canvas id="field" aria-label="Animated three-lane dinosaur battlefield"></canvas>
+
+    <section id="title" class="title-screen" aria-labelledby="title-heading">
+      <p class="imprint"><i aria-hidden="true"></i> FOSSIL FRONTIER <i aria-hidden="true"></i></p>
+      <div class="wordmark">
+        <h1 id="title-heading"><span class="pocket">Pocket</span><span class="jurassic">Jurassic</span><span class="clash">Clash</span></h1>
+        <p lang="zh-Hans">口袋侏罗纪策略</p>
+      </div>
+      <p class="tagline">Raise your pack. Hold the line.</p>
+      <div class="mission">
+        <label for="stage">Campaign <span id="chapter-count">01 / 10</span></label>
+        <div class="stage-choice">
+          <span class="sigil" aria-hidden="true"><i></i></span>
+          <select id="stage" aria-describedby="stage-cue"></select>
+        </div>
+        <p id="stage-cue"></p>
+        <button class="primary play" data-act="start"><span class="triangle" aria-hidden="true"></span> Play</button>
+      </div>
+      <small class="title-foot">THREE LANES <span>◆</span> ONE TRIBE</small>
+    </section>
+
+    <section id="battle" aria-label="Battle controls" hidden>
+      <header class="battle-hud">
+        <div class="stage-status"><span id="raid-count"></span><strong id="battle-name"></strong></div>
+        <div class="wallet"><i aria-hidden="true"></i><strong id="amber"></strong><span>amber</span></div>
+        <button class="icon pause" data-act="pause" aria-label="Pause" title="Pause"></button>
+      </header>
+      <div class="fort-label rival-label"><i></i> Rival fort <b id="rival-health"></b></div>
+      <div class="battle-lanes" aria-label="Select battlefield lane">
+        <button aria-label="Left lane" data-lane="0"></button>
+        <button aria-label="Center lane" data-lane="1"></button>
+        <button aria-label="Right lane" data-lane="2"></button>
+      </div>
+      <div class="fort-label home-label"><i></i> Your fort <b id="home-health"></b></div>
+
+      <div class="command">
+        <div class="tribe-heading">
+          <strong>Hatchery</strong>
+          <span id="breed-info">Quick striker</span>
+          <span id="score"></span>
+        </div>
+        <div id="roster" class="roster" aria-label="Dinosaur breeds"></div>
+        <div class="orders">
+          <button data-act="hatch"><strong>Hatch</strong><small id="hatch-cost"></small></button>
+          <button data-act="upgrade"><strong>Evolve</strong><small id="evolve-cost"></small></button>
+          <button class="primary" data-act="deploy"><strong>Deploy</strong><small id="deploy-lane"></small></button>
+          <button class="roar" data-act="skill"><strong>Roar</strong><small id="roar-cost"></small></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-card">
+        <div class="overlay-mark" aria-hidden="true"><i></i></div>
+        <p id="overlay-label"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="overlay-primary" class="primary"></button>
+        <div class="overlay-actions">
+          <button data-act="menu">Stages</button>
+          <button id="sound" data-act="sound" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

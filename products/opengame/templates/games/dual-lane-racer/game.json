@@ -1,0 +1,103 @@
+{
+  "id": "dual-lane-racer",
+  "title": "Dual Lane Racer",
+  "description": "Command two speeding sports cars simultaneously on parallel neon highways—dodge roadblocks and scoop every fuel circle in an intense split-brain reflex test.",
+  "genre": "racing",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap the left half to switch the left car's lane and tap the right half to switch the right car's lane.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "双手极速赛车",
+      "description": "魔性左右脑互搏挑战双手极速赛车：同时操控红蓝两辆跑车在四车道狂飙，吃金币躲路障，极度考验反应力！",
+      "controls": "点击左侧屏幕切换左车车道、点击右侧切换右车车道，同时避开方障收集圆点。"
+    },
+    "ja": {
+      "title": "両手での超速レース",
+      "description": "平行に走るネオン色の高速道路で2台のスポーツカーを同時に操縦し、障害物を避けながらすべての給油ポイントを獲得しよう。これは反応速度を極限まで試す、左右脳の協調を要するレースだ！",
+      "controls": "左半分をタップすると左車線に切り替わり、右半分をタップすると右車線に切り替わります。"
+    },
+    "ko": {
+      "title": "양손으로 질주하는 레이싱",
+      "description": "평행하게 뻗은 네온 빛으로 빛나는 고속도로에서 두 대의 스포츠카를 동시에 조종하세요. 도로 장애물을 피하며 모든 연료 표지판을 지나가세요. 이 강렬한 반대편 뇌를 사용하는 반사력 테스트에서 최고의 기록을 세워보세요!",
+      "controls": "왼쪽을 탭하면 왼쪽 차량의 차선을 변경할 수 있으며, 오른쪽을 탭하면 오른쪽 차량의 차선을 변경할 수 있습니다."
+    },
+    "de": {
+      "title": "Zweispur-Rennen",
+      "description": "Steuern Sie gleichzeitig zwei schnelle Sportwagen auf parallelen Neonautobahnen – weichen Sie Hindernissen aus und sammeln Sie alle Treibstoffpunkte in diesem intensiven Reflexions-Test für beide Gehirnhälften.",
+      "controls": "Tippen Sie auf die linke Hälfte, um die Spur des linken Autos zu wechseln, und tippen Sie auf die rechte Hälfte, um die Spur des rechten Autos zu wechseln."
+    },
+    "fr": {
+      "title": "Course à deux voies",
+      "description": "Dirigez simultanément deux voitures de sport rapide sur des autoroutes néonées parallèles : esquivez les obstacles et collectez toutes les gouttes de carburant dans ce test intensif de réflexes pour les deux hémisphères cérébraux.",
+      "controls": "Tapez la moitié gauche de l'écran pour changer de voie pour la voiture de gauche, et tapez la moitié droite pour changer de voie pour la voiture de droite."
+    },
+    "ru": {
+      "title": "Гонки по двум полосам",
+      "description": "Управляйте двумя быстрыми спортивными автомобилями одновременно на параллельных неоновых автострадах: избегайте препятствий и собирайте все монеты на каждом этапе в этом интенсивном тесте на реакцию.",
+      "controls": "Нажмите на левую половину экрана, чтобы сменить полосу движения левой машины, а на правую половину — чтобы сменить полосу движения правой машины. В то же время избегайте столбиков, расположенных на пути."
+    },
+    "es": {
+      "title": "Carrera de dos carriles",
+      "description": "Comanda dos coches deportivos a alta velocidad al mismo tiempo en autopistas de neón paralelas: esquiva los obstáculos y recoge todas las monedas de combustible en este intenso desafío que pone a prueba tu capacidad de reacción.",
+      "controls": "Toca la mitad izquierda para cambiar la carrilera del coche de la izquierda y toca la mitad derecha para cambiar la carrilera del coche de la derecha."
+    },
+    "pt-br": {
+      "title": "Corrida em duas pistas",
+      "description": "Comande dois carros esportivos velozes ao mesmo tempo em rodovias de néon paralelas: desvie-se de obstáculos e colete todas as moedas de combustível em um intenso teste de reflexos que desafia tanto o hemisfério esquerdo quanto o direito do seu cérebro!",
+      "controls": "Toque na metade esquerda para trocar a faixa do carro esquerdo e toque na metade direita para trocar a faixa do carro direito."
+    },
+    "it": {
+      "title": "Gara su due corsie",
+      "description": "Guida contemporaneamente due auto sportive ad alta velocità su autostrade al neon parallele: schiva gli ostacoli e raccogli tutti i punti disponibili in questo intenso test che mette alla prova le tue capacità di reazione.",
+      "controls": "Tocca la metà sinistra per cambiare la corsia della vettura a sinistra e tocca la metà destra per cambiare la corsia della vettura a destra, evitando contemporaneamente gli ostacoli quadrati e raccogliendo i punti disponibili."
+    },
+    "tr": {
+      "title": "Çift Şerit Yarışı",
+      "description": "Paralel neon otoyollarda iki hızlı spor arabasını aynı anda kontrol edin; engellerden kaçınarak tüm yakıt noktalarını ele geçirin ve bu zorlu refleks testinde reaksiyon hızınızı kanıtlayın!",
+      "controls": "Sol taraftaki kısma dokunarak sol aracın şeridini değiştirin, sağ taraftaki kısma dokunarak sağ aracın şeridini değiştirin. Aynı zamanda engellerden kaçınarak noktaları toplayın."
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-puzzle-casual",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ],
+  "ads": {
+    "placements": [
+      {
+        "id": "revive",
+        "kind": "rewarded",
+        "label": "Watch ad to revive and continue run"
+      },
+      {
+        "id": "stage_clear",
+        "kind": "interstitial",
+        "label": "Interstitial between stages",
+        "minIntervalSec": 90
+      }
+    ]
+  }
+}

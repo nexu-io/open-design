@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Stickman Kingdom Clash, a playable HTML5 game template.">
+  <meta name="theme-color" content="#14111e">
+  <title>Stickman Kingdom Clash</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" data-phase="ready" aria-label="Stickman Kingdom Clash">
+    <header class="mast">
+      <span class="sigil" aria-hidden="true"></span>
+      <span>Verdant <i></i> Ember</span>
+    </header>
+    <section class="hero" id="title" aria-labelledby="game-name">
+      <div class="eyebrow"><span></span> A kingdom under siege</div>
+      <h1 id="game-name"><small>Stickman</small>Kingdom<br> Clash</h1>
+      <p>Command three roads. Take the Ember gate.</p>
+    </section>
+    <section class="battle-hud" id="battle-hud" aria-label="Battle status" hidden>
+      <div class="battle-status">
+        <div class="battle-gate ally">
+          <div><span>Verdant Gate</span><strong id="ally-value"></strong></div>
+          <span class="gate-meter" id="ally-meter"></span>
+        </div>
+        <div class="battle-stage">
+          <span id="battle-index"></span>
+          <strong id="battle-name"></strong>
+        </div>
+        <div class="battle-gate foe">
+          <div><span>Ember Gate</span><strong id="foe-value"></strong></div>
+          <span class="gate-meter" id="foe-meter"></span>
+        </div>
+      </div>
+      <div class="battle-tools">
+        <button class="icon-button" id="pause" type="button" aria-label="Pause" title="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+        <button class="icon-button" id="sound" type="button" aria-label="Mute sound" title="Mute sound"><span class="sound-icon" aria-hidden="true"></span></button>
+        <div class="live-score"><span>Score</span><strong id="score">0</strong></div>
+      </div>
+    </section>
+    <div class="arena">
+      <canvas id="field" width="1280" height="720" aria-label="Battlefield. Tap or swipe a road to deploy. Keyboard 1, 2, or 3 deploys on that road."></canvas>
+      <div class="arena-label" aria-hidden="true"><span></span> The front line <span></span></div>
+    </div>
+    <section class="campaign" id="campaign" aria-label="Campaign stage">
+      <div class="campaign-caption"><span>Campaign</span><span id="chapter-count"></span></div>
+      <label for="stage-select" class="sr-only">Stage</label>
+      <div class="stage-picker">
+        <button id="prev-stage" class="icon-button" type="button" aria-label="Previous stage"><span class="arrow left" aria-hidden="true"></span></button>
+        <select id="stage-select"></select>
+        <button id="next-stage" class="icon-button" type="button" aria-label="Next stage"><span class="arrow" aria-hidden="true"></span></button>
+      </div>
+      <p id="stage-brief"></p>
+      <button class="gold-button" id="play" type="button">Play <span class="play-icon" aria-hidden="true"></span></button>
+    </section>
+    <section class="command" id="command" aria-label="Orders" hidden>
+      <div class="tactics">
+        <span class="tactics-tag" id="tactics-tag">Orders</span>
+        <span id="battle-tip">Choose a troop, then tap or swipe a road.</span>
+        <div class="road-controls" aria-label="Deploy to a road">
+          <button class="road-button" data-lane="0" type="button" aria-label="Deploy on upper road">I</button>
+          <button class="road-button" data-lane="1" type="button" aria-label="Deploy on middle road">II</button>
+          <button class="road-button" data-lane="2" type="button" aria-label="Deploy on lower road">III</button>
+        </div>
+      </div>
+      <div class="command-bar">
+        <div class="supply">
+          <span>Supply</span><strong id="supply-value"></strong>
+          <span class="supply-meter" id="supply-meter"></span>
+        </div>
+        <div class="recruits" id="recruits" role="group" aria-label="Choose a troop"></div>
+        <button class="rally" id="rally" type="button"><span class="rally-icon" aria-hidden="true"></span><span><strong>Rally</strong><small id="rally-price"></small></span></button>
+      </div>
+    </section>
+    <div class="overlay" id="overlay" hidden>
+      <section class="result" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <span class="eyebrow" id="result-label"></span>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div class="result-actions">
+          <button class="gold-button" id="primary-result" type="button"></button>
+          <button class="icon-button exit" id="exit-result" type="button">Stage select</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

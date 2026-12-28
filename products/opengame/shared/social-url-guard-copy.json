@@ -1,0 +1,40 @@
+{
+  "cjkVideoScrapeKeywords": [
+    "扒",
+    "拆解",
+    "拉片",
+    "改编",
+    "翻拍",
+    "重拍",
+    "复刻",
+    "二创",
+    "视频链接",
+    "原片",
+    "爆款视频",
+    "下载视频",
+    "解析视频",
+    "分析这个视频",
+    "分析这条视频"
+  ],
+  "enVideoScrapeKeywords": [
+    "remake",
+    "re-shoot",
+    "reshoot",
+    "scrape",
+    "download video",
+    "break down",
+    "breakdown",
+    "dissect",
+    "analyze this video",
+    "analyse this video",
+    "recreate this video",
+    "adapt this video",
+    "adapt this clip",
+    "adapt this short",
+    "adapt the video"
+  ],
+  "templates": {
+    "zh-CN": "请在对话框中上传本地视频文件（.mp4、.mov 或 .webm），我会沿用你的改编要求。",
+    "en": "Upload a local video file (.mp4, .mov or .webm) in this chat to continue with the same instructions."
+  }
+}

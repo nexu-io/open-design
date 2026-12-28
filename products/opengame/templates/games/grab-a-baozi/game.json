@@ -1,0 +1,87 @@
+{
+  "id": "grab-a-baozi",
+  "title": "Grab a Baozi",
+  "description": "Time your wooden chopsticks with razor precision to snatch steaming baozi dumplings off a rotating steamer before the timer runs out.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap at the right moment to snap your chopsticks closed and pick up passing steamed buns for bonus streaks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "夹个包子",
+      "description": "魔性搞笑手速小游戏夹个包子：盯紧热气腾腾的蒸笼，看准时机出筷精准夹起美味大肉包，连夹暴击超欢乐！",
+      "controls": "看准时机点击屏幕出筷夹取蒸笼里的美味包子，连续命中触发高分连击。"
+    },
+    "ja": {
+      "title": "バオズをつかもう",
+      "description": "タイマーが切れる前に、剃刀のような正確さで木製の箸を使い、回転する蒸し器から熱々の包子を素早くつまみ取りましょう。",
+      "controls": "タイミングよくチャップスティックを閉じて、通り過ぎてくる蒸し包子をつかんでボーナス連続ヒットを狙いましょう。"
+    },
+    "ko": {
+      "title": "바오즈 집어오기",
+      "description": "타이머가 다 되기 전에, 빠른 손놀림으로 회전하는 찜통에서 뜨거운 만두를 정확하게 집어올려보세요.",
+      "controls": "적절한 타이밍에 젓가락을 닫아 지나가는 맛있는 찐빵을 집어 들어 고점 연계를 달성하세요."
+    },
+    "de": {
+      "title": "Baozi schnappen",
+      "description": "Steuern Sie Ihre Holzstäbchen mit rasiermesserscharfer Präzision und schnappen Sie die dampfenden Baozi-Teigtaschen in einem rotierenden Dämpfer rechtzeitig, bevor die Zeit abläuft.",
+      "controls": "Tippen Sie genau im richtigen Moment, um Ihre Stäbchen zusammenzuschlagen und die vorbeikommenden gedämpften Brötchen aufzunehmen – so erzielen Sie Bonuspunkte und lösen hohe Punktzahlserfolge aus."
+    },
+    "fr": {
+      "title": "Attrape un baozi",
+      "description": "Maîtrisez avec une précision de rasoir vos baguettes en bois pour saisir les délicieux petits pains à la viande encore fumants avant que le temps ne soit écoulé.",
+      "controls": "Appuyez au bon moment pour fermer vos baguettes et saisir les délicieux petits pains à la vapeur qui passent à votre portée, afin de déclencher des séries de points supplémentaires."
+    },
+    "ru": {
+      "title": "Захвати баоцзы",
+      "description": "С точностью мастера отмерьте время и быстрыми движениями деревянных палочек точно поймайте дымящиеся пельмени баоцзы прямо с вращающегося пароварки, пока не истечет время.",
+      "controls": "Нажмите в нужный момент, чтобы сжать палочки для еды и схватить проходящие мимо запеченные булочки – так вы получите бонусы и увеличите свои шансы на высокий счет."
+    },
+    "es": {
+      "title": "Agarra un baozi",
+      "description": "Ajusta con precisión milimétrica tus palillos de madera y atrapa los deliciosos dumplings de baozi mientras giran en el vaporizador, antes de que se agote el tiempo.",
+      "controls": "Pulse en el momento adecuado para cerrar los palillos y agarrar los deliciosos bollos al vapor que pasan por delante, así podrá obtener rachas de puntos adicionales."
+    },
+    "pt-br": {
+      "title": "Pegue um Baozi",
+      "description": "Ajeite seus pauzinhos de madeira com extrema precisão para pegar os deliciosos bolinhos de arroz fumegantes de um vaporizador em rotação antes que o tempo acabe.",
+      "controls": "Clique no momento certo para fechar os pauzinhos e pegar os deliciosos pãezinhos cozidos no vapor que passam por você, para conseguir sequências de pontos extras."
+    },
+    "it": {
+      "title": "Afferra un baozi",
+      "description": "Misura con precisione millimetrica i tuoi bastoncini di legno e afferra con precisione i deliziosi ravioli al vapore prima che scada il tempo.",
+      "controls": "Tocca nel momento giusto per chiudere le bacchette e afferrare i deliziosi panini al vapore che passano davanti a te, per ottenere punti bonus e sequenze vincenti consecutive."
+    },
+    "tr": {
+      "title": "Bir Baozi Alın",
+      "description": "Zamanlayıcı bitmeden önce, dönen buharlı tenceredeki buharlı mantıları bıçaklarınızla inanılmaz bir hassasiyetle yakalayın.",
+      "controls": "Doğru anda çubuklarınızı kapatıp geçen buharlı mantıları yakalayın; böylece yüksek puanlar kazanabilirsiniz."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

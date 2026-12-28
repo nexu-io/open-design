@@ -1,0 +1,88 @@
+{
+  "id": "model-jigsaw-3d",
+  "title": "Model Jigsaw",
+  "description": "Rotate and assemble charming miniature 3D models piece by piece, snapping each sculpted part cleanly into its slot to bring tiny dioramas to life.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag sculpted model parts from the tray onto their matching slots on the miniature diorama until every piece clicks into place.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "模型拼图",
+      "description": "治愈系精致立体模型组装：把零散的微缩模型零件逐一拼装归位，亲手还原一座座色彩明快的立体小景。",
+      "controls": "按住拖动模型零件放到对应的模型槽位中，全部拼合到位即可完成作品。"
+    },
+    "ja": {
+      "title": "モデルジグソー",
+      "description": "魅力的なミニチュア3Dモデルを一つ一つ回転させながら組み立てていきましょう。精巧に彫られた各パーツを正確にスロットにはめ込むことで、小さな立体風景を生き生きと蘇らせることができます。",
+      "controls": "トレイから彫刻された模型パーツをミニチュアディオラマの対応するスロットにドラッグして、すべてのパーツがきちんとはまるまで動かし続けてください。"
+    },
+    "ko": {
+      "title": "모델 조각말",
+      "description": "매력적인 미니어처 3D 모델들을 조각별로 회전시키며 조립하세요. 각 부품을 제자리에 정확히 끼워 맞추면, 작고 아름다운 3D 풍경들이 생생하게 되살아납니다.",
+      "controls": "트레이에서 조각된 모델 부품들을 미니어처 디오라마의 해당 슬롯에 끌어놓아 모든 부품이 제자리에 딱 맞도록 조정하세요."
+    },
+    "de": {
+      "title": "Modellpuzzle",
+      "description": "Drehen und setzen Sie charmante Miniatur-3D-Modelle Stück für Stück zusammen – fügen Sie jedes kunstvoll geformte Teil sauber in seine passende Führung ein, um winzige Dioramen zum Leben zu erwecken.",
+      "controls": "Ziehen Sie die geschnitzten Modelteile vom Tray in die entsprechenden Fächer des Miniatur-Dioramas, bis alle Teile perfekt einrasten."
+    },
+    "fr": {
+      "title": "Puzzle de modèles",
+      "description": "Tournez et assemblez pièce par pièce ces charmants modèles 3D en miniature, insérant chaque élément sculpté avec précision dans son emplacement pour donner vie à de minuscules dioramas.",
+      "controls": "Faites glisser les pièces sculptées du modèle depuis le plateau dans les emplacements correspondants du diorama en miniature jusqu'à ce que chaque pièce s'encastre parfaitement en place."
+    },
+    "ru": {
+      "title": "Модельный пазл",
+      "description": "Поворачивайте и собирайте очаровательные миниатюрные 3D-модели постепенно, аккуратно вставляя каждую деталь на свое место, чтобы оживить эти крошечные диорамы.",
+      "controls": "Перетащите вырезанные детали модели с поддона в соответствующие пазы на миниатюрной диораме, пока все элементы не защелкнутся на месте."
+    },
+    "es": {
+      "title": "Puzle de modelos",
+      "description": "Gira y ensambla cautivadores modelos en 3D en miniatura, pieza por pieza, introduciendo cada parte esculpida con precisión en su lugar correspondiente para dar vida a estos diminutos dioramas.",
+      "controls": "Arrastra las piezas modeladas del platillo hasta sus correspondientes slots en el diorama en miniatura hasta que todas encajen perfectamente."
+    },
+    "pt-br": {
+      "title": "Quebra-cabeça de modelos",
+      "description": "Gire e monte delicados modelos 3D em miniatura, encaixando cada peça esculpida com precisão em seu lugar para dar vida a pequenos dioramas.",
+      "controls": "Arraste as peças esculpidas do modelo da bandeja para os slots correspondentes no diorama em miniatura, até que todas as peças se encaixem perfeitamente no lugar."
+    },
+    "it": {
+      "title": "Puzzle di modelli",
+      "description": "Ruota e assembla pezzo per pezzo questi affascinanti modellini 3D in miniatura: inserisci con precisione ogni parte scolpita nella sua apposita fessura per dare vita a questi minuscoli diorami.",
+      "controls": "Trascina le parti scolpite del modello dalla piastra sulle rispettive posizioni del diorama in miniatura, fino a quando ogni pezzo non si inserirà perfettamente al suo posto."
+    },
+    "tr": {
+      "title": "Model Yapbozu",
+      "description": "Çekici 3D minyatür modelleri parça parça döndürerek ve birleştirerek, her bir oyma parçayı yerine yerleştirin ve küçük dioramaları hayata geçirin.",
+      "controls": "Heykel şeklindeki model parçalarını tepsiden minyatür dioramanın ilgili yuvalarına sürükleyin; tüm parçalar yerlerine oturduğunda eser tamamlanmış olur."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

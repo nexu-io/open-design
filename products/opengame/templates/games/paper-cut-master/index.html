@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d152b">
+  <meta name="description" content="A precision paper-cutting puzzle. One clean slice to match the shape.">
+  <title>Paper Cut Master · 剪纸大师</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="frame" aria-label="Paper Cut Master">
+    <div id="stage">
+      <canvas id="art" width="390" height="760" aria-label="Paper cutting board. Drag a straight line across the sheet to cut it."></canvas>
+
+      <header class="masthead">
+        <span class="mark" aria-hidden="true"></span>
+        <div><strong>Paper Cut</strong><small>剪纸大师</small></div>
+      </header>
+
+      <section id="title-screen" class="layer" aria-label="Title screen">
+        <div class="title-copy">
+          <p class="eyebrow"><span></span> ONE-SLICE PUZZLE <span></span></p>
+          <h1>Paper Cut <em>Master</em></h1>
+          <p class="subtitle">One clean cut. Find the shape within.</p>
+        </div>
+        <div class="launch">
+          <div class="picker">
+            <button id="previous" class="step" aria-label="Previous stage"><i></i></button>
+            <div class="stage-choice">
+              <label id="edition" for="stage-select">STAGE 01 / 10</label>
+              <select id="stage-select" aria-label="Choose a stage"></select>
+            </div>
+            <button id="following" class="step forward" aria-label="Next stage"><i></i></button>
+          </div>
+          <button id="play" class="primary">Play <i class="triangle" aria-hidden="true"></i></button>
+        </div>
+      </section>
+
+      <section id="play-screen" class="layer" aria-label="Current puzzle" hidden>
+        <div class="chapter">
+          <p id="chapter-label" class="eyebrow"></p>
+          <h2 id="chapter-name"></h2>
+          <div class="metrics">
+            <div><small>SCORE</small><strong id="score">0</strong></div>
+            <div><small>CUTS LEFT</small><strong id="cuts">3</strong></div>
+            <div><small>MATCH GOAL</small><strong id="goal"></strong></div>
+          </div>
+        </div>
+        <div class="turn">
+          <strong id="feedback" aria-live="polite"></strong>
+          <p id="instruction">Drag across the sheet to make a straight cut.</p>
+          <div class="play-controls">
+            <button id="pause">Pause</button>
+            <button id="reset">Restart</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="overlay" aria-labelledby="overlay-title" hidden>
+        <div class="dialog">
+          <p class="eyebrow" id="overlay-kicker"></p>
+          <h2 id="overlay-title"></h2>
+          <p id="overlay-note"></p>
+          <button class="primary" id="continue"></button>
+          <button id="stage-menu" class="secondary">Stage select</button>
+        </div>
+      </section>
+
+      <footer>
+        <span>PRECISION PAPERCRAFT</span>
+        <button id="sound" aria-pressed="true">Sound on</button>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

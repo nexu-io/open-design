@@ -1,0 +1,79 @@
+{
+  "id": "sunny-flower-dance",
+  "title": "Groovy Sunflower",
+  "description": "Guide a sassy dancing sunflower through quirky physics obstacles—sway, dodge hazards, and soak up golden sunbeams.",
+  "genre": "casual",
+  "genreId": "arcade",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag or tap to tilt and bounce your lively sunflower past traps while collecting sunlight orbs.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "妖娆向日葵",
+      "description": "魔性魔鬼步伐《妖娆向日葵》：操控魔性摇摆的向日葵一路风骚走位躲避障碍，收集阳光笑到停不下来！",
+      "controls": "按住滑动或点击控制向日葵摆动跳跃，灵活越过沿途陷阱。"
+    },
+    "ja": {
+      "title": "グルーヴィーひまわり",
+      "description": "ノリノリで踊るひまわりを操り、クセ強なギミック障害物を華麗にかわして太陽の光を集める爆笑アクション！",
+      "controls": "ドラッグやタップで陽気なひまわりを揺らしたり跳ねさせたりしてトラップを回避しよう。"
+    },
+    "ko": {
+      "title": "그루비 댄싱 해바라기",
+      "description": "흥 넘치는 댄싱 해바라기와 함께 유쾌한 물리 장애물을 돌파하며 황금 햇살을 모으세요!",
+      "controls": "드래그나 탭으로 해바라기를 흔들고 튕겨 함정을 피하며 스테이지를 통과하세요."
+    },
+    "es": {
+      "title": "Girasol Bailarín",
+      "description": "Guía a un divertido girasol bailarín por alocados obstáculos de física: balancea, esquiva trampas y atrapa rayos dorados.",
+      "controls": "Arrastra o toca para inclinar y hacer rebotar a tu girasol esquivando trampas mientras recoges soles."
+    },
+    "fr": {
+      "title": "Tournesol Groovy",
+      "description": "Guidez un tournesol danseur déjanté à travers des obstacles physiques farfelus : balancez-vous, esquivez les pièges et captez le soleil.",
+      "controls": "Glissez ou touchez pour faire danser et rebondir votre tournesol tout en évitant les obstacles."
+    },
+    "de": {
+      "title": "Groovige Sonnenblume",
+      "description": "Steuere eine freche tanzende Sonnenblume durch verrückte Physik-Hindernisse – schwinge im Takt, weiche Fallen aus und sammle Sonnenstrahlen.",
+      "controls": "Ziehe oder tippe, um deine lebhafte Sonnenblume an Fallen vorbei hüpfen und schwingen zu lassen."
+    },
+    "pt-br": {
+      "title": "Girassol Dançante",
+      "description": "Guie um girassol dançarino cheio de estilo por obstáculos malucos de física: balance, desvie de armadilhas e colete raios solares.",
+      "controls": "Arraste ou toque para inclinar e quicar seu girassol passando pelas armadilhas."
+    },
+    "ru": {
+      "title": "Танцующий Подсолнух",
+      "description": "Проведите озорного танцующего подсолнуха через весёлые физические преграды: раскачивайтесь, обходите ловушки и ловите солнце.",
+      "controls": "Проводите пальцем или нажимайте, чтобы раскачивать и подбрасывать подсолнух мимо ловушек."
+    },
+    "it": {
+      "title": "Girasole Scatenato",
+      "description": "Guida uno spassoso girasole ballerino tra buffi ostacoli fisici: ondeggia, schiva trappole e raccogli scintillanti raggi di sole.",
+      "controls": "Trascina o tocca per far ondeggiare e rimbalzare il girasole oltre ogni trappola."
+    },
+    "tr": {
+      "title": "Dansçı Ayçiçeği",
+      "description": "Neşeli dans eden ayçiçeğini eğlenceli fizik engellerinden geçirin; salının, tuzaklardan kaçın ve altın güneş ışığı toplayın.",
+      "controls": "Hareketli ayçiçeğinizi tuzaklardan geçirmek ve güneş küreleri toplamak için sürükleyin veya dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime"
+  ]
+}

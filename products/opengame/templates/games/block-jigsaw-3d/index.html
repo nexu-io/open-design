@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8e3f1">
+  <title>3D Block Jigsaw</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Three-dimensional puzzle" tabindex="-1"></canvas>
+  <main id="app" data-phase="ready">
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>3D BLOCK JIGSAW</span>
+    </header>
+
+    <section id="title" class="title">
+      <div class="intro">
+        <p class="eyebrow">THE POLYOMINO COLLECTION</p>
+        <h1>3D Block<br><em>Jigsaw</em><span>.</span></h1>
+        <p class="subtitle">Good things fit together.</p>
+      </div>
+      <div id="showcase" aria-hidden="true"></div>
+      <div class="start-panel">
+        <div class="settings">
+          <label>STAGE<select id="stage"></select></label>
+          <label>MODE<select id="mode">
+            <option value="relaxed">Relaxed</option>
+            <option value="timed">Against the clock</option>
+          </select></label>
+        </div>
+        <button id="play" class="primary">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="playfield" class="playfield" hidden>
+      <header class="stage-head">
+        <p id="stage-label" class="eyebrow"></p>
+        <h2 id="stage-name"></h2>
+        <div class="metrics">
+          <div><span>SCORE</span><strong id="score">0</strong></div>
+          <div><span>FILLED</span><strong id="filled"></strong></div>
+          <div id="clock-box" hidden><span>TIME</span><strong id="clock"></strong></div>
+        </div>
+        <progress id="progress" aria-label="Tray filled"></progress>
+      </header>
+      <div id="board-space" class="board-space" aria-hidden="true"></div>
+      <div class="dock-head"><span>PIECE DOCK</span><span id="pieces-left"></span></div>
+      <div id="dock" class="dock" aria-label="Puzzle pieces"></div>
+      <p id="feedback" class="feedback" aria-live="polite">Drag a piece onto the tray.</p>
+      <footer class="controls">
+        <button id="undo"><span aria-hidden="true">↶</span> Undo</button>
+        <button id="rotate"><span aria-hidden="true">↻</span> Rotate</button>
+        <button id="pause"><span aria-hidden="true">Ⅱ</span> Pause</button>
+      </footer>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <p id="dialog-kicker" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-text"></p>
+        <button id="advance" class="primary"></button>
+        <div class="dialog-actions">
+          <button id="restart">Restart</button>
+          <button id="menu">Stages</button>
+        </div>
+      </section>
+    </div>
+    <button id="sound" class="sound" type="button" aria-pressed="true">Sound on</button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

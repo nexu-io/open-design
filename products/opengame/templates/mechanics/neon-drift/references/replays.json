@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "near-miss",
+      "label": "Grazing a car on its first pass recovers boost",
+      "labelZh": "第一次擦过来车时恢复氮气",
+      "actions": [
+        0.3,
+        0,
+        false,
+        0.5
+      ],
+      "expected": {
+        "result": "near-miss",
+        "fuel": 0.62
+      },
+      "detail": "Grazing a car on its first pass recovers boost.",
+      "detailZh": "第一次擦过来车时恢复氮气。"
+    },
+    {
+      "id": "wide-pass",
+      "label": "A wide pass preserves fuel",
+      "labelZh": "远距离绕过车辆不改变氮气",
+      "actions": [
+        0.5,
+        0,
+        false,
+        0.5
+      ],
+      "expected": {
+        "result": "pass",
+        "fuel": 0.5
+      },
+      "detail": "A wide pass preserves fuel.",
+      "detailZh": "远距离绕过车辆不改变氮气。"
+    },
+    {
+      "id": "collision-edge",
+      "label": "The lane and depth checks use strict boundaries",
+      "labelZh": "车道和纵深判定使用严格边界",
+      "actions": [
+        [
+          0.229,
+          0
+        ],
+        [
+          0.23,
+          0
+        ],
+        [
+          0,
+          0.045
+        ]
+      ],
+      "expected": [
+        "crash",
+        "near-miss",
+        "clear"
+      ],
+      "detail": "The lane and depth checks use strict boundaries.",
+      "detailZh": "车道和纵深判定使用严格边界。"
+    }
+  ]
+}

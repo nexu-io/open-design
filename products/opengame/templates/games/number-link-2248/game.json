@@ -1,0 +1,89 @@
+{
+  "id": "number-link-2248",
+  "title": "Number Link 2248",
+  "description": "Swipe across chains of matching and escalating number bubbles in all eight directions to fuse massive combos and chase endlessly higher powers of two.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and drag across adjacent matching number circles (horizontal, vertical, or diagonal) to merge them into a larger number.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "数字连线 2248",
+      "description": "极度丝滑的 2248 数字连线合成：八方向一笔画串联相同及递增数字泡泡，瞬间合出超大倍数组合超级解压！",
+      "controls": "按住屏幕上下左右及斜向滑动连接相邻相同数字，连得越长合成的数字倍数越高。"
+    },
+    "ja": {
+      "title": "数字連結 2248",
+      "description": "8方向すべてで一致する数字のバブルをスワイプして連鎖させ、巨大なコンボを形成し続け、2のべき乗数をどんどん大きくしていきましょう。",
+      "controls": "隣接する同じ数字のマークを上下左右、または斜めにドラッグしてつなげると、より大きな数字に合成されます。"
+    },
+    "ko": {
+      "title": "디지털 링크 2248",
+      "description": "8개 방향으로 일치하는 숫자 버블들을 연결하여 거대한 조합을 만들어내고, 2의 거듭제곱수를 향해 끊임없이 나아가세요.",
+      "controls": "인접한 같은 숫자의 원을 위아래, 좌우 또는 대각선 방향으로 누르고 드래그하여 더 큰 숫자로 합치세요."
+    },
+    "de": {
+      "title": "Zahlenketten 2248",
+      "description": "Wischen Sie in alle acht Richtungen über Reihen von übereinstimmenden und aufsteigenden Zahlbläschen, um riesige Kombinationen zu formen und so immer größere Potenzen der Zahl zwei zu erzielen.",
+      "controls": "Drücken Sie und ziehen Sie über benachbarte, gleiche Zahlenkreise (horizontal, vertikal oder diagonal), um diese zu einer größeren Zahl zu verschmelzen."
+    },
+    "fr": {
+      "title": "Relie les nombres 2248",
+      "description": "Faites glisser votre doigt dans toutes les huit directions à travers des chaînes de bulles numériques identiques ou croissantes pour fusionner de gigantesques combinaisons et poursuivre sans cesse des puissances de deux de plus en plus élevées.",
+      "controls": "Appuyez et faites glisser vers le haut, le bas, la gauche, la droite ou en diagonale les cercles contenant des chiffres identiques pour les fusionner et former un nombre plus grand."
+    },
+    "ru": {
+      "title": "Соедини числа 2248",
+      "description": "Проходите по цепочкам совпадающих и увеличивающихся по величине цифровых пузырьков во всех восьми направлениях, чтобы создавать огромные комбинации и постоянно приближаться к ещё большим значениям числа два.",
+      "controls": "Нажмите и проведите пальцем по соседним кружкам с одинаковыми числами (горизонтально, вертикально или диагонально), чтобы объединить их в более крупное число."
+    },
+    "es": {
+      "title": "Conecta números 2248",
+      "description": "Desliza tus dedos a través de cadenas de burbujas numéricas que se corresponden y aumentan en valor en las ocho direcciones posibles, para fusionar combinaciones masivas y buscar poderes cada vez mayores basados en el número dos.",
+      "controls": "Presiona y arrastra los círculos con números iguales adyacentes (horizontales, verticales o diagonales) para fusionarlos y formar un número mayor."
+    },
+    "pt-br": {
+      "title": "Conecte os números 2248",
+      "description": "Deslize pelas sequências de bolhas numéricas correspondentes e em crescimento nas oito direções para formar combinações poderosas e buscar potências cada vez maiores de dois de forma interminável.",
+      "controls": "Pressione e arraste os círculos com números adjacentes e correspondentes (horizontal, vertical ou diagonal) para fundi-los e formar um número maior."
+    },
+    "it": {
+      "title": "Collega i numeri 2248",
+      "description": "Fai scorrere lo schermo in tutte e otto le direzioni per collegare le bolle numeriche uguali o in aumento, creando combinazioni enormi e inseguendo potenze sempre maggiori basate sul numero due.",
+      "controls": "Premi e trascina i cerchi con i numeri adiacenti che corrispondono tra loro (orizzontalmente, verticalmente o diagonalmente) per unirli e formare un numero più grande."
+    },
+    "tr": {
+      "title": "Sayıları Birleştir 2248",
+      "description": "Sekiz farklı yönde eşleşen ve artan sayı baloncuklarını kaydırarak devasa kombinasyonlar oluşturun ve ikinin sonsuz güçlerini keşfedin.",
+      "controls": "Yan yana olan ve aynı sayıları içeren daireleri (yatay, dikey veya çapraz yönde) basılı tutarak sürükleyin; böylece onları daha büyük bir sayıya dönüştürebilirsiniz."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

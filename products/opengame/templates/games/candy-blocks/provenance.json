@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "candy-blocks",
+    "title": "Candy Blocks"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71b2d551c1cc32d84eca80390727978f5c9858884802f3810b34f0d52b5b69ae"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c9ad4963398b3df1918e36c16d059e70b3878809d2dcc7fa0d38a9a581570b8c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71ab29dfd7c63036ab1fa06173eeb6e81c8913361dc89d81bc03da96328388b0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "849eb312a903551afcab76bb052cb9eacb112b493601bd9b38f24733a9898d0a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8cb97465c972a3c04e41d9774cbf467d34850061ce56350186a9111fee5f14e6"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2cbe1bfa21f7cc0ff7b0f481ba97c4c92bd5ec42830ed86c30e442a857e084c0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "78176148ddf0e92d23cd5facd2b56ab7b7ddca60598724b13d2d45743fab9b08"
+    }
+  ]
+}

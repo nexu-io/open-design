@@ -1,0 +1,89 @@
+{
+  "id": "tower-defense-heroes",
+  "title": "Tower Defense Heroes",
+  "description": "Deploy heroic archers, mages, and knights along scenic fantasy trails—upgrade skill trees mid-battle and defend the kingdom gates.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Place hero units on strategic spots along the path and tap upgrades as enemy waves intensify.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "塔防英雄",
+      "description": "奇幻冒险策略塔防英雄：招募弓箭手、大法师与重甲骑士据守要道，升级英雄技能击退魔物大军保卫王国！",
+      "controls": "在道路两侧战略点部署并升级各职业塔防英雄，抵御魔物入侵守卫城堡。"
+    },
+    "ja": {
+      "title": "タワーディフェンスヒーローズ",
+      "description": "幻想的な風景の中を通じて、英雄的なアーチャー、マジシャン、騎士たちを配置しよう。戦闘中にスキルツリーをアップグレードしながら、王国の門を守り抜け！",
+      "controls": "敵の波が激しくなるにつれて、道沿いの戦略的な場所にヒーローユニットを配置し、アップグレードを行いましょう。"
+    },
+    "ko": {
+      "title": "타워 디펜스 히어로즈",
+      "description": "환상적인 판타지 지형을 따라 용사적인 궁사, 마법사, 기사들을 배치하세요. 전투 중에도 스킬 트리를 업그레이드하여 왕국의 관문을 지켜내세요.",
+      "controls": "경로를 따라 전략적인 위치에 영웅 유닛을 배치하고, 적의 공격이 거세질 때마다 업그레이드를 진행하세요."
+    },
+    "de": {
+      "title": "Helden der Turmverteidigung",
+      "description": "Stelle heldenhafte Bogenschützen, Magier und Ritter entlang malerischer Fantasy-Pfade ein, verbessere deine Fähigkeiten während der Schlacht und verteidige die Tore des Königreichs.",
+      "controls": "Platzieren Sie Helden-Einheiten an strategischen Stellen entlang des Weges und aktivieren Sie Upgrades, sobald die Angriffswellen des Feindes intensiver werden."
+    },
+    "fr": {
+      "title": "Héros de la défense de tours",
+      "description": "Déployez des archers héroïques, des mages et des chevaliers le long de pistes fantastiques et pittoresques : améliorez vos arbres de compétences en plein combat et défendez les portes du royaume.",
+      "controls": "Déployez les unités héroïques aux points stratégiques le long du chemin, et activez les améliorations au fur et à mesure que les vagues d’ennemis se intensifient."
+    },
+    "ru": {
+      "title": "Герои башенной обороны",
+      "description": "Расставьте героических археров, магов и рыцарей вдоль живописных фэнтезийных маршрутов; улучшайте их навыки во время битвы и защищайте ворота королевства.",
+      "controls": "Размещайте героев в стратегически важных точках вдоль пути противника и обновляйте их способности по мере усиления натиска вражеских волн."
+    },
+    "es": {
+      "title": "Héroes de la defensa de torres",
+      "description": "Despliega arqueros, magos y caballeros heroicos a lo largo de pintorescos caminos fantásticos; mejora los árboles de habilidades en medio de la batalla y defiende las puertas del reino.",
+      "controls": "Despliega a las unidades héroes en puntos estratégicos a lo largo del camino y activa las mejoras a medida que las oleadas enemigas se intensifican."
+    },
+    "pt-br": {
+      "title": "Heróis da defesa de torres",
+      "description": "Desplegue arqueiros heróicos, magos e cavaleiros ao longo de trilhas fantásticas e pitorescas; aprimore suas habilidades durante a batalha e defenda os portões do reino.",
+      "controls": "Posicione as unidades heróicas em pontos estratégicos ao longo do caminho e atualize-as à medida que as ondas de inimigos se intensificam."
+    },
+    "it": {
+      "title": "Eroi della difesa delle torri",
+      "description": "Disponi di arcieri eroici, maghi e cavalieri lungo sentieri fantastici e pittoreschi: potenzia le loro abilità durante la battaglia e difendi le porte del regno.",
+      "controls": "Posiziona le unità eroiche in punti strategici lungo il percorso e attiva gli upgrade man mano che le ondate nemiche diventano più intense."
+    },
+    "tr": {
+      "title": "Kule Savunma Kahramanları",
+      "description": "Fantastik macera temalı bu strateji oyununda kahraman okçuları, büyücüleri ve zırhlı şövalyeleri önemli noktalarda konuşlandırın; savaş sırasında yetenek ağaçlarını geliştirin ve krallığın kapılarını savunun!",
+      "controls": "Düşman dalgaları şiddetlendikçe kahraman birimlerini yol boyunca stratejik noktalara yerleştirin ve yükseltmeleri yapın."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

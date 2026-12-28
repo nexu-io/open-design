@@ -1,0 +1,60 @@
+{
+  "playgama.svg": {
+    "owner": "Playgama",
+    "source": "https://static.playgama.com/p-static/static/svg/favicon.11c3dab7.svg",
+    "brandPolicyUrl": "https://playgama.com/",
+    "usageBasis": "Nominative trademark identification of an integrated export target; no endorsement implied.",
+    "retrieved": "2026-12-06",
+    "note": "Official Playgama SVG icon from playgama.com."
+  },
+  "sud-openpaas.png": {
+    "owner": "SUD Technology (OpenPaaS)",
+    "source": "https://developer.sud.tech/logo.png",
+    "brandPolicyUrl": "https://developer.sud.tech/openpaas/minigame/",
+    "usageBasis": "Nominative trademark identification of an integrated export target; no endorsement implied.",
+    "retrieved": "2026-12-06",
+    "note": "Left square emblem cropped from official SUD OpenPaaS horizontal logo (resized to 128x128 RGBA PNG)."
+  },
+  "itch.svg": {
+    "owner": "itch corp",
+    "source": "https://cdn.simpleicons.org/itchdotio/FA5C5C",
+    "collection": "simple-icons",
+    "license": "CC0-1.0",
+    "brandPolicyUrl": "https://itch.io/press-kit",
+    "usageBasis": "Simple Icons vector (CC0-1.0) for nominative trademark identification of an export target.",
+    "retrieved": "2026-12-06",
+    "note": "Official itch.io brand mark in #FA5C5C."
+  },
+  "taptap.png": {
+    "owner": "TapTap (XD Inc.)",
+    "source": "https://assets.tapimg.com/developer-center-homepage/current/favicon.ico",
+    "brandPolicyUrl": "https://developer.taptap.cn/",
+    "usageBasis": "Nominative trademark identification of an export target; no endorsement implied.",
+    "retrieved": "2026-12-06",
+    "note": "Official TapTap developer center square icon (resized from 300x300 RGBA PNG to 128x128)."
+  },
+  "crazygames.png": {
+    "owner": "CrazyGames (Maxflow BV)",
+    "source": "https://docs.crazygames.com/img/logo.png",
+    "brandPolicyUrl": "https://docs.crazygames.com/",
+    "usageBasis": "Nominative trademark identification of a planned export target; no endorsement implied.",
+    "retrieved": "2026-12-06",
+    "note": "Official CrazyGames developer docs mascot mark (resized to 112x128 RGBA PNG)."
+  },
+  "poki.png": {
+    "owner": "Poki B.V.",
+    "source": "https://a.poki-cdn.com/icons/android-chrome-192x192.png",
+    "brandPolicyUrl": "https://poki.com/en/privacy/our-website-rules",
+    "usageBasis": "Nominative identification of a wishlist platform in local/internal docs; confirm brand permission via about.poki.com or fall back to monogram ('PK') before public redistribution.",
+    "retrieved": "2026-12-06",
+    "note": "Official Poki app icon (resized from 192x192 to 128x128 RGBA PNG)."
+  },
+  "discord.svg": {
+    "owner": "Discord Inc.",
+    "source": "studio/src/motion/community-discord.svg",
+    "brandPolicyUrl": "https://discord.com/branding",
+    "usageBasis": "Mirrored from existing repository asset for nominative trademark identification of Discord Activities; official brand guidelines apply.",
+    "retrieved": "2026-12-06",
+    "note": "Discord Clyde mark in #5865F2, mirrored from studio/src/motion/community-discord.svg."
+  }
+}

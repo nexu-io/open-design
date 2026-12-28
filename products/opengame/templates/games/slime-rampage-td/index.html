@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1915">
+  <title>Slime Rampage</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" aria-label="Slime Rampage">
+    <canvas id="arena" tabindex="0" aria-label="Battlefield. Tap or drag to fire. Use arrow keys to aim, Space to fire and X for Chain Blast."></canvas>
+    <div class="frame" aria-hidden="true"></div>
+    <section class="title" id="title" aria-labelledby="game-title">
+      <div class="mast"><span class="gem" aria-hidden="true"></span> RUIN GUARD</div>
+      <header class="wordmark">
+        <p lang="zh-CN">史莱姆太嚣张</p>
+        <h1 id="game-title" aria-label="Slime Rampage"><span>SLIME</span><span>RAMPAGE</span></h1>
+      </header>
+      <div class="title-panel">
+        <div class="stage">
+          <button class="step" id="prev" aria-label="Previous stage"><span class="chevron left" aria-hidden="true"></span></button>
+          <div class="stage-field">
+            <label for="stage-choice" id="stage-region">THE RUINS</label>
+            <select id="stage-choice" aria-label="Starting stage"></select>
+            <span class="chevron down" aria-hidden="true"></span>
+          </div>
+          <button class="step" id="next" aria-label="Next stage"><span class="chevron" aria-hidden="true"></span></button>
+        </div>
+        <div class="stage-track" id="stage-track" aria-hidden="true"></div>
+        <button id="play" class="primary"><span class="triangle" aria-hidden="true"></span> PLAY</button>
+        <p class="hint">Drag to fire <span>·</span> Sweep over coins</p>
+      </div>
+    </section>
+    <section class="hud" id="hud" aria-label="Battle status" hidden>
+      <div class="hud-head">
+        <button class="pause icon-button" id="pause" aria-label="Pause game"><span aria-hidden="true"></span></button>
+        <div class="location"><span id="wave"></span><strong id="stage-name"></strong></div>
+      </div>
+      <div class="counters">
+        <div class="counter"><span>GATE</span><div class="hearts" id="hearts" aria-hidden="true"></div><strong class="visually-hidden" id="health"></strong></div>
+        <div class="counter"><span>SCORE</span><strong id="score">0</strong></div>
+        <div class="counter"><span>COINS</span><strong class="gold"><i class="coin" aria-hidden="true"></i><span id="coins">0</span></strong></div>
+      </div>
+      <div class="progress"><i id="progress"></i></div>
+      <p class="combo" id="combo" hidden></p>
+    </section>
+    <div class="deck" id="deck" hidden>
+      <button class="blast" id="blast" disabled><span class="bolt" aria-hidden="true"></span><span>CHAIN BLAST</span><span id="charge">0%</span><i id="charge-fill" aria-hidden="true"></i></button>
+    </div>
+    <section class="overlay" id="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="modal">
+        <p class="eyebrow" id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p class="summary" id="overlay-summary"></p>
+        <div class="upgrades" id="upgrades" hidden></div>
+        <button class="primary" id="continue"></button>
+        <div class="secondary">
+          <button id="restart">Restart</button>
+          <button id="menu">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <button class="sound icon-button" id="sound" aria-label="Mute sound" aria-pressed="false"><span class="speaker" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+  </main>
+</body>
+</html>

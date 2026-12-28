@@ -1,0 +1,170 @@
+/* Global Account & Billing Cluster in Row 1 (ProjectTabBar) */
+.otv-row1-account-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-6);
+  flex-shrink: 0;
+}
+
+.otv-row1-membership-btn {
+  color: var(--otv-gold);
+}
+
+.otv-row1-membership-btn:hover {
+  color: var(--otv-gold);
+}
+
+.otv-row1-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-6);
+  height: 26px;
+  padding: var(--od-space-2) var(--od-space-8) var(--od-space-2) var(--od-space-2);
+  border-radius: var(--otv-radius-pill);
+  border: 1px solid var(--otv-border-subtle);
+  background: var(--otv-surface-1);
+  color: var(--otv-text-1);
+  font-size: var(--od-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.otv-row1-account-pill:hover {
+  background: var(--otv-surface-2);
+  border-color: var(--otv-border);
+}
+
+.otv-row1-team-name {
+  max-width: min(12em, 16vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.otv-row1-cost-amount {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.otv-row1-billing-popover {
+  width: min(320px, calc(100vw - var(--od-space-24)));
+  padding: var(--od-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-10);
+}
+
+.otv-row1-billing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--od-space-8);
+}
+
+.otv-row1-billing-title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-6);
+  min-width: 0;
+}
+
+.otv-row1-account-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-2);
+}
+
+.otv-row1-account-name {
+  font-weight: 600;
+  font-size: var(--od-text-sm);
+}
+
+.otv-row1-billing-card {
+  padding: var(--od-space-10);
+  border-radius: var(--otv-radius-sm);
+  background: var(--otv-surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-6);
+}
+
+.otv-row1-billing-card .otv-badge {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.otv-row1-billing-card .otv-badge svg,
+.otv-row1-billing-balance {
+  flex-shrink: 0;
+}
+
+.otv-row1-billing-balance {
+  font-size: var(--od-text-heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--otv-text-1);
+}
+
+.otv-row1-billing-meta {
+  font-size: var(--od-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.otv-row1-spend-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-4);
+}
+
+.otv-row1-spend-label {
+  font-size: var(--od-text-sm);
+  font-weight: 500;
+}
+
+.otv-row1-spend-value {
+  font-size: var(--od-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.otv-row1-billing-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-6);
+}
+
+.otv-row1-billing-action-btn {
+  flex: 1;
+}
+
+.otv-row1-account-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-2);
+}
+
+@media (max-width: 960px) {
+  .otv-row1-account-group {
+    gap: var(--od-space-4);
+  }
+}
+
+@media (max-width: 580px) {
+  .otv-row1-btn-label {
+    display: none;
+  }
+  .otv-row1-membership-btn,
+  .otv-row1-signin-btn {
+    width: var(--od-control-sm);
+    padding-inline: 0;
+  }
+  .otv-row1-account-pill {
+    padding-right: var(--od-space-6);
+    gap: var(--od-space-4);
+  }
+  .otv-row1-team-name {
+    max-width: 4em;
+  }
+}

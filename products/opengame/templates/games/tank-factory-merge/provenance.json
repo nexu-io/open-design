@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tank-factory-merge",
+    "title": "Tank Factory Merge"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "884396a924fc2736ac05d06d4c2cb3448776de35f1a7b7961e5f64e303d16c0e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d73ea0862c00859fe00a30b985a2676b0c31a8b0b7ee747b8dfbc5db086b0dfa"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bd9908ff1c14dba5055790beac79d80f184a1655e2dfc9d2ea836bdbb261f4ed"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8c033677e6c923aa625c0c4ce9ba6db08565d5b837b106449ef60c09b6a0e64b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "46376a0089e601e2d5957f9b9a6dbff0a3b90f5291aa4a5a632758d303fb4b72"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1be62da28eb296518c9f097b10e9ef0278adc393f33084a3ad16f33eef19855c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ee98c9b3af810a08d8a13bce8d5e982cce6c21040e8443b5ed110687367945a8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "55ecd5109fad379bb3bac78e71dda8f5269941cd27ec4f8516e39899bad43225"
+    }
+  ]
+}

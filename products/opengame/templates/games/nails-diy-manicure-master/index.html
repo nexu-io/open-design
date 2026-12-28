@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Nails Diy Manicure Master, a playable HTML5 game template.">
+  <title>Nails Diy Manicure Master</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</head>
+<body>
+  <main id="studio" aria-label="Nails Diy Manicure Master">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <header class="brand"><i class="spark" aria-hidden="true"></i><span>THE GLOSS STUDIO</span></header>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow">DIY NAIL SALON</p>
+        <h1 id="game-title">Manicure<br><em>Master.</em></h1>
+        <p class="intro">Mix lacquer, add a little sparkle, and cure each set to a flawless finish.</p>
+      </div>
+      <aside id="showcase" aria-hidden="true">
+        <div class="look-caption"><span>THE LOOKBOOK</span><span id="look-number">01 / 10</span></div>
+        <div class="look-footer"><span id="look-name">Rosé Glaze</span><i class="spark"></i></div>
+      </aside>
+      <div class="booking">
+        <label for="stage" class="eyebrow">CHOOSE AN APPOINTMENT</label>
+        <div class="booking-controls">
+          <div class="select-wrap"><select id="stage"></select></div>
+          <button id="play" data-action="start" class="primary"><i class="play-icon" aria-hidden="true"></i>PLAY</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="game-screen" aria-label="Salon workbench" hidden>
+      <header class="game-heading">
+        <p class="eyebrow" id="appointment"></p>
+        <h2 id="order-name"></h2>
+      </header>
+      <div class="stats" aria-label="Appointment stats">
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+        <div><span>TIME LEFT</span><strong id="clock">1:00</strong></div>
+        <button id="pause" class="utility pause" data-action="pause" aria-label="Pause"><i aria-hidden="true"></i></button>
+      </div>
+      <aside class="order">
+        <p class="eyebrow">CLIENT REQUEST</p>
+        <div id="samples" class="samples"></div>
+        <p id="brief"></p>
+        <div class="chances"><span>MIX-UPS LEFT</span><span id="chances"></span></div>
+      </aside>
+      <div id="workbench" aria-label="Five nail tips. Press 1 through 5 to apply the selected tool.">
+        <p class="bench-label eyebrow">MANICURE TRAY</p>
+      </div>
+      <div class="tools">
+        <div class="tool-guide">
+          <p id="step" class="eyebrow"></p>
+          <p id="hint"></p>
+        </div>
+        <div id="palette" class="palette" role="group" aria-label="Manicure tools"></div>
+        <div id="cure-controls" hidden>
+          <div class="meter" aria-hidden="true"><span id="sweet-spot"></span><i id="needle"></i></div>
+          <button data-action="cure" class="primary" id="cure">Start lamp</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="studio-footer">
+      <ol id="steps" aria-label="Manicure steps"><li>Polish</li><li>Decorate</li><li>Cure</li></ol>
+      <button class="utility mute" id="sound" aria-pressed="false" aria-label="Mute sound"><i aria-hidden="true"></i></button>
+    </footer>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="result">
+        <i class="spark" aria-hidden="true"></i>
+        <p class="eyebrow" id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <div class="result-actions">
+          <button class="primary" id="overlay-primary"></button>
+          <button class="secondary" id="overlay-secondary"></button>
+        </div>
+        <button class="text-button" data-action="title">Lookbook</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

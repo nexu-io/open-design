@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AI Slides</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      main {
+        background: #dedbff;
+        color: #241556;
+        gap: 90px;
+      }
+      h1 {
+        font-size: 132px;
+        letter-spacing: -8px;
+      }
+      header {
+        background: white;
+        border-radius: 60px;
+        padding: 37px 55px;
+        font-size: 44px;
+      }
+      section {
+        width: 870px;
+        height: 780px;
+        position: relative;
+      }
+      article {
+        position: absolute;
+        top: calc(var(--n) * 146px);
+        width: 100%;
+        height: 490px;
+        background: var(--c);
+        padding: 45px;
+        border-radius: 42px;
+        font: bold 55px Arial;
+        box-shadow: 0 20px 50px #261a501c;
+      }
+      i {
+        display: block;
+        margin-top: 45px;
+        width: 100%;
+        height: 260px;
+        border-radius: 180px;
+        background: repeating-linear-gradient(60deg, #5828ed 0 38px, #a693ff 39px 70px);
+      }
+      footer {
+        font: bold 40px monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="stage"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="15"
+      data-fps="30"
+      data-width="1080"
+      data-height="1920"
+    >
+      <h1>AI Slides</h1>
+      <header>✦ Our autumn collection ↗</header>
+      <section>
+        <article style="--n: 0; --c: #baa8ff">
+          01 / Direction
+          <i></i>
+        </article>
+        <article style="--n: 1; --c: #fff9ed">
+          02 / Key looks
+          <i></i>
+        </article>
+        <article style="--n: 2; --c: #fcae77">
+          03 / Launch
+          <i></i>
+        </article>
+      </section>
+      <footer>BRIEF → OUTLINE → DECK</footer>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+
+      tl.from('header', { scale: 0.3, opacity: 0 }, 0)
+        .from('article', { y: 900, opacity: 0, stagger: 0.4, duration: 0.85 }, 0.6)
+        .from('i', { scaleX: 0, transformOrigin: 'left', stagger: 0.4 }, 1.3)
+        .from('footer', { opacity: 0 }, 2.3);
+      [2, 1, 0].forEach((n, i) => {
+        const card = document.querySelectorAll('article')[n];
+        tl.to(card, { y: 350 - 146 * n, rotation: i % 2 ? 6 : -6, scale: 1.03, duration: 0.8 }, 3 + i * 3)
+          .to(card, { x: 1100, rotation: 18, duration: 0.7 }, 5 + i * 3)
+          .set(card, { x: -1100, y: 0, rotation: 0, scale: 1 }, 12)
+          .to(card, { x: 0, duration: 0.8 }, 12 + (2 - n) * 0.45);
+      });
+
+      tl.to('#stage', { opacity: 0, duration: 0.35 }, 15 - 0.35);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

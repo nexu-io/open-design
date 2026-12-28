@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080d1c">
+  <title>Block Blast: Board Sweeper</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="machine" aria-label="Block Blast: Board Sweeper">
+    <canvas id="field" tabindex="-1" aria-label="8 by 8 puzzle board. Select a piece with digits 1 to 3, move it with the arrow keys, and place it with Enter."></canvas>
+    <div class="mast"><i aria-hidden="true"></i> BOARD SWEEPER</div>
+    <section id="title" aria-labelledby="wordmark">
+      <div class="hero">
+        <h1 id="wordmark">BLOCK <em>BLAST</em></h1>
+        <p>Fill lines. Set off a chain reaction.</p>
+      </div>
+      <div class="launch">
+        <div class="mode" role="group" aria-label="Game mode">
+          <button id="stages" type="button" aria-pressed="true">Stages</button>
+          <button id="endless" type="button" aria-pressed="false">Endless</button>
+        </div>
+        <label class="stage-select" id="stage-label">
+          <span>STAGE</span><select id="stage" aria-label="Stage"></select>
+        </label>
+        <p id="brief"></p>
+        <button class="primary" id="play" type="button">PLAY <i class="play-icon" aria-hidden="true"></i></button>
+      </div>
+    </section>
+    <section id="hud" aria-label="Game status" hidden>
+      <div class="controls">
+        <button class="tool" id="pause" type="button" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+        <button class="tool" id="sound" type="button" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i></button>
+      </div>
+      <p id="stage-name"></p>
+      <div class="metrics">
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+        <div><span id="target-label">LINES</span><strong id="lines">0</strong></div>
+        <div><span id="moves-label">MOVES LEFT</span><strong id="moves">0</strong></div>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+      <p id="hint">Drag a piece onto the grid.</p>
+      <p id="announcement" class="sr-only" aria-live="polite"></p>
+    </section>
+    <dialog id="status" aria-labelledby="status-title">
+      <p class="stamp" id="status-label"></p>
+      <h2 id="status-title"></h2>
+      <p id="status-copy"></p>
+      <button class="primary" id="continue" type="button"></button>
+      <div class="secondary">
+        <button id="retry" type="button">Restart</button>
+        <button id="menu" type="button">Main menu</button>
+      </div>
+    </dialog>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

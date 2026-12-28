@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eee6df">
+  <title>Circle Word</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Circle Word">
+    <canvas id="board" aria-label="Letter wheel. Swipe or type letters, then press Enter to submit." role="img"></canvas>
+    <div id="interface">
+      <header class="topbar">
+        <div class="wordmark"><span aria-hidden="true"></span> Circle Word</div>
+        <button id="sound" class="icon-button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+          <span class="sound-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </button>
+      </header>
+
+      <section id="title" class="hero" aria-labelledby="title-heading">
+        <p class="eyebrow">THE WORD WHEEL</p>
+        <h1 id="title-heading">Circle <em>Word</em></h1>
+        <p class="tagline">Trace letters. Find words. Beat the clock.</p>
+      </section>
+
+      <section id="setup" class="setup glass" aria-label="Set up a stage">
+        <label class="stage-control" for="stage-select">
+          <span class="label">STAGE</span>
+          <select id="stage-select"></select>
+        </label>
+        <button id="play" class="primary">Play <span aria-hidden="true">↗</span></button>
+      </section>
+      <p id="title-help" class="footer-note">Swipe to spell 3–6 letter words</p>
+
+      <section id="hud" class="hud" aria-label="Stage progress" hidden>
+        <div class="stage-heading">
+          <div><p id="stage-number" class="eyebrow"></p><h2 id="stage-name"></h2></div>
+          <button id="pause" class="icon-button" aria-label="Pause game" title="Pause game">
+            <span class="pause-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="meters glass">
+          <div><span class="label">SCORE</span><strong id="score">0</strong></div>
+          <div><span class="label">WORDS</span><strong id="progress">0 / 4</strong></div>
+          <div><span class="label">TIME</span><strong id="time">0:55</strong></div>
+          <div class="timer-track" aria-hidden="true"><span id="timer-fill"></span></div>
+        </div>
+      </section>
+
+      <section id="play-tools" class="play-tools" aria-label="Word feedback" hidden>
+        <p id="feedback" role="status"></p>
+        <div id="bank" class="bank glass">
+          <div class="bank-heading"><span class="label">FOUND WORDS</span><button id="finish" hidden>Finish stage <span aria-hidden="true">↗</span></button></div>
+          <ul id="words" aria-label="Words found"></ul>
+        </div>
+        <p class="play-help">Swipe and release <span aria-hidden="true">·</span> Type and press Enter</p>
+      </section>
+
+      <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+        <div class="modal-card">
+          <p id="modal-label" class="eyebrow"></p>
+          <h2 id="modal-title"></h2>
+          <p id="modal-copy"></p>
+          <button id="modal-action" class="primary"></button>
+          <button id="modal-restart" class="secondary">Restart stage</button>
+          <button id="modal-menu" class="secondary">Stage select</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

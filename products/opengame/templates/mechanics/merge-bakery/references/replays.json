@@ -1,0 +1,94 @@
+{
+  "cases": [
+    {
+      "id": "merge-tiers",
+      "label": "Matching pastries advance one tier up to the crown",
+      "labelZh": "相同点心逐级合成，皇冠蛋糕到顶",
+      "actions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": {
+        "tiers": [
+          1,
+          2,
+          3,
+          4,
+          null,
+          null
+        ]
+      },
+      "detail": "Mismatched pastries and two crowns cannot merge.",
+      "detailZh": "不同点心和两个皇冠蛋糕都不能合成。"
+    },
+    {
+      "id": "order-rewards",
+      "label": "Matching orders pay $15, $35, $75 and $150",
+      "labelZh": "四种订单分别奖励 $15、$35、$75 和 $150",
+      "actions": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "expected": {
+        "rewards": [
+          15,
+          35,
+          75,
+          150
+        ]
+      },
+      "detail": "The reward is determined by the order tier.",
+      "detailZh": "订单奖励由点心等级决定。"
+    },
+    {
+      "id": "cooldown-timeout",
+      "label": "The oven unlocks at zero and the round settles at the time limit",
+      "labelZh": "冷却归零才能烤，倒计时结束结算",
+      "actions": [
+        0.01,
+        0,
+        89.99,
+        90,
+        249,
+        250
+      ],
+      "expected": {
+        "oven": [
+          false,
+          true
+        ],
+        "outcomes": [
+          "continue",
+          "loss",
+          "win"
+        ]
+      },
+      "detail": "Reaching the target wins even at the time boundary.",
+      "detailZh": "刚好到时达标也会获胜。"
+    }
+  ]
+}

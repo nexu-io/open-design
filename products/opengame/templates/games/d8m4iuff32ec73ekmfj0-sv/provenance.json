@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8m4iuff32ec73ekmfj0-sv",
+    "title": "Chess Game"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2284df2cd7cb949957f0e30b777a0d3d3479871e18f590348d2631541a38da2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7db69f2f5aa00c5ba8c8bebf12fd329276a160ba3514190996d3dac5c612d0f8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c1a7f0c24c010f3197a5d08f1507e4eb8764e34b678d34959a76f0425c9cd81"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c02b4f9dc6aff0df06cedb22b34f90fad78784e8305a2118b6a6c3194bb9768f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d87c8c77f040a4b5092b4be9463fe02bf84fc44038dd56071311d42a004ec3d7"
+    },
+    {
+      "path": "src/opponent.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9294237519b16249ac3d1b8aecaeb2e76e69558407388bda127e7fff2a9728a0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd4ea5e3030dfb8e78b7a394989823aae4f0996399b35248fe8eaeac52f0e638"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "82f884d8b0df616fdbdfbae2f871a0a66cb53777a35c44f099a41bec561626d5"
+    }
+  ]
+}

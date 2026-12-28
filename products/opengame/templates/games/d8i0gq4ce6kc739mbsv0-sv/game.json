@@ -1,0 +1,80 @@
+{
+  "id": "d8i0gq4ce6kc739mbsv0-sv",
+  "title": "Sword Action",
+  "description": "A 30-level, mobile-friendly 2D sword action game is ready. There are bosses on levels 5, 10, 15, 20, 25, and 30; enemies patrol without jumping and fire projectiles. The game includes level, score, best score, player health, enemy/boss health bars, Turkish-language controls, and a victory state after level 30. The three uploaded images are used as the player, the enemy, and a scene element; if they fail to load, a drawn fallback takes over.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/5813494784613286f8cee808b87fb6dda7e379e9efa1ab8d21e37d92c79dca4c",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "剑刃行动",
+      "description": "一款适配手机端的 30 关 2D 挥剑动作闯关游戏。每隔 5 关（第 5、10、15、20、25 与 30 关）设有首领战，普通敌人会巡逻并发射弹幕。界面展示关卡数、当前得分、最高分以及主角与敌人/首领血条，顺利击败第 30 关即可达成通关胜利。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ソードアクション",
+      "description": "スマホでも快適に遊べる全30ステージの2D剣戟アクションゲーム。5ステージごとにボスが登場し、巡回する敵が放つ弾幕をかわしながら進みます。ステージ・スコア・ハイスコア・プレイヤーと敵やボスのHPバー、トルコ語対応の操作UIを備え、30ステージ制覇でクリアとなります。カスタム画像にも対応し、未読み込み時は手描き風グラフィックで動作します。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "소드 액션",
+      "description": "모바일에 최적화된 30스테이지 2D 검술 액션 게임입니다. 5, 10, 15, 20, 25, 30스테이지마다 보스가 등장하며, 순찰하는 적들은 점프 없이 투사체를 발사합니다. 스테이지, 점수, 최고 기록, 플레이어 및 적·보스 체력 바, 터키어 조작 UI, 30스테이지 클리어 엔딩을 지원하며, 업로드된 캐릭터·배경 이미지가 로드되지 않아도 기본 그래픽으로 매끄럽게 플레이할 수 있습니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Schwert-Action",
+      "description": "Ein mobilfreundliches 2D-Schwertkampf-Actionspiel mit 30 Leveln. In den Leveln 5, 10, 15, 20, 25 und 30 warten Bosse, während patrouillierende Gegner ohne zu springen Projektile abfeuern. Dich erwarten Levelanzeige, Punktzahl, Highscore, Lebensleisten für Spieler, Gegner und Bosse, türkische Steuerungshinweise sowie ein Sieg-Bildschirm nach Level 30.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Action à l'Épée",
+      "description": "Un jeu d'action à l'épée en 2D sur 30 niveaux, optimisé pour mobile. Affrontez des boss aux niveaux 5, 10, 15, 20, 25 et 30 face à des ennemis qui patrouillent et tirent des projectiles. Retrouvez le score, le meilleur score, les barres de vie, des commandes en turc et un écran de victoire après le niveau 30.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Экшен с мечом",
+      "description": "Мобильный 2D-экшен на мечах с 30 уровнями. На 5, 10, 15, 20, 25 и 30 уровнях вас ждут боссы, а патрулирующие враги атакуют снарядами. В игре есть счётчик уровня и очков, рекорд, полосы здоровья игрока, врагов и боссов, управление на турецком языке и победный финал после 30-го уровня.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Acción con Espada",
+      "description": "Un juego de acción con espada en 2D de 30 niveles pensado para móvil. Hay jefes en los niveles 5, 10, 15, 20, 25 y 30, y enemigos que patrullan y disparan proyectiles. Incluye nivel, puntuación, récord, barras de vida para jugador y enemigos, controles en turco y pantalla de victoria al superar el nivel 30.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Ação com Espada",
+      "description": "Um jogo de ação 2D com espada de 30 fases adaptado para celular. Enfrente chefes nas fases 5, 10, 15, 20, 25 e 30 enquanto inimigos patrulham e disparam projéteis. Conta com placar, recorde, barras de vida, controles em turco e tela de vitória após a fase 30.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Azione con Spada",
+      "description": "Un gioco d'azione 2D con spada da 30 livelli ottimizzato per mobile. Troverai boss ai livelli 5, 10, 15, 20, 25 e 30 e nemici che pattugliano lanciando proiettili. Include livello, punteggio, record, barre della salute, comandi in turco e schermata di vittoria dopo il livello 30.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Kılıç Aksiyonu",
+      "description": "Mobil uyumlu, 30 bölümlük 2D kılıç aksiyon oyunu. 5, 10, 15, 20, 25 ve 30. bölümlerde bölüm sonu canavarları yer alır; devriye gezen düşmanlar zıplamadan mermi ateşler. Bölüm, puan, en yüksek puan, can çubukları, Türkçe kontroller ve 30. bölüm sonrası zafer ekranı sunar.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

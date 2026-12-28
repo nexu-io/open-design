@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "virus-buster-blast",
+    "title": "Microbe Blaster"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "da4371a3b6f8bd5fc214787953e5b9d898ac8a3b634974a677922b5150c4b89f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7f33c5cd3e62ec93bfef668060e86f4c06b29018d98e3cc042399750ce19ceaa"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ccf4011a0efb46990b2bbe1fbd4ba0421fa9bf94c0f976b3a966f7527028e69"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3547df8663787b7a5b538ee9744254d2e14987a18e61a7f1a51213ed8201e749"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7cd7d2c401781114a345c67d6217b5faf49ee4d7610444c72f1343bbb90b3b8f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e570f17d2c475bac9f54ed63bea0f9870672e6e0168c99768d697d8323dc52d0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "33f366ad36ac3c7d17cf2f629bc68f360245fc1648975878144aae9876ba24e7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "692e5e6b95809f186125f5650c14eb83623e6fec966f81abf9a57a5ebd768c71"
+    }
+  ]
+}

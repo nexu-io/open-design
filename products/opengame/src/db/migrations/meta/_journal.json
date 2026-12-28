@@ -1,0 +1,265 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795168497490,
+      "tag": "0000_yellow_caretaker",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795254897490,
+      "tag": "0001_cloud_auth_amr_alignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795435300000,
+      "tag": "0002_project_text_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795435400000,
+      "tag": "0003_text_boundary_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795435500000,
+      "tag": "0004_history_undo_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795435600000,
+      "tag": "0005_async_text_checkpoints",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795522000000,
+      "tag": "0006_game_interactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796184000000,
+      "tag": "0007_game_web_publications",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796270400000,
+      "tag": "0008_wechat_cloud_publish",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796356800000,
+      "tag": "0009_pilot_turn_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796356800001,
+      "tag": "0010_community_interactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796443200000,
+      "tag": "0011_library_assets_in_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796630400000,
+      "tag": "0012_game_share_web_sdk",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796716800000,
+      "tag": "0013_pilot_turn_grants_optional_game",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796803200000,
+      "tag": "0014_agent_turns",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796889600000,
+      "tag": "0015_agent_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796976000000,
+      "tag": "0016_games",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797062400000,
+      "tag": "0017_game_trailer_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797148800000,
+      "tag": "0018_tracking_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797192000000,
+      "tag": "0019_agent_chat_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797235200000,
+      "tag": "0020_design_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797321600000,
+      "tag": "0021_design_comments_exports",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797408000000,
+      "tag": "0022_parallel_project_exports",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797494400000,
+      "tag": "0023_render_outputs_in_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797580800000,
+      "tag": "0024_tenant_scoped_publications",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797667200000,
+      "tag": "0025_pilot_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797753600000,
+      "tag": "0026_pilot_media_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797840000000,
+      "tag": "0027_user_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797926400000,
+      "tag": "0028_scenario_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798012800000,
+      "tag": "0029_workspace_library_shards",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798185600000,
+      "tag": "0030_auth_session_lineage",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798272000000,
+      "tag": "0031_studio_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798358400000,
+      "tag": "0032_reconcile_workspace_library_shards",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798444800000,
+      "tag": "0033_library_quota_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798531200000,
+      "tag": "0034_workflow_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798617600000,
+      "tag": "0035_workspace_resource_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798704000000,
+      "tag": "0036_reconcile_workflow_apps",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mnwk6gotvpepp9mkvab5t2-sv",
+    "title": "Handwriting Recognition"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "156093bc4ffba40ad1da64b1739f5729f9fc2314896cda12a80d309ff5430e8b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "72409c134d3c97cd06535f5cb70181a2fa13742625dfabd53aee950af64d3f78"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "501c8f5dfaf7228eef8cddd733c67c7458aa4b4748259e96f01e319f6e8cddd4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c0725fb2669ecad533d90463c4b3a9eefb5054c339a39a4f5615c952f70c7b45"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1fd049f8debc23920d473a0e75342126758b9b81c1cd2dc639576dbd53ad29a0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "158a0f9ccc9cf6c2b0e9c58944fb66cfa1207acb7bb67129f5bc0ad7eaf3719e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e1b78a1aee6e7371e2af1271a57288b8eb5a9f83537593ce27a42830adf86077"
+    }
+  ]
+}

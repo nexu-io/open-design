@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cats-vs-dogs-td",
+    "title": "Cats vs Dogs Siege"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3fdd7790350a4f2154f1f96e2207eec0e1c13f76c2276dc2f1bd3ba3a1bb84da"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9a190095f323b88cfecfabbc571646952d3e99e6c8fd80536c21e1bfcb38ea9d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9791668ea8375da3c1dec0aa33b8a21010085e2e9789b06bf250615d0c1573eb"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "68012f3cb831eef46931db3565b0152e95bddeef41f9d6b2623f8cf02616f8d6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94807f01235487325cb59fb33c7b873741da2b0817c824a1088ff9c154e30ef6"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae03a5365c469434694a71e71e29f126a747b74a2189843355376d1ee5bf5adf"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2dd3835d0261f03955377d039310528eb2bc54aca499104c6e4811cf73c87b80"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5b05d5fbe763590a5fee55e6ac09be3f6aa771075a904c5553e79418dd057d8e"
+    }
+  ]
+}

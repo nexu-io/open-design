@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "star-fleet-war",
+    "title": "Star Fleet Assault"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1feebe7db40b24bdb5aa79a303fe18fbc5cbb3d107371517423b57a9b950ae4b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8a6f3bbb2afb0f38ed5682d1e96537389e030585c6e6fea4d0a3ba0c6db244a3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4bf65d4c06b08bd65881abf6cf46ad28bab0770a9c0f7358b322d7f560f121f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f03a8c90a3374d8de9df7b03a10fbc83c78099d3225e3daff99b7cc418357346"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9f650536d7746f8d80a7787d201a9d47b38be979396f5ef8329a4184266f17a2"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0647f4fb518d2e84065d3bbab312cf81dc7d1a90fe30e0b4a5c6e29a3fe791e1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b6d76aa44c978f643406b2154968f4f5a6072864f2b300fcfec08ddb46a1427b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d81fe21d51b190a6d44f36cac7b2936bdd241cc606196f58627288d8bc71cdaa"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "j6nbvg3zvmnyhrtq0mswek-sv",
+    "title": "Synth Drift"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49270278ef7fb5326617b63dc1e80c93083d55997cc40faa39dd528ab73fc7b4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e99382c689434d13c67a22086fa97859c6f410504391c0403a3916a9d15a7b8e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "16a64bc9d78bbb002d8d8f12f6ad46eea2e16932c2fd917b283aa7e90b67fe53"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9054f55968c4f86ef4fd166cd5ea15c4eebb5de652e0e4ac3636c90ac0f72730"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c2f33a8ca4853a3c544482523f8cc433b5944cafd90995e2b7849bb9f84b96c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e8dd7c3511d79232a695c81b7568f7cffadd1c3bc708e61034793d7d19076cd"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "29ee923ac53f332a308f51031f3ba51b5d59984d6499d0741a9711fbe8190768"
+    }
+  ]
+}

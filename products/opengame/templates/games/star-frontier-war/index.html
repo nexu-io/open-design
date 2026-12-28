@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070b19">
+  <title>Star Frontier War</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" aria-label="Star Frontier War">
+    <canvas id="field" aria-label="Flight deck. Drag or use the arrow keys to move. Plasma turrets fire automatically."></canvas>
+    <div class="utility">
+      <button id="sound" type="button" aria-pressed="true" aria-label="Mute sound">
+        <span class="sound-icon" aria-hidden="true"></span><span id="sound-label">SOUND</span>
+      </button>
+      <button id="pause" type="button" aria-label="Pause flight" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+    </div>
+
+    <section id="hud" aria-label="Flight status" hidden>
+      <div class="flight-score">
+        <span class="eyebrow">FLIGHT SCORE</span>
+        <output id="score">000000</output>
+      </div>
+      <div class="flight-status">
+        <div><span class="eyebrow">HULL</span><div id="hull" class="segments" role="meter" aria-label="Hull" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4"><i></i><i></i><i></i><i></i></div></div>
+        <div><span class="eyebrow">PLASMA</span><div id="weapon" class="segments plasma" role="meter" aria-label="Plasma power" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><i></i><i></i><i></i><i></i></div></div>
+      </div>
+      <div id="boss-meter" hidden>
+        <span id="boss-name" class="eyebrow"></span>
+        <progress id="boss-health" aria-labelledby="boss-name" max="1" value="1"></progress>
+      </div>
+      <div class="flight-footer"><span id="flight-sector"></span><span id="flight-wave"></span></div>
+    </section>
+
+    <section id="title-screen" class="deck" aria-labelledby="game-title">
+      <div class="masthead">
+        <div class="wordmark"><span class="wing-mark" aria-hidden="true"></span><span>RIM PATROL</span></div>
+        <h1 id="game-title"><span>STAR FRONTIER</span><strong>WAR</strong></h1>
+        <p lang="zh-CN">星河边境战记</p>
+      </div>
+      <div class="launch-deck">
+        <div class="deck-header"><label class="eyebrow" for="sector-select">MISSION SELECT</label><span class="eyebrow record">BEST <output id="best">000000</output></span></div>
+        <div class="sector-row">
+          <button id="previous" class="step" type="button" aria-label="Previous sector">‹</button>
+          <div class="sector-choice"><select id="sector-select" aria-label="Mission sector"></select><span id="mission-name" aria-hidden="true"></span><span class="sector-index" id="sector-index" aria-hidden="true"></span></div>
+          <button id="following" class="step" type="button" aria-label="Next sector">›</button>
+        </div>
+        <div class="mode" aria-label="Flight mode" role="group">
+          <button id="patrol" type="button" aria-pressed="true">Patrol</button>
+          <button id="veteran" type="button" aria-pressed="false">Veteran</button>
+        </div>
+        <button id="play" class="primary" type="button"><span>PLAY</span><span class="launch-arrow" aria-hidden="true">↗</span></button>
+        <p class="controls"><span>Drag to steer</span><span>Auto-fire</span><span>Collect plasma</span></p>
+      </div>
+    </section>
+
+    <section id="flight-overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="flight-card">
+        <p id="overlay-tag" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="retry" class="secondary" type="button">Retry sector</button>
+        <button id="menu" class="secondary" type="button">Mission select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

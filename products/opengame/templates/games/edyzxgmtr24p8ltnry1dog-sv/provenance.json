@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "edyzxgmtr24p8ltnry1dog-sv",
+    "title": "Luminous Fusion"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "885d842d278424ac30722df839142a0b3b8fd63750a220a482e2efe340726591"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c3f12884b6e06b3133dc31fd6b01964b0ed17248bfe3fe5925f48685bf6fd7b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7dcbf13a301a482318dfa83d3de97f2e0d0a30c494c75ba9cb8ed5486e2e520f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "02d2ae9fe193d128703dac664371dd3bdfa3260828632ff604d5b3b70d26320c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c70451a41f1564d19ba79d77bdf7b71c40a9faf3a6bc30de3041add72ac041e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f8bb5e2481a81cc26a7bbe41763ff4afbdcb8185089093a60fa1bccdf5eeb61"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0fef6e13324b8cc28183f3d884c45b1cefc2e3281756d69bf95e929d18bc3b44"
+    }
+  ]
+}

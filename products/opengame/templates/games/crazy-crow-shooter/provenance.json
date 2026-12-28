@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "crazy-crow-shooter",
+    "title": "Crazy Crow Shooter"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d08fc7228189e096ad60bc02b20eab60c29baac03af9bae455a814d07958f98"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d682620eb8bf68f40b3bab5fa62370e23c2c8e0fea406fd5ffcd9208a2b42af6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f262e01188016aa7adf3dda13d6ea6b4b8b3dede553ca0778d84d9c7acb5797"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "abb7d0356620ce5e58929020520f62eb72b97d6585d4d785d016a5aadd9102f8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbb1abc232a8836135efcf997d3ca2c58588ed11c04b3abb0983c54decb0ef47"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ec99b1618c91f26a4cabe85456a902808d8472c8cb765460dc8497aefbc63d4d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "95766db278e0338647733c08f091d53bf7054ab047d7302e18ad0c7db1ca6ec8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ea888f710e82ddba12d30a8987bb34e0fb48fe932af8102368743f69aaf616da"
+    }
+  ]
+}

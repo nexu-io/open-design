@@ -1,0 +1,78 @@
+{
+  "groups": [
+    {
+      "id": "launch",
+      "en": "Product launches",
+      "aliases": [
+        "Product launch films",
+        "Product launch"
+      ]
+    },
+    {
+      "id": "brand",
+      "en": "Company films",
+      "aliases": [
+        "Brand promotion",
+        "Brand & company films",
+        "Fundraising announcements",
+        "Partnership announcements",
+        "Milestones & results"
+      ]
+    },
+    {
+      "id": "demo",
+      "en": "Features",
+      "aliases": [
+        "Product demos & explainers",
+        "功能介绍",
+        "Feature overview",
+        "Feature showcase"
+      ]
+    },
+    {
+      "id": "ad",
+      "en": "Ads",
+      "aliases": [
+        "Event & campaign films",
+        "推广广告",
+        "商品卖点",
+        "Promotional ads",
+        "Product selling points"
+      ]
+    },
+    {
+      "id": "intro",
+      "en": "Intros & backgrounds",
+      "aliases": [
+        "片头与背景",
+        "Intros & backgrounds",
+        "Intro & background",
+        "Intros and backgrounds"
+      ]
+    },
+    {
+      "id": "concept",
+      "en": "Explainers",
+      "aliases": [
+        "概念讲解",
+        "Concept explainer",
+        "Concept explainers"
+      ]
+    }
+  ],
+  "portrait": [
+    "竖屏",
+    "portrait",
+    "vertical"
+  ],
+  "landscape": [
+    "横屏",
+    "landscape",
+    "horizontal"
+  ],
+  "threeDimensional": [
+    "3D",
+    "三维",
+    "立体"
+  ]
+}

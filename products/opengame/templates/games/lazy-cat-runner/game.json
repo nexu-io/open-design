@@ -1,0 +1,86 @@
+{
+  "id": "lazy-cat-runner",
+  "title": "Lazy Cat Runner",
+  "description": "Guide a chubby orange tabby sprinting across sunny rooftops and city lanes—leap over hurdles, snack on fish treats, and chase nonstop high scores.",
+  "genre": "platformer",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe left, right, up, or down to switch lanes, jump over barriers, and slide under obstacles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "懒猫跑酷",
+      "description": "萌系 3D 治愈系懒猫跑酷：操控胖橘猫在阳光街区和屋顶飞奔跳跃、一路狂吃小鱼干躲避障碍刷新最高分！",
+      "controls": "左右滑动切换跑道，上下滑动跳跃翻滚躲避障碍，收集沿途小鱼干与金币。"
+    },
+    "ja": {
+      "title": "ラズィーキャットランナー",
+      "description": "太ったオレンジ色のタビ猫を操作し、日当たりの良い屋根や街路を駆け抜けましょう。障害物を飛び越え、魚のおやつを食べながら、止まることなく最高得点を目指してください。",
+      "controls": "左右にスワイプしてレーンを切り替え、障害物を飛び越え、障害物の下を滑り抜けましょう。"
+    },
+    "ko": {
+      "title": "게으른 고양이 러너",
+      "description": "햇살 가득한 지붕과 도시 골목길을 달리는 통통한 주황색 고양이를 조종해 장애물을 뛰어넘고 물고기 간식을 먹으며 멈추지 않고 최고 점수를 달성해 보세요!",
+      "controls": "왼쪽, 오른쪽, 위, 아래로 스와이프하여 레인을 변경하고, 장애물을 뛰어넘으며, 바닥을 슬라이딩하여 피해보세요. 길을 따라 나오는 작은 물고기와 금화도 수집해 보세요."
+    },
+    "de": {
+      "title": "Lauf, fauler Kater!",
+      "description": "Führe eine pummelige, orangefarbene Tabby-Katze, die über sonnige Dächer und Stadtstraßen sprintet – springe über Hindernisse, nasche Fischleckerlis und jage unermüdlich nach höchsten Punktzahlen.",
+      "controls": "Schwippen Sie nach links, rechts, oben oder unten, um die Spur zu wechseln, über Hindernisse zu springen und unter ihnen hindurchzuschlüpfen. Sammeln Sie unterwegs Fischfutter und Goldmünzen."
+    },
+    "fr": {
+      "title": "Cours, chat paresseux !",
+      "description": "Dirigez ce gros chat orange tacheté qui court sur les toits ensoleillés et dans les rues de la ville : sautez par-dessus les obstacles, grignotez des friandises au poisson et poursuivez sans relâche le meilleur score possible !",
+      "controls": "Faites glisser vers la gauche, la droite, le haut ou le bas pour changer de voie, sautez par-dessus les obstacles et glissez en dessous d'eux. Collectez les morceaux de poisson et les pièces d'or en chemin."
+    },
+    "ru": {
+      "title": "Беги, ленивый кот!",
+      "description": "Управляйте пухлым оранжевым котом, который мчится по солнечным крышам и городским улочкам: прыгайте через препятствия, поедайте рыбные лакомства и неустанно стремитесь к высшим результатам!",
+      "controls": "Переключайтесь между дорожками, прыгайте через препятствия и скользите под ними, проводя пальцем влево, вправо, вверх или вниз. Собирайте по пути маленькие рыбки и золотые монеты."
+    },
+    "es": {
+      "title": "¡Corre, gato perezoso!",
+      "description": "Guía a un gato atigrado naranja y regordete mientras corre y salta por los tejados soleados y las calles de la ciudad: salta sobre obstáculos, come bocadillos de pescado y persigue incansablemente las puntuaciones más altas.",
+      "controls": "Desliza hacia la izquierda, derecha, arriba o abajo para cambiar de carril, salta sobre las barreras y deslízate por debajo de los obstáculos."
+    },
+    "pt-br": {
+      "title": "Corra, gato preguiçoso!",
+      "description": "Guie esse gato malhado laranja enquanto ele corre pelas ruas ensolaradas e telhados da cidade: pule sobre obstáculos, coma petiscos de peixe e corra sem parar em busca das melhores pontuações!",
+      "controls": "Deslize para a esquerda, direita, cima ou baixo para trocar de pista, pule sobre obstáculos e deslize por baixo de barreiras."
+    },
+    "it": {
+      "title": "Corri, gatto pigro!",
+      "description": "Guida un grassoccio gatto tigrato arancione che corre su tetti soleggiati e vie cittadine: salta gli ostacoli, mangia snack al pesce e insegue senza sosta il punteggio più alto!",
+      "controls": "Sfiora a sinistra, a destra, in su o in giù per cambiare corsia, salta oltre gli ostacoli e scivola sotto di essi. Raccogli i pezzetti di cibo e le monete d’oro lungo il percorso."
+    },
+    "tr": {
+      "title": "Koş, Tembel Kedi!",
+      "description": "Güneşli çatılar ve şehir sokaklarında koşan tombul turuncu bir kediyi yönlendirin; engellerin üzerinden atlayın, balık krakerleriyle atıştırın ve durmadan en yüksek skorları hedefleyin.",
+      "controls": "Sola, sağa, yukarı veya aşağı kaydırarak şerit değiştirin, engellerin üzerinden atlayın ve engellerin altından kayın. Yol boyunca bulduğunuz balık kurularını ve altın paraları toplayın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9eaca">
+  <meta name="description" content="Longcat, a playable HTML5 game template.">
+  <title>Longcat · 长猫大冒险</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" data-phase="ready">
+    <canvas id="scene" aria-label="Longcat puzzle board. Use arrow keys, tap a tile, or swipe to move."></canvas>
+
+    <header class="masthead">
+      <span class="brand"><i class="paw" aria-hidden="true"></i> Longcat <span class="brand-divider"></span><span class="subtitle" lang="zh">长猫大冒险</span></span>
+    </header>
+
+    <div class="layout">
+      <div class="copy">
+        <section id="title-panel" aria-labelledby="title">
+          <p class="eyebrow"><i class="spark" aria-hidden="true"></i> A tail-trail puzzle</p>
+          <h1 id="title">Longcat<span>.</span></h1>
+          <p class="intro">Collect every sun drop and slide into the den. The longer your tail, the trickier every turn.</p>
+          <div class="hero-actions">
+            <button class="primary" type="button" data-action="start"><i class="play-icon" aria-hidden="true"></i> Play</button>
+            <span class="input-note">Swipe, tap a tile,<br>or use arrow keys</span>
+          </div>
+        </section>
+
+        <section id="play-panel" aria-labelledby="play-title" hidden>
+          <p id="play-kicker" class="eyebrow"><i class="spark" aria-hidden="true"></i><span>Stage 01</span></p>
+          <h2 id="play-title">First Stretch</h2>
+          <p id="play-hint" class="intro">Swipe or tap a tile to slide. Your tail blocks the way back.</p>
+          <div class="readouts" aria-label="Stage progress">
+            <div><span>Sun drops</span><strong id="sun-count">0 / 2</strong></div>
+            <div><span>Score</span><strong id="score">0</strong></div>
+          </div>
+          <div class="hero-actions" id="play-actions">
+            <button class="quiet" type="button" data-action="undo" id="undo" disabled>Undo</button>
+            <button class="quiet" type="button" data-action="restart">Restart</button>
+            <button class="quiet" type="button" data-action="pause">Pause</button>
+          </div>
+        </section>
+
+        <section id="result-panel" aria-labelledby="result-title" hidden>
+          <p class="eyebrow"><i class="spark" aria-hidden="true"></i><span id="result-kicker"></span></p>
+          <h2 id="result-title"></h2>
+          <p class="intro" id="result-copy"></p>
+          <div class="hero-actions">
+            <button type="button" class="primary" id="result-primary"></button>
+            <button type="button" class="quiet" id="result-secondary"></button>
+          </div>
+        </section>
+      </div>
+
+      <div class="preview">
+        <div class="board-label">
+          <span><i class="spark" aria-hidden="true"></i> <span id="board-kicker">Meadow trail</span></span>
+          <span id="board-count">01 / 10</span>
+        </div>
+        <div id="board-anchor"></div>
+        <p class="board-legend">
+          <span><i class="spark gold" aria-hidden="true"></i> Sun drop</span>
+          <span><i class="den" aria-hidden="true"></i> Den</span>
+          <span><i class="rock" aria-hidden="true"></i> Stone</span>
+        </p>
+      </div>
+    </div>
+
+    <footer class="stage-bar">
+      <div class="stage-name">
+        <span id="selection-label">Choose a stage</span>
+        <strong id="stage-name">First Stretch</strong>
+      </div>
+      <nav id="stages" aria-label="Choose a stage"></nav>
+      <div class="tools">
+        <button class="quiet" type="button" data-action="title" id="home" hidden>Menu</button>
+        <button class="sound" type="button" id="sound" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i><span>Sound on</span></button>
+      </div>
+    </footer>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "blade-clash-arena",
+    "title": "Blade Clash Arena"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2604c9ebdc9bb11bb9e5a2dece5f75d5895afb8598d40a084fbc949d98d95ae4"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3b2d8a4592ad7497487e6ba806bdb80eb65741a77011117151f46e3a288c02cc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4940e4ca221e98238d247b541b84f05a25347f5f4c05864fc4eb7fae2d997740"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df51b68b82b08553b211208a4b4d8ed2f61880a919deedddade685e777e5e627"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "813ecc0e043ad2fa45f21003ace7f2ed13cff93f3a73397d1986977bb0097c1f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "271e680d9e3d101c68994b8e4beddbe3fe648745182d6c49eeb4b955447dc2a0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "069d2eb26d57bed851a0f649fb9d3df539264ef8345e4840bc9a8de1e8b9985b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c78be780ddb9846c5019c3fe17e70f0f62bbfa7b0e8ccb8b4d365eb9f7dfd1d"
+    }
+  ]
+}

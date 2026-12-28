@@ -1,0 +1,184 @@
+.composer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
+/* Position-changed notice is a bare <output>; keep it inside the card gutter. */
+.composer > output {
+  align-self: stretch;
+  margin: 0 14px 10px;
+  color: var(--share-color-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+/* C3/C4: the composer is one card, not a bordered box nested inside
+   CommentFloatingCard's shell. The editor carries no border, fill or focus
+   ring of its own (the design's `.editor` is flush with the card); only the
+   shell supplies the single visible edge. Values mirror the final board:
+   `.editor .tx` 14/14/12 padding, 13px/20px text, #999 placeholder, and a
+   44px footer holding a 28px circular send button. */
+.editor {
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+}
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  max-height: 128px;
+  field-sizing: content;
+  resize: none;
+  overflow-y: auto;
+  margin: 0;
+  /* Keep every wrapped line outside the floating close button's hit area. */
+  padding: 14px 40px 12px 14px;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--share-color-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.input::placeholder {
+  color: #999999;
+  opacity: 1;
+}
+/* C4: sending state reads back as muted/inert text, matching the design's
+   dimmed pending textarea, without a second background layer. */
+.input:read-only {
+  color: #9a9a9a;
+}
+.footer {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+}
+/* Board `.send`: 28px circle. Enabled #f0f2ee/#788d6e, disabled
+   #f0f0f0/#b5b5b5, busy keeps the enabled colors with an open-arc glyph. */
+.send {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: #f0f2ee;
+  color: #788d6e;
+  cursor: pointer;
+}
+.send svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+.send:disabled {
+  opacity: 0.45;
+  background: #f0f0f0;
+  color: #b5b5b5;
+  cursor: default;
+}
+.send[data-pending="true"] {
+  opacity: 1;
+  background: #f0f2ee;
+  color: #788d6e;
+}
+.send:focus-visible {
+  outline: 2px solid #777777;
+  outline-offset: 2px;
+}
+.authPrompt {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 6px;
+  margin: 0 14px 14px;
+  padding: 12px;
+  border: 1px solid #e6e6e6;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.authText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.authTitle {
+  display: block;
+  margin: 0;
+  color: var(--share-color-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.authDescription {
+  display: block;
+  margin: 0;
+  color: var(--share-color-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+/* Background/text color come from Button's shared "dark-pill" variant. */
+.authSignIn {
+  align-self: flex-start;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--share-radius-pill);
+  font-size: 13px;
+}
+.error {
+  align-self: stretch;
+  margin: 0 14px 10px;
+  color: #d23b3c;
+  font-size: 12.5px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.spinner {
+  animation: commentSendSpin 1s linear infinite;
+}
+@keyframes commentSendSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

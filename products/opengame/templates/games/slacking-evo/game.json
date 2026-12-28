@@ -1,0 +1,81 @@
+{
+  "id": "slacking-evo",
+  "title": "Slacking Evolution",
+  "description": "Drop and merge 11 hilarious office slacking habits—from sipping water to the ultimate Paid-Relaxation King—with a one-tap Boss Coming spreadsheet shield.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag or move pointer to aim and release to drop; merge matching icons to evolve. Use Pantry Shake, Mark All Read, and the Boss Coming spreadsheet shield anytime.",
+  "orientation": "portrait",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-26T00:00:00.000Z",
+  "updatedAt": "2026-11-26T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "打工人摸鱼进化链",
+      "description": "复古工位掌机风合成小游戏：拖动投放并合并 11 级职场摸鱼动作，一路进化出「带薪躺平大王」，自带一键「老板来了」伪装表格护盾。",
+      "controls": "拖动瞄准、松手投放并合并相同摸鱼球进化；支持「去茶水间」摇盒、「一键已读」清杂与「老板来了」一键切表格暂停。"
+    },
+    "ja": {
+      "title": "サラリーマンのサボり進化チェーン",
+      "description": "水を飲むといった日常的なオフィスでのサボり習慣から、「有給リラックス王」として進化するまでの11の滑稽な行動を、ワンタップで「ボスが来た」表示のスプレッドシートシールドを使って実行できる。",
+      "controls": "ポインターをドラッグまたは移動して狙いを定め、離すと投下されます。同じ「サボりボール」を合わせて進化させましょう。いつでも「食料室を振る」、「すべて既読にする」、または「ボスが来る」機能を使って一時停止できます。"
+    },
+    "ko": {
+      "title": "일하는 사람들의 게으름 진화 과정",
+      "description": "물을 마시는 것부터 최고의 ‘유급 휴식왕’이 되기까지, 총 11가지 웃기고 재미있는 사무실에서의 게으름 습관들을 한 번의 탭으로 ‘보스 오고 있다’는 가짜 보고서 방어막과 함께 사용해 보세요.",
+      "controls": "포인터를 드래그하거나 이동시켜 조준한 후 놓아서 발사하세요. 같은 ‘모험가들’ 아이콘들을 합쳐서 진화시킬 수 있습니다. 필요할 때마다 ‘식료품 저장실 흔들기’, ‘전체 읽음 표시’, ‘상사 오고 있다’ 스프레드시트 기능을 사용하세요."
+    },
+    "de": {
+      "title": "Die Kunst des Faulenzens",
+      "description": "Laden Sie 11 lustige Büro-Trägheitsgewohnheiten herunter und kombinieren Sie sie – von dem Schlürfen von Wasser bis zum ultimativen „Gehaltten-Entspannungskönig“ – mithilfe eines mit einem einzigen Tipp aktivierbaren Schutzschilds in Form einer Excel-Tabelle, der vorgibt, dass der Chef kommt.",
+      "controls": "Ziehen Sie den Zeiger, um zu zielen, und lassen Sie los, um die Ausrüstung abzusetzen; verschmelzen Sie passende Symbole, um zu evolvieren. Nutzen Sie jederzeit die Funktionen „Pantry Shake“, „Mark All Read“ sowie den Schutzmechanismus „Boss Coming“ für Tabellen."
+    },
+    "fr": {
+      "title": "L’évolution de la paresse",
+      "description": "Ajoutez et fusionnez 11 habitudes de fainéantise au bureau hilarantes – allant de la simple prise d’eau au statut ultime de « Roi de la Relaxation Rémunérée » – avec un simple clic pour activer le bouclier de feuille de calcul « Le Patron Arrive ».",
+      "controls": "Faites glisser ou déplacez le pointeur pour viser, puis relâchez pour lâcher la cible ; fusionnez les icônes correspondantes pour faire évoluer votre stratégie. Utilisez à tout moment les fonctionnalités « Secouer le placard », « Marquer tout comme lu » ou le bouclier de tableau « Le patron arrive »."
+    },
+    "ru": {
+      "title": "Эволюция безделья",
+      "description": "Применяйте 11 смешных привычек офисного лентяйства — от питья воды до статуса «Короля оплачиваемого отдыха» — и используйте однокликовый защитный щит в виде таблицы «Босс идет».",
+      "controls": "Просто перетащите указатель мыши для наведения цели и отпустите его, чтобы сбросить предмет; объединяйте идентичные элементы для их эволюции. В любой момент можете воспользоваться функциями «Потрясти кладовку», «Отметить все как прочитанное» или «Защитный экран в виде таблицы „Босс идет“»."
+    },
+    "es": {
+      "title": "La evolución de la pereza",
+      "description": "Arrastra, coloca y combina 11 hábitos de pereza en la oficina tan divertidos como beber agua o convertirte en el verdadero “Rey de la Relajación Remunerada”, todo ello con un simple escudo de hoja de cálculo que simula la llegada del jefe.",
+      "controls": "Arrastra o mueve el cursor para apuntar y suelta para lanzar; une los iconos que coincidan para que evolucionen. Utiliza las funciones “Agitar el almacén”, “Marcar todo como leído” y el escudo de la hoja de cálculos “El jefe está llegando” en cualquier momento."
+    },
+    "pt-br": {
+      "title": "A evolução da preguiça",
+      "description": "Arraste, coloque e combine 11 hábitos hilários de preguiça no escritório – desde beber água até se tornar o “Rei da Relaxação Remunerada” – com um simples escudo de tabela “Chefe Chegando” ao toque.",
+      "controls": "Arraste ou mova o ponteiro para mirar e solte para lançar; una ícones iguais para evoluir. Use os recursos “Pantry Shake”, “Marcar tudo como lido” e o “Escudo de planilha ‘Chefe chegando’” a qualquer momento."
+    },
+    "it": {
+      "title": "L’evoluzione della pigrizia",
+      "description": "Trasferisci e fai combaciare 11 comportamenti divertenti tipici del lavoro da ufficio, dal semplice bere acqua fino al ruolo definitivo di “Re del Relaxamento Pagato”, utilizzando uno scudo protettivo basato su un semplice clic che simula l’arrivo del capo.",
+      "controls": "Trascina o muovi il puntatore per prendere la mira e rilascialo per lanciare; fonde gli iconi identici per evolvere. Utilizza in qualsiasi momento le funzioni “Scuoti il mobile della dispensa”, “Segna tutto come letto” e lo scudo del foglio di calcolo “Il capo sta arrivando” per fermare temporaneamente l’azione."
+    },
+    "tr": {
+      "title": "Tembelliğin Evrimi",
+      "description": "Suya içmekten “Ücretli Dinlenme Kralı” olmaya kadar 11 komik ofis tembellik alışkanlığını, tek bir tıklamayla “Patron Geliyor” koruma tablosu ile birleştirin.",
+      "controls": "İşaretçiyi sürükleyerek hedef alın ve bırakarak fırlatın; aynı “tembel top”ları birleştirerek evrimleşin. İstediğiniz zaman “Buzdolabını Sallama”, “Hepsini Okundu İşaretle” ve “Patron Geliyor” özelliklerinden yararlanın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ]
+}

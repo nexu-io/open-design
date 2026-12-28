@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mouse-path",
+    "title": "Mouse Path"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af5e36ef3c0d75df7866c391b588af0454996c3fcbdb2bf1b26b9c3f2525c9c6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6ae1050dbd88d7f4c714c211abd12e242695b2d88537207942f3f4a52be63abc"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5bc8c480e8e16e9e248871ea26879ac60c2659cce14e790b5f66f936324aaa3c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13df7da35032324f0a6a72e6e18f9436b174afefc9e4d5874d607c4ea6d66c56"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eb7ca4b544fd597f28af339f59fa83655563d3ec2e49b0b2957570fe1faeaf00"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "50d60a350edc3038d92e9f97315fac1be17660e4cd51bc6c7e67bd6f5e4a5099"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6abca23724d38160f54a4393de04419bae44acd67b25d94a7792098cadb726c5"
+    }
+  ]
+}

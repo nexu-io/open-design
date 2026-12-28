@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e6eef8">
+  <title>Arrow Shift</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+  <div class="app">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M8 12h15l-4-4m4 4-4 4M24 20H9l4 4m-4-4 4-4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span>Arrow Shift</span>
+      </div>
+    </header>
+
+    <main id="game" data-phase="title">
+      <section class="intro" aria-labelledby="headline">
+        <div class="eyebrow" id="eyebrow">Sliding puzzle</div>
+        <h1 id="headline">Arrow <span>Shift</span></h1>
+        <p id="description">Slide rows and columns. Match every arrow to the goal.</p>
+      </section>
+
+      <section class="playfield" aria-label="Puzzle">
+        <div class="board-header">
+          <button class="goal-group" id="goal-toggle" type="button" aria-pressed="false" aria-controls="board">
+            <canvas id="goal" aria-label="Target arrow pattern" role="img"></canvas>
+            <span><span class="small-label">Goal pattern</span><span id="goal-detail">View full grid</span></span>
+          </button>
+          <div class="count-group">
+            <span class="small-label" id="counter-label">Grid size</span>
+            <strong id="counter">3 × 3</strong>
+          </div>
+        </div>
+        <div class="tray">
+          <canvas id="board" tabindex="0" aria-label="Arrow puzzle board" aria-describedby="tip keyboard"></canvas>
+          <div id="phase-overlay" class="phase-overlay" hidden>
+            <span class="result-icon" id="result-icon" aria-hidden="true"></span>
+            <strong id="overlay-title"></strong>
+            <span id="overlay-detail"></span>
+            <div class="stars" id="stars" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="board-footer">
+          <span class="status-light" aria-hidden="true"></span>
+          <p id="tip">Tap to follow an arrow. Swipe to choose a direction.</p>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Game controls">
+        <div id="stage-control" class="stage-control">
+          <label for="stage">Stage</label>
+          <select id="stage"></select>
+          <svg class="chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2 4 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div id="stage-stats" class="stage-stats" hidden>
+          <div><span class="small-label">Matched</span><strong id="matches"></strong></div>
+          <div><span class="small-label">Score</span><strong id="score"></strong></div>
+          <div><span class="small-label">3-star goal</span><strong id="par"></strong></div>
+        </div>
+        <button id="primary" class="primary" type="button">
+          <span id="primary-label">Play</span>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div id="quick-actions" class="quick-actions" hidden>
+          <button id="undo" type="button">Undo</button>
+          <button id="restart" type="button">Restart</button>
+          <button id="pause" type="button">Pause</button>
+          <button id="stages" type="button">Stages</button>
+        </div>
+        <div id="stage-progress" class="stage-progress" aria-label="Stage progress">
+          <div id="progress-track" class="progress-track" aria-hidden="true"></div>
+          <span id="progress-label"></span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="utilities">
+      <button id="sound" class="sound" type="button" aria-pressed="true">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 8h3l4-3v10l-4-3H3zM13 8a3 3 0 0 1 0 4m2-6a5.5 5.5 0 0 1 0 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="sound-label">Sound on</span>
+      </button>
+      <span id="keyboard">Arrow keys to select · Enter to shift · Shift + arrow to slide</span>
+    </footer>
+  </div>
+  <p class="sr-only" id="announcement" aria-live="polite"></p>
+</body>
+</html>

@@ -1,0 +1,80 @@
+{
+  "id": "star-match-rivals-sg",
+  "title": "Star Match Rivals",
+  "description": "Star Match Rivals is a memory-matching duel set in space where you race a rival to find matching pairs of cards. Flip two cards at a time, remember where each star symbol is hidden, and claim every pair before your opponent does. Clear the board with the most matches to win each round.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/64fbed058199fc440bf58543e9ca644414a9ecf5207ca698143df5a82e1fee3d",
+  "entry": "index.html",
+  "controls": "Tap cards to flip and match pairs; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "星际翻牌对决",
+      "description": "《星际翻牌对决》是一款以太空为背景的记忆配对竞赛游戏，你将与对手竞速寻找成对卡牌。每次翻开两张卡牌，记清各色星际符号的位置，抢在对手之前收走所有配对；清空棋盘时配对数最多的一方获胜。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スターマッチ・ライバルズ",
+      "description": "『スターマッチ・ライバルズ』は、宇宙を舞台にライバルとカードのペアを競い合う記憶力マッチングデュエルです。一度に2枚のカードをめくって星のシンボルの場所を覚え、相手より先にすべてのペアを奪い合いましょう。ボード上でより多くのマッチを獲得したプレイヤーがラウンドに勝利します。",
+      "controls": "タップまたはスワイプでカードをめくり、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "스타 매치 라이벌스",
+      "description": "스타 매치 라이벌스는 우주를 배경으로 라이벌과 카드 짝을 맞추며 겨루는 기억력 매칭 대결 게임입니다. 한 번에 카드 두 장을 뒤집어 별 문양의 위치를 기억하고, 상대보다 먼저 모든 짝을 차지하세요. 더 많은 쌍을 맞혀 라운드를 승리로 이끄세요.",
+      "controls": "카드를 터치하거나 스와이프해 뒤집고 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Star Match Rivals",
+      "description": "Star Match Rivals ist ein Memory-Duell im Weltraum, bei dem du gegen einen Rivalen um passende Kartenpaare antrittst. Decke jeweils zwei Karten auf, merke dir, wo sich jedes Sternsymbol verbirgt, und sichere dir die Paare vor deinem Gegner. Wer die meisten Treffer erzielt, gewinnt die Runde.",
+      "controls": "Zum Aufdecken der Karten tippen oder wischen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Star Match Rivals",
+      "description": "Star Match Rivals est un duel de mémoire spatial dans lequel vous affrontez un rival pour retrouver des paires de cartes. Retournez deux cartes à la fois, mémorisez l'emplacement de chaque symbole d'étoile et empochez les paires avant votre adversaire. Terminez le plateau avec le plus de paires pour gagner la manche.",
+      "controls": "Touchez ou glissez pour retourner les cartes et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Star Match Rivals",
+      "description": "Star Match Rivals — космическая дуэль на память, где вы соревнуетесь с соперником в поиске парных карт. Открывайте по две карты за ход, запоминайте расположение звёздных символов и забирайте пары раньше оппонента. Наберите больше совпадений к концу поля, чтобы выиграть раунд.",
+      "controls": "Нажимайте на карты для переворота и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Star Match Rivals",
+      "description": "Star Match Rivals es un duelo de memoria ambientado en el espacio donde compites contra un rival para encontrar parejas de cartas. Voltea dos cartas a la vez, recuerda dónde se esconde cada símbolo estelar y consigue cada par antes que tu oponente. Gana quien logre más parejas al limpiar el tablero.",
+      "controls": "Toca o desliza para voltear cartas y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Star Match Rivals",
+      "description": "Star Match Rivals é um duelo de memória espacial em que você disputa contra um rival para encontrar pares de cartas. Vire duas cartas por vez, memorize onde cada símbolo estelar está escondido e conquiste os pares antes do oponente. Vença cada rodada com o maior número de combinações.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Star Match Rivals",
+      "description": "Star Match Rivals è un duello di memoria nello spazio in cui gareggi contro un rivale per trovare coppie di carte uguali. Scopri due carte alla volta, ricorda dove si nasconde ogni simbolo stellare e conquista le coppie prima dell'avversario. Vinci il round totalizzando più abbinamenti.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Star Match Rivals",
+      "description": "Star Match Rivals, uzayda geçen ve eşleşen kart çiftlerini bulmak için bir rakiple yarıştığınız bir hafıza düellosudur. Her seferinde iki kart açın, yıldız sembollerinin yerini aklınızda tutun ve rakibinizden önce tüm çiftleri toplayın. En çok eşleşmeyle raundu kazanın.",
+      "controls": "Kartları çevirmek için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

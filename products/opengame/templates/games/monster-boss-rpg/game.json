@@ -1,0 +1,79 @@
+{
+  "id": "monster-boss-rpg",
+  "title": "Demon King Slayer",
+  "description": "Slash through endless dungeon monsters, loot epic weapons, and level up hero skills to topple the towering Demon King.",
+  "genre": "story",
+  "genreId": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or hold to unleash attacks and skills, spend gold on hero stats and gear upgrades, and challenge stage bosses.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "刷怪打魔王 RPG",
+      "description": "爽快打宝刷怪 RPG：一路斩杀地牢魔物狂爆极品装备，强化技能天赋并挑战终极魔王。",
+      "controls": "点击屏幕或技能按钮释放连招，消耗金币强化装备属性挑战各层魔王。"
+    },
+    "ja": {
+      "title": "魔王討伐 RPG",
+      "description": "ダンジョンの魔物を次々斬り伏せ、強力装備を集めてスキルを磨き、巨大な魔王に挑む爽快ハクスラRPG。",
+      "controls": "タップや長押しで攻撃・スキルを発動し、稼いだゴールドで装備と能力を強化して各階層のボスを撃破しよう。"
+    },
+    "ko": {
+      "title": "마왕 토벌 슬레이어",
+      "description": "끝없는 던전 몬스터를 베어 넘기고 전설 무기를 획득해 영웅 스킬을 키워 거대한 마왕을 쓰러뜨리세요.",
+      "controls": "화면이나 스킬 버튼을 탭해 공격하고, 골드로 능력치와 장비를 강화하며 스테이지 보스에 도전하세요."
+    },
+    "es": {
+      "title": "Cazador del Rey Demonio",
+      "description": "Ábrete paso entre interminables monstruos de mazmorra, consigue armas épicas y mejora habilidades para derribar al Rey Demonio.",
+      "controls": "Toca o mantén pulsado para atacar y lanzar habilidades, gasta oro en mejoras de equipo y desafía a los jefes."
+    },
+    "fr": {
+      "title": "Pourfendeur du Roi Démon",
+      "description": "Tranchez des vagues de monstres de donjon, récupérez des armes épiques et améliorez vos compétences pour renverser le Roi Démon.",
+      "controls": "Touchez ou maintenez pour attaquer et lancer des compétences, dépensez votre or en améliorations et défiez les boss."
+    },
+    "de": {
+      "title": "Dämonenkönig-Bezwinger",
+      "description": "Kämpfe dich durch endlose Dungeon-Monster, erbeute epische Waffen und steigere deine Heldenfähigkeiten, um den Dämonenkönig zu stürzen.",
+      "controls": "Tippe oder halte für Angriffe und Skills, investiere Gold in Attribute sowie Ausrüstung und fordere Stufenbosse heraus."
+    },
+    "pt-br": {
+      "title": "Caçador do Rei Demônio",
+      "description": "Corte hordas de monstros em masmorras, saqueie armas épicas e evolua habilidades para derrubar o imponente Rei Demônio.",
+      "controls": "Toque ou segure para atacar e usar habilidades, gaste ouro em atributos e equipamentos e enfrente os chefes."
+    },
+    "ru": {
+      "title": "Убийца Короля Демонов",
+      "description": "Прорубайтесь сквозь орды чудовищ подземелий, добывайте эпическое оружие и прокачивайте навыки, чтобы свергнуть Короля Демонов.",
+      "controls": "Нажимайте или удерживайте для атак и навыков, тратьте золото на экипировку и бросайте вызов боссам этажей."
+    },
+    "it": {
+      "title": "Cacciatore del Re Demone",
+      "description": "Fatti strada tra infiniti mostri dei dungeon, ottieni armi epiche e potenzia le abilità dell'eroe per abbattere il Re Demone.",
+      "controls": "Tocca o tieni premuto per attaccare e usare abilità, spendi oro in statistiche ed equipaggiamento e sfida i boss."
+    },
+    "tr": {
+      "title": "İblis Kral Avcısı",
+      "description": "Sonsuz zindan canavarlarını biçin, destansı silahlar yağmalayın ve görkemli İblis Kral'ı devirmek için kahraman yeteneklerinizi geliştirin.",
+      "controls": "Saldırmak ve yetenek kullanmak için dokunun veya basılı tutun; altınla ekipman geliştirip bölüm patronlarına meydan okuyun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-rpg-idle",
+    "format-anime"
+  ]
+}

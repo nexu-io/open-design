@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24483d">
+  <title>Save the Chick</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" aria-label="Save the Chick">
+    <canvas id="field" tabindex="-1" aria-label="Rescue board" aria-describedby="hint keyboard-help"></canvas>
+    <span id="keyboard-help" class="sr-only">Use the arrow keys to choose a rope, ramp, gate or plank. Press Enter or Space to use it. Press Escape to pause.</span>
+    <span id="announcement" class="sr-only" role="status"></span>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <h1 id="game-title">Save the <strong>Chick</strong></h1>
+      <div class="title-card">
+        <p>Little wings. Big rescue.</p>
+        <div class="menu-row">
+          <button class="stage-select" type="button" id="stage-select" aria-expanded="false" aria-controls="stage-picker">
+            <span class="stage-icon" aria-hidden="true"></span>
+            <span><small id="stage-label"></small><strong id="stage-choice"></strong></span>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <button class="sound-button" type="button" data-action="sound" aria-label="Mute sound" aria-pressed="false"><span class="speaker" aria-hidden="true"></span></button>
+        </div>
+        <button class="primary play" type="button" data-action="start"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <small class="progress" id="progress"></small>
+      </div>
+    </section>
+
+    <section class="stage-panel" id="stage-picker" aria-labelledby="picker-heading" hidden>
+      <header class="picker-header">
+        <h2 id="picker-heading">Choose a stage</h2>
+        <button class="close" type="button" data-action="close_picker" aria-label="Close stage selector">×</button>
+      </header>
+      <div id="stage-grid" class="stage-grid"></div>
+    </section>
+
+    <header class="hud" id="hud" hidden>
+      <button class="hud-button" type="button" data-action="pause" aria-label="Pause"><span class="pause-symbol" aria-hidden="true"></span></button>
+      <div class="hud-stage"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="rescue-count" aria-label="Chicks rescued"><span class="egg" aria-hidden="true"></span><strong id="rescue-count"></strong></div>
+    </header>
+    <footer id="hint" class="hint" hidden></footer>
+
+    <section class="scrim" id="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <span class="result-mark" id="result-mark" aria-hidden="true"></span>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button class="primary" id="overlay-primary" type="button"></button>
+        <div class="overlay-actions">
+          <button type="button" data-action="title">Stage menu</button>
+          <button id="overlay-secondary" type="button" data-action="restart">Restart</button>
+          <button type="button" data-action="sound" aria-pressed="false">Mute</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

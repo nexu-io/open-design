@@ -1,0 +1,89 @@
+{
+  "id": "classic-sudoku-pro",
+  "title": "Classic Sudoku Pro",
+  "description": "Sharpen your logic across crisp 9x9 Sudoku grids with clean pencil notes, instant conflict checks, and multiple difficulty tiers from breezy to expert.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap an empty cell and select digits 1–9 so every row, column, and 3x3 box contains each number once.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典数独",
+      "description": "全民脑力锻炼经典数独：清爽护眼 9x9 棋盘配智能笔记与多档难度，随时随地静心推理填满数字超解压！",
+      "controls": "点击空白格并选择 1 至 9 填入，确保每行、每列与每个九宫格数字均不重复。"
+    },
+    "ja": {
+      "title": "クラシック数独",
+      "description": "クリアな9x9の数独グリッドの中で論理力を鍛え上げましょう。クリーンな鉛筆でのメモ機能、即時の矛盾チェック、そして初心者から上級者まで対応した複数の難易度設定が揃っています。",
+      "controls": "空のセルをタップし、1から9の数字を選択して入力してください。各行、各列、そして各3x3のマスに数字が1回ずつ含まれるようにしてください。"
+    },
+    "ko": {
+      "title": "클래식 수도쿠",
+      "description": "깔끔한 연필 메모 기능, 즉각적인 모순 검사 기능, 그리고 초급부터 전문가 수준까지 다양한 난이도 설정을 통해 9x9 수도쿠 그리드에서 논리력을 연마해 보세요.",
+      "controls": "빈 칸을 탭한 후 1부터 9까지의 숫자를 선택하여 각 행, 열, 그리고 3x3 구역에 숫자가 각각 한 번씩만 포함되도록 하세요."
+    },
+    "de": {
+      "title": "Klassisches Sudoku",
+      "description": "Schärfen Sie Ihr logisches Denken in den klaren 9x9-Sudoku-Räumen – mit sauberen Bleistiftnotizen, sofortigen Konfliktprüfungen sowie verschiedenen Schwierigkeitsgraden, von leicht bis Expertenniveau.",
+      "controls": "Tippen Sie auf eine leere Zelle und wählen Sie die Ziffern 1 bis 9 aus, sodass jede Zeile, Spalte sowie jeder 3x3-Block jeweils einmal jede Zahl enthält."
+    },
+    "fr": {
+      "title": "Sudoku Classique",
+      "description": "Aiguisez votre logique sur les grilles de Sudoku 9x9 détaillées, avec des annotations pratiques au crayon, des vérifications instantanées des contradictions, et plusieurs niveaux de difficulté, allant du facile à l’expert.",
+      "controls": "Cliquez dans une case vide et sélectionnez les chiffres de 1 à 9 de manière à ce que chaque ligne, chaque colonne et chaque bloc de 3x3 contiennent chaque numéro une seule fois."
+    },
+    "ru": {
+      "title": "Классический Судоку",
+      "description": "Отточите свою логику, решая классические задачи на судоку в 9x9 клеток. Возможность делать четкие заметки карандашом, мгновенная проверка на наличие противоречий и несколько уровней сложности — от легкого до профессионального.",
+      "controls": "Нажмите на пустую клетку и выберите цифры от 1 до 9, чтобы в каждой строке, столбце и 3x3 блоке каждая цифра встречалась только один раз."
+    },
+    "es": {
+      "title": "Sudoku Clásico",
+      "description": "Afina tu lógica en los nítidos cuadros de Sudoku de 9x9, con notas claras hechas con lápiz, verificaciones instantáneas de contradicciones y múltiples niveles de dificultad, que van desde el fácil hasta el experto.",
+      "controls": "Haz clic en una celda vacía y elige los dígitos del 1 al 9 para rellenarla, asegurándote de que cada fila, columna y cada cuadrado de 3x3 contenga cada número solo una vez."
+    },
+    "pt-br": {
+      "title": "Classic Sudoku",
+      "description": "Aprimore sua lógica nas clássicas tabelas de Sudoku de 9x9, com anotações claras feitas com caneta, verificações instantâneas de contradições e vários níveis de dificuldade, desde o fácil até o experto.",
+      "controls": "Toque em uma célula vazia e selecione os dígitos de 1 a 9 para que cada linha, coluna e bloco de 3x3 contenha cada número apenas uma vez."
+    },
+    "it": {
+      "title": "Classico Sudoku",
+      "description": "Affina la tua logica attraverso i puliti schemi dei Sudoku 9x9, grazie alle note possibili con la penna, ai controlli immediati delle contraddizioni e alle diverse livellazioni di difficoltà, che vanno da quelle più facili a quelle per esperti.",
+      "controls": "Tocca una casella vuota e seleziona i numeri da 1 a 9 in modo che ogni riga, colonna e riquadro 3x3 contenga ciascun numero esattamente una volta."
+    },
+    "tr": {
+      "title": "Klasik Sudoku",
+      "description": "Temiz kalem notları, anlık çelişki kontrolü ve kolaydan uzmana kadar değişen zorluk seviyeleriyle, 9x9 boyutundaki bu net Sudoku tablolarında mantığınızı geliştirin.",
+      "controls": "Boş bir hücreye tıklayın ve 1’den 9’a kadar olan rakamları seçin; böylece her satır, sütun ve 3x3 kutu her rakamı en fazla bir kez içermiş olur."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

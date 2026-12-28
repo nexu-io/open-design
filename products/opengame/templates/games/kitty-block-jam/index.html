@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171126">
+  <title>Kitty Block Jam · 猫咪玩方块</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Kitty Block Jam">
+    <canvas id="board" tabindex="-1" aria-label="Puzzle board. Drag a cat to move it. With the keyboard, press Space to select a cat and use the arrow keys to move it."></canvas>
+
+    <button id="sound" class="sound glass" type="button" aria-pressed="true" aria-label="Sound on">
+      <span class="speaker" aria-hidden="true"></span><span id="sound-label">Sound on</span>
+    </button>
+
+    <section id="title" class="title-panel glass" aria-labelledby="title-text">
+      <h1 id="title-text"><span>Kitty</span> Block Jam</h1>
+      <p>Slide every kitty home.</p>
+      <div class="settings">
+        <label>Stage <select id="stage"></select></label>
+        <label>Mode <select id="mode"><option value="cozy">Cozy</option><option value="challenge">Move limit</option></select></label>
+      </div>
+      <button id="play" class="primary" type="button">Play <span aria-hidden="true">›</span></button>
+    </section>
+
+    <header id="hud" class="hud" hidden>
+      <div class="round"><span id="stage-number"></span><h2 id="stage-name"></h2></div>
+      <div class="stats glass">
+        <div><span>Home</span><strong id="rescued">0 / 2</strong></div>
+        <div><span>Moves</span><strong id="moves">0</strong></div>
+        <div><span>Score</span><strong id="score">0</strong></div>
+      </div>
+    </header>
+
+    <footer id="controls" class="controls" hidden>
+      <p id="tip">Drag each kitty through its matching gate.</p>
+      <div class="tools">
+        <button class="glass" data-action="undo" type="button">Undo</button>
+        <button class="glass" data-action="restart" type="button">Restart</button>
+        <button class="glass" data-action="pause" type="button">Pause</button>
+      </div>
+    </footer>
+
+    <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="dialog glass">
+        <div id="modal-stars" class="stars" aria-hidden="true"></div>
+        <h2 id="modal-title"></h2>
+        <p id="modal-note"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="dialog-tools">
+          <button id="retry" type="button" data-action="restart">Restart</button>
+          <button type="button" data-action="title">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <p class="sr-only" id="announcement" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+.om-game-targets {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--motion-space-8);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  line-height: 1.3;
+}
+
+.om-game-targets-featured,
+.om-game-targets-directory ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.om-game-targets-featured {
+  --target-mark-size: var(--motion-space-18);
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+}
+
+.om-game-targets-featured li,
+.om-game-targets-featured [role='img'] {
+  display: flex;
+}
+
+.om-game-target-icon,
+.om-game-target-badge {
+  width: var(--target-mark-size, var(--motion-space-20));
+  height: var(--target-mark-size, var(--motion-space-20));
+  box-sizing: border-box;
+  border-radius: var(--motion-radius-full);
+  flex: none;
+}
+
+.om-game-target-icon {
+  padding: var(--motion-space-2);
+  object-fit: contain;
+  background: var(--motion-brand-surface);
+}
+
+.om-game-target-badge {
+  display: inline-grid;
+  place-items: center;
+  background: var(--motion-strong);
+  color: var(--motion-bg);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+}
+
+.om-game-targets .om-game-targets-all {
+  min-height: var(--motion-space-24);
+  padding: 0 var(--motion-space-4);
+  color: inherit;
+  font: inherit;
+}
+
+.om-game-targets .om-game-targets-all:is(:hover, :focus-visible) {
+  color: var(--motion-text);
+  text-decoration: underline;
+}
+
+.om-game-targets-directory {
+  display: grid;
+  gap: var(--motion-space-16);
+  width: min(320px, calc(100vw - 64px));
+  max-height: min(55dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.om-game-targets-directory h3 {
+  margin: 0 0 var(--motion-space-8);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+}
+
+.om-game-targets-directory ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--motion-space-8);
+}
+
+.om-game-targets-directory li {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  overflow-wrap: anywhere;
+}

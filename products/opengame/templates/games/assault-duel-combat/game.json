@@ -1,0 +1,86 @@
+{
+  "id": "assault-duel-combat",
+  "title": "Assault Duel",
+  "description": "Take cover, sprint across tactical combat arenas, and outshoot elite squads in fast-paced arcade firefights packed with power-up drops.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Move with touch controls to dodge enemy fire and lock onto targets to clear each combat arena.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "突击对决",
+      "description": "快节奏战术射击突击对决：依托掩体闪转腾挪，精准点射与手雷齐发击败精英特工小队！",
+      "controls": "滑动走位躲避弹雨并瞄准反击，拾取补给道具消灭场上全部对手。"
+    },
+    "ja": {
+      "title": "アサルト・デュエル",
+      "description": "隠れて戦場を駆け抜け、パワーアップアイテムを活用しながら、エリート部隊を上回る速射戦で勝利を収めよう！",
+      "controls": "タッチ操作で移動して敵の攻撃を回避し、ターゲットをロックして各戦闘エリアの敵を全滅させましょう。"
+    },
+    "ko": {
+      "title": "돌격 대결",
+      "description": "엄폐물 뒤에 숨어 전술 전투 구역을 질주하며, 강력한 보너스 아이템들이 등장하는 빠르고 치열한 아케이드 스타일의 교전에서 엘리트 특수부대를 물리치세요!",
+      "controls": "터치 컨트롤을 이용해 적의 공격을 피하며 목표물을 조준하여 각 전투 구역을 클리어하세요."
+    },
+    "de": {
+      "title": "Sturmduell",
+      "description": "Suchen Sie Deckung, sprinten Sie über taktische Kampffelder und überlisten Sie Elite-Einheiten in actiongeladenen Schießduellen – bei denen es immer wieder Power-Ups zu ergattern gibt.",
+      "controls": "Bewegen Sie sich mit den Touchkontrollen, um dem Feuer der Gegner auszuweichen, und zielen Sie auf Ihre Gegner, um jede Kampfarena zu säubern."
+    },
+    "fr": {
+      "title": "Duel d’assaut",
+      "description": "Recherchez la couverture, foncez à travers les arènes de combat tactique et surpassez les équipes d’élites dans des affrontements rapides et dynamiques, où des objets puissants vous aideront à gagner.",
+      "controls": "Déplacez-vous en utilisant les contrôles tactiles pour esquiver les tirs ennemis et ciblez-les précisément afin de nettoyer chaque arène de combat."
+    },
+    "ru": {
+      "title": "Штурмовой поединок",
+      "description": "Прячитесь, мчитесь по тактическим боевым зонам и превзойдите элитные отряды в динамичных аркадных перестрелках, где доступны различные бонусы и усиления.",
+      "controls": "Используйте тактильное управление, чтобы уклоняться от вражеского огня и целиться в цели, чтобы очистить каждую боевую арену."
+    },
+    "es": {
+      "title": "Duelo de asalto",
+      "description": "Busca refugio, corre a través de las arenas de combate táctico y supera a los escuadrones de élite en intensos enfrentamientos de fuego llenos de oportunidades para obtener potenciadores.",
+      "controls": "Muévete con los controles táctiles para esquivar el fuego enemigo y apunta a tus objetivos para despejar cada arena de combate."
+    },
+    "pt-br": {
+      "title": "Duelo de assalto",
+      "description": "Procure abrigo, corra pelas arenas de combate tático e supere as equipes de elite em tiroteios acelerados, repletos de itens que aumentam sua força.",
+      "controls": "Use os controles por toque para se desviar do fogo inimigo e mirar nos alvos, a fim de limpar cada arena de combate."
+    },
+    "it": {
+      "title": "Duello d’assalto",
+      "description": "Cercate riparo, correte attraverso le arene di combattimento tattico e superate le squadre d’élite in intensi scontri a fuoco in stile arcade, dove sarà possibile raccogliere potenziamenti aggiuntivi.",
+      "controls": "Muoviti utilizzando i controlli tattili per evitare il fuoco nemico e prendi di mira i tuoi obiettivi per liberare ogni arena di combattimento."
+    },
+    "tr": {
+      "title": "Hücum Düellosu",
+      "description": "Saklanın, taktik savaş alanlarında hızla hareket edin ve güçlendirme öğelerinin de yer aldığı bu hızlı tempolu atış mücadelelerinde elit ekipleri geride bırakın!",
+      "controls": "Düşman ateşinden kaçınmak için dokunmatik kontrolleri kullanın ve her savaş alanını temizlemek için hedefleri nişan alın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

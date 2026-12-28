@@ -1,0 +1,87 @@
+{
+  "id": "kitty-match-3d",
+  "title": "Kitty Match 3D",
+  "description": "Dig through an adorable pastel pile of chubby 3D kittens and cozy cat toys, picking three matching cuties at a time to clear every level.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap matching 3D cat figures and toys to collect triplets into the bottom dock before it fills up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 喵喵消除",
+      "description": "软萌治愈系 3D 猫咪堆叠三消：在满满一桌胖嘟嘟小猫与猫玩具里揪出三只同款配对消除，萌化强迫症。",
+      "controls": "点击三只相同的 3D 猫咪或玩具放进底部卡槽完成三消，清空全场即可晋级下一关。"
+    },
+    "ja": {
+      "title": "3Dニャニーマッチ",
+      "description": "可愛らしいパステル調の3Dキャットたちやぬくもりのある猫のおもちゃの中から、毎回3匹ずつ同じ柄のキャットを見つけてステージをクリアしましょう。",
+      "controls": "同じ3Dの猫のキャラクターやおもちゃをタップして、下部のドックに3つずつ並べて消していきましょう。ドックがいっぱいになる前に完了させれば、次のステージに進むことができます。"
+    },
+    "ko": {
+      "title": "3D 냥냥 매치",
+      "description": "사랑스러운 파스텔 색상의 통통한 3D 고양이들과 아늑한 고양이 장난감들 속에서 매 레벨마다 세 마리씩 같은 고양이들을 찾아내어 제거하세요.",
+      "controls": "매칭되는 3D 고양이 모형이나 장난감을 탭하여 세 개씩 모아 아래 슬롯에 넣으세요. 슬롯이 가득 차기 전에 완료해야 다음 레벨로 진행할 수 있습니다."
+    },
+    "de": {
+      "title": "3D Miezekatzen-Puzzle",
+      "description": "Wühle dich durch eine entzückende Mischung aus pummeligen 3D-Kätzchen und gemütlichen Katzenspielzeugen und suche jeweils drei passende Tiere zusammen, um jede Ebene zu bewältigen.",
+      "controls": "Tippen Sie auf identische 3D-Katzenfiguren oder -spielzeuge, um diese in den unteren Slot zu befördern und so Dreiergruppen zu bilden, bevor dieser Slot voll ist."
+    },
+    "fr": {
+      "title": "3D Triptych des Chatons",
+      "description": "Détachez-vous dans un amas adorable de chatons 3D dodus et de jouets pour chats aux couleurs pastel ; sélectionnez trois petits compagnons identiques à la fois pour réussir chaque niveau.",
+      "controls": "Cliquez sur des figures de chats 3D ou des jouets identiques pour les placer dans la zone du bas et ainsi former des groupes de trois, avant que celle-ci ne soit remplie."
+    },
+    "ru": {
+      "title": "3D Котики: Игра в удаляющиеся элементы",
+      "description": "Проходите уровни, выбирая по три милых 3D-котенка или игрушек для кошек одного вида каждый раз, чтобы очистить экран. Среди них – пушистые пузатики и уютные игрушки.",
+      "controls": "Нажимайте на одинаковые 3D-фигурки кошек или игрушки, чтобы собрать их группами по три штуки и поместить в нижнюю полосу. При этом полоса не должна заполниться полностью."
+    },
+    "es": {
+      "title": "3D Eliminación de Gatitos",
+      "description": "Rebusca entre un montón adorable de gatitos 3D regordetes y juguetes de gato acogedores, seleccionando tres piezas que coincidan entre sí en cada ocasión para superar cada nivel.",
+      "controls": "Haz coincidir figuras de gatos y juguetes 3D idénticos para reunir grupos de tres en el compartimento inferior antes de que se llene."
+    },
+    "pt-br": {
+      "title": "3D Eliminação de Gatinhos",
+      "description": "Procure entre uma adorável pilha de gatinhos 3D fofos e brinquedos de gato aconchegantes, escolhendo três animais iguais de cada vez para completar cada fase.",
+      "controls": "Clique nas figuras de gatos 3D ou brinquedos idênticos para juntá-los em grupos de três e colocá-los na área inferior antes que ela esteja completamente cheia."
+    },
+    "it": {
+      "title": "3D Eliminazione dei Gattini",
+      "description": "Scava tra una adorabile pila di gattini 3D paffuti e giocattoli per gatti, selezionando tre esemplari identici alla volta per superare ogni livello.",
+      "controls": "Tocca le figure di gatti e i giocattoli 3D identici per raggrupparli in triplette e inserirle nella rastrelliera in basso, prima che questa si riempia."
+    },
+    "tr": {
+      "title": "3D Mıyav Mıyav Silgi Oyunu",
+      "description": "Sevimli pastel renkli 3D yavru kediler ve şirin kedi oyuncakları arasından her seviyeyi geçmek için üçer tane bir araya getirin.",
+      "controls": "Üst kısımdaki boşluğu doldurmadan önce, üç tane aynı 3D kedi figürünü veya oyuncakları tıklayarak alttaki yuvalara yerleştirin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

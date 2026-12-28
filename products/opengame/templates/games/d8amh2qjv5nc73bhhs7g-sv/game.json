@@ -1,0 +1,80 @@
+{
+  "id": "d8amh2qjv5nc73bhhs7g-sv",
+  "title": "Parkour Runner",
+  "description": "Built a playable canvas parkour runner: start screen selects from all five supplied image URLs as skins, auto-run gameplay, double jump, slide/dodge, jump and slide obstacles, swipe plus touch buttons, keyboard controls, HUD, local best score, increasing speed, game over and restart. No assets skipped; fallbacks appear only if an image fails at runtime.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/4faad660cad35b92534f3aef00b5f5bcc433a984e10b512f6fc62d48d3432ba4",
+  "entry": "index.html",
+  "controls": "Swipe, tap touch buttons, or use keyboard keys to jump, double jump, and slide.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "街头跑酷达人",
+      "description": "一款可玩性十足的横版跑酷游戏：开场界面可在五款角色皮肤中任选其一，进入自动奔跑关卡后，通过二段跳与滑铲闪避各类高低障碍。游戏速度会随距离不断加快，支持滑动、触控按钮及键盘操作，并配备实时状态栏、本地最高分记录以及失败重开功能。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "パルクール・ランナー",
+      "description": "5種類のキャラクタースキンを選んで走る爽快オートラン・パルクールゲーム。2段ジャンプやスライディングを駆使して障害物を華麗にかわそう。スワイプ・画面ボタン・キーボード操作に対応し、加速するスピードの中で自己ベスト更新に挑戦できます。",
+      "controls": "スワイプ、画面ボタン、またはキーボード操作でジャンプ・スライディングを行います。"
+    },
+    "ko": {
+      "title": "파쿠르 러너",
+      "description": "시작 화면에서 5가지 캐릭터 스킨 중 하나를 골라 달리는 자동 주행 파쿠르 러너 게임입니다. 2단 점프와 슬라이딩으로 장애물을 피하며 점점 빨라지는 속도 속에서 최고 기록에 도전하세요.",
+      "controls": "스와이프, 터치 버튼 또는 키보드로 점프와 슬라이딩을 조작하세요."
+    },
+    "de": {
+      "title": "Parkour Runner",
+      "description": "Ein rasanter Endless-Parkour-Runner mit fünf wählbaren Charakter-Skins. Überwinde Hindernisse per Doppelsprung und Rutschen, während das Tempo stetig steigt, und jage deinen persönlichen Highscore per Wischgeste, Touch-Buttons oder Tastatur.",
+      "controls": "Wischen, Touch-Buttons tippen oder Tastatur nutzen, um zu springen und zu rutschen."
+    },
+    "fr": {
+      "title": "Parkour Runner",
+      "description": "Un jeu de course et de parkour effréné avec cinq apparences au choix dès le départ. Enchaînez doubles sauts et glissades pour éviter les obstacles alors que la vitesse ne cesse d'augmenter, et battez votre meilleur score.",
+      "controls": "Glissez, utilisez les boutons tactiles ou le clavier pour sauter et glisser."
+    },
+    "ru": {
+      "title": "Паркур-раннер",
+      "description": "Динамичный автораннер с пятью скинами персонажей на выбор. Используйте двойной прыжок и подкат, чтобы уклоняться от препятствий на постоянно растущей скорости, и ставьте новые рекорды.",
+      "controls": "Управляйте прыжками и подкатами свайпами, экранными кнопками или с клавиатуры."
+    },
+    "es": {
+      "title": "Parkour Runner",
+      "description": "Un trepidante juego de parkour con carrera automática y cinco aspectos para elegir al inicio. Realiza dobles saltos y deslizamientos para esquivar obstáculos mientras aumenta la velocidad y supera tu récord local.",
+      "controls": "Desliza, pulsa los botones táctiles o usa el teclado para saltar y deslizarte."
+    },
+    "pt-br": {
+      "title": "Parkour Runner",
+      "description": "Um jogo ágil de parkour com corrida automática e cinco visuais de personagem para escolher. Use salto duplo e deslize para desviar dos obstáculos enquanto a velocidade aumenta e bata seu recorde pessoal.",
+      "controls": "Deslize, toque nos botões na tela ou use o teclado para pular e deslizar."
+    },
+    "it": {
+      "title": "Parkour Runner",
+      "description": "Un frenetico runner parkour a corsa automatica con cinque skin tra cui scegliere. Sfrutta doppio salto e scivolata per evitare gli ostacoli mentre la velocità cresce e batti il tuo record personale.",
+      "controls": "Scorri, usa i pulsanti touch o la tastiera per saltare e scivolare."
+    },
+    "tr": {
+      "title": "Parkour Runner",
+      "description": "Başlangıçta beş farklı karakter görünümü seçebileceğin tempolu bir otomatik koşu parkur oyunu. Hız giderek artarken çift zıplama ve kayma hareketleriyle engelleri aş ve en iyi skorunu kır.",
+      "controls": "Zıplamak ve kaymak için kaydır, dokunmatik düğmeleri veya klavyeyi kullan."
+    }
+  }
+}

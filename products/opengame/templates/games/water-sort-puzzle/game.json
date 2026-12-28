@@ -1,0 +1,89 @@
+{
+  "id": "water-sort-puzzle",
+  "title": "Chroma Pour Lab",
+  "description": "Pour luminous colored liquids smoothly between glass test tubes until every vial holds a single pure hue.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a bottle to lift it, then tap another bottle with matching top color or empty space to pour.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "倒水排序大师",
+      "description": "全球十亿级爆款液体颜色排序：把五颜六色的分层液体在不同玻璃试管间巧妙倒腾，直到每支试管都装满单一纯色。",
+      "controls": "先点击要倒出的试管，再点击目标试管（顶部同色或空管）即可倾倒液体，支持撤回与加空管。"
+    },
+    "ja": {
+      "title": "水を注いで並べ替える達人",
+      "description": "色とりどりの液体をガラス試験管の間で巧みに移し取りながら、すべての試験管に単一の純色だけを入れましょう。",
+      "controls": "ボトルをタップして持ち上げたら、同じ色の上蓋を持つ別のボトルや空のスペースをタップして液体を注ぎ出します。また、操作を取り消したり、空のスペースを追加したりすることもできます。"
+    },
+    "ko": {
+      "title": "물 붓기 정렬 마스터",
+      "description": "다양한 색상의 액체를 유리 시험관들 사이에 부드럽게 붓아 모든 시험관에 단일한 순수한 색상만이 담기도록 하세요.",
+      "controls": "한 병을 탭하여 들어올린 다음, 윗부분 색상이 맞는 다른 병이나 빈 공간을 탭하면 액체를 붓을 수 있습니다. 붓은 액체는 다시 되돌릴 수 있으며, 빈 병을 추가하는 것도 가능합니다."
+    },
+    "de": {
+      "title": "Meister der Wasserverteilung",
+      "description": "Vermischen Sie leuchtend gefärbte Flüssigkeiten geschmeidig in Glasröhrchen, bis jedes Röhrchen nur noch eine einzige reine Farbe enthält.",
+      "controls": "Tippe eine Flasche an, um sie anzuheben. Tippe zum Umfüllen auf eine Flasche mit passender oberster Farbe oder freiem Platz."
+    },
+    "fr": {
+      "title": "Maître de la triade par versage",
+      "description": "Mélangez avec aisance des liquides colorés dans des tubes à essai en verre jusqu’à ce que chaque fiole contienne une seule teinte pure.",
+      "controls": "Tapotez une bouteille pour la soulever, puis tapotez une autre bouteille dont le sommet est de la même couleur ou un espace vide pour verser le liquide. Il est également possible de retirer le contenu ou d’ajouter une bouteille vide."
+    },
+    "ru": {
+      "title": "Мастер сортировки по разливу воды",
+      "description": "Плавно переливайте светящиеся жидкости разных цветов между стеклянными пробирками, пока в каждой из них не останется только один чистый оттенок.",
+      "controls": "Нажмите на бутылку, чтобы поднять её, затем нажмите на другую бутылку с соответствующим цветом верхней части или на пустое место, чтобы вылить содержимое. Также доступны функции отзыва действия и добавления пустых бутылок."
+    },
+    "es": {
+      "title": "Maestro de la clasificación por vertido de agua",
+      "description": "Vierta suavemente líquidos de colores brillantes entre tubos de ensayo de vidrio hasta que cada frasco contenga solo un tono puro.",
+      "controls": "Toca una botella para levantarla y, a continuación, toca otra botella con el mismo color en la parte superior o un tubo vacío para verter el líquido. También es posible retirar la operación realizada o agregar un tubo vacío."
+    },
+    "pt-br": {
+      "title": "Mestre da Classificação de Água Despejada",
+      "description": "Despeje líquidos coloridos e brilhantes de forma suave entre tubos de ensaio de vidro, até que cada frasco contenha apenas uma cor pura.",
+      "controls": "Toque na garrafa para levantá-la e, em seguida, toque em outra garrafa com a mesma cor da tampa ou em um tubo vazio para despejar o líquido. É possível também retirar o movimento ou adicionar um tubo vazio."
+    },
+    "it": {
+      "title": "Maestro dell'Ordinamento con il Getto d'Acqua",
+      "description": "Versa con delicatezza i liquidi colorati luminosi tra i tubi di vetro, fino a quando ogni provetta non contenga un unico colore puro.",
+      "controls": "Tocca una bottiglia per sollevarla, poi tocca un’altra bottiglia con lo stesso colore in cima o uno spazio vuoto per versare il liquido. È possibile anche ritirare il contenuto o aggiungere nuove bottiglie vuote."
+    },
+    "tr": {
+      "title": "Su Dökme Sıralama Ustası",
+      "description": "Işıklı renkli sıvıları cam test tüpleri arasında pürüzsüz bir şekilde aktarın; böylece her bir tüp yalnızca tek bir saf renk içersin.",
+      "controls": "Bir şişeyi kaldırmak için üzerine tıklayın; ardından üst kısmı aynı renkte olan veya boş olan başka bir şişeye tıklayarak sıvıyı dökün. İşlemi geri almak veya boş şişe eklemek de mümkündür."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-parking-sort",
+    "mechanic-puzzle-casual",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

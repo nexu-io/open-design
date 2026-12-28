@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1420">
+  <title>Spin Wars</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" aria-label="Spin Wars, local two-player arcade game">
+    <canvas id="game" width="390" height="693" aria-label="Spinner arena"></canvas>
+
+    <section id="title-screen" class="overlay">
+      <header class="masthead">
+        <div class="eyebrow"><span></span> LOCAL TWO-PLAYER DUEL <span></span></div>
+        <h1>SPIN<span>WARS</span></h1>
+        <p lang="zh-CN">双人陀螺大作战</p>
+      </header>
+      <div class="launch glass">
+        <div class="stage-picker">
+          <button id="previous" class="arrow" aria-label="Previous stage">‹</button>
+          <div class="stage-label" aria-live="polite">
+            <div class="eyebrow" id="stage-number"></div>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="following" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <p id="stage-guide" class="stage-guide"></p>
+        <button id="play" class="primary">PLAY <span aria-hidden="true">›</span></button>
+        <p class="hint">Same screen · One player on each half</p>
+      </div>
+    </section>
+
+    <section id="hud" class="overlay" aria-label="Round information" hidden>
+      <div class="round-strip">
+        <button id="pause" class="quiet" aria-label="Pause game">Ⅱ</button>
+        <div class="round-label">
+          <div id="round-stage" class="eyebrow"></div>
+          <strong id="timer">40</strong>
+        </div>
+        <button id="sound" class="quiet" aria-label="Mute sound" aria-pressed="false"><span aria-hidden="true">VOL</span></button>
+      </div>
+      <div class="player north">
+        <div><strong>02 <span>EMBER</span></strong><small>Top half · Arrows / Enter</small></div>
+        <div class="meter" id="meter-2" role="meter" aria-label="Ember spin" aria-valuemin="0" aria-valuemax="100"><i id="spin-2"></i></div>
+        <small id="boost-2" class="boost"></small>
+      </div>
+      <div class="player south">
+        <div><strong>01 <span>CYAN</span></strong><small>Bottom half · WASD / Space</small></div>
+        <div class="meter" id="meter-1" role="meter" aria-label="Cyan spin" aria-valuemin="0" aria-valuemax="100"><i id="spin-1"></i></div>
+        <small id="boost-1" class="boost"></small>
+      </div>
+      <p class="controls">Tap to dash · Drag to steer</p>
+    </section>
+
+    <section id="dialog" class="overlay modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog glass">
+        <div id="dialog-label" class="eyebrow"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-detail"></p>
+        <button id="continue" class="primary"></button>
+        <button id="retry" class="secondary">REMATCH</button>
+        <button id="stages" class="secondary">STAGE SELECT</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

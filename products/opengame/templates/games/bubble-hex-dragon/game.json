@@ -1,0 +1,88 @@
+{
+  "id": "bubble-hex-dragon",
+  "title": "Hex Bubble Dragon",
+  "description": "Aim, bounce bank shots off the walls, and pop dazzling hexagonal clusters of crystal bubbles with your trusty little dragon launcher.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim your dotted trajectory line (bank off side walls for trick shots) and release to launch colorful hex bubbles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "泡泡六角龙",
+      "description": "经典泡泡龙全面升级：拉线瞄准反弹发射六角晶莹泡泡，连爆三消引发整片雪崩掉落，轻松冲刺高分纪录。",
+      "controls": "按住屏幕拖动虚线瞄准发射角度（支持墙壁反弹），松手射出同色泡泡凑齐三个以上即可消除。"
+    },
+    "ja": {
+      "title": "バブル六角龍",
+      "description": "狙いを定め、壁に当てて弾き返させ、信頼できる小さなドラゴンランチャーで眩しい六角形のクリスタルバブルを次々と爆破しよう。",
+      "controls": "点線で描かれた軌道線をドラッグして狙いを定め、離すとカラフルな六角形の泡が発射されます。側壁に当ててトリックショットを使うこともできます。"
+    },
+    "ko": {
+      "title": "버블 육각룡",
+      "description": "조준하여 벽에 부딪혀 반사된 거대한 육각형 크리스탈 버블들을, 당신의 든든한 드래곤 런처로 터뜨려보세요.",
+      "controls": "점선으로 표시된 궤적선을 드래그하여 조준한 뒤 놓으면 다채로운 육각형 버블이 발사됩니다. 벽면에 반사시켜 깜짝 공격을 할 수도 있습니다."
+    },
+    "de": {
+      "title": "Drachenblasen im Sechseck",
+      "description": "Zielen Sie und lassen Sie die Bälle an den Wänden abprallen, um dann mit Ihrer zuverlässigen kleinen Drachen-Waffe blendend schöne, sechseckige Kristallblasencluster zu zerstören. Durch mehrfache Kollisionen lösen Sie eine Kettenreaktion aus, die zu einem regelrechten „Schneebergsturz“ führt – und so ganz leicht Höchstwerte erreichen.",
+      "controls": "Ziehen Sie, um die Bahnlinie Ihrer gestrichelten Flugbahn anzupassen (nutzen Sie die Seitenwände für trickreiche Schüsse), und lassen Sie los, um farbenfrohe Sechseckblasen abzuschießen. Erreichen Sie mit drei oder mehr dieser Blasen gleichzeitig das Ziel, um sie zu eliminieren."
+    },
+    "fr": {
+      "title": "Bulles du dragon hexagonal",
+      "description": "Vissez, faites rebondir les boules contre les murs et éclatez ces éblouissants amas de bulles cristallines hexagonales avec votre fidèle lanceur de dragons.",
+      "controls": "Tirez sur l'écran pour ajuster la ligne de trajectoire ponctuée (utilisez les parois pour effectuer des tirs astucieux) et lâchez pour envoyer des bulles hexagonales colorées."
+    },
+    "ru": {
+      "title": "Шестиугольные пузыри дракона",
+      "description": "Направляйте выстрелы, заставляйте мячи отскакивать от стен и разбивайте ослепительные шестиугольные кластеры кристаллических пузырей с помощью своего надежного мини-оружия в виде дракона.",
+      "controls": "Перетащите экран, чтобы отрегулировать угол выстрела по пунктирной линии (используйте отражения от боковых стен для изящных приемов), затем отпустите кнопку – и выстрелите цветные шестиугольные пузырьки. Для их уничтожения необходимо собрать более трех пузырьков одного цвета."
+    },
+    "es": {
+      "title": "Burbujas de dragón hexagonales",
+      "description": "Apunta, haz que los disparos reboten en las paredes y estalle esas deslumbrantes formaciones de burbujas cristalinas hexagonales con tu fiel lanzador de dragones.",
+      "controls": "Arrastra la pantalla para ajustar la línea de trayectoria de los burbujas (utiliza los muros para realizar disparos estratégicos) y suelta para lanzar burbujas hexagonales de colores. Reúne tres burbujas del mismo color o más para eliminarlas."
+    },
+    "pt-br": {
+      "title": "Bolhas do dragão hexagonal",
+      "description": "Aponte, faça os tiros baterem nas paredes e estoure os deslumbrantes grupos de bolhas cristalinas hexagonais com seu confiável lançador de dragõeszinhos.",
+      "controls": "Arraste para ajustar o ângulo de disparo da linha de trajetória pontilhada (use as paredes para realizar disparos estratégicos) e solte para lançar bolhas hexagonais coloridas."
+    },
+    "it": {
+      "title": "Bolle del drago esagonale",
+      "description": "Miraci con precisione, fai rimbalzare i proiettili sulle pareti e distruggi quei splendidi gruppi di bolle cristalline esagonali con il tuo fedele lanciatore di draghi.",
+      "controls": "Trascina lo schermo per impostare l’angolo di mira della traiettoria tratteggiata (sfrutta gli angoli delle pareti per effetti sorprendenti) e rilascia per far fuoriuscire le bolle a sei facce colorate. Riunisci almeno tre bolle dello stesso colore per eliminarle."
+    },
+    "tr": {
+      "title": "Ejderhanın Altıgen Baloncukları",
+      "description": "Hedefleri duvarlara çarptırarak yansıtın ve güvenilir ejderha fırlatıcınızla o parlak, altıgen şeklindeki kristal kabarcıkları patlatın.",
+      "controls": "Noktalı hedef çizgisini sürükleyerek nişan alın (yan duvarlara çarptırarak şaşırtıcı atışlar yapabilirsiniz) ve renkli altıgen baloncukları fırlatmak için bırakın. Aynı renkte üç veya daha fazla baloncuk bir araya geldiğinde onları yok edebilirsiniz."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

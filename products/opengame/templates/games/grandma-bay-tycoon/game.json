@@ -1,0 +1,79 @@
+{
+  "id": "grandma-bay-tycoon",
+  "title": "Grandma's Bay Tycoon",
+  "description": "Restore a nostalgic seaside village—plant tropical fruit trees, cook coastal dishes, fulfill island orders, and welcome warm visitors.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap plots to plant crops, harvest fresh seafood and produce, fulfill villager orders, and decorate your coastal bay.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "外婆的海湾小院",
+      "description": "治愈怀旧海岛模拟经营：在外婆的阳光海湾种果树、捕海鲜、烹制渔家美食，一步步打造温馨世外桃源。",
+      "controls": "点击农田与渔船收获特产、完成岛民订单赚取金币，解锁装饰翻新海湾小院。"
+    },
+    "ja": {
+      "title": "おばあちゃんの海辺の村",
+      "description": "懐かしい南国の海辺の村を復興しよう！果物を育てて新鮮な海の幸を料理し、島の注文に応えて温かい楽園づくり。",
+      "controls": "畑や漁船をタップして作物を収穫し、島民の注文をこなしてコインを集め村をアップグレードしよう。"
+    },
+    "ko": {
+      "title": "할머니의 바닷가 마을 타이쿤",
+      "description": "정겨운 해변 마을을 가꾸세요! 열대 과일을 심고 해산물 요리를 만들어 섬 주민 주문을 채우며 따뜻한 휴양지를 완성하세요.",
+      "controls": "밭과 어선을 탭해 특산물을 수확하고 주문을 완료해 코인으로 마을을 꾸미고 확장하세요."
+    },
+    "es": {
+      "title": "La Bahía de la Abuela",
+      "description": "Restaura un nostálgico pueblo costero: planta frutas tropicales, cocina platos marineros, atiende pedidos y recibe visitantes.",
+      "controls": "Toca parcelas para sembrar y cosechar, cumple pedidos de los vecinos y decora tu soleada bahía."
+    },
+    "fr": {
+      "title": "La Baie de Mamie Tycoon",
+      "description": "Faites revivre un charmant village côtier : cultivez des fruits tropicaux, cuisinez des plats marins, honorez les commandes et accueillez les visiteurs.",
+      "controls": "Touchez les parcelles pour planter et récolter, livrez les commandes du village et décorez votre baie."
+    },
+    "de": {
+      "title": "Omas Buchtdorf Tycoon",
+      "description": "Erwecke ein nostalgisches Küstendorf zu neuem Leben – pflanze Tropenfrüchte, koche Inselgerichte, erfülle Bestellungen und begrüße Gäste.",
+      "controls": "Tippe auf Felder zum Pflanzen und Ernten, bediene Dorfbestellungen und verschönere deine sonnige Küstenbucht."
+    },
+    "pt-br": {
+      "title": "Baía da Vovó Tycoon",
+      "description": "Restaure uma nostálgica vila litorânea: plante frutas tropicais, prepare pratos caiçaras, entregue pedidos e receba visitantes.",
+      "controls": "Toque nos canteiros para plantar e colher, atenda pedidos dos moradores e decore sua baía."
+    },
+    "ru": {
+      "title": "Бухта Бабушки: Симулятор",
+      "description": "Возродите уютную приморскую деревушку: выращивайте тропические фрукты, готовьте морские блюда, выполняйте заказы и встречайте гостей.",
+      "controls": "Нажимайте на грядки для посадки и сбора урожая, выполняйте заказы островитян и украшайте бухту."
+    },
+    "it": {
+      "title": "La Baia della Nonna Tycoon",
+      "description": "Riporta allo splendore un nostalgico borgo marino: coltiva frutti tropicali, cucina specialità di mare e accogli calorosi visitatori.",
+      "controls": "Tocca i campi per seminare e raccogliere, completa gli ordini degli isolani e decora la tua baia."
+    },
+    "tr": {
+      "title": "Büyükanne Koyu İşletmesi",
+      "description": "Nostaljik bir sahil kasabasını yeniden canlandırın; tropik meyveler yetiştirin, deniz ürünleri pişirin, siparişleri teslim edin.",
+      "controls": "Ekin ekip hasat etmek, ada siparişlerini tamamlamak ve sahil köyünüzü süslemek için alanlara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-simulation",
+    "format-anime"
+  ],
+  "genreId": "story"
+}

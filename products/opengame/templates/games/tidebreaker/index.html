@@ -1,0 +1,249 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script data-og-skin>
+/* 1-click remix adapter, same in every template that ships looks; the game itself is untouched.
+   ?skin=<id> reads the pictures below from skins/<id>/assets/ (a picture the look lacks stays the original),
+   and the Studio's remix panel is told when the game is ready, and can start it with og-start. */
+(function () {
+  var cfg = {"skins":["ice","tropic","sunset"],"files":["archipelago.webp","speedboat.webp"],"keyart":"archipelago.webp","hero":{"file":"speedboat.webp","name":"speedboat","align":"center"},"params":[["time",30,120,65],["speed",0.6,2,1],["steer",0.5,2,1]]};
+  var q = new URLSearchParams(location.search).get("skin");
+  var skin = q && cfg.skins.indexOf(q) >= 0 ? q : "";
+  window.OG_SKIN = skin; // the theme in play ("" for the original), for games that tone their scene by theme
+  var src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"), heroImages = [], fileImages = {};
+  if (skin || cfg.hero) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true, enumerable: src.enumerable, get: src.get,
+      set: function (value) {
+        var m = /^(\.\/)?assets\/([^\/?#]+)$/.exec(String(value));
+        // Remember the hero's picture objects, so a hero the player picks can be swapped into them.
+        if (m && cfg.hero && m[2] === cfg.hero.file && heroImages.indexOf(this) < 0) heroImages.push(this);
+        // Every listed picture is remembered too, so a theme drawn in the Studio can be swapped in live.
+        if (m && cfg.files.indexOf(m[2]) >= 0) { var list = fileImages[m[2]] = fileImages[m[2]] || []; if (list.indexOf(this) < 0) list.push(this); }
+        if (m && skin && cfg.files.indexOf(m[2]) >= 0) {
+          // If the look's copy fails, retry the original before the game's own onerror hears about it.
+          var img = this, original = String(value), gameOnError = img.onerror;
+          img.onerror = function () { img.onerror = gameOnError; src.set.call(img, original); };
+          value = (m[1] || "") + "skins/" + skin + "/assets/" + m[2];
+        }
+        src.set.call(this, value);
+      },
+    });
+    if (skin && cfg.keyart) document.write("<style>.keyart{background-image:url('skins/" + skin + "/assets/" + cfg.keyart + "')!important}</style>");
+  }
+  // Tunable numbers: the game reads OG_TUNE; the address carries the player's values on load (?speed=1.4),
+  // and the remix panel changes them live with og-tune, without restarting the round.
+  var tune = window.OG_TUNE = {};
+  (cfg.params || []).forEach(function (p) {
+    var v = parseFloat(new URLSearchParams(location.search).get(p[0]));
+    tune[p[0]] = isFinite(v) ? Math.min(p[2], Math.max(p[1], v)) : p[3];
+  });
+  if (parent === window) return;
+  // The remix panel sometimes loads this frame before it has a size; games that size their canvas from the
+  // window then start with NaN and stop. Start over once the frame has been laid out.
+  if (!innerWidth || !innerHeight) {
+    addEventListener("resize", function again() { if (innerWidth && innerHeight) { removeEventListener("resize", again); location.reload(); } });
+    return;
+  }
+  // The same can happen mid-game when the Studio lays the panel out again: the frame is 0×0 for a moment and the
+  // game's resize handler divides by zero. Such a resize never reaches the game; the next real size does.
+  addEventListener("resize", function (e) { if (!innerWidth || !innerHeight) e.stopImmediatePropagation(); }, true);
+  var tell = function (event, mode) { try { parent.postMessage({ type: "og-state", event: event, mode: mode }, "*"); } catch (e) {} };
+  var button = function () { var b = document.getElementById("start"); return b && !b.disabled && b.offsetParent !== null ? b : null; };
+  var started = false;
+  var markStarted = function () { if (!started) { started = true; tell("level_start", "play"); } };
+  addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#start")) markStarted(); }, true);
+  // The player's hero: fitted into the original picture's size (keeping its proportions) so the game draws it unstretched.
+  var heroTurn = 0;
+  var swapHero = function (url) {
+    var pic = new Image(), turn = ++heroTurn;
+    // The theme's own hero is a file under assets/; anything else (a preset, an upload, an AI drawing) is the
+    // player's. Games whose hero has several poses draw the player's one picture with code motion instead.
+    var own = String(url).split(/[?#]/)[0], tail = "assets/" + cfg.hero.file;
+    // The theme's own hero may come as "assets/x", "./assets/x" or a longer path ending in "/assets/x".
+    window.__ogHeroCustom = !(own === tail || own === "./" + tail || own.slice(-tail.length - 1) === "/" + tail);
+    pic.onload = function () {
+      if (turn !== heroTurn) return; // a later pick arrived first; it wins
+
+      heroImages.forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        // "fill" (a texture, like Stack the Moon's stone) covers the whole picture; otherwise proportions are kept.
+        var fill = cfg.hero.align === "fill", k = Math.min(w / pic.naturalWidth, h / pic.naturalHeight), dw = fill ? w : pic.naturalWidth * k, dh = fill ? h : pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, cfg.hero.align === "bottom" ? h - dh : (h - dh) / 2, dw, dh);
+        // A frame without its own origin cannot read the canvas back; then the picture goes in as it is.
+        try { src.set.call(img, c.toDataURL("image/png")); } catch (err) { src.set.call(img, url); }
+      });
+    };
+    src.set.call(pic, url); // not through the setter above, so the loader is never registered as a hero picture
+  };
+  // A picture of a drawn theme: fitted into the original picture's size so the game draws it where it drew the
+  // original. Backdrops fill that size ("cover"); cut-outs keep their proportions ("contain").
+  var fileTurn = {};
+  var swapFile = function (file, url, fit) {
+    var pic = new Image(), turn = fileTurn[file] = (fileTurn[file] || 0) + 1;
+    pic.onload = function () {
+      if (turn !== fileTurn[file]) return;
+      (fileImages[file] || []).forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var k = (fit === "cover" ? Math.max : Math.min)(w / pic.naturalWidth, h / pic.naturalHeight), dw = pic.naturalWidth * k, dh = pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        try { src.set.call(img, c.toDataURL(fit === "cover" ? "image/jpeg" : "image/png", 0.9)); } catch (err) { src.set.call(img, url); }
+      });
+      if (file === cfg.keyart) {
+        var style = document.getElementById("og-keyart") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "og-keyart" }));
+        style.textContent = ".keyart{background-image:url('" + String(url).replace(/'/g, "%27") + "')!important}";
+      }
+    };
+    // Set straight on the element, so this loader is never itself registered as a picture to replace.
+    src.set.call(pic, url);
+  };
+  var fileFor = function (name) { for (var i = 0; i < cfg.files.length; i++) if (cfg.files[i].replace(/\.[^.]+$/, "") === name) return cfg.files[i]; return ""; };
+  var heldByPanel = false, panelHold = false, startWanted = false;
+  var go = function () { if (started || panelHold) return; startWanted = false; if (window.__omGame) { window.__omGame.start(); markStarted(); } else if (button()) button().click(); };
+  // Let the game draw a couple of frames of its own first; starting before its first frame can stall its loop.
+  var later = function (fn) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(fn, 150); }); }); };
+  var running = function () { try { return ["playing", "play", "upgrade"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // Only a pause, never a finished round: resuming an ended game would replay its fall.
+  var pausedNow = function () { try { return ["paused", "pause"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // In Studio, grabbing a slider takes focus from the game, and these games pause themselves on blur.
+  // Players tune while they play: a number that arrives right after such a blur carries the game on.
+  // Any other blur (another window, a hidden tab) and the panel's own hold keep the game's pause.
+  var blurPaused = false;
+  addEventListener("blur", function (e) {
+    if (e.target !== window) return;
+    blurPaused = running() && !panelHold;
+    if (!blurPaused) return;
+    // The game's own blur pause focuses its menu button. Hiding that focused button on resume would pull focus
+    // into this frame, away from the slider, so the button is not focused for this one pause.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    setTimeout(function () { HTMLElement.prototype.focus = focus; }, 0);
+  }, true);
+  // Back in the game, a pause the player then chooses is theirs. (A game focusing its own pause menu is not that.)
+  addEventListener("focus", function (e) { if (e.target === window) blurPaused = false; }, true);
+  var carryOn = function () {
+    // Games without resume() toggle with pause(); pausedNow() makes sure that toggle resumes.
+    var go = typeof window.resume === "function" ? window.resume : typeof window.pause === "function" ? window.pause : null;
+    if (!blurPaused || panelHold || document.hidden || !pausedNow() || !go) return;
+    blurPaused = false;
+    // resume() may focus the canvas; that would pull focus back from the slider the player is using.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    try { go(); } finally { HTMLElement.prototype.focus = focus; }
+  };
+  addEventListener("message", function (e) {
+    var type = e.data && e.data.type;
+    // While the Agent edits a copy the panel asks the game to hold still; games with their own pause() follow.
+    // Some games' pause() toggles, and they pause themselves on blur: only pause a running game, only undo our own pause.
+    // A start asked for while the panel holds the game waits for og-resume.
+    if (type === "og-pause") { panelHold = true; if (!heldByPanel && running() && typeof window.pause === "function") { window.pause(); heldByPanel = !running(); } return; }
+    if (type === "og-resume") { panelHold = false; if (heldByPanel && !running()) (typeof window.resume === "function" ? window.resume : window.pause)(); heldByPanel = false; if (startWanted) later(go); return; }
+    if (type === "og-tune" && e.data.params && typeof e.data.params === "object") {
+      (cfg.params || []).forEach(function (p) {
+        var v = Number(e.data.params[p[0]]), old = tune[p[0]];
+        if (!isFinite(v)) return;
+        v = Math.min(p[2], Math.max(p[1], v));
+        if (v === old) return;
+        tune[p[0]] = v;
+        // Numbers a game only reads at the start of a round (a time limit) get the difference applied right away.
+        if (typeof window.__ogTuned === "function") window.__ogTuned(p[0], old, v);
+        carryOn();
+      });
+      return;
+    }
+    // A small frame of the game for the remix panel's theme card (null when the canvas cannot be read).
+    if (type === "og-snapshot") {
+      var shot = null, game = document.querySelector("canvas");
+      try {
+        var sw = Math.min(640, Math.max(64, e.data.width | 0 || 320)), sh = Math.min(360, Math.max(36, e.data.height | 0 || 180));
+        var sc = document.createElement("canvas"); sc.width = sw; sc.height = sh;
+        sc.getContext("2d").drawImage(game, 0, 0, sw, sh);
+        shot = sc.toDataURL("image/webp", 0.72);
+      } catch (err) {}
+      try { parent.postMessage({ type: "og-snapshot", id: e.data.id, src: shot }, "*"); } catch (err) {}
+      return;
+    }
+    if (type === "og-asset" && typeof e.data.src === "string" && e.data.name !== (cfg.hero && cfg.hero.name) && fileFor(e.data.name)) {
+      swapFile(fileFor(e.data.name), e.data.src, e.data.fit === "cover" ? "cover" : "contain");
+      return;
+    }
+    if (type === "og-asset" && cfg.hero && e.data.name === cfg.hero.name && typeof e.data.src === "string") {
+      swapHero(e.data.src);
+      // Picking a hero in the panel takes focus from the game, and these games pause themselves on blur;
+      // unless the panel holds the game, carry on so the player sees the new hero running.
+      if (!panelHold && started && pausedNow() && typeof window.resume === "function") window.resume();
+      return;
+    }
+    if (type !== "og-start" || started) return;
+    startWanted = true;
+    later(go);
+  });
+  var wait = setInterval(function () {
+    var game = window.__omGame, ready = document.readyState === "complete" && (game ? game.state().assetsReady >= 16 : button());
+    if (!ready) return;
+    clearInterval(wait);
+    var phase = game ? game.state().phase : "";
+    tell("ready", game ? (phase === "ready" ? "menu" : "play") : "menu");
+  }, 100);
+})();
+</script><meta name="theme-color" content="#081923"><link rel="icon" href="data:,"><title>Tidebreaker</title><style>
+:root{--ink:#eff7ee;--accent:#c8f5d7;--night:#081923;--muted:#a4bac2}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font-family:Arial,Helvetica,sans-serif;user-select:none}button{font:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}button:disabled{opacity:.45;cursor:wait}[hidden]{display:none!important}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}.hud{position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:start;justify-content:space-between;padding:25px 32px;gap:24px;background:linear-gradient(#06101aee,#06101a00);pointer-events:none}.label{font-size:9px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:7px}.brand{font:19px Georgia,serif}.stats{display:flex;gap:32px}.stat b{font:27px Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}.stat small{font:10px Arial;color:var(--accent)}.tools{display:flex;gap:7px;pointer-events:auto}.tool{height:40px;min-width:40px;padding:0 13px;border:1px solid #dbeff04d;background:#102430;border-radius:30px;color:var(--ink);font-size:12px}.tool:hover{background:#284351}.overlay{position:fixed;inset:0;z-index:5;background:var(--night);overflow:auto}.keyart{position:absolute;inset:0;background:url('./cover.webp') left top/cover no-repeat}.veil{position:absolute;inset:0;background:linear-gradient(0deg,#061420 0%,#061420df 7%,#06142070 32%,transparent 65%)}.menu-top{position:absolute;inset:clamp(72px,13vh,160px) 5% auto;display:flex;align-items:center;justify-content:flex-start;gap:14px;flex-wrap:wrap;font:10px Arial;letter-spacing:.18em}.pill{border:1px solid #eaf8ec70;border-radius:30px;padding:7px 12px;background:#102330}.panel{position:absolute;bottom:7%;left:5%;max-width:600px;width:90%}.eyebrow{font:10px Arial;letter-spacing:.22em;color:var(--accent);text-transform:uppercase;margin:0 0 12px}h1{font:normal clamp(36px,4.6vw,65px)/1.02 Georgia,serif;letter-spacing:-.04em;margin:0 0 14px}.description{color:#d2e2e3;font-size:14px;line-height:1.7;max-width:440px;margin:0 0 22px}.primary,.secondary{padding:16px 26px;min-height:48px;border:1px solid var(--accent);border-radius:5px;background:var(--accent);color:#102431;letter-spacing:.08em;font-size:12px;font-weight:bold;transition:transform .15s,background .15s}.primary:hover{transform:translateY(-2px);background:#fff1cc}.secondary{background:#152c39;color:var(--ink);border-color:#b5d1d548;margin-left:10px}.control-hint{font-size:10px;line-height:1.9;color:#c3d5d4b0;max-width:520px;margin-top:18px}.menu-foot{position:absolute;right:5%;bottom:7%;font-size:10px;letter-spacing:.16em;line-height:2;text-align:right;color:#c4d6d6a0}.notice{position:absolute;bottom:24px;left:15px;right:15px;z-index:2;pointer-events:none;text-align:center;font-size:10px;line-height:1.7;letter-spacing:.13em;color:#e3f9edc9;text-shadow:0 2px 7px #000}.flash-note{position:fixed;top:21%;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;text-align:center;font:italic 25px Georgia,serif;color:var(--accent);opacity:0;transition:opacity .15s;text-shadow:0 2px 12px #000;max-width:85%;width:max-content}.flash-note.show{opacity:1}.overlay.paused,.overlay.ended{background:#071522f7}.paused .keyart,.ended .keyart{opacity:.16}.paused .panel,.ended .panel{bottom:auto;top:50%;transform:translateY(-50%);left:10%;max-width:650px}.touch{display:none;position:absolute;bottom:50px;left:18px;right:18px;z-index:3;justify-content:space-between;gap:10px;pointer-events:none}.touch button{pointer-events:auto;color:var(--accent);background:#102430;border:1px solid #b6eee082;border-radius:12px;min-width:66px;min-height:56px;font-size:12px}.touch .right{margin-left:auto;display:flex;gap:9px}.meter{position:absolute;bottom:48px;left:32px;z-index:2;width:150px;height:3px;background:#e1fff02a}.meter span{display:block;background:var(--accent);height:100%;width:0}.help{font-size:10px;letter-spacing:.15em;line-height:1.8;color:var(--muted)}.mobile-name{display:none}@media(pointer:coarse){.touch{display:flex}.notice{bottom:17px;font-size:9px}.meter{bottom:119px;left:18px}}@media(max-width:650px){.hud{padding:16px;gap:12px;flex-wrap:wrap}.brand{font-size:17px}.stats{order:3;width:100%;gap:25px}.stat b{font-size:24px}.label{font-size:8px;margin-bottom:4px}.tool{height:36px;min-width:36px;padding:0 10px}.menu-top{inset:clamp(56px,12vh,96px) 6% auto;font-size:8px}.menu-top>span:last-child{max-width:110px;text-align:right;line-height:1.8}.panel{left:7%;bottom:7%;width:86%}.description{font-size:13px;line-height:1.65}.control-hint{font-size:10px}.keyart{background-size:auto 62%;background-position:58% top}.veil{background:linear-gradient(0deg,#061420 0%,#061420 32%,#06142070 61%,transparent 88%)}.mobile-name{display:block;font:18px Georgia;margin-bottom:15px;color:var(--accent)}h1{font-size:43px}.menu-foot{display:none}.paused .panel,.ended .panel{left:7%}.flash-note{font-size:20px;top:25%}}@media(max-height:500px){.panel{bottom:6%;max-width:590px}.description{font-size:12px;line-height:1.5;margin-bottom:12px}h1{font-size:34px;margin-bottom:10px}.control-hint{margin-top:9px;font-size:9px}.menu-top{top:clamp(48px,13vh,72px)}.hud{padding:12px 18px}.stat b{font-size:21px}.primary,.secondary{padding:12px 20px;min-height:40px}.mobile-name{display:none}.eyebrow{margin-bottom:8px}.notice{bottom:9px}.touch{bottom:32px}.touch button{min-height:42px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style><script src="./sdk.js"></script></head><body data-state="loading"><canvas id="game" aria-label="Tidebreaker game scene"></canvas><header class="hud"><div><span class="label">Storm circuit / North passage</span><span class="brand">Tidebreaker</span></div><div class="stats"><div class="stat"><span class="label">Speed</span><b id="velocity">—</b></div><div class="stat"><span class="label">Checkpoints</span><b id="gates">—</b></div><div class="stat"><span class="label">Hull</span><b id="condition">—</b></div><div class="stat"><span class="label">Remaining</span><b id="time">—</b></div></div><div class="tools"><button class="tool" id="sound" aria-label="Enable sound" aria-pressed="false">♫ Off</button><button class="tool" id="pause" aria-label="Pause">Ⅱ</button></div></header><div id="message" class="flash-note" role="status"></div><div class="notice" id="hint">A / D or arrows steer · W accelerates · S brakes · Space jumps</div><div class="meter"><span id="progress"></span></div><div class="touch"><button id="left" aria-label="Steer left">←</button><button id="right" aria-label="Steer right">→</button><div class="right"><button id="jump">JUMP ↗</button></div></div><section class="overlay" id="menu" aria-label="Tidebreaker menu"><div class="keyart"></div><div class="veil"></div><div class="menu-top"><span class="pill">RACING / ORIGINAL</span><span>STORM CIRCUIT / NORTH PASSAGE</span></div><div class="panel"><div class="mobile-name">Tidebreaker</div><p class="eyebrow">Storm circuit / North passage</p><h1 id="heading">Make waves. Find a way.</h1><p class="description" id="description">Race a speedboat through a storm-lashed archipelago. Jump wave crests, dodge reefs and reach at least six of eight checkpoints before the tide runs out.</p><button class="primary" id="start" disabled>Loading artwork…</button><button class="secondary" id="restart" hidden>Restart</button><div class="control-hint">A / D or arrows steer · W accelerates · S brakes · Space jumps<br>Mouse: hold and steer · Touch: drag to steer or use buttons<br>P / Esc pause · R restart · ♫ sound</div></div><div class="menu-foot">TIDEBREAKER<br>A SMALL WORLD. A BIG ADVENTURE.</div></section><script>'use strict';
+
+const ASSETS=[['sea','archipelago.webp'],['boat','speedboat.webp']],CTA='Break the tide →';
+let distance,speed,lane,hull,timer,passed,gate,objects,jump,jumpCooldown,boost,invuln,sprayTick;
+function course(z){return Math.sin(z*.005)*.32+Math.sin(z*.012)*.12}
+window.__ogTuned=function(id,o,n){if(id==='time'&&(state==='playing'||state==='upgrade'||state==='paused'))timer+=n-o};
+function reset(){distance=0;speed=32;lane=0;hull=100;timer=OG_TUNE.time;passed=0;gate=0;jump=jumpCooldown=boost=invuln=sprayTick=0;objects=[];for(let i=0;i<8;i++){objects.push({kind:'gate',z:160+i*150,lane:Math.sin(i*1.5)*.42,index:i,done:false});for(let k=0;k<3;k++)objects.push({kind:k===0?'wave':'rock',z:100+i*150+k*31,lane:Math.sin(i*2+k*2.4)*.78,done:false})}$('hint').textContent='8 CHECKPOINTS · STEER INTO THE MINT GATES · SPACE TO JUMP WAVES'}
+function action(k){if((k===' '||k==='jump')&&jumpCooldown<=0){jump=1;jumpCooldown=1.5;tone(260,.2,'triangle',.035,630);notice('Ride the swell',.6)}}
+function project(z,l=0){const p=1-clamp((z-distance)/300,0,1),w=W*.05+W*.44*p;return{x:W/2+(l+course(z)-course(distance))*w,y:255+Math.pow(p,1.75)*425,s:p,w}}
+function update(dt){if(timer<=0)dt=0;timer-=dt;const steer=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));lane+=steer*dt*1.22*OG_TUNE.steer;if(pointer.down)lane+=(clamp((pointer.x-W/2)/(W*.33),-1,1)-lane)*Math.min(1,dt*5*OG_TUNE.steer);lane-=Math.cos(distance*.005)*.025*speed*dt*.03;lane=clamp(lane,-1.13,1.13);const target=(keys.has('s')||keys.has('arrowdown')?25:keys.has('w')||keys.has('arrowup')?48:40)+passed*1.4+(boost>0?17:0);speed+=(target-speed)*dt*2;if(Math.abs(lane)>1){speed*=Math.exp(-dt*1.7);hull-=dt*6}distance+=speed*dt*OG_TUNE.speed;jump=Math.max(0,jump-dt*1.45);jumpCooldown=Math.max(0,jumpCooldown-dt);boost=Math.max(0,boost-dt);invuln=Math.max(0,invuln-dt);sprayTick+=dt;if(sprayTick>.055){sprayTick=0;burst(W/2+lane*W*.43,656,'#abebe5',2,70)}
+for(const o of objects){if(o.done||o.z>distance)continue;o.done=true;if(o.kind==='gate'){const ok=Math.abs(lane-o.lane)<(.62-o.index*.025);gate++;if(ok){passed++;timer+=3;burst(W/2+lane*W*.43,590,'#a3f5ce',38);floatText(W/2,340,'CHECKPOINT '+gate+' / 8  ·  +3s');tone(620,.2,'sine',.05,980)}else{timer-=4;floatText(W/2,350,'MISSED GATE  ·  −4s','#ffbd91');tone(140,.15,'triangle')}if(gate===8){if(passed>=6)finish('The storm is behind you.',passed+'/8 gates · '+Math.round(hull)+'% hull · '+Math.max(0,Math.ceil(timer))+' seconds left. Six gates were needed to qualify.');else finish('One more run.',passed+'/8 gates. Reach at least six gates to qualify; brake before the narrow turns.');return}}
+else if(Math.abs(lane-o.lane)<(o.kind==='wave'?.45:.23)){if(jump>.06){boost=2.1;floatText(W/2+lane*W*.33,475,'WAVE JUMP  +BOOST');tone(780,.15,'sine',.04,1200);burst(W/2+lane*W*.43,590,'#c5fff2',24)}else if(invuln<=0){hull-=o.kind==='rock'?24:9;speed*=.55;invuln=.8;shake=14;flash=.9;floatText(W/2+lane*W*.31,460,o.kind==='rock'?'REEF IMPACT −24':'ROUGH WATER −9','#ffd0a1');tone(90,.2,'sawtooth',.03)}}}
+if(hull<=0)finish('The sea takes its toll.','Your hull gave way. Jump the marked wave crests and steer clear of the dark reefs.');else if(timer<=0)finish('The tide ran out.','The checkpoints went dark. Take the gates for extra time and use wave jumps to gain speed.');$('progress').style.width=clamp(distance/1210*100,0,100)+'%'}
+function draw(){bg('sea');ctx.fillStyle='#05263425';ctx.fillRect(0,250,W,470);for(let i=38;i>=0;i--){const z=distance+((i*12-distance%12)+456)%456,p=project(z),q=project(z+12);if(p.s<=0)continue;ctx.fillStyle=i%2?'#11647725':'#55c7c51b';ctx.beginPath();ctx.moveTo(p.x-p.w,p.y);ctx.lineTo(p.x+p.w,p.y);ctx.lineTo(q.x+q.w,q.y);ctx.lineTo(q.x-q.w,q.y);ctx.closePath();ctx.fill();if(i%3===0)line(p.x-p.w*.88,p.y,p.x+p.w*.88,p.y,'#a7e6db3a',1+p.s*2)}
+for(const o of [...objects].sort((a,b)=>b.z-a.z)){if(o.done||o.z-distance>300||o.z<distance)continue;const p=project(o.z,o.lane);if(p.s<.03)continue;const s=p.s;if(o.kind==='gate'){const half=(.62-o.index*.025)*p.w,h=40+135*s;ctx.shadowColor='#aaffd6';ctx.shadowBlur=18*s;line(p.x-half,p.y,p.x-half,p.y-h,'#a5fce0',3+5*s);line(p.x+half,p.y,p.x+half,p.y-h,'#a5fce0',3+5*s);ctx.shadowBlur=0;line(p.x-half,p.y-h,p.x+half,p.y-h,'#b9ffe06a',2);ctx.fillStyle='#d7fff1';ctx.textAlign='center';ctx.font=(10+16*s)+'px Arial';ctx.fillText('0'+(o.index+1),p.x,p.y-h-14);glow(p.x,p.y,half,'#65ffe920')}else if(o.kind==='rock'){ctx.fillStyle='#102936';ctx.strokeStyle='#a2ced17a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p.x-45*s,p.y);ctx.lineTo(p.x-22*s,p.y-42*s);ctx.lineTo(p.x+4*s,p.y-66*s);ctx.lineTo(p.x+43*s,p.y-20*s);ctx.lineTo(p.x+50*s,p.y+5*s);ctx.closePath();ctx.fill();ctx.stroke();line(p.x-48*s,p.y+4*s,p.x+55*s,p.y+4*s,'#c9fff2b0',3*s)}else{ctx.strokeStyle='#c4ffef';ctx.lineWidth=4*s;ctx.beginPath();ctx.ellipse(p.x,p.y,95*s,14*s,0,Math.PI,Math.PI*2);ctx.stroke();ctx.fillStyle='#d7fff5';ctx.font=(10+8*s)+'px Arial';ctx.textAlign='center';ctx.fillText('JUMP',p.x,p.y-26*s)}}
+const x=W/2+lane*W*.43,lift=Math.sin(jump*Math.PI)*Math.min(95,W*.2);glow(x,658,130,'#8de7da25');ctx.fillStyle='#06121c70';ctx.beginPath();ctx.ellipse(x,662,65,18,0,0,Math.PI*2);ctx.fill();for(let i=0;i<5;i++){const y=670+i*12,ww=18+i*13;line(x-ww,y,x-ww-20,y+20,'#dcfff6'+(boost>0?'a0':'50'),3);line(x+ww,y,x+ww+20,y+20,'#dcfff650',3)}if(invuln<=0||Math.sin(clock*35)>0)sprite('boat',x,605-lift+Math.sin(clock*15)*2,Math.min(120,W*.24)+lift*.1,Math.min(204,W*.408)+lift*.1,lane*.10);glow(x,580-lift,110,boost>0?'#fff1b82a':'#83e8ff12');for(let i=0;i<48;i++){const x=(i*179+clock*80)%W,y=(i*79+clock*440)%H;line(x,y,x-8,y+24,'#b6dbe726',1)}ctx.textAlign='center';ctx.fillStyle='#d9ffecb0';ctx.font='10px Arial';ctx.fillText(jumpCooldown>0?'HULL AIRBORNE / RECHARGING':'JUMP READY',x,707);}
+function hud(){$('velocity').textContent=Math.round(speed*2.7)+' kn';$('gates').textContent=passed+' / 8';$('condition').textContent=Math.max(0,Math.ceil(hull))+'%';$('time').textContent=Math.max(0,Math.ceil(timer))+'s'}
+function setup(){bindTouch('left','a');bindTouch('right','d');bindTouch('jump','jump')}
+
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d',{alpha:false});
+let W=1280;const H=720,keys=new Set(),images={},particles=[],floats=[];
+let state='loading',ready=false,last=0,clock=0,shake=0,flash=0,muted=true,audio=null,noteUntil=0,frameCount=0;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pointer={x:W/2,y:360,down:false,touch:false,used:false,ox:0,oy:0,id:null};
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),rand=(a,b)=>a+Math.random()*(b-a);
+function fit(){if(innerWidth>0&&innerHeight>0){W=H*innerWidth/innerHeight;const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*d);canvas.height=Math.round(innerHeight*d)}else if(!Number.isFinite(W)||W<=0){W=1280}}fit();addEventListener('resize',fit);
+function image(name,file){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images[name]=im;resolve()};im.onerror=()=>reject(new Error('Could not load '+file));im.src='./assets/'+file})}
+function bg(name){const im=images[name];if(!im)return;const s=Math.max(W/im.width,H/im.height);ctx.drawImage(im,(W-im.width*s)/2,(H-im.height*s)/2,im.width*s,im.height*s)}
+function sprite(name,x,y,w,h,a=0){const im=images[name];if(!im)return;ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
+function glow(x,y,r,color){if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(r)||r<=0)return;const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
+function line(x,y,u,v,color,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
+function wake(){if(!audio){const A=window.AudioContext||window.webkitAudioContext;if(A)audio=new A()}if(audio?.state==='suspended')audio.resume().catch(()=>{})}
+function tone(f=440,d=.1,type='sine',v=.04,end=f*.6){if(muted||!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,end),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(audio.destination);o.onended=()=>{o.disconnect();g.disconnect()};o.start(t);o.stop(t+d+.01)}
+function burst(x,y,color,count=20,speed=150){for(let i=0;i<(reduced?Math.ceil(count/4):count)&&particles.length<200;i++){const a=rand(0,Math.PI*2),v=rand(30,speed);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,color,life:rand(.25,.75),size:rand(2,6)})}}
+function floatText(x,y,text,color='#ccffe5'){floats.push({x,y,text,color,life:1.3})}
+function notice(text,seconds=2){$('message').textContent=text;$('message').classList.add('show');noteUntil=clock+seconds}
+function clearInput(){keys.clear();pointer.down=false;pointer.id=null;document.querySelectorAll('.touch button').forEach(b=>b.removeAttribute('data-held'))}
+function setState(s){state=s;document.body.dataset.state=s;clearInput()}
+function begin(){if(!ready)return;wake();clock=0;shake=flash=0;particles.length=floats.length=0;setState('playing');$('menu').hidden=true;$('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause');reset();hud();tone(310,.2,'sine',.04,620)}
+function menu(s,title,text){setState(s);$('menu').className='overlay '+s;$('menu').hidden=false;$('heading').textContent=title;$('description').textContent=text;$('start').textContent=s==='paused'?'Continue →':'Play again →';$('restart').hidden=s!=='paused';$('start').focus({preventScroll:true})}
+function finish(title,text){shake=12;tone(220,.5,'triangle',.06,90);menu('ended',title,text)}
+let beforePause='playing';function pause(){if(state==='playing'||state==='upgrade'){beforePause=state;menu('paused','A moment of calm.','Everything waits here. Continue when you are ready.');$('pause').textContent='▶';$('pause').setAttribute('aria-label','Resume')}else if(state==='paused')resume()}
+function resume(){setState(beforePause);$('menu').hidden=true;$('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause');last=performance.now()}
+$('start').onclick=()=>state==='paused'?resume():begin();$('restart').onclick=begin;$('pause').onclick=pause;
+$('sound').onclick=()=>{wake();muted=!muted;$('sound').textContent=muted?'♫ Off':'♫ On';$('sound').setAttribute('aria-label',muted?'Enable sound':'Mute sound');$('sound').setAttribute('aria-pressed',String(!muted));tone(660,.1)};
+function pos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+canvas.addEventListener('pointerdown',e=>{if(pointer.id!==null)return;wake();const p=pos(e);Object.assign(pointer,p,{ox:p.x,oy:p.y,down:true,touch:e.pointerType==='touch',used:true,id:e.pointerId});canvas.setPointerCapture(e.pointerId);if(state==='playing')action('press')});
+canvas.addEventListener('pointermove',e=>{if(pointer.id!==null&&pointer.id!==e.pointerId)return;Object.assign(pointer,pos(e));pointer.used=true});
+function release(e){if(pointer.id!==null&&e.pointerId!==pointer.id)return;pointer.down=false;pointer.id=null}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k)&&e.target.tagName!=='BUTTON')e.preventDefault();if(e.repeat)return;wake();if(k==='p'||k==='escape'){pause();return}if(e.target.tagName==='BUTTON'&&(k===' '||k==='enter'))return;if(k==='r'){if(ready)begin();return}if(state==='title'&&(k==='enter'||k===' ')){begin();return}keys.add(k);if(state==='playing'||state==='upgrade')action(k)});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+function bindTouch(id,key){const b=$(id);if(!b)return;b.onpointerdown=e=>{e.preventDefault();wake();b.setPointerCapture(e.pointerId);keys.add(key);if(state==='playing')action(key)};const up=()=>keys.delete(key);b.onpointerup=up;b.onpointercancel=up;b.onlostpointercapture=up}
+addEventListener('blur',()=>{clearInput();if(state==='playing'||state==='upgrade')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(state==='playing'||state==='upgrade')pause()}});
+function effects(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.life<=0)particles.splice(i,1)}for(let i=floats.length-1;i>=0;i--){const p=floats[i];p.life-=dt;p.y-=25*dt;if(p.life<=0)floats.splice(i,1)}shake*=Math.exp(-dt*15);flash=Math.max(0,flash-dt*2);if(clock>noteUntil)$('message').classList.remove('show')}
+function paintEffects(){for(const p of particles){ctx.globalAlpha=clamp(p.life*2,0,1);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size)}ctx.globalAlpha=1;ctx.textAlign='center';ctx.font='bold 18px Arial';for(const p of floats){ctx.globalAlpha=clamp(p.life,0,1);ctx.fillStyle=p.color;ctx.fillText(p.text,p.x,p.y)}ctx.globalAlpha=1;if(Number.isFinite(W)&&W>0){const v=ctx.createRadialGradient(W/2,320,Math.min(100,W*.2),W/2,360,Math.max(W,H)*.7);v.addColorStop(0,'transparent');v.addColorStop(1,'#020c1e9c');ctx.fillStyle=v;ctx.fillRect(0,0,W,H)}if(flash){ctx.fillStyle=`rgba(255,95,70,${flash*.25})`;ctx.fillRect(0,0,W,H)}}
+function frame(t){const dt=Math.min((t-last)/1000||0,.035);last=t;if(ready&&canvas.width>0&&canvas.height>0&&Number.isFinite(W)&&W>0){if(state==='playing'){clock+=dt;update(dt);effects(dt)}ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#081622';ctx.fillRect(0,0,W,H);ctx.save();if(shake&&!reduced)ctx.translate(rand(-shake,shake),rand(-shake,shake));draw();paintEffects();ctx.restore();if(++frameCount%6===0)hud()}requestAnimationFrame(frame)}
+setup();
+Promise.all(ASSETS.map(([name,file])=>image(name,file))).then(()=>{ready=true;reset();setState('title');$('start').disabled=false;$('start').textContent=CTA;hud()}).catch(err=>{$('heading').textContent='The scene could not load.';$('description').textContent=err.message+'. Reload to try again.';$('start').textContent='Reload';$('start').disabled=false;$('start').onclick=()=>location.reload()});requestAnimationFrame(frame);
+</script></body></html>

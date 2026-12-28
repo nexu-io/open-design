@@ -1,0 +1,80 @@
+{
+  "id": "d8lfcg2tpo7c73ecref0-sv",
+  "title": "Your Nightmare Hunt",
+  "description": "Your Nightmare Hunt is a jungle sniper game. Pan across the forest, zoom through the scope, and shoot the target characters before the timer runs out.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/53d3c764824e13fba611fd451a930b6d89e4f11308e1367b80bf908246755e50",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "丛林梦魇狙击",
+      "description": "《丛林梦魇狙击》是一款丛林题材狙击游戏。在密林间移动视野搜寻目标，开启瞄准镜拉近焦距，并在倒计时结束前精准击中目标角色。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ナイトメア・ハント",
+      "description": "ジャングルを舞台にしたスナイパーゲーム。森を見渡してスコープでズームし、制限時間内にターゲットを正確に狙撃しよう。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "나이트메어 헌트",
+      "description": "정글을 무대로 한 스나이퍼 슈팅 게임입니다. 숲속을 둘러보고 스코프로 확대해 제한 시간이 끝나기 전에 목표 대상을 정확히 저격하세요.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Your Nightmare Hunt",
+      "description": "Ein Dschungel-Scharfschützenspiel. Schweife mit dem Blick über den Wald, zoome durch das Zielfernrohr und schalte die Zielpersonen aus, bevor die Zeit abläuft.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Your Nightmare Hunt",
+      "description": "Un jeu de tir de précision dans la jungle. Balayez la forêt du regard, zoomez dans la lunette et éliminez les cibles avant la fin du chrono.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Охота на кошмар",
+      "description": "Снайперская игра в джунглях. Осматривайте лес, приближайте прицел и поражайте нужных персонажей до истечения таймера.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Your Nightmare Hunt",
+      "description": "Un juego de francotirador en la selva. Explora el bosque, haz zoom con la mira y dispara a los objetivos antes de que se agote el tiempo.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Your Nightmare Hunt",
+      "description": "Um jogo de franco-atirador na selva. Vasculhe a floresta, dê zoom pela luneta e acerte os alvos antes que o tempo acabe.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Your Nightmare Hunt",
+      "description": "Un gioco di cecchino nella giungla. Esplora la foresta, ingrandisci con il mirino e colpisci i bersagli prima che scada il tempo.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Your Nightmare Hunt",
+      "description": "Ormanda geçen bir keskin nişancı oyunu. Ormanı tarayın, dürbünle yakınlaştırın ve süre dolmadan hedef karakterleri vurun.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

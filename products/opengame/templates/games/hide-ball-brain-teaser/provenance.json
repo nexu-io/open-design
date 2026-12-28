@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hide-ball-brain-teaser",
+    "title": "Hide Ball Brain Teaser"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "95630188618936c35d3eb88c592247d032390b78878d25265cd66b26b759a57e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a34db767fd9d97ab4d3dddfdcda68883ff72b39f3f0dc93bfaf474d6ba2b5563"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da32e08cdf7f481c261c7a92670d6e7eb0caf0553e5b028dcc4922f657ec52b8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a148ba7209845fb0462903e5b2fef1b97e892fe69e160453a38e2a139de5d0a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0bfd50523e94b30cb9c453bad18f159a52343090e57f05a597f207b61f75e569"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "61fc5138d8033aed40a50555411eb9e6c3f82d9690ca2e3ea3fd452edf8c5376"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99ede7e419e2eccd947a33c6b2ad306694a93f8aa0546310ac77ce0e6a4bad0f"
+    }
+  ]
+}

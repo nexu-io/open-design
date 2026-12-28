@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100e20">
+  <title>Color Jump Switch</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" id="cabinet" data-phase="title" aria-label="Color Jump Switch">
+    <canvas id="field" tabindex="0" aria-label="Playfield. Tap or press Space to hop."></canvas>
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="wordmark"><span class="brand-mark" aria-hidden="true"></span> PRISM ARCADE</div>
+      <h1 id="game-title">COLOR JUMP<br><em>SWITCH<span>.</span></em></h1>
+      <p class="intro">Match the glow. Jump the ring.</p>
+      <div class="launch">
+        <div class="stage-picker">
+          <button id="previous" class="icon-button" type="button" aria-label="Previous stage"><span class="chevron reverse"></span></button>
+          <div class="stage-label">
+            <label for="stage">STAGE <span id="stage-number">01 / 10</span></label>
+            <select id="stage" aria-label="Stage"></select>
+          </div>
+          <button id="next" class="icon-button" type="button" aria-label="Next stage"><span class="chevron"></span></button>
+        </div>
+        <button id="play" class="primary" type="button"><span class="play-icon" aria-hidden="true"></span>PLAY</button>
+        <div class="utility"><span>Tap / Space to hop</span><button id="sound" class="text-button" type="button" aria-pressed="true"><span class="sound-icon" aria-hidden="true"></span><span id="sound-label">Sound on</span></button></div>
+      </div>
+    </section>
+    <section id="hud" class="hud" aria-label="Run statistics" hidden>
+      <div class="run-name"><span id="run-number"></span><strong id="run-name"></strong></div>
+      <div class="points"><span>SCORE</span><strong id="score">000</strong></div>
+      <div class="run-controls"><button id="pause" class="icon-button" type="button" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button><span id="progress"></span></div>
+      <div class="hint" id="hint"><span class="hue-dot"></span><span id="hint-label"></span></div>
+    </section>
+    <section id="overlay" class="overlay" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-kicker" class="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-description" class="result-description"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="back" class="text-button" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

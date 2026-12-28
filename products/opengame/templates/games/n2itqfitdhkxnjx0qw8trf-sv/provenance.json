@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "n2itqfitdhkxnjx0qw8trf-sv",
+    "title": "Tree Fractal"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "708bacaac4934f4f2c12567e8aafc40f7cbb60249ac28d93aa5a56013bf308af"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3041584d6b183f3242b6368b7e0034a09b91bdc0b1f990477557a5ffdad8536"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b162319b518862bfc1b6cef07a6a05d8cc791c00522b937e51c36d0d2baca520"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "526cd262094d9eb30251ddc0fe75de672b1ad8d5740da0dd83e3f69b97754bc0"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "61242e6909dc72c5ebb660816e8e12671ba825608a6e9619aa38ee1ae3c9be1f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1457e1256e0035e020d5f90d5b4d3729d198bcf3e7c2c5e58fa5f4826570e2eb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "33561405eb5e7180f8e793bf8e855f8999e6e8fdf0433a78e8df092caa5b000b"
+    }
+  ]
+}

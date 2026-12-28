@@ -1,0 +1,87 @@
+{
+  "id": "tribal-jungle-run",
+  "title": "Tribal Jungle Run",
+  "description": "Sprint across vibrant totem canyons and jungle vines—vault over rolling boulders, double-jump chasms, and gather gleaming tribal relics.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap jump (double-tap for higher leaps) and slide controls to dodge jungle hazards and collect coins.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "印第安快跑",
+      "description": "畅快横版卡通跑酷印第安快跑：化身部落勇士穿越峡谷图腾赛道，二段跳躲巨石收集宝石冲刺极限距离！",
+      "controls": "点击跳跃与下滑按钮灵巧翻越沿途陷阱与巨石，狂收金币挑战最远纪录。"
+    },
+    "ja": {
+      "title": "インディアン・クイックラン",
+      "description": "色とりどりのトーテムが飾る峡谷やジャングルの蔓を駆け抜け、転がる巨石を飛び越え、深い裂け目を二段ジャンプで渡りながら、輝く部族の遺物を集めよう！",
+      "controls": "ジャンプボタンをタップし（より高く跳ぶには二度タップ）、スライド操作を使ってジャングルの危険物を避けながらコインを集めましょう。"
+    },
+    "ko": {
+      "title": "인디언 러닝",
+      "description": "생동감 넘치는 토템 협곡과 정글 덩굴을 가로질러 질주하세요. 구르는 바위들을 뛰어넘고, 깊은 협곡을 더블 점프로 가로지르며 반짝이는 부족 유물들을 수집하세요.",
+      "controls": "점프 버튼을 누르거나 더블 탭하여 더 높이 점프하고, 슬라이드 버튼을 이용해 정글의 위험 요소들을 피하며 동전을 수집하세요."
+    },
+    "de": {
+      "title": "Indianischer Sprint",
+      "description": "Sprinten Sie durch lebendige Totempfälle und dichte Dschungelranken – springen Sie über rollende Felsen und überqueren Sie Abgründe mit Doppelsprüngen, während Sie glänzende Stücke der tribalen Kultur sammeln.",
+      "controls": "Tippen Sie auf die Sprung- und Schlittenkontrollen, um geschickt über Hindernisse und Felsen in der Dschungel zu springen und Goldmünzen zu sammeln. Tippen Sie zweimal, um höhere Sprünge zu machen."
+    },
+    "fr": {
+      "title": "Course Indienne",
+      "description": "Dépassez à toute vitesse les canyons aux totems colorés et les vignes de jungle ; sautez par-dessus les rochers escarpés, effectuez des double-sauts pour franchir les crevasses, et ramassez les reliques tribales scintillantes pour atteindre des distances incroyables !",
+      "controls": "Appuyez sur les boutons saut et glissade pour esquiver les dangers de la jungle et collecter des pièces d’or. Appuyez deux fois pour sauter plus haut."
+    },
+    "ru": {
+      "title": "Индейская гонка",
+      "description": "Мчитесь по ярким каньонам с тотемами и джунглевым плющом, прыгайте через катящиеся валуны, преодолевайте пропасти с двойным прыжком и собирайте блестящие племенные реликвии.",
+      "controls": "Нажимайте кнопки прыжка и скольжения, чтобы ловко обходить опасности джунглей и собирать монеты. Двойной нажим на кнопку прыжка позволит совершать более длинные прыжки."
+    },
+    "es": {
+      "title": "Corre Rápido Indígena",
+      "description": "Corre a toda velocidad a través de vibrantes cañones decorados con tótemes y enredaderas selváticas; salta sobre rocas rodantes, realiza saltos dobles sobre abismos y recoge relíquias tribales brillantes.",
+      "controls": "Usa los botones de salto y deslizamiento para esquivar los peligros de la jungla y recoger monedas. Pulsa dos veces para saltar más alto."
+    },
+    "pt-br": {
+      "title": "Corrida Indígena",
+      "description": "Corra velozmente por canyons repletos de totemes vibrantes e por trepadeiras da selva; salte sobre pedras rolantes, pule sobre abismos e colete relíquias tribais brilhantes para alcançar a distância máxima!",
+      "controls": "Use os botões de salto e deslizamento para evitar os perigos da selva e coletar moedas. Duplique o toque para saltos mais altos."
+    },
+    "it": {
+      "title": "Indian Run",
+      "description": "Sprinta attraverso vivaci canyon decorati con totem e liane della giungla: salta sopra massi rotolanti, effettua salti doppio per superare voragini e raccogli splendide reliquie tribali per raggiungere la distanza massima possibile!",
+      "controls": "Tocca i pulsanti per saltare (doppio tocco per salti più alti) e scivolare per evitare i pericoli della giungla e raccogliere le monete."
+    },
+    "tr": {
+      "title": "Kabile Ormanı Koşusu",
+      "description": "Canlı totem kanyonları ve orman sarmaşıkları arasında hızla koşun; yuvarlanan kaya parçalarının üzerinden atlayın, uçurumları iki kez zıplayarak aşın ve parlayan kabile eserlerini toplayarak maksimum mesafeye ulaşın!",
+      "controls": "Atlamak için basın ve daha yüksek sıçramalar için çift tıklayın; ormanın tehlikelerinden kaçınmak ve madeni paralar toplamak için kaydırma kontrollerini kullanın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "beach-soccer-pro",
+  "title": "Beach Soccer Pro",
+  "description": "Kick up golden sand under sunny palm skies—time acrobatic bicycle volleys and crisp flick shots to dominate tropical beach football matches.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe or tap controls to aim kicks, pass along the sand, and score past the goalkeeper.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "阳光沙滩足球",
+      "description": "清凉夏日风阳光沙滩足球：在椰林沙滩上来场爽快足球对决，凌空倒钩精准射门拿下夏日冠军杯！",
+      "controls": "滑动或点击操控球员传射，找准角度踢出弧线球攻破球门得分。"
+    },
+    "ja": {
+      "title": "サンシャインビーチサッカー",
+      "description": "太陽が照らすヤシの木々の下、金色の砂を蹴り上げながら、アクロバティックな自転車キックや正確なフリックシュートでトロピカルなビーチサッカーの試合を制しよう。",
+      "controls": "スワイプまたはタップしてキックの方向を調整し、砂浜を滑らせながらパスを送り、ゴールキーパーをかわして得点を決めよう。"
+    },
+    "ko": {
+      "title": "해변 축구",
+      "description": "햇살 가득한 야자수 아래에서 황금빛 모래를 휘날리며, 곡예 같은 자전거 발리와 정확한 플릭슛으로 열대 해변 축구 경기를 지배하세요.",
+      "controls": "스와이프하거나 탭하여 공을 조준한 뒤, 모래 위를 따라 패스하거나 골키퍼를 제치고 골을 넣으세요."
+    },
+    "de": {
+      "title": "Sonnige Strandfußball",
+      "description": "Treten Sie im sonnigen Licht der Palmen in den goldenen Sand ein – zeigen Sie akrobatische Bicycle-Volleys und präzise Schüsse, um die Tropen-Strandfußballspiele zu dominieren.",
+      "controls": "Schwippen oder tippen Sie, um Tritte zu zielen, Bälle über den Sand zu schießen und gegen den Torwart zu punkten."
+    },
+    "fr": {
+      "title": "Futbol sur Plage ensoleillée",
+      "description": "Soulevez le sable doré sous le ciel ensoleillé des palmiers : réalisez des volées acrobatiques à vélo et des tirs précis pour dominer les matchs de football de plage tropicaux.",
+      "controls": "Faites glisser ou tapotez pour diriger les passes et les tirs, ajustez l’angle pour envoyer des coups de pied courbes qui franchiront le but et marqueront des points."
+    },
+    "ru": {
+      "title": "Футбол на солнечном пляже",
+      "description": "Раздувайте золотой песок под солнечным небом с пальмами — время акробатических ударов киком и точных ударов, чтобы доминировать в тропических футбольных матчах на пляже.",
+      "controls": "Просто проведите пальцем или нажмите, чтобы направить удар или пас по песку и забить гол, обойдя вратаря."
+    },
+    "es": {
+      "title": "Fútbol en la Playa bajo el Sol",
+      "description": "Haz volar la arena dorada bajo el cielo soleado de las palmeras; domina los partidos de fútbol en la playa tropical con voleos acrobáticos desde la bicicleta y tiros precisos que aseguren tu victoria en la Copa del Campeón de Verano.",
+      "controls": "Desliza o toca con los controles para dirigir los disparos y los pases por la arena, y anota golpeando la portería."
+    },
+    "pt-br": {
+      "title": "Futebol na Praia ao Sol",
+      "description": "Solte os pés na areia dourada sob o céu ensolarado das palmeiras; domine os jogos de futebol de praia tropical com voleios acrobáticos de bicicleta e chutes precisos que levam você ao título de campeão de verão!",
+      "controls": "Deslize ou toque para controlar os chutes, passe a bola pela areia e marque gol contra o goleiro."
+    },
+    "it": {
+      "title": "Futbol su spiaggia al sole",
+      "description": "Solleva la sabbia dorata sotto il cielo soleggiato delle palme: è il momento di eseguire voli acrobatici in bicicletta e tiri precisi per dominare le partite di calcio sulla spiaggia tropicale.",
+      "controls": "Fai scorrere o tocca lo schermo per dirigere i calci e i passaggi sulla sabbia, e segna superando il portiere."
+    },
+    "tr": {
+      "title": "Güneşli Plaj Futbolu",
+      "description": "Güneşli palmiye gölgeleri altında altın kumları uçuşturun; akrobatik bisiklet vuruşları ve keskin şutlarla tropikal plaj futbol maçlarında üstünlük sağlayın.",
+      "controls": "Vuruş yapmak, topu kumların üzerinde paslamak ve kaleciyi aşarak gol atmak için kaydırın veya dokunun."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-sports-ball",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

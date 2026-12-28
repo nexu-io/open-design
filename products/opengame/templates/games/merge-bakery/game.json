@@ -1,0 +1,121 @@
+{
+  "id": "merge-bakery",
+  "title": "Merge Bakery",
+  "description": "Bake dough, merge matching pastries and serve customer orders to earn $250 within 90 seconds.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap the oven. Drag matching pastries together. Drag requested pastries onto customers.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "合成小烘焙",
+      "description": "点击烤炉制作面团，拖动相同点心合成升级，交付顾客订单，90秒内赚满250金币。",
+      "controls": "点击烤炉出面团；拖动相同点心合成；把顾客要的点心拖给顾客。"
+    },
+    "ja": {
+      "title": "合体ベーカリー",
+      "description": "生地を焼き、同じ菓子を合体させて注文に応え、90秒で250ドルを稼ごう。",
+      "controls": "オーブンをタップ。同じ菓子同士をドラッグで合体し、注文された菓子を客へ運びます。"
+    },
+    "ko": {
+      "title": "합성 베이커리",
+      "description": "반죽을 굽고 같은 빵을 합쳐 주문을 처리하며 90초 안에 250달러를 버세요.",
+      "controls": "오븐을 탭하고 같은 빵을 서로 드래그해 합치세요. 주문한 빵을 손님에게 드래그합니다."
+    },
+    "de": {
+      "title": "Fusionsbäckerei",
+      "description": "Backe Teig, verschmelze gleiche Gebäcke und erfülle Bestellungen, um in 90 Sekunden 250 Dollar zu verdienen.",
+      "controls": "Ofen antippen, gleiche Gebäcke zusammenziehen und bestellte Gebäcke zu Kunden ziehen."
+    },
+    "fr": {
+      "title": "Boulangerie fusion",
+      "description": "Cuisez la pâte, fusionnez les pâtisseries identiques et servez les clients pour gagner 250 dollars en 90 secondes.",
+      "controls": "Touchez le four. Glissez deux pâtisseries identiques ensemble, puis les commandes vers les clients."
+    },
+    "ru": {
+      "title": "Пекарня слияний",
+      "description": "Пеките тесто, объединяйте одинаковую выпечку и выполняйте заказы, чтобы заработать 250 долларов за 90 секунд.",
+      "controls": "Нажмите печь. Перетащите одинаковую выпечку друг к другу, а нужные изделия — клиентам."
+    },
+    "es": {
+      "title": "Panadería de fusiones",
+      "description": "Hornea masa, fusiona pasteles iguales y sirve pedidos para ganar 250 dólares en 90 segundos.",
+      "controls": "Toca el horno. Arrastra pasteles iguales para fusionarlos y los solicitados hacia los clientes."
+    },
+    "pt-br": {
+      "title": "Padaria de fusões",
+      "description": "Asse massa, una doces iguais e sirva pedidos para ganhar 250 dólares em 90 segundos.",
+      "controls": "Toque no forno. Arraste doces iguais para unir e leve os pedidos aos clientes."
+    },
+    "it": {
+      "title": "Panificio delle fusioni",
+      "description": "Cuoci l’impasto, unisci dolci uguali e servi gli ordini per guadagnare 250 dollari in 90 secondi.",
+      "controls": "Tocca il forno. Trascina insieme dolci uguali e porta quelli richiesti ai clienti."
+    },
+    "tr": {
+      "title": "Birleştirme fırını",
+      "description": "Hamur pişirin, aynı pastaları birleştirin ve siparişleri karşılayarak 90 saniyede 250 dolar kazanın.",
+      "controls": "Fırına dokunun. Aynı pastaları birleştirmek için sürükleyin; istenen pastaları müşterilere taşıyın."
+    }
+  },
+  "orientation": "portrait",
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-match-merge",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait",
+    "format-reskinnable"
+  ],
+  "remix": {
+    "params": [
+      {
+        "id": "time",
+        "label": "Round time",
+        "unit": "s",
+        "min": 45,
+        "max": 150,
+        "step": 5,
+        "default": 90
+      },
+      {
+        "id": "goal",
+        "label": "Sales goal",
+        "unit": "$",
+        "min": 100,
+        "max": 450,
+        "step": 25,
+        "default": 250
+      },
+      {
+        "id": "cooldown",
+        "label": "Oven cooldown",
+        "unit": "s",
+        "min": 0.1,
+        "max": 0.6,
+        "step": 0.05,
+        "default": 0.25
+      }
+    ],
+    "skins": [
+      {
+        "id": "original",
+        "name": "Bakery",
+        "thumb": "cover.webp"
+      }
+    ]
+  }
+}

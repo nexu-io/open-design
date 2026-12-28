@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "monster-boss-rpg",
+    "title": "Demon King Slayer"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9b2d96d75c279652692fdafdf7148268a6b6591fae5ba17c97204f709419b143"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ced0e9229ef8f61c2ea447dbbb74960647d9a157cde24802bc6555fd75127a5b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c2a7d43b6a7c418b00e9e4d4a160d28cbd136745a651e390cc1c1c6e1fde2183"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71f5fbbce7ead8872cc130fa086c5045f85ea73f4848dfacf3ce2568318b1bf5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b06649935cc2b1152ece39da53bc40e93da5d96730d792cf53ae77683cee886e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cea9d39c68e6e15b09962380a124a12d4bad0de77507e85afdfb0580e19bdf1d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "373dfe92df5bae26189b073a3f3437400eb265f2aa1e6086becc73eeb360d52e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "505396775a99da785899535c1a9633df8bb8e0880a0adf684d5a17a320881edb"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "chinese-chess-solo",
+    "title": "Chinese Chess Solo"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8e41e0533e90181429535e2776a196dc4bbc2b8449d8a665d3f2a2c8cfbcc443"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cc5c428eb2d6e207d1c0fd89d2b417526331769f2cb0dc97497b74809dc5b18e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "12a6db64c9bfc8e5964929f90c03991002f91dae05ce9e8f1ea1a27dda2af7d8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f09b59d05c3303eb6fde30dfe257cc12b835a25b025586d83c95432d87ce88af"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99c04f26fb37a21b8f16cc1358fcb4e9ca5c804a783f803eb591da457fc66d88"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00dc98f6dbfbc2a688c1e7e1813d0ecd3b8c4bb834107829114ea42b6318b4bc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "093280cbbdef560ad399104550a512e83d6845ba7ca741e94e70e6a57b9b0506"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "abedb0500f301228e9f323a8ec7af1d8c457a8294d91540e482c50a646d2f5fc"
+    }
+  ]
+}

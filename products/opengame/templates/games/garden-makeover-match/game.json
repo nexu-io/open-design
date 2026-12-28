@@ -1,0 +1,87 @@
+{
+  "id": "garden-makeover-match",
+  "title": "Garden Makeover Match",
+  "description": "Clear layered garden tile stacks in classic triple-match style to earn renovation stars and turn an overgrown estate into a blooming paradise.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap uncovered tiles to place them into the tray; match three identical icons to clear them and earn garden stars.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "花园装修家",
+      "description": "爆款三消叠加装修玩法花园装修家：在层叠牌堆中收集三个相同图案消除攒星，亲手打造鸟语花香的私家大花园！",
+      "controls": "点击未被遮挡的卡牌放入下方槽位，凑齐三张相同图案消除赢星星装扮花园。"
+    },
+    "ja": {
+      "title": "ガーデンリフォームマスター",
+      "description": "クラシックなトリプルマッチスタイルで層になったガーデンタイルのスタックを消し去り、リノベーションスターを集めて、手入れされていない屋敷を花々が咲き誇る楽園に変えよう。",
+      "controls": "覆われていないタイルをタップして下のトレイに置き、同じ図案のタイルを3枚並べて消すと、ガーデンスターを獲得できます。"
+    },
+    "ko": {
+      "title": "정원 리모델링 마스터",
+      "description": "고전적인 3매치 스타일로 층층이 쌓인 정원 타일 스택을 제거하여 리노베이션 스타를 획득하고, 방치된 부지를 만발하는 낙원으로 탈바꿈시키세요!",
+      "controls": "노출된 타일을 탭하여 아래 트레이에 올려놓으세요. 같은 이미지의 타일 세 개를 맞추면 제거되어 정원의 별을 획득할 수 있습니다."
+    },
+    "de": {
+      "title": "Garten Renovierer",
+      "description": "Räume die gestapelten Gartentile im klassischen Dreier-Match-Style frei, um Renovierungssterne zu sammeln und ein überwuchertes Anwesen in einen blühenden Paradiesgarten zu verwandeln!",
+      "controls": "Klicken Sie auf unbedeckte Karten, um sie in den unteren Bereich zu legen. Vereinen Sie drei identische Symbole, um sie zu entfernen und so Gartengestirne zu sammeln."
+    },
+    "fr": {
+      "title": "Jardinier de Décoration",
+      "description": "Raziez les piles de tuiles de jardin superposées dans le style classique des jeux de tri en trois coups pour gagner des étoiles de rénovation et transformer une propriété en friche en un paradis florissant.",
+      "controls": "Cliquez sur les tuiles non couvertes pour les placer dans la zone inférieure ; assemblez trois icônes identiques pour les éliminer et gagner des étoiles pour le jardin."
+    },
+    "ru": {
+      "title": "Дизайнер сада",
+      "description": "Удалите слоистые стопки садовых плиток в классическом стиле тройного совпадения, чтобы набрать звёзды для реконструкции и превратить заброшенное имение в цветущий рай.",
+      "controls": "Нажмите на незакрытые карты, чтобы поместить их в нижний ряд; соберите три одинаковых изображения, чтобы убрать их и получить звезды для украшения сада."
+    },
+    "es": {
+      "title": "Reforma Jardín",
+      "description": "Elimina pilas de azulejos de jardín dispuestos en capas al estilo clásico de tres combinaciones consecutivas para obtener estrellas de renovación y transformar una propiedad descuidada en un paraíso floreciente.",
+      "controls": "Haz clic en las fichas que no estén cubiertas para colocarlas en la bandeja inferior; junta tres iconos idénticos para eliminarlas y obtener estrellas para decorar el jardín."
+    },
+    "pt-br": {
+      "title": "Jardineiro de Decoração",
+      "description": "Elimine pilhas de peças de jardim dispostas em camadas no estilo clássico de três combinações consecutivas para ganhar estrelas de reforma e transformar uma propriedade abandonada em um paraíso florido.",
+      "controls": "Toque nas peças não cobertas para colocá-las na bandeja; combine três ícones idênticos para removê-las e ganhar estrelas para decorar o jardim."
+    },
+    "it": {
+      "title": "Ristrutturatore di Giardini",
+      "description": "Rimuovi le pile di piastrelle da giardino disposte in strati, utilizzando lo stile classico dei tre giochi consecutivi, per guadagnare stelle di ristrutturazione e trasformare una tenuta incolta in un paradiso fiorito.",
+      "controls": "Tocca le carte scoperte per posizionarle nella zona sottostante; fai quadrare tre icone identiche per eliminarle e ottenere stelle per il giardino."
+    },
+    "tr": {
+      "title": "Bahçe Dekorasyon Ustası",
+      "description": "Klasik üçlü eşleştirme tarzında katmanlı bahçe karolarını temizleyin, yenileme yıldızları kazanın ve bakımsız bir araziyi çiçeklerle dolu bir cennete dönüştürün.",
+      "controls": "Örtüsüz kartları tepsinin içine yerleştirmek için üzerlerine tıklayın; aynı desenli üç kartı eşleştirerek onları temizleyin ve bahçe yıldızları kazanın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

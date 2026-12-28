@@ -1,0 +1,241 @@
+/* Remaining credits / balance indicator:
+ * - D1: Concentric slim 2px progress ring around the clean circular neutral avatar (understated neutral ring
+ *   when healthy, refined crimson ring when low/depleted)
+ * - D2: Clean single-line solid progress bar row in the click-to-open account menu (kept from cloud/opendesign)
+ * - D3: Purple low-quota tiered upgrade card + Ultra pure top-up card
+ * - D4: Workspace submenu meta styles (PR 2001)
+ * Exclusively uses --motion-* / --od-* design-system tokens. */
+
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ringTrack {
+  fill: none;
+  stroke: var(--motion-text);
+  stroke-opacity: 0.18;
+  stroke-width: 2;
+}
+
+.ringTrack[data-low="true"] {
+  stroke: var(--motion-danger);
+  stroke-opacity: 0.24;
+}
+
+.ringTrack[data-depleted="true"] {
+  stroke: var(--motion-danger);
+  stroke-opacity: 0.62;
+}
+
+.ringFill {
+  fill: none;
+  stroke: var(--motion-strong);
+  stroke-opacity: 0.72;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:global([data-theme="paper"]) .ringFill {
+  stroke: var(--motion-strong);
+  stroke-opacity: 0.56;
+}
+
+.ringFill[data-low="true"] {
+  stroke: var(--motion-danger);
+  stroke-opacity: 0.86;
+}
+
+:global([data-theme="paper"]) .ringFill[data-low="true"] {
+  stroke: var(--motion-danger);
+  stroke-opacity: 0.88;
+}
+
+/* The initial on a calm neutral disc (20px inside 28px = clean breathing gap to the outer 2px ring). */
+.face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--motion-text) 14%, var(--motion-panel));
+  color: var(--motion-strong);
+  font-size: var(--od-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:global(.om-account-trigger:is(:hover, :focus-visible, [aria-expanded="true"])) .face {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 20%, var(--motion-panel)), var(--motion-hover));
+}
+
+:global([data-theme="paper"]) .face {
+  background: color-mix(in srgb, var(--motion-text) 10%, var(--motion-bg));
+  color: var(--motion-strong);
+}
+
+:global([data-theme="paper"]) :global(.om-account-trigger:is(:hover, :focus-visible, [aria-expanded="true"])) .face {
+  background: color-mix(in srgb, var(--motion-text) 14%, var(--motion-bg));
+}
+
+/* D2: Clean single-line solid progress bar row in the account menu */
+.item.item { display: block; padding-block: var(--motion-space-10); }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-12);
+}
+.left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-2);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.left[data-low] {
+  color: var(--motion-warning);
+}
+.meter {
+  display: block;
+  height: 3px;
+  margin-top: var(--motion-space-8);
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+}
+.fill { display: block; height: 100%; border-radius: inherit; background: var(--motion-brand); }
+.fill[data-low] { background: var(--motion-warning); }
+
+/* Account menu identity: name over the plan. */
+.identity { display: flex; flex-direction: column; min-width: 0; gap: 3px; padding-block: 2px; }
+.plan { color: var(--motion-muted); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-medium); line-height: 1.25; }
+.wallet { display: block; margin-top: var(--motion-space-6); color: var(--motion-muted); font-size: 11px; opacity: 0.78; font-variant-numeric: tabular-nums; }
+
+/* D3: Pure top-up row for Ultra low-balance state */
+.ultraTopUpItem.ultraTopUpItem {
+  display: block;
+  margin: var(--motion-space-2) var(--motion-space-8) var(--motion-space-6);
+  padding: var(--od-space-8) var(--od-space-10);
+  border: 1px solid color-mix(in srgb, var(--motion-danger) 20%, transparent);
+  border-radius: var(--od-radius-md);
+  background: var(--motion-danger-soft);
+  color: var(--motion-danger);
+  text-decoration: none;
+}
+
+.ultraTopUpItem.ultraTopUpItem:hover,
+.ultraTopUpItem.ultraTopUpItem[data-highlighted] {
+  background: color-mix(in srgb, var(--motion-danger) 20%, var(--motion-panel));
+  color: var(--motion-danger);
+}
+
+/* D3: Year-End campaign / low-quota tiered purple upgrade card inside the account menu. */
+.yearEndItem.yearEndItem {
+  display: block;
+  margin: var(--motion-space-2) var(--motion-space-8) var(--motion-space-6);
+  padding: 9px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(
+    108deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-violet) 54%, var(--motion-panel)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-neon) 62%, var(--motion-panel)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 16%, transparent),
+    0 4px 14px color-mix(in srgb, var(--motion-yearend-arcade-neon) 20%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  text-decoration: none;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), box-shadow var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.yearEndItem.yearEndItem:hover,
+.yearEndItem.yearEndItem[data-highlighted] {
+  background: linear-gradient(
+    108deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-violet) 68%, var(--motion-panel)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-neon) 76%, var(--motion-panel)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 20%, transparent),
+    0 6px 18px color-mix(in srgb, var(--motion-yearend-arcade-neon) 28%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  text-decoration: none;
+}
+
+:global([data-theme="paper"]) .yearEndItem.yearEndItem {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 10%, var(--motion-inset)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 22%, var(--motion-inset)) 100%
+  );
+  box-shadow: none;
+  color: var(--motion-strong);
+}
+
+:global([data-theme="paper"]) .yearEndItem.yearEndItem:hover,
+:global([data-theme="paper"]) .yearEndItem.yearEndItem[data-highlighted] {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, var(--motion-inset)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-inset)) 100%
+  );
+  box-shadow: none;
+  color: var(--motion-strong);
+}
+
+.yearEndRow { display: flex; align-items: center; justify-content: space-between; gap: var(--motion-space-8); }
+.yearEndMain { display: flex; align-items: center; gap: var(--motion-space-8); min-width: 0; }
+.yearEndIcon { flex: none; color: var(--motion-yearend-arcade-white); }
+.yearEndCopy { display: flex; flex-direction: column; min-width: 0; gap: var(--od-space-2); }
+.yearEndCopy strong { font-size: var(--motion-text-xs); font-weight: var(--motion-weight-semibold); line-height: 1.25; white-space: normal; }
+.yearEndCopy span { font-size: var(--od-text-xs); opacity: 0.84; line-height: 1.25; white-space: normal; }
+.yearEndBadge {
+  flex: none;
+  padding: var(--od-space-2) var(--od-space-6);
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 20%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-bold);
+  line-height: 1.2;
+}
+:global([data-theme="paper"]) .yearEndIcon { color: var(--motion-yearend-arcade-violet); }
+:global([data-theme="paper"]) .yearEndBadge {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
+  color: var(--motion-yearend-arcade-extrude-1);
+}
+
+.workspaceMenuRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-6);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workspaceMenuName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceMenuMeta {
+  flex-shrink: 0;
+  font-size: var(--od-text-xs);
+  color: var(--motion-muted);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  border-radius: var(--od-radius-sm);
+  padding: var(--od-space-2) var(--od-space-4);
+  line-height: 1.35;
+  white-space: nowrap;
+}

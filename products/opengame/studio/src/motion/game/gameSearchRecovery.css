@@ -1,0 +1,74 @@
+.om-game-search-recovery {
+  display: grid;
+  gap: var(--motion-space-16);
+}
+
+.om-game-search-fallback {
+  display: grid;
+  gap: var(--motion-space-12);
+  padding: var(--motion-space-16) var(--motion-space-20);
+  border: 0;
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-inset);
+}
+
+.om-game-search-fallback-text {
+  margin: 0;
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  line-height: var(--motion-leading-body);
+}
+
+.om-game-search-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--motion-space-8);
+}
+
+.om-game-search-tonal-btn.om-game-search-tonal-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-game-search-tonal-btn.om-game-search-tonal-btn:hover {
+  background: var(--motion-hover);
+}
+
+.om-game-search-topics {
+  display: grid;
+  gap: var(--motion-space-6);
+}
+
+.om-game-search-topic-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--motion-space-6);
+}
+
+.om-game-search-topic-chip.om-game-search-topic-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-game-search-topic-chip.om-game-search-topic-chip:hover {
+  background: var(--motion-hover);
+}

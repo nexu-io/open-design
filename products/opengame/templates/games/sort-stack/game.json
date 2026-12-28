@@ -1,0 +1,83 @@
+{
+  "id": "sort-stack",
+  "title": "Sort Stack",
+  "description": "Pour matching top rings between poles, undo mistakes and solve five increasingly complex sorting puzzles.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a source pole, then a target pole. Only matching top colors can stack. Tap Undo to reverse a move.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "色环归位",
+      "description": "点选起点再点终点，将同色圆环归到一柱，支持撤销，90秒挑战由易到难的五关。",
+      "controls": "点起点柱再点终点柱，同色才能叠放，空柱可接任意颜色；点击撤销回退一步。"
+    },
+    "ja": {
+      "title": "色分けスタック",
+      "description": "同じ色の上側リングを棒の間で移し、取り消しを使って難しくなる5つの仕分けパズルを解こう。",
+      "controls": "移動元の棒、次に移動先をタップ。上の色が同じ場合のみ積めます。Undo で1手戻します。"
+    },
+    "ko": {
+      "title": "색상 정렬",
+      "description": "같은 색의 위쪽 링을 기둥 사이로 옮기고 실행 취소로 실수를 고치며 점점 복잡한 퍼즐 다섯 개를 푸세요.",
+      "controls": "출발 기둥 다음 목표 기둥을 탭합니다. 위쪽 색이 같을 때만 쌓입니다. Undo로 한 수를 되돌립니다."
+    },
+    "de": {
+      "title": "Farbstapel",
+      "description": "Sortiere gleichfarbige obere Ringe zwischen Stangen, mache Fehler rückgängig und löse fünf zunehmend komplexe Rätsel.",
+      "controls": "Quellstange, dann Zielstange antippen. Nur gleiche obere Farben lassen sich stapeln. Undo nimmt einen Zug zurück."
+    },
+    "fr": {
+      "title": "Tri des couleurs",
+      "description": "Déplacez les anneaux supérieurs de même couleur entre les poteaux, annulez les erreurs et résolvez cinq puzzles croissants.",
+      "controls": "Touchez le poteau source puis la cible. Seules les couleurs du dessus identiques s’empilent. Undo annule un coup."
+    },
+    "ru": {
+      "title": "Сортировка цветов",
+      "description": "Переносите верхние кольца одного цвета между столбиками, отменяйте ошибки и решите пять усложняющихся сортировок.",
+      "controls": "Нажмите исходный и целевой столбики. Складываются только одинаковые верхние цвета. Undo отменяет ход."
+    },
+    "es": {
+      "title": "Ordenar colores",
+      "description": "Mueve anillos superiores del mismo color entre postes, deshaz errores y resuelve cinco puzles cada vez más complejos.",
+      "controls": "Toca el poste de origen y el destino. Solo se apilan colores superiores iguales. Undo deshace un movimiento."
+    },
+    "pt-br": {
+      "title": "Ordenar cores",
+      "description": "Mova anéis superiores da mesma cor entre postes, desfaça erros e resolva cinco desafios de organização crescentes.",
+      "controls": "Toque no poste de origem e no destino. Só cores superiores iguais podem empilhar. Undo desfaz um movimento."
+    },
+    "it": {
+      "title": "Ordina i colori",
+      "description": "Sposta gli anelli superiori dello stesso colore tra i pali, annulla gli errori e risolvi cinque rompicapi crescenti.",
+      "controls": "Tocca il palo sorgente e quello di destinazione. Solo colori superiori uguali possono impilarsi. Undo annulla una mossa."
+    },
+    "tr": {
+      "title": "Renkleri sırala",
+      "description": "Aynı renkli üst halkaları çubuklar arasında taşıyın, hataları geri alın ve zorlaşan beş sıralama bulmacasını çözün.",
+      "controls": "Kaynak çubuğa, sonra hedefe dokunun. Yalnız aynı üst renkler istiflenir. Undo bir hamleyi geri alır."
+    }
+  },
+  "orientation": "portrait",
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ]
+}

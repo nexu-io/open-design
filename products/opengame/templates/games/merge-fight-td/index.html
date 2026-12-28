@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171622">
+  <title>Merge &amp; Fight TD</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Merge &amp; Fight TD">
+    <canvas id="field" aria-label="Siege battlefield and defender grid" aria-describedby="help"></canvas>
+    <div class="interface">
+      <section class="title-screen" id="title">
+        <div class="title-brand"><span class="brand-mark" aria-hidden="true"></span> THE SIEGE CAMPAIGN</div>
+        <div class="title-content">
+          <div class="crest" aria-hidden="true">
+            <svg viewBox="0 0 132 98" fill="none">
+              <path d="M13 58 2 41l25 9 15 14-8 6-12-2zM119 58l11-17-25 9-15 14 8 6 12-2z" fill="#774437" stroke="#edab71"/>
+              <path d="m4 42 23 12 8 9m93-21-23 12-8 9" stroke="#ffd597" stroke-width="2"/>
+              <path d="M66 6 102 30l-6 44-30 18-30-18-6-44z" fill="#59363b" stroke="#170f1b" stroke-width="5"/>
+              <path d="M66 8 100 31l-6 41-28 17-28-17-6-41z" fill="#9c5e49" stroke="#ffcf93" stroke-width="2"/>
+              <path d="M66 15 92 34l-5 33-21 15-21-15-5-33z" fill="#292535" stroke="#edaa6d"/>
+              <path d="M66 15 92 34l-5 33-21 15z" fill="#3d2b36"/>
+              <path d="M49 39v16l17 13 17-13V39l-7 5-10-14-10 14z" fill="#eb9c62" stroke="#ffe3aa" stroke-width="1.5"/>
+              <path d="m66 36 5 16-5 10-5-10z" fill="#fff1be"/>
+              <path d="m62 12 4-7 4 7-4 7zM62 83l4-6 4 6-4 6z" fill="#ffdc9e"/>
+            </svg>
+          </div>
+          <h1><span>MERGE</span><span class="title-line"><i>&amp;</i> FIGHT</span><small>TD</small></h1>
+          <p>Forge your defenders. Hold the gate.</p>
+          <div class="selectors">
+            <label>Battlefield <select id="stage"></select></label>
+            <label>Difficulty <select id="mode"></select></label>
+          </div>
+          <button class="primary play" id="play" type="button">PLAY <span aria-hidden="true"></span></button>
+          <p class="title-hint">Drag matching defenders together to upgrade.</p>
+        </div>
+      </section>
+
+      <section class="battle" id="battle" hidden>
+        <header class="battle-header">
+          <p id="mission" class="eyebrow"></p>
+          <h2 id="stage-name"></h2>
+          <div class="readouts">
+            <div><span class="stat-icon shield" aria-hidden="true"></span><span><small>FORTRESS</small><strong id="health"></strong></span></div>
+            <div><span class="stat-icon coin" aria-hidden="true"></span><span><small>GOLD</small><strong id="gold"></strong></span></div>
+            <div><span class="stat-icon pennant" aria-hidden="true"></span><span><small>WAVE</small><strong id="wave"></strong></span></div>
+          </div>
+        </header>
+        <div class="wave-banner">
+          <span id="wave-label"></span>
+          <button id="send-wave" type="button">Send wave <span aria-hidden="true">›</span></button>
+        </div>
+        <div id="boss-meter" class="boss-meter" hidden>
+          <span id="boss-name"></span><div><i id="boss-fill"></i></div>
+        </div>
+        <p id="help" class="field-hint"></p>
+        <footer class="command">
+          <button class="primary forge" id="recruit" type="button">
+            <span class="forge-glyph" aria-hidden="true"></span>
+            <span><strong>Forge</strong><small id="draft"></small></span>
+            <span class="price" id="cost"></span>
+          </button>
+          <button class="secondary pulse" id="pulse" type="button"><span class="pulse-icon" aria-hidden="true"></span><span><strong>Nova</strong><small id="pulse-state"></small></span></button>
+          <button class="secondary icon-button" id="pause" type="button" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+        </footer>
+      </section>
+
+      <section id="overlay" class="overlay" hidden>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+          <span class="dialog-mark" aria-hidden="true"></span>
+          <h2 id="dialog-title"></h2>
+          <p id="summary"></p>
+          <button class="primary" id="continue" type="button"></button>
+          <div class="dialog-actions">
+            <button class="secondary" id="retry" type="button">Restart</button>
+            <button class="secondary" id="exit" type="button">Campaign menu</button>
+          </div>
+        </div>
+      </section>
+      <button class="secondary audio" id="sound" type="button" aria-label="Sound" aria-pressed="true"><span class="speaker" aria-hidden="true"></span></button>
+    </div>
+  </main>
+</body>
+</html>

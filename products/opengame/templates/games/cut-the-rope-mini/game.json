@@ -1,0 +1,87 @@
+{
+  "id": "cut-the-rope-mini",
+  "title": "Cut the Rope Mini",
+  "description": "Time every physics rope slice to swing the striped candy through floating golden stars and drop it straight into your hungry little monster’s mouth.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe across taut ropes to slice them cleanly, collect floating stars along the swing arc, and feed the candy to the monster.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "割绳子",
+      "description": "国民级物理益智割绳子：算准摆动时机一刀划断绳索，借力收集沿途金星，把糖果稳稳送进小怪兽嘴里。",
+      "controls": "用手指或鼠标划过绳索即可切断，利用惯性收集星星并让糖果落入小怪兽口中。"
+    },
+    "ja": {
+      "title": "切るロープ",
+      "description": "タイミングよくロープを切りながら、縞模様のキャンディを浮かぶ金色の星々の間を通して、お腹を空かせた小さなモンスターの口の中に正確に落とそう。",
+      "controls": "張ったロープをスワイプしてきれいに切り裂き、振動する弧をたどって浮かんでいる星を集め、キャンディをモンスターの口に運んであげましょう。"
+    },
+    "ko": {
+      "title": "줄 자르기",
+      "description": "물리 법칙을 정확히 이용해 줄을 잘라 줄무늬 사탕을 떠다니는 황금별들 사이를 지나가게 하고, 굶주린 작은 몬스터의 입속으로 바로 떨어뜨리세요.",
+      "controls": "탄탄한 로프를 스와이프하여 깔끔하게 잘라내고, 스윙하는 곡선 위에 떠 있는 별들을 수집한 다음, 사탕을 괴물의 입에 넣어주세요."
+    },
+    "de": {
+      "title": "Seil durchschneiden",
+      "description": "Abstimmen Sie jede Bewegung des Seils genau ab, um die gestreifte Süßigkeit durch schwebende goldene Sterne zu führen und sie direkt in den Mund Ihres hungrigen kleinen Monsters zu bringen.",
+      "controls": "Fahren Sie mit dem Finger oder der Maus über gespannte Seile, um sie sauber durchzuschneiden, sammeln Sie die schwebenden Sterne entlang der Schwingbahn und füttern Sie das Monster mit den Süßigkeiten."
+    },
+    "fr": {
+      "title": "Couper la corde",
+      "description": "Calibrez avec précision chaque mouvement de la corde dans ce jeu de puzzle physique à succès pour faire passer le bonbon rayé à travers les étoiles dorées flottantes et le faire atterrir directement dans la bouche de votre petit monstre affamé.",
+      "controls": "Faites glisser votre doigt ou votre souris sur les cordes tendues pour les couper nettement, ramassez les étoiles qui flottent le long de la trajectoire du balancier, et donnez la confiserie au monstre."
+    },
+    "ru": {
+      "title": "Режь веревку",
+      "description": "Исчисляйте каждый момент, когда нужно резать веревку, чтобы полосатая конфета пролетела мимо плавающих золотых звёзд и точно попала в рот вашего голодного малыша.",
+      "controls": "Просто проведите пальцем или мышью по натянутым веревкам, чтобы аккуратно их перерезать, собирайте летающие звезды вдоль траектории движения и кормите монстра конфетами."
+    },
+    "es": {
+      "title": "Cortar la cuerda",
+      "description": "Calcula con precisión el momento exacto en que debes cortar la cuerda para que el caramelo rayado pase por entre las estrellas doradas que flotan en el aire y caiga directamente en la boca de tu hambriento pequeño monstruo.",
+      "controls": "Desliza los dedos o el ratón sobre las cuerdas tensas para cortarlas de manera limpia, recoge las estrellas que flotan a lo largo del arco de oscilación y suministra el caramelo al monstruo."
+    },
+    "pt-br": {
+      "title": "Cortar a Corda",
+      "description": "Aproveite cada movimento da corda em jogos de física para fazer com que o doce listrado passe por entre as estrelas douradas flutuantes e caia direto na boca do seu pequeno monstro faminto.",
+      "controls": "Deslize os dedos ou o mouse sobre as cordas para cortá-las com precisão, colete as estrelas que flutuam ao longo do arco da balançade e alimente o monstro com os doces."
+    },
+    "it": {
+      "title": "Taglia la corda",
+      "description": "Calcola con precisione il momento giusto per tagliare la corda e far passare il cioccolato a strisce tra le stelle dorate galleggianti, per poi farlo cadere direttamente nella bocca del tuo piccolo mostro affamato.",
+      "controls": "Fai scorrere il dito o il mouse sulle corde tese per tagliarle con precisione, raccogli le stelle che galleggiano lungo l’arco del movimento e fai cadere i dolcetti nella bocca del mostro."
+    },
+    "tr": {
+      "title": "İp Kesme",
+      "description": "Her fizik tabanlı ip kesme hamlesini dikkatlice yaparak, çizgili şekerlemeyi yüzen altın yıldızların arasından geçirip aç little monster’unuzun ağzına doğru düzgün bir şekilde indirin.",
+      "controls": "Gergin haldeki ipleri parmaklarınızla veya farenizle kaydırarak kesin, sallanan ipin yörüngesindeki yıldızları toplayın ve şekerlemeyi canavarın ağzına götürün."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

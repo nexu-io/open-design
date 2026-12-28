@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092d40">
+  <title>Kitty Fishing Bay</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Kitty Fishing Bay">
+    <canvas id="sea" tabindex="0" aria-label="Fishing area. Tap or press Space to cast. Drag or use the arrow keys to steer while reeling."></canvas>
+
+    <header class="hud" id="hud" hidden aria-label="Stage progress">
+      <div class="stage-tag"><span id="stage-number"></span><span id="stage-name"></span></div>
+      <div class="readouts">
+        <div><span>Score</span><strong id="score"></strong><small id="goal"></small></div>
+        <div><span>Casts left</span><strong id="casts"></strong></div>
+        <div><span>Depth</span><strong id="depth"></strong><small> m</small></div>
+      </div>
+      <progress id="progress" aria-label="Stage score progress" max="1" value="0"></progress>
+    </header>
+
+    <div class="toolbar" id="toolbar" hidden>
+      <button class="icon-button" id="pause" aria-label="Pause" title="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+      </button>
+      <button class="cast-button" id="cast">Cast line</button>
+      <div class="reel-status" id="reel-status" hidden role="status"></div>
+      <button class="icon-button audio" id="mute" aria-label="Sound" aria-pressed="false" title="Toggle sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-waves" d="M16 8a5 5 0 0 1 0 8m2-10a8 8 0 0 1 0 12"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/></svg>
+      </button>
+    </div>
+
+    <div class="overlay title-overlay" id="title-panel">
+      <section class="title-card" aria-labelledby="game-title">
+        <div class="title-art" aria-hidden="true"><span></span><svg viewBox="0 0 32 32"><path d="M16 3c1.2 7.3 5.7 11.8 13 13-7.3 1.2-11.8 5.7-13 13C14.8 21.7 10.3 17.2 3 16 10.3 14.8 14.8 10.3 16 3Z"/></svg><span></span></div>
+        <h1 id="game-title">Kitty Fishing <em>Bay</em></h1>
+        <p class="subtitle">Tap to cast. Drag to steer the hook.</p>
+        <div class="stage-picker">
+          <label for="stage">Fishing spot</label>
+          <select id="stage"></select>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+        </div>
+        <p class="stage-detail" id="stage-detail"></p>
+        <button class="primary" id="play">Play <span aria-hidden="true">→</span></button>
+        <p class="record" id="record"></p>
+      </section>
+    </div>
+
+    <div class="overlay result-overlay" id="result-panel" hidden>
+      <section class="result-card" aria-labelledby="result-title">
+        <p id="result-stage" class="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy" class="subtitle"></p>
+        <dl id="results">
+          <div><dt>Score</dt><dd id="final-score"></dd></div>
+          <div><dt>Fish</dt><dd id="final-fish"></dd></div>
+          <div><dt>Deepest</dt><dd id="final-depth"></dd></div>
+        </dl>
+        <button class="primary" id="result-primary"></button>
+        <button class="secondary" id="result-home">Choose a spot</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

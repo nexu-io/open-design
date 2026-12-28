@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b18">
+  <title>Thumb Pinball Pop</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Thumb Pinball Pop">
+    <canvas id="field" aria-label="Pinball playfield"></canvas>
+
+    <header class="hud" id="hud" hidden>
+      <div class="hud-cell"><span>SCORE</span><strong id="score">0</strong></div>
+      <div class="hud-cell"><span>STAGE</span><strong id="stage">01</strong></div>
+      <div class="hud-cell"><span>BALLS</span><strong id="balls">6</strong></div>
+    </header>
+
+    <div class="play-footer" id="play-footer" hidden>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause" title="Pause (P)"><i class="pause-icon" aria-hidden="true"></i></button>
+      <p id="hint">Pull back &amp; release</p>
+      <button id="play-sound" class="icon-button" type="button" aria-label="Mute sound" title="Toggle sound"><i class="speaker" aria-hidden="true"></i></button>
+    </div>
+
+    <section class="overlay" id="title" aria-labelledby="game-title">
+      <div class="glass title-card">
+        <div class="marquee" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h1 id="game-title"><span>THUMB</span><span>PINBALL</span><em>POP</em></h1>
+
+        <div class="stage-picker">
+          <button id="previous" type="button" aria-label="Previous stage"><i class="chevron back" aria-hidden="true"></i></button>
+          <div aria-live="polite"><span id="stage-count">STAGE 01 / 10</span><strong id="stage-name">First Light</strong></div>
+          <button id="next" type="button" aria-label="Next stage"><i class="chevron" aria-hidden="true"></i></button>
+        </div>
+        <button class="primary" id="play" type="button"><i aria-hidden="true"></i><span>PLAY</span></button>
+        <p class="title-hint">Pull back &amp; release to shoot</p>
+      </div>
+      <div class="title-footer">
+        <span>BEST <strong id="best">0</strong></span>
+        <button id="title-sound" class="icon-button" type="button" aria-label="Mute sound" title="Toggle sound"><i class="speaker" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section class="overlay" id="status" aria-labelledby="status-title" hidden>
+      <div class="glass status-card">
+        <div class="marquee" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="eyebrow" id="status-stage"></p>
+        <h2 id="status-title"></h2>
+        <p id="status-detail"></p>
+        <button class="primary" id="status-action" type="button"></button>
+        <button class="secondary" id="menu" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

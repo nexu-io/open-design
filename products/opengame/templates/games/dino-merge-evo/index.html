@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#19251a">
+  <meta name="description" content="Fuse matching dinosaurs and lead your prehistoric squad into tactical auto-battles.">
+  <title>Dino Merge Evolution</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Dino Merge Evolution">
+    <canvas id="world" aria-label="Battlefield. Use arrow keys to navigate your grid and Enter to select or merge." tabindex="0"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div id="effects" class="effects" aria-hidden="true"></div>
+
+    <section class="title-screen" id="title">
+      <header class="wordmark">
+        <div class="fossil" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h1><span>Dino Merge</span><strong>Evolution</strong></h1>
+        <p>Fuse your herd. Rule the wild.</p>
+      </header>
+      <div class="title-actions">
+        <div class="stage-picker" role="group" aria-label="Select stage">
+          <button id="stage-prev" class="arrow prev" type="button" aria-label="Previous stage"></button>
+          <div class="stage-copy"><span id="stage-number" class="eyebrow"></span><strong id="stage-name"></strong></div>
+          <button id="stage-next" class="arrow" type="button" aria-label="Next stage"></button>
+        </div>
+        <div class="modes" role="group" aria-label="Select mode">
+          <button type="button" data-mode="expedition">Expedition</button>
+          <button type="button" data-mode="apex">Apex Trial</button>
+        </div>
+        <button class="primary" type="button" id="play">Play <i class="play-symbol" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Battle controls" hidden>
+      <header class="game-heading">
+        <span class="eyebrow" id="hud-stage"></span>
+        <h2 id="hud-name"></h2>
+        <div class="score"><i aria-hidden="true"></i><span id="score">0</span><span class="score-label">Score</span></div>
+      </header>
+      <div class="team enemy" id="foe-label"><i aria-hidden="true"></i> Rival herd <b id="foes"></b></div>
+      <div class="team ally" id="ally-label"><i aria-hidden="true"></i> Your herd <b id="allies"></b></div>
+      <div class="battle-controls">
+        <p id="hint" class="hint" aria-live="polite"></p>
+        <div class="battle-actions">
+          <button id="pause" class="square pause" type="button" aria-label="Pause game"></button>
+          <button id="fight" class="primary" type="button">Fight <i class="play-symbol" aria-hidden="true"></i></button>
+          <button id="sound" class="square volume" type="button" aria-label="Mute sound" aria-pressed="false"><i aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-heading" hidden>
+      <div class="modal-card">
+        <span id="modal-kicker" class="eyebrow"></span>
+        <h2 id="modal-heading"></h2>
+        <p id="modal-detail"></p>
+        <button id="modal-main" class="primary" type="button"></button>
+        <button id="modal-retry" class="secondary" type="button">Restart</button>
+        <button id="modal-title" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+    <p id="render-error" class="render-error" role="alert" hidden>3D graphics are unavailable on this device.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172f32">
+  <title>诗词飞花令 · Poetry Flower Chain</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="诗词飞花令">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <header class="masthead">
+      <span class="mark" aria-hidden="true">令</span>
+      <span class="wordmark" lang="en">POETRY<br>FLOWER CHAIN</span>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <div class="collection">唐诗 <i></i> 宋词</div>
+        <h1 id="game-title">诗词飞花令</h1>
+        <p>循诗眼，拾散字，依序拼出名句。</p>
+      </div>
+      <div class="title-controls">
+        <label class="stage-control" for="stage">
+          <span>选关</span>
+          <select id="stage"></select>
+        </label>
+        <button id="start" class="primary" type="button" data-action="start">开始飞花 <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="play-screen" class="play-screen" aria-label="拼诗" hidden>
+      <div class="metrics">
+        <div><small>第 <span id="level"></span> 令</small><strong id="keyword"></strong></div>
+        <div><small>得分</small><strong id="score">0</strong></div>
+        <div><small>连击</small><strong id="combo">0</strong></div>
+        <button type="button" class="icon-button pause" data-action="pause" aria-label="暂停"><i aria-hidden="true"></i></button>
+      </div>
+      <div class="timer" id="timer" role="progressbar" aria-label="剩余时间" aria-valuemin="0"><div id="time-fill"></div><span id="seconds"></span></div>
+
+      <div class="scroll">
+        <div class="attribution" id="attribution"></div>
+        <div id="verse-pair" class="verse-pair">
+          <p id="clue"></p>
+          <div id="slots" class="slots" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="tray">
+        <div class="tray-label"><span>拾字成句</span><span id="progress"></span></div>
+        <div id="board" class="board" aria-label="散字"></div>
+      </div>
+      <footer class="tools">
+        <button type="button" id="hint" data-action="hint"></button>
+        <span id="penalty" class="penalty"></span>
+        <button type="button" class="sound" data-action="sound" aria-pressed="false">音效 · 开</button>
+      </footer>
+      <p id="announcement" class="sr-only" role="status"></p>
+    </section>
+
+    <section id="overlay" class="overlay" aria-labelledby="outcome" hidden>
+      <div class="dialog">
+        <span id="outcome-seal" class="mark" aria-hidden="true"></span>
+        <h2 id="outcome"></h2>
+        <p id="outcome-detail"></p>
+        <button id="continue" type="button" class="primary"></button>
+        <button type="button" class="secondary" data-action="menu">返回选关</button>
+      </div>
+    </section>
+    <noscript>请启用 JavaScript 以游玩。</noscript>
+  </main>
+</body>
+</html>

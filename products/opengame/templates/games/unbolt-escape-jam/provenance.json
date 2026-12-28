@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "unbolt-escape-jam",
+    "title": "Unbolt Escape Jam"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "719cb2149cf9d45000c215cfb5d780c81227cf4f791da67e494d39064d08362c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "85707017980ce7f0a37d34417ca3c11d55222eeb2d6a2df20e005f7df1794a15"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f2980267b69732a09c8eb2af0e8c7d49a702ed2164773a4fac0981a9919154ce"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b242f0c4fc2d21da03b6556af1c6c0074e5c8c0fd0facd73fb6d6b1d39c633d1"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dbc458ae1cb64050765846c0d355a0d16da316d202812fce58d615b3b7dc1f09"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ddfac56b1af2a24db94530aff00e1960534e1a97a5823ea38ec8d2aeefa94dd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "24bd3329a35de44c7d19fb708ba34a9d4f79c1248c544561e597130aafd5d7a9"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7848de5f17f8d4d6b32edaf07845a0d2665b48bf12cd3de527f676ce99a9c45"
+    }
+  ]
+}

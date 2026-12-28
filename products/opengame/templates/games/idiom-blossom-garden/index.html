@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#132d2b">
+  <title>Idiom Blossom Garden · 成语与花语雅集</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="stage" class="stage" data-view="title" aria-label="成语与花语雅集">
+    <canvas id="scene" class="scene" aria-hidden="true"></canvas>
+    <div class="stage-frame" aria-hidden="true"></div>
+
+    <section id="title-view" class="view title-view" aria-labelledby="game-title">
+      <header class="masthead">
+        <div class="imprint"><i class="floret" aria-hidden="true"></i><span>庭 中 小 集</span></div>
+        <p class="english-name" lang="en">Idiom Blossom Garden</p>
+        <h1 id="game-title">成语与花语<span class="title-seal">雅集</span></h1>
+        <p class="title-note">一字落，一花开。</p>
+      </header>
+      <div class="specimen">
+        <span class="specimen-line" aria-hidden="true"></span>
+        <div><b id="specimen-name"></b><span id="specimen-english" lang="en"></span></div>
+      </div>
+      <div class="title-controls">
+        <label class="stage-picker">
+          <span class="stage-number" id="stage-number" aria-hidden="true">01</span>
+          <span class="stage-caption"><small>关卡 <span lang="en">/ STAGE</span></small><strong id="stage-name"></strong></span>
+          <span class="chevron" aria-hidden="true"></span>
+          <select id="level-picker" aria-label="选择关卡"></select>
+        </label>
+        <button id="start" class="primary"><i class="play-mark" aria-hidden="true"></i>入园解谜 <span lang="en">PLAY</span></button>
+        <div class="title-links">
+          <button id="garden-open" class="quiet"><i class="floret" aria-hidden="true"></i>我的花庭 <span id="collection-count"></span></button>
+          <button class="quiet mute" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="game-view" class="view game-view" aria-labelledby="level-title" hidden>
+      <header class="game-header">
+        <button id="pause" class="icon-button" type="button" aria-label="暂停"><i class="pause-mark" aria-hidden="true"></i></button>
+        <div class="level-heading"><p id="chapter"></p><h2 id="level-title" tabindex="-1"></h2></div>
+        <dl class="resources" aria-label="花庭资源">
+          <div><dt aria-label="日光"><i class="sun-dot" aria-hidden="true"></i></dt><dd id="sunlight"></dd></div>
+          <div><dt aria-label="露水"><i class="water-dot" aria-hidden="true"></i></dt><dd id="water"></dd></div>
+        </dl>
+      </header>
+      <div class="play-paper">
+        <div class="board-top">
+          <span class="board-label"><i class="floret" aria-hidden="true"></i> 成语字盘</span>
+          <span id="progress"></span>
+        </div>
+        <div id="board" class="board" role="group" aria-label="成语字盘"></div>
+        <div id="clue" class="clue" aria-live="polite"></div>
+      </div>
+      <div class="word-bench">
+        <div class="bench-top"><span>择字填空</span><span id="chance-list" class="chance-list"></span></div>
+        <div id="tray" class="tray" role="group" aria-label="备选汉字"></div>
+        <div class="bench-bottom">
+          <span id="score"></span>
+          <button id="hint" class="quiet hint" type="button"><i class="sun-dot" aria-hidden="true"></i><span></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="garden-view" class="view garden-view" aria-labelledby="garden-title" hidden>
+      <div class="garden-heading">
+        <button id="garden-close" class="icon-button" aria-label="返回首页"><span aria-hidden="true">‹</span></button>
+        <p lang="en">THE COURTYARD</p>
+        <h2 id="garden-title" tabindex="-1">我的花庭</h2>
+        <p id="garden-total"></p>
+      </div>
+      <div id="plots" class="plots" aria-label="花圃"></div>
+      <p id="garden-note" class="garden-note" aria-live="polite"></p>
+    </section>
+
+    <section id="result-view" class="view result-view" aria-labelledby="result-title" hidden>
+      <div class="result-panel">
+        <div class="result-seal" id="result-seal" aria-hidden="true"></div>
+        <p class="result-kicker" id="result-kicker" lang="en"></p>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-note"></p>
+        <p id="result-score" class="result-score"></p>
+        <button id="result-primary" class="primary" type="button"></button>
+        <button id="result-secondary" class="quiet" type="button"></button>
+      </div>
+    </section>
+
+    <canvas id="effects" class="effects" aria-hidden="true"></canvas>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

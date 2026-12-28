@@ -1,0 +1,25 @@
+.otv-agent-continuation {
+  display: grid;
+  gap: var(--od-space-6);
+  border: 1px solid var(--otv-border-subtle);
+  border-radius: var(--otv-radius-md);
+  padding: var(--od-space-8);
+  font-size: var(--od-text-xs);
+  overflow-wrap: anywhere;
+  max-height: 28vh;
+  overflow-y: auto;
+}
+
+.otv-agent-continuation > div:last-child {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--od-space-6);
+  flex-wrap: wrap;
+}
+
+.otv-agent-task-preview {
+  white-space: pre-wrap;
+  padding: var(--od-space-6);
+  max-height: 13vh;
+  overflow: auto;
+}

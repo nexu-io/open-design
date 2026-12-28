@@ -1,0 +1,135 @@
+name: Publish source update manifest and prebuilt Studio bundle
+run-name: ${{ github.event_name == 'pull_request' && 'Source update dry run' || 'Source update artifacts' }} · ${{ github.sha }}
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Periodic heartbeat keeps latest.json publishedAt fresh on quiet days while reusing immutable bundles.
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+  # Same-repository PRs that change the publisher run a dry run: install, build and package without uploading.
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-source-update.yml
+      - .github/scripts/publish-source-update.mjs
+      - shared/source-update-artifacts.ts
+      - scripts/source-build-state.mjs
+      - scripts/warp-npm-ci.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-update-artifacts-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'nexu-io/opengame' && (
+        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+      )
+    # The locked Pilot and Shelf SDKs come from the internal registry, which rejects
+    # anonymous GitHub runners. Read them through the same Warp rule as CI.
+    environment:
+      name: opengame-ci-npm
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source without LFS media
+        uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 100
+          lfs: false
+          persist-credentials: false
+
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          # Keep internal npm tarballs on the ephemeral runner, out of the shared Actions cache.
+          package-manager-cache: false
+
+      - name: Check whether prebuilt Studio bundle already exists on CDN
+        id: bundle
+        run: node .github/scripts/publish-source-update.mjs --check-bundle
+
+      - name: Fetch the two locked SDK tarballs
+        id: warp
+        if: github.event_name == 'pull_request' || steps.bundle.outputs.bundle_exists != 'true'
+        # Mirrors the warp-tarballs step in ci.yml. Run outside the checkout with the runner's isolated interpreter.
+        shell: /usr/bin/python3 -I {0}
+        working-directory: ${{ runner.temp }}
+        env:
+          OPENGAME_WARP_NPM_BASE_URL: ${{ vars.OPENGAME_WARP_NPM_BASE_URL }}
+          OPENGAME_WARP_NPM_TOKEN: ${{ secrets.OPENGAME_WARP_NPM_TOKEN }}
+        run: |
+          import base64, hashlib, http.client, json, os, re
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          os.umask(0o077)
+          private = Path(os.environ['RUNNER_TEMP']) / 'opengame-ci-npm'
+          private.mkdir(mode=0o700)
+          token = os.environ.pop('OPENGAME_WARP_NPM_TOKEN')
+          if not token or not re.fullmatch(r'[!-~]+', token):
+              raise SystemExit('Missing or invalid Warp credential')
+          base = urlsplit(os.environ['OPENGAME_WARP_NPM_BASE_URL'])
+          if (base.scheme != 'https' or base.netloc != 'warp.powerformer.com' or base.query or base.fragment
+                  or base.path not in ('/w/opengame-ci-npm-read', '/w/opengame-ci-npm-read/')):
+              raise SystemExit('Invalid Warp gateway or rule')
+          packages = json.loads((Path(os.environ['GITHUB_WORKSPACE']) / 'package-lock.json').read_bytes())['packages']
+          for name in ('pilot-sdk', 'shelf-sdk'):
+              entry = packages[f'node_modules/@powerformer-internal/{name}']
+              version, integrity = entry['version'], entry['integrity']
+              if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?', version):
+                  raise SystemExit('Invalid SDK version in lockfile')
+              if not re.fullmatch(r'sha512-[A-Za-z0-9+/]{86}==', integrity):
+                  raise SystemExit('Invalid SDK integrity in lockfile')
+              # HTTPSConnection makes one GET, without automatic redirects, retries, or proxy discovery.
+              conn = http.client.HTTPSConnection(base.hostname, timeout=30)
+              route = f'{base.path.rstrip("/")}/@powerformer-internal/{name}/-/{name}-{version}.tgz'
+              try:
+                  conn.request('GET', route, headers={'X-Warp-Token': token})
+                  response = conn.getresponse()
+                  if response.status != 200:
+                      raise SystemExit(f'Warp SDK fetch failed (HTTP {response.status})')
+                  digest = hashlib.sha512()
+                  with (private / f'{name}.tgz').open('xb') as output:
+                      while chunk := response.read(65536):
+                          digest.update(chunk)
+                          output.write(chunk)
+                  if 'sha512-' + base64.b64encode(digest.digest()).decode('ascii') != integrity:
+                      raise SystemExit('SDK tarball does not match locked integrity')
+              except Exception:
+                  raise SystemExit('Warp SDK fetch failed') from None
+              finally:
+                  conn.close()
+
+      - name: Install locked dependencies when Studio inputs changed
+        if: steps.warp.outcome == 'success'
+        run: node scripts/warp-npm-ci.mjs
+
+      - name: Build Studio outputs when inputs changed
+        if: steps.warp.outcome == 'success'
+        run: npm run build:studio
+
+      - name: Package artifacts without uploading
+        if: github.event_name == 'pull_request'
+        run: node .github/scripts/publish-source-update.mjs --dry-run
+
+      - name: Publish manifest, prebuilt Studio bundle, and incremental git bundle
+        if: github.event_name != 'pull_request'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OPENGAME_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OPENGAME_R2_SECRET_ACCESS_KEY }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          AWS_PAGER: ''
+          MOTION_R2_ENDPOINT: ${{ vars.OPENGAME_R2_ENDPOINT }}
+          MOTION_R2_BUCKET: ${{ vars.OPENGAME_R2_BUCKET }}
+        run: node .github/scripts/publish-source-update.mjs --publish

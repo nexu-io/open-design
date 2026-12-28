@@ -1,0 +1,87 @@
+{
+  "id": "one-stroke-dots",
+  "title": "One Stroke Dots",
+  "description": "Trace a single unbroken glowing line across every tile on the board without lifting your finger or retracing your path across hundreds of clever brain-teasers.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag smoothly from the starting tile across adjacent squares to fill the entire grid in one continuous stroke.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "一笔画连点成线",
+      "description": "抖音超火烧脑一笔画完：从起点出发不回头不重复，一笔串联点亮全场所有格子，看似简单却专治各种不服！",
+      "controls": "从起点方块按住滑动，连续不间断经过并填满地图上的每一个格子即可过关。"
+    },
+    "ja": {
+      "title": "一筆で点を線につなげる",
+      "description": "指を離さず、何百もの頭を使う謎を解きながら、ボード上のすべてのマスに一筋の途切れることのない光る線を引いていきましょう。",
+      "controls": "スタートタイルから隣接するマスに滑らかにドラッグし、一連の動作でマップ上のすべてのマスを埋め尽くせばクリアです。"
+    },
+    "ko": {
+      "title": "한 획으로 점을 이어 선을 만들다",
+      "description": "손가락을 들지도, 그린 선을 다시 그리지도 않고 보드 위의 모든 타일을 따라 하나의 연속된 빛나는 선을 그려보세요. 수백 개의 두뇌를 자극하는 퍼즐들 속에서도 이를 성공적으로 해내세요!",
+      "controls": "시작 타일에서 인접한 타일들을 부드럽게 드래그하여 연속적인 동작으로 맵의 모든 칸을 채우면 클리어됩니다."
+    },
+    "de": {
+      "title": "Punkte in einem Zug",
+      "description": "Zeichne eine einzige, ununterbrochene, leuchtende Linie über alle Felder des Spielfeldes – ohne deinen Finger anzuheben oder deinen Weg wieder zurückzufolgen. Überwinde dabei Hunderte von raffinierten Denkaufgaben.",
+      "controls": "Ziehen Sie geschmeidig von der Ausgangsquadrate aus über angrenzende Quadrate, um das gesamte Gitter mit einem durchgehenden Strich zu füllen."
+    },
+    "fr": {
+      "title": "Des points en un trait",
+      "description": "Tracez une seule ligne lumineuse continue à travers toutes les cases du plateau, sans lever votre doigt ni réitérer votre mouvement, en traversant des centaines de défis intellectuels ingénieux.",
+      "controls": "Faites glisser doucement depuis la case de départ sur les cases adjacentes pour remplir tout le grille en un seul mouvement continu."
+    },
+    "ru": {
+      "title": "Точки одним штрихом",
+      "description": "Нарисуйте единую непрерывную светящуюся линию, проходящую через все клетки доски, не отрывая пальца от экрана и не повторяя свой путь среди сотен умных головоломок.",
+      "controls": "Плавно проведите курсор от начальной клетки через соседние клетки, заполняя таким образом весь лист одним непрерывным движением."
+    },
+    "es": {
+      "title": "Puntos de un trazo",
+      "description": "Traza una única línea brillante y continua a través de cada casilla del tablero, sin levantar el dedo ni repetir el trazo en cientos de desafíos que pondrán a prueba tu inteligencia.",
+      "controls": "Arrastra suavemente desde el cuadrado de inicio a través de los cuadrados adyacentes para llenar toda la cuadrícula en un solo movimiento continuo."
+    },
+    "pt-br": {
+      "title": "Pontos de uma só vez",
+      "description": "Desenhe uma única linha brilhante, contínua, passando por todas as peças do tabuleiro, sem levantar o dedo ou retraçar seu caminho ao longo de centenas de quebra-cabeças inteligentes.",
+      "controls": "Arraste suavemente a partir do quadrado inicial, passando pelos quadrados adjacentes, para preencher toda a grade em um único movimento contínuo."
+    },
+    "it": {
+      "title": "Punti in un tratto",
+      "description": "Traccia una singola linea luminosa ininterrotta su ogni tessera del tabellone, senza mai sollevare il dito o ripetere il percorso lungo centinaia di enigmi intelligenti e stimolanti per il cervello.",
+      "controls": "Trascina dolcemente partendo dal quadratino di partenza attraverso i quadratini adiacenti, fino a riempire l’intera griglia in un unico movimento continuo."
+    },
+    "tr": {
+      "title": "Tek Çizgide Noktalar",
+      "description": "Parmaklarınızı kaldırmadan veya izlediğiniz yolu tekrarlamadan, tahtadaki her bir kare üzerinden kesintisiz, parlayan bir çizgi çizin. Yüzlerce zekice düşünceyi gerektiren bu oyunda, başlangıç noktasından hareketle geriye dönmeden ve tekrarlamadan tüm kareleri birbirine bağlayın. Görünüşte basit olsa da, bu görev her türlü zorluğu altetmeniz için mükemmeldir!",
+      "controls": "Başlangıç karesinden başlayarak komşu karelere doğru pürüzsüz bir şekilde sürükleyin ve tüm ızgarayı tek bir hareketle doldurun."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

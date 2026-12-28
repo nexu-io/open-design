@@ -1,0 +1,87 @@
+{
+  "id": "lipstick-pin-hit",
+  "title": "Lipstick Pin Hit",
+  "description": "Fire glossy lipsticks into a spinning beauty wheel without clipping another tube—nail three escalating rounds to win the glamorous grand prize.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap anywhere to shoot a lipstick cleanly into an open gap on the rotating wheel.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "口红见缝插针",
+      "description": "抖音曾经刷屏全网的口红机见缝插针：瞅准转盘空档连射口红，连闯三关稳稳不碰刀直接带走大奖！",
+      "controls": "看准旋转圆盘上的空位点击屏幕射出口红，成功插满且不碰撞即可闯关。"
+    },
+    "ja": {
+      "title": "口紅で隙間を突く",
+      "description": "回転するビューティーホイールにグロッシーリップスティックを当てながら、他のチューブに当たらないようにしてください。3つのステージをクリアして、華やかなグランプリを獲得しましょう。",
+      "controls": "回転するホイール上の空いたスペースにリップスティックを正確に射込むには、画面の任意の場所をタップしてください。"
+    },
+    "ko": {
+      "title": "립스틱으로 틈새를 찾아서",
+      "description": "다른 립스틱 튜브를 치지 않고 회전하는 뷰티 휠에 립스틱을 연속으로 발사하세요. 세 개의 라운드를 연달아 성공적으로 클리어하면 화려한 대상을 차지할 수 있습니다.",
+      "controls": "회전하는 원판의 빈 곳을 탭하면 화장품을 화면에 나타난 구멍에 정확히 쏘아 넣을 수 있습니다."
+    },
+    "de": {
+      "title": "Lippenstift-Zielwurf",
+      "description": "Feuern Sie glänzende Lipglosses in eine drehende Schönheitsrolle – ohne dabei eine andere Tube zu berühren – und meistern Sie drei aufsteigende Level, um den glamourösen Hauptpreis zu gewinnen.",
+      "controls": "Tippen Sie einfach irgendwo auf dem Bildschirm, um den Lippenstift gezielt in eine freie Lücke auf dem rotierenden Rad zu schießen."
+    },
+    "fr": {
+      "title": "Lancer de rouge à lèvres",
+      "description": "Tirez des rouges à lèvres brillants dans une roue de beauté en rotation sans heurter d’autres tubes : réussissez trois niveaux de plus en plus difficiles pour remporter le prix fabuleux.",
+      "controls": "Tapotez n’importe où pour envoyer un rouge à lèvres dans une ouverture libre sur la roue rotative."
+    },
+    "ru": {
+      "title": "Броски помады",
+      "description": "Выстреливайте блестящие помады в вращающийся барабан, не задевая при этом другие тюбики – пройдите три уровня подряд и выиграйте грандиозный приз.",
+      "controls": "Нажмите в любом месте экрана, чтобы аккуратно выпустить помаду в свободное пространство на вращающемся диске."
+    },
+    "es": {
+      "title": "Lanzamiento de pintalabios",
+      "description": "Dispara lápices labiales brillantes dentro de un giratorio de belleza sin rozar ninguna otra botella; supera tres rondas cada vez más desafiantes para ganar el espectacular premio mayor.",
+      "controls": "Toca en cualquier lugar para disparar el lápiz labial y introducirlo con precisión en un espacio libre del disco giratorio."
+    },
+    "pt-br": {
+      "title": "Arremesso de batom",
+      "description": "Dispare batons brilhantes em uma roda giratória de beleza sem acertar nenhum outro tubo – complete três rodadas progressivas para ganhar o grande prêmio deslumbrante.",
+      "controls": "Toque em qualquer lugar para atirar o batom em um espaço vazio no disco rotativo."
+    },
+    "it": {
+      "title": "Lancio del rossetto",
+      "description": "Spara rossetti lucidi in un cerchio rotante senza colpire altre confezioni: supera tre livelli sempre più difficili per vincere il premio principale davvero affascinante.",
+      "controls": "Tocca qualsiasi punto dello schermo per sparare un rossetto nel foro libero presente sulla ruota rotante. Devi colpire il bersaglio con precisione, senza causare collisioni, per superare il livello."
+    },
+    "tr": {
+      "title": "Ruj Fırlatma",
+      "description": "Diğer tüpleri çarpmadan parlak rujları dönen bir güzellik tekerleğine fırlatın; üç aşamalı bu yarışmayı başarıyla tamamlayarak göz kamaştırıcı büyük ödülü kazanın!",
+      "controls": "Dönen tekerlek üzerindeki boşluğa doğru ekranı tıklayarak ruju hedefe isabet ettirin; rujun tüm boşlukları doldurması ve çarpışmaması gerekiyor."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

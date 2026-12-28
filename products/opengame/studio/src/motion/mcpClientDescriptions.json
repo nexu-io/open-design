@@ -1,0 +1,35 @@
+{
+  "codex": {
+    "badge": "CLI & App",
+    "summary": "Connect Codex CLI or desktop via local stdio MCP to build and edit projects in your workspace.",
+    "cloudSummary": "Connect Codex CLI or desktop via Streamable HTTP MCP to build and edit projects in your workspace."
+  },
+  "claude": {
+    "badge": "CLI",
+    "summary": "Add OpenMotion MCP in Claude Code to create motion scenes, manage assets and review drafts."
+  },
+  "cursor": {
+    "badge": "MCP Config",
+    "summary": "Merge the local MCP server snippet into Cursor settings to drive OpenMotion from Agent chat.",
+    "cloudSummary": "Add the Streamable HTTP MCP server to Cursor settings to drive OpenMotion from Agent chat."
+  },
+  "deepseek": {
+    "badge": "Harness",
+    "summary": "Attach OpenMotion to DeepSeek Harness as a Cordis MCP plugin for long-running video tasks."
+  },
+  "desktop": {
+    "badge": "Desktop",
+    "summary": "Configure Claude Desktop local MCP JSON to discover templates, Skills and workspace tools.",
+    "cloudSummary": "Connect Claude Desktop via Streamable HTTP MCP to discover templates, Skills and workspace tools."
+  },
+  "chatgpt": {
+    "badge": "Cloud",
+    "summary": "Connect ChatGPT over HTTPS Streamable HTTP MCP with OAuth to drive your cloud workspace."
+  },
+  "mcp": {
+    "badge": "stdio",
+    "cloudBadge": "HTTP",
+    "summary": "Use the standard local stdio MCP configuration or Streamable HTTP with any compatible client.",
+    "cloudSummary": "Connect any MCP-compatible client to your workspace using Streamable HTTP MCP."
+  }
+}

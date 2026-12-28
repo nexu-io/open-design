@@ -1,0 +1,15 @@
+.close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.close:focus-visible {
+  outline: 2px solid var(--close-outline-color, #202020);
+  outline-offset: var(--close-outline-offset, 2px);
+}

@@ -1,0 +1,54 @@
+# Protect CI/CD workflows, container build/deploy definitions, release tooling,
+# and dependency/runtime lockfiles that control automated releases.
+/.github/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/deploy/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.dockerignore @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/package.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/package-lock.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/scripts/runtime-lock.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/scripts/runtime-*.mjs @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/scripts/release-version.mjs @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/scripts/install-guide.mjs @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/scripts/package-npm.mjs @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/integrations/dsh/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+
+# Protect cloud backend services, database migrations, auth/security middleware,
+# server entrypoints, and model gateway adapters while keeping Studio UI (`studio/src/`) open.
+/src/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @chenlele-cll @hust2018 @AmyShang-alt @ivy-ting
+/server.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @chenlele-cll @hust2018 @AmyShang-alt @ivy-ting
+/gateway/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @chenlele-cll @hust2018 @AmyShang-alt @ivy-ting
+
+# Protect security gate rules, preview sandboxing, and untrusted media/game runtime boundaries.
+/.security/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt
+/scripts/check-security.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt
+/scripts/security-scan-utils.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt
+/tests/security-gate.test.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt
+/shared/design-catalog-http.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @chenlele-cll @hust2018 @AmyShang-alt
+/preview.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @chenlele-cll @hust2018 @AmyShang-alt
+/game-projects.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @chenlele-cll @hust2018 @AmyShang-alt
+/design-projects.ts @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @chenlele-cll @hust2018 @AmyShang-alt
+/studio/src/design/DesignProjectEditor.tsx @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt
+
+# Use the existing build owners for harness configuration and generated hooks.
+/.harness/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.node-version @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.oxlintrc.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/oxlint-suppressions.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/knip.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.gitattributes @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/CLAUDE.md @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.agents/hooks.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.codex/hooks.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.codex/rules/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.claude/settings.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.agents/skills/od-feature-intake/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.agents/skills/od-pre-pr-review/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.claude/skills/od-feature-intake/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.claude/skills/od-pre-pr-review/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+
+# Pullfrog review workflow and agent instruction/MCP files.
+/REVIEW.md @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+AGENTS.md @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+CLAUDE.md @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+.mcp.json @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting
+/.github/workflows/pullfrog.yml @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao @AmyShang-alt @ivy-ting

@@ -1,0 +1,51 @@
+# Internal-only headless Services for Prometheus scraping of worker-media and worker-render (port 9090).
+# Neither Service is exposed via Ingress; NetworkPolicy restricts ingress on port 9090 strictly to
+# the `refly-observability` namespace.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openmotion-worker-media-metrics
+  namespace: openmotion
+  labels:
+    app.kubernetes.io/name: openmotion-worker-media
+    app.kubernetes.io/component: worker-media
+    app.kubernetes.io/part-of: openmotion
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9090"
+    prometheus.io/path: "/metrics"
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: openmotion-worker-media
+    app.kubernetes.io/component: worker-media
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openmotion-worker-render-metrics
+  namespace: openmotion
+  labels:
+    app.kubernetes.io/name: openmotion-worker-render
+    app.kubernetes.io/component: worker-render
+    app.kubernetes.io/part-of: openmotion
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9090"
+    prometheus.io/path: "/metrics"
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: openmotion-worker-render
+    app.kubernetes.io/component: worker-render
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP

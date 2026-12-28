@@ -1,0 +1,87 @@
+{
+  "id": "save-the-chick",
+  "title": "Save the Chick",
+  "description": "Outsmart sneaky foxes and tricky traps to rescue adorable baby chicks—solve clever physics puzzles and guide every fluffy chick safely back to the coop.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or drag interactive blocks, ropes, and barriers to clear a safe path and protect the chicks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "救救小鸡",
+      "description": "超萌益智闯关救救小鸡：动脑破解机关陷阱、智斗偷鸡坏狐狸，把每一只呆萌小黄鸡平安护送回鸡窝！",
+      "controls": "点击或拖动关卡机关障碍，巧用物理路径化解危险，成功救出全部小鸡。"
+    },
+    "ja": {
+      "title": "チキンを救って",
+      "description": "ずる賢いキツネや厄介なトラップを出し抜いて、可愛らしいひよこたちを救出しよう！巧妙な物理パズルを解きながら、ふわふわのひよこたちを一匹も無事に巣に連れ戻そう。",
+      "controls": "タップまたはドラッグしてインタラクティブなブロック、ロープ、障害物を動かし、安全な道を作り出してヒナたちを守りましょう。"
+    },
+    "ko": {
+      "title": "구해줘, 아기 닭들아",
+      "description": "교활한 여우들과 위험한 함정들을 물리치고 귀여운 병아리들을 구해내세요! 영리한 물리 퍼즐을 풀며 모든 병아리들을 안전하게 둥지로 인도해 주세요.",
+      "controls": "탭하거나 드래그하여 상호작용하는 블록, 로프, 장애물들을 이용해 안전한 경로를 만들어 모든 병아리를 구해내세요."
+    },
+    "de": {
+      "title": "Rette die Küken",
+      "description": "Übertreffe listige Füchse und raffinierte Fallen, um entzückende Küken zu retten – löse clevere Physikrätsel und führe jedes flauschige Küken sicher zurück in den Hühnerstall!",
+      "controls": "Tippen oder ziehen Sie interaktive Blöcke, Seile und Barrieren, um einen sicheren Weg zu bahnen und die Küken zu schützen."
+    },
+    "fr": {
+      "title": "Sauvez les poussins",
+      "description": "Déjouez les renards sournois et les pièges vicieux pour sauver les adorables poussins : résolvez des énigmes physiques ingénieuses et guidez chaque petit poussin duveteux en sécurité jusqu’au poulailler.",
+      "controls": "Cliquez ou faites glisser les blocs interactifs, les cordes et les obstacles pour dégager un chemin sûr et protéger les poussins."
+    },
+    "ru": {
+      "title": "Спасите цыплят",
+      "description": "Обманьте хитрых лис и опасные ловушки, чтобы спасти милых цыпляток! Решайте умные физические головоломки и помогите каждому пушистому цыпленку безопасно добраться до клетки.",
+      "controls": "Нажимайте или перетаскивайте интерактивные блоки, веревки и препятствия, чтобы проложить безопасный путь и спасти всех цыплят."
+    },
+    "es": {
+      "title": "Salva a los pollitos",
+      "description": "Supera a las zorras astutas y a las trampas engañosas para rescatar a los adorables pollitos: resuelve ingeniosos acertijos de física y guía a cada uno de ellos de vuelta al nido en total seguridad.",
+      "controls": "Haz clic o arrastra los bloques interactivos, las cuerdas y las barreras para despejar un camino seguro y proteger a los pollitos."
+    },
+    "pt-br": {
+      "title": "Salve os Filhotes de Galinha",
+      "description": "Superfique mais esperto do que as raposas astutas e as armadilhas enganosas para salvar os adoráveis pintinhos! Resolva quebra-cabeças baseados em princípios físicos e ajude cada um desses pintinhos fofos a voltar em segurança para o galinheiro.",
+      "controls": "Clique ou arraste blocos interativos, cordas e barreiras para abrir um caminho seguro e proteger os pintinhos."
+    },
+    "it": {
+      "title": "Salva i pulcini",
+      "description": "Supera le astute volpi e le trappole ingegnose per salvare adorabili pulcini: risolvi enigmi basati su principi fisici e guida ogni pulcino soffice e tenero in salvo fino al nido.",
+      "controls": "Tocca o trascina i blocchi interattivi, le corde e le barriere per creare un percorso sicuro e proteggere i pulcini."
+    },
+    "tr": {
+      "title": "Küçük Tavukları Kurtarın",
+      "description": "Sinsi tilkileri ve zehirli tuzakları alteterek sevimli yavru tavukları kurtarın; zekice fizik bulmacalarını çözün ve her bir tüylü yavru tavuğu güvenle yuvalarına ulaştırın!",
+      "controls": "Etkileşimli bloklara, iplere ve engellere tıklayın veya sürükleyin; güvenli bir yol açın ve tüm civcivleri koruyun."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

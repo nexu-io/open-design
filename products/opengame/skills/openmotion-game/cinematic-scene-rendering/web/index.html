@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Scene study</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { margin: 0; }
+    main { width: 100vw; height: 100svh; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    [role=status] { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 1em; }
+    [hidden] { display: none; }
+  </style>
+  <script type="importmap">{"imports":{"three":"./vendor/build/three.module.min.js","three/addons/":"./vendor/examples/jsm/"}}</script>
+</head>
+<body>
+  <main><p role="status">Loading scene…</p></main>
+  <noscript>Enable JavaScript to explore this scene.</noscript>
+  <script type="module" src="./viewer.mjs"></script>
+</body>
+</html>

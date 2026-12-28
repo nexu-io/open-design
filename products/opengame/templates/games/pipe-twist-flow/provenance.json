@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pipe-twist-flow",
+    "title": "Pipe Twist Flow"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b9e726816bf70807a85dd3892c6a1280a0fbe4015906cb43415a6c3e38d56f0b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aa649002db0c9e72a3be7911fb6de32e39ffe19863131da5acd873e2274387cc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1b30b868d9594f192dc0a6b76fee790b8609f6caba93e4c1018c2aa7ca73d807"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5077ba9dcc3fa598ad89f125c6bbb10f13af53c3dbcf4829ced36ca3aa3fb0b2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9173e051562b99d3cd57eaff2f929cd7aa486806f8bf9c1f727da58cd395bab7"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4cd2ac1d6a9f3034e867a6ae11cc89b1014201c19ba03bca0792b08a3e67dc56"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "65e5c8742aae9defbc4bcce1d415e00a56ab626e6b1d6db241e9adec8556eac5"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f73315ab69e1221e6cef745324887dfdd7345a822a99fc205bc082d99f4a5a3"
+    }
+  ]
+}

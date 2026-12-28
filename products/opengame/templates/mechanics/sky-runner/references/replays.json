@@ -1,0 +1,101 @@
+{
+  "cases": [
+    {
+      "id": "change-lane",
+      "label": "Change to the reward lane and earn ten points",
+      "labelZh": "换到奖励车道并获得十分",
+      "actions": [
+        1,
+        2,
+        1,
+        3,
+        5,
+        60,
+        92.7,
+        [
+          {
+            "lane": 1,
+            "z": 0.88,
+            "type": "block"
+          },
+          {
+            "lane": 2,
+            "z": 0.88,
+            "type": "coin"
+          }
+        ]
+      ],
+      "expected": {
+        "score": 102,
+        "phase": "warmup",
+        "hits": 1,
+        "result": null
+      },
+      "detail": "Change to the reward lane and earn ten points.",
+      "detailZh": "换到奖励车道并获得十分。"
+    },
+    {
+      "id": "stay-lane",
+      "label": "Stay in the obstacle lane and lose a shield",
+      "labelZh": "留在障碍车道会损失护盾",
+      "actions": [
+        1,
+        1,
+        1,
+        3,
+        5,
+        60,
+        92.7,
+        [
+          {
+            "lane": 1,
+            "z": 0.88,
+            "type": "block"
+          },
+          {
+            "lane": 2,
+            "z": 0.88,
+            "type": "coin"
+          }
+        ]
+      ],
+      "expected": {
+        "score": 92,
+        "phase": "warmup",
+        "hits": 2,
+        "result": null
+      },
+      "detail": "Stay in the obstacle lane and lose a shield.",
+      "detailZh": "留在障碍车道会损失护盾。"
+    },
+    {
+      "id": "last-shield",
+      "label": "A collision on the final tick can still end the run",
+      "labelZh": "最后一刻撞掉护盾仍会失败",
+      "actions": [
+        1,
+        1,
+        2,
+        3,
+        60,
+        60,
+        4900,
+        [
+          {
+            "lane": 1,
+            "z": 0.88,
+            "type": "block"
+          }
+        ]
+      ],
+      "expected": {
+        "score": 4900,
+        "phase": "traffic",
+        "hits": 3,
+        "result": "loss"
+      },
+      "detail": "A collision on the final tick can still end the run.",
+      "detailZh": "最后一刻撞掉护盾仍会失败。"
+    }
+  ]
+}

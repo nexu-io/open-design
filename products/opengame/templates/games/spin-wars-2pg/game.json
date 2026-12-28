@@ -1,0 +1,80 @@
+{
+  "id": "spin-wars-2pg",
+  "title": "Spin Wars",
+  "description": "Spin Wars 2PG is a local two-player battle fought in a spinning arena. Go head to head with a friend, using positioning, collisions, and careful timing to knock the other player off balance, and win each round by being the last one left spinning.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/17eb336677e77b86c05165486d8e76b49e33279125eae9e4f420e6d502f09db1",
+  "entry": "index.html",
+  "controls": "Tap or swipe to control your spinner and follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "双人陀螺大作战",
+      "description": "《双人陀螺大作战》是一款在旋转竞技场中展开的本地双人对战游戏。与好友正面交锋，巧妙运用走位、撞击与精准时机令对手失去平衡，坚持旋转到最后即可赢下每一回合。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スピン・ウォーズ",
+      "description": "『スピン・ウォーズ 2PG』は、回転するアリーナで繰り広げるローカル2人対戦バトルです。友達と1対1で向き合い、位置取りや衝突、絶妙なタイミングを駆使して相手のバランスを崩し、最後まで回転し続けてラウンドを制しましょう。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "스핀 워즈",
+      "description": "스핀 워즈 2PG는 회전하는 아레나에서 펼치는 로컬 2인 대전 배틀 게임입니다. 친구와 정면 승부를 벌이며 자리 잡기와 충돌, 정확한 타이밍으로 상대의 균형을 무너뜨리고 마지막까지 살아남아 라운드를 승리하세요.",
+      "controls": "터치하거나 스와이프해 조작하며 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Spin Wars",
+      "description": "Spin Wars 2PG ist ein lokales Zwei-Spieler-Duell in einer rotierenden Arena. Tritt direkt gegen einen Freund an, nutze Positionierung, Zusammenstöße und genaues Timing, um den anderen aus dem Gleichgewicht zu bringen, und gewinne jede Runde als Letzter im Ring.",
+      "controls": "Zum Spielen tippen oder wischen und den Hinweisen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Spin Wars",
+      "description": "Spin Wars 2PG est un duel local à deux joueurs dans une arène tournante. Affrontez un ami en face à face en jouant sur le placement, les collisions et le timing pour déséquilibrer votre adversaire et remporter chaque manche en restant le dernier à tourner.",
+      "controls": "Touchez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Spin Wars",
+      "description": "Spin Wars 2PG — локальная битва для двоих игроков на вращающейся арене. Сразитесь с другом лицом к лицу: выбирайте позицию, сталкивайтесь и ловите момент, чтобы сбить соперника с равновесия и остаться последним крутящимся на арене.",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Spin Wars",
+      "description": "Spin Wars 2PG es una batalla local para dos jugadores ambientada en una arena giratoria. Enfréntate cara a cara con un amigo usando la posición, los choques y el momento justo para desestabilizar al rival y ganar cada ronda siendo el último en seguir girando.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Spin Wars",
+      "description": "Spin Wars 2PG é uma batalha local para dois jogadores em uma arena giratória. Enfrente um amigo usando posicionamento, colisões e tempo preciso para desequilibrar o adversário e vencer cada rodada sendo o último a continuar girando.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Spin Wars",
+      "description": "Spin Wars 2PG è una sfida locale per due giocatori in un'arena rotante. Affronta un amico testa a testa usando posizionamento, collisioni e tempismo per far perdere l'equilibrio all'avversario e vincere ogni round restando l'ultimo a girare.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Spin Wars",
+      "description": "Spin Wars 2PG, dönen bir arenada geçen iki kişilik yerel bir kapışma oyunudur. Bir arkadaşınızla karşı karşıya gelin; konumlanma, çarpışmalar ve doğru zamanlamayı kullanarak rakibinizin dengesini bozun ve ayakta kalan son kişi olarak her raundu kazanın.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

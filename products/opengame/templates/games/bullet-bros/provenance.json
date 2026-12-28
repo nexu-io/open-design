@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bullet-bros",
+    "title": "Bullet Bros"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c2962e9ab8fd702217f09c5cac91f662f7cd89546297ab8a4774b67ea98699e6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c9bc821dbd694f0a23dd90110f315efc2f733aae729d29e1b4e713ddae19287"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3669bde35976ec508336db6e59743c93b2d98fe98b72da453ad4ecc385d74ecc"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "64735f68cbf7a4dfa99ea9b3f7aa50e4fbb0632145cfa3591c20389ef6833461"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "18b643e2a2c6738fbe1995ab1f041f576d94f5385ca1d48ec19c3e29c75eca18"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3a658dc7881fe2a877e17bd5456f9bcb3af9b68ac54c91352f3668f058fcd77"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "61d6f487e09e63272352da1a749c6fd97bf2dffc773770ad204aeb893cf2d154"
+    }
+  ]
+}

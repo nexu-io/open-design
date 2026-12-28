@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "meme-spotter-king",
+    "title": "Meme Spotter King"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "07bf936d61de9b09306b8f355eeb4f41bfcb5612a1567def82b2464c46f33900"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5a01a2a2d35fc868401f3bb5d62a717ee27c6538f3a7c34b47dc034566a65a14"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0e99c05a42382d324585b36a2301b04a3ea606945fd7d697cb2bd843a3f22edd"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b02bd86aa147b5657ef2f963aa4dcb836cb25515fd47bf66b816b6b03bf7ffa7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a72cdc1a7d07cfe766b386209041f593a2909ee3e9ae69b42af7a06bb36578dd"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ef3684ae856f6df3fa0d1bb2962449c8009ef7dc89ecce393ce6a195a50e104"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc84718f0e03e62ba8bea472bd94707170440330475d0c1efbf0f2556604cb7a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9744ce6265aee21c77e268f136dce1eb89c80bd522d9eeddbd914ae56ffc9b12"
+    }
+  ]
+}

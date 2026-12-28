@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "comeback-life-quest",
+    "title": "Comeback Life Quest"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4385a30dc14d26a61d8f70e9cf9a2fdee1d3c32b96b68d15860932b761e47d90"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "39ce9ea678031ed167b7d120ebd92fe76c2d8cd7445cb14f19a98542e3de4e6e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "14828d5c3fa1b77d9b106638964ed40432ec11b7783b0afa14967994a3f75e04"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a4db5dc11fd00acc48d1f72b42b35dbfa19568c8d475e403524343c602f1e87a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e19cab91717df1b469bac1038557c9976f246a69e295196a13a17b5793894c0"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef20fcdb8ed66d4c7378f14152957291980b9b9e8ae6e63b7957755a67162cc9"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "32e8e89388be2c8f8764da75df8670d813e421513dbcb212f573ed7e7a02bb3b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f1b7aa1f23582592af60ca4ad98962d969d51c1131256498572a29f85405f59f"
+    }
+  ]
+}

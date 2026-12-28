@@ -1,0 +1,89 @@
+{
+  "id": "village-defense",
+  "title": "Village Defense",
+  "description": "Collect gear chests, deploy hero skills, and upgrade tower defenses to protect your peaceful meadow village from relentless monster waves.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Open starter chests to equip gear, tap Battle to start defending, and choose roguelite skill upgrades between monster waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "村庄保卫战",
+      "description": "轻肉鸽策略塔防：开局免费抽装备宝箱强化战力，排兵布阵并挑选局内技能流派，守卫村庄抵御怪物狂潮。",
+      "controls": "先领取装备宝箱并穿戴强化，点击开始游戏进入战斗，击杀怪物升级后三选一强化技能守住防线。"
+    },
+    "ja": {
+      "title": "村の防衛戦",
+      "description": "装備ボックスを集め、ヒーロースキルを使いこなし、塔の防御力を強化して、荒れ狂うモンスターの波から平和なあなたの村を守り抜きましょう。",
+      "controls": "スターターチェストを開いて装備を装着し、「Battle」をタップして防御を開始しましょう。モンスターの波が来るたびに、ローグライトスタイルのスキルアップを3つの中から選んで防御線を守りましょう。"
+    },
+    "ko": {
+      "title": "마을 방어전",
+      "description": "장비 상자를 수집하고 영웅 스킬을 활용하며 타워 방어 시설을 업그레이드하여 평화로운 마을을 끊임없이 몰려드는 몬스터들로부터 지켜내세요.",
+      "controls": "스타터 상자를 열어 장비를 장착한 후 ‘배틀’을 클릭하여 방어를 시작하세요. 몬스터 wave가 오는 동안 로그라이트 스킬 업그레이드 중 하나를 선택하여 사용하세요."
+    },
+    "de": {
+      "title": "Dorfverteidigung",
+      "description": "Sammle Ausrüstungskisten ein, setze Heldenfähigkeiten ein und verbessere die Turmverteidigungen, um dein idyllisches Dorf vor den anstürmenden Monsterwellen zu schützen.",
+      "controls": "Öffnen Sie die Startboxen, um Ausrüstung zu erhalten, tippen Sie auf „Battle“, um mit dem Verteidigungsmodus zu beginnen, und wählen Sie während der Monsterwellen die gewünschten Fähigkeitsupgrades aus."
+    },
+    "fr": {
+      "title": "Défense du village",
+      "description": "Collectez des coffres d’équipement, activez les compétences des héros et améliorez les défenses des tours pour protéger votre paisible village de prairies des vagues incessantes de monstres.",
+      "controls": "Ouvrez les coffres de départ pour équiper votre équipement, cliquez sur « Commencer le combat » pour entrer en action, et sélectionnez parmi les améliorations de compétences disponibles entre les vagues de monstres."
+    },
+    "ru": {
+      "title": "Защита деревни",
+      "description": "Собирайте сундуки с снаряжением, применяйте способности героев и модернизируйте оборонительные башни, чтобы защитить ваше спокойное сельское поселение от неумолимых волн монстров.",
+      "controls": "Откройте начальные ящики, чтобы получить снаряжение и усилить своих персонажей, нажмите «Начать бой», чтобы приступить к защите, и выбирайте улучшения навыков в стиле рогалайта между волнами монстров."
+    },
+    "es": {
+      "title": "Defensa del Pueblo",
+      "description": "Reúne cajas de equipo, activa las habilidades de los héroes y mejora las defensas de las torres para proteger a tu tranquilo pueblo de praderas de las oleadas incesantes de monstruos.",
+      "controls": "Abre los cofres iniciales para equiparte con el equipo adecuado, pulsa “Batalla” para comenzar a defender y elige las mejoras de habilidades específicas de este estilo de juego entre cada oleada de monstruos."
+    },
+    "pt-br": {
+      "title": "Batalha pela Defesa da Aldeia",
+      "description": "Colete caixas de equipamentos, active as habilidades dos heróis e aprimore as defesas das torres para proteger sua pacífica vila no campo contra as ondas incessantes de monstros.",
+      "controls": "Abra as caixas iniciais para equipar-se com itens, clique em “Batalha” para começar a defender e escolha as melhorias de habilidades no estilo roguelite entre as ondas de monstros."
+    },
+    "it": {
+      "title": "Difesa del Villaggio",
+      "description": "Raccogli i baule di equipaggiamento, attiva le abilità dei tuoi eroi e potenzia le difese delle torri per proteggere il tuo tranquillo villaggio di prati dalle ondate incessanti di mostri.",
+      "controls": "Apri i bauli iniziali per equipaggiarti con l’attrezzatura necessaria, fai clic su “Inizia battaglia” per cominciare a difendere e scegli tra le varie opzioni di potenziamento delle abilità nel corso delle ondate di mostri."
+    },
+    "tr": {
+      "title": "Köy Savunması",
+      "description": "Ekipman sandıklarını toplayın, kahraman yeteneklerini kullanın ve kule savunmalarını geliştirin; huzurlu köyünüzü acımasız canavar dalgalarından koruyun.",
+      "controls": "Ekipmanları almak için başlangıç sandıklarını açın, savunmaya başlamak için “Savaşa Başla”ya tıklayın ve canavar dalgaları arasında Roguelite tarzı yetenek geliştirmelerinden birini seçin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

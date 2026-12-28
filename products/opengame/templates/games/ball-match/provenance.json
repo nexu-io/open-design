@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ball-match",
+    "title": "Jelly Ball Chain Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9670ab216ad31c3da1d0cda5d141805a81c5f15543f433eb98707fb6f8e27a71"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "7203fe96c5f24ff6e2cef3c613250f265f38d041849e00362f6b4df643c6dd8e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7edefc433a3aaa9d8d2967168f69c2adb7be717d0892fd971b3a4aaabc7d14d9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "16d907f2402d9b8285eace92c10a9e60eb6bda5e2904d6b4ab774e8f0dbfe3da"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e24134e081c83eac81b24a2fac3ffde78de1e3ccee91a50e8653da7825614861"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f41265ddd10c4ffbb9628cc71d73b8e45831d418342105c6556f66a2f35c9694"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3425a705c0863583f3cf24d6db66cb2e431b30b6f6612711794a24bd7cb6052d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0b1d9eb68f28d1adf3eb1cbdcc64ccc3eb8ca846d31c728f082c6d1575f2792e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ceedf39902fcce39bbcf92044e59374be98420e3f930c3a36a2a6b1e4388502d"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

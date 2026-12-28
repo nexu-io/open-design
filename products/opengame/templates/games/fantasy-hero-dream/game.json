@@ -1,0 +1,79 @@
+{
+  "id": "fantasy-hero-dream",
+  "title": "Fantasy Hero Quest",
+  "description": "Assemble a fantasy party of mages and knights, clear enchanted stages, and awaken heroic ultimates in a classic adventure RPG.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to advance stages, activate hero skills when ready, and upgrade party equipment between battles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "幻想英雄梦 RPG",
+      "description": "二次元奇幻冒险 RPG：集结骑士与魔法师小队闯荡奇幻大陆，强化角色装备释放华丽必杀技。",
+      "controls": "点击出战闯关，战斗中触发英雄大招并持续升级角色与装备。"
+    },
+    "ja": {
+      "title": "ファンタジー英雄クエスト",
+      "description": "騎士や魔法使いのパーティを編成して幻想世界を冒険し、華麗な必殺技で強敵に挑む王道アニメ風RPG。",
+      "controls": "タップでステージを進め、チャージが溜まった英雄スキルを発動しながら装備と仲間を強化しよう。"
+    },
+    "ko": {
+      "title": "판타지 히어로 퀘스트",
+      "description": "마법사와 기사로 판타지 파티를 꾸려 마법의 스테이지를 돌파하고 영웅 궁극기를 각성시키는 클래식 모험 RPG.",
+      "controls": "탭하여 스테이지를 진행하고 준비된 영웅 스킬을 발동하며 전투 사이에 파티 장비를 업그레이드하세요."
+    },
+    "es": {
+      "title": "Aventura de Héroes Fantásticos",
+      "description": "Reúne un grupo de magos y caballeros, supera fases encantadas y despierta ataques definitivos en un clásico RPG de aventura.",
+      "controls": "Toca para avanzar por las fases, activa habilidades de héroe cuando estén listas y mejora el equipo del grupo entre batallas."
+    },
+    "fr": {
+      "title": "Quête des Héros Fantastiques",
+      "description": "Rassemblez un groupe de mages et de chevaliers, traversez des contrées enchantées et éveillez des attaques ultimes dans ce RPG d'aventure.",
+      "controls": "Touchez pour progresser dans les niveaux, déclenchez les compétences prêtes et améliorez l'équipement de votre équipe."
+    },
+    "de": {
+      "title": "Fantasie-Heldenreise",
+      "description": "Stelle eine Fantasy-Gruppe aus Magiern und Rittern zusammen, meistere verzauberte Stufen und erwecke heldenhafte Ultimates in diesem Abenteuer-RPG.",
+      "controls": "Tippe, um Stufen voranzuschreiten, aktiviere bereite Heldenfähigkeiten und verbessere die Ausrüstung deiner Gruppe zwischen Kämpfen."
+    },
+    "pt-br": {
+      "title": "Jornada dos Heróis Fantásticos",
+      "description": "Monte um grupo de magos e cavaleiros, vença fases encantadas e desperte golpes supremos neste clássico RPG de aventura.",
+      "controls": "Toque para avançar nas fases, ative habilidades dos heróis quando prontas e melhore os equipamentos do grupo entre lutas."
+    },
+    "ru": {
+      "title": "Квест Фэнтези-Героев",
+      "description": "Соберите отряд магов и рыцарей, пройдите зачарованные этапы и пробудите героические ультимейты в классической приключенческой RPG.",
+      "controls": "Нажимайте для прохождения этапов, активируйте готовые навыки героев и улучшайте снаряжение отряда между боями."
+    },
+    "it": {
+      "title": "Avventura Eroi Fantasy",
+      "description": "Raduna una squadra di maghi e cavalieri, supera livelli incantati e risveglia mosse finali eroiche in un classico RPG d'avventura.",
+      "controls": "Tocca per avanzare nei livelli, attiva le abilità degli eroi quando sono pronte e potenzia l'equipaggiamento tra le battaglie."
+    },
+    "tr": {
+      "title": "Fantastik Kahraman Macerası",
+      "description": "Büyücüler ve şövalyelerden oluşan bir ekip kurun, büyülü bölümleri aşın ve bu klasik macera RPG'sinde nihai güçleri uyandırın.",
+      "controls": "Bölümlerde ilerlemek için dokunun, hazır olduğunda kahraman yeteneklerini kullanın ve savaşlar arasında ekipmanı geliştirin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-rpg-idle",
+    "format-anime"
+  ],
+  "genreId": "story"
+}

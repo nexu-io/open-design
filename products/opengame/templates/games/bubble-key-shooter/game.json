@@ -1,0 +1,80 @@
+{
+  "id": "bubble-key-shooter",
+  "title": "Retro Bubble Cannon",
+  "description": "Aim your arcade cannon with precision and blast colorful bubble formations before they drop to the floor.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use left/right arrows or mouse/touch aim to rotate the launcher and shoot matching bubbles to pop clusters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "经典键盘泡泡射击",
+      "description": "复古街机泡泡炮台射击：支持键盘与点触精准瞄准，发射同色泡泡引爆连锁消除清屏！",
+      "controls": "方向键或滑动调整炮口角度，空格或点击发射泡泡凑齐三消。"
+    },
+    "ja": {
+      "title": "レトロ・バブルキャノン",
+      "description": "アーケード砲台で狙い澄まし、迫りくるカラフルなバブル群を連鎖爆破で一掃する爽快シューター！",
+      "controls": "方向キーやドラッグで砲台の角度を合わせ、同色バブルを撃ち込んでまとめて消去しよう。"
+    },
+    "ko": {
+      "title": "레트로 버블 캐논",
+      "description": "정밀한 아케이드 대포로 화려한 버블 진영이 바닥에 닿기 전에 연쇄 폭파로 쓸어버리세요!",
+      "controls": "방향키나 마우스/터치로 발사각을 맞추고 같은 색 버블을 쏴서 터뜨리세요."
+    },
+    "es": {
+      "title": "Cañón de Burbujas Retro",
+      "description": "Apunta con precisión tu cañón arcade y revienta formaciones de burbujas de colores antes de que toquen el suelo.",
+      "controls": "Usa las flechas o apunta con toque/ratón para girar el lanzador y disparar burbujas del mismo color."
+    },
+    "fr": {
+      "title": "Canon à Bulles Rétro",
+      "description": "Visez avec précision grâce à votre canon arcade et faites éclater les grappes colorées avant qu'elles n'atteignent le bas.",
+      "controls": "Utilisez les flèches ou le tactile pour orienter le canon et tirer des bulles assorties."
+    },
+    "de": {
+      "title": "Retro-Blasenkanone",
+      "description": "Ziele präzise mit deiner Arcade-Kanone und sprenge bunte Blasenformationen, bevor sie den Boden erreichen.",
+      "controls": "Drehe die Kanone per Pfeiltasten oder Touch und schieße gleichfarbige Blasen ab, um Gruppen platzen zu lassen."
+    },
+    "pt-br": {
+      "title": "Canhão de Bolhas Retrô",
+      "description": "Mire com precisão seu canhão arcade e estoure formações coloridas de bolhas antes que alcancem o chão.",
+      "controls": "Use as setas ou mire no toque/mouse para girar o lançador e disparar bolhas iguais."
+    },
+    "ru": {
+      "title": "Ретро-Пушка Пузырей",
+      "description": "Точно цельтесь из аркадной пушки и взрывайте скопления цветных пузырей, пока они не опустились до самого низа.",
+      "controls": "Поворачивайте пушку стрелками или касанием и стреляйте пузырями того же цвета."
+    },
+    "it": {
+      "title": "Cannone Bolle Retrò",
+      "description": "Mira con precisione dal tuo cannone arcade e fai esplodere le formazioni di bolle colorate prima che scendano a terra.",
+      "controls": "Usa le frecce o il tocco per ruotare il lanciatore e sparare bolle dello stesso colore."
+    },
+    "tr": {
+      "title": "Retro Balon Topu",
+      "description": "Arcade topunuzla nişan alın ve renkli balon kümeleri yere inmeden hepsini patlatın.",
+      "controls": "Fırlatıcıyı çevirmek için ok tuşlarını veya dokunmayı kullanın ve eşleşen balonlara ateş edin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-match-merge",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "shooter"
+}

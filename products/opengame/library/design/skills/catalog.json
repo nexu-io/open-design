@@ -1,0 +1,581 @@
+{
+  "schemaVersion": 1,
+  "skills": [
+    {
+      "id": "8-bit-orbit-video-template",
+      "title": "8-Bit Orbit Video Template",
+      "description": "Retro 8-bit pixel-art motion deck style with arcade CRT palettes, stepped pixel typography, orbital scene transitions, and punchy multi-frame pacing.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Create a 3-page Hyperframes video deck in 8-bit retro style with advanced transitions, rich motion, and each page under 3 seconds."
+    },
+    {
+      "id": "after-hours-editorial-template",
+      "title": "After Hours Editorial Template",
+      "description": "Dark haute-couture editorial presentation and storyboard style combining obsidian backgrounds, high-contrast display serifs, magenta/gold luxury accents, and film-grain chapter transitions.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Create a three-page HyperFrames editorial sequence in a dark haute-couture style: premium serif typography, magenta accent, elegant chapter transitions, and cinematic grain. Keep each page under 3 seconds."
+    },
+    {
+      "id": "animate",
+      "title": "Animate",
+      "description": "Purposeful UI component micro-interaction craft covering spring physics, custom cubic-bezier easing, interruptible transitions, exit choreography, and prefers-reduced-motion support.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "article-magazine",
+      "title": "Article Magazine",
+      "description": "Long-form print-magazine HTML essay layout with oversized editorial hero headlines, author/read-time metadata, centered 700px reading measure, serif subheadings, and pull-quote rhythm.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Use the Magazine Article template to turn my content into a Huashu / huashu-md-html-inspired long-form HTML essay. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "brandkit",
+      "title": "Brand Kit Visual System",
+      "description": "Agency-grade brand identity board and visual-system art direction covering logo lockups, semantic color swatches, typographic hierarchy specimens, and cohesive mockups for posters and decks.",
+      "scenario": null,
+      "category": "image-generation",
+      "examplePrompt": "Create a premium brand-kit overview image for this product: logo direction, palette, typography, applications, and a coherent visual world."
+    },
+    {
+      "id": "brutalist-skill",
+      "title": "Industrial Brutalist UI",
+      "description": "Raw mechanical interfaces fusing mid-century Swiss industrial print blueprints (off-white paper, carbon ink, hazard red, 0px corners, exposed 1px grid rules) with dark CRT tactical telemetry HUDs and monospace data matrices.",
+      "scenario": null,
+      "category": "creative-direction",
+      "examplePrompt": "Create an industrial-brutalist interface with rigid grids, tactical telemetry motifs, strong typography, and mechanical precision."
+    },
+    {
+      "id": "card-twitter",
+      "title": "Card Twitter",
+      "description": "High-impact 16:9 X/Twitter quote and metric share card with bold centered 2–3 line display statement, light-or-dark mood contrast, and clean author handle attribution.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Twitter Share Card template to turn my content into a Twitter quote or data card designed to pair with a post. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "card-xiaohongshu",
+      "title": "Card Xiaohongshu",
+      "description": "Swipeable 3:4 (1080x1440) Xiaohongshu knowledge-card carousel style featuring a bold hook cover badge, one core takeaway per card, high-contrast editorial callouts, and mobile-first reading rhythm.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Xiaohongshu Card template to turn my content into a Xiaohongshu-style swipeable knowledge-card carousel. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "data-report",
+      "title": "Data Report",
+      "description": "Executive visual data report layout turning tabular metrics into a clean header, 3–5 KPI delta cards with sparklines, and interactive multi-chart analysis sections.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Use the Data Visualization Report template to turn my CSV, Excel, or JSON data into a polished visual report page. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "deck-guizang-editorial",
+      "title": "Deck Guizang Editorial",
+      "description": "Print-magazine meets Oriental e-ink slide deck system featuring 10 editorial layouts and 5 curated ink-and-paper palettes (Monocle Ink, Indigo Porcelain, Forest Ink, Kraft Paper, and Dune).",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Use the Guizang Editorial E-Ink Deck template to turn my content into an editorial magazine x e-ink horizontal deck with 10 layouts and 5 palettes. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "deck-open-slide-canvas",
+      "title": "Deck Open Slide Canvas",
+      "description": "Fixed 1920x1080 architectural slide canvas with strict typographic scale and palette locks for bespoke, non-templated visual storytelling and portfolio keynotes.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Use the Open-Slide 1920 Canvas Deck template to turn my content into a locked 1920x1080 free-composition deck with React component-level layout. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "deck-swiss-international",
+      "title": "Deck Swiss International",
+      "description": "Rationalist Swiss International Style slide deck built on a strict 16-column modular grid, crisp neo-grotesque typography, zero decorative noise, 22 locked layouts, and one saturated accent (Klein Blue, Lemon, Mint, or Safety Orange).",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Use the Swiss International Deck template to turn my content into a 16-column-grid deck with one saturated accent and 22 locked layouts. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "design-brief",
+      "title": "Design Brief",
+      "description": "Structured 8-dimension design brief specification locking palette tokens, typography hierarchy, layout density, surface mood, and responsive constraints before visual authoring.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": null
+    },
+    {
+      "id": "digits-fintech-swiss-template",
+      "title": "Digits Fintech Swiss Template",
+      "description": "High-contrast Swiss-grid fintech strategy deck pairing deep black, warm paper, and electric lime accents with modular KPI cards, tabular financial numerals, and executive data storytelling.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Create a Swiss-grid fintech strategy deck with modular data cards, lime accents, and clean keyboard navigation."
+    },
+    {
+      "id": "doc-kami-parchment",
+      "title": "Doc Kami Parchment",
+      "description": "Tactile print-inspired document style on warm #f5f4ed parchment paper with monochrome #1B365D ink-blue accents, classical single-serif typography, and hairline rules for letters, reports, and memos.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Use the Kami Parchment Document template to turn my content into a warm parchment document with monochrome ink-blue accents, one serif family, and editorial-grade typography. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "ecommerce-image-workflow",
+      "title": "Ecommerce Image Workflow",
+      "description": "Product-faithful ecommerce visual direction producing a cohesive 3-shot set (clean neutral-studio 1:1 packshot, 4:5 feature callout with negative-space label reserve, and 4:5 contextual lifestyle scene).",
+      "scenario": null,
+      "category": "image-generation",
+      "examplePrompt": "Use the Ecommerce Image Workflow to turn my uploaded product reference photo into a compact ecommerce image set: one main packshot, one feature highlight image, and one lifestyle scene. Preserve the exact product identity, color, material, logo placement, structure, and proportions."
+    },
+    {
+      "id": "editorial-burgundy-principles-template",
+      "title": "Editorial Burgundy Principles Template",
+      "description": "Executive culture and brand-manifesto slide deck in a rich burgundy, soft blush, and muted-gold salon palette with editorial serif headlines, tag clouds, and principle card grids.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Create a premium editorial deck in burgundy and blush with a tag cloud slide and an eight-principles card grid."
+    },
+    {
+      "id": "emil-design-eng",
+      "title": "Emil Design Engineering",
+      "description": "Design-engineering craft guide for tactile software polish: optical alignment, sub-pixel hairline restraint, hit-target ergonomics, responsive feedback curves, and invisible UI details.",
+      "scenario": null,
+      "category": "design-engineering",
+      "examplePrompt": "Help me build interfaces that feel right — consult Emil Kowalski's design engineering philosophy for animation decisions, component building, CSS mastery, and the invisible details that compound into great software."
+    },
+    {
+      "id": "emilkowalski-motion",
+      "title": "Emil Kowalski Motion",
+      "description": "Restrained post-layout UI motion polish adding fast out-expo transitions, natural transform origins, subtle tactile press states, and zero gratuitous bounce to existing HTML interfaces.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": "Use emilkowalski-motion on the current HTML artifact: add restrained micro-interactions, state transitions, and reduced-motion fallbacks without changing the core layout."
+    },
+    {
+      "id": "faq-page",
+      "title": "FAQ Page",
+      "description": "Clean help-center and FAQ prototype pattern with instant keyword filtering, category pill tabs, accessible single-or-multi-expand accordions, and crisp typographic hierarchy.",
+      "scenario": "prototype",
+      "category": "general",
+      "examplePrompt": null
+    },
+    {
+      "id": "field-notes-editorial-template",
+      "title": "Field Notes Editorial Template",
+      "description": "Warm cream-paper editorial business report style featuring classic serif hero titles, soft pastel insight cards, bold metric callout blocks, and clean retention line charts.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Create an editorial Field Notes style report with three insight cards, key metrics blocks, and a retention line chart in one polished single-file HTML page."
+    },
+    {
+      "id": "frame-data-chart-nyt",
+      "title": "Frame Data Chart NYT",
+      "description": "New York Times newsroom data-journalism chart style on #f7f5ee warm newsprint or #0e0e0e ink black with authoritative serif headlines, direct series annotations, muted gridlines, and staggered reveal motion.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the NYT-Style Data Chart Frame template to turn my content into a frame with NYT-newsroom typography, staggered reveal animation, and editorial-grade charts. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "frame-flowchart-sticky",
+      "title": "Frame Flowchart Sticky",
+      "description": "Tactile whiteboard brainstorm diagram style on #f4ede1 warm dot-grid paper with pastel sticky-note nodes, smooth SVG cubic-bezier connectors, and animated cursor walkthrough cues.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Sticky Flowchart Frame template to turn my content into a whiteboard-brainstorm frame with SVG curve connectors, sticky-note nodes, and cursor interaction. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "frame-glitch-title",
+      "title": "Frame Glitch Title",
+      "description": "Cyberpunk digital-glitch title card on #070708 dark CRT canvas with 56px technical grid, 2px horizontal scanlines, RGB chromatic-aberration split, and data-corruption kinetic typography.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Glitch Title Frame template to turn my content into a digital-glitch, chromatic-offset, data-corruption title frame for a video transition or cyberpunk hero. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "frame-light-leak-cinema",
+      "title": "Frame Light Leak Cinema",
+      "description": "35mm analog cinema chapter card with 2.39:1 anamorphic letterbox bars, warm amber optical light leaks, organic film grain, and wide-tracked classical serif title lockups.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Light-Leak Cinematic Frame template to turn my content into a cinematic opening or chapter card with film light leaks, grain, letterbox framing, and large serif type. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "frame-liquid-bg-hero",
+      "title": "Frame Liquid Background Hero",
+      "description": "Iridescent liquid-mesh and fluid-displacement hero/poster backdrop in 16:9 or 9:16 with high-contrast chromatic flow and crisp editorial headline overlay.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Liquid Background Hero template to turn my content into a WebGL-style fluid displacement background with a quote overlay for a video intro, landing hero, or poster. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "frame-logo-outro",
+      "title": "Frame Logo Outro",
+      "description": "Executive dark-stage (#08090c) brand closing card with subtle radial vignette, geometric logo assembly, specular golden/brand glow bloom, and poised tagline reveal.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Logo Outro Frame template to turn my content into a video outro or brand closing frame with segmented logo assembly, glow bloom, and tagline reveal. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "frame-macos-notification",
+      "title": "Frame macOS Notification",
+      "description": "Authentic Apple macOS translucent frosted-glass notification banner featuring backdrop-blur vibrancy, 1px specular border highlight, squircle app icon, and San Francisco system typography.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the macOS Notification Banner template to turn my content into a realistic macOS notification banner for a video overlay or product teaser. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "frontend-design",
+      "title": "Frontend Design",
+      "description": "Distinctive production frontend design direction guiding bespoke color palettes, expressive display/body font pairings, asymmetric spatial composition, and interactive HTML/CSS prototypes without generic AI templates.",
+      "scenario": "prototype",
+      "category": "web-artifacts",
+      "examplePrompt": "Design and build a production-quality SaaS analytics dashboard for a finance team, with real interaction states, refined typography, and a distinctive visual direction."
+    },
+    {
+      "id": "gpt-tasteskill",
+      "title": "GPT Taste Design Engineering",
+      "description": "Awwwards-caliber design-engineering aesthetic enforcing wide-measure typographic discipline, asymmetric editorial layouts, bespoke high-contrast palettes, and choreographed GSAP scroll motion.",
+      "scenario": "prototype",
+      "category": "creative-direction",
+      "examplePrompt": "Build a high-variance landing page with gpt-taste: editorial typography, non-generic layout, calibrated color, and tasteful GSAP-style motion where the stack supports it."
+    },
+    {
+      "id": "gsap-core",
+      "title": "GSAP Core",
+      "description": "Core GSAP animation craft covering tweens, custom easing curves, staggers, transform properties, and responsive gsap.matchMedia() reduced-motion adaptation.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "gsap-frameworks",
+      "title": "GSAP Frameworks",
+      "description": "Framework-integrated GSAP motion patterns for Vue, Nuxt, and Svelte covering scoped DOM selectors, lifecycle mounting, and leak-free timeline teardown.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "gsap-performance",
+      "title": "GSAP Performance",
+      "description": "60fps web animation optimization guide prioritizing GPU-composited transforms/opacity, eliminating layout thrashing, and bounding blur/filter paint costs.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "gsap-plugins",
+      "title": "GSAP Plugins",
+      "description": "Advanced GSAP plugin recipes for Flip shared-layout transitions, SplitText kinetic typography, SVG MorphSVG/DrawSVG vector motion, and Draggable physics.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "gsap-react",
+      "title": "GSAP React",
+      "description": "Scoped React and Next.js motion patterns using the useGSAP hook, container refs, contextSafe event handlers, and automatic ScrollTrigger cleanup.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "gsap-scrolltrigger",
+      "title": "GSAP ScrollTrigger",
+      "description": "Scroll-driven storytelling craft with GSAP ScrollTrigger covering viewport pinning, scrubbed progress timelines, sticky card stacks, and horizontal scroll galleries.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "gsap-timeline",
+      "title": "GSAP Timeline",
+      "description": "Multi-beat animation choreography using gsap.timeline(), relative overlap offsets, named scene labels, and synchronized enter/hold/exit pacing.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "gsap-utils",
+      "title": "GSAP Utils",
+      "description": "Functional motion math utilities (clamp, mapRange, interpolate, snap, wrap, pipe) for pointer-tracking physics, normalized progress mapping, and procedural layouts.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "html-ppt-retro-quarterly-review",
+      "title": "HTML PPT Retro Quarterly Review",
+      "description": "Print-inspired retro editorial quarterly review deck featuring saturated cobalt-blue and burnt-orange color blocking, bold geometric framing, and crisp roadmap/metric slides.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": null
+    },
+    {
+      "id": "huashu-art-motion",
+      "title": "Huashu Art Motion",
+      "description": "35 curated visual art-direction recipes (including Oriental Ink Wash, Dunhuang murals, Chinese Shadow Puppet, Bauhaus, Pop Art / Memphis geometry, Constructivism, Art Nouveau, Impressionism, Vaporwave, and 8-bit pixel) paired with 9 visual explainer grammars.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "image-to-code-skill",
+      "title": "Image to Code Art Direction",
+      "description": "Visual-first web art direction workflow that analyzes reference compositions for grid proportions, lighting depth, surface texture, and typography before implementing faithful responsive HTML/CSS.",
+      "scenario": "prototype",
+      "category": "web-artifacts",
+      "examplePrompt": "Use image-to-code: create or analyze visual references first, then implement a responsive website artifact that matches the reference direction closely."
+    },
+    {
+      "id": "imagegen-frontend-mobile",
+      "title": "Mobile App Visual Direction",
+      "description": "App-native iOS and Android visual concept art direction emphasizing clear mobile navigation chrome, thumb-zone hierarchy, tactile surface elevation, and legible mobile typography.",
+      "scenario": "prototype",
+      "category": "image-generation",
+      "examplePrompt": "Generate premium mobile app concept frames for this product brief, with readable app-native hierarchy and a consistent visual system across screens."
+    },
+    {
+      "id": "imagegen-frontend-web",
+      "title": "Web Section Visual Direction",
+      "description": "Conversion-aware web landing-page visual art direction defining distinct hero, bento proof, product showcase, and editorial section compositions with cohesive lighting and palette tokens.",
+      "scenario": "prototype",
+      "category": "image-generation",
+      "examplePrompt": "Generate separate premium website reference images for each landing-page section, keeping one coherent palette and varied composition."
+    },
+    {
+      "id": "impeccable-design-polish",
+      "title": "Impeccable Design Polish",
+      "description": "Post-generation visual quality audit and polish pass eliminating generic AI gradient clichés, tightening typographic contrast and rhythm, aligning grid edges, and hardening interactive states.",
+      "scenario": null,
+      "category": "creative-direction",
+      "examplePrompt": "Use impeccable-design-polish on the current HTML artifact: audit visual hierarchy, remove AI tells, tighten copy, add restrained motion, and harden responsive/accessibility issues."
+    },
+    {
+      "id": "login-flow",
+      "title": "Login Flow",
+      "description": "Mobile-first authentication and onboarding screen pattern covering phone/SMS OTP verification, password sign-in, validation states, and clean touch-friendly form ergonomics.",
+      "scenario": "prototype",
+      "category": "general",
+      "examplePrompt": null
+    },
+    {
+      "id": "minimalist-skill",
+      "title": "Minimalist UI",
+      "description": "Utilitarian minimalist and calm editorial UI style built on warm monochrome surfaces, generous negative whitespace, flat bento compartments, razor-thin hairlines, and zero heavy drop shadows or neon gradients.",
+      "scenario": "prototype",
+      "category": "creative-direction",
+      "examplePrompt": "Design a minimalist editorial product interface with warm monochrome color, crisp typography, flat structure, and no decorative excess."
+    },
+    {
+      "id": "mockup-device-3d",
+      "title": "Mockup Device 3D",
+      "description": "Isometric 3D iPhone and MacBook product showcase embedding live interactive HTML on device screens with frosted glass-lens refraction, specular rim highlights, and turntable presentation.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Device 3D Showcase template to turn my content into a static iPhone and MacBook 3D-style showcase with real HTML embedded on the screens. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "motion-design",
+      "title": "Motion Design Craft",
+      "description": "Narrative motion-graphics direction covering single-motif visual continuity, beat mapping, kinetic typography hierarchy, camera/frame transitions, and audio-visual pacing.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": "Create a 15-second motion film for a focus timer. Show scattered thoughts converging into one clear task, with expressive typography, a continuous visual motif, and a confident closing frame."
+    },
+    {
+      "id": "motion-lab",
+      "title": "Motion Lab 160 Presets",
+      "description": "Indexed catalog of 160 self-contained HTML/CSS/JS motion recipes spanning kinetic headlines, magnetic hover buttons, scroll-reveal cards, particle/glow effects, and interactive transitions.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "oil-motion",
+      "title": "Oil Motion Interactive Media",
+      "description": "Scroll-scrubbed, pointer-driven, and state-triggered interactive media choreography combining frame sequences, alpha atlases, and smooth web canvas runtimes.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "poster-hero",
+      "title": "Poster Hero",
+      "description": "Bold 9:16 vertical campaign poster style combining vibrant mesh or geometric color-block backdrops, 30% top negative space with abstract focal geometry, and oversized black-weight display headlines.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Marketing Poster template to turn my content into a vertical poster or Moments-style share image with strong visual impact. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "ppt-keynote",
+      "title": "PPT Keynote",
+      "description": "Apple Keynote-inspired executive presentation style featuring generous negative whitespace, subtle dark-or-light tonal stage surfaces, one core message or metric per slide, and crisp tight-tracked display type.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Use the Keynote-style Slides template to turn my content into Apple Keynote-quality slides with one card per screen and keyboard left/right navigation. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "pptx-html-fidelity-audit",
+      "title": "PPTX HTML Fidelity Audit",
+      "description": "16:9 HTML-to-PowerPoint layout discipline enforcing strict footer safety rails, dynamic cursor-flow vertical spacing, preserved italic/serif runs, and zero cropped or overlapping slide boxes.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": null
+    },
+    {
+      "id": "redesign-skill",
+      "title": "Redesign Existing Projects",
+      "description": "Audit-first UI redesign methodology that diagnoses visual clutter, weak hierarchy, and dated styling in existing pages before applying a cohesive modern palette, grid rhythm, and typography upgrade.",
+      "scenario": "prototype",
+      "category": "creative-direction",
+      "examplePrompt": "Audit the existing UI first, then redesign it to premium quality without breaking functionality, preserving useful product structure."
+    },
+    {
+      "id": "reference-design-contract",
+      "title": "Reference Design Contract",
+      "description": "Style-distillation guide translating reference screenshots, moodboards, or brand cues into an original, non-plagiarized DESIGN.md token contract for surfaces, type scales, borders, and motion.",
+      "scenario": null,
+      "category": "design-systems",
+      "examplePrompt": "Create a reference design contract for a developer-notes app. The direction should feel editorial, calm, tactile, and serious, but not copy any specific product. Produce DESIGN.md and an implementation handoff."
+    },
+    {
+      "id": "release-notes-one-pager",
+      "title": "Release Notes One-Pager",
+      "description": "Crisp single-page product changelog and release-notes layout organizing version highlights, Added/Fixed badges, breaking-change callouts, and upgrade instructions with high scannability.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Write release notes for v2.3.1 with Added, Fixed, Breaking changes, Known issues, and an Upgrade note."
+    },
+    {
+      "id": "research-decision-room",
+      "title": "Research Decision Room",
+      "description": "Evidence-backed single-page HTML product decision board combining executive recommendation callouts, interview/ticket evidence matrices, trade-off tables, and filterable insight cards.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Synthesize 8 interview notes, 24 support tickets, and recent activation metrics into a research decision room for whether a project-management app should add an onboarding checklist or contextual inline tips."
+    },
+    {
+      "id": "resume-modern",
+      "title": "Resume Modern",
+      "description": "Print-ready single-page A4 minimalist resume layout with generous 18mm margins, bold header lockup, pipe-separated contact bar, and clean 60/40 asymmetric experience-and-skills columns.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Use the Modern Resume template to turn my content into a modern minimal single-page A4 resume ready for print or PDF export. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "review-animations",
+      "title": "Review Animations",
+      "description": "High-craft motion code review rubric auditing easing curves, duration bounds, transform-origin naturalness, keyboard/pointer interruptibility, 60fps compositing, and reduced-motion compliance.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": "Review the animation and motion code in the current artifact against a high craft bar — check easing, duration, origin, interruptibility, GPU performance, accessibility, and cohesion."
+    },
+    {
+      "id": "social-reddit-card",
+      "title": "Social Reddit Card",
+      "description": "Authentic dark-mode (#0b1416) or clean light Reddit community thread card with upvote rail, subreddit header, award pills, and comment counter for story overlays and social shares.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Reddit Post Card template to turn my content into a realistic Reddit post card with vote rail and comment count for a video overlay or story share. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "social-spotify-card",
+      "title": "Social Spotify Card",
+      "description": "Translucent glass and deep-charcoal Spotify Now-Playing music card featuring album-cover tint backdrop, live waveform/scrub bar, and crisp track metadata for hero widgets or overlays.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Spotify Now-Playing Card template to turn my content into a Spotify Now Playing-style card with album art, progress bar, and playback controls for a video overlay or personal homepage. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "social-x-post-card",
+      "title": "Social X Post Card",
+      "description": "High-fidelity X/Twitter post card in #0f1419 dim-dark or crisp white theme with verified avatar lockup, typographic body measure, timestamp row, and engagement metric counters.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the X / Twitter Post Card template to turn my content into a realistic X post card with engagement metrics for a video overlay or shareable image card. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "soft-skill",
+      "title": "High-End Soft Luxury UI",
+      "description": "Agency-tier luxury web and product aesthetic featuring layered frosted-glass translucency (1px inner specular borders + backdrop blur), soft ambient elevation, generous breathing room, and spring-damped motion.",
+      "scenario": "prototype",
+      "category": "creative-direction",
+      "examplePrompt": "Create a calm high-end landing page with refined typography, soft contrast, premium spacing, subtle depth, and restrained motion."
+    },
+    {
+      "id": "stitch-skill",
+      "title": "Semantic Design System Tokens",
+      "description": "Semantic DESIGN.md architecture guide defining cohesive surface hierarchies, OKLCH/hex color roles, typographic scales, corner-radius locks, and component state rules.",
+      "scenario": null,
+      "category": "design-systems",
+      "examplePrompt": "Generate an agent-friendly DESIGN.md for this product with premium anti-generic UI standards, typography, color, layout, motion, and prompt guidance."
+    },
+    {
+      "id": "swiss-creative-mode-template",
+      "title": "Swiss Creative Mode Template",
+      "description": "Bold Swiss-brutalist creative deck style pairing stark architectural grids, oversized neo-grotesque display numerals, high-contrast geometric cards, and crisp keyboard slide transitions.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": null
+    },
+    {
+      "id": "swiss-user-research-video-template",
+      "title": "Swiss User Research Template",
+      "description": "Warm-paper Swiss editorial research deck combining hairline grid dividers, calm minimalist typography, muted archival tones, and clean participant breakdown charts.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Create a Swiss-style user research synthesis deck with premium minimalist typography, warm paper tone, a participant donut breakdown, and subtle editorial interactions."
+    },
+    {
+      "id": "taste-skill",
+      "title": "Anti-Slop Design Taste Frontend",
+      "description": "Comprehensive visual-taste engine for landing pages and portfolios featuring calibrated variance/motion/density dials, Bento grid rules, Liquid Glass recipes, serif/color bias guards, and strict anti-cliché pre-flight checks.",
+      "scenario": "prototype",
+      "category": "creative-direction",
+      "examplePrompt": "Create a premium landing page that follows design-taste-frontend: infer the design read, set the dials, avoid AI-slop patterns, and output a polished responsive HTML artifact."
+    },
+    {
+      "id": "ui-animation",
+      "title": "UI Animation Choreography",
+      "description": "Comprehensive UI motion reference library covering spring physics, clip-path reveals, SVG path morphing, gesture drag mechanics, staggered choreography, and motion curve reconstruction.",
+      "scenario": null,
+      "category": "animation-motion",
+      "examplePrompt": null
+    },
+    {
+      "id": "vfx-text-cursor",
+      "title": "VFX Text Cursor",
+      "description": "High-contrast dark (#06070a) kinetic-quote intro frame featuring a glowing cursor light trail, prismatic chromatic-dispersion rays, and directional optical flares.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the VFX Text Cursor template to turn my content into a video-intro quote reveal with cursor light trails, chromatic rays, and directional flares. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "video-hyperframes",
+      "title": "Video HyperFrames Composition",
+      "description": "1920x1080 multi-scene HTML motion-frame composition guide enforcing clean rule-of-thirds / golden-ratio staging, one focal concept per scene, and deterministic timeline pacing.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Use the Hyperframes Video template to turn my content into a Hyperframes / Remotion-compatible continuous frame animation with autoplay support. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "web-design-guidelines",
+      "title": "Web Interface Guidelines",
+      "description": "Product UI craftsmanship and WCAG accessibility checklist covering optical alignment, tabular numerals, keyboard focus rings, touch targets, form ergonomics, and dark/light theme parity.",
+      "scenario": "prototype",
+      "category": "design-systems",
+      "examplePrompt": "Review my UI code against the Vercel Web Interface Guidelines — check layout, typography, color, motion, and accessibility compliance."
+    },
+    {
+      "id": "weread-year-in-review-video-template",
+      "title": "WeRead Year in Review Template",
+      "description": "9:16 Oriental book-paper annual recap style inspired by WeRead, featuring warm textured paper surfaces, refined Chinese serif typography, page-turn transitions, reading stat cards, and persona summaries.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Create a WeRead-style 9:16 HyperFrames annual reading report video with 12 scenes, warm paper texture, book-page transitions, reading stats, notes, keywords, and a final reading persona card."
+    }
+  ]
+}

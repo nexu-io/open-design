@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "invincible-tower-td",
+    "title": "Invincible Tower TD"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3f2216ed191fec3488b0923884f94c29aaa54b34558038b17532fdbbbc346201"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "236b54628587492cb16db9c82ab318111d4442160f642ede4d06c173cd607b32"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5324671099f7d5ba9235d94e55df7dd83c1635436565e9a0389a23b7c5c5181"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "70346fa4d2b53343be46e31c820661652976fa596637408a12349ba32cfce3cf"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4818c3c221da50bf9294754a3cf34af5e3aec4a0f2192b193d9b06e37cea4316"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b0050b49f3f98ba97fba8ffb95adfa3d2a6d3639f4487f63e8bac8b4dd1c783"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7dee3f0bc0f35e81423b465a542acd6472f2f98455ba5963ee52dd85c3848a1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a74a79541592b9b1520fa7595388e2a2f5d06719ec50b173886ec54cee25bb9e"
+    }
+  ]
+}

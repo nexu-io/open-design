@@ -1,0 +1,80 @@
+{
+  "id": "d83adcicdqbc73c7oqc0-sv",
+  "title": "Cube Rhythm Dash",
+  "description": "Built \"Cube Rhythm Dash,\" a mobile-first neon rhythm platformer/PWA. Players tap, Space/W/Up to jump a cube through 10 scrolling levels with spikes, blocks, pits, pads, orbs, gems, portals that switch to triangle form, themed hazards, boss attacks, shields, and finish portals. Screens: menu, level select with saved progress, temporary level editor, HUD, pause, results. Visuals are glowing 2D canvas effects with particles and synth blips. Custom levels are not saved.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/8b63b7828a0e81f4750032366eb815b8bb67cf4d8ea26d8d7c3d7dab1b7db5a4",
+  "entry": "index.html",
+  "controls": "Tap or press Space, W, or Up Arrow to jump, and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "方块节奏冲刺",
+      "description": "《方块节奏冲刺》是一款移动端优先的霓虹风节奏平台跳跃游戏。通过点击屏幕或按空格、W、上方向键控制方块跳跃，闯过 10 个横版卷轴关卡，应对尖刺、方阵、深坑、弹跳板、能量球、宝石、变身三角形态的传送门、主题障碍、首领攻击、护盾与终点门。游戏包含主菜单、带进度保存的选关界面、临时关卡编辑器、暂停与结算页面，配以发光 2D 粒子特效与合成器音效（自定义关卡暂不保存）。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "キューブ・リズム・ダッシュ",
+      "description": "光り輝くネオン2Dグラフィックスとシンセサウンドで駆け抜けるリズムアクション。タップやSpace／W／上矢印でキューブをジャンプさせ、トゲ・ブロック・落とし穴・ジャンプ台・三角形への変形ポータル・ボス攻撃などが待ち受ける全10ステージを突破しよう。ステージエディター機能も搭載しています。",
+      "controls": "タップまたはSpace／W／上矢印キーでジャンプ。画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "큐브 리듬 대시",
+      "description": "화려한 네온 그래픽과 신스 사운드가 어우러진 리듬 플랫포머입니다. 터치나 Space/W/위쪽 화살표로 큐브를 점프시켜 가시, 블록, 함정, 발판, 삼각형 변신 포탈, 보스 공격을 피해 10개의 스크롤 스테이지를 완주하세요. 임시 레벨 에디터도 제공합니다.",
+      "controls": "터치하거나 Space, W, 위쪽 방향키로 점프하며 화면 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Cube Rhythm Dash",
+      "description": "Ein rasanter Neon-Rhythmus-Plattformer mit leuchtenden Partikeleffekten und Synth-Sounds. Springe per Tipp oder Taste durch 10 scrollende Level voller Stacheln, Sprungpads, Orbs, Formwechsel-Portale, Schilde und Bossangriffe – inklusive Level-Auswahl und temporärem Editor.",
+      "controls": "Tippen oder Leertaste / W / Pfeil nach oben zum Springen, dazu den Spielhinweisen folgen."
+    },
+    "fr": {
+      "title": "Cube Rhythm Dash",
+      "description": "Un jeu de plateforme rythmique aux néons éclatants. Faites sauter votre cube d'un toucher ou avec Espace / W / Flèche haut à travers 10 niveaux remplis de pics, tremplins, orbes, portails de transformation en triangle, boucliers et attaques de boss, avec éditeur de niveaux intégré.",
+      "controls": "Touchez l'écran ou appuyez sur Espace, W ou Flèche haut pour sauter."
+    },
+    "ru": {
+      "title": "Cube Rhythm Dash",
+      "description": "Неоновый ритм-платформер с яркими эффектами частиц и синтезаторным звуком. Прыгайте кубиком через 10 динамичных уровней с шипами, батутами, сферами, порталами смены формы, щитами и атаками боссов. Доступны выбор уровня, пауза и временный редактор.",
+      "controls": "Нажимайте на экран либо клавиши Пробел, W или Вверх для прыжка; следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Cube Rhythm Dash",
+      "description": "Un juego de plataformas rítmico con estética neón, partículas luminosas y sonidos de sintetizador. Salta a través de 10 niveles con pinchos, plataformas de impulso, orbes, portales de cambio de forma, escudos y ataques de jefe. Incluye selector de niveles y editor temporal.",
+      "controls": "Toca la pantalla o pulsa Espacio, W o Flecha arriba para saltar."
+    },
+    "pt-br": {
+      "title": "Cube Rhythm Dash",
+      "description": "Um jogo de plataforma rítmico em estilo neon com efeitos brilhantes e som synth. Salte com o cubo por 10 fases cheias de espinhos, molas, orbes, portais de transformação, escudos e ataques de chefe, com progresso salvo e editor temporário de fases.",
+      "controls": "Toque na tela ou pressione Espaço, W ou Seta para cima para pular."
+    },
+    "it": {
+      "title": "Cube Rhythm Dash",
+      "description": "Un platform ritmico al neon con effetti particellari e suoni synth. Fai saltare il cubo attraverso 10 livelli tra spine, trampolini, sfere, portali di trasformazione in triangolo, scudi e attacchi boss, con progresso salvato ed editor di livelli temporaneo.",
+      "controls": "Tocca lo schermo oppure premi Spazio, W o Freccia su per saltare."
+    },
+    "tr": {
+      "title": "Cube Rhythm Dash",
+      "description": "Parlayan neon efektleri ve synth sesleriyle dolu ritmik bir platform oyunu. Dikenler, zıplama pedleri, küreler, üçgene dönüştüren portallar, kalkanlar ve boss saldırılarıyla dolu 10 bölümü aş; kayıtlı seviye seçimi ve geçici bölüm düzenleyici de seni bekliyor.",
+      "controls": "Zıplamak için ekrana dokun ya da Boşluk, W veya Yukarı Ok tuşlarına bas."
+    }
+  }
+}

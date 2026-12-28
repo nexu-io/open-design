@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "id": "left-branch",
+      "label": "Start with 12: +10 then ×2 gives 44 soldiers",
+      "labelZh": "开局 12 人走 +10 再 ×2 变为 44 人",
+      "actions": [
+        12,
+        "left",
+        "right"
+      ],
+      "expected": 44,
+      "detail": "The second gate puts ×2 on the right.",
+      "detailZh": "第二道门的 ×2 位于右侧。"
+    },
+    {
+      "id": "right-branch",
+      "label": "Start with 12: −5 then ×2 gives 14 soldiers",
+      "labelZh": "开局 12 人走 −5 再 ×2 变为 14 人",
+      "actions": [
+        12,
+        "right",
+        "right"
+      ],
+      "expected": 14,
+      "detail": "Each operation uses the current squad size.",
+      "detailZh": "每道门都按当前人数计算。"
+    },
+    {
+      "id": "zero-army",
+      "label": "Zero soldiers ends the run immediately",
+      "labelZh": "人数归零立即结束",
+      "actions": [
+        4,
+        "right",
+        "right"
+      ],
+      "expected": {
+        "army": 0,
+        "lost": true
+      },
+      "detail": "The squad never reaches the next gate.",
+      "detailZh": "人数归零后不会进入下一道门。"
+    }
+  ]
+}

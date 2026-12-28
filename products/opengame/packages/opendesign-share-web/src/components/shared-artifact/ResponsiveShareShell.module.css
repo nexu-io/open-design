@@ -1,0 +1,73 @@
+.shell {
+  min-width: 0;
+}
+.canvas {
+  position: relative;
+  min-width: 0;
+}
+.inputShield {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.overlay {
+  position: absolute;
+  bottom: 18px;
+  left: 16px;
+  z-index: 5;
+}
+@media (min-width: 1024px) {
+  .shell {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    /* Approved Viewer V1 / VS1 fixed sidebar; mobile overlays remain below 1024px. */
+    grid-template-columns: minmax(0, 1fr) 320px;
+    overflow: hidden;
+  }
+  .shell[data-sidebar-open="false"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .canvas {
+    min-height: 0;
+    overflow: hidden;
+    background: #f3f4f5;
+  }
+  .content {
+    height: 100%;
+  }
+  .rail {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid rgba(32, 32, 32, 0.075);
+    background: var(--share-color-rail-surface);
+  }
+}
+
+@media (max-width: 1023px) {
+  .shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  .canvas {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .content {
+    height: 100%;
+  }
+}
+
+@media (max-width: 1023px) {
+  .overlay {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    max-width: calc(100% - 140px);
+  }
+}

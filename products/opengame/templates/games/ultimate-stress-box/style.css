@@ -1,0 +1,77 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #1a1321; color: #fff0dc; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 35%, #503548, #1a1321 71%);
+}
+[hidden] { display: none !important; }
+#shell {
+  position: relative;
+  width: min(100vw, 56.25dvh);
+  aspect-ratio: 9 / 16;
+  max-height: 100dvh;
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: hidden;
+  background: #362237;
+  box-shadow: 0 0 72px #100c1590;
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; outline-offset: -3px; }
+button, select { font: inherit; color: inherit; }
+button { border: 0; cursor: pointer; border-radius: 999px; background: #53374e; padding: 0.65em 1em; }
+button:hover { filter: brightness(1.12); }
+button:active { transform: translateY(1px); }
+:focus-visible { outline: 2px solid #fce4af; outline-offset: 3px; }
+#menu {
+  position: absolute;
+  inset: 41.5% 6% 5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 5cqw 5.5cqw;
+  border-radius: 8cqw;
+  background: linear-gradient(160deg, #3e283ae8, #251a2bed);
+  box-shadow: inset 0 1px 0 #ffd6a22b, 0 14px 30px #1b102652;
+}
+.kicker {
+  display: flex; align-items: center; justify-content: center; gap: 2cqw;
+  color: #fbc894; font-size: 2.65cqw; font-weight: 750; letter-spacing: .19em;
+}
+.kicker span { width: 4cqw; height: 1px; background: #fbc89477; }
+h1, h2, p { margin: 0; }
+h1 { color: #ffe5c0; font-size: 12.3cqw; font-weight: 800; letter-spacing: -.075em; line-height: .94; margin: 2.5cqw 0; }
+.tagline { color: #e6c9ca; font-size: 3.65cqw; }
+.stage-select { text-align: left; width: 100%; margin: auto 0 3cqw; }
+.stage-select label { display: block; font-size: 2.65cqw; letter-spacing: .13em; font-weight: 700; color: #efc4ab; margin: 0 0 1.35cqw 1cqw; }
+select {
+  width: 100%; height: 11cqw; padding: 0 3cqw; border: 1px solid #a7798477; border-radius: 3cqw;
+  background: #382639; font-size: 3.8cqw; font-weight: 620;
+}
+.primary {
+  position: relative; display: block; width: 100%; min-height: 12.4cqw;
+  color: #352132; background: linear-gradient(175deg, #ffe0af, #fab784);
+  box-shadow: inset 0 1px #fff1d5, 0 3px 0 #b87469;
+  font-size: 4.25cqw; font-weight: 850; letter-spacing: .08em;
+}
+.primary span { position: absolute; right: 7%; }
+#hud { position: absolute; top: max(8%, 49px); left: 7%; right: 7%; pointer-events: none; }
+.hud-top, .progress { display: flex; justify-content: space-between; align-items: center; gap: 3cqw; }
+#score, #count { font-size: 3.2cqw; color: #ffe1ca; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#stage-title { font-size: 8cqw; line-height: 1.15; margin-top: 1.3cqw; letter-spacing: -.048em; }
+#hint { font-size: 3.65cqw; color: #f3d6cb; margin: 1.15cqw 0 2.4cqw; line-height: 1.3; }
+progress { appearance: none; display: block; width: 100%; height: 1.4cqw; border: 0; border-radius: 1em; background: #342337; overflow: hidden; }
+progress::-webkit-progress-bar { background: #342337; }
+progress::-webkit-progress-value { background: #a9eccf; border-radius: 1em; }
+progress::-moz-progress-bar { background: #a9eccf; }
+#controls { position: absolute; inset: auto 7% 3.8%; display: flex; justify-content: center; gap: 2cqw; }
+#controls button { min-height: 10cqw; padding: 0 4cqw; white-space: nowrap; font-size: 3.35cqw; font-weight: 650; box-shadow: inset 0 1px 0 #ffdab43b; }
+#dialog { position: absolute; inset: 0; display: grid; place-items: center; padding: 8%; background: #211626bb; text-align: center; }
+.card { width: 100%; padding: 7cqw 6cqw 5cqw; border-radius: 7cqw; background: #40293e; box-shadow: 0 20px 48px #1b102690, inset 0 1px #ffd6a23b; }
+.card h2 { font-size: 9cqw; letter-spacing: -.055em; margin: 2cqw 0; }
+.card p { color: #f1d2c5; font-size: 4cqw; margin-bottom: 6cqw; }
+#stages { margin-top: 3cqw; font-size: 3.8cqw; background: transparent; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { button:active { transform: none; } }

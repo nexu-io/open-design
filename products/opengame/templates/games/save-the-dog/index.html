@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142d27">
+  <meta name="description" content="Draw one line and keep your pup safe from the swarm for ten seconds.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>Save the Pup · 画线救狗</title>
+</head>
+<body>
+  <main class="cabinet" aria-label="Save the Pup">
+    <canvas id="field" width="390" height="694" tabindex="0"
+      aria-label="Drawing field. Drag to draw. With the keyboard, use arrows to move and Space to start or seal a line."></canvas>
+
+    <div id="masthead" class="masthead">
+      <span class="mark" aria-hidden="true"><i></i></span>
+      <span>PUP RESCUE CLUB<small>画线救狗</small></span>
+    </div>
+
+    <div id="hud" class="hud" hidden>
+      <div class="hud-chip"><span id="stage-number" class="stage-number">01</span><div><strong id="stage-name"></strong><small id="score">0 pts</small></div></div>
+      <div id="clock" class="clock" aria-label="Time remaining" hidden>
+        <span id="seconds">10.0</span><small>SECONDS</small>
+        <div class="track"><i id="time-fill"></i></div>
+      </div>
+    </div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="title-panel">
+        <span class="title-rule" aria-hidden="true"></span>
+        <h1 id="title">Save the <em>Pup</em></h1>
+        <p>One line. Ten seconds.</p>
+        <div class="title-controls">
+          <label class="stage-picker"><span class="visually-hidden">Stage</span><select id="stage-select"></select></label>
+          <button id="play" class="primary" type="button">Play<span class="play-arrow" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <p class="title-footer">DRAW A SHIELD <b>·</b> HOLD OFF THE SWARM</p>
+    </section>
+
+    <div id="play-tools" class="play-tools" hidden>
+      <div id="hint" class="hint" aria-live="polite"></div>
+      <div class="deck">
+        <div class="ink"><span id="ink-label">INK</span><div id="ink-meter" class="track" role="progressbar" aria-labelledby="ink-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="ink-fill"></i></div></div>
+        <button id="sound" class="icon sound" type="button" aria-label="Mute sound" aria-pressed="false"><i aria-hidden="true"></i></button>
+        <button id="pause" class="icon pause" type="button" aria-label="Pause"><i aria-hidden="true"></i></button>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="result-panel" role="dialog" aria-modal="true" aria-labelledby="result-heading" aria-describedby="result-text">
+        <div id="result-stars" class="result-stars" aria-hidden="true"></div>
+        <h2 id="result-heading"></h2>
+        <p id="result-text"></p>
+        <button id="result-action" class="primary" type="button"></button>
+        <div id="result-links" class="result-links">
+          <button id="result-retry" class="quiet" type="button">Retry</button>
+          <button id="result-title" class="quiet" type="button">Stage select</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,1229 @@
+name: OpenGame checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [main, cloud/main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motion-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  policy:
+    # Drafts use the required check's runner for the source scan only.
+    if: github.event.pull_request.draft != true
+    name: Source policy checks
+    permissions:
+      contents: read
+      pull-requests: read
+    # Fork PRs use GitHub-hosted runners and still require repository approval for all external contributors.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    outputs:
+      daily_sdk: ${{ steps.daily.outputs.trusted }}
+      full: ${{ steps.scope.outputs.full }}
+      opentv_only: ${{ steps.scope.outputs.opentvOnly }}
+      opengame_runtime: ${{ steps.scope.outputs.opengameRuntime }}
+      cloud_api_checks: ${{ steps.scope.outputs.cloudApiChecks }}
+      studio_mode: ${{ (github.event_name != 'pull_request' || github.base_ref == 'main' || github.base_ref == 'cloud/main' || github.base_ref == 'pilot/mfe') && (steps.scope.outputs.full == 'true' && 'full' || 'none') || steps.scope.outputs.studioMode }}
+      game_rules: ${{ steps.scope.outputs.gameRules }}
+      game_package: ${{ steps.scope.outputs.gamePackage }}
+      windows_shim: ${{ steps.scope.outputs.windowsShim }}
+      # Protected branches (main/cloud/main/pilot/mfe) run full 3-shard Studio tests.
+      # Integration PRs only split full Studio tests across checks+runtime-core when studio_mode == 'full'.
+      studio_shards: ${{ (github.base_ref == 'main' || github.base_ref == 'cloud/main' || github.base_ref == 'pilot/mfe') && '3' || ((steps.scope.outputs.opengameRuntime == 'true' && steps.scope.outputs.studioMode == 'full') && '2' || '1') }}
+      docker_smoke: ${{ steps.scope.outputs.dockerSmoke }}
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      # Resolve the target from GitHub metadata before running any checked-out code.
+      - name: Verify protected daily SDK target
+        id: daily
+        if: github.event_name == 'pull_request' && github.repository == 'nexu-io/opengame' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.base_ref, 'daily/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_BASE_REF" =~ ^daily/([0-9]{6})$ ]] || exit 0
+          # Require QA-only updates, PRs and the normal CI gate. Exclude frozen lanes.
+          gh api "repos/nexu-io/opengame/rules/branches/daily%2F${BASH_REMATCH[1]}" |
+            jq -e 'any(.[]; .type=="update" and .ruleset_id==29571411) and
+              any(.[]; .type=="pull_request" and .ruleset_id==29571432) and
+              any(.[]; .type=="required_status_checks" and .ruleset_id==29571432 and
+                any(.parameters.required_status_checks[]; .context=="standalone")) and
+              all(.[]; .ruleset_id!=29571429)' >/dev/null
+          echo 'trusted=true' >> "$GITHUB_OUTPUT"
+      - name: Select daily history checks
+        id: routing
+        if: >-
+          github.event_name == 'pull_request' && github.repository == 'nexu-io/opengame' &&
+          (startsWith(github.base_ref, 'daily/') ||
+           (github.base_ref == 'main' && (startsWith(github.head_ref, 'daily/') ||
+            vars.OPENGAME_DAILY_ROUTING == 'enforce')))
+        run: echo "enabled=true" >> "$GITHUB_OUTPUT"
+      - name: Checkout the merge tree and its parents without LFS media
+        uses: actions/checkout@v6.0.2
+        with:
+          # Daily ancestry checks need main and the historical daily branches.
+          fetch-depth: ${{ github.event_name == 'pull_request' && steps.routing.outputs.enabled != 'true' && 5 || 0 }}
+          lfs: false
+          persist-credentials: false
+      - name: Check for a stale event base
+        id: history
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Recover contribution history when the merge base advanced
+        if: steps.history.outputs.missing == 'true'
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          lfs: false
+          persist-credentials: false
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - name: Verify daily intake or release history
+        if: steps.routing.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/daily-policy.mjs "$GITHUB_EVENT_PATH" "$GITHUB_STEP_SUMMARY"
+      - name: Select checks for the changed boundary
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_BASE_REF: ${{ github.base_ref }}
+        run: node .github/scripts/ci-scope.mjs
+      - name: Validate scope outputs
+        shell: node {0}
+        env:
+          FULL: ${{ steps.scope.outputs.full }}
+          OPENTV_ONLY: ${{ steps.scope.outputs.opentvOnly }}
+          OPENGAME_RUNTIME: ${{ steps.scope.outputs.opengameRuntime }}
+          CLOUD_API_CHECKS: ${{ steps.scope.outputs.cloudApiChecks }}
+          STUDIO_MODE: ${{ steps.scope.outputs.studioMode }}
+          DOCUMENTS: ${{ steps.scope.outputs.documents }}
+          GAME_PACKAGE: ${{ steps.scope.outputs.gamePackage }}
+          WINDOWS_SHIM: ${{ steps.scope.outputs.windowsShim }}
+        run: |
+          const { FULL, OPENTV_ONLY, OPENGAME_RUNTIME, CLOUD_API_CHECKS, STUDIO_MODE, DOCUMENTS, GAME_PACKAGE, WINDOWS_SHIM } = process.env;
+          if (FULL !== 'true' && FULL !== 'false') throw new Error('Missing or invalid full scope');
+          if (OPENTV_ONLY !== 'true' && OPENTV_ONLY !== 'false') throw new Error('Missing or invalid opentvOnly scope');
+          if (OPENGAME_RUNTIME !== 'true' && OPENGAME_RUNTIME !== 'false') throw new Error('Missing or invalid opengameRuntime scope');
+          if (CLOUD_API_CHECKS !== 'true' && CLOUD_API_CHECKS !== 'false') throw new Error('Missing or invalid cloudApiChecks scope');
+          if (!['none', 'changed', 'full'].includes(STUDIO_MODE ?? '')) throw new Error('Missing or invalid studioMode scope');
+          if (FULL === 'true' && OPENTV_ONLY === 'true') throw new Error('full and opentvOnly scopes are mutually exclusive');
+          if (GAME_PACKAGE !== 'true' && GAME_PACKAGE !== 'false') throw new Error('Missing or invalid game package scope');
+          if (WINDOWS_SHIM !== 'true' && WINDOWS_SHIM !== 'false') throw new Error('Missing or invalid windows shim scope');
+          const docs = JSON.parse(DOCUMENTS);
+          if (!Array.isArray(docs) || !docs.every(doc => typeof doc === 'string')) {
+            throw new Error('Invalid presentation document list');
+          }
+      - name: Check the final merge tree and media policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then unset BASE_SHA; fi
+          node scripts/game-template-publication.ts --check-edits
+          node scripts/check-game-template-sdk.ts
+          node --experimental-strip-types scripts/check-skills-v2.ts
+          npm run templates:check -- --final-tree
+          npm run storage:check -- --final-tree
+          node --test tests/repository-storage.test.ts tests/media-transfer.test.ts
+          node --test tests/repository-publication.test.ts
+          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/daily-policy.test.mjs
+      - name: Install scanner
+        run: &install-scanner node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
+      - name: Scan tracked source without publication credentials
+        run: &scan-source node .github/scripts/motion-scan.mjs source . "$RUNNER_TEMP/source-scan.json" "$RUNNER_TEMP/scanner/gitleaks"
+      - name: Check presentation documentation
+        if: steps.scope.outputs.full == 'false' && steps.scope.outputs.documents != '[]'
+        env:
+          CHANGED_DOCS: ${{ steps.scope.outputs.documents }}
+        run: node .github/scripts/ci-scope.mjs --check-docs
+      - name: Check template publication and source scanning
+        run: |
+          node --test tests/publish-template-catalog.test.mjs
+          node --test tests/publish-source-update.test.mjs
+          node --test --test-skip-pattern="^the scanner opens the nested application" tests/release-scan.test.mjs
+      - name: Check and build SDK capability ledger site when relevant paths change
+        if: steps.scope.outputs.full == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          should_run=true
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            base="$(git rev-parse HEAD^1)"
+            if [[ -z "$(git diff --name-only "$base" HEAD -- docs-site packages/opengame-sdk shared/game-sdk studio/src/super-agent/gamePublish .github/workflows/ci.yml)" ]]; then
+              should_run=false
+            fi
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$BASE_SHA" =~ ^[a-f0-9]{40}$ && ! "$BASE_SHA" =~ ^0+$ ]] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            if [[ -z "$(git diff --name-only "$BASE_SHA" HEAD -- docs-site packages/opengame-sdk shared/game-sdk studio/src/super-agent/gamePublish .github/workflows/ci.yml)" ]]; then
+              should_run=false
+            fi
+          fi
+          if [[ "$should_run" == "true" ]]; then
+            npm --prefix docs-site ci --no-audit --no-fund
+            npm --prefix docs-site run check:drift
+            npm --prefix docs-site run build
+          else
+            echo "Skipping docs-site check (no SDK, publish, or docs-site changes)."
+          fi
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: Source policy checks
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '300'
+        run: node .github/scripts/ci-timing.mjs
+
+  checks:
+    name: Source checks
+    needs: policy
+    if: needs.policy.outputs.full == 'true' || needs.policy.outputs.game_rules == 'true'
+    # Same-repository PRs and main/cloud/main pushes may read the SDK archives during CI.
+    environment: &ci-environment
+      name: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud/main')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && 'opengame-ci-npm' || 'opengame-ci-public' }}
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout source without LFS media
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+      - &warp-tarballs
+        name: Fetch the two locked SDK tarballs
+        id: warp
+        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud/main')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        # Run the inline fetch outside the checkout, using the runner's isolated interpreter.
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          OPENGAME_WARP_NPM_BASE_URL: ${{ vars.OPENGAME_WARP_NPM_BASE_URL }}
+          OPENGAME_WARP_NPM_TOKEN: ${{ secrets.OPENGAME_WARP_NPM_TOKEN }}
+        run: |
+          if [[ -x /usr/bin/python3 ]]; then
+            python_bin=/usr/bin/python3
+          elif command -v python3 >/dev/null 2>&1; then
+            python_bin=python3
+          else
+            python_bin=python
+          fi
+          "$python_bin" -I - <<'PY'
+          import base64, hashlib, http.client, json, os, re
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          os.umask(0o077)
+          private = Path(os.environ['RUNNER_TEMP']) / 'opengame-ci-npm'
+          private.mkdir(mode=0o700)
+          token = os.environ.pop('OPENGAME_WARP_NPM_TOKEN')
+          if not token or not re.fullmatch(r'[!-~]+', token):
+              raise SystemExit('Missing or invalid Warp credential')
+          base = urlsplit(os.environ['OPENGAME_WARP_NPM_BASE_URL'])
+          if (base.scheme != 'https' or base.netloc != 'warp.powerformer.com' or base.query or base.fragment
+                  or base.path not in ('/w/opengame-ci-npm-read', '/w/opengame-ci-npm-read/')):
+              raise SystemExit('Invalid Warp gateway or rule')
+          packages = json.loads((Path(os.environ['GITHUB_WORKSPACE']) / 'package-lock.json').read_bytes())['packages']
+          for name in ('pilot-sdk', 'shelf-sdk'):
+              entry = packages[f'node_modules/@powerformer-internal/{name}']
+              version, integrity = entry['version'], entry['integrity']
+              if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?', version):
+                  raise SystemExit('Invalid SDK version in lockfile')
+              if not re.fullmatch(r'sha512-[A-Za-z0-9+/]{86}==', integrity):
+                  raise SystemExit('Invalid SDK integrity in lockfile')
+              # HTTPSConnection makes one GET, without automatic redirects, retries, or proxy discovery.
+              conn = http.client.HTTPSConnection(base.hostname, timeout=30)
+              route = f'{base.path.rstrip("/")}/@powerformer-internal/{name}/-/{name}-{version}.tgz'
+              try:
+                  conn.request('GET', route, headers={'X-Warp-Token': token})
+                  response = conn.getresponse()
+                  if response.status != 200:
+                      raise SystemExit(f'Warp SDK fetch failed (HTTP {response.status})')
+                  digest = hashlib.sha512()
+                  with (private / f'{name}.tgz').open('xb') as output:
+                      while chunk := response.read(65536):
+                          digest.update(chunk)
+                          output.write(chunk)
+                  if 'sha512-' + base64.b64encode(digest.digest()).decode('ascii') != integrity:
+                      raise SystemExit('SDK tarball does not match locked integrity')
+              except Exception:
+                  raise SystemExit('Warp SDK fetch failed') from None
+              finally:
+                  conn.close()
+          PY
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          # Keep internal npm tarballs on the ephemeral runner.
+          package-manager-cache: false
+      - name: Build standalone Chromium test image
+        id: image
+        if: needs.policy.outputs.full == 'true' && (github.event_name != 'pull_request' || (needs.policy.outputs.docker_smoke == 'true' && steps.warp.outcome == 'success'))
+        timeout-minutes: 6
+        env:
+          WARP_FETCHED: ${{ steps.warp.outcome == 'success' }}
+          OPENGAME_NPM_REGISTRY: ${{ github.event_name != 'pull_request' && vars.OPENGAME_NPM_REGISTRY || '' }}
+        run: |
+          if [[ "$WARP_FETCHED" == true ]]; then
+            sdk_dir="$RUNNER_TEMP/opengame-ci-npm"
+            sdk_inputs=(--secret "id=warp_pilot,src=$sdk_dir/pilot-sdk.tgz" --secret "id=warp_shelf,src=$sdk_dir/shelf-sdk.tgz")
+          else
+            sdk_inputs=(--secret "id=npm_registry,env=OPENGAME_NPM_REGISTRY")
+          fi
+          docker build -f deploy/Dockerfile -t opengame-chromium-smoke:ci "${sdk_inputs[@]}" .
+      - name: Install locked dependencies
+        shell: bash
+        env: &ci-install-env
+          WARP_FETCHED: ${{ steps.warp.outcome == 'success' }}
+          OPENGAME_NPM_REGISTRY: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.OPENGAME_NPM_REGISTRY || '' }}
+        run: &ci-install |
+          if [[ "$WARP_FETCHED" == true ]]; then
+            node scripts/warp-npm-ci.mjs
+          else
+            sh scripts/cloud-npm-ci.sh
+          fi
+      - name: Studio regression on the shared install
+        if: github.event_name == 'pull_request' && needs.policy.outputs.full == 'true'
+        env: &studio-env
+          APP_TELEMETRY: '0'
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/studio-compile-cache
+          STUDIO_MAX_WORKERS: '3'
+        run: |
+          # Compose spends most of the smoke check waiting for container health.
+          if [[ "${{ steps.image.outcome }}" == success ]]; then
+            OPENMOTION_IMAGE=opengame-chromium-smoke:ci SANDBOX_SMOKE_SKIP_BUILD=1 \
+              timeout 6m bash tests/compose-chromium-sandbox.sh &
+            smoke_pid=$!
+          fi
+          status=0
+          studio_mode="${{ needs.policy.outputs.studio_mode }}"
+          if [[ "$studio_mode" == "full" ]]; then
+            npm run test:studio -- --maxWorkers="${STUDIO_MAX_WORKERS:-3}" --shard=1/${{ needs.policy.outputs.studio_shards }} || status=1
+          elif [[ "$studio_mode" == "changed" ]]; then
+            node .github/scripts/run-changed-studio-tests.mjs --base "$(git rev-parse HEAD^1 2>/dev/null || true)" --max-workers "${STUDIO_MAX_WORKERS:-3}" || status=1
+          else
+            echo "[studio-tests] Skipped (studio_mode=${studio_mode}; no Studio/shared inputs changed)."
+          fi
+          if [[ -n "${smoke_pid:-}" ]]; then
+            wait "$smoke_pid" || status=1
+          fi
+          exit "$status"
+      - name: Check game template rules
+        if: needs.policy.outputs.full == 'false'
+        run: node --test tests/game-template-selftest.test.ts
+      - name: Cache public OpenTV npm downloads
+        if: needs.policy.outputs.full == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/opentv-npm-cache
+          key: opentv-npm-${{ runner.os }}-${{ hashFiles('services/opentv-api/package-lock.json', 'packages/opentv-studio/package-lock.json') }}
+          restore-keys: opentv-npm-${{ runner.os }}-
+      - name: Check source and Studio types
+        if: needs.policy.outputs.full == 'true'
+        run: |
+          npm run typecheck:studio &
+          p1=$!
+          (
+            npm run typecheck:backend &&
+            npm --prefix services/opentv-api ci --cache "$RUNNER_TEMP/opentv-npm-cache" --prefer-offline --no-fund --no-audit --ignore-scripts &&
+            # The full job has a root installation, so Studio cannot resolve the API job's sibling dependencies.
+            npm --prefix packages/opentv-studio ci --cache "$RUNNER_TEMP/opentv-npm-cache" --prefer-offline --no-fund --no-audit --ignore-scripts &&
+            npm run typecheck:opentv:cloud &&
+            npm run test:opentv:cloud
+          ) &
+          p2=$!
+          (
+            npm run build:observability &&
+            npm run typecheck:cloud &&
+            npm run models:test &&
+            npm run desktop:build:hosted &&
+            node --test --test-concurrency=3 tests/desktop-contracts.test.ts tests/desktop-security-audit.test.ts tests/desktop-showcase-e2e.test.ts
+          ) &
+          p3=$!
+          (
+            npm run check &&
+            npm run design:test &&
+            node --test --test-concurrency=4 \
+              tests/game-template-selftest.test.ts \
+              tests/source-build-state.test.ts tests/runtime-env.test.ts tests/legacy-data-dir.test.ts tests/cloud-models.test.ts \
+              tests/connect-script.test.ts tests/connect-script-e2e.test.ts tests/local-atoms.test.ts tests/signed-config.test.ts \
+              tests/studio-preview-release.test.ts tests/orbit-cloud-test-sync.test.mjs tests/capture-retry.test.ts \
+              tests/composition-canvas.test.ts tests/short-form-discovery.test.ts tests/install-attribution-worker.test.ts
+          ) &
+          p4=$!
+          status=0
+          for pid in "$p1" "$p2" "$p3" "$p4"; do
+            wait "$pid" || status=1
+          done
+          exit "$status"
+      - name: Check cloud read ownership and TV kernel (fast integration path)
+        if: github.event_name == 'pull_request' && needs.policy.outputs.cloud_api_checks == 'true' && needs.policy.outputs.opengame_runtime == 'false'
+        env:
+          APP_TELEMETRY: '0'
+        run: |
+          node --test --test-name-pattern='Cloud read ownership|OAuth Agent Workspace Access|OAuth Agent Project Visibility|Cloud game publication|Cloud Motion preview publication' tests/cloud/api-integration.test.ts &
+          p1=$!
+          node --experimental-strip-types --test --test-concurrency=2 tests/cloud/tv-studio-kernel.test.ts tests/cloud/tv-opend-8432.test.ts &
+          p2=$!
+          status=0
+          wait "$p1" || status=1
+          wait "$p2" || status=1
+          exit "$status"
+      - name: Lint changed UI files against design system
+        if: github.event_name == 'pull_request' && needs.policy.outputs.full == 'true'
+        run: |
+          base="$(git rev-parse HEAD^1)"
+          npm run design:lint -- --base "$base" --head HEAD --github-annotations
+          npm --prefix packages/opentv-studio run lint:icons
+          npm --prefix packages/opentv-studio run lint:ui -- --base "$base" --head HEAD --github-annotations
+      - name: Measure component adoption and detached styles
+        if: needs.policy.outputs.full == 'true'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --test tests/ui-metrics.test.ts
+          args=()
+          if [[ -n "$PR_HEAD" ]]; then
+            test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+            args+=(--base "$(git rev-parse HEAD^1)")
+          fi
+          npm run design:metrics -- "${args[@]}"
+          cat dist/ui-metrics/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload UI metrics with source locations
+        if: needs.policy.outputs.full == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ui-metrics
+          path: dist/ui-metrics/
+          if-no-files-found: error
+      - name: Verify sandboxed Chromium in Docker Compose
+        if: github.event_name != 'pull_request' && needs.policy.outputs.full == 'true'
+        timeout-minutes: 6
+        env:
+          OPENMOTION_IMAGE: opengame-chromium-smoke:ci
+          SANDBOX_SMOKE_SKIP_BUILD: '1'
+        run: bash tests/compose-chromium-sandbox.sh
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: Source checks
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '600'
+        run: node .github/scripts/ci-timing.mjs
+
+  opentv:
+    name: OpenTV cloud checks
+    needs: policy
+    if: needs.policy.outputs.opentv_only == 'true'
+    # Fork PRs use GitHub-hosted runners and still require repository approval for all external contributors.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout source without LFS media
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - name: Cache public OpenTV npm downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/opentv-npm-cache
+          key: opentv-npm-${{ runner.os }}-${{ hashFiles('services/opentv-api/package-lock.json', 'packages/opentv-studio/package-lock.json') }}
+          restore-keys: opentv-npm-${{ runner.os }}-
+      - name: Check OpenTV cloud service and web studio types and tests
+        run: |
+          npm --prefix services/opentv-api ci --cache "$RUNNER_TEMP/opentv-npm-cache" --prefer-offline --no-fund --no-audit --ignore-scripts
+          # Mirror deploy/Dockerfile.opentv so packages/opentv-shared resolves zod without root npm ci.
+          ln -sfn "$PWD/services/opentv-api/node_modules" "$PWD/node_modules"
+          npm run typecheck:opentv:cloud
+          npm run test:opentv:cloud
+          if [ -f services/opentv-api/server/cloud/pilot/quote-pricing.test.ts ]; then
+            node --experimental-strip-types --test services/opentv-api/server/cloud/pilot/quote-pricing.test.ts
+          fi
+          ./services/opentv-api/node_modules/.bin/tsc -p packages/opentv-studio/web/tsconfig.json --noEmit
+          if [ -f packages/opentv-studio/tests/super-agent-handoff.test.ts ]; then
+            node --experimental-strip-types --test packages/opentv-studio/tests/super-agent-handoff.test.ts
+          fi
+          if [ -f packages/opentv-studio/tests/cloud-features-multicanvas.test.ts ]; then
+            node --experimental-strip-types --test packages/opentv-studio/tests/cloud-features-multicanvas.test.ts
+          fi
+      - name: Check OpenTV UI and icon lint
+        run: |
+          npm --prefix packages/opentv-studio ci --cache "$RUNNER_TEMP/opentv-npm-cache" --prefer-offline --no-fund --no-audit --ignore-scripts
+          npm --prefix packages/opentv-studio run lint:icons
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            npm --prefix packages/opentv-studio run lint:ui -- --base "$(git rev-parse HEAD^1)" --head HEAD --github-annotations
+          fi
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: OpenTV cloud checks
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '300'
+        run: node .github/scripts/ci-timing.mjs
+
+  game:
+    name: Game product contracts
+    needs: policy
+    if: needs.policy.outputs.full == 'true' && (needs.policy.outputs.game_package == 'true' || (github.event_name == 'pull_request' && github.base_ref == 'pilot/mfe'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.base_ref == 'pilot/mfe' && 12 || 5 }}
+    environment: *ci-environment
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - *warp-tarballs
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        shell: bash
+        env: *ci-install-env
+        run: *ci-install
+      - name: Studio regression on the shared install
+        if: github.event_name == 'pull_request' && github.base_ref == 'pilot/mfe'
+        env:
+          APP_TELEMETRY: '0'
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/studio-compile-cache
+          STUDIO_MAX_WORKERS: '3'
+        run: npm run test:studio -- --maxWorkers="${STUDIO_MAX_WORKERS:-3}" --shard=3/${{ needs.policy.outputs.studio_shards }}
+      - name: Install locked Game dependencies and verify the package
+        timeout-minutes: 5
+        run: |
+          npm ci --prefix packages/game
+          npm run test:game
+          npm run build:game:hosted
+          node --test packages/game/hosted.test.mjs
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: Game product contracts
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '600'
+        run: node .github/scripts/ci-timing.mjs
+
+  platform-reliability:
+    name: Workspace reliability (${{ matrix.os }})
+    needs: policy
+    if: github.event_name != 'pull_request' && needs.policy.outputs.full == 'true'
+    environment: *ci-environment
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      APP_TELEMETRY: '0'
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - *warp-tarballs
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        shell: bash
+        env: *ci-install-env
+        run: *ci-install
+      - name: Check ownership recovery, read verification and immutable snapshots
+        run: node --experimental-strip-types --test tests/process-lock.test.ts tests/version-reads.test.ts tests/capture-retry.test.ts tests/hyperframes-startup.test.ts tests/command-lifecycle.test.ts tests/windows-install-recovery.test.ts
+
+  studio:
+    name: Studio regression (${{ matrix.shard }}/2)
+    needs: policy
+    if: github.event_name != 'pull_request' && needs.policy.outputs.full == 'true'
+    environment: *ci-environment
+    env:
+      APP_TELEMETRY: '0'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 15 }}
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - *warp-tarballs
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          # Keep internal npm tarballs on the ephemeral runner.
+          package-manager-cache: false
+      - name: Install locked dependencies
+        shell: bash
+        env: *ci-install-env
+        run: *ci-install
+      - name: Studio regression
+        env: *studio-env
+        run: npm run test:studio -- --maxWorkers="${STUDIO_MAX_WORKERS:-3}" --shard=${{ matrix.shard }}/2
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: Studio regression (${{ matrix.shard }}/2)
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '600'
+        run: node .github/scripts/ci-timing.mjs
+
+  distribution:
+    name: OpenGame regression (${{ matrix.suite }})
+    needs: policy
+    if: needs.policy.outputs.full == 'true' && (needs.policy.outputs.opengame_runtime == 'true' || github.event_name != 'pull_request' || github.base_ref == 'main' || github.base_ref == 'cloud/main' || github.base_ref == 'pilot/mfe')
+    environment: *ci-environment
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["runtime","runtime-core"]' || '["runtime","rendering","transcript","export"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 20 || 40 }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP_TELEMETRY: '0'
+      HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
+      HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
+      HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
+      NODE_TEST_CONCURRENCY: '4'
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - *warp-tarballs
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          # Keep internal npm tarballs on the ephemeral runner.
+          package-manager-cache: false
+      - name: Identify optional LFS inputs
+        id: media-key
+        run: echo "trees=$(git rev-parse HEAD:docs/readme HEAD:library HEAD:examples | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+      - name: Cache optional LFS media
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs/objects
+          key: optional-lfs-${{ runner.os }}-${{ steps.media-key.outputs.trees }}
+          restore-keys: optional-lfs-${{ runner.os }}-
+      - name: Select rendering package cache version
+        id: rendering-cache
+        run: echo "version=${ImageVersion:-$(date -u +%G-W%V)}" >> "$GITHUB_OUTPUT"
+      - name: Restore rendering package downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/motion-rendering-apt/*.deb
+          # Reuse packages across runs of the same runner image; refresh when the image changes.
+          key: rendering-apt-ubuntu24.04-${{ runner.arch }}-zip-unzip-ffmpeg-fonts-noto-core-v2-${{ steps.rendering-cache.outputs.version }}
+          restore-keys: |
+            rendering-apt-ubuntu24.04-${{ runner.arch }}-zip-unzip-ffmpeg-fonts-noto-core-v2-
+            rendering-apt-ubuntu24.04-${{ runner.arch }}-zip-unzip-ffmpeg-fonts-noto-core-
+      - name: Download regression media and install rendering test tools
+        run: |
+          (
+            git lfs pull --include="docs/readme/**,library/**,examples/**" --exclude=""
+            npm run media:pull
+          ) &
+          media_pid=$!
+          (
+            # The hosted Ubuntu image provides Chrome; Ubuntu's chromium package pulls a desktop snap.
+            "$HYPERFRAMES_BROWSER_PATH" --version
+            missing=()
+            for package in zip unzip ffmpeg fonts-noto-core; do
+              if [ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null)" != 'install ok installed' ]; then
+                missing+=("$package")
+              fi
+            done
+            if ((${#missing[@]})); then
+              mkdir -p "$RUNNER_TEMP/motion-rendering-apt/partial"
+              apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
+                -o "Dir::Cache::archives=$RUNNER_TEMP/motion-rendering-apt" -o APT::Keep-Downloaded-Packages=true)
+              # Hosted runners already have package indexes. Refresh only if installation needs it.
+              if ! sudo apt-get "${apt_options[@]}" install -y --no-install-recommends "${missing[@]}"; then
+                sudo apt-get "${apt_options[@]}" update
+                sudo apt-get "${apt_options[@]}" install -y --no-install-recommends "${missing[@]}"
+              fi
+              du -sh "$RUNNER_TEMP/motion-rendering-apt/"*.deb
+            fi
+          ) &
+          tools_pid=$!
+          status=0
+          wait "$media_pid" || status=1
+          wait "$tools_pid" || status=1
+          exit "$status"
+      - name: Install locked dependencies
+        shell: bash
+        env: *ci-install-env
+        run: *ci-install
+      - name: Studio regression on the shared install
+        if: github.event_name == 'pull_request' && matrix.suite == 'runtime-core' && needs.policy.outputs.studio_mode == 'full'
+        env: *studio-env
+        run: npm run test:studio -- --maxWorkers="${STUDIO_MAX_WORKERS:-3}" --shard=2/${{ needs.policy.outputs.studio_shards }}
+      - name: Build regression inputs
+        run: |
+          npm run build:studio &
+          studio_pid=$!
+          npm run build:tracking &
+          tracking_pid=$!
+          status=0
+          wait "$studio_pid" || status=1
+          wait "$tracking_pid" || status=1
+          exit "$status"
+      - name: Cross-tab account cache browser regression
+        if: matrix.suite == 'runtime'
+        run: node --test tests/account-cache-cross-tab-browser.mjs
+      - name: Validate tracking
+        if: matrix.suite == 'runtime'
+        run: |
+          node --test --test-concurrency=3 \
+            tests/design-system.test.ts \
+            tests/studio-boot-loading-browser.ts \
+            tests/studio-login-redirect-browser.mjs \
+            tests/studio-upgrade-attribution-browser.mjs \
+            tests/studio-embedded-login-browser.mjs \
+            tests/nb3-signup-grant-browser.mjs
+      - name: OpenGame runtime regression
+        if: matrix.suite == 'runtime-core' || (github.event_name != 'pull_request' && matrix.suite == 'runtime')
+        run: |
+          node --test --test-concurrency="${NODE_TEST_CONCURRENCY:-4}" \
+            tests/provider-settings.test.ts tests/game-skill-fusion-e2e.test.ts tests/game-playtest-reliability.test.ts tests/sec-game-runtime-sandbox.test.ts tests/asset-library.test.ts tests/byok.test.ts \
+            tests/onboarding-selection.test.ts tests/mcp-template-recommendations.test.ts tests/template-cards-ui.test.ts \
+            tests/install.test.ts tests/native-runtime.test.ts tests/source-install.test.ts tests/source-update.test.ts \
+            tests/bootstrap.test.ts tests/inline-onboarding.test.ts tests/inline-storyboard.test.ts \
+            tests/onboarding-workspace.test.ts tests/source-marketplace.test.ts \
+            tests/transcription.test.ts tests/transcription-transport.test.ts tests/generation-options.test.ts tests/generation-options-video-defaults.test.ts \
+            tests/gateway.test.ts tests/github-stars.test.ts tests/user-feedback.test.ts tests/capability-center.test.ts tests/3d-dynamic-routing-and-budget-guard.test.ts tests/media-wait-timeout-policy.test.ts tests/mcp-onboarding.test.ts tests/media-use.test.ts tests/product-identity.test.ts \
+            tests/local-agents.test.ts tests/agent-cmd-shim.test.ts tests/host-default-agent.test.ts tests/agent-runtimes.test.ts tests/super-agent-adapters.test.ts \
+            tests/web-publish.test.ts tests/web-publish-legacy-path.test.ts tests/publish-approval.test.ts tests/game-publish-bundler.test.ts tests/content-batch.test.ts tests/paid-automation-approval.test.ts tests/design-deploy.test.ts tests/e2e-deploy-game-chain.test.ts tests/mcp-http.test.ts tests/mcp-http-authorization.test.ts \
+            tests/wechat-minigame.test.ts tests/game-community.test.ts tests/game-community-mcp.test.ts tests/local-game-preview.test.ts tests/preview-bridge.test.ts tests/visual-self-verification.test.ts tests/game-tuning.test.ts tests/game-mechanics.test.ts tests/game-compiled-template-and-gates.test.ts tests/game-asset-manifest-and-preservation.test.ts tests/workspace-json-preview.test.ts \
+            tests/model-catalog.test.ts tests/model-catalog-pagination.test.ts tests/catalog-download-guide.test.ts tests/prop-kit-skill.test.ts \
+            tests/performance-lifecycle.test.ts tests/triggers.test.ts tests/mcp-registry.test.ts tests/public-names.test.ts tests/mcp-runtime.test.ts \
+            tests/mcp-upgrade.test.ts tests/preview.test.ts tests/editor-urls.test.ts tests/workspace-studio.test.ts tests/preview-fonts.test.ts \
+            tests/studio-render-attempts.test.ts tests/sync.test.ts tests/phase1.test.ts tests/project-archive.test.ts tests/project-management.test.ts \
+            tests/design-import-asset.test.ts tests/distribution-reachability.test.ts \
+            tests/webmcp.test.ts tests/preview-handoff.test.ts tests/adapters.test.ts tests/template-delivery.test.ts tests/library-install.test.mjs \
+            tests/recreate-measure.test.ts tests/workflow.test.ts tests/catalog.test.ts \
+            tests/inline-video.test.ts tests/extension-boundary.test.ts tests/connections.test.ts tests/readme-resources.test.ts \
+            tests/motion-design-remix.test.ts tests/motion-package.test.ts tests/account-quota.test.ts tests/explore-preview.test.ts
+      - name: OpenGame read ownership, diagnostics and model adapters
+        if: matrix.suite == 'runtime'
+        run: |
+          (
+            py_pids=()
+            for script in \
+              tests/test_local_3d_generate.py \
+              tests/test_local_3d_inspection.py \
+              tests/test_local_3d_patch.py \
+              tests/test_project_atlas.py \
+              tests/test_stitch_part.py \
+              tests/test_game_model_tools.py \
+              tests/test_game_template_dev_delivery.py; do
+              python3 -B "$script" &
+              py_pids+=($!)
+            done
+            py_status=0
+            for pid in "${py_pids[@]}"; do
+              wait "$pid" || py_status=1
+            done
+            exit "$py_status"
+          ) &
+          p1=$!
+          node --test --test-name-pattern='Cloud read ownership|OAuth Agent Workspace Access|OAuth Agent Project Visibility|Cloud game publication|Cloud Motion preview publication' tests/cloud/api-integration.test.ts &
+          p2=$!
+          (
+            node --test tests/local-read-ownership.test.ts
+            node --test --test-name-pattern='comment reads isolate workspaces' tests/review-comments.test.ts
+          ) &
+          p3=$!
+          node --test --test-skip-pattern="^CLI works without a running app" tests/diagnostics.test.ts &
+          p4=$!
+          status=0
+          for pid in "$p1" "$p2" "$p3" "$p4"; do
+            wait "$pid" || status=1
+          done
+          exit "$status"
+      - name: Super Agent regression
+        if: matrix.suite == 'runtime'
+        timeout-minutes: 5
+        run: node --test --test-concurrency=4 tests/super-agent.test.ts tests/super-agent-live-media.test.ts tests/super-agent-turn-saves.test.ts tests/super-agent-first-send.test.ts tests/super-agent-intent-state.test.ts tests/super-agent-stream.test.ts tests/redaction-super-agent-attribution.test.ts tests/super-agent-codex-runtime.test.ts tests/super-agent-codex-path-guard.test.ts tests/super-agent-telemetry-and-resources.test.ts tests/external-mcp-mirror.test.ts
+      - name: Related template preview browser regression
+        if: matrix.suite == 'runtime'
+        run: node --experimental-strip-types tests/related-template-preview-browser.mjs "$RUNNER_TEMP/related-template-preview"
+      - name: Repository template runtime regression
+        if: matrix.suite == 'runtime'
+        run: node --test --test-concurrency=4 tests/repository-template-runtime.test.ts tests/hosted-template-catalog.test.ts tests/template-guide.test.ts tests/template-prompts.test.ts tests/integration-setup.test.ts
+      - name: Workspace, wrapper and session regression
+        if: matrix.suite == 'runtime'
+        timeout-minutes: 10
+        run: node --experimental-strip-types --test --test-concurrency=1 tests/spa-routes.test.ts tests/server.test.ts tests/projects.test.ts tests/sessions.test.ts tests/multi-project.test.ts tests/asset-naming.test.ts tests/history.test.ts
+      - name: Built-in template playback and export regression
+        if: matrix.suite == 'runtime'
+        run: node --experimental-strip-types --test tests/decision-tree.test.ts
+      - name: Validate Design Studio projects and comment previews
+        if: matrix.suite == 'rendering'
+        # Keep Chrome startup separate from the parallel installation and packaging tests.
+        run: node --experimental-strip-types --test --test-concurrency=1 tests/browser.test.ts tests/design-projects.test.ts
+      - name: Validate two-round inline rendering
+        if: matrix.suite == 'rendering'
+        run: node --experimental-strip-types --test --test-concurrency=1 tests/inline-video-runtime.test.ts
+      - name: Transcript workflow browser regression
+        if: matrix.suite == 'transcript'
+        run: node tests/transcript-browser.mjs "$RUNNER_TEMP/transcript-workflow"
+      - name: Brand Kit capture, package and showcase regression
+        if: matrix.suite == 'transcript'
+        run: |
+          node --test tests/brand-catalog.test.ts tests/brand-cover.test.ts tests/brand-kits.test.ts
+          node --test tests/brand-extraction.browser.test.ts tests/brand-showcase.browser.test.ts
+      - name: Video review comments and annotation regression
+        if: matrix.suite == 'export'
+        timeout-minutes: 5
+        run: |
+          node --test tests/review-comments.test.ts
+          node --test tests/review-comments-browser.ts
+      - name: Platform export Studio and MCP end-to-end regression
+        if: matrix.suite == 'export'
+        timeout-minutes: 10
+        run: |
+          node --test tests/platform-export.test.ts tests/caption-export.test.ts
+          node tests/platform-export-browser.mjs "$RUNNER_TEMP/platform-export"
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: OpenGame regression (${{ matrix.suite }})
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '600'
+        run: node .github/scripts/ci-timing.mjs
+
+  atlas:
+    name: Design and TV migrations
+    needs: policy
+    if: needs.policy.outputs.full == 'true' || needs.policy.outputs.opentv_only == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: atlas_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d atlas_dev"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      # Community Edition includes offline lint without requiring an Atlas Pro login.
+      - name: Validate and lint both SQL histories with Atlas v1.2.0
+        env:
+          ATLAS_NO_UPDATE_NOTIFIER: 'true'
+          DEV_URL: postgres://postgres:postgres@127.0.0.1:5432/atlas_dev?sslmode=disable
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://atlasbinaries.com/atlas/atlas-community-linux-amd64-v1.2.0 -o atlas
+          echo '19a1f09eaa5469011d2cfb07cd8bdcaa5bb39fbf7c31bd63a60ba9d9aa7f562d  atlas' | sha256sum -c -
+          chmod 0555 atlas
+          export PATH="$RUNNER_TEMP:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          atlas version
+          for dir in services/opendesign-api/migrations services/opentv-api/server/db/migrations; do
+            atlas migrate validate --dir "file://$dir"
+            atlas migrate lint --dir "file://$dir" --dev-url "$DEV_URL" --latest 1
+          done
+
+  cloud:
+    name: Cloud backend & migrations
+    needs: policy
+    if: (needs.policy.outputs.full == 'true') && ((github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud/main')) || (github.event_name == 'pull_request' && (github.event.pull_request.base.ref == 'main' || github.event.pull_request.base.ref == 'cloud/main')))
+    environment: *ci-environment
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 20 }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: opengame_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d opengame_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - *warp-tarballs
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          # Keep internal npm tarballs on the ephemeral runner.
+          package-manager-cache: false
+      - name: Install locked dependencies
+        shell: bash
+        env: *ci-install-env
+        run: *ci-install
+      - name: Studio regression on the shared install
+        if: github.event_name == 'pull_request'
+        env: *studio-env
+        run: npm run test:studio -- --maxWorkers="${STUDIO_MAX_WORKERS:-3}" --shard=3/${{ needs.policy.outputs.studio_shards }}
+      - name: Run cloud unit and pilot regressions
+        # Reuse the clean install before building or migrating the database.
+        if: github.event_name == 'pull_request'
+        env:
+          APP_TELEMETRY: '0'
+        run: &cloud-unit-tests |
+          node --experimental-strip-types --test --test-concurrency=4 \
+            tests/original-remake.test.ts tests/game-template-catalog-search.test.ts \
+            tests/opendesign-kernel-unit.test.ts tests/opendesign-kernel-security.test.ts tests/kernel-v2-game-parity.test.ts \
+            tests/opengame-sdk.test.ts tests/opengame-sdk-multiplatform.test.ts tests/opengame-sdk-analytics.test.ts tests/minigame-export-bridge.test.ts tests/game-sdk-ads-adapters.test.ts tests/game-sdk-lint.test.ts tests/game-sdk-preview.test.ts tests/playgama-export.test.ts tests/openpaas-sdk.test.ts \
+            tests/design-catalog.test.ts tests/design-skill-cover.test.ts tests/design-system-verification.test.ts tests/scenario-content.test.ts tests/font-catalog.test.ts tests/font-import.test.ts tests/font-specimen.test.ts tests/studio-fonts.test.ts \
+            tests/tracking-device.test.ts tests/studio-tracking.test.ts tests/mcp-caller-surface.test.ts tests/codex-session-tracking.test.ts tests/host-session-tracking.test.ts tests/monetization-attribution.test.ts tests/kernel-v2-telemetry.test.ts tests/design-export-tracking.test.ts \
+            tests/cloud-remix-roundtrip.test.ts \
+            tests/prism-templates.test.ts tests/prism-game-templates.test.ts tests/game-cover-version.test.ts tests/cloud-bridge.test.ts tests/hosted-game-templates.test.ts tests/game-template-startup-preload.test.ts tests/fuzzy-search.test.ts \
+            tests/cloud-pilot-send.test.ts tests/cloud-pilot-input-and-mcp-meta.test.ts tests/opend-9191-digest-export.test.ts tests/cloud-pilot-outputs-design-recovery.test.ts tests/cloud-pilot-send-e2e.test.ts tests/cloud-pilot-social-url-guard-e2e.test.ts tests/cloud-pilot-workflow-e2e.test.ts tests/cloud-pilot-sessions.test.ts tests/cloud-pilot-instructions.test.ts tests/cloud-pilot-project-mounts.test.ts tests/game-remix-persist.test.ts tests/game-remix-generated-assets.test.ts \
+            tests/cloud-game-shelf.test.ts tests/cloud-design-shelf.test.ts tests/cloud-pilot-progress.test.ts tests/pilot-live-media-progress.test.ts tests/cloud-pilot-control.test.ts tests/cloud-pilot-idle-watchdog.test.ts tests/cloud-pilot-failure-attribution.test.ts tests/cloud-pilot-metrics.test.ts tests/cloud-attachments.test.ts tests/cloud-eval-archive.test.ts tests/tv-eval-contract.test.ts \
+            tests/cloud-game-tools.test.ts tests/cloud-game-trailer.test.ts tests/external-game-projects.test.ts tests/cloud-game-analytics-relay.test.ts tests/upload-cloud-skills.test.ts tests/agent-turn-context.test.ts
+      - name: Cache apt archives for FFmpeg
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cloud-ffmpeg-apt
+          key: ${{ runner.os }}-cloud-ffmpeg-apt-v1
+      - name: Build regression inputs and install FFmpeg
+        shell: bash
+        run: |
+          install_ffmpeg() {
+            if dpkg-query -W -f='${Status}\n' ffmpeg 2>/dev/null | grep -qx 'install ok installed'; then
+              ffmpeg -version | head -n 1
+              ffprobe -version | head -n 1
+              return 0
+            fi
+            local apt_cache_dir="$RUNNER_TEMP/cloud-ffmpeg-apt"
+            mkdir -p "$apt_cache_dir/partial"
+            local apt_opts=(
+              -o Acquire::Retries=2
+              -o Acquire::http::Timeout=30
+              -o Acquire::https::Timeout=30
+              -o "Dir::Cache::archives=$apt_cache_dir"
+              -o APT::Keep-Downloaded-Packages=true
+            )
+            if ! sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends ffmpeg; then
+              sudo apt-get "${apt_opts[@]}" update
+              sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends ffmpeg
+            fi
+            sudo rm -f "$apt_cache_dir"/lock "$apt_cache_dir"/partial/* 2>/dev/null || true
+            ffmpeg -version | head -n 1
+            ffprobe -version | head -n 1
+          }
+          npm run build:studio &
+          studio_pid=$!
+          npm run build:tracking &
+          tracking_pid=$!
+          install_ffmpeg &
+          ffmpeg_pid=$!
+          status=0
+          wait "$studio_pid" || status=1
+          wait "$tracking_pid" || status=1
+          wait "$ffmpeg_pid" || status=1
+          exit "$status"
+      - name: Run PostgreSQL migrations & cloud suite
+        env:
+          APP_TELEMETRY: '0'
+          HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
+          HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+          OPENMOTION_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+        run: |
+          npm run db:migrate
+          npm run test:cloud -- --test-concurrency=4
+      - name: Run studio-build and FFmpeg-backed cloud regressions
+        env:
+          APP_TELEMETRY: '0'
+          HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
+          HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
+          HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
+        run: |
+          node --experimental-strip-types --test --test-concurrency=4 \
+            tests/design-verify-and-export.test.ts tests/design-mcp.test.ts tests/opendesign-kernel-e2e.test.ts \
+            tests/scenario-runs.test.ts tests/scenario-bundle.test.ts tests/pilot-workflow-loop.test.ts tests/pilot-outputs-reconcile.test.ts \
+            tests/scenario-deliverables-loop.test.ts tests/scenario-fact-safety.test.ts tests/scenario-source-persistence.test.ts \
+            tests/template-attribution.test.ts tests/tracking.test.ts \
+            tests/mcp-tracking-host.test.ts tests/strategy-tracking-enrichment.test.ts
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: Cloud backend & migrations
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '600'
+        run: node .github/scripts/ci-timing.mjs
+
+  cloud-unit:
+    name: Cloud unit & pilot regressions
+    needs: policy
+    if: needs.policy.outputs.full == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud/main')
+    environment: *ci-environment
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 20 }}
+    steps:
+      - name: Record job start
+        id: timing
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - *warp-tarballs
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          # Keep internal npm tarballs on the ephemeral runner.
+          package-manager-cache: false
+      - name: Install locked dependencies
+        shell: bash
+        env: *ci-install-env
+        run: *ci-install
+      - name: Run cloud unit and pilot regressions
+        env:
+          APP_TELEMETRY: '0'
+        run: *cloud-unit-tests
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: Cloud unit & pilot regressions
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '600'
+        run: node .github/scripts/ci-timing.mjs
+
+  windows-shim:
+    name: Windows cmd-shim check
+    needs: policy
+    if: needs.policy.outputs.windows_shim == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 7
+    steps:
+      - name: Record job start
+        id: timing
+        shell: bash
+        run: echo "job_start=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout Windows shim test inputs
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 1
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/ci-timing.mjs
+            /gateway/
+            /shared/
+            /tracking/
+            /tests/agent-cmd-shim.test.ts
+            /package.json
+            /package-lock.json
+      - name: Setup pinned Node on Windows
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - name: Check real batch argument handling and shim resolution
+        timeout-minutes: 5
+        run: node --experimental-strip-types --test tests/agent-cmd-shim.test.ts
+      - name: Report job timing and warn on PR budget overruns
+        if: always()
+        env:
+          JOB_LABEL: Windows cmd-shim check
+          JOB_START_EPOCH: ${{ steps.timing.outputs.job_start }}
+          PR_BUDGET_SECONDS: '300'
+        run: node .github/scripts/ci-timing.mjs
+
+  # Required gate runs on fast Linux once all parallel lanes (including windows-shim when scoped) finish.
+  standalone:
+    # Run after skips and failures, but release the PR concurrency group on cancellation.
+    if: ${{ github.event_name != 'pull_request' || !cancelled() }}
+    needs: [policy, checks, opentv, atlas, game, cloud, cloud-unit, platform-reliability, studio, distribution, windows-shim]
+    permissions:
+      contents: read
+      actions: read
+    # Fork PRs use GitHub-hosted runners and still require repository approval for all external contributors.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Checkout tracked source for draft scan
+        if: github.event.pull_request.draft == true
+        uses: actions/checkout@v6.0.2
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Setup pinned Node for draft scan
+        if: github.event.pull_request.draft == true
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - name: Install scanner
+        if: github.event.pull_request.draft == true
+        run: *install-scanner
+      - name: Scan tracked source without publication credentials
+        if: github.event.pull_request.draft == true
+        run: *scan-source
+      - name: Require every validation lane
+        shell: bash
+        if: github.event.pull_request.draft != true
+        env:
+          VALIDATION_RESULTS: ${{ toJSON(needs) }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          node --input-type=module <<'NODE'
+          const results = JSON.parse(process.env.VALIDATION_RESULTS);
+          const {
+            full,
+            opentv_only: opentvOnly,
+            opengame_runtime: opengameRuntime,
+            cloud_api_checks: cloudApiChecks,
+            studio_mode: studioMode,
+            game_rules: gameRules,
+            game_package: gamePackage,
+            windows_shim: windowsShim,
+          } = results.policy?.outputs ?? {};
+          if (full !== 'true' && full !== 'false') throw new Error('Missing or invalid full scope from policy');
+          if (opentvOnly !== 'true' && opentvOnly !== 'false') throw new Error('Missing or invalid opentv_only scope from policy');
+          if (opengameRuntime !== 'true' && opengameRuntime !== 'false') throw new Error('Missing or invalid opengame_runtime scope from policy');
+          if (cloudApiChecks !== 'true' && cloudApiChecks !== 'false') throw new Error('Missing or invalid cloud_api_checks scope from policy');
+          if (!['none', 'changed', 'full'].includes(studioMode ?? '')) throw new Error('Missing or invalid studio_mode scope from policy');
+          if (full === 'true' && opentvOnly === 'true') throw new Error('full and opentv_only scopes are mutually exclusive');
+          if (gameRules !== 'true' && gameRules !== 'false') throw new Error('Missing or invalid game rules scope from policy');
+          if (gamePackage !== 'true' && gamePackage !== 'false') throw new Error('Missing or invalid game package scope from policy');
+          if (windowsShim !== 'true' && windowsShim !== 'false') throw new Error('Missing or invalid windows shim scope from policy');
+          const cloudTarget =
+            (process.env.GITHUB_EVENT_NAME === 'push' && (process.env.GITHUB_REF === 'refs/heads/main' || process.env.GITHUB_REF === 'refs/heads/cloud/main')) ||
+            (process.env.GITHUB_EVENT_NAME === 'pull_request' && (process.env.PR_BASE_REF === 'main' || process.env.PR_BASE_REF === 'cloud/main'));
+          const pilotPr = process.env.GITHUB_EVENT_NAME === 'pull_request' && process.env.PR_BASE_REF === 'pilot/mfe';
+          for (const job of ['policy', 'checks', 'opentv', 'atlas', 'game', 'cloud', 'cloud-unit', 'platform-reliability', 'studio', 'distribution', 'windows-shim']) {
+            const result = results[job]?.result;
+            const separateOutsidePR = job === 'platform-reliability' || job === 'cloud-unit' || job === 'studio';
+            const cloudJob = job === 'cloud' || job === 'cloud-unit';
+            const gameRequired = gamePackage === 'true' || pilotPr;
+            const distributionRequired =
+              opengameRuntime === 'true' ||
+              process.env.GITHUB_EVENT_NAME !== 'pull_request' ||
+              cloudTarget ||
+              pilotPr;
+            const required =
+              job === 'policy' ||
+              ((job === 'opentv' || job === 'atlas') && opentvOnly === 'true') ||
+              (job === 'checks' && gameRules === 'true') ||
+              (job === 'windows-shim' && windowsShim === 'true') ||
+              (full === 'true' && job !== 'opentv' && job !== 'windows-shim' && (!cloudJob || cloudTarget) &&
+                (job !== 'game' || gameRequired) &&
+                (job !== 'distribution' || distributionRequired) &&
+                (!separateOutsidePR || process.env.GITHUB_EVENT_NAME !== 'pull_request'));
+            const expected = required ? 'success' : 'skipped';
+            if (result !== expected) {
+              console.error(`${job}: expected ${expected}, received ${result ?? 'missing'}`);
+              process.exitCode = 1;
+            }
+          }
+          NODE
+      - name: Checkout CI timing and policy files
+        if: always() && github.event.pull_request.draft != true
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 1
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/ci-timing.mjs
+            /.github/scripts/check-internal-sdk.mjs
+            /package.json
+            /package-lock.json
+      - name: Fetch main base and PR commits for internal SDK check
+        shell: bash
+        if: github.event.pull_request.draft != true && github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+        run: git fetch --no-tags --depth=50 origin +refs/heads/main:refs/remotes/origin/main +refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr-head
+      - name: Fetch push base commit for internal SDK non-regression check
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before != ''
+        run: git fetch --no-tags --depth=1 origin "${{ github.event.before }}"
+      - name: Check internal SDK policy
+        if: github.event.pull_request.draft != true
+        env:
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_REF: ${{ github.event_name == 'pull_request' && 'refs/remotes/origin/pr-head' || '' }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: node .github/scripts/check-internal-sdk.mjs
+      - name: Report workflow timing and warn on PR budget overruns
+        if: always() && github.event.pull_request.draft != true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_CRITICAL_PATH_BUDGET_SECONDS: '600'
+          PR_TOTAL_RUNNER_BUDGET_SECONDS: '2700'
+        run: node .github/scripts/ci-timing.mjs --workflow-budget

@@ -1,0 +1,224 @@
+{
+  "id": "sky-runner",
+  "title": "Sky Runner",
+  "description": "Change lanes, gather coins and boost through an accelerating neon course.",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "cyberpunk",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to change lanes. Three hits ends the run.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "霓虹天际跑者",
+      "description": "左右拖动换道，躲避障碍、收集金币和加速道具，撞三次结束。",
+      "controls": "左右拖动换道，躲障碍，三次碰撞结束"
+    },
+    "ja": {
+      "title": "ネオンの空を駆ける者",
+      "description": "加速するネオンのコースで車線を変え、コインとブーストを集めよう。",
+      "controls": "ドラッグで車線変更。3回ぶつかると終了します。"
+    },
+    "ko": {
+      "title": "네온 하늘 러너",
+      "description": "점점 빨라지는 네온 코스에서 차선을 바꾸고 동전과 부스트를 모으세요.",
+      "controls": "드래그로 차선을 바꿉니다. 세 번 충돌하면 종료됩니다."
+    },
+    "de": {
+      "title": "Neon-Himmelsläufer",
+      "description": "Wechsle Spuren, sammle Münzen und Boost auf einer immer schnelleren Neon-Strecke.",
+      "controls": "Ziehen zum Spurwechsel. Nach drei Treffern endet der Lauf."
+    },
+    "fr": {
+      "title": "Course dans le ciel néon",
+      "description": "Changez de voie, récoltez pièces et boost sur un parcours néon de plus en plus rapide.",
+      "controls": "Glissez pour changer de voie. Trois collisions terminent la course."
+    },
+    "ru": {
+      "title": "Бег по неоновому небу",
+      "description": "Меняйте полосы, собирайте монеты и ускорение на всё более быстрой неоновой трассе.",
+      "controls": "Перетаскивайте для смены полосы. Три столкновения завершают забег."
+    },
+    "es": {
+      "title": "Corredor del cielo neón",
+      "description": "Cambia de carril, recoge monedas e impulso en una pista de neón que se acelera.",
+      "controls": "Arrastra para cambiar de carril. Tres golpes terminan la partida."
+    },
+    "pt-br": {
+      "title": "Corredor do céu neon",
+      "description": "Troque de faixa, colete moedas e impulso em um percurso neon cada vez mais rápido.",
+      "controls": "Arraste para trocar de faixa. Três impactos encerram a corrida."
+    },
+    "it": {
+      "title": "Corridore del cielo neon",
+      "description": "Cambia corsia, raccogli monete e turbo su un percorso neon sempre più veloce.",
+      "controls": "Trascina per cambiare corsia. Tre urti terminano la corsa."
+    },
+    "tr": {
+      "title": "Neon gökyüzü koşucusu",
+      "description": "Hızlanan neon parkurda şerit değiştirin, para ve hız desteği toplayın.",
+      "controls": "Şerit değiştirmek için sürükleyin. Üç çarpışma koşuyu bitirir."
+    }
+  },
+  "orientation": "portrait",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Neon city",
+        "thumb": "themes/original.webp",
+        "hero": "assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Neon skater",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Robot rider",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "jungle",
+        "name": "Jungle",
+        "thumb": "themes/jungle.webp",
+        "hero": "skins/jungle/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Neon skater",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Robot rider",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "snow",
+        "name": "Snowfield",
+        "thumb": "themes/snow.webp",
+        "hero": "skins/snow/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Neon skater",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Robot rider",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "candy",
+        "name": "Candy road",
+        "thumb": "themes/candy.webp",
+        "hero": "skins/candy/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Neon skater",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Robot rider",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "time",
+        "label": "Round time",
+        "unit": "s",
+        "min": 30,
+        "max": 120,
+        "step": 5,
+        "default": 60
+      },
+      {
+        "id": "speed",
+        "label": "Run speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "lives",
+        "label": "Lives",
+        "unit": "",
+        "min": 1,
+        "max": 9,
+        "step": 1,
+        "default": 3
+      },
+      {
+        "id": "spawn",
+        "label": "Obstacle rate",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "02",
+    "heroAi": {
+      "enabled": true,
+      "view": "rear"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "00",
+          "role": "scene",
+          "file": "assets/00.webp",
+          "width": 192,
+          "height": 192,
+          "fit": "cover",
+          "describe": "A seamless square tile of the scenery beside a running track that rushes toward the viewer; it repeats in both directions, so all four edges must continue each other"
+        },
+        {
+          "asset": "02",
+          "role": "hero",
+          "file": "assets/02.webp",
+          "width": 192,
+          "height": 192,
+          "view": "rear",
+          "describe": "The runner on a hoverboard, seen from behind, racing away into the screen"
+        }
+      ]
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-portrait",
+    "format-reskinnable"
+  ]
+}

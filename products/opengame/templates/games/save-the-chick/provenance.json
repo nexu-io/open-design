@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "save-the-chick",
+    "title": "Save the Chick"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1875e8bb18078715488d54b49ddf6bba0ceaf05e855ab26be29e4546c9a38139"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "733fd4b8a1967b3b8824cc10a79fcca88797b85fe88cff4d60654c1c72c177c9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e9310a8e17ac4dab25f7535ae6a014c94e0fe3a088e3707941e7455ece1629c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e98cb1ff00ce65f621f34df0724b59047d113584e9ca14c7e62b3981c07a7517"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3d4f30e87f74196a69e258fa3f40e45d2857fe15508cf11f4a460943c4ced9a1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db1c9d01eaa4b038231ce20941706f9b1a4ad40c76d901ba6f8a027f1c16e766"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e38e6cafc6da2e8fb1742d86cb664b72619651941d19e19840e60dc6f5bf54ce"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "035d6daee2651498d7ab285f0728c14aafce7f4cf9937a8c6a2e3b99e958748d"
+    }
+  ]
+}

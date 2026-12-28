@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "dual-hand-soccer",
+    "title": "Pro Soccer Striker"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "85e9a36c18b2a2c6b45f99aec6e926aa712807287da32320a6ee6edde8c1cc5a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "48d204494f1501e6dc973134e104c942eab06b49daecdc5267fe07a4e50ee1dc"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "62540ede83426810a29c4a18fbce877094a9ca9328d1520eedf246b686700a73"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "23f87e847e5898be0a41b6497d10b27201dea329ef2ca23102923f0a5934fe73"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0b48541a092d4bb03424da6d2b44a8c2601935febe81faa651016b75d712529d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7325f51ce9da4d2679aec5f9d6fc109f56a367c1e3867ddaac0cdb3b3c9dba24"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e44afedc7b49328ef336db89f6b041ffb8b0989feac8cfb4f8b244c0b7297a71"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8a0cd8d31c262d604c3a7964dd309ed025a8d891f97717c9d483fec82c7690c4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5366fb436ad30891cb3cf9c4b3deb59d1a5c0997a8d9b1bbe957e344d6a1f61c"
+    }
+  ]
+}

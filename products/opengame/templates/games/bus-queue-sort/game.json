@@ -1,0 +1,88 @@
+{
+  "id": "bus-queue-sort",
+  "title": "Bus Queue Sort",
+  "description": "Clear gridlocked parking lanes and dispatch color-coded buses to pick up matching waiting passengers before every boarding bay fills up.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unblocked colored buses in the lot to send them to the pickup lane so matching passengers can board and depart.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "排队上车",
+      "description": "抖音爆款颜色配对挪车接人：按队列乘客颜色依次调度对应颜色小巴驶出停车场，清空全部乘客爽感拉满！",
+      "controls": "点击前方无遮挡的彩色大巴驶入候车位，接走对应颜色排队乘客即可发车清场。"
+    },
+    "ja": {
+      "title": "列に並んで乗車",
+      "description": "渋滞した駐車スペースを整理し、色分けされたバスを派遣して、各乗車場所が満員になる前に同じ色のバスで待っている乗客を迎えに行かせましょう。",
+      "controls": "駐車場内の障害物のない色付きバスをタップしてピックアップレーンに送り、同じ色の乗客が乗車して出発できるようにしてください。"
+    },
+    "ko": {
+      "title": "차례대로 탑승하기",
+      "description": "교통 체증으로 막힌 주차선을 정리하고, 각 승강구가 가득 차기 전에 색상으로 구분된 버스를 파견하여 적절한 색상의 승객들을 태우도록 하세요.",
+      "controls": "주차장에 있는 막힘 없는 색상의 버스를 탭하여 픽업 레인으로 보내면, 해당 색상의 승객들이 탑승하여 출발할 수 있습니다."
+    },
+    "de": {
+      "title": "Anstehen für die Busfahrt",
+      "description": "Befreien Sie die verkehrsbehinderten Parkspuren und schicken Sie farbcodeierte Busse aus, um wartende Passagiere mit entsprechender Fahrzeugfarbe abzuholen, bevor jede Einsteigebucht voll ist.",
+      "controls": "Tippen Sie die unblockierten, farbigen Busse auf dem Parkplatz an, um sie in die Abholspur zu schicken – dadurch können die passenden Passagiere einsteigen und der Bus abfahren."
+    },
+    "fr": {
+      "title": "En file d'attente pour monter dans le bus",
+      "description": "Dégagez les voies de stationnement bloquées et envoyez des bus codés par couleur pour récupérer les passagers en attente qui correspondent à leur couleur, avant que chaque emplacement ne soit complètement occupé.",
+      "controls": "Cliquez sur les bus colorés non bloqués dans le parc de stationnement pour les envoyer dans la voie de prise en charge, afin que les passagers du même couleur puissent monter à bord et que le bus puisse partir."
+    },
+    "ru": {
+      "title": "Ожидание в очереди для посадки",
+      "description": "Освободите заблокированные полосы парковки и направляйте автобусы соответствующих цветов, чтобы забирать пассажиров того же цвета, пока все места в зонах посадки не будут заняты.",
+      "controls": "Нажмите на незаблокированные цветные автобусы на парковке, чтобы отправить их в зону посадки пассажиров соответствующего цвета – тогда пассажиры смогут сесть и автобус сможет отправиться в путь."
+    },
+    "es": {
+      "title": "Cola para abordar",
+      "description": "Despeje las carriles de estacionamiento atascados y envíe autobuses codificados por color para recoger a los pasajeros que esperan, de acuerdo con su color, antes de que cualquier andén se llene por completo.",
+      "controls": "Haz clic en los autobuses de colores que no estén bloqueados en el estacionamiento para enviarlos a la zona de recogida, de modo que los pasajeros del mismo color puedan abordar y el autobús pueda partir."
+    },
+    "pt-br": {
+      "title": "Fila para embarcar",
+      "description": "Libere as faixas de estacionamento congestionadas e envie ônibus codificados por cor para buscar os passageiros que estão esperando, de acordo com a cor de seus uniformes, antes que cada área de embarque fique completamente lotada.",
+      "controls": "Clique nos ônibus coloridos desbloqueados no estacionamento para enviá-los à faixa de embarque; assim, os passageiros da cor correspondente poderão subir e o ônibus poderá partir."
+    },
+    "it": {
+      "title": "In fila per salire sull'autobus",
+      "description": "Libera le corsie di parcheggio bloccate e invia autobus codificati per colore a prendere i passeggeri in attesa che corrispondono al colore dell’autobus, prima che ogni postazione di imbarco si riempia.",
+      "controls": "Tocca gli autobus colorati non bloccati nel parcheggio per inviarli nella corsia di prelievo, in modo che i passeggeri corrispondenti possano imbarcarsi e partire."
+    },
+    "tr": {
+      "title": "Kuyrukta Bekleyerek Biniş",
+      "description": "Tıkanmış otopark şeritlerini temizleyin ve her biniş noktası dolmadan önce, renk kodlu otobüsleri uygun renkteki bekleyen yolcuları almaları için gönderin.",
+      "controls": "Otoparktaki engelsiz renkli otobüslere tıklayarak onları alım şeridine gönderin; böylece aynı renkteki yolcular otobüse binip yola çıkabilirler."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

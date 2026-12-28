@@ -1,0 +1,79 @@
+{
+  "id": "stay-awake-dash",
+  "title": "Stay Awake Rush",
+  "description": "Fight off creeping drowsiness in hilarious quick-reflex challenges—tap fast to stay alert and dodge sleepy waves!",
+  "genre": "casual",
+  "genreId": "arcade",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap the left and right action buttons quickly on cue to keep your sleepy hero wide awake and rack up points.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "绝不打瞌睡挑战",
+      "description": "魔性爆笑反应小游戏《绝不打瞌睡》：眼疾手快切换左右操作赶跑瞌睡虫，坚持撑住绝不点头打盹！",
+      "controls": "根据画面提示快速点击左右按键提神应对，坚持越久得分越高。"
+    },
+    "ja": {
+      "title": "絶対居眠り禁止ラッシュ",
+      "description": "襲い来る強烈な睡魔に抗う爆笑ハイスピード反射ゲーム！瞬時のボタン操作で居眠りを阻止してスコアを伸ばそう。",
+      "controls": "画面の合図に合わせて左右ボタンを素早くタップし、眠気に負けず粘り続けよう。"
+    },
+    "ko": {
+      "title": "절대 졸지 마 러시",
+      "description": "쏟아지는 졸음과 사투를 벌이는 폭소 만발 초고속 반사 신경 게임! 빠르게 반응해 꾸벅꾸벅 졸지 않고 버텨내세요.",
+      "controls": "화면 신호에 맞춰 좌우 액션 버튼을 빠르게 탭해 주인공을 깨어 있게 유지하세요."
+    },
+    "es": {
+      "title": "¡No Te Duermas! Rush",
+      "description": "Combate el sueño en divertidísimos retos de reflejos rápidos: toca a toda velocidad para mantenerte bien despierto.",
+      "controls": "Toca rápido los botones izquierdo y derecho según las señales para evitar que tu héroe se quede dormido."
+    },
+    "fr": {
+      "title": "Reste Éveillé ! Rush",
+      "description": "Luttez contre la somnolence dans des défis réflexes hilarants : tapotez vite pour rester bien réveillé !",
+      "controls": "Touchez rapidement les boutons gauche et droit au bon signal pour empêcher votre héros de s'endormir."
+    },
+    "de": {
+      "title": "Bleib Wach! Reflex-Rush",
+      "description": "Kämpfe in urkomischen Blitzreflex-Runden gegen bleierne Müdigkeit – tippe blitzschnell, um wach zu bleiben!",
+      "controls": "Tippe rechtzeitig auf die linke und rechte Aktionstaste, damit dein schläfriger Held hellwach bleibt."
+    },
+    "pt-br": {
+      "title": "Fique Acordado! Rush",
+      "description": "Lute contra o sono em desafios hilários de reflexo rápido: toque velozmente para manter os olhos bem abertos!",
+      "controls": "Toque rápido nos botões esquerdo e direito conforme os sinais para não deixar seu herói cochilar."
+    },
+    "ru": {
+      "title": "Не Засни! Рефлекс-Раш",
+      "description": "Сражайтесь с накатывающей дремотой в уморительных раундах на скорость реакции: нажимайте вовремя, чтобы не уснуть!",
+      "controls": "Быстро нажимайте левую и правую кнопки по подсказкам, чтобы герой не клевал носом."
+    },
+    "it": {
+      "title": "Resta Sveglio! Rush",
+      "description": "Combatti la sonnolenza in esilaranti sfide di riflessi fulminei: tocca velocemente per restare ben sveglio!",
+      "controls": "Tocca rapidamente i pulsanti sinistro e destro al segnale giusto per non far addormentare il tuo eroe."
+    },
+    "tr": {
+      "title": "Uyanık Kal! Refleks",
+      "description": "Komik hızlı refleks mücadelelerinde bastıran uykuya karşı koyun; gözünüzü açık tutmak için hızla dokunun!",
+      "controls": "Uykulu kahramanınızı uyanık tutup puan toplamak için sol ve sağ tuşlara tam zamanında dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime"
+  ]
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141826">
+  <title>Idle Kingdoms RPG</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="shell" aria-label="Idle Kingdoms RPG">
+    <canvas id="field" aria-hidden="true"></canvas>
+
+    <section id="title" class="title-screen" aria-label="Campaign setup">
+      <div class="mast"><span class="seal" lang="zh">印</span><span>THE THREE KINGDOMS</span></div>
+      <div class="title-copy">
+        <p class="original-title" lang="zh">掛機三國策略</p>
+        <h1>Idle Kingdoms <small>RPG</small></h1>
+        <div class="ornament" aria-hidden="true"><i></i><b></b><i></i></div>
+      </div>
+      <div class="title-actions">
+        <div class="title-deck">
+          <button id="stages" class="chapter-picker" type="button" aria-haspopup="dialog">
+            <span id="chapter-index" class="picker-index">01</span>
+            <span class="picker-copy"><span>CAMPAIGN CHAPTER</span><strong id="chapter-name">Peach Garden</strong></span>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <button id="play" data-action="start" class="primary play" type="button">PLAY <span aria-hidden="true">▸</span></button>
+          <p id="title-note">Recruit generals, forge relics, and conquer ten chapters.</p>
+        </div>
+        <div class="footline"><span class="live-dot"></span><span>AUTO BATTLE CAMPAIGN</span></div>
+      </div>
+    </section>
+
+    <section id="battle" class="battle-screen" aria-label="Battle and war camp" hidden>
+      <header class="battle-head">
+        <p id="province" class="kicker"></p>
+        <h2 id="location"></h2>
+        <div class="supply" aria-label="Supplies">
+          <span title="Gold"><i class="coin"></i><b id="gold"></b></span>
+          <span title="Iron"><i class="ore"></i><b id="iron"></b></span>
+        </div>
+      </header>
+      <div class="versus">
+        <div class="combatant"><div><b>YOUR COMPANY</b><span id="health-count"></span></div><div class="meter health"><i id="health"></i></div></div>
+        <span class="versus-mark" aria-hidden="true">×</span>
+        <div class="combatant foe"><div><b id="foe-name"></b><span id="foe-count"></span></div><div class="meter danger"><i id="foe-health"></i></div></div>
+      </div>
+      <div class="battle-tools">
+        <div id="battle-status" class="battle-status"><span class="live-dot"></span> AUTO BATTLE</div>
+        <button type="button" class="square" aria-label="Pause" title="Pause" data-action="pause"><span class="pause-icon"></span></button>
+      </div>
+      <div class="camp">
+        <div class="orders">
+          <button id="rally" type="button" class="order rally" data-action="rally"><i id="rally-fill"></i><span>Rally</span><small id="rally-label"></small></button>
+          <button id="challenge" type="button" class="order challenge" data-action="challenge"><span>Challenge boss</span><small id="challenge-label"></small></button>
+        </div>
+        <div class="camp-tabs" aria-label="Camp views">
+          <button type="button" data-tab="company" aria-pressed="true">Generals</button>
+          <button type="button" data-tab="armory" aria-pressed="false">Forge</button>
+          <span id="power"></span>
+        </div>
+        <div id="company" class="company"></div>
+        <div id="armory" class="armory" hidden></div>
+      </div>
+    </section>
+
+    <button id="sound" class="sound square" type="button" aria-pressed="true" aria-label="Sound on" title="Sound on">
+      <span class="speaker" aria-hidden="true"></span><span class="sound-waves" aria-hidden="true">))</span>
+    </button>
+
+    <dialog id="chapter-dialog" class="dialog chapters" aria-labelledby="chapter-heading">
+      <div class="dialog-head"><h2 id="chapter-heading">Campaign chapters</h2><button type="button" class="square" data-close="chapter-dialog" aria-label="Close chapters">×</button></div>
+      <div id="chapter-list" class="chapter-list"></div>
+    </dialog>
+
+    <dialog id="outcome" class="dialog outcome" aria-labelledby="outcome-title">
+      <p id="outcome-kicker" class="kicker"></p>
+      <h2 id="outcome-title"></h2>
+      <p id="outcome-note"></p>
+      <button id="outcome-primary" type="button" class="primary"></button>
+      <button id="outcome-secondary" type="button" class="secondary" data-action="title">Chapter select</button>
+    </dialog>
+  </main>
+</body>
+</html>

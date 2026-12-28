@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Studio Sessions</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      main {
+        background: radial-gradient(ellipse at top, #5b204c, #160f22 65%);
+        color: #fff;
+        gap: 68px;
+      }
+      h1 {
+        font-size: 152px;
+        letter-spacing: -10px;
+      }
+      section {
+        position: relative;
+        display: grid;
+        gap: 15px;
+      }
+      .track {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        background: var(--c);
+        border-radius: 26px;
+        width: 892px;
+        height: 155px;
+        justify-content: center;
+      }
+      i {
+        height: var(--h);
+        width: 8px;
+        border-radius: 9px;
+        background: #240f28;
+      }
+      b {
+        position: absolute;
+        width: 5px;
+        height: 100%;
+        background: white;
+        box-shadow: 0 0 20px #fff;
+      }
+      p {
+        font: bold 42px monospace;
+        letter-spacing: 6px;
+      }
+      em {
+        display: inline-block;
+        background: #ff5337;
+        border-radius: 50%;
+        width: 43px;
+        height: 43px;
+        margin-right: 25px;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="stage"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="12"
+      data-fps="30"
+      data-width="1080"
+      data-height="1920"
+    >
+      <p>
+        <em></em>
+        REC / 120 BPM
+      </p>
+      <section>
+        <div class="track" style="--c: #ff7650"></div>
+        <div class="track" style="--c: #ffc6ea"></div>
+        <div class="track" style="--c: #c2a4ff"></div>
+        <div class="track" style="--c: #ffe397"></div>
+        <div class="track" style="--c: #b1efcb"></div>
+        <b></b>
+      </section>
+      <h1>Studio.</h1>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+
+      document.querySelectorAll('.track').forEach((track, k) => {
+        for (let j = 0; j < 60; j++) {
+          const line = document.createElement('i');
+          line.style.setProperty('--h', 12 + 105 * Math.abs(Math.sin(j * 0.4 + k) * Math.cos(j * 1.2)) + 'px');
+          track.append(line);
+        }
+      });
+      tl.from('.track', { scaleX: 0, transformOrigin: 'left', stagger: 0.62, duration: 0.9 }, 0)
+        .to('b', { x: 890, duration: 3.7, ease: 'none', repeat: 2 }, 0)
+        .to('em', { opacity: 0.2, repeat: 21, yoyo: true, duration: 0.5 }, 0)
+        .from('h1', { y: 180, opacity: 0 }, 1)
+        .to(
+          'i',
+          { scaleY: 0.45, stagger: { each: 0.001, from: 'center' }, duration: 0.42, yoyo: true, repeat: 14 },
+          3.4,
+        );
+
+      tl.to('#stage', { opacity: 0, duration: 0.35 }, 12 - 0.35);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

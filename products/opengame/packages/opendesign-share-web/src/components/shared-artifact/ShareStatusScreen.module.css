@@ -1,0 +1,113 @@
+/* Viewer link-status presentation: numbering does not change visual semantics. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: #fff;
+  color: var(--share-color-ink);
+  font-family: "Albert Sans", "PingFang SC", "Microsoft YaHei UI", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.body {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px 24px clamp(64px, 12vh, 144px);
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Board's ".vs padding:0 90px" is this same horizontal breathing room,
+     already achieved here by the existing 400px column cap plus .body's
+     24px screen padding; stacking a literal 90px on top of the cap would
+     shrink the usable text column to ~220px instead of widening it. */
+  width: min(100%, 400px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* Spec E symbol: 48px #F5F5F5 circle, no border, #777 24px icon. */
+.symbol {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--share-color-surface-alt);
+  color: #777;
+}
+.symbol svg {
+  width: 24px;
+  height: 24px;
+}
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: 0;
+}
+.description {
+  width: 100%;
+  max-width: 360px;
+  min-height: 24px;
+  margin: 8px 0 0;
+  color: var(--share-color-muted);
+  font-size: 14px;
+  line-height: 24px;
+  text-wrap: pretty;
+}
+/* Background/text color come from Button's shared "dark-pill" variant;
+   this keeps only the site's own size and one-off hover-darken. */
+.reload {
+  min-width: 112px;
+  min-height: 38px;
+  margin-top: 24px;
+  padding: 0 14px;
+  border: 1px solid var(--share-color-pill-bg);
+  border-radius: var(--share-radius-pill);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.reload:hover {
+  border-color: var(--share-color-pill-bg-hover);
+  background: var(--share-color-pill-bg-hover);
+}
+@media (max-width: 440px) {
+  .body {
+    padding: 24px 24px 72px;
+  }
+  .title {
+    font-size: 20px;
+    line-height: 1.4;
+  }
+  .description {
+    min-height: 48px;
+  }
+}
+
+/* Approved retry ring, smaller than the shared Button loading icon. */
+.reload[aria-busy="true"] {
+  opacity: 1;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

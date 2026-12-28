@@ -1,0 +1,79 @@
+{
+  "id": "word-spot-meme",
+  "title": "Character Spot Hawk",
+  "description": "Test your eagle eyes on hilarious look-alike Chinese character grids—spot the single sneaky impostor glyph before the timer runs out!",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Scan the grid of near-identical characters and tap the lone different glyph as quickly as possible.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "火眼金睛文字找茬",
+      "description": "爆笑魔性《文字找茬火眼金睛》：在一大片长得几乎一模一样的汉字里火速揪出唯一卧底，玩到眼睛发花超上头！",
+      "controls": "在密集字阵中找出唯一不同的字并点击即可过关，越往后越考验眼力。"
+    },
+    "ja": {
+      "title": "漢字まちがい探しホーク",
+      "description": "そっくりな漢字がずらり並ぶ盤面から、たった1つの紛れ込み文字を制限時間内に見抜く爆笑・動体視力テスト！",
+      "controls": "びっしり並んだ文字の中から1つだけ違う字を見つけて素早くタップしよう。"
+    },
+    "ko": {
+      "title": "매의 눈 다른 글자 찾기",
+      "description": "똑같아 보이는 글자들 사이에서 단 하나의 위장 글자를 제한 시간 안에 찾아내는 폭소 관찰력 챌린지!",
+      "controls": "빼곡한 글자 배열에서 유일하게 다른 글자를 찾아 빠르게 탭하세요."
+    },
+    "es": {
+      "title": "Ojo de Halcón de Letras",
+      "description": "Pon a prueba tu vista con divertidas cuadrículas de caracteres casi iguales: detecta al único impostor antes de que acabe el tiempo.",
+      "controls": "Explora la matriz de signos casi idénticos y toca al único diferente lo más rápido posible."
+    },
+    "fr": {
+      "title": "Œil de Faucon des Caractères",
+      "description": "Testez votre regard perçant sur des grilles de caractères presque jumeaux : débusquez l'unique intrus avant la fin du chrono !",
+      "controls": "Balayez la grille du regard et touchez aussi vite que possible le seul caractère différent."
+    },
+    "de": {
+      "title": "Zeichen-Adlerauge",
+      "description": "Teste deine Adleraugen an herrlich ähnlichen Schriftzeichen-Gittern – finde den einzigen Hochstapler, bevor die Zeit abläuft!",
+      "controls": "Scanne das Gitter nahezu identischer Zeichen und tippe blitzschnell auf den einzigen Ausreißer."
+    },
+    "pt-br": {
+      "title": "Olho de Águia nos Caracteres",
+      "description": "Teste seus olhos de águia em grades hilárias de caracteres quase iguais: ache o único impostor antes que o tempo acabe!",
+      "controls": "Vasculhe a grade de símbolos quase idênticos e toque no único diferente o quanto antes."
+    },
+    "ru": {
+      "title": "Соколиный Глаз: Найди Иероглиф",
+      "description": "Проверьте орлиное зрение на сетках почти одинаковых знаков — найдите единственного самозванца до конца таймера!",
+      "controls": "Быстро просмотрите сетку похожих символов и нажмите на единственный отличающийся."
+    },
+    "it": {
+      "title": "Occhio di Falco dei Caratteri",
+      "description": "Metti alla prova la vista su griglie di caratteri quasi identici: scova l'unico intruso prima che scada il tempo!",
+      "controls": "Esplora la griglia di simboli quasi uguali e tocca il più velocemente possibile l'unico diverso."
+    },
+    "tr": {
+      "title": "Şahin Göz Karakter Avı",
+      "description": "Neredeyse tıpatıp aynı karakter ızgaralarında keskin gözlerinizi test edin; süre dolmadan tek sahtekârı yakalayın!",
+      "controls": "Benzer karakterler arasındaki tek farklı işareti tarayın ve olabildiğince hızlı dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-word-trivia",
+    "format-2d"
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "hanzi-meme",
+  "title": "Ink & Riddle",
+  "description": "Explore witty Chinese-character brain teasers and ink-wash puzzle stages where every stroke, radical, and pun unlocks a surprising solution.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap, drag, or combine Chinese characters and scene objects to solve each brain-teaser stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "汉字找梗",
+      "description": "国风手绘水墨脑洞汉字闯关：拆字组字、爆笑热梗找茬、反转谜题一关接一关停不下来。",
+      "controls": "点击、拖拽或拆合画面中的汉字与道具，发挥脑洞找出隐藏热梗即可过关。"
+    },
+    "ja": {
+      "title": "漢字で謎を探そう",
+      "description": "機知に富んだ漢字パズルや水墨画風のステージを探求しよう。一筆一画、部首、そして言葉遊びが次々と驚きの答えを明かしてくれる。",
+      "controls": "各ステージの謎を解くには、中国語の文字やシーン内のオブジェクトをタップ、ドラッグ、または組み合わせてください。"
+    },
+    "ko": {
+      "title": "한자에서 농담 찾기",
+      "description": "재치 넘치는 한자 퍼즐과 수묵 기법으로 만들어진 미스터리 스테이지들을 탐험해 보세요. 각 획과 부수, 말장난이 놀라운 해답을 열어줍니다.",
+      "controls": "각 미스터리 스테이지를 클릭, 드래그하거나 중국어 문자와 장면 속 오브젝트들을 조합하여 해결하세요."
+    },
+    "de": {
+      "title": "Tinte und Rätsel",
+      "description": "Entdecke witzige Rätsel mit chinesischen Schriftzeichen sowie Wasserfarben-Level, in denen jede Striche, jeder Radikal und jeder Wortspiel eine überraschende Lösung offenbaren.",
+      "controls": "Tippen, ziehen oder kombinieren Sie chinesische Schriftzeichen sowie Objekte in der Szene, um jede Rätselstufe zu lösen."
+    },
+    "fr": {
+      "title": "Encre et énigmes",
+      "description": "Découvrez des devinettes amusantes à base de caractères chinois et des niveaux de puzzles à l'encre où chaque trait, chaque radical et chaque jeu de mots révèlent une solution surprenante.",
+      "controls": "Cliquez, faites glisser ou combinez des caractères chinois et des objets de la scène pour résoudre chaque étape de ce jeu de devinettes."
+    },
+    "ru": {
+      "title": "Чернила и загадки",
+      "description": "Исследуйте остроумные головоломки на китайские иероглифы и уровни в стиле тушевой живописи, где каждый штрих, радикал и игра слов открывают удивительные решения.",
+      "controls": "Нажимайте, перетаскивайте или комбинируйте китайские иероглифы и объекты на экране, чтобы пройти каждый уровень этой головоломки."
+    },
+    "es": {
+      "title": "Tinta y acertijos",
+      "description": "Explora ingeniosos acertijos con caracteres chinos y niveles de puzles en estilo tinta china, donde cada trazo, radical y juego de palabras desvelan una solución sorprendente.",
+      "controls": "Haz clic, arrastra o combina los caracteres chinos y los objetos de la escena para resolver cada nivel de este juego de acertijos."
+    },
+    "pt-br": {
+      "title": "Tinta e enigmas",
+      "description": "Explore quebra-cabeças inteligentes com caracteres chineses e fases repletas de quebra-cabeças em estilo tinta-da-china, onde cada traço, radical e trocadilho revelam uma solução surpreendente.",
+      "controls": "Clique, arraste ou combine caracteres chineses e objetos da cena para resolver cada fase desse quebra-cabeça."
+    },
+    "it": {
+      "title": "Inchiostro ed enigmi",
+      "description": "Esplora divertenti enigmi basati su caratteri cinesi e livelli pieni di puzzle realizzati con la tecnica dell’inchiostro: ogni tratto, radicale o gioco di parole conduce a una soluzione sorprendente.",
+      "controls": "Tocca, trascina o combina i caratteri cinesi e gli oggetti presenti nella scena per superare ogni livello di questo gioco pieno di enigmi."
+    },
+    "tr": {
+      "title": "Mürekkep ve Bilmece",
+      "description": "Mizahi Çince karakterli zeka bulmacalarını ve her bir fırça darbesinin, radikalın ve kelime oyununun şaşırtıcı çözümler açığa çıkardığı mürekkep sulu bulmaca aşamalarını keşfedin.",
+      "controls": "Her bir zeka testi aşamasını geçmek için Çince karakterleri ve sahne nesnelerini tıklayın, sürükleyin veya birleştirin."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#dce3e0">
+  <meta name="description" content="Twist free trapped latches, iron bars, and color-coded bolts to spring open every locked contraption and break out cleanly.">
+  <title>Unbolt Escape Jam</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="canvas" aria-hidden="true"></canvas>
+  <main class="machine" id="machine" data-phase="ready">
+    <header class="masthead">
+      <div class="wordmark"><span class="stamp" aria-hidden="true"></span> UNBOLT WORKS</div>
+      <div class="title-head" id="title-head">
+        <h1>Unbolt<br><em>Escape Jam</em></h1>
+        <p lang="zh-CN">关不住我拆锁</p>
+      </div>
+      <div class="play-head" id="play-head" hidden>
+        <div><p class="label" id="stage-label">STAGE 01</p><h2 id="stage-name">First Turn</h2></div>
+        <div class="score"><span class="label">SCORE</span><strong id="score">0</strong></div>
+      </div>
+    </header>
+    <section class="apparatus" id="apparatus" aria-label="Lock and socket tray">
+      <div id="targets" class="targets"></div>
+      <div class="overlay" id="overlay" hidden>
+        <div class="overlay-card" role="group" aria-labelledby="overlay-title">
+          <span class="label" id="overlay-tag"></span>
+          <h2 id="overlay-title"></h2>
+          <p id="overlay-copy"></p>
+          <button class="primary" id="overlay-primary" type="button"></button>
+          <button class="quiet" id="overlay-secondary" type="button"></button>
+        </div>
+      </div>
+    </section>
+    <footer class="controls">
+      <div id="title-controls" class="title-controls">
+        <label class="stage-picker">
+          <span class="label">CHOOSE A STAGE</span>
+          <select id="stage-select" aria-label="Choose a stage"></select>
+        </label>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">→</span></button>
+      </div>
+      <div id="play-controls" hidden>
+        <p class="instruction" id="instruction" role="status" aria-live="polite"></p>
+        <div class="toolbar">
+          <button class="quiet" id="undo" type="button">Undo</button>
+          <button class="quiet" id="restart" type="button">Restart</button>
+          <button class="quiet" id="sound" type="button" aria-pressed="true">Sound on</button>
+          <button class="quiet" id="pause" type="button">Pause</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+[
+  { "legacy": ["game_market", "open_game"], "v2": ["game_gallery", "open"] },
+  { "legacy": ["game_market", "remix_game"], "v2": ["game_gallery", "remix"] },
+  { "legacy": ["game_detail", "remix_game"], "v2": ["game_detail", "remix"] }
+]

@@ -1,0 +1,79 @@
+{
+  "id": "shanghai-vice",
+  "title": "Shanghai Vice: Bund Outlaw",
+  "description": "Tear through twilight Shanghai along the Bund in a crimson supercar, dodge 6-star police chases, and transform mid-battle into a towering skyline mecha!",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "modern",
+  "orientation": "landscape",
+  "multiplayer": false,
+  "status": "published",
+  "cover": "cover.webp",
+  "controls": "WASD move & drive, F hijack/enter vehicle, Right-Click aim, V transform mecha, 5 beam rifle, Tab switch protagonists.",
+  "i18n": {
+    "zh-CN": {
+      "title": "罪恶魔都：外滩狂飙",
+      "description": "落日外滩开上红色超跑横冲直撞！6 星警车全城围堵、街头激战飙车，随时还能一键变身巨型机甲横扫魔都天际线。",
+      "controls": "WASD 移动驾驶，F 抢车互动，鼠标右键瞄准，V 切换机甲形态，5 光束步枪，Tab 切换双主角。"
+    },
+    "ja": {
+      "title": "罪悪魔都：外灘狂飆",
+      "description": "バンド沿いを赤いスーパーカーで夕暮れの上海を駆け抜け、6つ星級の警察の追跡をかわし、戦闘中に巨大なメカへと変形して魔都の空を切り裂け！",
+      "controls": "WASDで移動・運転、Fで車両をハイジャック/乗り込み、右クリックで狙いを定め、Vでメカ形態に変形、5はビームライフル、Tabで主人公を切り替える。"
+    },
+    "ko": {
+      "title": "죄악마도: 외탄 광란질주",
+      "description": "붉은색 슈퍼카를 타고 상하이의 황혼 속 본드 지구를 질주하며 6성급 경찰의 추격을 피하고, 전투 중간에 거대한 메카로 변신하여 상하이의 스카이라인을 가로지르세요!",
+      "controls": "WASD로 이동 및 주행, F로 차량을 탈취하거나 탑승, 마우스 오른쪽 버튼으로 조준, V로 메카 형태로 전환, 5는 빔 라이플, Tab로 두 주인공을 전환합니다."
+    },
+    "de": {
+      "title": "Shanghai: Gesetzlos am Bund",
+      "description": "Fahren Sie mit einem scharlachroten Supersportwagen durch das Dämmerlicht des Shanghai Bunds, entkommen Sie 6-Sterne-Polizeijagden und verwandeln Sie sich mitten im Kampf in einen riesigen Mecha, der die Skyline der Stadt überrollt!",
+      "controls": "WASD – Bewegen und fahren, F – Fahrzeug übernehmen/innsteigen, Rechtsklick zum Zielen, V – In Mecha-Form wechseln, 5 – Strahlengewehr, Tab – Zwischen den beiden Protagonisten wechseln."
+    },
+    "fr": {
+      "title": "Shanghai : hors-la-loi sur le Bund",
+      "description": "Foncez à travers le crépuscule de Shanghai le long du Bund à bord d’une supercar pourpre, esquivez les poursuites de la police de niveau 6 et transformez-vous en un immense mécha qui balaye l’horizon de la métropole au milieu du combat !",
+      "controls": "WASD pour déplacer et conduire, F pour prendre le contrôle d'un véhicule, Clic droit pour viser, V pour changer de forme de mécha, 5 pour le fusil à rayons, Tab pour changer de protagoniste."
+    },
+    "ru": {
+      "title": "Шанхай: преступник с набережной",
+      "description": "Промчись на алом суперкаре по набережной вечернего Шанхая. Уйди от погони с 6 звёздами розыска и прямо в бою превратись в гигантского робота!",
+      "controls": "WASD — перемещение и управление транспортным средством; F — захват/вход в транспорт; щелчок правой кнопкой мыши — наведение цели; V — переключение в механическую форму; 5 — лазерный ружье; Tab — переключение между двумя главными героями."
+    },
+    "es": {
+      "title": "Shanghái: forajido del Bund",
+      "description": "¡Atraviesa el atardecer de Shanghái a lo largo del Bund en un superdeportivo de color carmesí, esquiva las persecuciones de la policía de 6 estrellas y ¡transformarte en un imponente mecha en pleno combate para barrer el horizonte de la ciudad!",
+      "controls": "WASD: muevete y conduce; F: secuestra/entra en el vehículo; clic derecho: apunta; V: cambia a la forma de mecha; 5: rifle de rayos; Tab: cambia de protagonista."
+    },
+    "pt-br": {
+      "title": "Xangai: fora da lei no Bund",
+      "description": "Atravessar o crepúsculo de Xangai ao longo do Bund em um supercarro vermelho, evitar perseguições policiais de 6 estrelas e, no meio da batalha, se transformar em um imenso mecha que domina o horizonte da cidade!",
+      "controls": "WASD: mover e dirigir; F: sequestrar/entrar no veículo; Clique direito para mirar; V: transformar em mecha; 5: rifle de feixe de luz; Tab: alternar entre os protagonistas."
+    },
+    "it": {
+      "title": "Shanghai: fuorilegge sul Bund",
+      "description": "Inseguite il crepuscolo di Shanghai lungo il Bund a bordo di una supercar rossa, sfuggite alle inseguizioni della polizia a 6 stelle e trasformatevi durante la battaglia in un imponente mecha che domina l’orizzonte della città!",
+      "controls": "WASD per muoversi e guidare, F per impossessarsi del veicolo/entrarvi, clic destro del mouse per prendere la mira, V per trasformarsi in mecha, 5 per la pistola a raggi, Tab per cambiare protagonista."
+    },
+    "tr": {
+      "title": "Şanghay: Bund’da Bir Kanun Kaçağı",
+      "description": "Alacakaranlıkta Şanghay’ın Bund bölgesinde kırmızı bir süper arabayla hızla ilerleyin, 6 yıldızlı polis takiplerinden kaçının ve savaşın ortasında devasa bir mekağa dönüşün!",
+      "controls": "WASD ile hareket edip aracı kullanın, F ile aracı ele geçirin veya içine girin, Sağ Tık ile nişan alın, V ile meka formuna dönüşün, 5 numaralı ışın tüfeği kullanın, Tab ile iki ana karakter arasında geçiş yapın."
+    }
+  },
+  "createdAt": "2026-11-25T03:30:00.000Z",
+  "updatedAt": "2026-11-25T03:30:00.000Z",
+  "views": 0,
+  "plays": 0,
+  "remixes": 0,
+  "source": "template",
+  "genreId": "racing",
+  "tagIds": [
+    "platform-web",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-3d",
+    "format-landscape"
+  ]
+}

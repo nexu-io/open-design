@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "boba-tea-adventure",
+    "title": "Boba Tea Adventure"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b9631e451e399a2c57d6acd39e6e5ec62deef295836983689e7e06f1ec4dc7cb"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "92344f1466451c11da4131b29eb24df6697b4fb31d799b066cd6b11e55ddaa58"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "66b01a38737627348a1043fb02b5ff25f33970e536d8560836c40a7805c20c28"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c0989846a43778b0f19cf8099be1b12bc836225fd4953e368e81c4c92c28f0c7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84faff3524b80aff04bad698b757b00b27e1e6ad2730545203105819619e263f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "27b1b61a4475c7da7b3217e2863c693d0987bd733939fa2d6d30ccb27156219a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84649bd8618ada83351ce58c0f8863aa02ee2c733407d939f96ea4db7cfacb6e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07ea66868e59ec99f49e40b7511bc3d269f200af095e8278ac7d6bd7145c8c0d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5b7ecb9b77227d9afec4ba458c342b1eece11a16d49a5f5dd69899e4c16b07f6"
+    }
+  ]
+}

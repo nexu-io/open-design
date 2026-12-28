@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "apex-food-chain",
+    "title": "Apex Food Chain"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3b236000c7b7092727f262d26142b9d16c72f457f15387e767733f563fd34910"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c12510cc9a1cada894de646dd09e09326c26e1d05cdc8c60b1b488f329ac648"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2d44cd43b1776a0d7683f9e462f29dfe7030702a3e20a1e490c7c0a807cc3f3e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "86989efa59aa833dfe6a4cbeeeb4b557c7d6621de9db1f2b1b1ade7ab8ce7b9f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df35e96bc1c3fe421ea8048e45b428c4b9a200f12245756558983f7f27287d83"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "021c4c0da87306d290312be2274722b064602e1ed079b240d74b1fdff726cb98"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4e658777812427b7dba674a38bc91475ddc83986e367f90a48b233f9a08d1baa"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef9f4a5b16238459dc022330b68394c0641aa7f978381f08dede36e161381d67"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a01957b0e3731dae842900c7bdfd985044f589e92a6d4f152dea3db96424835"
+    }
+  ]
+}

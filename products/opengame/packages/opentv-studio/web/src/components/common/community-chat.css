@@ -1,0 +1,70 @@
+/* The community button and its adjacent GitHub link share the home header. */
+.otv-header-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: var(--od-space-6);
+  height: 28px;
+  min-height: 28px;
+  padding: 0 var(--od-space-10);
+  border: 0;
+  border-radius: var(--otv-radius-pill);
+  background: color-mix(in srgb, var(--otv-text-1) 8%, transparent);
+  color: var(--otv-text-1);
+  font-size: var(--od-text-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background 120ms ease;
+}
+
+.otv-header-pill:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--otv-text-1) 14%, transparent);
+  text-decoration: none;
+}
+
+.otv-header-pill svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 380px) {
+  .otv-row1-with-sidebar .otv-wordmark {
+    display: none;
+  }
+}
+
+@media (max-width: 580px) {
+  .otv-row1-with-sidebar:has(.otv-tab-pill) .otv-wordmark {
+    display: none;
+  }
+}
+
+.otv-community-chat {
+  width: min(304px, calc(100vw - var(--od-space-24)));
+  max-height: var(--available-height, 90vh);
+  overflow-y: auto;
+  padding: var(--od-space-16);
+}
+
+.otv-community-chat img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: var(--od-space-12) auto 0;
+  border-radius: var(--otv-radius-sm);
+}
+
+.otv-community-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-8);
+  margin-top: var(--od-space-12);
+}
+
+.otv-community-actions a {
+  flex: 1 0 auto;
+}

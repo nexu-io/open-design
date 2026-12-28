@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Gun Duel, a playable HTML5 game template.">
+  <title>Gun Duel</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" data-phase="ready" aria-label="Gun Duel">
+    <canvas id="arena" aria-label="Robot duel arena"></canvas>
+
+    <header class="masthead">
+      <div class="wordmark"><i class="mark" aria-hidden="true"></i> GUN<span>DUEL</span></div>
+      <div class="mast-rule"></div>
+      <div id="location" class="location"></div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <p class="eyebrow"><i></i> REACTION ARCADE</p>
+      <h1 id="title">GUN <em>DUEL</em></h1>
+      <p class="tagline">Wait for the signal. Pulse first.</p>
+
+      <div class="stage-picker">
+        <label for="stage">STAGE</label>
+        <select id="stage" aria-label="Select stage"></select>
+      </div>
+      <button id="play" class="primary" type="button"><i class="triangle" aria-hidden="true"></i> Play duel</button>
+    </section>
+
+    <section id="fight" class="fight" aria-label="Duel status" hidden>
+      <div class="scoreboard">
+        <div class="stat player-stat">
+          <span class="stat-label">YOUR SHIELDS</span>
+          <div id="shields" class="segments"></div>
+        </div>
+        <div class="stat score-stat">
+          <span class="stat-label">SCORE</span>
+          <strong id="score">0000</strong>
+        </div>
+        <div class="stat rival-stat">
+          <span class="stat-label">ROUNDS WON</span>
+          <div id="rounds" class="segments"></div>
+        </div>
+      </div>
+      <div id="signal" class="signal" data-tone="quiet">
+        <small id="signal-label"></small>
+        <strong id="signal-title"></strong>
+        <div class="timer" aria-hidden="true"><i id="timer-fill"></i></div>
+      </div>
+      <div class="fighter-name player-name"><i></i> YOU</div>
+      <div class="fighter-name rival-name"><i></i> <span id="rival"></span></div>
+      <div id="popup" class="popup" hidden></div>
+    </section>
+
+    <button id="pulse" class="pulse" type="button" hidden><i class="crosshair" aria-hidden="true"></i> Pulse</button>
+
+    <section id="modal" class="modal" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <p id="modal-label" class="eyebrow"><i></i> <span></span></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button id="modal-primary" class="primary" type="button"></button>
+        <button id="modal-secondary" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+
+    <footer class="dock">
+      <p id="hint" class="hint"><i class="crosshair" aria-hidden="true"></i> <span>Tap, swipe, or press Space to pulse</span></p>
+      <span id="stage-number" class="stage-number"></span>
+      <div class="tools">
+        <button id="sound" class="secondary tool" type="button" aria-pressed="false">Sound on</button>
+        <button id="pause" class="secondary tool" type="button" hidden>Pause</button>
+      </div>
+    </footer>
+    <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

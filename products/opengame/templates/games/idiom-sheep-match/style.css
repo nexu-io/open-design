@@ -1,0 +1,195 @@
+:root {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #173e35;
+  background: #122d26;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 45%, #416854, #17372e 52%, #10271f 100%);
+}
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .46; cursor: default; }
+button:focus-visible, select:focus-visible { outline: 2px solid #a25c29; outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.game {
+  position: relative;
+  width: min(100vw, 46.2085dvh);
+  aspect-ratio: 390 / 844;
+  overflow: hidden;
+  container-type: inline-size;
+  isolation: isolate;
+  background: #cbdfb1;
+  box-shadow: 0 0 100px #091d19a0;
+  user-select: none;
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+canvas:focus-visible { outline: 2px solid #fff8db; outline-offset: -4px; }
+.intro, .hud, .overlay { position: absolute; inset: 0; pointer-events: none; }
+.intro button, .intro select, .hud button, .overlay button { pointer-events: auto; }
+
+.title-copy { position: absolute; top: 9.9%; left: 3%; right: 3%; text-align: center; }
+.edition {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3cqw;
+  margin: 0 0 2.8cqw;
+  color: #246048;
+  font-size: 3.7cqw;
+  font-weight: 750;
+  letter-spacing: .16em;
+}
+.edition span:empty { width: 7cqw; height: 1px; background: #52856c; }
+h1, h2, p { margin: 0; }
+h1, .dialog h2 { font-family: Georgia, "Songti SC", serif; }
+h1 {
+  color: #164737;
+  font-size: 16.5cqw;
+  line-height: .83;
+  letter-spacing: -.075em;
+  text-shadow: 0 2px 0 #fff7d8, 0 7px 20px #fffae3a0;
+}
+h1 em { display: inline-block; padding-right: .11em; color: #24684e; font-weight: 700; }
+.title-copy > p:last-child { margin-top: 5.2cqw; font-size: 3.35cqw; font-weight: 650; }
+
+.launch {
+  position: absolute;
+  left: 9%; right: 9%; bottom: 7.2%;
+  display: grid;
+  gap: 3cqw;
+  padding: 4cqw;
+  border-radius: 6.5cqw;
+  background: linear-gradient(145deg, #fff9ddf2, #f3edc9df);
+  box-shadow: inset 0 1px #fffdf3, 0 10px 32px #2b4c3c55;
+}
+.stage-field {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  min-height: 11cqw;
+  padding-left: 3.2cqw;
+  border-radius: 3.5cqw;
+  background: #33563d12;
+}
+.stage-field label, .eyebrow { font-size: 2.55cqw; font-weight: 820; letter-spacing: .14em; }
+.stage-field select {
+  flex: 1;
+  min-width: 0;
+  min-height: 11cqw;
+  padding: 0 2.6cqw 0 .5cqw;
+  border: 0;
+  background: transparent;
+  font-size: 3.6cqw;
+  font-weight: 720;
+  cursor: pointer;
+}
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.8cqw;
+  border: 0;
+  border-radius: 3.8cqw;
+  min-height: 13cqw;
+  padding: 2cqw 3cqw;
+  color: #fff9de;
+  background: linear-gradient(#368463, #205c48);
+  box-shadow: inset 0 1px #90b997, 0 4px #174a38;
+  font-size: 4.1cqw;
+  font-weight: 780;
+}
+.primary:hover { filter: brightness(1.1); }
+.primary:active { transform: translateY(2px); box-shadow: inset 0 1px #90b997, 0 2px #174a38; }
+.play-icon { width: 0; height: 0; border-block: 1.25cqw solid transparent; border-left: 2cqw solid #ffe397; }
+
+.hud-top {
+  position: absolute;
+  top: max(50px, 7.75%); left: 6.2%; right: 6.2%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.stage-readout h2 { font-family: Georgia, "Songti SC", serif; font-size: 6cqw; line-height: 1.08; letter-spacing: -.045em; }
+.toolbar { display: flex; align-items: center; gap: 2.4cqw; }
+.score { display: grid; justify-items: center; gap: .2cqw; min-width: 12cqw; }
+.score output { font-size: 5.1cqw; font-weight: 820; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.icon-button, .assist-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  color: #204e3e;
+  background: linear-gradient(#fff9e0, #f1ebc4);
+  box-shadow: inset 0 1px #fffdfa, 0 3px #3459424d;
+  font-weight: 740;
+}
+.icon-button { width: 11cqw; height: 11cqw; border-radius: 3.7cqw; }
+.icon-button:hover, .assist-row button:hover:not(:disabled) { background: #fff9df; }
+.pause-icon { width: 3cqw; height: 3.5cqw; border-inline: .9cqw solid currentColor; }
+.mission {
+  position: absolute;
+  top: 15.6%; left: 6%; right: 6%;
+  min-height: 12%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .8cqw;
+  padding: 2cqw 3cqw;
+  text-align: center;
+  border-radius: 4.8cqw;
+  background: linear-gradient(110deg, #fff9dfeb, #f3f5d8bb);
+  box-shadow: inset 0 1px #fff8e5, 0 5px 20px #3d665616;
+}
+#progress { color: #34654e; }
+#goal { font-size: 5cqw; font-weight: 770; line-height: 1.15; }
+#message { min-height: 1.3em; font-size: 3.1cqw; font-weight: 630; }
+.assist-row {
+  position: absolute;
+  left: 12%; right: 12%; bottom: 5.6%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3cqw;
+}
+.assist-row button { gap: 1.7cqw; min-height: 11.5cqw; border-radius: 3.8cqw; font-size: 3.5cqw; white-space: nowrap; }
+.assist-row b { min-width: 4.7cqw; border-radius: 2cqw; background: #345c4120; font-size: 2.8cqw; line-height: 1.6; }
+.undo-icon { font-size: 5.4cqw; line-height: .8; }
+.hint-icon { width: 2.6cqw; height: 2.6cqw; background: #bf7937; transform: rotate(45deg); border-radius: .4cqw; }
+
+.overlay { display: grid; place-items: center; background: #17382db0; pointer-events: auto; }
+.dialog {
+  display: grid;
+  justify-items: stretch;
+  gap: 3cqw;
+  width: 82%;
+  padding: 6cqw;
+  border-radius: 6cqw;
+  text-align: center;
+  background: linear-gradient(150deg, #fffbe7, #eae7bd);
+  box-shadow: 0 14px 55px #102c28a0;
+}
+.dialog-mark {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 15cqw;
+  height: 15cqw;
+  border-radius: 4cqw;
+  background: #dbe7c2;
+  color: #2d6a4c;
+  font-size: 7cqw;
+  font-weight: 800;
+}
+.dialog h2 { font-size: 8.6cqw; line-height: .98; letter-spacing: -.04em; }
+.dialog p { font-size: 3.7cqw; line-height: 1.38; margin-bottom: 1cqw; }
+.secondary { border: 0; min-height: 10cqw; border-radius: 3cqw; background: #33563d12; font-weight: 730; font-size: 3.5cqw; }
+.secondary:hover { background: #33563d20; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}

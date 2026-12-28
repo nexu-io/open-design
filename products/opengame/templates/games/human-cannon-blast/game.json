@@ -1,0 +1,87 @@
+{
+  "id": "human-cannon-blast",
+  "title": "Human Cannon Blast",
+  "description": "Aim oversized cartoon cannons and fire ragdoll troopers through explosive barricades, bonus multiplier gates, and comical fortress towers.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold and drag to aim your cannon angle and power, then fire waves of troopers to smash enemy defenses.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "人间大炮",
+      "description": "魔性爆笑物理大炮发射对决：瞄准角度把整队小兵连发轰向敌阵、穿越倍增门轰塌堡垒，火力全开爽到飞起！",
+      "controls": "按住屏幕左右滑动调整大炮发射方向，持续发射小兵军团击溃前方防线与敌方据点。"
+    },
+    "ja": {
+      "title": "人間大砲",
+      "description": "巨大なカートゥーン風の大砲を狙い、爆発するバリケードやボーナス効果のあるゲート、コミカルな要塞の塔を通して「ラグドール兵士」たちを敵陣に向かって連射しよう！",
+      "controls": "画面を左右にスワイプして大砲の射角と威力を調整し、続けて兵士たちを射出して敵の防御陣地を突破しましょう。"
+    },
+    "ko": {
+      "title": "인간 대포",
+      "description": "거대한 만화 캐논을 조준하여 래그돌 병사들을 폭발하는 바리케이드와 보너스 배수 게이트, 우스꽝스러운 요새 타워들을 통해 적진으로 발사해 보세요.",
+      "controls": "화면을 좌우로 드래그하여 대포의 발사 각도와 위력을 조절한 후, 병력을 연속으로 발사하여 적의 방어선을 무너뜨리세요."
+    },
+    "de": {
+      "title": "Menschliche Kanonen",
+      "description": "Zielen Sie auf überdimensionale, cartoonhafte Kanonen und schießen Sie „Puppen Soldaten“ durch explosive Barrikaden, Bonusmultiplikator-Tore sowie komische Festungstürme.",
+      "controls": "Halten Sie die Steuerung und ziehen Sie sie, um die Schussrichtung und -kraft der Kanone einzustellen, und feuern Sie anschließend Wellen von Soldaten ab, um die feindlichen Verteidigungsanlagen zu zerstören."
+    },
+    "fr": {
+      "title": "La Grande Canonnade Humaine",
+      "description": "Ciblez des canons de dessin animé surdimensionnés et lancez des troupes en poupées de chiffon à travers des barricades explosives, des portes multipliatrices de bonus et des tours de forteresse comiques.",
+      "controls": "Tenez et faites glisser pour ajuster l'angle et la puissance de tir de votre canon, puis lancez des vagues de troupes pour détruire les défenses ennemies."
+    },
+    "ru": {
+      "title": "Большая пушка человечества",
+      "description": "Направляйте огромные мультяшные пушки и обстреливайте вражеские войска, пробиваясь сквозь взрывоопасные баррикады, бонусные ускорительные порталы и смешные башни крепостей.",
+      "controls": "Удерживайте и перетаскивайте экран, чтобы отрегулировать угол и мощность выстрела пушки, затем запускайте волны солдат, чтобы разгромить вражеские оборонительные позиции."
+    },
+    "es": {
+      "title": "Gran Cañón Humano",
+      "description": "Apunta con cañones de dibujos animados de gran tamaño y dispara tropas de “muñecos de trapo” a través de barricadas explosivas, puertas que multiplican los daños y torres de fortalezas ridículas.",
+      "controls": "Mantén presionado y arrastra hacia los lados para ajustar el ángulo y la potencia de disparo de tu cañón; luego dispara oleadas de tropas para destruir las defensas enemigas."
+    },
+    "pt-br": {
+      "title": "Canhão Humano",
+      "description": "Aponte canhões de desenho animado gigantes e dispare tropas de bonecos de pano através de barreiras explosivas, portões que multiplicam o dano e torres de fortaleza cômicas.",
+      "controls": "Segure e arraste para ajustar o ângulo e a força do lançamento do canhão, e então dispare ondas de tropas para destruir as defesas inimigas."
+    },
+    "it": {
+      "title": "Granata umana",
+      "description": "Mirate con cannoni cartooneschi giganteschi e sparate truppe “ragdoll” attraverso barricate esplosive, porte moltiplicatrici di bonus e torri di fortezze comiche.",
+      "controls": "Tieni premuto lo schermo e sposta verso destra o sinistra per regolare l’angolo e la potenza di fuoco del cannone; successivamente, spara ondate di truppe per distruggere le difese nemiche."
+    },
+    "tr": {
+      "title": "İnsan Topu",
+      "description": "Devasa çizgi film karakterleri gibi tasarlanmış topları hedef alın ve patlayıcı bariyerlerin, bonus çarpan kapıların ve komik kale kulelerinin ardından askerleri düşman hatlarına fırlatın.",
+      "controls": "Ekrani sağa veya sola sürükleyerek topunuzun fırlatma açısını ve gücünü ayarlayın; ardından düşman savunmalarını yıkmak için asker dalgalarını fırlatın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

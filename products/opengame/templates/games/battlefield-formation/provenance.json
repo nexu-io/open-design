@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "battlefield-formation",
+    "title": "Warfield Tactics"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46c979bfe08b50a29a23ebb2cfcc0abc10e1c3d6d504d3d1c168afefc6f256ba"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6de60c5ed7afa1f236cdd98647eb1d9e191f38d05ce488c97e39c2be083b5e7a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2ba7a8c6d7a8e5afda4ca0e99b4aaeff06cdf3d3d6729a24b03209d33ebd4db3"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef4f2f174618172bca2555c7e43759100c584e67f57028a8d608016625a82305"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a1abbdcf7eed86ebf12f344c3bd404bb04c09530db852c4208a6b033dc517149"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c4ba08eedc0306855167fb6de399e7aaf3085239a0fb02e6ebde68fd77087244"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52cefc8f2c0b7ccd25e5cc661e3c1886942b06530b17f5c94ae58405961911b8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fcae8fb798ee15438fa86cfab81f6a15419ecef45e2f412e5a1291e9ff6becc2"
+    }
+  ]
+}

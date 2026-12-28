@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#742738">
+  <title>My Burger Bistro</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet" data-phase="title" aria-label="My Burger Bistro">
+    <canvas id="scene" aria-label="3D burger restaurant"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="wordmark"><span class="burger-mark" aria-hidden="true"><i></i></span><span>BURGER<br>BISTRO</span></div>
+
+    <header class="title" id="title">
+      <h1><span>My Burger</span><strong>Bistro</strong></h1>
+      <p>Grill it. Stack it. Serve it.</p>
+    </header>
+
+    <section class="hud" id="hud" aria-label="Shift status" hidden>
+      <div class="hud-meters">
+        <div><span>ORDERS</span><strong id="orders">0 / 4</strong></div>
+        <div><span>WALLET</span><strong id="wallet">$0</strong></div>
+        <div><span>TIME LEFT</span><strong id="clock">1:07</strong></div>
+      </div>
+      <div class="hud-progress"><span id="shift-fill"></span></div>
+    </section>
+
+    <div class="labels" id="labels" hidden>
+      <span id="label-grill" class="station grill">Grill <b></b></span>
+      <span id="label-serve" class="station serve">Serve</span>
+      <span id="label-cash" class="station cash">Till <b></b></span>
+      <span id="label-upgrade" class="station upgrade">Hire runner <b></b></span>
+      <div id="order-ticket" class="ticket"><span class="burger-mark" aria-hidden="true"><i></i></span><b></b><span class="patience"><i></i></span></div>
+    </div>
+    <div class="effects" id="effects" aria-hidden="true"></div>
+    <div class="stick" id="stick" hidden aria-hidden="true"><span></span></div>
+
+    <section class="console" id="launch" aria-label="Choose a shift">
+      <div class="stage-row">
+        <button type="button" class="arrow" id="stage-prev" aria-label="Previous stage">‹</button>
+        <label class="stage-select" for="stage">
+          <span id="stage-number" class="overline">SHIFT 01 / 10</span>
+          <span id="stage-name" class="stage-name">Soft Opening</span>
+          <select id="stage" aria-label="Select stage"></select>
+        </label>
+        <button type="button" class="arrow" id="stage-next" aria-label="Next stage">›</button>
+      </div>
+      <div class="stage-dots" id="stage-dots" aria-hidden="true"></div>
+      <button type="button" class="primary" id="play"><span>PLAY</span><i class="triangle" aria-hidden="true"></i></button>
+      <p class="howto" id="howto">Drag anywhere to move your chef</p>
+    </section>
+
+    <section class="console shift-console" id="shift-console" aria-label="Shift controls" hidden>
+      <div class="shift-row">
+        <div><span id="shift-name" class="overline"></span><p id="goal"></p></div>
+        <div class="carry"><span class="burger-mark" aria-hidden="true"><i></i></span><strong id="carry-count">0 / 6</strong></div>
+      </div>
+      <div class="shift-row controls">
+        <button class="quiet" id="pause" type="button">Pause</button>
+        <span id="shift-hint">Drag to move</span>
+        <button class="quiet" id="sound" type="button" aria-pressed="false">Sound off</button>
+      </div>
+    </section>
+
+    <div class="modal-layer" id="modal-layer" hidden>
+      <section class="result" aria-labelledby="result-title" role="dialog" aria-modal="true" tabindex="-1">
+        <p class="overline" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="result-stats" id="result-stats"></div>
+        <button class="primary" type="button" id="result-primary"></button>
+        <div class="result-actions">
+          <button class="quiet" type="button" id="result-restart">Restart shift</button>
+          <button class="quiet" type="button" id="result-menu">Shift menu</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

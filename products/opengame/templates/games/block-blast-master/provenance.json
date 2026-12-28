@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "block-blast-master",
+    "title": "Block Blast Master"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cfe57ab1c1f5a4e8f5aa499db2526de6e5bcabcaf5aa2053b83760faa65e1abf"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cb8149745cfbf7f451e1e26a3733c7ebeb438a8971401a1c31d62824a264ffcb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "594b0bd6a66465a5326321c782a4ead0a78a9199fa5827eae402845af229d22c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5f4618248779e38bd6deea691cbbe05eb7dfbbaed7f3df32aa6f7df5fcb2d2e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "60fe27977955266b087136b72859169ae1cee6d5c7050edc74c0d80e638a1247"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2ab7aaa83f0f81f0cec77520442cbb060b4ca3a87b2dcd8b960e2aedc46706ef"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e27c181db5743902fd3aa7d5c95873a5892336a4f4e95e92d94aa933bf2d485e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7cbb745801dbaa7ed1d16216392a3dc22c05add348cc983e3cff0a322e438f2d"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#143c40">
+  <title>Grandma's Bay Tycoon</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Grandma's Bay Tycoon" data-phase="ready">
+    <canvas id="bay" aria-label="Illustrated seaside village"></canvas>
+    <div id="hotspots" class="hotspots" aria-label="Bay locations" hidden></div>
+
+    <header id="hud" class="hud" hidden>
+      <div class="daybook">
+        <div class="chapter-line"><span id="chapter-number"></span><span id="clock" class="clock"></span></div>
+        <div id="chapter-title" class="chapter-title"></div>
+        <div class="tide" aria-hidden="true"><i id="tide-fill"></i></div>
+      </div>
+      <div class="tools">
+        <button id="sound" class="tool" type="button" aria-label="Mute sound"></button>
+        <button id="pause" class="tool" type="button" aria-label="Pause game"></button>
+      </div>
+    </header>
+
+    <section id="journal" class="journal" aria-label="Village journal" hidden>
+      <div id="inventory" class="inventory" aria-label="Inventory"></div>
+      <nav id="tabs" class="tabs" aria-label="Journal pages">
+        <button type="button" data-tab="orders">Orders <small id="order-count"></small></button>
+        <button type="button" data-tab="kitchen">Kitchen</button>
+        <button type="button" data-tab="decor">Decor <small id="decor-count"></small></button>
+      </nav>
+      <div id="page" class="page"></div>
+    </section>
+
+    <section id="title" class="title" aria-label="Main menu">
+      <div class="masthead">
+        <div class="mast-mark" aria-hidden="true"><canvas id="sunrise" width="88" height="72"></canvas></div>
+        <h1>Grandma’s<br><em>Bay</em> Tycoon</h1>
+        <p class="chinese" lang="zh">外婆的海湾小院</p>
+      </div>
+      <div class="title-card">
+        <label for="stage">Choose a chapter</label>
+        <select id="stage"></select>
+        <p id="story"></p>
+        <button type="button" id="play" class="primary">Play <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <section id="modal" class="scrim" aria-label="Chapter status" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <canvas id="modal-icon" width="88" height="72" aria-hidden="true"></canvas>
+        <p id="modal-label" class="eyebrow"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <div id="result-stats" class="result-stats"></div>
+        <button id="modal-main" type="button" class="primary"></button>
+        <button id="modal-replay" type="button" class="secondary" hidden>Replay chapter</button>
+        <button id="modal-menu" type="button" class="secondary">Chapter menu</button>
+      </div>
+    </section>
+    <div id="announcement" class="visually-hidden" role="status" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

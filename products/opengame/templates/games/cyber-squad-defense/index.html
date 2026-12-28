@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a18">
+  <title>Cyber Squad Defense</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Cyber Squad Defense">
+    <canvas id="field" width="400" height="711" aria-label="Defense arena. Drag in the lower arena to move, or tap a robot to focus fire."></canvas>
+
+    <section class="screen menu" id="menu" aria-labelledby="title">
+      <header class="identity">
+        <div class="insignia" aria-hidden="true"><i></i></div>
+        <p class="kicker">AEGIS DIVISION</p>
+        <h1 id="title">CYBER SQUAD<span>DEFENSE</span></h1>
+        <p class="subtitle" lang="zh">超能防卫小队</p>
+      </header>
+
+      <div class="deployment">
+        <div class="mission-row">
+          <label class="mission">STAGE<select id="stage"></select></label>
+          <label class="difficulty">MODE<select id="mode"><option value="standard">Standard</option><option value="veteran">Veteran</option></select></label>
+        </div>
+        <button class="primary launch" id="play"><span class="play-symbol" aria-hidden="true"></span> PLAY</button>
+        <p class="controls"><span class="touch-hint">Drag to move · Tap robots to focus fire</span><span class="keyboard-hint">WASD to move · Click robots to focus fire</span></p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Mission status" hidden>
+      <div class="telemetry">
+        <p class="kicker" id="mission-label"></p>
+        <div class="readouts">
+          <div><span>SCORE</span><strong id="score">0</strong></div>
+          <div><span>WAVE</span><strong id="wave">1 / 3</strong></div>
+        </div>
+        <div class="integrity"><span>CORE</span><progress id="core" max="100" value="100" aria-label="Core integrity"></progress><b id="core-value">100%</b></div>
+      </div>
+      <div class="combat-controls">
+        <button id="pause" class="utility pause" aria-label="Pause" title="Pause (Esc)"><i aria-hidden="true"></i></button>
+        <button id="shield" class="shield" title="Shield (Shift)"><i aria-hidden="true"></i><span>SHIELD</span><b>READY</b></button>
+        <button id="sound" class="utility sound" aria-label="Mute sound" aria-pressed="false"><i aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section class="screen debrief" id="debrief" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="kicker" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" id="continue"></button>
+        <div class="result-actions">
+          <button id="retry">Restart</button>
+          <button id="missions">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

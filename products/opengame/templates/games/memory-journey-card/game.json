@@ -1,0 +1,88 @@
+{
+  "id": "memory-journey-card",
+  "title": "Memory Journey Match",
+  "description": "Flip scenic illustrated postcards to pair matching travel memories across charming global destinations—train your recall in relaxing stages.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap two cards to flip them over and match identical travel scenes until the board is cleared.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "记忆旅行翻牌",
+      "description": "清新治愈翻牌益智记忆旅行：翻开绝美风景明信片两两配对消除，边锻炼记忆力边畅游梦幻世界！",
+      "controls": "点击翻转两张记忆卡片，记住位置将相同图案全部配对消除通关。"
+    },
+    "ja": {
+      "title": "メモリーツアー フリップカード",
+      "description": "美しい風景が描かれた絵入りポストカードをめくりながら、世界中の魅力的な場所での旅の思い出をペアにしてマッチさせましょう。リラックスしたステージの中で記憶力を鍛えながら、夢のような世界を旅していきましょう！",
+      "controls": "2枚のカードをタップして裏返し、同じ旅行風景のカードをマッチさせてボード上のカードをすべて消してクリアしましょう。"
+    },
+    "ko": {
+      "title": "기억 여행 플립카드",
+      "description": "매력적인 전 세계 명소들의 풍경이 담긴 일러스트레이션 엽서를 뒤집어 여행의 추억들을 짝지어 맞춰보세요. 편안한 스테이지들을 통해 기억력을 단련해 보세요.",
+      "controls": "두 장의 카드를 탭하여 뒤집은 뒤, 동일한 여행 장면이 있는 카드들을 매칭하여 보드를 깨끗이 비워내세요."
+    },
+    "de": {
+      "title": "Reise der Erinnerungen",
+      "description": "Klappen Sie malerische, illustrierte Postkarten auf und ordnen Sie reizvolle Erinnerungen an Reisen aus verschiedenen Weltregionen zusammen – trainieren Sie Ihr Gedächtnis dabei in entspannten Etappen.",
+      "controls": "Tippen Sie zwei Karten an, um sie umzudrehen, und ordnen Sie identische Reiseszenen zusammen, bis das Spielfeld leer ist."
+    },
+    "fr": {
+      "title": "Voyage de la mémoire",
+      "description": "Retournez des cartes postales illustrées et pittoresques pour associer des souvenirs de voyages provenant de destinations magnifiques à travers le monde ; entraînez votre mémoire dans des étapes détendantes.",
+      "controls": "Cliquez sur deux cartes pour les retourner et associez les scènes de voyage identiques jusqu’à ce que la grille soit entièrement vidée."
+    },
+    "ru": {
+      "title": "Путешествие памяти",
+      "description": "Переворачивайте красивые иллюстрированные открытки, соотносяя воспоминания о путешествиях по очаровательным местам всего мира. Развивайте свою память в спокойной и приятной атмосфере.",
+      "controls": "Нажмите на две карты, чтобы перевернуть их, и соединяйте одинаковые картинки путешествий, пока вся панель не будет очищена."
+    },
+    "es": {
+      "title": "Viaje de la memoria",
+      "description": "Gira postales ilustradas con paisajes encantadores para emparejar y recordar recuerdos de viajes a destinos fascinantes de todo el mundo. Entrena tu memoria mientras te sumerges en un mundo de ensueño.",
+      "controls": "Haz clic en dos cartas para darles la vuelta y empareja las escenas de viaje idénticas hasta que la tabla quede limpia."
+    },
+    "pt-br": {
+      "title": "Viagem pela memória",
+      "description": "Vire cartões postais ilustrados e crie combinações de memórias de viagens de destinos encantadores ao redor do mundo. Treine sua memória em etapas relaxantes.",
+      "controls": "Toque em duas cartas para virá-las e combine cenas de viagem idênticas até que toda a placa seja limpa."
+    },
+    "it": {
+      "title": "Viaggio nella memoria",
+      "description": "Girala postcard illustrate e scenografiche per abbinare ricordi di viaggio provenienti da incantevoli destinazioni in tutto il mondo: alleni la tua memoria in fasi rilassanti.",
+      "controls": "Tocca due carte per girarle e abbinare le stesse scene di viaggio fino a quando tutta la tavola non sarà pulita."
+    },
+    "tr": {
+      "title": "Hafıza Yolculuğu",
+      "description": "Çekici küresel destinasyonlardan seçilmiş manzara resimli kartları çevirerek seyahat anılarınızı eşleştirin; rahatlatıcı etaplarda hafızanızı geliştirin.",
+      "controls": "İki kartı tıklayarak çevirin ve aynı seyahat sahnelerini eşleştirerek tahtayı temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-board-card",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

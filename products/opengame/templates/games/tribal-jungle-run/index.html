@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10251f">
+  <title>Tribal Jungle Run</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="ready">
+    <div class="scene">
+      <canvas id="world" width="1280" height="720" tabindex="-1" aria-label="Tribal Jungle Run playfield"></canvas>
+    </div>
+
+    <header class="hud" id="hud" hidden>
+      <div class="metrics">
+        <div class="score-block"><span class="caption">Score</span><output id="score">0</output></div>
+        <div class="hud-stage">
+          <span class="caption" id="stage-label"></span>
+          <progress id="progress" max="100" value="0" aria-label="Stage progress"></progress>
+        </div>
+      </div>
+      <div class="status">
+        <span id="hearts" class="hearts" role="img"></span>
+        <span id="combo" class="combo" hidden></span>
+      </div>
+    </header>
+
+    <div class="utility">
+      <button id="pause" type="button" class="icon-button" aria-label="Pause" title="Pause (Esc)" hidden><span class="icon pause-icon" aria-hidden="true"></span></button>
+      <button id="sound" type="button" class="icon-button" aria-label="Mute audio" title="Mute audio" aria-pressed="false"><span class="icon sound-icon" aria-hidden="true"></span></button>
+    </div>
+
+    <section class="title-panel" id="title-panel" aria-labelledby="title">
+      <p class="region"><span class="diamond" aria-hidden="true"></span><span id="region"></span></p>
+      <h1 id="title"><span>Tribal</span><span>Jungle Run</span></h1>
+      <p class="intro">Vault boulders, slide under vines, and chase the lost relics.</p>
+
+      <div class="setup">
+        <label class="field"><span class="caption">Stage</span><select id="stage"></select></label>
+        <label class="field mode-field"><span class="caption">Mode</span><select id="mode"></select></label>
+      </div>
+      <button id="play" type="button" class="primary">Play <span aria-hidden="true" class="play-icon"></span></button>
+      <p class="input-guide"><span><kbd>Space</kbd> Jump twice</span><span><kbd>↓</kbd> Slide</span></p>
+      <p class="touch-guide">Tap twice to double-jump · Slide under low vines</p>
+    </section>
+
+    <div class="touch-controls" id="controls" hidden>
+      <button id="slide" class="move-button" type="button" aria-label="Slide"><span class="move-arrow" aria-hidden="true"></span> Slide</button>
+      <button id="jump" class="move-button jump-button" type="button" aria-label="Jump"><span class="move-arrow" aria-hidden="true"></span> Jump</button>
+    </div>
+
+    <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="result-panel">
+        <p class="region" id="modal-kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p class="summary" id="summary"></p>
+        <div class="result-actions">
+          <button id="continue" type="button" class="primary"></button>
+          <button id="retry" type="button" class="secondary">Retry</button>
+          <button id="stages" type="button" class="secondary">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

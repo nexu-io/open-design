@@ -1,0 +1,30 @@
+* text=auto eol=lf
+[attr]game-lfs filter=lfs diff=lfs merge=lfs -text
+*.cmd text eol=crlf
+# Hosted game edits are hashed as exact ZIP entry bytes before they enter Git.
+templates/game-edits/*/files/** -text
+# Integrity manifests describe exact third-party bytes, including license newlines.
+library/**/vendor/** -text
+library/templates/catalog/*/source/assets/fonts/OFL.txt -text
+template-library/**/vendor/** -text
+# Optional contribution media; small reference images remain ordinary Git assets.
+library/templates/catalog/*/source/assets/lfs/** filter=lfs diff=lfs merge=lfs -text
+
+# Optional full-length reference films and standalone template archives.
+docs/readme/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+examples/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+library/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+library/**/*.motion filter=lfs diff=lfs merge=lfs -text
+library/game-previews/*.mp4 filter=lfs diff=lfs merge=lfs -text
+studio/src/motion/skill-covers/* filter=lfs diff=lfs merge=lfs -text
+studio/preview-media/* filter=lfs diff=lfs merge=lfs -text
+
+# Preserve exact hash-pinned upstream license bytes, including original whitespace.
+tests/fixtures/fonts/OFL.txt -text -whitespace
+
+# Preserve upstream whitespace in hash-pinned catalog project dependencies.
+library/templates/catalog/*/source/assets/gsap.min.js -whitespace
+library/templates/catalog/*/source/assets/OFL-caveat.txt -whitespace
+# od-harness: generated skill copies
+/.agents/skills/od-*/** linguist-generated=true -text
+/.claude/skills/od-*/** linguist-generated=true -text

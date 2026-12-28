@@ -1,0 +1,121 @@
+{
+  "styles": {
+    "cinematic_realism": "写实电影感",
+    "anime_2d": "日系动漫",
+    "guofeng_3d": "国风 3D",
+    "cyberpunk_noir": "赛博朋克",
+    "suspense_thriller": "悬疑暗调",
+    "commercial_clean": "质感棚拍"
+  },
+  "genres": {
+    "romance": { "zh": "恋爱", "en": "Romance" },
+    "suspense": { "zh": "悬疑", "en": "Suspense" },
+    "palace": { "zh": "古风", "en": "Historical" },
+    "scifi": { "zh": "科幻", "en": "Sci-Fi" },
+    "adventure": { "zh": "冒险", "en": "Adventure" },
+    "quiz": { "zh": "测评", "en": "Quiz" },
+    "marketing": { "zh": "营销", "en": "Marketing" }
+  },
+  "engine": {
+    "actor": "主角",
+    "dropTarget": "拖放到此处抉择",
+    "timeout": "超时",
+    "success": "成功",
+    "failure": "失败",
+    "start": "开始播放",
+    "rewind": "恢复进入节点时的变量与路径",
+    "choice": "玩家选择",
+    "countdownEnd": "倒计时结束",
+    "qteSuccess": "挑战成功",
+    "qteFail": "挑战失败",
+    "hotspot": "点击画面",
+    "adjustVariable": "调整数值",
+    "fallback": "默认分支",
+    "condition": "满足条件",
+    "fallbackUnlinked": "默认分支（未连线）",
+    "conditionUnlinked": "满足条件（未连线）",
+    "sequential": "顺序播放",
+    "lockedTitle": "未解锁剧情",
+    "invalidSave": "存档格式无效或不受支持",
+    "storyMismatch": "存档属于另一部作品",
+    "versionMismatch": "剧情版本已变更，请在原版本中读取此存档",
+    "missingNode": "存档中的剧情节点已不存在",
+    "continueForward": "继续前行",
+    "stay": "留在原地",
+    "alternateEnding": "另一种结局",
+    "nodeNotFound": "找不到剧情节点",
+    "scene": "场景"
+  },
+  "story": {
+    "untitled": "未命名互动影游",
+    "opening": "开场",
+    "unknownTemplate": "未知互动影游模板"
+  },
+  "validation": {
+    "seconds": "秒",
+    "interaction": "互动",
+    "conditionBranch": "条件分支",
+    "and": " 且 ",
+    "or": " 或 ",
+    "missingEntry": {
+      "message": "还没有设置开场片段",
+      "fixHint": "任选一个片段设为开场"
+    },
+    "missingMedia": {
+      "message": "「{title}」还没有画面",
+      "fixHint": "生成或替换分镜图、图片或视频"
+    },
+    "placeholder": {
+      "message": "「{title}」尚未生成画面",
+      "fixHint": "生成画面或替换为已有素材"
+    },
+    "eventTime": {
+      "message": "「{label}」时间超出片段时长 ({durationText})",
+      "fixHint": "点击自动对齐，或调整互动时间"
+    },
+    "choiceTime": {
+      "message": "选项出现时间超出片段时长 ({durationText})",
+      "fixHint": "点击自动对齐，或调整选项时间"
+    },
+    "actorPosition": {
+      "message": "「{title}」角色起点超出画面",
+      "fixHint": "将起点坐标调整到 0–100%"
+    },
+    "dropPosition": {
+      "message": "「{title}」拖放目标超出画面",
+      "fixHint": "将目标坐标调整到 0–100%"
+    },
+    "missingChoice": {
+      "message": "「{title}」交互区域指向不存在的选项「{choiceId}」",
+      "fixHint": "重新绑定当前节点的选项"
+    },
+    "invalidZone": {
+      "message": "「{title}」选项「{choiceId}」的交互区域无效",
+      "fixHint": "将坐标调整到 0–100%，半径应大于 0 且不超过 45%"
+    },
+    "overlappingZone": {
+      "message": "「{title}」角色起点位于选项「{choiceId}」的交互区域内",
+      "fixHint": "将角色起点移到交互区域外，避免自动触发选择"
+    },
+    "unreachable": {
+      "message": "从开场无法到达「{title}」",
+      "fixHint": "检查上游连线和触发条件"
+    },
+    "deadEnd": {
+      "message": "「{title}」没有后续去向",
+      "fixHint": "连向下一片段、添加默认分支或设为结局"
+    },
+    "dangling": {
+      "message": "「{label}」指向的片段不存在",
+      "fixHint": "重新连向已有片段"
+    },
+    "cycle": {
+      "message": "从「{title}」出发会回到自身",
+      "fixHint": "断开循环连线，挑战失败可设置重试次数"
+    },
+    "condition": {
+      "message": "分支「{label}」的条件（{conditions}）在当前设定下无法满足",
+      "fixHint": "检查数值初始值、增减幅度或条件顺序"
+    }
+  }
+}

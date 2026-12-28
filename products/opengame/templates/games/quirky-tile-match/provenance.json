@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "quirky-tile-match",
+    "title": "Quirky Tile Stack"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b858f531688df8489742239e7b4ca1ed468bbee52c6c1eac861ea68faa5cd8f3"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c1c8c6e20aa19e6b06895ae9a8fbe03af7806f746b1f635a21ba9389259b780"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "626f276c98816dc329c65d25dc457b87b45f1a2475fd644bb02472f54c5f3d72"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f1d0d62e3a1bc7053314c214f0cd6a02eda047fd18c0cbbaa51777430d7f6f69"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3d9a85b246de10667084c13c094414cae5963eba558036e43cae4ff9c0ba2310"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "56cc32f65c5325ab5a048287fbd6bf665d3921cafb100eacb2de171cdd1df9b0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6558f6783ee526b3e63ed13efb16d40f9fcd73018bc211c90fd7dce2515e9297"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0568a82f6c27e46225b243b7938aef2efcca94d7cbeadd5981dd785befd113ef"
+    }
+  ]
+}

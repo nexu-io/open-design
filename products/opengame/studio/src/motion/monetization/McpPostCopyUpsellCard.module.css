@@ -1,0 +1,67 @@
+/* E34: Post-copy lightweight upsell strip inside MCP Step 1 card & PAT token card.
+ * Single clean card surface with an accent text CTA link (no nested capsule or arrow).
+ * Matches both Paper (light) and Dark themes using design-system tokens exclusively. */
+
+.card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--od-space-8) var(--od-space-20);
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: var(--od-space-16);
+  padding: var(--od-space-12) var(--od-space-16);
+  border-radius: var(--od-radius-xl);
+  border: 1px solid var(--od-border);
+  background: var(--od-card);
+  color: var(--od-muted);
+  font-size: var(--od-text-sm);
+  line-height: 1.45;
+  text-align: left;
+}
+
+.compact {
+  display: flex;
+  width: 100%;
+  margin-top: var(--od-space-8);
+  padding: var(--od-space-10) var(--od-space-14);
+  font-size: var(--od-text-xs);
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.copy {
+  min-width: 0;
+  color: var(--od-muted);
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-10);
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.ctaLink {
+  color: var(--od-accent);
+  font-weight: var(--od-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+  padding-inline-end: var(--od-space-10);
+  border-inline-end: 1px solid var(--od-border-subtle);
+  transition: color var(--od-duration-fast) var(--od-ease-standard),
+    opacity var(--od-duration-fast) var(--od-ease-standard);
+}
+
+.ctaLink:hover {
+  color: var(--od-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

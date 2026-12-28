@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "turbo-hero-run",
+    "title": "Turbo Hero Sprint"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bd985a1ceed92b400b61f0ba2de11174eeafda72e53808c02b926895ce09a37b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ea76930a5823acdc7713d294e3721b62f6a36fa19e7630f9eefd6f71edc35303"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f83aedd7e9f15430c9475ea7d41c0671a4b636692025c5eb92c1c21f6ad682f5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ec3e3c7c1bcca28ac54f098d8b74ffecbea630ba764100839eb367d0056f4ebc"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7dec184575486805481f6eaebc3fb26e524f184c48815bf3d69f0b3cd6bc750c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "54a8aa4ff4036ff65b90d640312f8d66eff005024f813cfbd0d95b7cd98d1fbd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c50354ab9258ca24d1802a0e87fbbe750942e2d8fd4ccae7815fb30995c18239"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a8a18c090bf8b80db2df88e0d3f7122ad819428a40fdf1cd118695ebb137389"
+    }
+  ]
+}

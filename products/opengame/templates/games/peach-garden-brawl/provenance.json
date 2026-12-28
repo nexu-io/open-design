@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "peach-garden-brawl",
+    "title": "Peach Garden Brawl"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "149081a0a7950b0e86d5f21c986d6acaf94660640342b31fb647bbbecff4566a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9a869161faa6f281506665f051c861165dc357df93a82a29b470dac7fc2b81cb"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b74ede6a5f5ba59da463203afc112a0e595d66ab16c791acf7df08a86042d9d0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2497d59aa55d16b37b918e22257362970986955b1b3f3c8ca2cdb77acb571cfe"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c47540c37762b907226fa893eb379e322fb25c866ca1ca902e1b65f21e5bb0f6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aa99515b3df26f8a8884c653fedabe39b027c9186e7a6493c4d371d111919f9a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a0ceb2f308874feaac706db4e71f47a97aafb7dd90e78e7fab193643f29b094c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6aea6b124724ae27e9eecb6320f5664b78f1a6901d85ca7bfe81000e6bac3567"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b5d6b587a6ac0b21aa53d6cf3ccd09562e8fb38da5f8afea8df2acd92cb98bb8"
+    }
+  ]
+}

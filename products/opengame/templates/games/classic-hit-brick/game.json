@@ -1,0 +1,79 @@
+{
+  "id": "classic-hit-brick",
+  "title": "Neon Hit Brick",
+  "description": "Pure arcade brick-breaker satisfaction—ricochet bouncing balls across glowing brick walls, catch multi-ball boosts, and clear every stage.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag your paddle left and right to deflect the ball, catch falling power-ups, and smash all bricks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "经典打砖块大师",
+      "description": "纯正街机手感《经典打砖块大师》：反弹霓虹弹球轰碎绚丽砖墙，接取多球分裂增益畅快清空每一关！",
+      "controls": "左右拖动挡板接住弹球并调整反弹角度，接取分裂球等增益道具击碎所有砖块。"
+    },
+    "ja": {
+      "title": "ネオン・ヒットブリック",
+      "description": "王道アーケードの爽快ブロック崩し！ネオンの壁にボールを跳ね返し、マルチボールを拾って全ブロックを粉砕しよう。",
+      "controls": "パドルを左右にドラッグしてボールを跳ね返し、落ちてくる強化アイテムを取ってブロックを一掃しよう。"
+    },
+    "ko": {
+      "title": "네온 히트 브릭",
+      "description": "짜릿한 아케이드 벽돌깨기의 정석! 빛나는 네온 벽돌에 공을 튕기고 멀티볼 보너스를 받아 모든 스테이지를 격파하세요.",
+      "controls": "패들을 좌우로 드래그해 공을 받아내고 떨어지는 파워업을 획득해 모든 벽돌을 부수세요."
+    },
+    "es": {
+      "title": "Ladrillos Neón",
+      "description": "Pura adrenalina arcade rompe-ladrillos: haz rebotar bolas brillantes contra muros de neón, atrapa bolas múltiples y limpia cada fase.",
+      "controls": "Desliza la paleta a izquierda y derecha para rebotar la bola, recoger mejoras y destruir todos los bloques."
+    },
+    "fr": {
+      "title": "Casse-Briques Néon",
+      "description": "Le plaisir pur du casse-briques arcade : faites rebondir des billes lumineuses sur des murs néon, attrapez les multibilles et videz chaque niveau.",
+      "controls": "Glissez votre raquette de gauche à droite pour renvoyer la balle, capter les bonus et briser toutes les briques."
+    },
+    "de": {
+      "title": "Neon Hit Brick",
+      "description": "Purer Arcade-Brick-Breaker-Spaß – lass leuchtende Bälle an bunten Steinmauern abprallen, fange Multiball-Boni und räume jedes Level ab.",
+      "controls": "Ziehe deinen Schläger nach links und rechts, um den Ball abzufangen, Power-ups einzusammeln und alle Steine zu zertrümmern."
+    },
+    "pt-br": {
+      "title": "Quebra-Blocos Néon",
+      "description": "Pura satisfação arcade quebra-blocos: rebata esferas brilhantes em paredes néon, pegue multibolas e limpe todas as fases.",
+      "controls": "Arraste a barra para a esquerda e direita para rebater a bola, coletar bônus e quebrar todos os blocos."
+    },
+    "ru": {
+      "title": "Неоновый Арканоид",
+      "description": "Чистое удовольствие классического арканоида: отбивайте светящиеся шары в неоновые стены, ловите мультишары и крушите все уровни.",
+      "controls": "Двигайте платформу влево и вправо, отбивая шар, ловите бонусы и разбивайте все кирпичи."
+    },
+    "it": {
+      "title": "Mattoni Neon Arcade",
+      "description": "Puro divertimento arcade spacca-mattoni: fai rimbalzare sfere luminose contro pareti neon, afferra i multiball e ripulisci ogni livello.",
+      "controls": "Trascina la barra a sinistra e destra per respingere la pallina, raccogliere potenziamenti e distruggere tutti i mattoni."
+    },
+    "tr": {
+      "title": "Neon Tuğla Kırma",
+      "description": "Saf arcade tuğla kırma keyfi: parlayan topları neon duvarlarda sektirin, çoklu top güçlendirmelerini yakalayın ve tüm bölümleri temizleyin.",
+      "controls": "Topu sektirmek, güçlendirmeleri kapmak ve tüm tuğlaları kırmak için raketinizi sola ve sağa sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-2d"
+  ],
+  "genreId": "arcade"
+}

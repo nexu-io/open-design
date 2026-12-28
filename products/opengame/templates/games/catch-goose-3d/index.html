@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#452718">
+  <title>Catch the Goose 3D</title>
+  <link rel="stylesheet" href="./style.css">
+  <!-- Fetch the whole module graph and the backdrop in parallel instead of discovering them import by import. -->
+  <link rel="modulepreload" href="./src/main.js">
+  <link rel="modulepreload" href="./src/sdk.js">
+  <link rel="modulepreload" href="./src/config.js">
+  <link rel="modulepreload" href="./src/game.js">
+  <link rel="modulepreload" href="./src/audio.js">
+  <link rel="modulepreload" href="./src/renderer.js">
+  <link rel="modulepreload" href="./src/models.js">
+  <link rel="modulepreload" href="./vendor/three.module.min.js">
+  <link rel="preload" as="image" href="./assets/bg.jpg" crossorigin="anonymous">
+</head>
+<body>
+  <main class="game" id="game" data-state="title" aria-label="Catch the Goose 3D">
+    <canvas id="world" aria-label="3D farmyard pile"></canvas>
+    <div class="wash" aria-hidden="true"></div>
+
+    <header class="hud">
+      <div class="hud-row">
+        <button class="round" id="sound" data-action="mute" aria-label="Mute" aria-pressed="false"><svg aria-hidden="true"><use href="#volume"/></svg></button>
+        <button class="round play-only" data-action="pause" aria-label="Pause"><svg aria-hidden="true"><use href="#pause-icon"/></svg></button>
+        <button class="round play-only" data-action="restart" aria-label="Restart stage"><svg aria-hidden="true"><use href="#undo-icon"/></svg></button>
+      </div>
+      <div class="stage-info play-only">
+        <div class="stage-copy"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+        <div class="score"><span>SCORE</span><strong id="score">0</strong></div>
+      </div>
+      <div id="progress" class="progress play-only" role="progressbar" aria-label="Stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    </header>
+
+    <section class="title title-only" aria-labelledby="title">
+      <p class="edition"><i></i> FARMYARD PUZZLE <i></i></p>
+      <h1 id="title">Catch the<br><em>Goose</em><sup>3D</sup></h1>
+      <p class="tagline">Match the pile. Find the goose.</p>
+    </section>
+
+    <div id="effects" aria-hidden="true"></div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section class="launch title-only" aria-label="Play options">
+      <div class="selector" aria-label="Starting stage">
+        <button data-action="previous_stage" aria-label="Previous stage"><svg aria-hidden="true"><use href="#left-icon"/></svg></button>
+        <div><small id="course-number"></small><strong id="course-name"></strong></div>
+        <button data-action="select_next_stage" aria-label="Next stage"><svg aria-hidden="true"><use href="#right-icon"/></svg></button>
+      </div>
+      <button class="primary" data-action="start"><svg aria-hidden="true"><use href="#play-icon"/></svg> Play</button>
+      <p class="launch-note">Tap three of a kind to make a match.</p>
+    </section>
+
+    <section class="dock play-only" aria-label="Match tray and power-ups">
+      <div class="tray-label"><span>YOUR TRAY</span><span id="tray-count">0 / 7</span></div>
+      <div class="slots" id="slots" aria-label="Seven tray slots"></div>
+      <div class="powers">
+        <button class="power" data-action="undo"><svg aria-hidden="true"><use href="#undo-icon"/></svg><span>Undo</span><b id="undo-count"></b></button>
+        <button class="power" data-action="shuffle"><svg aria-hidden="true"><use href="#shuffle-icon"/></svg><span>Shuffle</span><b id="shuffle-count"></b></button>
+        <button class="power" data-action="magnet"><svg aria-hidden="true"><use href="#magnet-icon"/></svg><span>Magnet</span><b id="magnet-count"></b></button>
+      </div>
+    </section>
+
+    <div class="overlay" id="overlay" hidden>
+      <section class="card" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+        <div class="medallion"><svg aria-hidden="true"><use id="overlay-icon" href="#star-icon"/></svg></div>
+        <p class="eyebrow" id="overlay-label"></p>
+        <h2 id="overlay-title" tabindex="-1"></h2>
+        <p id="overlay-detail"></p>
+        <button class="primary" id="continue" data-action="resume"></button>
+        <div class="overlay-actions">
+          <button id="overlay-restart" data-action="restart">Restart stage</button>
+          <button data-action="title">Stage select</button>
+        </div>
+      </section>
+    </div>
+    <noscript>This game needs JavaScript and WebGL.</noscript>
+  </main>
+  <svg class="symbols" aria-hidden="true">
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M9 6v12m6-12v12"/></symbol>
+    <symbol id="play-icon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 4.8a1 1 0 0 0-1.5.9v12.6a1 1 0 0 0 1.5.9l10-6.3a1 1 0 0 0 0-1.8z"/></symbol>
+    <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-2"/></symbol>
+    <symbol id="shuffle-icon" viewBox="0 0 24 24"><path d="M3 6h3c5 0 6 12 11 12h4m-4-4 4 4-4 4M3 18h3c1 0 2-.7 3-2m6-8c.7-1.2 1.4-2 2-2h4m-4-4 4 4-4 4"/></symbol>
+    <symbol id="magnet-icon" viewBox="0 0 24 24"><path d="M4 6h5v7a3 3 0 0 0 6 0V6h5v7a8 8 0 0 1-16 0zM4 10h5m6 0h5"/></symbol>
+    <symbol id="left-icon" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="right-icon" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="star-icon" viewBox="0 0 24 24"><path d="m12 2 3.2 6.5 7.2 1-5.2 5.1 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1z"/></symbol>
+  </svg>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

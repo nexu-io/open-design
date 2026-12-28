@@ -1,0 +1,87 @@
+{
+  "id": "sausage-runner-2d",
+  "title": "Sausage Runner",
+  "description": "Dash through a hilarious kitchen gauntlet as a bendy cartoon sausage—duck under slicing knives, leap sizzling frying pans, and reach the finish unburnt.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold to lean/slide under kitchen hazards and release to sprint cleanly past slicers and burners.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "香肠跑酷",
+      "description": "爆笑魔性跑酷香肠跑酷：化身软萌大香肠在厨房案板生死狂奔，极限下腰躲菜刀、跨过热油锅冲向终点！",
+      "controls": "按住弯腰滑行躲避菜刀与机关，松手恢复全速冲刺逃离危险厨房。"
+    },
+    "ja": {
+      "title": "ソーセージランナー",
+      "description": "曲がりくねったカートゥーン風のソーセージになって、滑稽なキッチンの試練を駆け抜けよう。包丁の下をくぐり抜け、熱いフライパンを飛び越え、火傷一つせずにゴールを目指そう！",
+      "controls": "キッチン内の危険物に沿って体を低くして滑り抜け、手を離すと全速力でスライサーやコンロを素早く通り過ぎる。"
+    },
+    "ko": {
+      "title": "소시지 러닝",
+      "description": "구부러지는 만화 속 소시지가 되어 웃기고 환상적인 주방의 고난들을 헤쳐나가세요. 칼날 아래로 몸을 숨기고, 뜨거운 프라이팬을 뛰어넘으며, 화상을 입지 않고 결승선에 도착하세요!",
+      "controls": "주방의 위험한 물건들 아래로 몸을 숙여 미끄러지며 피하고, 손을 놓으면 다시 전속력으로 달려 위험한 주방을 빠져나옵니다."
+    },
+    "de": {
+      "title": "Wurstlauf",
+      "description": "Durchlaufen Sie als biegsame Zeichentrickwurst eine lustige Küchen-Herausforderung – tauchen Sie unter schneidende Messer, springen Sie über brutzelnde Pfannen und erreichen Sie das Ziel unverbrannt.",
+      "controls": "Halten Sie die Taste gedrückt, um sich unter den Gefahren in der Küche zu ducken oder zu gleiten, und lassen Sie sie los, um mit voller Geschwindigkeit an Schneidern und Herden vorbeizusprinten."
+    },
+    "fr": {
+      "title": "Sausage Runnery",
+      "description": "Foncez à travers un défi comique et délirant dans une cuisine, en tant que saucisse de dessin animé flexible : esquivez les couteaux qui tranchent, sautez par-dessus les poêles fumantes, et atteignez la ligne d’arrivée sans vous brûler.",
+      "controls": "Tenez bon pour vous pencher et glisser sous les dangers de la cuisine, puis lâchez pour sprinter sans heurts devant les lames tranchantes et les brûleurs."
+    },
+    "ru": {
+      "title": "Сосисочный трек",
+      "description": "Пробегите через смешную кухонную ловушку, превратившись в гибкую мультяшную колбаску: прыгайте под лезвия ножей, перескакивайте по дымящимся сковородам и доберитесь до финиша невредимыми!",
+      "controls": "Держите кнопку, чтобы наклоняться или скользить под опасными предметами на кухне, а затем отпустите её, чтобы быстро пробежать мимо ножей и плит."
+    },
+    "es": {
+      "title": "Salsa de Correr",
+      "description": "Corre a través de un desafío cómico y lleno de peligros en la cocina, transformado en un delicioso salchichón de dibujos animados: esquiva cuchillos afilados, salta sobre sartenes hirviendo de aceite y llega a la meta sin sufrir lesiones.",
+      "controls": "Mantén presionado para inclinarte y deslizarte por debajo de los objetos peligrosos de la cocina, y suelta el botón para seguir corriendo a toda velocidad y evitar las cuchillas y los quemadores."
+    },
+    "pt-br": {
+      "title": "Salsicha Corredora",
+      "description": "Corra desenfreadamente por uma cozinha cheia de perigos, transformado em um delicioso salsichão de desenho animado: esquive-se debaixo de facas afiadas, salte sobre panelas fumegantes e chegue à linha de chegada sem se queimar.",
+      "controls": "Mantenha pressionado para se inclinar ou deslizar sob os perigos da cozinha e solte para correr em alta velocidade, evitando assim as lâminas e queimadores."
+    },
+    "it": {
+      "title": "Sausage Runnig",
+      "description": "Corri attraverso una serie di prove esilaranti in una cucina, trasformato in un tenero salsicciotto dei cartoni animati: schivi coltelli affilati, salta sopra padelle fumanti e raggiungi la meta senza rimanere bruciato.",
+      "controls": "Tieni premuto per inclinarti e scivolare sotto gli ostacoli presenti in cucina, poi rilascia per correre a tutta velocità e superare senza problemi affettatrici e fornelli pericolosi."
+    },
+    "tr": {
+      "title": "Sosis Koşusu",
+      "description": "Eğlenceli ve komik bir mutfak macerasında bükülebilen bir çizgi film sosisi olarak hareket edin; kesme bıçaklarının altından kaçın, kaynayan tavaların üzerinden atlayın ve yanmadan bitiş noktasına ulaşın!",
+      "controls": "Mutfaktaki tehlikelerin altından eğilerek veya kayarak geçin; kesme aletlerinin ve ocakların yanından ise bırakıp hızla uzaklaşın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090d20">
+  <title>Neon Hunter Defense</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-view="title">
+    <div class="field">
+      <canvas id="arena" width="1280" height="720" aria-label="Defense arena. Tap or drag to aim and fire, or use arrow keys and Space."></canvas>
+    </div>
+
+    <header class="mast">
+      <div class="wordmark"><i class="mark" aria-hidden="true"></i><span>NEON HUNTER<span class="wordmark-light"> / DEFENSE</span></span></div>
+      <div class="telemetry" aria-hidden="true"><i></i><span>CORE LINK ACTIVE</span></div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="mission"><span id="sector-id">SECTOR 01</span><span id="sector-name">First Light</span></div>
+      <h1 id="game-title">Neon Hunter<br><em>Defense</em></h1>
+      <p class="objective">Protect the Galactic Core.<br>Survive three waves in every sector.</p>
+      <div class="launch-actions">
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">→</span></button>
+        <button id="sectors" class="secondary" type="button" aria-haspopup="dialog">Sectors <span id="sector-count">01 / 10</span></button>
+      </div>
+      <button id="talents" class="talent-launch" type="button" aria-haspopup="dialog"><i class="shard" aria-hidden="true"></i> Talent tree <span id="wallet">0 shards</span></button>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="hud-block"><span class="caption">Sector <span id="hud-sector"></span></span><strong id="hud-stage"></strong></div>
+      <div class="hud-block integrity"><span class="caption">Core integrity <span id="hp-text"></span></span><div id="hp" class="hp" role="meter" aria-label="Core integrity" aria-valuemin="0"></div></div>
+      <div class="hud-block wave"><span class="caption">Wave</span><strong id="hud-wave"></strong><div id="wave-marks" class="wave-marks" aria-hidden="true"><i></i><i></i><i></i></div></div>
+      <div class="hud-block score"><span class="caption">Score</span><strong id="hud-score"></strong></div>
+    </section>
+
+    <footer class="footer">
+      <p id="hint">Tap or drag to aim &amp; fire</p>
+      <div class="footer-actions">
+        <button id="pause" class="utility" type="button" hidden>Pause</button>
+        <button id="sound" class="utility" type="button" aria-pressed="false">Mute</button>
+      </div>
+    </footer>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <div class="panel-top">
+          <div><p id="panel-kicker" class="caption"></p><h2 id="panel-title" tabindex="-1"></h2></div>
+          <button id="close" class="utility" type="button">Close</button>
+        </div>
+        <p id="panel-copy"></p>
+        <div id="panel-items"></div>
+        <div id="panel-actions" class="panel-actions"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142c29">
+  <title>Garden Afterglow</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="viewport" aria-label="Garden Afterglow game">
+    <div id="stage">
+      <canvas id="garden" width="1280" height="720" tabindex="0" aria-label="Garden battlefield. Use arrow keys to move between beds and Enter to plant. Press C to collect the nearest sunlight."></canvas>
+
+      <section id="title-screen" class="title-screen" aria-label="Adventure setup">
+        <div class="title-panel">
+          <div class="title-mode"><span class="mode-spark" aria-hidden="true"></span> Adventure</div>
+          <h1>Garden <em>Afterglow</em></h1>
+          <p class="title-description">Catch the sunlight. Grow your defenses. Take back the yard from a runaway crew of garden machines.</p>
+          <div class="stage-picker">
+            <div class="stage-caption"><span>Choose a stage</span><strong id="stage-name"></strong></div>
+            <div id="stage-buttons" class="stage-buttons" aria-label="Adventure stages"></div>
+          </div>
+          <button id="play" class="primary play" type="button" data-action="start"><span class="triangle" aria-hidden="true"></span> Play Adventure</button>
+        </div>
+      </section>
+
+      <section id="game-hud" hidden aria-label="Garden tools">
+        <div class="deck">
+          <div class="treasury" aria-label="Sunlight balance">
+            <span class="sun-mark" aria-hidden="true"></span>
+            <div><span>Sunlight</span><strong id="balance">250</strong></div>
+          </div>
+          <div id="seed-bar" class="seed-bar" aria-label="Seed packets"></div>
+        </div>
+        <aside class="field-note">
+          <p class="eyebrow" id="field-stage"></p>
+          <h2 id="field-name"></h2>
+          <div class="wave-line"><strong id="wave-count"></strong><span id="wave-clock"></span></div>
+          <div id="wave-track" class="wave-track" aria-hidden="true"></div>
+          <div class="score-line"><span>Score</span><strong id="score">0</strong></div>
+        </aside>
+        <div class="bottom-bar">
+          <p id="game-tip" class="game-tip"></p>
+          <div class="tools">
+            <button id="pause" class="utility" type="button" data-action="pause">Pause</button>
+            <button class="utility" type="button" data-action="restart">Restart</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-heading" hidden>
+        <div class="result">
+          <p id="overlay-kicker" class="eyebrow"></p>
+          <h2 id="overlay-heading"></h2>
+          <p id="overlay-copy"></p>
+          <button id="overlay-primary" class="primary" type="button"></button>
+          <div class="overlay-links">
+            <button id="overlay-restart" type="button" data-action="restart">Restart stage</button>
+            <button id="overlay-title" type="button" data-action="title">Stage select</button>
+          </div>
+        </div>
+      </section>
+
+      <button id="mute" class="utility mute" type="button" aria-pressed="false" data-action="mute">Sound on</button>
+    </div>
+    <p class="rotate-note">Turn your device for a larger garden.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

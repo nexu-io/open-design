@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "wild-mech-clash",
+    "title": "Wild Mech Clash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0b84aefa8ddee625e2023442ffb58debeaf2e2e9ae6bb998952e4bb6e1a91ce0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dad05b92f7251130cc0f4d332e929d1d7cb43d5b86ca089a8d339ff9b6430527"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "944b945cd54d052aacdf945d89c5cb6701ee2fb7e33413b8399bab33008adf8c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "200a3c7ed4d65ec9c657b21b8d732096c5aff865f44ab0a3780201f07225f229"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2ddf5992779c9d9bc547172e0497176449b278f12777222f74ed9454c811a87"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "96e30e38984c9def8a23ada8d1f8eb208459147c705f1e74e1ff764915433cf2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e0d3fb5f3e2d907d60a796714c3a59a4a06a9ea825ef309436434ccf23cb8040"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "45c7dfc8ec2a2313e4dba57c94fe8fb9ad54039024fffc8a036bd3d8b5f8323c"
+    }
+  ]
+}

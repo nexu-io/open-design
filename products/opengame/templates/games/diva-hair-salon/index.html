@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#241029">
+  <title>Diva Hair Salon</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="salon" aria-label="Diva Hair Salon">
+    <canvas id="scene" aria-label="Salon chair and interactive hair sections"></canvas>
+    <header class="masthead">
+      <div class="brand"><span aria-hidden="true" class="brand-mark"></span><span>DIVA <b>STUDIO</b></span></div>
+      <div class="stats" id="stats" hidden>
+        <span><small>TIME</small><strong id="timer">0:00</strong></span>
+        <span><small>SCORE</small><strong id="score">0</strong></span>
+        <span><small>COMBO</small><strong id="combo">1×</strong></span>
+      </div>
+    </header>
+    <section class="glass" id="lobby" aria-labelledby="title">
+      <p class="eyebrow"><i></i> THE SKYLINE SALON</p>
+      <h1 id="title">Diva<span>Hair Salon</span></h1>
+      <p class="intro">Wash, cut, color and style looks for the city’s biggest nights.</p>
+      <div class="stage-field">
+        <label for="stage">STAGE</label>
+        <select id="stage"></select>
+      </div>
+      <button class="primary" id="play">Play <span aria-hidden="true">↗</span></button>
+    </section>
+    <section class="glass" id="order" aria-labelledby="customer" hidden>
+      <p class="eyebrow" id="order-count"></p>
+      <h2 id="customer"></h2>
+      <dl id="look"></dl>
+      <div class="order-bottom">
+        <div class="steps" id="steps" aria-label="Service progress"></div>
+        <p class="hint" id="hint" role="status"></p>
+      </div>
+    </section>
+    <div class="tray" id="tray" hidden>
+      <div class="service"><small id="service-step"></small><strong id="service"></strong></div>
+      <div class="choices" id="choices" aria-label="Tool options"></div>
+      <div class="tools">
+        <button id="sound" aria-pressed="true">Sound</button>
+        <button id="pause">Pause</button>
+      </div>
+    </div>
+    <section class="veil" id="overlay" hidden>
+      <div class="glass result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="result-actions">
+          <button class="primary" id="result-primary"></button>
+          <button class="secondary" id="result-secondary"></button>
+          <button class="secondary" id="home">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

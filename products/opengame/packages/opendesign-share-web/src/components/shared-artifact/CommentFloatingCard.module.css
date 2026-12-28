@@ -1,0 +1,22 @@
+/* C3/C7: geometry is supplied by the validated v2 bridge; the host converts
+   iframe viewport coordinates and clamps the card within the visible canvas. */
+/* box-sizing/border/border-radius/font-size live in CardShell now. */
+.shell {
+  position: absolute;
+  z-index: 7;
+  top: 16px;
+  left: 16px;
+  width: 320px;
+  background: var(--share-color-rail-surface);
+  color: var(--share-color-body);
+  /* Board `.card`: two-layer soft shadow. */
+  box-shadow: var(--share-shadow-card);
+  line-height: 20px;
+}
+/* Size/color/font live in CloseButton now; this only positions it. */
+.close {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+}

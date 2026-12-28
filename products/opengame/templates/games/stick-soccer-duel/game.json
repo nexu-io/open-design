@@ -1,0 +1,87 @@
+{
+  "id": "stick-soccer-duel",
+  "title": "Stick Soccer Duel",
+  "description": "Dash across a lively pitch in snappy arcade soccer clashes—dribble past defenders, hammer curving power shots, and bury goals top-corner.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Move your striker with on-screen controls and tap shoot/jump buttons to outscore your rival.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "棒棒足球",
+      "description": "畅快街机绿茵竞技棒棒足球：灵巧盘带过人、大力抽射轰出世界波，一分钟爽踢一局随时开赛！",
+      "controls": "使用屏幕方向与射门按钮控球突破，精准起脚攻破对手球门赢下比赛。"
+    },
+    "ja": {
+      "title": "スティックサッカーデュエル",
+      "description": "活気あふれるアーケードサッカーの戦場を駆け抜けよう。ディフェンダーをかわしながらドリブルし、強力なカーブシュートでゴールを決めよう。",
+      "controls": "画面上の操作でストライカーを動かし、シュート/ジャンプボタンをタップしてライバルを上回る得点を稼ぎましょう。"
+    },
+    "ko": {
+      "title": "봉봉 축구",
+      "description": "생동감 넘치는 아케이드 축구 경기에서 빠르게 돌진해 상대 수비수들을 제치고 드리블하며, 강력한 커브 골을 날려 상대 골문 구석에 골을 넣어보세요.",
+      "controls": "화면 상의 조작 버튼을 사용해 공격수를 움직이고, 슛/점프 버튼을 눌러 상대팀을 이겨나가세요."
+    },
+    "de": {
+      "title": "Stabfußball",
+      "description": "Sprinten Sie über ein lebhaftes Spielfeld in rasanten Arcade-Fußballkämpfen – dribbeln Sie an Verteidigern vorbei, feuern Sie kraftvolle, geschwungene Schüsse ab und schießen Sie Tore in die oberste Ecke des Tores.",
+      "controls": "Steuern Sie Ihren Stürmer mit den Bedienelementen auf dem Bildschirm und tippen Sie auf die Schuss- bzw. Sprungtasten, um mehr Tore als Ihr Gegner zu erzielen."
+    },
+    "fr": {
+      "title": "Football de Bâtons",
+      "description": "Défoncez sur un terrain animé lors de ces affrontements de football arcade dynamiques : dribblez entre les défenseurs, lâchez des tirs puissants et courbes, et marquez dans les coins supérieurs du but.",
+      "controls": "Déplacez votre attaquant à l’aide des contrôles sur l’écran et appuyez sur les boutons de tir ou de saut pour marquer plus de buts que votre rival et remporter le match."
+    },
+    "ru": {
+      "title": "Бейсбольный футбол",
+      "description": "Мчитесь по оживлённому футбольному полю в захватывающих аркадных соревнованиях: обводите защитников, наносите мощные удары с крутой траекторией и забивайте голы в верхний угол ворот.",
+      "controls": "Используйте управление нападающим с помощью элементов интерфейса на экране и нажимайте кнопки для штрафных ударов или прыжков, чтобы превзойти соперника по количеству забитых голов."
+    },
+    "es": {
+      "title": "Fútbol de Palos",
+      "description": "Corre por un campo vibrante en emocionantes enfrentamientos de fútbol arcade: regatea entre los defensores, dispara potentes tiros curvos y anota goles desde las esquinas superiores del campo.",
+      "controls": "Usa los controles en la pantalla para mover a tu delantero y presiona los botones de disparo o salto para superar en goles a tu rival."
+    },
+    "pt-br": {
+      "title": "Futebol de Bambu",
+      "description": "Corra pelas quadras vibrantes em intensas partidas de futebol arcade: drible os defensores, dispare chutes potentes e marcie gols no canto superior da rede.",
+      "controls": "Use os controles na tela para mover seu atacante e pressione os botões de chute ou salto para marcar mais gols que seu rival e vencer a partida."
+    },
+    "it": {
+      "title": "Calcio a bastoncini",
+      "description": "Corri veloce su un campo vivace in emozionanti partite di calcio arcade: dribbla tra i difensori, sferra colpi potenti e curvati, e segna gol nei angoli in alto.",
+      "controls": "Muovi il tuo attaccante utilizzando i controlli sullo schermo e premi i pulsanti per tirare o saltare per superare il tuo avversario e segnare più gol."
+    },
+    "tr": {
+      "title": "Sopa Futbolu",
+      "description": "Canlı ve heyecanlı arcade futbol mücadelelerinde sahada hızla hareket edin; savunmacıların önünden top sürükleyin, güçlü ve kavisli şutlar atın ve köşeden gol atın. Bir dakika içinde başlayan maçlarla hemen oynamaya başlayın!",
+      "controls": "Ekran üzerindeki kontrollerle hücumcunuzu hareket ettirin ve şut/atlama butonlarına basarak rakibinizden daha fazla gol atın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}
