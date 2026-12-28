@@ -330,7 +330,7 @@ export function attachQuit(
         intent = undefined;
       } catch (error) {
         clearIntent();
-        runtime.reports?.record("update.install");
+        runtime.reports?.record("update.install", error);
         installFailure = { error };
       }
     } else clearIntent();

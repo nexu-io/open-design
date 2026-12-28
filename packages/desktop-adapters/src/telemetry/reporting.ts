@@ -1,3 +1,4 @@
+import { codeFrames, hasCodeLocation } from "./frames.js";
 import { createHash } from "node:crypto";
 import { Worker } from "node:worker_threads";
 import { updateFacts, type UpdateFact, healthFaults, type HealthFault, type WindowFact } from "@open-design/desktop-core";
@@ -13,7 +14,7 @@ const facts = new Set<string>([...healthFaults, "shown", "loaded", "failed", "wi
 export interface HealthReports {
   readonly status: "loading" | "off" | "on" | "saving" | "uncertain";
   consent(allow: boolean): Promise<boolean>;
-  record(fault: HealthFault | WindowFact | undefined): void;
+  record(fault: HealthFault | WindowFact | undefined, error?: unknown): void;
   update(fact: UpdateFact, version: string): void;
   pause(paused: boolean): void;
   finish(clean: boolean): Promise<boolean>;
@@ -149,10 +150,14 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       void pump();
       return true;
     },
-    record(fault) {
-      if (!fault || !facts.has(fault)) return;
+    record(fault, error) {
+      if (!fault || !facts.has(fault) || finished || (status !== "on" && status !== "loading")) return;
       // Bound memory while the disk is busy. Consent and quit bypass this limit.
       if (pending.length >= 20 && fault.includes(".") && !fault.startsWith("main.")) return;
+      if (receiver.codeFrames && hasCodeLocation(fault)) {
+        const frames = codeFrames(error);
+        if (frames.length) return submit({ fault: fault as HealthFault, frames });
+      }
       submit(fault);
     },
     update(fact, version) {
