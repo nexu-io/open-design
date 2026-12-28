@@ -186,11 +186,17 @@ export const ANALYTICS_HEADER_MCP_SESSION_ID =
 //   `installationId` is the anonymous id Langfuse and PostHog both key
 //   off of. Echoed when present so the web client uses the same anonymous
 //   identity PostHog already saw on prior runs.
+export interface AnalyticsTracertConfig {
+  spmA: string;
+  endpoint: string;
+}
+
 export interface AnalyticsConfigResponse {
   enabled: boolean;
   env: string;
   key: string | null;
   host: string | null;
+  tracert?: AnalyticsTracertConfig | null;
   installationId?: string | null;
   inputAggregation?: import('./input-aggregation.js').InputAggregationTrial | null;
 }

@@ -896,9 +896,26 @@ it('passes the original desktop attempt/session to the daemon before it starts',
       requireDesktopAuth: true,
       posthogKey: null,
       posthogHost: null,
+      tracertSpmA: null,
+      tracertEndpoint: null,
     });
     expect(env.POSTHOG_KEY).toBeUndefined();
     expect(env.POSTHOG_HOST).toBeUndefined();
+    expect(env.TRACERT_SPMA).toBeUndefined();
+    expect(env.TRACERT_ENDPOINT).toBeUndefined();
+  });
+
+  it('forwards TRACERT_SPMA/TRACERT_ENDPOINT to the daemon spawn env when baked into the bundle', () => {
+    const env = buildPackagedDaemonSpawnEnv(fakePaths(), {
+      appVersion: null,
+      daemonCliEntry: null,
+      legacyDataDir: null,
+      requireDesktopAuth: true,
+      tracertSpmA: '2',
+      tracertEndpoint: 'https://collector.example.invalid/t/events',
+    });
+    expect(env.TRACERT_SPMA).toBe('2');
+    expect(env.TRACERT_ENDPOINT).toBe('https://collector.example.invalid/t/events');
   });
 });
 

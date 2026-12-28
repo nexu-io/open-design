@@ -180,6 +180,8 @@ env:
   # leave the user's machine, /api/analytics/config returns enabled=false).
   POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
   POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+  TRACERT_SPMA: ${{ secrets.TRACERT_SPMA || vars.TRACERT_SPMA }}
+  TRACERT_ENDPOINT: ${{ secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT }}
   # PostHog Error tracking sourcemap upload. Personal API key (phx_...) and
   # project ID let tools-pack's web-sourcemaps step ship browser sourcemaps
   # to PostHog after `next build` and before the .map files are stripped

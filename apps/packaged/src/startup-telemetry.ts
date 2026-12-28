@@ -26,6 +26,7 @@
 // bounds the exposure to build/OS strings rather than anything the user typed.
 
 import { daemonExitObservationSchema, type DaemonExitObservation, buildClientTelemetryParams, isClientMetricEventName, parseClientMetricEvent, processExitMetricFields, classifyProcessExit } from "@open-design/contracts/analytics";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -364,12 +365,114 @@ export interface CaptureDeps {
   onCaptured?: () => void;
 }
 
-// Fire a single PostHog capture over plain HTTPS. No-op without a key; never
-// throws; never blocks longer than `timeoutMs`.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function normalizeTracertUuid(candidate: string): string {
+  const lowered = candidate.trim().toLowerCase();
+  return UUID_RE.test(lowered) ? lowered : randomUUID();
+}
+
+function normalizeTracertEnv(env: string): "prod" | "test" {
+  const normalized = env.trim().toLowerCase();
+  return normalized === "prod" || normalized === "production" ? "prod" : "test";
+}
+
+function sanitizeTracertProps(input: Record<string, unknown>, depth = 0): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (depth >= 7) return out;
+  let count = 0;
+  for (const [key, value] of Object.entries(input)) {
+    if (count >= 256 || !key || key.length > 128) continue;
+    if (value === undefined) continue;
+    if (value === null || typeof value === "boolean") {
+      out[key] = value;
+      count += 1;
+    } else if (typeof value === "number" && Number.isFinite(value)) {
+      out[key] = value;
+      count += 1;
+    } else if (typeof value === "string") {
+      out[key] = [...value].length > 4096 ? [...value].slice(0, 4096).join("") : value;
+      count += 1;
+    } else if (Array.isArray(value)) {
+      out[key] = value.slice(0, 100).map((item) => {
+        if (item === null || typeof item === "boolean") return item;
+        if (typeof item === "number" && Number.isFinite(item)) return item;
+        if (typeof item === "string") return [...item].length > 4096 ? [...item].slice(0, 4096).join("") : item;
+        return null;
+      });
+      count += 1;
+    } else if (typeof value === "object") {
+      out[key] = sanitizeTracertProps(value as Record<string, unknown>, depth + 1);
+      count += 1;
+    }
+  }
+  return out;
+}
+
+const MAX_COLLECTOR_EVENT_BYTES = 16_384;
+
+function truncateCodePoints(value: string, max: number): string {
+  const chars = [...value];
+  return chars.length <= max ? value : chars.slice(0, max).join("");
+}
+
+function fitCollectorEventBytes<T extends { properties: Record<string, unknown> }>(envelope: T): T {
+  if (Buffer.byteLength(JSON.stringify(envelope), "utf8") <= MAX_COLLECTOR_EVENT_BYTES) {
+    return envelope;
+  }
+
+  // Pass 1: cap long string fields (log tails, stacks, messages) to 512 chars.
+  const pass1Props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(envelope.properties)) {
+    pass1Props[k] = typeof v === "string" ? truncateCodePoints(v, 512) : v;
+  }
+  pass1Props._tracert_truncated = true;
+  const pass1 = { ...envelope, properties: pass1Props };
+  if (Buffer.byteLength(JSON.stringify(pass1), "utf8") <= MAX_COLLECTOR_EVENT_BYTES) {
+    return pass1;
+  }
+
+  // Pass 2: drop raw log tail / stack while keeping error summary & metadata.
+  const pass2Props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(pass1Props)) {
+    if (k === "daemon_log_tail" || k === "error_stack") continue;
+    pass2Props[k] = typeof v === "string" ? truncateCodePoints(v, 256) : v;
+  }
+  pass2Props._tracert_truncated = true;
+  const pass2 = { ...envelope, properties: pass2Props };
+  if (Buffer.byteLength(JSON.stringify(pass2), "utf8") <= MAX_COLLECTOR_EVENT_BYTES) {
+    return pass2;
+  }
+
+  // Pass 3: keep only bounded core crash classification fields.
+  const minimalProps: Record<string, unknown> = { _tracert_truncated: true };
+  for (const key of [
+    "event_id",
+    "$insert_id",
+    "device_id",
+    "app_version",
+    "env",
+    "failure_kind",
+    "error_name",
+    "error_code",
+    "reason",
+    "platform",
+  ]) {
+    const val = pass2Props[key];
+    if (val !== undefined) minimalProps[key] = typeof val === "string" ? truncateCodePoints(val, 256) : val;
+  }
+  return { ...envelope, properties: minimalProps };
+}
+
+// Fire a single startup/safety capture to PostHog and/or Tracert independently
+// over plain HTTPS. No-op when neither destination is configured; never throws;
+// never blocks longer than `timeoutMs`.
 export async function captureStartupFailure(
   args: {
     posthogKey: string | null;
     posthogHost: string | null;
+    tracertSpmA?: string | null;
+    tracertEndpoint?: string | null;
     distinctId: string;
     event: string;
     properties: Record<string, unknown>;
@@ -378,61 +481,133 @@ export async function captureStartupFailure(
   deps: CaptureDeps = {},
 ): Promise<void> {
   const key = args.posthogKey?.trim();
-  if (!key) return; // fork builds / no key → no-op, zero network
+  const tracertDisabled = process.env.TRACERT_ENABLED?.trim().toLowerCase() === "false";
+  const tracertSpmA = tracertDisabled ? undefined : args.tracertSpmA?.trim();
+  const tracertEndpoint = tracertDisabled ? undefined : args.tracertEndpoint?.trim().replace(/\/+$/, "");
+  const hasPosthog = Boolean(key);
+  const hasTracert = Boolean(tracertSpmA && tracertEndpoint);
+  if (!hasPosthog && !hasTracert) return; // fork builds / unconfigured → no-op, zero network
   const host = (args.posthogHost?.trim() || DEFAULT_HOST).replace(/\/+$/, "");
   const fetchImpl = deps.fetchImpl ?? fetch;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const now = deps.now ?? (() => new Date().toISOString());
   const insertId = deps.insertId ?? randomInsertId();
+  const occurredAt = args.occurredAt ?? now();
+  const telemetryEnv = resolveTelemetryEnv();
   const appVersion =
     typeof args.properties.app_version === "string" ? args.properties.app_version : null;
   const metric = isClientMetricEventName(args.event) ? parseClientMetricEvent(args.event, args.properties) : null;
   if (isClientMetricEventName(args.event) && !metric) return;
-  const body = JSON.stringify({
-    api_key: key,
-    event: args.event,
-    distinct_id: args.distinctId,
-    // Metric envelopes are already normalized and validated; the legacy
-    // crash envelope below must not overwrite their schema or client type.
-    properties: metric ? { ...metric, $insert_id: insertId } : {
-      ...args.properties,
-      // Shared safety-event envelope, mirroring captureSafety in
-      // apps/daemon/src/analytics.ts. posthog-node-style manual enrichment:
-      // the SDK auto-fills $os/$insert_id for posthog-js but not for server
-      // emits, and dashboards filter on env / event_schema_version.
-      event_id: insertId,
-      event_schema_version: EVENT_SCHEMA_VERSION,
-      env: resolveTelemetryEnv(),
-      device_id: args.distinctId,
-      client_type: CLIENT_TYPE,
-      capture_source: CAPTURE_SOURCE,
-      ui_version: appVersion,
-      $os: osName(),
-      $os_version: release(),
-      $insert_id: insertId,
-    },
-    timestamp: args.occurredAt ?? now(),
-  });
+  const enrichedProperties: Record<string, unknown> = metric
+    ? { ...metric, $insert_id: insertId }
+    : {
+        ...args.properties,
+        // Shared safety-event envelope, mirroring captureSafety in
+        // apps/daemon/src/analytics.ts. posthog-node-style manual enrichment:
+        // the SDK auto-fills $os/$insert_id for posthog-js but not for server
+        // emits, and dashboards filter on env / event_schema_version.
+        event_id: insertId,
+        event_schema_version: EVENT_SCHEMA_VERSION,
+        env: telemetryEnv,
+        device_id: args.distinctId,
+        client_type: CLIENT_TYPE,
+        capture_source: CAPTURE_SOURCE,
+        ui_version: appVersion,
+        $os: osName(),
+        $os_version: release(),
+        $insert_id: insertId,
+      };
 
   let acceptingResponse = true;
-  const send = (async () => {
-    try {
-      const response = await fetchImpl(`${host}/capture/`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body,
-      });
-      if (response.ok && acceptingResponse) deps.onCaptured?.();
-    } catch {
-      // analytics failure must never look like a product error
-    }
-  })();
+  let capturedNotified = false;
+  const notifyCaptured = (): void => {
+    if (!acceptingResponse || capturedNotified) return;
+    capturedNotified = true;
+    deps.onCaptured?.();
+  };
+
+  const sends: Array<Promise<void>> = [];
+
+  if (hasPosthog && key) {
+    const body = JSON.stringify({
+      api_key: key,
+      event: args.event,
+      distinct_id: args.distinctId,
+      properties: enrichedProperties,
+      timestamp: occurredAt,
+    });
+    sends.push(
+      (async () => {
+        try {
+          const response = await fetchImpl(`${host}/capture/`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body,
+          });
+          if (response.ok) notifyCaptured();
+        } catch {
+          // analytics failure must never look like a product error
+        }
+      })(),
+    );
+  }
+
+  if (hasTracert && tracertSpmA && tracertEndpoint) {
+    const parsedTime = new Date(occurredAt);
+    const isoTime = Number.isFinite(parsedTime.getTime()) ? parsedTime.toISOString() : new Date().toISOString();
+    const tracertEnvelope = fitCollectorEventBytes({
+      schema_version: 1 as const,
+      type: "capture" as const,
+      id: normalizeTracertUuid(insertId),
+      event: args.event,
+      event_version: 1,
+      occurred_at: isoTime,
+      identity: {
+        anonymous_id: args.distinctId.slice(0, 256),
+        device_id: args.distinctId.slice(0, 256),
+        user_id: null,
+        session_id:
+          typeof enrichedProperties.app_session_id === "string" && enrichedProperties.app_session_id
+            ? enrichedProperties.app_session_id.slice(0, 256)
+            : null,
+      },
+      context: {
+        environment: normalizeTracertEnv(process.env.TRACERT_ENVIRONMENT?.trim() || telemetryEnv),
+        sdk: {
+          name: "open-design-packaged",
+          version: "1",
+          behavior_version: "1",
+        },
+        ...(appVersion && appVersion.trim() ? { app_version: appVersion.trim().slice(0, 128) } : {}),
+      },
+      properties: sanitizeTracertProps(enrichedProperties),
+    });
+    const tracertBody = JSON.stringify({
+      schema_version: 1,
+      spmA: tracertSpmA,
+      batch: [tracertEnvelope],
+    });
+    sends.push(
+      (async () => {
+        try {
+          const response = await fetchImpl(tracertEndpoint, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: tracertBody,
+          });
+          if (response.ok) notifyCaptured();
+        } catch {
+          // analytics failure must never look like a product error
+        }
+      })(),
+    );
+  }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, timeoutMs);
   });
-  await Promise.race([send, timeout]);
+  await Promise.race([Promise.all(sends), timeout]);
   acceptingResponse = false;
   if (timer) clearTimeout(timer);
 }
@@ -443,6 +618,8 @@ export async function captureStartupFailure(
 export async function reportLaunchEvent(args: {
   posthogKey: string | null;
   posthogHost: string | null;
+  tracertSpmA?: string | null;
+  tracertEndpoint?: string | null;
   installationRoot: string | null;
   dataRoot?: string | null;
   namespace: string;
@@ -452,7 +629,10 @@ export async function reportLaunchEvent(args: {
   properties: Record<string, unknown>;
 }, deps: CaptureDeps = {}): Promise<void> {
   try {
-    if (!args.posthogKey?.trim() || !args.installationRoot) return;
+    const hasDestination = Boolean(
+      args.posthogKey?.trim() || (args.tracertSpmA?.trim() && args.tracertEndpoint?.trim()),
+    );
+    if (!hasDestination || !args.installationRoot) return;
     const identity = JSON.parse(readFileSync(join(args.installationRoot, "installation.json"), "utf8")) as { installationId?: unknown };
     if (typeof identity.installationId !== "string" || !identity.installationId.trim()) return;
     const occurredAt = args.properties.occurred_at;
@@ -479,6 +659,8 @@ export interface ReportStartupFailureArgs {
   isPathAccess: boolean;
   posthogKey: string | null;
   posthogHost: string | null;
+  tracertSpmA?: string | null;
+  tracertEndpoint?: string | null;
   distinctId: string;
   appVersion: string | null;
   namespace: string;
@@ -601,6 +783,8 @@ export async function reportStartupFailure(
       {
         posthogKey: args.posthogKey,
         posthogHost: args.posthogHost,
+        tracertSpmA: args.tracertSpmA ?? null,
+        tracertEndpoint: args.tracertEndpoint ?? null,
         distinctId: args.distinctId,
         event: STARTUP_FAILURE_EVENT,
         properties,
@@ -663,6 +847,8 @@ export async function reportDaemonExit(args: {
   namespace: string;
   posthogKey: string | null;
   posthogHost: string | null;
+  tracertSpmA?: string | null;
+  tracertEndpoint?: string | null;
   observation: DaemonExitObservation;
   logPath?: string;
 }, deps: CaptureDeps = {}): Promise<void> {

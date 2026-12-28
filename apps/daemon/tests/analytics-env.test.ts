@@ -337,3 +337,220 @@ it('emits safety exit metrics with occurrence version, bounded reasons and stabl
     await service.shutdown();
   } finally { await rm(dataDir, { recursive: true, force: true }); }
 });
+
+describe('standalone Tracert daemon telemetry & group-identify deduplication', () => {
+  it('exposes tracert config independently of PostHog and fails closed when unconfigured', async () => {
+    const { readPublicConfigResponse } = await import('../src/analytics.js');
+
+    expect(readPublicConfigResponse({})).toMatchObject({
+      enabled: false,
+      key: null,
+      host: null,
+      tracert: null,
+    });
+
+    // Missing endpoint fails closed even if TRACERT_SPMA is set.
+    expect(readPublicConfigResponse({ TRACERT_SPMA: '2' })).toMatchObject({
+      enabled: false,
+      tracert: null,
+    });
+
+    // Pure-Tracert mode enables analytics with null PostHog credentials.
+    expect(readPublicConfigResponse({
+      TRACERT_SPMA: '2',
+      TRACERT_ENDPOINT: 'https://collector.example.invalid/t/events/',
+      OD_TELEMETRY_ENV: 'production',
+    })).toEqual({
+      enabled: true,
+      env: 'production',
+      key: null,
+      host: null,
+      tracert: {
+        spmA: '2',
+        endpoint: 'https://collector.example.invalid/t/events',
+      },
+    });
+  });
+
+  it('deduplicates identical workspace identifyGroup calls and re-emits when properties change', async () => {
+    posthogGroupIdentify.mockReset();
+    const dataDir = await mkdtemp(path.join(tmpdir(), 'od-analytics-group-dedup-'));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const parsed = JSON.parse(String((init as RequestInit).body)) as { batch: Array<{ id: string }> };
+      return new Response(
+        JSON.stringify({
+          schema_version: 1,
+          request_id: 'req-dedup',
+          results: parsed.batch.map((item, index) => ({ index, id: item.id, status: 'accepted' })),
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        },
+      );
+    });
+    try {
+      await writeFile(path.join(dataDir, 'app-config.json'), JSON.stringify({
+        installationId: 'install-1',
+        telemetry: { metrics: true },
+      }));
+      const { createAnalyticsService } = await import('../src/analytics.js');
+      const analytics = createAnalyticsService({
+        dataDir,
+        env: {
+          POSTHOG_KEY: 'phc_test',
+          TRACERT_SPMA: '2',
+          TRACERT_ENDPOINT: 'https://collector.example.invalid/t/events',
+          OD_TELEMETRY_ENV: 'production',
+        },
+      });
+      const context = {
+        deviceId: 'device-1',
+        sessionId: 'session-1',
+        clientType: 'desktop' as const,
+        locale: 'en',
+        requestId: null,
+      };
+
+      // Identical repeat (even with different key order) must emit only ONCE.
+      await analytics.identifyGroup({
+        context,
+        groupType: 'workspace',
+        groupKey: 'ws-1',
+        properties: { member_count: 3, project_count: 8 },
+      });
+      await analytics.identifyGroup({
+        context,
+        groupType: 'workspace',
+        groupKey: 'ws-1',
+        properties: { project_count: 8, member_count: 3 },
+      });
+      expect(posthogGroupIdentify).toHaveBeenCalledTimes(1);
+
+      // Changed property must emit again.
+      await analytics.identifyGroup({
+        context,
+        groupType: 'workspace',
+        groupKey: 'ws-1',
+        properties: { member_count: 4, project_count: 8 },
+      });
+      expect(posthogGroupIdentify).toHaveBeenCalledTimes(2);
+
+      await analytics.shutdown();
+      const tracertBatches = fetchSpy.mock.calls
+        .filter(([url]) => String(url) === 'https://collector.example.invalid/t/events')
+        .flatMap(([, init]) => JSON.parse(String((init as RequestInit).body)).batch as Array<{ event: string; properties: Record<string, unknown> }>);
+      const groupEvents = tracertBatches.filter((e) => e.event === 'workspace_group_identify');
+      expect(groupEvents).toHaveLength(2);
+      expect(groupEvents[0]?.properties).toMatchObject({ group_key: 'ws-1', member_count: 3 });
+      expect(groupEvents[1]?.properties).toMatchObject({ group_key: 'ws-1', member_count: 4 });
+    } finally {
+      fetchSpy.mockRestore();
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it('captures events in pure-Tracert mode (no POSTHOG_KEY) without constructing PostHog', async () => {
+    posthogCtor.mockClear();
+    posthogCapture.mockReset();
+    const dataDir = await mkdtemp(path.join(tmpdir(), 'od-analytics-pure-tracert-'));
+    const sentRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const body = JSON.parse(String((init as RequestInit).body)) as { batch: Array<{ id: string }> };
+      sentRequests.push({ url: String(url), body: body as unknown as Record<string, unknown> });
+      return new Response(
+        JSON.stringify({
+          schema_version: 1,
+          request_id: 'req-1',
+          results: body.batch.map((item, index) => ({ index, id: item.id, status: 'accepted' })),
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    try {
+      await writeFile(path.join(dataDir, 'app-config.json'), JSON.stringify({
+        installationId: 'install-pure',
+        telemetry: { metrics: true },
+      }));
+      const { createAnalyticsService, captureStockAnalyticsBatch } = await import('../src/analytics.js');
+      const analytics = createAnalyticsService({
+        dataDir,
+        env: {
+          TRACERT_SPMA: '2',
+          TRACERT_ENDPOINT: 'https://collector.example.invalid/t/events',
+          OD_TELEMETRY_ENV: 'production',
+        },
+      });
+      expect(posthogCtor).not.toHaveBeenCalled();
+
+      const res = await analytics.capture({
+        eventName: 'run_finished',
+        appVersion: '0.27.4',
+        context: {
+          deviceId: 'install-pure',
+          sessionId: 'sess-1',
+          clientType: 'desktop',
+          locale: 'en',
+          requestId: 'req-42',
+        },
+        insertId: '22222222-2222-4222-8222-222222222222',
+        properties: { run_status: 'completed' },
+      });
+      expect(res).toEqual({
+        status: 'queued',
+        acknowledgement: 'local_buffer',
+        errorType: null,
+      });
+
+      await analytics.shutdown();
+      expect(sentRequests.length).toBeGreaterThanOrEqual(1);
+      expect(sentRequests[0]?.url).toBe('https://collector.example.invalid/t/events');
+      const firstBatch = sentRequests[0]?.body.batch as Array<Record<string, unknown>>;
+      expect(firstBatch[0]).toMatchObject({
+        type: 'capture',
+        id: '22222222-2222-4222-8222-222222222222',
+        event: 'run_finished',
+        identity: {
+          anonymous_id: 'install-pure',
+          device_id: 'install-pure',
+          session_id: 'sess-1',
+          user_id: null,
+        },
+        context: {
+          environment: 'prod',
+          sdk: { name: 'open-design-daemon' },
+          app_version: '0.27.4',
+        },
+      });
+
+      // Pure-Tracert stock batch upload works without POSTHOG_KEY and chunks batches > 48 KiB.
+      const largeEvents = Array.from({ length: 20 }, (_, idx) => ({
+        id: `33333333-3333-4333-8333-${String(idx + 1).padStart(12, '0')}`,
+        event: 'media_stock_search_summary',
+        timestamp: '2026-12-28T06:00:00.000Z',
+        properties: { provider: 'unsplash', note: 'x'.repeat(3500) },
+      }));
+      const requestsBeforeStock = sentRequests.length;
+      const stockResult = await captureStockAnalyticsBatch({
+        dataDir,
+        appVersion: '0.27.4',
+        sessionId: 'sess-1',
+        events: largeEvents as unknown as Parameters<typeof captureStockAnalyticsBatch>[0]['events'],
+        env: {
+          TRACERT_SPMA: '2',
+          TRACERT_ENDPOINT: 'https://collector.example.invalid/t/events',
+          OD_TELEMETRY_ENV: 'production',
+        },
+      });
+      expect(stockResult).toBe('uploaded');
+      const stockRequests = sentRequests.slice(requestsBeforeStock);
+      expect(stockRequests.length).toBeGreaterThan(1);
+      expect(
+        stockRequests.reduce((sum, req) => sum + ((req.body.batch as unknown[])?.length ?? 0), 0),
+      ).toBe(20);
+    } finally {
+      fetchSpy.mockRestore();
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+});

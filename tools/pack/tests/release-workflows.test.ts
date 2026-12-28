@@ -259,6 +259,12 @@ describe("release workflows", () => {
     expect(beta).toContain("OD_PACKAGED_E2E_WIN_UPDATE_METADATA_URL: ${{ inputs.win_x64_update_metadata_url }}");
     expect(beta).toContain("POSTHOG_KEY: ${{ inputs.publish && secrets.POSTHOG_KEY || '' }}");
     expect(beta).toContain("POSTHOG_HOST: ${{ inputs.publish && vars.POSTHOG_HOST || '' }}");
+    expect(beta).toContain("TRACERT_SPMA: ${{ inputs.publish && (secrets.TRACERT_SPMA || vars.TRACERT_SPMA) || '' }}");
+    expect(beta).toContain("TRACERT_ENDPOINT: ${{ inputs.publish && (secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT) || '' }}");
+    for (const workflow of [prerelease, stable]) {
+      expect(workflow).toContain("TRACERT_SPMA: ${{ secrets.TRACERT_SPMA || vars.TRACERT_SPMA }}");
+      expect(workflow).toContain("TRACERT_ENDPOINT: ${{ secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT }}");
+    }
     expect(beta).toContain("POSTHOG_CLI_API_KEY: ${{ inputs.publish && secrets.POSTHOG_CLI_API_KEY || '' }}");
     expect(beta).toContain("POSTHOG_CLI_PROJECT_ID: ${{ inputs.publish && vars.POSTHOG_CLI_PROJECT_ID || '' }}");
     expect(beta).not.toContain("publish-beta-metadata.ts");

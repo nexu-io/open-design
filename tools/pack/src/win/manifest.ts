@@ -31,6 +31,8 @@ function createPackagedConfig(
     ...(config.updateMetadataUrl == null ? {} : { updateMetadataUrl: config.updateMetadataUrl }),
     ...(config.posthogKey == null ? {} : { posthogKey: config.posthogKey }),
     ...(config.posthogHost == null ? {} : { posthogHost: config.posthogHost }),
+    ...(config.tracertSpmA == null ? {} : { tracertSpmA: config.tracertSpmA }),
+    ...(config.tracertEndpoint == null ? {} : { tracertEndpoint: config.tracertEndpoint }),
     webOutputMode: config.webOutputMode,
     ...(config.portable ? {} : { namespaceBaseRoot: config.roots.runtime.namespaceBaseRoot }),
   };

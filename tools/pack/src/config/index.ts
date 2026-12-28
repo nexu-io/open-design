@@ -123,6 +123,15 @@ export type ToolPackConfig = {
   posthogKey?: string;
   posthogHost?: string;
   /**
+   * Tracert product-analytics site identifier and Collector endpoint, sourced
+   * from `TRACERT_SPMA` and `TRACERT_ENDPOINT` at packaging time. Baked into
+   * open-design-config.json so the packaged daemon and main process can
+   * forward them independently of PostHog; omitted in fork/local builds so
+   * Tracert stays silently disabled with zero outbound traffic.
+   */
+  tracertSpmA?: string;
+  tracertEndpoint?: string;
+  /**
    * Origin of the vela web console this build's AMR backend serves, sourced
    * from `OD_VELA_WEB_URL` at packaging time. Baked into
    * open-design-config.json so the packaged runtime can forward it to the
@@ -249,6 +258,35 @@ function resolveToolPackPosthogHost(value: string | undefined): string | undefin
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     throw new Error(`POSTHOG_HOST must be http(s): ${value}`);
+  }
+  return normalized.replace(/\/+$/, "");
+}
+
+function resolveToolPackTracertSpmA(value: string | undefined): string | undefined {
+  if (value == null) return undefined;
+  const normalized = value.trim();
+  if (normalized.length === 0) return undefined;
+  if (/[\s\x00-\x1f]/.test(normalized) || normalized.length > 256) {
+    throw new Error(`TRACERT_SPMA contains whitespace, control chars, or exceeds 256 chars: ${value}`);
+  }
+  return normalized;
+}
+
+function resolveToolPackTracertEndpoint(value: string | undefined): string | undefined {
+  if (value == null) return undefined;
+  const normalized = value.trim();
+  if (normalized.length === 0) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    throw new Error(`TRACERT_ENDPOINT must be an absolute URL: ${value}`);
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`TRACERT_ENDPOINT must be http(s): ${value}`);
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error(`TRACERT_ENDPOINT must not include query or hash: ${value}`);
   }
   return normalized.replace(/\/+$/, "");
 }
@@ -443,6 +481,8 @@ export function resolveToolPackConfig(
     updateMetadataUrl: resolveToolPackUpdateMetadataUrl(process.env.OD_UPDATE_METADATA_URL),
     posthogKey: resolveToolPackPosthogKey(process.env.POSTHOG_KEY),
     posthogHost: resolveToolPackPosthogHost(process.env.POSTHOG_HOST),
+    tracertSpmA: resolveToolPackTracertSpmA(process.env.TRACERT_SPMA),
+    tracertEndpoint: resolveToolPackTracertEndpoint(process.env.TRACERT_ENDPOINT),
     velaWebUrl: amrEndpointBinding?.webUrl ?? resolveToolPackVelaWebUrl(process.env.OD_VELA_WEB_URL),
     velaWebUrls: amrEndpointBinding
       ? { ...resolveToolPackVelaWebUrls(process.env), [amrEndpointBinding.profile]: amrEndpointBinding.webUrl }

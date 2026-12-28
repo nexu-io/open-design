@@ -67,6 +67,8 @@ const PACKAGED_CHILD_ENV_ALLOWLIST = [
   "OD_ALLOWED_INTERNAL_HOSTS",
   "OD_JSON_IPC_TRACE",
   "OD_TELEMETRY_ENV",
+  "TRACERT_ENABLED",
+  "TRACERT_ENVIRONMENT",
 ] as const;
 
 // The daemon owns the historical-outer compatibility handoff. Preserve the
@@ -648,6 +650,8 @@ export type PackagedDaemonSpawnEnvOptions = {
   telemetryRelayUrl?: string | null;
   posthogKey?: string | null;
   posthogHost?: string | null;
+  tracertSpmA?: string | null;
+  tracertEndpoint?: string | null;
   /**
    * Vela web console origin baked into the bundle at packaging time. Half of
    * the workspace-team gate — see {@link workspaceTeamTransportEnv}.
@@ -745,6 +749,12 @@ export function buildPackagedDaemonSpawnEnv(
     ...(options.posthogHost == null || options.posthogHost.length === 0
       ? {}
       : { POSTHOG_HOST: options.posthogHost }),
+    ...(options.tracertSpmA == null || options.tracertSpmA.length === 0
+      ? {}
+      : { TRACERT_SPMA: options.tracertSpmA }),
+    ...(options.tracertEndpoint == null || options.tracertEndpoint.length === 0
+      ? {}
+      : { TRACERT_ENDPOINT: options.tracertEndpoint }),
   };
 }
 
@@ -933,6 +943,8 @@ export async function startPackagedSidecars(
     telemetryRelayUrl: string | null;
     posthogKey: string | null;
     posthogHost: string | null;
+    tracertSpmA?: string | null;
+    tracertEndpoint?: string | null;
     velaWebUrl: string | null;
     velaWebUrls?: Record<string, string>;
     /**
@@ -1021,6 +1033,8 @@ export async function startPackagedSidecars(
         telemetryRelayUrl: options.telemetryRelayUrl,
         posthogKey: options.posthogKey,
         posthogHost: options.posthogHost,
+        tracertSpmA: options.tracertSpmA ?? null,
+        tracertEndpoint: options.tracertEndpoint ?? null,
         velaWebUrl: options.velaWebUrl,
         velaWebUrls: options.velaWebUrls,
         shareViewerLaunchEnv: process.env,
@@ -1032,7 +1046,8 @@ export async function startPackagedSidecars(
     });
     daemon.daemonExitObserver = observeDaemonExit(daemon.child, (exit) => reportDaemonExit({
       dataRoot: paths.dataRoot, installationRoot: paths.installationRoot, namespace: runtime.namespace,
-      posthogKey: options.posthogKey, posthogHost: options.posthogHost, logPath: daemon.logPath,
+      posthogKey: options.posthogKey, posthogHost: options.posthogHost,
+      tracertSpmA: options.tracertSpmA ?? null, tracertEndpoint: options.tracertEndpoint ?? null, logPath: daemon.logPath,
       observation: { process_instance_id: processInstanceId,
         app_session_id: options.launchContext?.app_session_id ?? null,
         launch_attempt_id: options.launchContext?.launch_attempt_id ?? null,
