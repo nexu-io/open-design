@@ -11,6 +11,7 @@ import { signUpdateFeedV2 } from "../../packages/desktop-adapters/dist/index.js"
 import { sync } from "./next-sync.mjs";
 import { digest, roots } from "./next-store.mjs";
 import { plan } from "./beta.mjs";
+import { feedFixture } from "../../apps/desktop/tests/feed-fixture.mjs";
 
 const v = n => "1.0.0-beta." + n;
 const tag = n => "desktop-next-v" + v(n);
@@ -662,8 +663,10 @@ it("rejects both reserved versions in the public feed signer", t => {
   writeFileSync(file, "fixture");
   for (const n of [998, 999, 1000]) {
     const out = join(dir, v(n));
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./update-feed.mjs", import.meta.url)),
-      "sign", "darwin-arm64", v(n), pub, file, "24", out], {
+    writeFileSync(join(dir, "OpenDesign-" + v(n) + "-darwin-arm64.dmg"), "fixture");
+    const result = spawnSync(process.execPath, [...feedFixture(v(n), "darwin-arm64", digest("fixture")),
+      fileURLToPath(new URL("./update-feed.mjs", import.meta.url)),
+      "sign", "darwin-arm64", v(n), pub, file, "24", out, "--run", "42"], {
       input: privateKey.export({ type: "pkcs8", format: "pem" }),
     });
     assert.equal(result.status, n === 998 ? 0 : 1);

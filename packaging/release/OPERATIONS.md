@@ -101,7 +101,11 @@ before reopening the feed.
    DMG and app or timestamped Authenticode on Setup, app and uninstaller,
    then successful clean install, offline first window and removal.
 4. Require the first attempt and `public-check` to succeed, then independently
-   verify the downloads below. Missing results block both feed approvals.
+   verify the downloads below. Confirm each native job has a successful
+   `Verify <installer> sha256:<digest>` step with the approved installer name
+   and hash. Before v1 signing run `node packaging/release/update-feed.mjs check "$target" "$version" "$file" --run "$run"`
+   on the actual EXE or ZIP with its sibling DMG. The signer repeats this check.
+   Missing results block both feed approvals.
    No job publishes a feed, edits a public release or sends a notification
    during proof issuance or recheck.
 

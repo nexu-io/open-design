@@ -553,7 +553,7 @@ for (const platforms of [['apple'], ['windows'], request.platforms]) {
     }
     const ok = prepare();
     assert.equal(ok.status, 0, ok.stderr);
-    const matrix = files.map(({ os, target }) => ({ os, target }));
+    const matrix = files.map(({ os, target, name, slot }) => ({ os, target, name, hash: JSON.parse(env['SIGNED_' + slot.toUpperCase()]).hash }));
     assert.equal(f.read('proof-output'), 'matrix=' + JSON.stringify({ include: matrix }) + '\n' +
       files.map(file => file.slot + '=true\n').join(''));
     for (const asset of f.state().assets) assert.equal(f.read('subjects/' + asset.name), f.read(String(asset.id)));

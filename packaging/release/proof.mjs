@@ -90,7 +90,7 @@ if (import.meta.main) {
   const inputs = proofInputs();
   const run = reviewedRun(inputs);
   await prepareProofs(run);
-  const include = run.plan.files.map(({ os, target }) => ({ os, target }));
+  const include = run.plan.files.map(({ os, target, name, slot }) => ({ os, target, name, hash: run.signed[slot].hash }));
   appendFileSync(inputs.output, 'matrix=' + JSON.stringify({ include }) + '\n' +
     run.plan.files.map(f => f.slot + '=true\n').join(''));
 }

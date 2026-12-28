@@ -66,6 +66,7 @@ test('proof workflow restricts issuance to the dedicated caller and pins every a
   assert.doesNotMatch(full, /\n +if:/);
   const recheck = workflow.split('\n  attest:')[0];
   assert.match(recheck, /needs: attest/);
+  assert(recheck.includes('name: Verify ${{ matrix.name }} sha256:${{ matrix.hash }}'));
   assert.match(recheck, /fromJSON\(needs.attest.outputs.matrix\)/);
   assert.doesNotMatch(recheck, /: write|\n +if:/);
   assert.equal(recheck.match(/GH_TOKEN:/g).length, 1);
@@ -127,9 +128,28 @@ test('Windows checks trust before execution and verifies clean removal after the
     'Confirm-ReleaseFile $uninstall', 'Confirm-ReleaseFile $copy', 'Confirm-ReleaseFile $exe', 'Amd64',
     '$pkg.version -cne $Version', 'Start-Process $exe', '--internal-install-smoke', 'installed.png',
     'finally', 'Start-Process $copy', '"/S _?=$root"', '$result.ExitCode -ne 0', 'Test-Path -LiteralPath $root',
-    'Test-Path -LiteralPath $key']) {
+    'Test-Path -LiteralPath $key', 'finally', 'foreach ($path in $copy, $root, $key)', 'Remove-Item -LiteralPath $path']) {
     const found = ps.indexOf(part, offset);
     assert(found >= offset, part);
     offset = found + part.length;
   }
+});
+
+test('wrong runner architecture is visible in the summary before download', async t => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const root = mkdtempSync(join(tmpdir(), 'wrong-runner-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'packaging/release'), { recursive: true });
+  writeFileSync(join(root, 'packaging/release/beta.json'), JSON.stringify({ version: '1.0.0-beta.5', platforms: ['apple'] }));
+  const summary = join(root, 'summary');
+  const target = process.arch === 'arm64' ? 'darwin-x64' : 'darwin-arm64';
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('recheck.mjs', import.meta.url)), 'download', target], {
+    cwd: root, env: { RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_TEMP: root, GITHUB_STEP_SUMMARY: summary },
+  });
+  assert.equal(result.status, 1);
+  assert.match(readFileSync(summary, 'utf8'), /Runner architecture mismatch.*FAIL/);
 });

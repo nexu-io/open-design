@@ -47,7 +47,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - name: Download public installer and SHA256SUMS anonymously
+      # This successful step records the reviewed installer digest for the v1 signer.
+      - name: Verify ${{ matrix.name }} sha256:${{ matrix.hash }}
         env:
           DRAFT_ID: ${{ inputs.draft }}
           SUMS_ID: ${{ inputs.sums }}

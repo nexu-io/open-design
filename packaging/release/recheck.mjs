@@ -78,12 +78,14 @@ if (import.meta.main) {
   const [step, target] = process.argv.slice(2);
   const data = plan(JSON.parse(readFileSync('packaging/release/beta.json')));
   const file = data.files.find(f => f.target === target);
-  assert(file && target === process.platform + '-' + process.arch && inputs.hosted);
+  assert(file && inputs.hosted);
+  const actual = process.platform + '-' + process.arch;
   const dir = join(inputs.temp, 'public-installer');
-  const label = { download: 'Anonymous inventory and SHA-256', verify: 'Provenance and CycloneDX',
+  let label = { download: 'Anonymous inventory and SHA-256', verify: 'Provenance and CycloneDX',
     install: (file.group === 'apple' ? 'Developer ID, notarization' : 'Authenticode, timestamp') + ', clean install, launch and uninstall' }[step];
   let passed = false;
   try {
+    if (actual !== target) throw Error('Wrong runner architecture');
     if (step === 'download') await downloadPublic(reviewedRun(inputs), file, dir);
     else if (step === 'verify') await verifyProofs(dir, file, inputs.sha);
     else {
@@ -94,7 +96,10 @@ if (import.meta.main) {
       appendFileSync(inputs.output, 'verified=true\n');
     }
     passed = true;
-  } catch {
+  } catch (error) {
+    if (actual !== target) label = 'Runner architecture mismatch (expected ' + target + ', got ' + actual + ')';
+    else if (error.code === 'ERR_DMG_ARCH' || existsSync(join(dir, 'wrong-architecture')))
+      label = 'Installed application architecture mismatch (expected ' + target + ')';
     console.error('::error::' + target + ' failed ' + label);
     process.exitCode = 1;
   } finally {

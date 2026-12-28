@@ -225,7 +225,7 @@ umask 077
 repo=nexu-io/open-design
 arch=arm64  # Intel 用 x64
 target=darwin-$arch
-version=1.0.0-beta.2
+version=1.0.0-beta.5
 read -r -p '输入已批准的 DMG SHA256 ' dmg_hash
 [[ $dmg_hash =~ ^[0-9a-f]{64}$ ]]
 base="OpenDesign-$version-$target"
@@ -248,17 +248,9 @@ test "$(shasum -a 256 "$file" | cut -d ' ' -f1)" = "$APPROVED_SHA256"
 
 ### 签名和灰度
 
-从 beta.5 起，签新版本的 v1 清单前必须在同一 Bash 会话中通过以下检查。运行号、版本和提交取自已独立核对的发布记录。v2 的 `next-sync` 在计划和应用时都会检查同一关口。beta.1 至 beta.4 的续签和暂停仍沿用原流程。
+从 beta.5 起，签发和续签 v1 清单都要传入本版本的发布运行编号 `--run`。`check` 无需私钥，会匿名核对首次发布的工作流、提交、标签、发布页、`public-check` 和该平台成功复检的安装包名及 SHA-256。`sign` 对实际待签副本重新执行同一检查。若记录缺失、运行不成功或平台与文件不符，停止签发并保留原清单。v2 的 `next-sync` 在计划和应用时检查 `public-check`。
 
-```bash
-set -euo pipefail
-gh api "repos/nexu-io/open-design/releases/tags/desktop-next-v${version:?}" | jq -e --arg stamp "OpenDesign desktop beta · ${sha:?} · run ${run:?}" \
-  '.prerelease and (.draft | not) and (.body | endswith($stamp))'
-gh api "repos/nexu-io/open-design/actions/runs/$run" | jq -e --arg sha "$sha" \
-  '.conclusion == "success" and .head_sha == $sha and .run_attempt == 1 and .head_branch == "next-beta-publish"'
-gh api "repos/nexu-io/open-design/actions/runs/$run/attempts/1/jobs?per_page=100" | jq -e \
-  '[.jobs[] | select(.name == "public-check" and .conclusion == "success" and any(.steps[]; .name == "Require proofs and all public installer checks" and .conclusion == "success"))] | length == 1'
-```
+Windows 的 EXE 必须与该次复检记录逐字节一致。Mac 的 ZIP 必须与本次公开的原名 DMG 放在同一目录。程序校验 DMG 摘要，挂载并验证应用，再解压待签 ZIP，核对签名、版本、架构、逐文件摘要和符号链接。保留原始 DMG 和已批准的 ZIP 供续签。禁止自行重打包或为未选平台复用成功记录。
 
 在 Mac 发布机用以下变量。每个平台分别执行，目标只取 darwin-arm64、darwin-x64、win32-x64，Windows 用已签名的 exe。先独立核实公证或 Authenticode、包内版本、架构和批准的摘要。输出目录必须全新。签名只生成本地副本和清单，失败时弃用该目录。公钥来自已复核构建，不能从下载端取信。
 
@@ -276,11 +268,13 @@ ext=zip
 if [[ $target == win32-x64 ]]; then ext=exe; fi
 out="upload-$target-$version"
 tool=packaging/release/update-feed.mjs
+read -r -p '输入本版本已批准的发布运行编号 ' run
+node "$tool" check "$target" "$version" "$file" --run "$run"
 node --input-type=module -e 'import {source} from "./apps/desktop/dist/update-source.js"; process.stdout.write(source.publicKeyPem)' > public.pem
 digest="$(shasum -a 256 "$file" | cut -d ' ' -f1)"
 test "$digest" = "$APPROVED_SHA256"
 security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -d |
-  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 24 "$out"
+  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 24 "$out" --run "$run"
 ```
 
 仅首次创建，APPROVED_SHA 是获批完整提交。该命令会公开标签和预发布。创建错误时停止上传并交发布负责人撤回预发布。后续只复用它。读回确认 prerelease 为 true，latest 仍指向原正式版。
@@ -307,11 +301,20 @@ node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
 
 发布负责人跟踪每个平台的 notAfterMs，密钥保管人按批准窗口续签。有效期为 1 到 336 小时。起点提前到签署前 10 分钟以兼容稍慢的客户端时钟，到期时间也相应提前 10 分钟，总时长不超过 14 天。到期后拒绝下载和安装，保留当前应用和草稿，续签后下次启动或手动检查恢复。是否每周续签由主人决定，下面只给手动命令。使用同一份已核实包，重新确认批准摘要，更新清单并复验，失败时撤回。
 
+beta.1 至 beta.4 原包续签仍按已有批准记录核对原文件摘要，不加运行编号。这些版本没有证明，不能用 `check` 或 `--run` 把它们标为已证明。beta.5 及之后的版本须使用原发布运行编号。
+
 ```bash
+set -euo pipefail
 renew="renew-$target-$(date -u +%Y%m%dT%H%M%SZ)"
+renew_args=(sign "$target" "$version" public.pem "$file" 336 "$renew")
+case "$version" in
+  1.0.0-beta.[1-4]) ;;
+  *) node "$tool" check "$target" "$version" "$file" --run "${run:?}"
+     renew_args+=(--run "$run") ;;
+esac
 test "$(shasum -a 256 "$file" | cut -d ' ' -f1)" = "$digest"
 security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -d |
-  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 336 "$renew"
+  node "$tool" "${renew_args[@]}"
 gh release upload "$tag" -R "$repo" "$renew/$target.json" --clobber
 node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
 ```

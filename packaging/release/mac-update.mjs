@@ -1,6 +1,6 @@
 import childProcess from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, createReadStream, linkSync, lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, createReadStream, linkSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { appId } from '../../apps/desktop/src/next-identity.ts';
@@ -36,13 +36,13 @@ export function verifyMacApp(app, version, arch, run) {
   checkVersion(app, version, arch, run);
 }
 
-export async function makeUpdate(input, approved, version, arch, run = system) {
+async function inspectUpdate(input, approved, version, arch, run, existingZip) {
   const file = plan({ version, platforms: ['apple'] }).files.find(f => f.target === 'darwin-' + arch);
   if (!file || !/^[a-f0-9]{64}$/.test(approved) || !lstatSync(input).isFile()) throw Error('Invalid update inputs');
   const dir = dirname(resolve(input));
   const output = join(dir, file.name.replace(/\.dmg$/, '.zip'));
   const work = mkdtempSync(join(dir, '.od-update-'));
-  const archive = join(work, 'update.zip');
+  const archive = existingZip ?? join(work, 'update.zip');
   const image = join(work, 'approved.dmg');
   const unpacked = join(work, 'check');
   try {
@@ -51,12 +51,14 @@ export async function makeUpdate(input, approved, version, arch, run = system) {
     if (await digest(image) !== approved) throw Error('DMG digest mismatch');
     mounted(run, image, work + '-volume', '-readonly', app => {
       verifyMacApp(app, version, arch, run);
-      run('ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', app, archive);
+      if (!existingZip) run('ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', app, archive);
       run('ditto', '-x', '-k', archive, unpacked);
+      if (!isDeepStrictEqual(readdirSync(unpacked), ['OpenDesign.app'])) throw Error('Unexpected ZIP entries');
       const candidate = join(unpacked, 'OpenDesign.app');
       verifyMacApp(candidate, version, arch, run);
       if (!isDeepStrictEqual(inventory(candidate), inventory(app))) throw Error('ZIP contents differ from DMG');
     });
+    if (existingZip) return;
     const size = lstatSync(archive).size;
     if (!size || size > 2 ** 30) throw Error('Invalid update size');
     const hash = await digest(archive);
@@ -65,6 +67,15 @@ export async function makeUpdate(input, approved, version, arch, run = system) {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+export function makeUpdate(input, approved, version, arch, run = system) {
+  return inspectUpdate(input, approved, version, arch, run);
+}
+
+export function verifyUpdateZip(input, approved, version, arch, archive) {
+  if (!archive || !lstatSync(archive).isFile()) throw Error('Expected staged ZIP');
+  return inspectUpdate(input, approved, version, arch, system, archive);
 }
 
 if (import.meta.main) {
