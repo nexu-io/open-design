@@ -1051,6 +1051,7 @@ describe('FileViewer preview scale', () => {
     )?.[0] ?? '';
 
     expect(rule).not.toContain('border:');
+    expect(rule).not.toContain('border-left:');
     expect(rule).not.toContain('outline:');
     expect(rule).toContain('border-radius: var(--deck-device-frame-radius);');
   });
