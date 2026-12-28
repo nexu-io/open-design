@@ -281,8 +281,8 @@ it("loads only independent job pins and limits the public mount to explicitly ap
   };
   const version = "1.0.0-beta.5";
   assert.equal(bundledReportSource, null);
-  const { rehearsalVersions } = await import("../../../packaging/rehearsal/version.mjs");
-  for (const reserved of rehearsalVersions) assert.equal(reportSourceFromPins(pins, reserved), null);
+  assert.equal(reportSourceFromPins(pins, "1.0.0-beta.999"), null);
+  assert.equal(reportSourceFromPins(pins, "1.0.0-beta.1000"), null);
   for (const patch of [
     { endpoint: source.endpoint }, { config: undefined }, { minBundledConfigSequence: 0 },
     ...[a.priv, b.pub.trim(), c.pub, d.pub, "pending", updater.publicKeyPem].map(primaryRootPublicKeyPem =>
