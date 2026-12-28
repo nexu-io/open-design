@@ -252,7 +252,10 @@ exit 2
   writeFileSync(join(cwd, 'reviewed-notes'), notes + '\n');
   writeFileSync(join(cwd, 'packaging/release/NOTES.md'), 'Unreviewed working copy');
   put('reviewed-public', { appleTeamId: 'ABCDE12345', windowsPublisher: 'Example' });
-  put('apps/desktop/package.json', { version: '1.0.0-alpha.0' });
+  put('apps/desktop/package.json', { version: '1.0.0-alpha.0', dependencies: {}, devDependencies: { electron: '46.0.0-beta.7' } });
+  mkdirSync(join(cwd, 'apps/desktop/node_modules/electron'), { recursive: true });
+  put('apps/desktop/node_modules/electron/package.json', { name: 'electron', version: '46.0.0-beta.7' });
+  writeFileSync(join(cwd, 'pnpm-lock.yaml'), readFileSync(new URL('../../pnpm-lock.yaml', import.meta.url)));
   writeFileSync(join(cwd, 'gh'), '#!' + process.execPath + '\n(' + fakeGh.toString() + ')()', { mode: 0o700 });
   put('event', { deleted: false, ref: 'refs/heads/next-beta-publish', after: sha });
   const env = { PATH: cwd, GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted', GH_TOKEN: 'fixture',
@@ -282,11 +285,16 @@ exit 2
       run('prepare', file.target);
       assert.equal(JSON.parse(read('apps/desktop/package.json')).version, version);
       put(file.group === 'apple' ? 'out/rehearsal/OpenDesign.dmg' : 'out/rehearsal/installer/OpenDesign-Setup.exe', file.target);
+      const payload = 'out/rehearsal/installer/payload/';
+      const app = payload + (file.group === 'apple' ? 'OpenDesign.app/Contents/Resources/app' : 'resources/app');
+      mkdirSync(join(cwd, app, 'node_modules'), { recursive: true });
+      put(app + '/package.json', { version, dependencies: {} });
+      writeFileSync(join(cwd, payload, 'runtime'), 'MZ');
       run('upload', file.target);
     }
     env.SIGNED_ARM64 = outputs().arm64;
     env.SIGNED_INTEL = outputs().intel;
-    env.SIGNED_WINDOWS = outputs().windows;
+    env.SIGNED_WINDOWS = outputs().windows === 'false' ? '' : outputs().windows;
     run('assemble');
     env.SUMS_ID = outputs().sums;
   }
@@ -501,3 +509,84 @@ for (const fault of ['public-zip', 'public-bytes']) {
     assert.equal(f.state().draft, false);
   });
 }
+
+test('historic releases cannot be signed or attested retroactively', t => {
+  for (const n of [1, 2, 3, 4]) {
+    const f = fixture(t, { ...request, version: '1.0.0-beta.' + n });
+    assert.match(f.run('draft', '', true), /historic betas/);
+    assert(!existsSync(join(f.cwd, 'calls')));
+  }
+});
+
+// Keep the real validators and reader. Only the transport sees the fake gh state.
+function anonymousFetch(commit) {
+  globalThis.fetch = async (url, init) => {
+    if (init.credentials !== 'omit' || init.headers.Authorization || Object.keys(init.headers).length !== 1) throw Error();
+    const { readFileSync } = await import('node:fs');
+    const state = JSON.parse(readFileSync('state'));
+    if (url.pathname.includes('/git/ref/')) return Response.json({ object: { type: 'commit', sha: commit } });
+    if (url.pathname.includes('/releases/tags/')) return Response.json(state);
+    const asset = state.assets.find(a => url.pathname.endsWith('/' + a.name));
+    return new Response(readFileSync(String(asset.id)));
+  };
+}
+
+for (const platforms of [['apple'], ['windows'], request.platforms]) {
+  test('published signing records stage only approved public subjects for ' + platforms, t => {
+    const manifest = { version, platforms };
+    const f = fixture(t, manifest);
+    f.put('packaging/release/beta.json', manifest);
+    f.assemble();
+    f.run('publish');
+    const published = f.read('state');
+    const calls = f.read('calls');
+    const env = { ...f.env, GH_TOKEN: '', GITHUB_OUTPUT: join(f.cwd, 'proof-output') };
+    const prepare = patch => spawnSync(process.execPath, ['--import', 'data:text/javascript,' +
+      encodeURIComponent('(' + anonymousFetch.toString() + ')(' + JSON.stringify(sha) + ')'), join(script, '../proof.mjs')],
+    { cwd: f.cwd, env: { ...env, ...patch }, encoding: 'utf8' });
+    const files = plan(manifest).files;
+    for (const file of files) {
+      const key = 'SIGNED_' + file.slot.toUpperCase();
+      for (const missing of ['', JSON.stringify({ ...JSON.parse(env[key]), inventory: '' })]) {
+        assert.equal(prepare({ [key]: missing }).status, 1);
+        assert(!existsSync(join(f.cwd, 'subjects')));
+      }
+    }
+    const ok = prepare();
+    assert.equal(ok.status, 0, ok.stderr);
+    const matrix = files.map(({ os, target, name, slot }) => ({ os, target, name, hash: JSON.parse(env['SIGNED_' + slot.toUpperCase()]).hash }));
+    assert.equal(f.read('proof-output'), 'matrix=' + JSON.stringify({ include: matrix }) + '\n' +
+      files.map(file => file.slot + '=true\n').join(''));
+    for (const asset of f.state().assets) assert.equal(f.read('subjects/' + asset.name), f.read(String(asset.id)));
+    for (const { slot, target } of files) {
+      const bom = JSON.parse(f.read(slot + '.cdx.json'));
+      assert.match(bom.serialNumber, /^urn:uuid:/);
+      assert.equal(bom.metadata.component.properties[0].value, target);
+      assert.equal(bom.metadata.component.hashes[0].content, JSON.parse(env['SIGNED_' + slot.toUpperCase()]).hash);
+    }
+    assert.equal(f.read('state'), published);
+    assert.equal(f.read('calls'), calls);
+  });
+}
+
+test('publication cannot authorize updates when proofs fail or the reusable workflow skips', t => {
+  const [, proof, gate] = workflow.split(/\n  (?:proof|public-check):\n/);
+  assert.match(proof, /needs: \[draft, sign-apple, sign-windows, assemble, publish\]/);
+  assert.match(proof, /uses: .\/.github\/workflows\/next-beta-proof.yml/);
+  assert.match(proof, /contents: read\n      attestations: write\n      id-token: write/);
+  assert.doesNotMatch(proof + gate, /continue-on-error|secrets|contents: write/);
+  for (const job of [proof, gate])
+    assert.match(job, /if: github.run_attempt == 1 && !cancelled\(\) && needs.publish.result == 'success'/);
+  assert.match(gate, /needs: \[publish, proof\]/);
+  assert.match(gate, /needs.proof.result/);
+  assert.match(gate, /needs.proof.outputs.verified/);
+  const cwd = temp(t);
+  for (const [RESULT, VERIFIED, status] of [['success', 'true', 0], ['failure', 'true', 1],
+    ['skipped', '', 1], ['cancelled', '', 1], ['success', '', 1]]) {
+    const result = spawnSync('/bin/bash', ['--norc', '-e', '-c', gate.split('run: |\n')[1]], {
+      cwd, env: { PATH: cwd, RESULT, VERIFIED, GITHUB_STEP_SUMMARY: join(cwd, 'summary') }, encoding: 'utf8',
+    });
+    assert.equal(result.status, status);
+    if (status) assert.match(result.stdout, /::error::.*Freeze update feeds/);
+  }
+});

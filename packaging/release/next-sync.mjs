@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { canonicalizeJson, compareBetaVersions, parseUpdateFeedV2 } from '../../packages/desktop-core/dist/index.js';
 import { verifyUpdateFeedV2 } from '../../packages/desktop-adapters/dist/index.js';
-import { plan as betaPlan } from './beta.mjs';
+import { plan as betaPlan, requiresProof } from './beta.mjs';
 import { check, digest, r2Store, retryPublic, scope } from './next-store.mjs';
 
 const systems = ['darwin', 'win32'];
@@ -84,6 +84,7 @@ async function candidateFor(request, ctx) {
   };
   requireStep('assemble', 'Verify the entire signed matrix and attach SHA256SUMS');
   requireStep('publish', 'Recheck reviewed draft bytes and publish only as a prerelease');
+  if (requiresProof(version)) requireStep('public-check', 'Require proofs and all public installer checks');
   for (const { group, target } of files) {
     if (group === 'apple') requireStep('sign-apple', 'Developer ID, notarization and Gatekeeper', target);
     else requireStep('sign-windows', 'Verify actual installation and uninstall');

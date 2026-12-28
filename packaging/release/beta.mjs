@@ -4,6 +4,7 @@ import { appendFileSync, closeSync, createReadStream, openSync, readFileSync, st
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { signedInventory } from './sbom.mjs';
 import { rehearsalVersions } from '../rehearsal/version.mjs';
 
 const repo = 'repos/nexu-io/open-design/';
@@ -21,6 +22,9 @@ function check(ok, message) {
 const validId = id => Number.isSafeInteger(id) && id > 0;
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 const output = (name, value) => appendFileSync(process.env.GITHUB_OUTPUT, name + '=' + value + '\n');
+
+// Historic releases have no contemporaneous proof. Keep their update paths intact.
+export const requiresProof = version => !/^1\.0\.0-beta\.[1-4]$/.test(version);
 
 export function plan(data) {
   check(data?.version && data.platforms?.length, 'Empty beta manifest. No draft or signing requested');
@@ -196,6 +200,7 @@ async function main(command, target) {
   check(event.deleted === false && event.ref === process.env.GITHUB_REF && event.after === process.env.GITHUB_SHA,
     'Expected a non-deletion push to the exact release branch');
   const data = plan(JSON.parse(reviewedText('packaging/release/beta.json')));
+  check(requiresProof(data.version), 'Cannot issue proofs for historic betas');
   data.notes = reviewedText('packaging/release/NOTES.md').trimEnd();
   check(data.notes, 'Empty packaging/release/NOTES.md');
   const pins = JSON.parse(reviewedText('packaging/rehearsal/public.json'));
@@ -219,7 +224,10 @@ async function main(command, target) {
       return;
     }
     const path = file.group === 'apple' ? 'out/rehearsal/OpenDesign.dmg' : 'out/rehearsal/installer/OpenDesign-Setup.exe';
-    output(file.slot, JSON.stringify(await upload(id, path, file.name)));
+    const asset = await upload(id, path, file.name);
+    const record = JSON.stringify({ ...asset, inventory: signedInventory(file, data.version, asset.hash) });
+    check(record.length < 32000, 'Inventory exceeds the Windows verification input limit');
+    output(file.slot, record);
     return;
   }
 
@@ -228,7 +236,7 @@ async function main(command, target) {
   const expected = data.files.map(file => {
     check(signed[file.slot], 'Missing signing output for ' + file.target);
     const evidence = JSON.parse(signed[file.slot]);
-    check(evidence?.name === file.name, 'Unexpected signing output for ' + file.target);
+    check(evidence?.name === file.name && evidence.inventory, 'Unexpected signing output for ' + file.target);
     return evidence;
   });
   const sums = expected.map(f => f.hash + '  ' + f.name + '\n').join('');

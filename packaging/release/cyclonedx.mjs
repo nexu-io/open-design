@@ -52,9 +52,10 @@ function component(item) {
 }
 
 export function checkStructure(bom) {
-  record(bom, ['bomFormat', 'specVersion', 'version', 'metadata', 'components', 'dependencies']);
+  record(bom, ['bomFormat', 'specVersion', 'serialNumber', 'version', 'metadata', 'components', 'dependencies']);
   assert.equal(bom.bomFormat, 'CycloneDX');
   assert.equal(bom.specVersion, '1.6');
+  assert.match(bom.serialNumber, /^urn:uuid:[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
   assert.equal(bom.version, 1);
   record(bom.metadata, ['component']);
   component(bom.metadata.component);
