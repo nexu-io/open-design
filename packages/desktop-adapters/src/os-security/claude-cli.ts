@@ -20,6 +20,9 @@ export async function runClaudeCli(
     ...agentEnvironment(program.file, home),
     CLAUDE_CODE_RESTRICTED: "1", CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
     ENABLE_TOOL_SEARCH: "false", DISABLE_AUTOUPDATER: "1",
+    // HTTP MCP defaults to a 60s request deadline. Leave room for a 5-minute
+    // sandbox operation plus the host response and transport overhead.
+    MCP_TOOL_TIMEOUT: "360000", CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: "360000",
     CLAUDE_CODE_DISABLE_ATTACHMENTS: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     CLAUDE_CODE_DISABLE_ARTIFACT: "1", ENABLE_CLAUDEAI_MCP_SERVERS: "false",
     CLAUDE_CODE_AUTO_CONNECT_IDE: "0", CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: "1",

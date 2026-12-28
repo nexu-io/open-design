@@ -60,7 +60,7 @@ export function localCloud(account: string, workspace: string, cookie: string): 
     const id = ++sequence;
     const reply = await localJson(lease.url, {
       Authorization: "Bearer " + lease.token, Accept: "application/json, text/event-stream",
-    }, AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
+    }, AbortSignal.any([signal, AbortSignal.timeout(method === "tools/call" ? 330_000 : 20_000)]),
     { jsonrpc: "2.0", ...(!notification && { id }), method, params });
     if (notification) return;
     const response = z.object({ id: z.literal(id), result: z.unknown().optional(), error: z.unknown().optional() }).parse(reply);

@@ -19,6 +19,7 @@ for (const crash of [false, true]) {
       await writeFile(file, `#!/bin/sh
 test "$CLAUDE_CODE_RESTRICTED:$CLAUDE_CODE_DISABLE_CLAUDE_MDS:$CLAUDE_CODE_DISABLE_ATTACHMENTS" = "1:1:1" || exit 1
 test "$ENABLE_CLAUDEAI_MCP_SERVERS" = false || exit 1
+test "$MCP_TOOL_TIMEOUT" -gt 300000 && test "$CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT" -gt 300000 || exit 1
 sleep 20 &
 echo $$ $!
 ` + (crash ? "exit 7\n" : "wait\n"), { mode: 0o700 });
