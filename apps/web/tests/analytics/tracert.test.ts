@@ -163,11 +163,30 @@ describe('standalone web Tracert analytics', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(tracertBodies.length).toBe(countBefore);
 
-    // Re-enabling consent restores the original installationId (no device_id rotation)
-    // and person properties populate wire `person.set`.
-    clientMod.applyConsent(true);
-    expect(clientMod.getResolvedDeviceId()).toBe('install-existing-123');
+    // Re-enabling consent leaves resolvedDeviceId null until applyIdentity runs so
+    // PostHog re-identifies after reset(), and queued person properties wait for
+    // the post-opt-in identity (preventing leakage onto a deleted installationId).
     clientMod.setAnalyticsPersonProperties({ utm_source: 'github', role: 'designer' });
+    clientMod.applyConsent(true);
+    expect(clientMod.getResolvedDeviceId()).toBeNull();
+    // No premature $set flush before applyIdentity confirms the live installationId.
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(tracertBodies.length).toBe(countBefore);
+
+    // Follow-up applyIdentity (same id OR rotated id from Delete-my-data) restores
+    // BOTH PostHog and Tracert and flushes queued person properties under the new id.
+    clientMod.applyIdentity('install-rotated-999');
+    expect(clientMod.getResolvedDeviceId()).toBe('install-rotated-999');
+    expect(posthogIdentify).toHaveBeenCalledWith('install-rotated-999');
+
+    // capture(null, ...) is a strict no-op even when Tracert is active.
+    clientMod.capture(null, {
+      event: 'ui_click',
+      properties: { area: 'null-handle' },
+      insertId: '77777777-7777-4777-8777-777777777777',
+    });
+
     clientMod.capture(handle, {
       event: 'ui_click',
       properties: { area: 'after-reenable' },
@@ -178,20 +197,104 @@ describe('standalone web Tracert analytics', () => {
       expect(tracertBodies.length).toBeGreaterThan(countBefore);
     });
     const resumedEvents = tracertBodies.slice(countBefore).flatMap((b) => (b.batch as Array<Record<string, unknown>>));
+    expect(resumedEvents.find((e) => e.id === '77777777-7777-4777-8777-777777777777')).toBeUndefined();
     const resumedClick = resumedEvents.find((e) => e.id === '66666666-6666-4666-8666-666666666666');
     expect(resumedClick).toMatchObject({
       identity: {
-        anonymous_id: 'install-existing-123',
-        device_id: 'install-existing-123',
+        anonymous_id: 'install-rotated-999',
+        device_id: 'install-rotated-999',
       },
     });
     const personEvent = resumedEvents.find((e) => e.event === '$set');
     expect(personEvent).toMatchObject({
+      identity: {
+        anonymous_id: 'install-rotated-999',
+        device_id: 'install-rotated-999',
+      },
       person: {
         processing: true,
         set: { utm_source: 'github', role: 'designer' },
       },
     });
+  });
+
+  it('truncates oversized web safety events to <= 16 KiB and isolates PostHog init failures', async () => {
+    const sentBodies: string[] = [];
+    posthogInit.mockImplementationOnce(() => {
+      throw new Error('posthog init failed');
+    });
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/analytics/config') {
+        return new Response(
+          JSON.stringify({
+            enabled: true,
+            env: 'production',
+            key: 'phc_broken',
+            host: 'https://posthog.invalid',
+            tracert: { spmA: '2', endpoint: 'https://collector.invalid/t/events' },
+            installationId: 'install-isolated',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url === 'https://collector.invalid/t/events') {
+        const raw = String(init?.body);
+        sentBodies.push(raw);
+        const parsed = JSON.parse(raw) as { batch: Array<{ id: string }> };
+        return new Response(
+          JSON.stringify({
+            schema_version: 1,
+            request_id: 'req-iso',
+            results: parsed.batch.map((item, index) => ({ index, id: item.id, status: 'accepted' })),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response('', { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const clientMod = await import('../../src/analytics/client');
+    const tracertMod = await import('../../src/analytics/tracert');
+    const handle = await clientMod.getAnalyticsClient({
+      anonymousId: 'local-fallback',
+      sessionId: 'sess-iso',
+      clientType: 'web',
+      locale: 'en',
+      appVersion: '0.27.4',
+    });
+    // PostHog init threw, yet standalone Tracert still returns a working handle.
+    expect(handle).not.toBeNull();
+
+    // Oversized > 16 KiB direct safety payload is bounded under Collector v1 16 KiB limit.
+    tracertMod.sendWebTracertSafetyEvent({
+      tracert: { spmA: '2', endpoint: 'https://collector.invalid/t/events' },
+      event: '$exception',
+      distinctId: 'install-isolated',
+      telemetryEnv: 'production',
+      timestamp: new Date().toISOString(),
+      properties: {
+        $exception_type: 'Error',
+        $exception_message: 'm'.repeat(3000),
+        $exception_list: Array.from({ length: 10 }, () => ({
+          type: 'Error',
+          value: 'v'.repeat(2000),
+          stacktrace: {
+            frames: Array.from({ length: 40 }, (_, i) => ({
+              filename: `app://apps/web/src/file-${i}.ts`,
+              function: `fn_${'a'.repeat(80)}_${i}`,
+            })),
+          },
+        })),
+      },
+    });
+    await vi.waitFor(() => {
+      expect(sentBodies.length).toBeGreaterThan(0);
+    });
+    const parsed = JSON.parse(sentBodies[0]!) as { batch: Array<{ properties: Record<string, unknown> }> };
+    const singleEventBytes = new TextEncoder().encode(JSON.stringify(parsed.batch[0])).byteLength;
+    expect(singleEventBytes).toBeLessThanOrEqual(16_384);
+    expect(parsed.batch[0]?.properties._tracert_truncated).toBe(true);
   });
 
   it('works in pure-Tracert mode without loading posthog-js when key/host are null', async () => {

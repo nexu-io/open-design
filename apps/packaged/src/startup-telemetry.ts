@@ -409,6 +409,61 @@ function sanitizeTracertProps(input: Record<string, unknown>, depth = 0): Record
   return out;
 }
 
+const MAX_COLLECTOR_EVENT_BYTES = 16_384;
+
+function truncateCodePoints(value: string, max: number): string {
+  const chars = [...value];
+  return chars.length <= max ? value : chars.slice(0, max).join("");
+}
+
+function fitCollectorEventBytes<T extends { properties: Record<string, unknown> }>(envelope: T): T {
+  if (Buffer.byteLength(JSON.stringify(envelope), "utf8") <= MAX_COLLECTOR_EVENT_BYTES) {
+    return envelope;
+  }
+
+  // Pass 1: cap long string fields (log tails, stacks, messages) to 512 chars.
+  const pass1Props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(envelope.properties)) {
+    pass1Props[k] = typeof v === "string" ? truncateCodePoints(v, 512) : v;
+  }
+  pass1Props._tracert_truncated = true;
+  const pass1 = { ...envelope, properties: pass1Props };
+  if (Buffer.byteLength(JSON.stringify(pass1), "utf8") <= MAX_COLLECTOR_EVENT_BYTES) {
+    return pass1;
+  }
+
+  // Pass 2: drop raw log tail / stack while keeping error summary & metadata.
+  const pass2Props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(pass1Props)) {
+    if (k === "daemon_log_tail" || k === "error_stack") continue;
+    pass2Props[k] = typeof v === "string" ? truncateCodePoints(v, 256) : v;
+  }
+  pass2Props._tracert_truncated = true;
+  const pass2 = { ...envelope, properties: pass2Props };
+  if (Buffer.byteLength(JSON.stringify(pass2), "utf8") <= MAX_COLLECTOR_EVENT_BYTES) {
+    return pass2;
+  }
+
+  // Pass 3: keep only bounded core crash classification fields.
+  const minimalProps: Record<string, unknown> = { _tracert_truncated: true };
+  for (const key of [
+    "event_id",
+    "$insert_id",
+    "device_id",
+    "app_version",
+    "env",
+    "failure_kind",
+    "error_name",
+    "error_code",
+    "reason",
+    "platform",
+  ]) {
+    const val = pass2Props[key];
+    if (val !== undefined) minimalProps[key] = typeof val === "string" ? truncateCodePoints(val, 256) : val;
+  }
+  return { ...envelope, properties: minimalProps };
+}
+
 // Fire a single startup/safety capture to PostHog and/or Tracert independently
 // over plain HTTPS. No-op when neither destination is configured; never throws;
 // never blocks longer than `timeoutMs`.
@@ -500,38 +555,37 @@ export async function captureStartupFailure(
   if (hasTracert && tracertSpmA && tracertEndpoint) {
     const parsedTime = new Date(occurredAt);
     const isoTime = Number.isFinite(parsedTime.getTime()) ? parsedTime.toISOString() : new Date().toISOString();
+    const tracertEnvelope = fitCollectorEventBytes({
+      schema_version: 1 as const,
+      type: "capture" as const,
+      id: normalizeTracertUuid(insertId),
+      event: args.event,
+      event_version: 1,
+      occurred_at: isoTime,
+      identity: {
+        anonymous_id: args.distinctId.slice(0, 256),
+        device_id: args.distinctId.slice(0, 256),
+        user_id: null,
+        session_id:
+          typeof enrichedProperties.app_session_id === "string" && enrichedProperties.app_session_id
+            ? enrichedProperties.app_session_id.slice(0, 256)
+            : null,
+      },
+      context: {
+        environment: normalizeTracertEnv(process.env.TRACERT_ENVIRONMENT?.trim() || telemetryEnv),
+        sdk: {
+          name: "open-design-packaged",
+          version: "1",
+          behavior_version: "1",
+        },
+        ...(appVersion && appVersion.trim() ? { app_version: appVersion.trim().slice(0, 128) } : {}),
+      },
+      properties: sanitizeTracertProps(enrichedProperties),
+    });
     const tracertBody = JSON.stringify({
       schema_version: 1,
       spmA: tracertSpmA,
-      batch: [
-        {
-          schema_version: 1,
-          type: "capture",
-          id: normalizeTracertUuid(insertId),
-          event: args.event,
-          event_version: 1,
-          occurred_at: isoTime,
-          identity: {
-            anonymous_id: args.distinctId.slice(0, 256),
-            device_id: args.distinctId.slice(0, 256),
-            user_id: null,
-            session_id:
-              typeof enrichedProperties.app_session_id === "string" && enrichedProperties.app_session_id
-                ? enrichedProperties.app_session_id.slice(0, 256)
-                : null,
-          },
-          context: {
-            environment: normalizeTracertEnv(process.env.TRACERT_ENVIRONMENT?.trim() || telemetryEnv),
-            sdk: {
-              name: "open-design-packaged",
-              version: "1",
-              behavior_version: "1",
-            },
-            ...(appVersion && appVersion.trim() ? { app_version: appVersion.trim().slice(0, 128) } : {}),
-          },
-          properties: sanitizeTracertProps(enrichedProperties),
-        },
-      ],
+      batch: [tracertEnvelope],
     });
     sends.push(
       (async () => {

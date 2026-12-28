@@ -127,9 +127,10 @@ function scrubDraft(draft: EventDraft): EventDraft | null {
   // Keep Tracert identity pinned to OpenDesign's canonical installationId /
   // sessionId / AMR userId so browser events join seamlessly with daemon and
   // historical PostHog records without rotating existing device_ids.
-  if (currentDeviceId) {
-    draft.identity.deviceId = currentDeviceId;
-    draft.identity.anonymousId = currentDeviceId;
+  const effectiveDeviceId = currentDeviceId ?? lastKnownDeviceId;
+  if (effectiveDeviceId) {
+    draft.identity.deviceId = effectiveDeviceId;
+    draft.identity.anonymousId = effectiveDeviceId;
   }
   if (currentSessionId) {
     draft.identity.sessionId = currentSessionId;
@@ -296,13 +297,15 @@ export function applyWebTracertConsent(consentGranted: boolean): void {
   if (!instance) return;
   try {
     if (consentGranted) {
-      if (!currentDeviceId && lastKnownDeviceId) {
-        currentDeviceId = lastKnownDeviceId;
-        superProperties = { ...superProperties, device_id: lastKnownDeviceId };
-      }
       instance.setConsent('granted');
       active = true;
-      flushWebTracertPersonProperties();
+      // Only flush queued person properties once an explicit post-opt-in
+      // identity is confirmed (via applyWebTracertIdentity or initWebTracert),
+      // so an opt-out -> Delete-my-data -> opt-in sequence never stamps traits
+      // onto the deleted installationId.
+      if (currentDeviceId) {
+        flushWebTracertPersonProperties();
+      }
     } else {
       active = false;
       instance.setConsent('denied');
@@ -318,7 +321,7 @@ export function applyWebTracertIdentity(installationId: string | null): void {
   const cleaned = cleanId(installationId);
   if (!cleaned) return;
   lastKnownDeviceId = cleaned;
-  if (currentDeviceId === cleaned) return;
+  const changed = currentDeviceId !== cleaned;
   currentDeviceId = cleaned;
   superProperties = {
     ...superProperties,
@@ -326,7 +329,12 @@ export function applyWebTracertIdentity(installationId: string | null): void {
   };
   if (!instance) return;
   try {
-    instance.reset();
+    if (changed) {
+      instance.reset();
+    }
+    if (active) {
+      flushWebTracertPersonProperties();
+    }
   } catch {
     // Best-effort.
   }
@@ -361,6 +369,75 @@ function randomWebUuid(): string {
   return '00000000-0000-4000-8000-000000000001';
 }
 
+const MAX_COLLECTOR_EVENT_BYTES = 16_384;
+const utf8Encoder = new TextEncoder();
+
+function utf8ByteLength(value: string): number {
+  return utf8Encoder.encode(value).byteLength;
+}
+
+function fitWebCollectorEventBytes<T extends { properties: Record<string, unknown> }>(envelope: T): T {
+  if (utf8ByteLength(JSON.stringify(envelope)) <= MAX_COLLECTOR_EVENT_BYTES) {
+    return envelope;
+  }
+
+  // Pass 1: trim long strings and cap stack frames while keeping diagnostics.
+  const pass1Props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(envelope.properties)) {
+    if (typeof v === 'string') {
+      pass1Props[k] = truncateCodePoints(v, 512);
+    } else if (k === '$exception_list' && Array.isArray(v)) {
+      pass1Props[k] = v.slice(0, 3).map((entry) => {
+        if (!entry || typeof entry !== 'object') return entry;
+        const copy = { ...(entry as Record<string, unknown>) };
+        const st = copy.stacktrace as { type?: unknown; frames?: unknown[] } | undefined;
+        if (st && Array.isArray(st.frames)) {
+          copy.stacktrace = { ...st, frames: st.frames.slice(0, 15) };
+        }
+        return copy;
+      });
+    } else {
+      pass1Props[k] = v;
+    }
+  }
+  pass1Props._tracert_truncated = true;
+  const pass1 = { ...envelope, properties: pass1Props };
+  if (utf8ByteLength(JSON.stringify(pass1)) <= MAX_COLLECTOR_EVENT_BYTES) {
+    return pass1;
+  }
+
+  // Pass 2: drop bulky stack/tail fields while preserving error summary & context.
+  const pass2Props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(pass1Props)) {
+    if (k === '$exception_list' || k === 'daemon_log_tail' || k === 'error_stack') continue;
+    pass2Props[k] = typeof v === 'string' ? truncateCodePoints(v, 256) : v;
+  }
+  pass2Props._tracert_truncated = true;
+  const pass2 = { ...envelope, properties: pass2Props };
+  if (utf8ByteLength(JSON.stringify(pass2)) <= MAX_COLLECTOR_EVENT_BYTES) {
+    return pass2;
+  }
+
+  // Pass 3: keep only bounded core identity/error fields.
+  const minimalProps: Record<string, unknown> = { _tracert_truncated: true };
+  for (const key of [
+    'event_id',
+    '$insert_id',
+    'device_id',
+    'app_version',
+    'env',
+    'capture_source',
+    '$exception_type',
+    '$exception_message',
+    '$exception_source',
+    'handled',
+  ]) {
+    const val = pass2Props[key];
+    if (val !== undefined) minimalProps[key] = typeof val === 'string' ? truncateCodePoints(val, 256) : val;
+  }
+  return { ...envelope, properties: minimalProps };
+}
+
 /**
  * Direct Collector v1 delivery for consent-bypassed browser safety/error
  * telemetry (`$exception`, `client_*` metrics, etc.). Uses text/plain JSON
@@ -391,37 +468,37 @@ export function sendWebTracertSafetyEvent(args: {
       ? truncateCodePoints(args.appVersion.trim(), MAX_APP_VERSION_LENGTH)
       : undefined;
 
+  const envelope = fitWebCollectorEventBytes({
+    schema_version: 1 as const,
+    type: 'capture' as const,
+    id: normalizeWebTracertUuid(args.insertId) ?? randomWebUuid(),
+    event: args.event,
+    event_version: 1,
+    occurred_at: occurredAt,
+    identity: {
+      anonymous_id: cleanDeviceId,
+      device_id: cleanDeviceId,
+      user_id: cleanId(
+        typeof args.properties.user_id === 'string' ? args.properties.user_id : currentUserId,
+      ),
+      session_id: cleanId(args.sessionId),
+    },
+    context: {
+      environment: normalizeWebTracertEnvironment(args.telemetryEnv),
+      sdk: {
+        name: 'open-design-web-error-tracking',
+        version: '1',
+        behavior_version: '1',
+      },
+      ...(cleanVersion ? { app_version: cleanVersion } : {}),
+    },
+    properties: sanitizeWebTracertProperties(args.properties),
+  });
+
   const body = JSON.stringify({
     schema_version: 1,
     spmA: args.tracert.spmA.trim(),
-    batch: [
-      {
-        schema_version: 1,
-        type: 'capture',
-        id: normalizeWebTracertUuid(args.insertId) ?? randomWebUuid(),
-        event: args.event,
-        event_version: 1,
-        occurred_at: occurredAt,
-        identity: {
-          anonymous_id: cleanDeviceId,
-          device_id: cleanDeviceId,
-          user_id: cleanId(
-            typeof args.properties.user_id === 'string' ? args.properties.user_id : currentUserId,
-          ),
-          session_id: cleanId(args.sessionId),
-        },
-        context: {
-          environment: normalizeWebTracertEnvironment(args.telemetryEnv),
-          sdk: {
-            name: 'open-design-web-error-tracking',
-            version: '1',
-            behavior_version: '1',
-          },
-          ...(cleanVersion ? { app_version: cleanVersion } : {}),
-        },
-        properties: sanitizeWebTracertProperties(args.properties),
-      },
-    ],
+    batch: [envelope],
   });
 
   try {

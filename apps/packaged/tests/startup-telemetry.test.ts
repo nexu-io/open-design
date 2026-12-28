@@ -974,5 +974,32 @@ describe('standalone Tracert startup & exit telemetry', () => {
     const pureBody = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
     expect(pureBody.batch[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(pureBody.batch[0].properties.event_id).toBe('launch-1:failure');
+
+    // Oversized crash payload (> 16 KiB) is truncated to fit Collector v1 EVENT_BYTES.
+    fetchImpl.mockClear();
+    await captureStartupFailure(
+      {
+        posthogKey: null,
+        posthogHost: null,
+        tracertSpmA: '2',
+        tracertEndpoint: 'https://collector.invalid/t/events',
+        distinctId: 'install-3',
+        event: 'packaged_runtime_failed',
+        properties: {
+          failure_kind: 'daemon-start',
+          app_version: '0.27.4',
+          daemon_log_tail: 'L'.repeat(4000),
+          error_stack: 'S'.repeat(4000),
+          error_message: 'M'.repeat(4000),
+          extra_blob_1: 'A'.repeat(4000),
+          extra_blob_2: 'B'.repeat(4000),
+        },
+      },
+      { fetchImpl, insertId: 'launch-2:failure' },
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const trimmedBody = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(Buffer.byteLength(JSON.stringify(trimmedBody.batch[0]), 'utf8')).toBeLessThanOrEqual(16_384);
+    expect(trimmedBody.batch[0].properties._tracert_truncated).toBe(true);
   });
 });
