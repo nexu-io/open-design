@@ -1,3 +1,4 @@
+import { frameDetails } from "./frames.js";
 import { request } from "node:https";
 import type { Packet } from "./journal.js";
 import { summaryJson } from "./summary.js";
@@ -11,6 +12,7 @@ export interface Destination {
   publicKey: string;
   hourlyLimit?: 10;
   discardOffline?: true;
+  codeFrames?: true;
 }
 
 function tags(version: string, channel: string, platform: string) {
@@ -48,7 +50,7 @@ export function envelope(packet: Packet, channel = "beta"): string {
   const init = kind === "init";
   const event = kind.includes(".");
   const body = event ? {
-    event_id, timestamp, ...attrs, dist: session.arch, platform: "javascript",
+    ...frameDetails(kind, packet.frames), event_id, timestamp, ...attrs, dist: session.arch, platform: "javascript",
     tags: labels, fingerprint: ["desktop", session.version, kind], message: kind, level: kind.startsWith("main.") ? "fatal" : "error",
   } : {
     sid: session.sid, init, started: new Date(session.started).toISOString(), timestamp,

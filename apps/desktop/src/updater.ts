@@ -319,7 +319,7 @@ export async function checkForUpdate(
   } catch (error) {
     const offline = (error instanceof UpdateTransportError && error.kind === "offline") || updateFailureKind(error) === "network";
     if (pending) settle(stageResult(pending, abort.signal.aborted || error instanceof UpdateWithdrawn, offline));
-    if (phase && !abort.signal.aborted && !(error instanceof UpdateLocationError)) runtime.reports?.record(phase);
+    if (phase && !abort.signal.aborted && !(error instanceof UpdateLocationError)) runtime.reports?.record(phase, error);
     if (error instanceof UpdateWithdrawn) {
       return await notice(messages.withdrawn.zh, messages.withdrawn.en).catch(unavailable);
     }

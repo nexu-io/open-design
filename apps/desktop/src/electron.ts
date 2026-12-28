@@ -1,6 +1,6 @@
 import { startDesktop, notifyDatabaseRecovery } from "./startup-storage.js";
 import { bundledReportSource } from "./report-policy.js";
-import { trackMainWindows } from "./window-health.js";
+import { attachReportEvents, trackMainWindows } from "./window-health.js";
 import { useChinese } from "./native-options.js";
 import { beforeStudio } from "./startup-update.js";
 import { confirmRevealBackup } from "./updater.js";
@@ -43,10 +43,7 @@ function launchDesktop(): void {
   const bindActivation = attachLinks(activation === "open", scheme, () => opening.abort());
   const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
     distributionId, () => app.isReady() ? net.isOnline() : undefined);
-  if (reports) {
-    process.once("uncaughtExceptionMonitor", () => reports.record("main.crashed"));
-    app.on("render-process-gone", (_, _view, details) => reports.record(processFault("renderer", details.reason)));
-  }
+  if (reports) attachReportEvents(app, reports);
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { reports, startup });
@@ -76,7 +73,11 @@ function launchDesktop(): void {
   fireAndLog(app.whenReady().then(async () => {
     if (await beforeStudio(runtime, opening.signal)) return;
     await openAccountWindows(root, runtime, createEditor);
-  }).catch(() => { reports?.record("main.startup"); app.exit(1); }), "startup");
+  }).catch(async error => {
+    reports?.record("main.startup", error);
+    await reports?.finish(false);
+    app.exit(1);
+  }), "startup");
   function createEditor(profile: Electron.Session, login: (switchAccount?: boolean) => void, ready: () => boolean) {
     const win = new BrowserWindow({
       minWidth: 480, minHeight: 480,

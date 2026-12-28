@@ -1,4 +1,5 @@
-import type { BrowserWindow } from "electron";
+import { processFault } from "@open-design/desktop-core";
+import type { App, BrowserWindow } from "electron";
 import type { HealthReports } from "@open-design/desktop-adapters";
 
 // Create once per process, and attach only to account windows. Login, offline
@@ -15,4 +16,9 @@ export function trackMainWindows(reports?: HealthReports): (win: BrowserWindow) 
     });
     return launch;
   };
+}
+
+export function attachReportEvents(app: App, reports: HealthReports): void {
+  process.once("uncaughtExceptionMonitor", error => reports.record("main.crashed", error));
+  app.on("render-process-gone", (_, _view, details) => reports.record(processFault("renderer", details.reason)));
 }

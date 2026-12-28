@@ -1,3 +1,4 @@
+import { indexScripts } from './symbols.mjs';
 import { parseDesktopDsn } from '../../packages/desktop-adapters/src/telemetry/destination.ts';
 import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { cpSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -56,6 +57,7 @@ export function stage(root, app, version, reportingDsn, channel = 'test') {
   }
   visit(desktop);
   if ((channel === 'test' || channel === 'beta') && parseDesktopDsn(reportingDsn)) {
+    indexScripts(root, app);
     const config = join(app, 'node_modules/@open-design/desktop-adapters/dist/telemetry/build-destination.js');
     writeFileSync(config, 'export const desktopDsn = ' + JSON.stringify(reportingDsn) + ';\n' +
       'export const reportingChannel = ' + JSON.stringify(channel) + ';\n');
