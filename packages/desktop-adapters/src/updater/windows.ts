@@ -55,8 +55,10 @@ function CheckInstaller {
 `;
 const install = String.raw`
 # Leave cleanup to the next update check, which verifies the staging receipt.
-$parent = Get-Process -Id ([int]$env:OD_PARENT) -ErrorAction SilentlyContinue
-if ($parent -and !$parent.WaitForExit(30000)) { throw 'Application still running' }
+$parent = Get-Process -Id ([int]$env:OD_PARENT)
+[void]$parent.Handle
+WaitForCommit
+if (!$parent.WaitForExit(30000)) { throw 'Application still running' }
 $publisher = CheckInstaller
 try {
   if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
@@ -78,36 +80,160 @@ try {
 Start-Process -FilePath $exe -WorkingDirectory $root
 `;
 
-export async function prepareWindowsUpdate(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<(expires?: number) => Promise<void>> {
-  if (item.platform !== "win32" || item.arch !== "x64" || !process.env.SystemRoot) throw Error("Unsupported install");
-  const shell = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
-  const args = ["-NoProfile", "-NonInteractive", "-Command"];
-  const env = {
-    SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot,
+export function windowsEnvironment(): NodeJS.ProcessEnv {
+  const root = process.env.SystemRoot;
+  if (!root) throw Error("Unsupported install");
+  return {
+    SystemRoot: root, WINDIR: root, PATH: join(root, "System32"),
     TEMP: process.env.TEMP, TMP: process.env.TMP, LOCALAPPDATA: process.env.LOCALAPPDATA,
     USERPROFILE: process.env.USERPROFILE, APPDATA: process.env.APPDATA,
-    PATH: join(process.env.SystemRoot, "System32"), OD_CURRENT_EXE: process.execPath, OD_SETUP: file, OD_DIGEST: item.sha256,
-    OD_PARENT: String(process.pid), OD_VERSION: item.version, OD_CURRENT_VERSION: current, OD_EXPIRY: String(item.notAfterMs),
-  };
-  try {
-    await promisify(execFile)(shell, [...args, verify + "CheckInstaller"], { env, signal, windowsHide: true, timeout: 60000 });
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === 42) {
-      throw new UpdateFailure("reinstall", "This Windows installation requires a new installer");
-    }
-    throw error;
-  }
-  return async expires => {
-    env.OD_EXPIRY = String(installDeadline(item.notAfterMs, expires));
-    await launchWindowsHelper(env, verify + install);
   };
 }
 
-export async function launchWindowsHelper(env: NodeJS.ProcessEnv, script: string): Promise<void> {
-  const shell = join(env.SystemRoot!, "System32/WindowsPowerShell/v1.0/powershell.exe");
-  const helper = spawn(shell, ["-NoProfile", "-NonInteractive", "-Command", script], {
-    env, cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
+export async function windowsInstaller(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<{
+  recheck(deadline: AbortSignal): Promise<void>;
+  assertReady(): void;
+  install(expires?: number): Promise<void>;
+  discard(): void;
+}> {
+  if (item.platform !== "win32" || item.arch !== "x64") throw Error("Unsupported install");
+  const base = windowsEnvironment();
+  const shell = join(base.SystemRoot!, "System32/WindowsPowerShell/v1.0/powershell.exe");
+  const args = ["-NoProfile", "-NonInteractive", "-Command"];
+  const env = {
+    ...base, OD_CURRENT_EXE: process.execPath, OD_SETUP: file, OD_DIGEST: item.sha256,
+    OD_PARENT: String(process.pid), OD_VERSION: item.version, OD_CURRENT_VERSION: current, OD_EXPIRY: String(item.notAfterMs),
+  };
+  async function preflight(signal?: AbortSignal) {
+    try {
+      await promisify(execFile)(shell, [...args, verify + "CheckInstaller"], { env, signal, windowsHide: true, timeout: 60000 });
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === 42) {
+        throw new UpdateFailure("reinstall", "This Windows installation requires a new installer");
+      }
+      throw error;
+    }
+  }
+  await preflight(signal);
+  let helper: WindowsHelper | undefined;
+  return {
+    async recheck(deadline) {
+      await preflight(deadline);
+      helper = await launchWindowsHelper(env, verify + install, deadline);
+    },
+    assertReady() {
+      if (!helper) throw unavailable();
+      helper.assertReady();
+    },
+    async install(expires) {
+      if (!helper) throw unavailable();
+      await helper.commit(installDeadline(item.notAfterMs, expires));
+    },
+    discard() { helper?.discard(); },
+  };
+}
+
+// Keep the installed-client rehearsal entry point on the same launch path.
+export async function prepareWindowsUpdate(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<(expires?: number) => Promise<void>> {
+  const installer = await windowsInstaller(file, item, current, signal);
+  return async expires => {
+    try {
+      await installer.recheck(signal ?? new AbortController().signal);
+      await installer.install(expires);
+    } finally { installer.discard(); }
+  };
+}
+
+// The script is fixed by the adapter. cmd sees only a short, constant command,
+// even when the script or the UTF-16 paths would exceed its 8191 character limit.
+const bootstrap = Buffer.from(`
+$ErrorActionPreference = 'Stop'
+$body = [ScriptBlock]::Create($env:OD_SCRIPT)
+Remove-Item Env:OD_SCRIPT
+function WaitForCommit {
+  [Console]::Out.WriteLine('READY')
+  [Console]::Out.Flush()
+  $line = [Console]::In.ReadLine()
+  if ($line -cnotmatch '^INSTALL [0-9]+$') { exit 1 }
+  $env:OD_EXPIRY = $line.Substring(8)
+}
+& $body
+`, "utf16le").toString("base64");
+
+interface WindowsHelper {
+  assertReady(): void;
+  commit(expiry: number): Promise<void>;
+  discard(): void;
+}
+
+function unavailable(): UpdateFailure {
+  return new UpdateFailure("launch", "Windows update helper did not start");
+}
+
+export async function launchWindowsHelper(
+  env: NodeJS.ProcessEnv, script: string, signal?: AbortSignal, timeoutMs = 5000,
+): Promise<WindowsHelper> {
+  signal?.throwIfAborted();
+  if (script.length > 7500) throw unavailable();
+  const system = join(env.SystemRoot!, "System32");
+  // Keep cmd outside libuv's kill-on-close job. /b shares the hidden console
+  // and pipes, /wait makes an early PowerShell exit observable. No user input
+  // is interpolated into the command, including the working directory.
+  const helper = spawn(join(system, "cmd.exe"), [
+    "/d", "/v:off", "/c", "start", '""', "/b", "/wait",
+    "WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-NonInteractive",
+    "-WindowStyle", "Hidden", "-EncodedCommand", bootstrap,
+  ], {
+    cwd: system, env: { ...env, OD_SCRIPT: script }, windowsHide: true, windowsVerbatimArguments: true,
+    detached: true, stdio: ["pipe", "pipe", "ignore"],
   });
-  await once(helper, "spawn");
-  helper.unref();
+  const ready = Promise.withResolvers<void>();
+  let stopped = false;
+  function stop(): void {
+    stopped = true;
+    ready.reject(unavailable());
+  }
+  function discard(): void {
+    stop();
+    helper.stdin.destroy();
+    helper.stdout.destroy();
+    helper.unref();
+  }
+  function assertReady(): void {
+    if (stopped || helper.exitCode !== null || helper.stdin.destroyed) throw unavailable();
+  }
+  helper.once("error", stop);
+  helper.once("exit", stop);
+  helper.stdin.on("error", stop);
+  helper.stdout.on("error", stop);
+  helper.stdout.once("end", stop);
+  let line = "";
+  helper.stdout.on("data", chunk => {
+    line += chunk.toString("ascii");
+    if (line === "READY\r\n" || line === "READY\n") ready.resolve();
+    else if (line.length >= 7 || line.includes("\n")) stop();
+  });
+  const timer = setTimeout(stop, timeoutMs);
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    await ready.promise;
+    signal?.throwIfAborted();
+    assertReady();
+    return {
+      assertReady, discard,
+      async commit(expiry) {
+        assertReady();
+        try {
+          helper.stdin.end("INSTALL " + expiry + "\n");
+          await once(helper.stdin, "finish");
+        } finally { discard(); }
+      },
+    };
+  } catch (error) {
+    discard();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+  }
 }

@@ -309,6 +309,7 @@ export async function checkForUpdate(
       return () => {
         startup?.signal.throwIfAborted();
         stillFresh(quitBudgetMs + installBudgetMs);
+        candidate.assertReady?.();
         if (client && fresh.requiredAtStartup) armStartupRecovery(parent, client.source.channel, target);
       };
     }, preview, () => { busyNotice = true; });

@@ -6,6 +6,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
+import { PassThrough } from "node:stream";
 import { prepareUpdate, readUpdateAttempt, UpdateInstallFailure } from "../dist/index.js";
 
 async function reportFailure(install: Promise<void>) {
@@ -29,16 +30,23 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
     rmSync(root, { recursive: true, force: true });
   });
   process.env.SystemRoot = root;
-  let fail = false, launches = 0;
+  let fail = false, launches = 0, commits = 0;
   const originalExec = childProcess.execFile;
   childProcess.execFile = (...args) => args.at(-1)(null, "", "");
   const calls: Array<{ script: string; expiry: string }> = [];
   t.mock.method(childProcess, "spawn", (_file, args, { env }) => {
-    calls.push({ script: args.at(-1), expiry: env.OD_EXPIRY });
     launches++;
-    assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).data, { previous, next, pending: true });
-    const helper = Object.assign(new EventEmitter(), { unref() {} });
-    queueMicrotask(() => fail ? helper.emit("error", Error("spawn failed")) : helper.emit("spawn"));
+    assert.equal(existsSync(record), false);
+    assert.ok(args.join(" ").length < 2048);
+    assert.ok(!args.join(" ").includes(env.OD_SETUP));
+    const stdin = new PassThrough(), stdout = new PassThrough();
+    const helper = Object.assign(new EventEmitter(), { unref() {}, stdin, stdout, exitCode: null });
+    stdin.on("data", chunk => {
+      commits++;
+      assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).data, { previous, next, pending: true });
+      calls.push({ script: env.OD_SCRIPT, expiry: chunk.toString().trim().split(" ")[1] });
+    });
+    queueMicrotask(() => fail ? helper.emit("error", Error("spawn failed")) : stdout.write("READY\r\n"));
     return helper;
   });
   syncBuiltinESMExports();
@@ -53,24 +61,35 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   await assert.rejects((await prepare()).install(), /non-regular|not a regular file/);
   assert.equal(launches, 0);
   rmSync(record, { recursive: true });
+  async function start() {
+    const pending = await prepare();
+    await pending.recheck(new AbortController().signal);
+    pending.assertReady();
+    return pending;
+  }
   fail = true;
-  await reportFailure((await prepare()).install());
+  await assert.rejects(start(), /did not start/);
   assert.equal(readUpdateAttempt(root), undefined);
   fail = false;
+  await (await start()).discard();
+  assert.equal(commits, 0);
   for (let i = 0; i < 2; i++) {
-    await (await prepare()).install(now + (i === 0 ? 30000 : 90000));
+    await (await start()).install(now + (i === 0 ? 30000 : 90000));
     const attempt = readUpdateAttempt(root)!;
     assert.deepEqual([attempt.previous, attempt.next], [previous, next]);
     await attempt.acknowledge();
     assert.equal(existsSync(record), false);
     assert.equal(readUpdateAttempt(root), undefined);
   }
-  const expired = await (await prepare()).install(now).catch(error => error);
+  const pending = await start();
+  const expired = await pending.install(now).catch(error => error);
   assert.ok(expired instanceof UpdateInstallFailure);
   assert.match(expired.cause.message, /Update expired/);
   await expired.acknowledge();
-  assert.equal(launches, 3);
-  assert.deepEqual(calls.slice(1).map(c => c.expiry), [String(now + 30000), String(now + 60000)]);
+  await pending.discard();
+  assert.equal(launches, 5);
+  assert.equal(commits, 2);
+  assert.deepEqual(calls.map(c => c.expiry), [String(now + 30000), String(now + 60000)]);
   assert.doesNotMatch(calls[0].script, /MoveDirectory/);
   assert.match(calls[0].script, /try \{\s+if .*OD_EXPIRY.*\s+\$child = Start-Process/);
   assert.match(calls[0].script, /catch \{\s+CheckVersion \$env:OD_CURRENT_VERSION[\s\S]+Start-Process -FilePath \$exe/);

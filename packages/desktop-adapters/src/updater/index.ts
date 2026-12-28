@@ -2,7 +2,7 @@ import { handOffUpdate } from "./recovery.js";
 import { resolve } from "node:path";
 import { isUpdateVersion, type stageUpdate, type UpdateSource, type UpdateTarget } from "./feed.js";
 import { checkMacLocation, prepareMacUpdate, UpdateLocationError } from "./mac.js";
-import { prepareWindowsUpdate } from "./windows.js";
+import { windowsInstaller } from "./windows.js";
 
 export function selectUpdateTarget(
   source: UpdateSource, platform: string, arch: string, version: string,
@@ -28,7 +28,7 @@ export async function prepareUpdate(
   staged: NonNullable<Awaited<ReturnType<typeof stageUpdate>>>, target: UpdateTarget,
   host: { dataRoot: string; downloads(): string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
   signal: AbortSignal,
-): Promise<{ recheck(deadline: AbortSignal): Promise<void>; install(expires?: number): Promise<void>; discard(): Promise<void> }> {
+): Promise<{ assertReady?(): void; recheck(deadline: AbortSignal): Promise<void>; install(expires?: number): Promise<void>; discard(): Promise<void> }> {
   if (target.platform !== staged.item.platform || target.arch !== staged.item.arch) throw Error("Wrong update target");
   const tracked = (install: (expires?: number) => Promise<void>) => (expires?: number) =>
     handOffUpdate(host.dataRoot, target.version, staged.item.version, target.platform, () => install(expires));
@@ -41,11 +41,12 @@ export async function prepareUpdate(
       install: tracked(async expires => { await mac.install(expires); host.relaunch(host.execPath); }),
     };
   }
-  const install = await prepareWindowsUpdate(staged.file, staged.item, target.version, signal);
+  const windows = await windowsInstaller(staged.file, staged.item, target.version, signal);
   return {
-    install: tracked(install), discard: staged.dispose,
-    async recheck(deadline) {
-      await prepareWindowsUpdate(staged.file, staged.item, target.version, deadline);
+    recheck: windows.recheck, assertReady: windows.assertReady, install: tracked(windows.install),
+    async discard() {
+      windows.discard();
+      await staged.dispose();
     },
   };
 }

@@ -1,4 +1,4 @@
-type FailureKind = "date" | "disk" | "network" | "verification" | "reinstall" | "other";
+type FailureKind = "date" | "disk" | "network" | "verification" | "reinstall" | "launch" | "other";
 
 export class UpdateFailure extends Error {
   readonly kind: FailureKind;

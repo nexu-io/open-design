@@ -39,6 +39,8 @@ On an earlier beta, use **Help → Check for updates…** and **Restart and upda
 
 ### Windows 11 x64
 
+**On Windows beta.3 or beta.4, in-app updates don’t work.** Quit OpenDesign and run the beta.5 installer manually once. Your projects and settings are preserved. Starting with beta.5, you can install future updates from within OpenDesign.
+
 Download `OpenDesign-1.0.0-beta.5-win32-x64.exe`.
 
 - SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.5/packaging/rehearsal/public.json).
