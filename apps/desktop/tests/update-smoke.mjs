@@ -498,6 +498,23 @@ app.whenReady().then(async () => {
   await probe(probeFeed.source, true);
   assert.match(messages.pop(), /network|网络/);
   assert.deepEqual(outcomes, [], "manifest checks are not package transfers");
+  for (const [request, status] of [[2, 403], [2, 500], [3, 500]]) {
+    const bad = await loopback(Buffer.from(next), next, n => n === request ? status : 200);
+    const facts = [];
+    const observer = { ...runtime, reports: { record() {}, update: fact => facts.push(fact) } };
+    const prompt = dialog.showMessageBox;
+    dialog.showMessageBox = async (_, options) => options.buttons ? { response: 1 } : prompt(_, options);
+    const restart = async (_, recheck) => { await recheck(new AbortController().signal); assert.fail(); };
+    await checkForUpdate(win, observer, restart, bad.source, target, async staged => ({
+      recheck: assert.fail, install: assert.fail, discard: staged.dispose,
+    }), true, async () => {});
+    dialog.showMessageBox = prompt;
+    bad.close();
+    assert.equal(bad.requests(), request);
+    assert.match(messages.pop(), /network|网络/);
+    assert.deepEqual(facts, request === 2 ? ["download-failure"] : ["download-success", "upgrade-failure"]);
+  }
+  console.log("PASS package 403/500 and manifest recheck 500 count as service failures");
   for (const offline of [false, true]) {
     const bytes = Buffer.from(next);
     const bad = await loopback(bytes, next);

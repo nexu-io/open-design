@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { signPolicyEnvelope } from "@open-design/desktop-core";
 
-export async function loopback(bytes, version) {
+export async function loopback(bytes, version, status = () => 200) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const item = {
     product: "opendesign-next-test", version, platform: "darwin", arch: process.arch,
@@ -14,6 +14,8 @@ export async function loopback(bytes, version) {
   let requests = 0;
   const server = createServer((req, res) => {
     requests++;
+    const response = status(requests);
+    if (response !== 200) return res.writeHead(response).end();
     if (req.url === "/darwin-" + item.arch + ".json") res.end(JSON.stringify(signed));
     else if (req.url === "/" + item.sha256 + ".zip") res.end(bytes);
     else res.writeHead(404).end();

@@ -27,7 +27,8 @@ Rebuild without the input to disable that channel.
 
 All four logs share the existing opt-in journal, transport and daily budget.
 Count distinct event IDs. A terminal envelope spends two items for its
-session and log. The same version, target version and update outcome are
+session and log. The rolling hourly cap delays queued items until capacity
+returns. They can still expire or be evicted by queue or daily limits. The same version, target version and update outcome are
 admitted once per UTC day.
 
 * `desktop_launch_finished` requires the first window to be shown and loaded.
@@ -36,12 +37,13 @@ admitted once per UTC day.
 * `desktop_download_finished` measures admitted update packages. Success
   requires verified bytes and a synced, closed file. Manifest checks,
   ordinary user downloads and ineligible releases are excluded.
-* `desktop_upgrade_finished` records success only on the first subsequent
-  start at the handed-off version within 24 hours. An unchanged version
+* `desktop_upgrade_finished` records success only when the first subsequent
+  reporting-capable start within 24 hours runs the handed-off version. An unchanged version
   means failure and an unrelated version means `different`. A missing or
   expired handoff supplies no result. Revocation removes it.
 
 Only `success` and `failure` belong in update success rates. Keep `later`,
 `cancelled`, `offline` and `different` separate. An unreachable update
 service can yield an offline result while reporting remains reachable.
-On a detected reporting disconnect pending records are discarded.
+HTTP refusals and server errors count as failures. A reporting disconnect
+or receiver timeout discards pending records and can cause missing samples.

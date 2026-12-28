@@ -26,12 +26,12 @@ type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
 
 // A retired account window can still be releasing its staging directory.
-const active = new Map<AbortController, Promise<void>>();
+const active = new Map<() => void, Promise<void>>();
 const automatic = new WeakMap<BrowserWindow, () => Promise<void>>();
 let sweep: Promise<void> | undefined;
 
 export async function drainUpdates(): Promise<void> {
-  for (const controller of active.keys()) controller.abort();
+  for (const cancel of active.keys()) cancel();
   await Promise.all(active.values());
 }
 
@@ -170,7 +170,7 @@ export async function checkForUpdate(
   if (active.size) return notice("正在检查更新…", "Checking for updates…");
   if (!available()) return notice("暂时无法检查更新。", "Cannot check for updates right now.");
   const cleanup = Promise.withResolvers<void>();
-  active.set(abort, cleanup.promise);
+  active.set(cancel, cleanup.promise);
   if (!manual) automatic.set(win, () => {
     manual = true;
     return cleanup.promise;
@@ -232,7 +232,7 @@ export async function checkForUpdate(
       }),
     });
     if (!available()) return;
-    if (choice.response !== 1) return settle("upgrade-later");
+    if (choice.response !== 1) return settle(preview ? "upgrade-cancelled" : "upgrade-later");
     // Committing a restart destroys the editor before running install().
     win.off("closed", cancel);
     win.once("closed", abortOnClose);
@@ -288,8 +288,10 @@ export async function checkForUpdate(
       return await notice(messages.history.zh, messages.history.en).catch(unavailable);
     }
     if (error instanceof UpdateTransportError) {
-      if (error.kind === "offline" && phase === "update.stage") retry?.();
-      const { zh: cn, en } = messages[error.kind];
+      // Preserve the user-facing notice and retry policy for HTTP failures.
+      const message = error.kind === "service" ? "offline" : error.kind;
+      if (message === "offline" && phase === "update.stage") retry?.();
+      const { zh: cn, en } = messages[message];
       return await notice(cn, en).catch(unavailable);
     }
     if (error instanceof UpdateLocationError && available()) {
@@ -313,7 +315,7 @@ export async function checkForUpdate(
       if (!installed) await (prepared ? prepared.discard() : staged?.dispose());
     } catch { console.warn("Update cleanup deferred"); }
     finally {
-      active.delete(abort);
+      active.delete(cancel);
       cleanup.resolve();
     }
   }

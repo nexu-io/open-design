@@ -339,8 +339,10 @@ export function attachQuit(
     // The journal has its own 450 ms deadline. Do not delay updater cleanup
     // or turn a lost diagnostic into a failed quit or installation.
     await within(Promise.all([
-      runtime.reports?.finish(ok && terminated),
+      // drainUpdates synchronously records cancellation before finish closes
+      // the journal. The two bounded cleanup operations still run together.
       drainUpdates(),
+      runtime.reports?.finish(ok && terminated),
     ]), 2500);
     clearTimeout(deadline);
     if (!ok || !terminated) app.exit(1);
