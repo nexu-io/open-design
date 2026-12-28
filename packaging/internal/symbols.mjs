@@ -1,0 +1,67 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const adapter = 'node_modules/@open-design/desktop-adapters/dist/telemetry/';
+const catalog = adapter + 'build-frames.js';
+const modules = [
+  ['dist', 'apps/desktop'],
+  ...['bridge-contract', 'desktop-core', 'desktop-adapters'].map(name => ['node_modules/@open-design/' + name + '/dist', 'packages/' + name]),
+];
+
+function debugId(script, js, map) {
+  const bytes = createHash('sha256').update(JSON.stringify([script, js, map])).digest();
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return [0, 4, 6, 8, 10].map((start, i) => bytes.toString('hex', start, [4, 6, 8, 10, 16][i])).join('-');
+}
+
+// Staging modifies only the package copy. Export later checks the exact same
+// bytes against the original compiler output before writing private files.
+export function indexScripts(root, app, output) {
+  const scripts = {};
+  for (const [prefix, owner] of modules) {
+    for (const rel of readdirSync(join(app, prefix), { recursive: true }).sort()) {
+      if (!rel.endsWith('.js')) continue;
+      const script = prefix + '/' + rel.split(sep).join('/');
+      if (script === catalog || script === adapter + 'build-destination.js') continue;
+      if (!/^[a-zA-Z0-9_@./-]+$/.test(script)) throw Error('Unexpected script name');
+      const file = join(root, owner, 'dist', rel);
+      const source = join(root, owner, 'src', rel.slice(0, -3) + '.ts');
+      const js = readFileSync(file, 'utf8');
+      const map = JSON.parse(readFileSync(file + '.map', 'utf8'));
+      if (map.version !== 3 || map.file !== basename(file) || map.sources.length !== 1 ||
+          resolve(dirname(file), map.sources[0]) !== source || !map.mappings) throw Error('Unexpected compiler map');
+      map.sources = [relative(root, source).split(sep).join('/')];
+      map.sourcesContent = [readFileSync(source, 'utf8')];
+      const id = debugId(script, js, map);
+      const stamped = js + '\n//# debugId=' + id + '\n';
+      const staged = join(app, script);
+      if (readFileSync(staged, 'utf8') !== (output ? stamped : js)) throw Error('Mismatched packaged script');
+      // Only static identifiers present in our own JS can become function labels.
+      const names = new Set();
+      for (const match of js.matchAll(/(?:\bfunction\s+|^\s*(?:async\s+)?)([A-Za-z_$][\w$]{0,79})\s*\(/gm)) names.add(match[1]);
+      scripts[script] = { id, names: [...names] };
+      if (!output) writeFileSync(staged, stamped);
+      else {
+        const dest = join(output, owner, 'dist', rel);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, stamped, { flag: 'wx' });
+        writeFileSync(dest + '.map', JSON.stringify({ ...map, debug_id: id }), { flag: 'wx' });
+      }
+    }
+  }
+  const manifest = 'export const scripts = ' + JSON.stringify(scripts) + ';\n';
+  if (!output) writeFileSync(join(app, catalog), manifest);
+  else if (readFileSync(join(app, catalog), 'utf8') !== manifest) throw Error('Mismatched Debug IDs');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const app = realpathSync(process.argv[2]);
+  const output = join(realpathSync(process.argv[3]), 'desktop-symbols');
+  if (!output.startsWith(app + sep) && !app.startsWith(output + sep)) {
+    mkdirSync(output, { mode: 0o700 });
+    indexScripts(resolve(import.meta.dirname, '../..'), app, output);
+  } else throw Error('Private maps must be outside the app');
+}
