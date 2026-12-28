@@ -305,46 +305,44 @@ it("loads only independent job pins and limits the public mount to explicitly ap
   }
 });
 
-it("cannot replay an old grant after a withdrawal checkpoint fails to commit and the process restarts", async t => {
+it("restarts during an interrupted poll using only a newly fetched grant", async t => {
   const f = fixture(t);
   await f.watcher.ready;
-  assert.ok(f.watcher.current());
-  f.pair = signed(3, []);
-  let failed = false;
-  f.host.save = value => {
-    assert.equal(value.config, 3);
-    failed = true;
-    throw Error("disk full");
-  };
-  await f.watcher.refresh();
-  assert.ok(failed);
-  assert.equal(f.watcher.current(), null);
-  f.watcher.dispose();
-  f.pair = signed(2);
-  const restarted = watchReportPolicy(source, { ...f.host, ...reportCheckpoint(join(f.root, "floor.json")) });
+  const fetch = f.host.fetch, stalled = Promise.withResolvers();
+  f.host.fetch = () => stalled.promise;
+  const pending = f.watcher.refresh();
+  const restarted = watchReportPolicy(source, { ...f.host, fetch, ...reportCheckpoint(join(f.root, "floor.json")) });
   t.after(() => restarted.dispose());
-  await restarted.ready;
   assert.equal(restarted.current(), null);
+  await restarted.ready;
+  assert.ok(restarted.current());
+  stalled.reject(Error("offline"));
+  await pending;
+  assert.equal(f.watcher.current(), null);
 });
 
-it("denies unchanged grants on unwritable storage and restores the floor on clean cancellation", async t => {
+it("revokes before writing, keeps the floor in memory on failure and retries on the next poll", async t => {
   const f = fixture(t);
   await f.watcher.ready;
-  const floor = f.host.load(), calls = f.calls;
-  const begin = f.host.begin;
-  f.host.begin = () => { throw Error("read only"); };
+  const save = f.host.save;
+  let active;
+  f.host.save = () => { active = f.watcher.current(); throw Error("disk full"); };
+  f.pair = signed(3, []);
+  await f.watcher.refresh();
+  assert.equal(active, null);
+  assert.equal(f.watcher.current(), null);
+  assert.equal(f.host.load().config, 2);
+  f.pair = signed(2);
   await f.watcher.refresh();
   assert.equal(f.watcher.current(), null);
-  assert.equal(f.calls, calls);
-  f.host.begin = begin;
+  f.pair = signed(4);
+  await f.watcher.refresh();
+  assert.equal(f.watcher.current(), null);
+  f.host.save = save;
   await f.watcher.refresh();
   assert.ok(f.watcher.current());
-  const response = Promise.withResolvers();
-  f.host.fetch = () => response.promise;
-  const pending = f.watcher.refresh();
-  assert.throws(() => f.host.load(), /Incomplete/);
-  f.watcher.dispose();
-  assert.deepEqual(reportCheckpoint(join(f.root, "floor.json")).load(), floor);
-  response.reject(Error("cancelled"));
-  await pending;
+  assert.equal(f.host.load().config, 4);
+  f.pair = signed(2);
+  await f.watcher.refresh();
+  assert.equal(f.watcher.current(), null);
 });

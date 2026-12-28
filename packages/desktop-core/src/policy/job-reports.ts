@@ -8,6 +8,7 @@ export function jobReportRetryable(error: CanonicalError): boolean {
 
 export interface JobResponseRef {
   readonly requestId: string;
+  readonly jobId?: string | undefined;
   readonly order: number;
   readonly at: number;
 }
@@ -24,7 +25,7 @@ export interface JobObservation {
   readonly updatedAt: number | undefined;
 }
 
-export type JobProof = JobObservation & Pick<JobResponseRef, "order" | "at"> & { readonly conflict?: true };
+export type JobProof = JobObservation & Pick<JobResponseRef, "order" | "at">;
 
 export function reduceJobProof(
   previous: JobProof | undefined, ref: JobResponseRef, observation: JobObservation,
@@ -37,7 +38,7 @@ export function reduceJobProof(
     if (previous.updatedAt !== next.updatedAt) return next.updatedAt > previous.updatedAt ? next : previous;
     if (previous.state && next.state && previous.state !== next.state) {
       const last = next.order > previous.order ? next : previous;
-      return { ...last, state: null, conflict: true };
+      return { ...last, state: null };
     }
   } else {
     // A progress row without a revision cannot undo a versioned terminal.
@@ -47,10 +48,10 @@ export function reduceJobProof(
   return next.order > previous.order ? next : previous;
 }
 
-// Until its revision is known, even an earlier request can change a
-// versioned outcome. Unversioned outcomes retain the request-order fallback.
-export function jobProofReady(proof: JobProof | undefined, reading: Iterable<number>): proof is JobProof {
+// A versioned terminal is final unless a conflict has already been observed.
+export function jobProofReady(proof: JobProof | undefined, reading: ReadonlySet<number>): proof is JobProof {
   if (!proof?.state) return false;
-  for (const order of reading) if (proof.updatedAt !== undefined || order > proof.order) return false;
+  if (proof.updatedAt !== undefined) return true;
+  for (const order of reading) if (order > proof.order) return false;
   return true;
 }

@@ -480,19 +480,23 @@ it("rejects duplicate or regressing sequences and terminal replays", async t => 
 });
 
 it("drops a delayed confirmation if the original account or grant changed", async t => {
-  for (const reason of ["switch", "revoke", "opt-out", "foreground"]) {
+  for (const reason of ["deliver", "switch", "workspace", "revoke", "opt-out", "foreground", "close"]) {
     const f = app(t), w = f.open(), pending = Promise.withResolvers();
     f.verified = pending.promise;
     await w.send();
-    const terminal = w.send(done);
+    const ack = await Promise.race([w.send(done), new Promise(resolve => setImmediate(resolve))]);
+    assert.deepEqual(ack, ok);
+    await denied(w.send({ ...done, seq: 3 }));
     assert.equal(f.proof.length, 1);
+    if (reason === "workspace") w.view.workspaceId = "changed";
+    if (reason === "close") w.reg.dispose();
     if (reason === "switch") w.view.hydrationId++;
     if (reason === "revoke") f.reports.revoke();
     if (reason === "opt-out") f.enabled = false;
     if (reason === "foreground") w.focused = true;
     pending.resolve(true);
-    await terminal;
-    assert.equal(f.notes.length, 0);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.notes.length, reason === "deliver" ? 1 : 0);
   }
 });
 
@@ -721,6 +725,7 @@ it("suppresses delivery when the shared login changed in another window or canno
     original.verified = identity;
     confirmation.resolve(true);
     await terminal;
+    await new Promise(resolve => setImmediate(resolve));
     assert.equal(original.view.workspaceId, "w");
     assert.equal(f.notes.length, 0);
   }

@@ -44,7 +44,7 @@ interface ReportWindow {
   view(): View | null;
   rechecking?(): Promise<void> | undefined;
   focused(): boolean;
-  verifyIdentity(action: "delivery" | "click"): Promise<boolean>;
+  verifyIdentity(): Promise<boolean>;
   focusOriginal(jobId: string): void;
   progress(samples: readonly (number | undefined)[]): void;
   notify(title: string, click: () => void): () => void;
@@ -75,7 +75,7 @@ interface WindowRegistration {
 }
 interface Entry {
   seq: number;
-  terminal: boolean;
+  terminal: boolean | "pending";
   sample?: Sample | undefined;
   times: number[];
   owners: Set<object>;
@@ -297,7 +297,7 @@ export class JobReports {
             if (pending) await pending;
             // Another window can switch the shared session without navigating
             // this one. Resolve the live identity after the result is proven.
-            if (!valid() || win.rechecking?.() || await win.verifyIdentity("delivery") !== true) return;
+            if (!valid() || win.rechecking?.() || await win.verifyIdentity() !== true) return;
             const now = host.now();
             this.budget = this.budget.filter((t) => t > now - 60_000);
             if (
@@ -328,7 +328,7 @@ export class JobReports {
                     if (!valid()) return;
                     continue;
                   }
-                  if (!valid() || !await win.verifyIdentity("click")) return;
+                  if (!valid() || !await win.verifyIdentity()) return;
                   if (host.resumed?.() || host.polling?.() || win.rechecking?.()) continue;
                   if (valid()) win.focusOriginal(input.jobId);
                   return;
@@ -338,7 +338,7 @@ export class JobReports {
             });
             notices.add(close);
           };
-          const accept = async (input: JobReport): Promise<void> => {
+          const accept = (input: JobReport): void => {
             if (!valid()) throw new CapabilityDenied("FORBIDDEN");
             const key = JSON.stringify([view.accountId, view.workspaceId, input.jobId]);
             const now = host.now();
@@ -363,7 +363,8 @@ export class JobReports {
             }
             entry.times.push(now);
             entry.seq = input.seq;
-            entry.terminal = terminal;
+            const confirm = terminal && input.state !== "CANCELLED" && samples.has(key);
+            entry.terminal = confirm ? "pending" : terminal;
             entry.owners.add(owner);
             keys.add(key);
             this.records.set(key, entry);
@@ -372,17 +373,15 @@ export class JobReports {
               entry.sample = { jobId: input.jobId, expires: now + 90_000, progress: input.progress };
               samples.set(key, entry.sample);
             } else entry.sample = undefined;
-            const confirm = terminal && input.state !== "CANCELLED" && samples.has(key);
             for (const refresh of this.redraw) refresh(key, confirm ? owner : undefined);
-            if (confirm && valid()) {
-              try {
-                await notify(input);
-              } catch {
-                console.warn("Desktop task notification unavailable.");
-              } finally {
-                if (ticket === epoch) host.forget?.(identity, input.jobId);
-              }
-            }
+            // Reject terminal replays, but acknowledge receipt without holding
+            // the report channel open while a late poll confirms this job.
+            if (confirm && valid()) void notify(input).catch(() => {
+              console.warn("Desktop task notification unavailable.");
+            }).finally(() => {
+              entry.terminal = true;
+              if (ticket === epoch) host.forget?.(identity, input.jobId);
+            });
           };
           const transport = new CapabilityIpcTransport();
           transport.register(
@@ -394,7 +393,7 @@ export class JobReports {
                 inputSchema: JobReportSchema,
                 outputSchema: z.null(),
                 async handle(call) {
-                  await accept(call.input);
+                  accept(call.input);
                   return null;
                 },
               },

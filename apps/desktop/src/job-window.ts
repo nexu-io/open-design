@@ -15,7 +15,7 @@ interface StudioBinding {
   probing(url: string): boolean;
   onSwitchStart(listener: () => void): () => void;
   notification(title: string): Notification;
-  verifyIdentity(action: "delivery" | "click"): Promise<boolean>;
+  verifyIdentity(): Promise<boolean>;
   reveal(jobId: string): void;
 }
 

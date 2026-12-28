@@ -40,12 +40,14 @@ export function networkReply(r: Reply): boolean {
     r.fromDiskCache === false && r.fromServiceWorker === false && !r.fromPrefetchCache;
 }
 
-function statusRequest(request: Traffic["request"], url: string): boolean {
+function statusRequest(request: Traffic["request"], url: string): { jobId?: string } | undefined {
   if (!request || request.method !== "POST" || request.url !== url ||
-      !request.postData || request.postData.length > 4096) return false;
+      !request.postData || request.postData.length > 4096) return;
   const body = parseJobObject(request.postData);
-  return body?.name === "openmotion_assets_use" && body.channel === "gui" &&
-    jobObject(body.arguments) && (body.arguments.action === "jobs" || body.arguments.action === "status");
+  if (body?.name !== "openmotion_assets_use" || body.channel !== "gui" || !jobObject(body.arguments)) return;
+  const { action, jobId } = body.arguments;
+  if (action === "jobs" || (action === "status" && jobId === undefined)) return {};
+  if (action === "status" && typeof jobId === "string" && jobId.length <= 256) return { jobId };
 }
 
 export interface JobEvidence {
@@ -68,7 +70,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     settle?: () => void;
   }
   const tracked = new Map<string, Slot>();
-  const requests = new Map<string, { kind: "document" | "query" | "result"; order: number }>();
+  const requests = new Map<string, { kind: "document" | "query" | "result"; order: number; jobId?: string }>();
   let order = 0;
   let recent: readonly JobResponseRef[] = [];
   let expiry: NodeJS.Timeout | undefined;
@@ -99,17 +101,13 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   }
   function verify() { void check().catch(revoke); }
   let epoch = 0;
-  // Keep Chromium request IDs only. No response body is fetched before an
-  // authorized active report, or retained for another registration.
+  // Keep request and execution IDs only. No response body is fetched before
+  // an authorized active report, or retained for another registration.
   function prune() {
     clearTimeout(expiry);
     const now = performance.now();
     recent = recentJobResponses(recent, now);
     if (recent[0]) expiry = setTimeout(prune, Math.ceil(recent[0].at + earlyJobResponseMs - now));
-  }
-  function* outstanding(slot: Slot) {
-    yield* slot.reading;
-    for (const request of requests.values()) if (request.kind !== "document") yield request.order;
   }
   async function read(ref: JobResponseRef, targets: [string, Slot][]) {
     try {
@@ -131,7 +129,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     } finally {
       for (const [, slot] of targets) {
         slot.reading.delete(ref.order);
-        if (jobProofReady(slot.proof, outstanding(slot))) slot.settle?.();
+        if (jobProofReady(slot.proof, slot.reading)) slot.settle?.();
       }
     }
   }
@@ -151,7 +149,8 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     prune();
     for (const ref of recent) {
       const seen = inspected.get(ref)!;
-      const targets = [...tracked].filter(([id]) => !seen.has(id));
+      const targets = [...tracked].filter(([id]) => !seen.has(id) &&
+        (ref.jobId === undefined || ref.jobId === id || ref.jobId === id.split("/")[2]));
       if (!targets.length) continue;
       for (const [id, slot] of targets) {
         seen.add(id);
@@ -177,7 +176,10 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       if (!committed && data.type === "Document" && data.request?.method === "GET" && data.request.url === url)
         requests.set(id, { kind: "document", order: 0 });
       if (committed && observing && page?.frameId === data.frameId && page.loaderId === data.loaderId &&
-          data.type === "Fetch" && statusRequest(data.request, api)) requests.set(id, { kind: "query", order: ++order });
+          data.type === "Fetch") {
+        const query = statusRequest(data.request, api);
+        if (query) requests.set(id, { kind: "query", order: ++order, ...query });
+      }
       return;
     }
     const request = requests.get(id);
@@ -188,7 +190,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
         name === "Network.requestServedFromCache") {
       requests.delete(id);
       if (request.kind === "result" && name === "Network.loadingFinished") {
-        const ref = { requestId: id, order: request.order, at: performance.now() };
+        const ref = { requestId: id, order: request.order, jobId: request.jobId, at: performance.now() };
         inspected.set(ref, new Set());
         recent = [...recent, ref];
         prune();
@@ -206,7 +208,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       verify();
     }
     if (request.kind === "query" && data.type === "Fetch" && page?.frameId === data.frameId &&
-        page.loaderId === data.loaderId && r.url === api && r.mimeType === "application/json") requests.set(id, { kind: "result", order: request.order });
+        page.loaderId === data.loaderId && r.url === api && r.mimeType === "application/json") requests.set(id, { ...request, kind: "result" });
   }
 
   client.attach();
@@ -251,21 +253,17 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     async confirm(input) {
       const slot = tracked.get(input.jobId);
       if (closed || !slot || slot.settle) return false;
-      // The page may receive JSON before loadingFinished. Wait for outstanding
-      // reads so an older body cannot win merely by resolving first.
-      if (!jobProofReady(slot.proof, outstanding(slot))) await new Promise<void>(resolve => {
-        // A same-revision contradiction needs a fresh poll. Allow Studio's
-        // 2.5 s history interval while staying inside the bridge ACK window.
-        let timeout = setTimeout(() => {
-          if (slot.proof?.conflict) timeout = setTimeout(resolve, 2500);
-          else resolve();
-        }, 1000);
+      const expires = performance.now() + 60_000;
+      // Reset, close and forget also settle this single waiter.
+      if (!jobProofReady(slot.proof, slot.reading)) await new Promise<void>(resolve => {
+        const timeout = setTimeout(resolve, 60_000);
         slot.settle = () => { clearTimeout(timeout); resolve(); };
       });
       if (closed || tracked.get(input.jobId) !== slot) return false;
       tracked.delete(input.jobId);
       const proof = slot.proof;
-      return jobProofReady(proof, outstanding(slot)) && proof.state === input.state && performance.now() - proof.at < 30_000;
+      const now = performance.now();
+      return now < expires && jobProofReady(proof, slot.reading) && proof.state === input.state && now - proof.at < 30_000;
     },
     close() {
       closed = true;

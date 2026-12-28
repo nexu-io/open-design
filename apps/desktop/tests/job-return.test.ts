@@ -131,7 +131,7 @@ it("drops stale completion on conflicting rows but preserves it across unrelated
     await f.exchange(query);
     await f.exchange(query, JSON.stringify(update));
     const confirmation = f.confirm();
-    t.mock.timers.tick(1000);
+    t.mock.timers.tick(60_000);
     assert.equal(await confirmation, expected);
   }
   const f = await observer(t);
@@ -224,8 +224,8 @@ it("keeps only eight recent response IDs for five seconds and clears them on doc
   await nextTurn();
   assert.equal(f.reads(), 8);
   const expired = f.confirm();
-  now += 1000;
-  t.mock.timers.tick(1000);
+  now += 60_000;
+  t.mock.timers.tick(60_000);
   assert.equal(await expired, false);
   for (const mode of ["expiry", "reset", "close"]) {
     const g = await observer(t, { track: false });
@@ -259,7 +259,7 @@ it("does not reuse a response across an identity reset or a retired tracking slo
     await nextTurn();
     assert.equal(await old, false);
     const next = f.confirm();
-    t.mock.timers.tick(1000);
+    t.mock.timers.tick(60_000);
     assert.equal(await next, false);
   }
 });
@@ -271,7 +271,7 @@ it("locks a confirmed terminal even if an older read stalls past the confirmatio
   await f.exchange(query, stale.promise);
   await f.exchange(query);
   const first = f.confirm();
-  t.mock.timers.tick(1000);
+  t.mock.timers.tick(60_000);
   assert.equal(await first, true);
   stale.resolve({ body: JSON.stringify({ job: { ...saved, state: "running" } }) });
   await nextTurn();
@@ -281,6 +281,7 @@ it("locks a confirmed terminal even if an older read stalls past the confirmatio
 const result = (state, updatedAt) => JSON.stringify({ job: { ...saved, state, updatedAt } });
 
 it("confirms the newer terminal once when a later query returns old progress first", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const [state, expected] of [["completed", "SUCCEEDED"], ["failed", "FAILED"]]) {
     for (const delayedBody of [false, true]) {
       const f = await observer(t);
@@ -289,6 +290,8 @@ it("confirms the newer terminal once when a later query returns old progress fir
       await f.exchange(query, result("running", 2));
       await nextTurn();
       const confirmed = f.evidence.confirm({ ...completed, state: expected });
+      t.mock.timers.tick(5001);
+      await nextTurn();
       if (delayedBody) body.resolve({ body: result(state, 3) });
       else await finish(result(state, 3));
       assert.equal(await confirmed, true);
@@ -297,29 +300,18 @@ it("confirms the newer terminal once when a later query returns old progress fir
   }
 });
 
-it("waits for both bodies and the next poll when the same revision contradicts itself", async t => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  for (const reverse of [false, true]) {
-    const f = await observer(t);
-    const slow = Promise.withResolvers();
-    const first = f.start(), second = f.start();
-    await (reverse ? second : first)(slow.promise);
-    await (reverse ? first : second)(result("completed", 3));
-    await nextTurn();
-    let settled = false;
-    const confirmed = f.confirm().finally(() => { settled = true; });
-    await nextTurn();
-    assert.equal(settled, false);
-    slow.resolve({ body: result("failed", 3) });
-    await nextTurn();
-    assert.equal(settled, false);
-    t.mock.timers.tick(2500);
-    await nextTurn();
-    assert.equal(settled, false);
-    await f.exchange(query, result("completed", 4));
-    assert.equal(await confirmed, true);
-    assert.equal(await f.confirm(), false);
-  }
+it("confirms immediately despite stalled queries and excludes another execution's status", async t => {
+  const f = await observer(t);
+  const other = JSON.stringify({ name: "openmotion_assets_use", channel: "gui", arguments: { action: "status", jobId: "other" } });
+  await f.exchange(other, result("failed", 4));
+  assert.equal(f.reads(), 0);
+  f.start(other);
+  await f.exchange(query, Promise.withResolvers().promise);
+  await f.exchange(query, result("completed", 3));
+  await f.exchange(query, Promise.withResolvers().promise);
+  await nextTurn();
+  assert.equal(await Promise.race([f.confirm(), nextTurn().then(() => "blocked")]), true);
+  assert.equal(await f.confirm(), false);
 });
 
 it("does not read or confirm history without an active registration", async t => {
@@ -330,16 +322,19 @@ it("does not read or confirm history without an active registration", async t =>
   assert.equal(await f.confirm(), false);
 });
 
-it("never confirms either side of an unresolved same-revision conflict", async t => {
+it("holds an observed same-revision conflict until a fresh poll or expiry", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  for (const state of ["SUCCEEDED", "FAILED"]) {
+  for (const state of ["SUCCEEDED", "FAILED"]) for (const resolved of [true, false]) {
     const f = await observer(t);
     await f.exchange(query, result("completed", 3));
     await f.exchange(query, result("failed", 3));
     await nextTurn();
     const confirmation = f.evidence.confirm({ ...completed, state });
-    t.mock.timers.tick(1000);
     t.mock.timers.tick(2500);
-    assert.equal(await confirmation, false);
+    assert.equal(await Promise.race([confirmation, nextTurn().then(() => "pending")]), "pending");
+    if (resolved) await f.exchange(query, result(state === "SUCCEEDED" ? "completed" : "failed", 4));
+    else t.mock.timers.tick(57_500);
+    assert.equal(await confirmation, resolved);
+    assert.equal(await f.confirm(), false);
   }
 });

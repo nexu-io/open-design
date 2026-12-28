@@ -258,6 +258,7 @@ app.whenReady().then(async () => {
   }) }).then(r => r.json())`);
   assert.ok((await send(1, "SUCCEEDED")).ok);
   assert.equal(bars.at(-1), -1);
+  for (let i = 0; i < 100 && !notes.length; i++) await delay(20);
   assert.equal(notes.length, 1);
   await js(`document.body.innerHTML =
     '<div tabindex="-1" data-od-job-id="opengame/image/other"></div>' +
@@ -316,6 +317,8 @@ app.whenReady().then(async () => {
     identityUnavailable = change === "unavailable";
     const before = identityChecks;
     await send(1, "SUCCEEDED");
+    for (let i = 0; i < 100 && await js("!!window.odJobsV1"); i++) await delay(20);
+    assert.equal(await js("typeof window.odJobsV1"), "undefined");
     assert.equal(identityChecks, before + 1);
     assert.equal(notes.length, 1);
     assert.equal(bars.at(-1), -1);
@@ -348,7 +351,7 @@ app.whenReady().then(async () => {
     const queued = await run(`(async () => {
       window.initial = odJobsV1;
       window.call = (action, id) => fetch("/studio/motion-api/phase1/call", {
-        method: "POST", body: JSON.stringify({ name:"openmotion_assets_use", channel:"gui", arguments:{ action, id } })
+        method: "POST", body: JSON.stringify({ name:"openmotion_assets_use", channel:"gui", arguments:{ action, jobId:id } })
       }).then(r => r.json());
       const { id } = await call("generate");
       window.execution = id;
@@ -374,6 +377,7 @@ app.whenReady().then(async () => {
     })()`), "lost the original channel or completion");
     assert.equal((await run('initial.report({ jobId, state:"SUCCEEDED", seq:2 })')).ok, false);
     assert.equal(progress.at(-1), -1);
+    for (let i = 0; i < 100 && notes.length === before; i++) await delay(20);
     assert.equal(notes.length, before + 1);
     assert.deepEqual(requests.slice(start), ["generate", "status"]);
     const note = notes.at(-1);
