@@ -1,0 +1,40 @@
+import type { LocalEngine, LocalRuntimeMode, LocalStartInput } from "@open-design/bridge-contract";
+
+export interface DriverProbe {
+  installed: boolean;
+  version: string | null;
+  compatible: boolean;
+  auth: "in" | "out" | "unknown";
+  models: string[];
+}
+export interface DriverMcp {
+  tools: { name: string; description: string; inputSchema: Record<string, unknown> }[];
+  call(name: string, args: object): Promise<{ success: boolean; contentItems: object[] }>;
+}
+export type DriverEvent = Record<string, string | boolean> & { type: string };
+export interface DriverInput {
+  cwd: string;
+  prompt: string;
+  model?: string | undefined;
+  reasoning?: string | undefined;
+  permissionMode: LocalRuntimeMode;
+  instructions: string;
+  skills: unknown;
+  mcp: DriverMcp;
+  resume?: string | undefined;
+  attachments?: LocalStartInput["attachments"];
+  // Synchronous, ordered stream. thread.started carries the private resume
+  // ID to the host. The host removes it before publishing the event.
+  event(value: DriverEvent): void;
+}
+export interface LocalRun {
+  // Resolve on success, reject on failure. The host emits the terminal event.
+  done: Promise<void>;
+  stop(): void;
+  respond(approvalId: string, allow: boolean): boolean;
+}
+export interface LocalAgentDriver {
+  id: LocalEngine;
+  probe(): Promise<DriverProbe>;
+  start(input: DriverInput, signal: AbortSignal): LocalRun;
+}
