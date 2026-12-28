@@ -35,6 +35,15 @@ export interface LocalRun {
 }
 export interface LocalAgentDriver {
   id: LocalEngine;
-  probe(): Promise<DriverProbe>;
+  probe(signal?: AbortSignal): Promise<DriverProbe>;
   start(input: DriverInput, signal: AbortSignal): LocalRun;
+}
+
+type FailureCode = "SIGNED_OUT" | "NOT_INSTALLED" | "INCOMPATIBLE" | "MODEL_UNAVAILABLE" | "INTERACTION_REQUIRED";
+export class DriverFailure extends Error {
+  readonly code: FailureCode;
+  constructor(code: FailureCode) {
+    super(code);
+    this.code = code;
+  }
 }

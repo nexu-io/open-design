@@ -153,15 +153,8 @@ export function killAgent(child: import("node:child_process").ChildProcess, env:
   } catch { child.kill("SIGKILL"); }
 }
 
-export function agentEnvironment(file: string): NodeJS.ProcessEnv {
-  return { PATH: [dirname(file), ...system].join(delimiter), ...(windows && { SystemRoot: dirname(system[0]!) }) };
-}
-
-export function runAgent(program: Program, home: string, cwd: string, command: Command, signal: AbortSignal):
-  Promise<string> {
-  signal.throwIfAborted();
-  const { file } = program;
-  const env: NodeJS.ProcessEnv = { HOME: home, ...agentEnvironment(file) };
+export function agentEnvironment(file: string, home: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { HOME: home, PATH: [dirname(file), ...system].join(delimiter) };
   // Claude Code uses USER to select the same Keychain account as the terminal.
   const accountKeys = windows ? ["USER", "LOGNAME", "USERNAME"] : ["USER", "LOGNAME"];
   for (const key of [...accountKeys, "CODEX_HOME", "CLAUDE_CONFIG_DIR", "SystemRoot", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
@@ -174,6 +167,14 @@ export function runAgent(program: Program, home: string, cwd: string, command: C
       if (username) for (const key of accountKeys) env[key] ??= username;
     } catch { /* Leave unavailable names unset. */ }
   }
+  return env;
+}
+
+export function runAgent(program: Program, home: string, cwd: string, command: Command, signal: AbortSignal):
+  Promise<string> {
+  signal.throwIfAborted();
+  const { file } = program;
+  const env = agentEnvironment(file, home);
   return new Promise((resolve, reject) => {
     const child = spawn(file, invocation(program, command).slice(1), { cwd, env, windowsHide: true, shell: false,
       detached: !windows, stdio: ["ignore", "pipe", "pipe"] });

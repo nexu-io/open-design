@@ -28,6 +28,9 @@ export type HostInfo = {
   readonly platform: "darwin" | "win32" | "linux";
   readonly arch: "arm64" | "x64";
   readonly features: readonly string[];
+  readonly localAgents?: readonly {
+    id: import("./local-agent.js").LocalEngine; version: string | null; auth: "in" | "unknown"; models: readonly string[];
+  }[] | undefined;
   readonly safeMode: boolean;
 };
 
@@ -38,6 +41,10 @@ export const HostInfoSchema: z.ZodType<HostInfo> = z.strictObject({
   platform: z.enum(["darwin", "win32", "linux"]),
   arch: z.enum(["arm64", "x64"]),
   features: z.array(z.string().min(1)),
+  localAgents: z.array(z.strictObject({
+    id: z.enum(["codex", "claude", "antigravity"]), version: z.string().max(64).nullable(),
+    auth: z.enum(["in", "unknown"]), models: z.array(z.string().max(128)).max(100),
+  })).max(3).optional(),
   safeMode: z.boolean(),
 });
 

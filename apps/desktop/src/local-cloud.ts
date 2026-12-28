@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { CapabilityDenied } from "./ipc-transport.js";
 import { z } from "zod";
 import type { LocalStartInput } from "@open-design/bridge-contract";
 import { localJson } from "./local-http.js";
@@ -10,20 +12,22 @@ const mcp = z.object({
   expiresAt: z.union([z.number(), z.string()]).transform(value => typeof value === "string" ? Date.parse(value) : value)
     .refine(time => Number.isFinite(time) && time > Date.now()),
 });
+const cursor = z.union([z.string().min(1).max(256), z.int().nonnegative()]).optional();
 const grant = z.object({
-  turnId, instructions: z.string(), skills: z.unknown().optional(), context: z.unknown().optional(), mcp,
+  turnId, historyCursor: cursor, instructions: z.string(), skills: z.unknown().optional(), context: z.unknown().optional(), mcp,
 });
 const tools = z.object({ tools: z.array(z.object({
   name: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/), description: z.string().default(""),
   inputSchema: z.record(z.string(), z.unknown()),
 })).max(256) });
 const result = z.object({
-  isError: z.boolean().optional(), content: z.array(z.object({
+  isError: z.boolean().optional(), structuredContent: z.unknown().optional(), content: z.array(z.object({
     type: z.string(), text: z.string().optional(), mimeType: z.string().optional(), data: z.string().optional(),
   })),
 });
 export interface LocalGrant {
   turnId: string;
+  historyCursor?: string | number | undefined;
   instructions: string;
   skills?: unknown;
   context?: unknown;
@@ -36,10 +40,10 @@ export interface Cloud {
   verify(signal: AbortSignal): Promise<void>;
   create(input: LocalStartInput): Promise<LocalGrant>;
   renew(signal: AbortSignal): Promise<number>;
-  list(signal: AbortSignal): Promise<import("./codex-turns.js").CodexTurn["tools"]>;
+  list(signal: AbortSignal): Promise<import("./local-driver.js").DriverMcp["tools"]>;
   call(name: string, args: object, signal: AbortSignal): Promise<{ success: boolean; contentItems: object[] }>;
   save(events: LocalEvent[], signal: AbortSignal): Promise<number>;
-  finish(status: Outcome, threadId: string | undefined, signal: AbortSignal): Promise<void>;
+  finish(status: Outcome, signal: AbortSignal, localFilesChanged?: boolean, error?: string): Promise<string | number | undefined>;
 }
 
 // Session and tool credentials have disjoint audiences. Only host code builds
@@ -47,9 +51,9 @@ export interface Cloud {
 export function localCloud(account: string, workspace: string, cookie: string): Cloud {
   const headers = { Cookie: "om_session=" + cookie, Origin: new URL(studio).origin };
   let base = "", lease: LocalGrant["mcp"] | undefined;
-  let sequence = 0;
+  let sequence = 0, attemptId = "";
   function post(path: string, body: object, signal: AbortSignal) {
-    return localJson(base + path, headers, AbortSignal.any([signal, AbortSignal.timeout(5000)]), body);
+    return localJson(base + path, headers, AbortSignal.any([signal, AbortSignal.timeout(5000)]), { ...body, attemptId });
   }
   async function rpc(method: string, params: object, signal: AbortSignal, notification = false): Promise<unknown> {
     if (!lease || Date.now() >= lease.expiresAt) throw Error("Expired MCP lease");
@@ -59,7 +63,11 @@ export function localCloud(account: string, workspace: string, cookie: string): 
     }, AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
     { jsonrpc: "2.0", ...(!notification && { id }), method, params });
     if (notification) return;
-    return z.object({ id: z.literal(id), result: z.unknown() }).parse(reply).result;
+    const response = z.object({ id: z.literal(id), result: z.unknown().optional(), error: z.unknown().optional() }).parse(reply);
+    if (response.error && method === "tools/call")
+      return { isError: true, content: [{ type: "text", text: JSON.stringify(response.error) }] };
+    if (response.error) throw Error("MCP request failed");
+    return response.result;
   }
   return {
     async verify(signal) {
@@ -70,7 +78,13 @@ export function localCloud(account: string, workspace: string, cookie: string): 
     async create(input) {
       base = studio + "cloud-api/super-agent/chats/" + input.chatId + "/local-turns";
       // Let an in-flight reservation settle even on Stop so we can finish it.
-      const response = await post("", { requestId: input.requestId, engine: "codex" }, AbortSignal.timeout(2000));
+      attemptId = randomUUID();
+      const { requestId, engine, prompt, model, reasoning, attachments } = input;
+      const reserve = () => post("", { requestId, engine, prompt, model, reasoning, attachments }, AbortSignal.timeout(2000));
+      const response = await reserve().catch(error => {
+        if (error instanceof CapabilityDenied && error.code !== "TRANSIENT_IO") throw error;
+        return reserve(); // Same in-memory attempt, even if the first response was lost.
+      });
       const id = z.object({ turnId }).parse(response).turnId;
       base += "/" + id;
       const parsed = grant.safeParse(response);
@@ -94,17 +108,21 @@ export function localCloud(account: string, workspace: string, cookie: string): 
     },
     async call(name, args, signal) {
       const reply = result.parse(await rpc("tools/call", { name, arguments: args }, signal));
-      return { success: !reply.isError, contentItems: reply.content.map(item =>
+      const contentItems: object[] = reply.content.map(item =>
         item.type === "image" && item.data && /^image\/(png|jpeg|webp)$/.test(item.mimeType ?? "")
           ? { type: "inputImage", imageUrl: "data:" + item.mimeType + ";base64," + item.data }
-          : { type: "inputText", text: item.text ?? "" }) };
+          : { type: "inputText", text: item.text ?? "" });
+      if (reply.structuredContent !== undefined)
+        contentItems.push({ type: "inputText", text: JSON.stringify(reply.structuredContent) });
+      return { success: !reply.isError, contentItems };
     },
     async save(events, signal) {
       return z.object({ ackSeq: z.int().nonnegative() }).parse(await post("/events", { events }, signal)).ackSeq;
     },
-    async finish(status, threadId, signal) {
+    async finish(status, signal, localFilesChanged = false, error) {
       lease = undefined;
-      await post("/finish", { status, threadId, ...(status === "failed" && { error: "Local Codex failed" }) }, signal);
+      const result = await post("/finish", { status, localFilesChanged, ...(status === "failed" && { error }) }, signal);
+      return z.object({ historyCursor: cursor }).parse(result).historyCursor;
     },
   };
 }

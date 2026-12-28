@@ -9,6 +9,19 @@ import type { LocalEvent } from "./local-cloud.js";
 // or general IPC are exported to the website.
 function receive(key: string) {
   if (window !== top || !navigator.serviceWorker || navigator.serviceWorker.controller) return false;
+  // Consume one recent trusted action for a send. This limits
+  // unattended calls but does not authenticate the page's displayed prompt.
+  let lastAction = -Infinity;
+  function action(event: Event) {
+    if (!event.isTrusted || !document.hasFocus() || document.hidden) return;
+    if (event instanceof KeyboardEvent && (event.repeat || !["Enter", " "].includes(event.key))) return;
+    lastAction = performance.now();
+  }
+  function consume() {
+    const elapsed = performance.now() - lastAction;
+    lastAction = -Infinity;
+    return document.hasFocus() && !document.hidden && elapsed >= 0 && elapsed < 2000;
+  }
   const queue: string[] = [];
   let pending: ((value: string | null) => void) | undefined;
   function message(event: MessageEvent) {
@@ -24,17 +37,21 @@ function receive(key: string) {
   function send(value: object) { window.postMessage({ key, ...value }, location.origin); }
   function close() {
     window.removeEventListener("message", message);
+    window.removeEventListener("click", action, true);
+    window.removeEventListener("keydown", action, true);
     navigator.serviceWorker.removeEventListener("controllerchange", close);
     window.removeEventListener("pagehide", close);
     Reflect.deleteProperty(window, key);
     send({ closed: true });
     pending?.(null);
   }
+  window.addEventListener("click", action, true);
+  window.addEventListener("keydown", action, true);
   window.addEventListener("message", message);
   window.addEventListener("pagehide", close);
   navigator.serviceWorker.addEventListener("controllerchange", close);
   Object.defineProperty(window, key, { configurable: true, value: {
-    close, send, read: () => queue.shift() ?? new Promise(resolve => { pending = resolve; }),
+    close, send, consume, read: () => queue.shift() ?? new Promise(resolve => { pending = resolve; }),
   } });
   return true;
 }
@@ -99,6 +116,11 @@ export function localChannel(
       if (!current() || typeof text !== "string" || text.length > 131072) return;
       const raw = parseJobObject(text);
       if (!raw || !Number.isSafeInteger(raw.id) || typeof raw.name !== "string") continue;
+      if (raw.name === "localAgent.v1.start" &&
+          !await isolated(ref + "consume()")) {
+        await isolated(ref + "send(" + JSON.stringify({ id: raw.id, reply: { ok: false } }) + ")");
+        continue;
+      }
       const result = await invoke(raw.name, raw.input);
       if (!current()) return;
       const reply = result.ok ? result : { ok: false, error: { code: result.error.code } };

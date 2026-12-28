@@ -1,4 +1,4 @@
-import { stopStudioCodex, runningCodex, confirmCodexQuit } from "./local-agent.js";
+import { stopLocalAgent, runningLocalAgent, confirmLocalQuit } from "./local-agent.js";
 import { attachEditorHide } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { useChinese } from "./native-options.js";
@@ -146,7 +146,7 @@ export function attachQuit(
     try {
       if (canRestartForUpdate({
         direct: downloads.directCount, children: downloads.children.size, saving: downloads.pending !== undefined || downloads.saveCount > 0,
-        connecting: connectingAgent() || runningCodex(runtime), changing: hasAgentChanges(),
+        connecting: connectingAgent() || runningLocalAgent(runtime), changing: hasAgentChanges(),
       })) return true;
     } catch { /* Unknown activity must keep the window open. */ }
     onBusy?.();
@@ -206,7 +206,7 @@ export function attachQuit(
   let validLeave: (() => boolean) | undefined;
   guardClose(win, runtime, (until, valid) => { flushUntil = until; validLeave = valid; begin(false); }, resume, {
     locked: () => updateLocked(runtime), restarting: () => intent === "restart",
-  }, { confirm: () => confirmDownloads(win, downloads) && confirmCodexQuit(win, runtime, zh), revision: () => downloads.admissions ?? 0 },
+  }, { confirm: () => confirmDownloads(win, downloads) && confirmLocalQuit(win, runtime, zh), revision: () => downloads.admissions ?? 0 },
   group && { windows, busy: () => group.closingOne || group.switching && group.editors.size > 1,
     closeOne: action => fireAndLog(closeOne(action), "close_window") });
 
@@ -280,7 +280,7 @@ export function attachQuit(
       const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : prevalidated ? "auto-update" : "user-quit", webContentsIds: [], monotonicNowMs: started });
       flushUntil = flushDeadline(effects, started);
     }
-    const codex = stopStudioCodex(runtime);
+    const localTurn = stopLocalAgent(runtime);
     const { attempt } = getState().quit;
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
@@ -305,7 +305,7 @@ export function attachQuit(
     const pending = downloads.pending;
     if (interactive) for (const editor of windows()) if (!editor.isDestroyed()) editor.destroy();
     const stopping = Promise.allSettled([
-      codex,
+      localTurn,
       ...Array.from(children, child => stopChild(child, fast ? 200 : 1500, expedite.signal)),
       pending,
     ]).then(results => { if (results.some(result => result.status === "rejected")) ok = false; });

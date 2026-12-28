@@ -1,62 +1,117 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir, homedir } from "node:os";
+import { join } from "node:path";
+import { DriverFailure } from "./local-driver.js";
+import type { DriverInput, DriverProbe, LocalAgentDriver } from "./local-driver.js";
 import { z } from "zod";
-import { startCodexWorker, CodexSignedOut, type CodexMessage, type CodexWorker } from "@open-design/desktop-adapters";
+import { findAgent, runAgent, startCodexWorker, CodexUnavailable, CodexSignedOut, type CodexMessage, type CodexWorker } from "@open-design/desktop-adapters";
 
 const id = z.string().min(1).max(256);
 const object = z.record(z.string(), z.unknown());
-export interface CodexTurn {
-  prompt: string;
-  instructions: string;
-  model?: string | undefined;
-  reasoning?: string | undefined;
-  tools: { name: string; description: string; inputSchema: Record<string, unknown> }[];
+async function initialize(worker: CodexWorker): Promise<DriverProbe["auth"]> {
+  await worker.request("initialize", {
+    clientInfo: { name: "opendesign_desktop", version: "1.0.0" }, capabilities: { experimentalApi: true },
+  });
+  worker.send({ method: "initialized" });
+  const status = z.object({ authMethod: id.nullish(), requiresOpenaiAuth: z.boolean().optional() })
+    .parse(await worker.request("getAuthStatus", { includeToken: false, refreshToken: false }));
+  if (status.authMethod) return "in";
+  // Custom providers may handle auth outside OpenAI's account manager.
+  return status.requiresOpenaiAuth === false ? "unknown" : "out";
 }
 
-export interface CodexSink {
-  event(value: Record<string, string | boolean>): void;
-  tool(name: string, args: object): Promise<{ success: boolean; contentItems: object[] }>;
-  confirm(kind: "command" | "file", summary: string): Promise<boolean>;
+async function probe(parent?: AbortSignal): Promise<DriverProbe> {
+  const home = homedir();
+  const program = await findAgent("codex", home);
+  const info: DriverProbe = { installed: !!program, compatible: false, version: null, auth: "unknown", models: [] };
+  if (!program) return info;
+  const cwd = await mkdtemp(join(tmpdir(), "od-codex-probe-"));
+  const stop = new AbortController();
+  const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(12000), ...parent ? [parent] : []]);
+  let worker: CodexWorker | undefined;
+  try {
+    const version = await runAgent(program, home, cwd, "version", signal);
+    info.version = /^codex-cli ([0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?)$/i.exec(version.trim())?.[1] ?? null;
+    worker = await startCodexWorker(cwd, signal, () => {});
+    info.auth = await initialize(worker);
+    if (info.auth !== "out") {
+      const result = z.object({ data: z.array(z.object({ id: z.string(), hidden: z.boolean().optional() })) })
+        .parse(await worker.request("model/list", { limit: 50 }));
+      info.models = result.data.filter(model => !model.hidden && /^[a-zA-Z0-9._-]{1,100}$/.test(model.id))
+        .slice(0, 50).map(model => model.id);
+    }
+    info.compatible = !!info.version;
+  } catch { info.compatible = false; }
+  finally {
+    stop.abort();
+    await worker?.closed;
+    await rm(cwd, { recursive: true, force: true });
+  }
+  return info;
 }
 
-// One ephemeral process per turn. Cloud history is supplied as context.
-// Untrusted thread IDs and project paths never select a local session or cwd.
-export async function runCodex(
-  home: string, signal: AbortSignal, turn: CodexTurn, sink: CodexSink,
-): Promise<void> {
+// T3 Code's full-access policy leaves managed restrictions to the provider.
+const approvalPolicy = { granular: {
+  mcp_elicitations: true, request_permissions: false, rules: false, sandbox_approval: false, skill_approval: false,
+} };
+
+export const codexDriver: LocalAgentDriver = {
+  id: "codex",
+  probe,
+  start(input, signal) {
+    const stop = new AbortController();
+    return {
+      done: runCodex(input, AbortSignal.any([signal, stop.signal])),
+      stop: () => stop.abort(),
+      respond: () => false,
+    };
+  },
+};
+
+async function runCodex(turn: DriverInput, signal: AbortSignal): Promise<void> {
   const stop = new AbortController();
   const until = AbortSignal.any([signal, stop.signal]);
   let worker: CodexWorker | undefined;
   const done = Promise.withResolvers<boolean>();
   let queue = Promise.resolve(), pending = 0;
-  let threadId = "";
+  let threadId = "", interaction = false;
   const fail = (): void => done.resolve(false);
   async function receive({ id: rpcId, method, params: p }: CodexMessage): Promise<void> {
     if (!worker || until.aborted) return;
     if (method === "account/updated" && !p?.authMode) return fail();
     const matches = threadId && p?.threadId === threadId;
     if (rpcId !== undefined) {
-      if (matches && method === "item/tool/call" && typeof p.tool === "string" && turn.tools.some(t => t.name === p.tool)) {
+      if (matches && method === "item/tool/call" && typeof p.tool === "string" && turn.mcp.tools.some(t => t.name === p.tool)) {
         const callId = id.parse(p.callId);
-        sink.event({ type: "tool.started", callId, tool: p.tool });
-        const result = await sink.tool(p.tool, object.parse(p.arguments));
+        turn.event({ type: "tool.started", callId, tool: p.tool });
+        const result = await turn.mcp.call(p.tool, object.parse(p.arguments));
         if (until.aborted) return;
-        sink.event({ type: "tool.finished", callId, tool: p.tool, ok: result.success });
+        turn.event({ type: "tool.finished", callId, tool: p.tool, ok: result.success });
         worker.send({ id: rpcId, result });
-      } else if (matches && (method === "item/commandExecution/requestApproval" || method === "item/fileChange/requestApproval")) {
-        const command = method.includes("commandExecution");
-        const summary = command ? p.command : p.reason;
-        const allow = !p.grantRoot && !p.additionalPermissions && !p.networkApprovalContext &&
-          typeof summary === "string" && summary.length > 0 && summary.length <= 2048 &&
-          await sink.confirm(command ? "command" : "file", summary);
-        if (!until.aborted) worker.send({ id: rpcId, result: { decision: allow ? "accept" : "decline" } });
-      } else worker.send({ id: rpcId, error: { code: -32601, message: "Unsupported request" } });
+      } else {
+        interaction = true;
+        worker.send({ id: rpcId, error: { code: -32601, message: "Unsupported interactive request" } });
+        fail();
+      }
       return;
     }
     if (!matches) return;
+    if (method === "item/started" || method === "item/completed") {
+      const tool = z.object({ id, type: z.enum(["commandExecution", "fileChange", "mcpToolCall"]), status: z.string().optional() }).safeParse(p.item);
+      if (tool.success) {
+        const { type, status, id: callId } = tool.data;
+        const category = type === "commandExecution" ? "command" : type === "fileChange" ? "file_edit" : "mcp";
+        const start = method === "item/started";
+        turn.event({ type: start ? "tool.started" : "tool.finished", tool: type, callId, category,
+          ...(!start && { ok: status === "completed" }) });
+        return;
+      }
+    }
     if (method === "item/agentMessage/delta" && typeof p.delta === "string") {
-      sink.event({ type: "message.delta", messageId: id.parse(p.itemId), delta: p.delta });
+      turn.event({ type: "message.delta", messageId: id.parse(p.itemId), delta: p.delta });
     } else if (method === "item/completed") {
       const item = z.object({ type: z.literal("agentMessage"), id, text: z.string(), phase: z.string().nullish() }).safeParse(p.item);
-      if (item.success) sink.event({ type: "message.complete", messageId: item.data.id, text: item.data.text,
+      if (item.success) turn.event({ type: "message.complete", messageId: item.data.id, text: item.data.text,
         ...(item.data.phase && { phase: item.data.phase }) });
     } else if (method === "turn/completed") {
       done.resolve(z.object({ status: z.literal("completed") }).safeParse(p.turn).success);
@@ -64,29 +119,45 @@ export async function runCodex(
   }
 
   try {
-    worker = await startCodexWorker(home, until, message => {
+    worker = await startCodexWorker(turn.cwd, until, message => {
       if (++pending > 256) return fail();
       queue = queue.then(() => receive(message)).catch(fail).finally(() => { pending--; });
     });
     void worker.closed.then(fail);
-    await worker.request("initialize", {
-      clientInfo: { name: "opendesign_desktop", version: "1.0.0" }, capabilities: { experimentalApi: true },
+    if (await initialize(worker) === "out") throw new CodexSignedOut();
+    const model = turn.model === "default" ? undefined : turn.model;
+    if (model) {
+      const list = z.object({ data: z.array(z.object({ id })) }).parse(await worker.request("model/list", { limit: 50 }));
+      if (!list.data.some(entry => entry.id === model)) throw new DriverFailure("MODEL_UNAVAILABLE");
+    }
+    const options = {
+      cwd: worker.cwd, sandbox: "danger-full-access", approvalPolicy, approvalsReviewer: "user",
+      developerInstructions: [turn.instructions, JSON.stringify(turn.skills)].filter(Boolean).join("\n"),
+      ...(model && { model }),
+    };
+    let result: unknown;
+    if (turn.resume) {
+      try { result = await worker.request("thread/resume", { ...options, threadId: turn.resume, excludeTurns: true }); }
+      catch { until.throwIfAborted(); } // An expired session can restart with the supplied cloud history.
+    }
+    result ??= await worker.request("thread/start", {
+      ...options, allowProviderModelFallback: false, dynamicTools: turn.mcp.tools.map(tool => ({ ...tool, type: "function" })),
     });
-    worker.send({ method: "initialized" });
-    const status = await worker.request("getAuthStatus", { includeToken: false, refreshToken: false });
-    if (!z.object({ authMethod: id }).safeParse(status).success) throw new CodexSignedOut();
-    const result = await worker.request("thread/start", {
-      cwd: worker.cwd, ephemeral: true, environments: [], sandbox: "read-only", approvalPolicy: "on-request",
-      developerInstructions: turn.instructions, dynamicTools: turn.tools.map(tool => ({ ...tool, type: "function" })),
-      ...(turn.model && turn.model !== "default" && { model: turn.model }),
-    });
-    threadId = z.object({ thread: z.object({ id }) }).parse(result).thread.id;
-    sink.event({ type: "thread.started", threadId });
+    const thread = z.object({ model: z.string().optional(), thread: z.object({ id }) }).parse(result);
+    if (model && thread.model !== model) throw new DriverFailure("MODEL_UNAVAILABLE");
+    threadId = thread.thread.id;
+    turn.event({ type: "thread.started", threadId });
     await worker.request("turn/start", {
-      threadId, input: [{ type: "text", text: turn.prompt }],
+      threadId, sandboxPolicy: { type: "dangerFullAccess" }, approvalPolicy, approvalsReviewer: "user",
+      input: [{ type: "text", text: turn.prompt + (turn.attachments?.length ? "\n" + JSON.stringify(turn.attachments) : "") }],
       effort: turn.reasoning && turn.reasoning !== "default" ? turn.reasoning : null,
     });
     if (!await done.promise) throw Error("Local turn failed");
+  } catch (error) {
+    if (interaction) throw new DriverFailure("INTERACTION_REQUIRED");
+    if (error instanceof CodexUnavailable) throw new DriverFailure("NOT_INSTALLED");
+    if (error instanceof CodexSignedOut) throw new DriverFailure("SIGNED_OUT");
+    throw error;
   } finally {
     stop.abort();
     await worker?.closed;

@@ -1,5 +1,5 @@
 import { attachLocalAgent } from "./local-view.js";
-import { stopStudioCodex } from "./local-agent.js";
+import { stopLocalAgent } from "./local-agent.js";
 import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
@@ -91,7 +91,7 @@ export async function openAccountWindows(
     const editors = group.editors;
     const bar = nativeProgress(win);
     jobs?.attach(win, bar);
-    attachLocalAgent(win, runtime, ready, zh);
+    attachLocalAgent(win, runtime, ready);
     editors.set(win, attachDownloads(win, runtime.manifest.storageOrigins, runtime, bar));
     const downloads = allDownloads(editors, runtime);
     const detachProjects = attachProjectWindows(win, zh, group.owners, () => ready() && !runtime.getState().boot.safeModeActive &&
@@ -125,7 +125,7 @@ export async function openAccountWindows(
     }
 
     async function change(signal: AbortSignal, switchAccount: boolean): Promise<void> {
-      const stopping = stopStudioCodex(runtime);
+      const stopping = stopLocalAgent(runtime);
       if (stopping) await stopping;
       if (signal.aborted || win.isDestroyed()) return;
       const candidate = await requestLogin(win, zh, signal, switchAccount);

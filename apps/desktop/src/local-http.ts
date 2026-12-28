@@ -1,3 +1,4 @@
+import { CapabilityDenied } from "./ipc-transport.js";
 import { request } from "node:https";
 import type { IncomingMessage } from "node:http";
 
@@ -14,7 +15,8 @@ function jsonRequest(
     req.once("response", response => {
       if (![200, 201, 202, 204].includes(response.statusCode ?? 0)) {
         response.destroy();
-        reject(Error("Studio request rejected"));
+        const status = response.statusCode ?? 0;
+        reject(new CapabilityDenied(status === 409 ? "CONFLICT" : status >= 500 ? "TRANSIENT_IO" : "FORBIDDEN"));
       } else resolve(response);
     });
     req.end(body && JSON.stringify(body));

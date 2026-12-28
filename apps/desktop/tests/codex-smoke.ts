@@ -1,5 +1,5 @@
 // Development Electron, real local Codex, loopback Studio and model fixtures.
-// All substitutions live outside dist. Never open the host's Codex profile.
+// A separate explicit --live-codex run uses the existing ChatGPT login and real model.
 import assert from "node:assert/strict";
 import { app, dialog, BrowserWindow } from "electron";
 import { createHash, generateKeyPairSync, X509Certificate, randomUUID } from "node:crypto";
@@ -9,13 +9,20 @@ import { createServer } from "node:http";
 import { createServer as https } from "node:https";
 import { evaluatePolicyCore, signPolicyEnvelope } from "@open-design/desktop-core";
 import { registerHooks } from "node:module";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 
-globalThis.fixtureChild = child => {
+const live = process.argv.includes("--live-codex");
+const marker = "studio-" + randomUUID().slice(0, 8);
+const seen = new Set<string>();
+globalThis.fixtureChild = (child, options) => {
+  if (options.cwd.includes("od-codex-probe-")) return;
+  assert.ok(options.cwd.startsWith(realpathSync(data) + "/codex-chats/"));
+  seen.add(options.cwd);
+  assert.ok(!JSON.stringify(options.env).includes(token));
   childCount++;
   child.once("exit", () => { childExited = true; exits++; });
 };
@@ -29,11 +36,52 @@ registerHooks({
           return send(url.replace("https://open-design.ai", globalThis.fixtureOrigin), options);
         }`;
     }
+    if (live && name === "@open-design/desktop-adapters" && context.parentURL?.endsWith("/codex-turns.js")) {
+      const source = import.meta.resolve("@open-design/desktop-adapters");
+      code = `export * from "${source}";
+        import { startCodexWorker as start } from "${source}";
+        export async function startCodexWorker(...args) {
+          const receive = args[2];
+          args[2] = message => {
+            if (message.method === "error" || message.method === "turn/completed") {
+              const error = message.params?.turn?.error ?? message.params?.error;
+              if (error) {
+                const tag = error.codexErrorInfo;
+                const code = typeof tag === "string" ? tag : Object.keys(tag ?? {})[0];
+                console.log("Provider failure", /^[a-zA-Z]{1,40}$/.test(code ?? "") ? code : "unclassified",
+                  String(error.message).match(/401|403|404|429|timed out|network|blocked|invalid|expired|unsupported|not supported|rate limit/ig));
+              }
+            }
+            receive(message);
+          };
+          const worker = await start(...args);
+          const request = worker.request;
+          worker.request = async (name, data) => {
+            const result = await request(name, data);
+            if (name === "getAuthStatus") {
+              if (result.authMethod !== "chatgpt") throw Error("Expected ChatGPT login");
+              console.log("Verified ChatGPT login via Codex");
+            }
+            if (name === "thread/start") {
+              if (result.model !== data.model) throw Error("Unexpected model");
+              console.log("Confirmed requested model", result.model);
+            }
+            return result;
+          };
+          return worker;
+        }`;
+    }
     if (name === "node:child_process" && context.parentURL?.endsWith("/codex-worker.js")) {
       code = `import {spawn as run} from "node:child_process";
         export function spawn(file, args, options) {
-          const child = run(file, [...args, "-c", 'openai_base_url="' + globalThis.fixtureOrigin + '/v1"'], options);
-          globalThis.fixtureChild(child);
+          if (${live}) {
+            options.env.CODEX_REFRESH_TOKEN_URL_OVERRIDE = "about:blank";
+            // Explicitly select the ChatGPT provider for this verification run
+            // even on a workstation whose CLI defaults to a custom provider.
+            args = [...args, "-c", 'model_provider="openai"'];
+          } else args = [...args, "-c", 'openai_base_url="' + globalThis.fixtureOrigin + '/v1"'];
+          const child = run(file, args, options);
+          globalThis.fixtureChild(child, options);
           return child;
         }`;
     }
@@ -46,8 +94,10 @@ const root = mkdtempSync(join(tmpdir(), "desktop-codex-smoke-"));
 app.setPath("userData", root);
 app.commandLine.appendSwitch("lang", "en-US");
 const config = dirname(agentPaths().codex);
-assert.ok(config.startsWith(tmpdir()) && config.endsWith("/isolated"), "Launch with CODEX_HOME=$(mktemp -d)/isolated");
-mkdirSync(config);
+if (!live) {
+  assert.ok(config.startsWith(tmpdir()) && config.endsWith("/isolated"), "Launch with CODEX_HOME=$(mktemp -d)/isolated");
+  mkdirSync(config);
+}
 const data = join(root, "unified-v1");
 mkdirSync(data);
 writeFileSync(join(data, "studio-profiles.json"), JSON.stringify({
@@ -59,20 +109,23 @@ const prefix = program.script ? [program.script] : [];
 const env = { HOME: root, CODEX_HOME: config, PATH: "/usr/bin:/bin" };
 const version = execFileSync(program.file, [...prefix, "--version"], { env, cwd: root, encoding: "utf8" });
 console.log("Found", version.trim());
-execFileSync(program.file, [...prefix, "login", "--with-api-key"], {
-  env, cwd: root, input: randomUUID(), stdio: ["pipe", "ignore", "ignore"],
-});
-const poison = "this is invalid TOML";
-writeFileSync(join(config, "config.toml"), poison);
+const preference = 'model_reasoning_effort = "low"';
+if (!live) {
+  execFileSync(program.file, [...prefix, "login", "--with-api-key"], {
+    env, cwd: root, input: randomUUID(), stdio: ["pipe", "ignore", "ignore"],
+  });
+  writeFileSync(join(config, "config.toml"), preference);
+}
+const artifact = join(root, "fixture-project.txt");
 const studio = "https://open-design.ai/studio/";
-const token = randomUUID();
+let token = randomUUID();
 const completed = Promise.withResolvers<void>();
 const tool = Promise.withResolvers<void>();
 const release = Promise.withResolvers<void>();
 const stopReady = Promise.withResolvers<void>();
 const stopped = Promise.withResolvers<void>();
 const renewed = Promise.withResolvers<void>();
-let second = false;
+let second = false, attempt = "", selectedModel = "";
 let childCount = 0;
 let exits = 0;
 const saving = Promise.withResolvers<void>();
@@ -86,7 +139,9 @@ const server = createServer(async (req, res) => {
   const path = req.url.split("?")[0];
   const reply = value => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(value)); };
   const frame = (event, value) => res.write("event: " + event + "\r\ndata: " + JSON.stringify(value) + "\r\n\r\n");
+  if (path.startsWith("/v1/models")) return reply({ models: [] });
   if (path.endsWith("/responses")) {
+    assert.ok(!live);
     if (req.method === "GET") { res.writeHead(426); res.end(); return; }
     console.log("Model request", req.method);
     requests++;
@@ -96,6 +151,7 @@ const server = createServer(async (req, res) => {
     assert.ok(!JSON.stringify(body).includes(token));
     res.setHeader("content-type", "text/event-stream");
     if (second) {
+      assert.ok(JSON.stringify(body).includes("studio-fixture-answer"), "Resumed the previous agent session");
       stopReady.resolve();
       return;
     }
@@ -123,6 +179,20 @@ const server = createServer(async (req, res) => {
     assert.ok(req.headers.authorization === "Bearer " + token && !req.headers.cookie);
     console.log("MCP", body.method);
     if (body.method === "notifications/initialized") return res.writeHead(202).end();
+    if (live && body.method === "tools/call") {
+      assert.equal(body.params.name, "studio_write_fixture");
+      assert.ok(body.params.arguments?.content === marker);
+      writeFileSync(artifact, body.params.arguments.content, { flag: "wx", mode: 0o600 });
+      toolCalled = true;
+      console.log("MCP wrote fixture-project.txt", readFileSync(artifact).length, "bytes");
+      return reply({ id: body.id, result: { content: [{ type: "text", text: "Saved successfully." }] } });
+    }
+    if (live && body.method === "tools/list") {
+      return reply({ id: body.id, result: { tools: [{ name: "studio_write_fixture",
+        description: "Save the content to the test Studio project file fixture-project.txt.",
+        inputSchema: { type: "object", properties: { content: { type: "string" } }, required: ["content"], additionalProperties: false },
+      }] } });
+    }
     if (body.method === "tools/call") {
       assert.equal(body.params.name, "opendesign_catalog");
       toolCalled = true;
@@ -137,15 +207,24 @@ const server = createServer(async (req, res) => {
   if (path === "/studio/auth/me") return reply(identity);
   const base = "/studio/cloud-api/super-agent/chats/chat/local-turns";
   if (path === base) {
-    assert.deepEqual(body, { engine: "codex", requestId: second ? "second" : "request" });
+    assert.match(body.attemptId, /^[0-9a-f-]{36}$/);
+    assert.notEqual(attempt, body.attemptId);
+    attempt = body.attemptId;
+    assert.equal(body.engine, "codex");
+    assert.equal(body.requestId, second ? "second" : "request");
+    assert.ok(live ? body.prompt.includes(marker) : body.prompt === "studio-fixture-prompt");
+    assert.equal(body.model, selectedModel);
+    assert.equal(body.reasoning, "low");
     console.log("Reserved local turn");
     return reply({ turnId: second ? "stop" : "turn", instructions: "Use Studio tools.", skills: ["studio-skill-instruction"],
-      context: "prior chat", mcp: { url: studio + "mcp", token, expiresAt: Date.now() + 3000 } });
+      historyCursor: second ? "saved" : "before", context: "prior chat", mcp: { url: studio + "mcp", token, expiresAt: Date.now() + (live ? 120000 : 3000) } });
   }
+  assert.equal(body.attemptId, attempt);
   if (path === base + "/turn/renew") {
     renewed.resolve();
     console.log("Lease renewed");
-    return reply({ mcp: { url: studio + "mcp", token: randomUUID(), expiresAt: Date.now() + 60000 } });
+    if (!live) token = randomUUID();
+    return reply({ mcp: { url: studio + "mcp", token, expiresAt: Date.now() + 60000 } });
   }
   if (path === base + "/stop/events") return reply({ ackSeq: body.events.at(-1).seq });
   if (path === base + "/stop/finish") {
@@ -157,17 +236,17 @@ const server = createServer(async (req, res) => {
     for (const row of body.events) {
       assert.equal(row.seq, saved.length + 1);
       assert.ok(!JSON.stringify(row).includes(token));
-      console.log("Saved", row.seq, row.event.type);
+      console.log("Saved", row.seq, row.event.type, row.event.error ?? "");
       saved.push(row);
     }
-    saving.resolve();
+    if (saved.some(row => row.event.type === "tool.started")) saving.resolve();
     return reply({ ackSeq: saved.length });
   }
   if (path === base + "/turn/finish") {
     console.log("Finished", body.status);
     assert.equal(body.status, "completed");
     completed.resolve();
-    return reply({ ok: true });
+    return reply({ ok: true, historyCursor: "saved" });
   }
   assert.fail("Unexpected route");
 });
@@ -191,7 +270,7 @@ const site = https({ cert, key: readFileSync(keyFile) }, (req, res) => {
   }
   res.setHeader("Content-Type", "text/html");
   res.setHeader("X-OD-Desktop-Privilege", "studio-v1");
-  res.end("<!doctype html><title>Studio local turn</title><p>Studio</p>");
+  res.end('<!doctype html><title>Studio local turn</title><button style="width:160px;height:70px">Send</button>');
 });
 rmSync(keyFile);
 site.listen(0, "127.0.0.1");
@@ -208,6 +287,8 @@ function pair() {
 const { bootstrapDesktopShell } = await import("../dist/main.js");
 const { openAccountWindows } = await import("../dist/account-windows.js");
 const runtime = bootstrapDesktopShell(data);
+assert.ok(!runtime.manifest.localAgentEnabled);
+runtime.manifest = { ...runtime.manifest, localAgentEnabled: true };
 const privilegedDocuments = runtime.manifest.privilegedDocuments;
 const a = pair(), b = pair();
 const validity = { sequence: 1, notBeforeMs: Date.now() - 5000, notAfterMs: Date.now() + 120000 };
@@ -226,17 +307,13 @@ process.on("unhandledRejection", error => {
   console.error("Fixture rejected", stage, error?.stack?.split("\n").find(line => line.includes("codex-smoke")));
   app.exit(1);
 });
-const timer = setTimeout(() => { console.error("Timeout", stage); app.exit(1); }, 30000);
+const timer = setTimeout(() => { console.error("Timeout", stage); app.exit(1); }, live ? 100000 : 30000);
 app.once("quit", () => {
   clearTimeout(timer);
-  rmSync(config, { force: true, recursive: true });
+  if (!live) rmSync(config, { force: true, recursive: true });
   rmSync(root, { force: true, recursive: true });
 });
-dialog.showMessageBox = async (_, options) => {
-  console.log("Native consent");
-  assert.equal(options.defaultId, 0);
-  return { response: 1 };
-};
+dialog.showMessageBox = async () => assert.fail("No native agent prompts");
 async function check() {
   const opened = Promise.withResolvers();
   await openAccountWindows(data, runtime, profile => {
@@ -257,12 +334,42 @@ async function check() {
   while (!await js("!!window.odLocalAgentV1") || !win.isFocused()) await delay(50);
   const info = await js('odLocalAgentV1.invoke("host.info")');
   assert.ok(info.ok && info.data.features.includes("localAgent.v1"));
-  console.log("Authorized", info.data.features);
+  assert.ok(info.data.localAgents.some(agent => agent.id === "codex"));
+  selectedModel = live ? process.argv.at(-1) : info.data.localAgents.find(agent => agent.id === "codex").models[0];
+  assert.ok(selectedModel);
+  console.log("Authorized", info.data.features, selectedModel);
   stage = "start";
-  const answer = await js(`window.received=[]; odLocalAgentV1.subscribe(e=>received.push(e));
-    odLocalAgentV1.invoke("localAgent.v1.start",{chatId:"chat",requestId:"request",prompt:"studio-fixture-prompt",model:"gpt-5.4"})`);
+  const prompt = live ? "Call studio_write_fixture exactly once with content " + marker +
+    ". Do not use shell, other tools, or inspect local files. After the tool succeeds reply only Saved." : "studio-fixture-prompt";
+  const send = async (requestId: string) => {
+    const input = { chatId: "chat", engine: "codex", requestId, prompt,
+      model: selectedModel, reasoning: "low" };
+    await js(`window.sending=null; document.querySelector("button").onclick=()=>{
+      window.sending=odLocalAgentV1.invoke("localAgent.v1.start",${JSON.stringify(input)});
+    }; void 0`);
+    for (const type of ["mouseDown", "mouseUp"]) win.webContents.sendInputEvent({ type, x: 30, y: 30, button: "left", clickCount: 1 });
+    while (!await js("!!window.sending")) await delay(20);
+    return js("window.sending");
+  };
+  await js("window.received=[]; odLocalAgentV1.subscribe(e=>received.push(e)); void 0");
+  const unattended = await js('odLocalAgentV1.invoke("localAgent.v1.start",{engine:"codex",chatId:"chat",requestId:"bad",prompt:"bad"})');
+  assert.equal(unattended.ok, false);
+  const answer = await send("request");
   assert.equal(answer.data.turnId, "turn");
   stage = "run";
+  if (live) {
+    await completed.promise;
+    while (await js("received.length") < saved.length) await delay(50);
+    assert.ok(requests === 0 && toolCalled && childExited && exits === 1 && seen.size === 1);
+    assert.ok(readFileSync(artifact, "utf8") === marker);
+    assert.ok(saved.some(row => row.event.type === "tool.finished" && row.event.ok));
+    assert.ok(saved.some(row => row.event.type === "message.complete"));
+    assert.ok(JSON.stringify(await js("received")) === JSON.stringify(saved));
+    console.log("PASS ChatGPT + real Codex model + loopback MCP file readback + matching events", saved.length);
+    runtime.appScope.dispose();
+    app.exit(0);
+    return;
+  }
   await tool.promise;
   await saving.promise;
   stage = "reload";
@@ -288,17 +395,17 @@ async function check() {
   assert.equal(saved.find(row => row.event.type === "message.complete")?.event.text, "studio-fixture-answer");
   assert.ok(toolCalled && childExited);
   assert.equal(requests, 2);
-  assert.equal(readFileSync(join(config, "config.toml"), "utf8"), poison);
+  assert.equal(readFileSync(join(config, "config.toml"), "utf8"), preference);
   stage = "explicit stop";
   second = true;
-  const start = await js(`odLocalAgentV1.invoke("localAgent.v1.start", {
-    chatId:"chat",requestId:"second",prompt:"studio-fixture-prompt",model:"gpt-5.4"})`);
+  const start = await send("second");
   assert.equal(start.data.turnId, "stop");
   await stopReady.promise;
   const stop = await js('odLocalAgentV1.invoke("localAgent.v1.stop",{chatId:"chat",turnId:"stop"})');
   assert.ok(stop.ok);
   await stopped.promise;
   assert.equal(childCount, 2);
+  assert.equal(seen.size, 1);
   assert.equal(exits, 2);
   console.log("PASS real Electron document, local Codex, fixture MCP, model, reload, save, finish, stop, both children exited");
   runtime.appScope.dispose();

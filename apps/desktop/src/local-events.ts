@@ -103,6 +103,7 @@ export class LocalEvents {
         backoff = 200;
       } catch {
         if (signal.aborted) return;
+        if (backoff >= 800) { this.stop.abort(); this.fail(); return; }
         await wait(backoff, undefined, { signal }).catch(() => signal.aborted);
         backoff = Math.min(3000, backoff * 2);
       }

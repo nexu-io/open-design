@@ -20,6 +20,7 @@ export interface SigningAnchorConfig {
  * Zero dead Day-1 slots: no openPort, no releases.json delegations, no trayResident/globalShortcuts/od-static.
  */
 export interface DistributionManifest {
+  readonly localAgentEnabled?: boolean | undefined;
   readonly distributionId: string;
   readonly productName: string;
   readonly appId: string;
@@ -144,6 +145,7 @@ export function isPrivilegedStudioDocument(
 }
 
 export const DistributionManifestSchema: z.ZodType<DistributionManifest> = z.strictObject({
+  localAgentEnabled: z.boolean().optional(),
   distributionId: z.string().regex(/^[a-z0-9-]+$/),
   productName: z.string().min(1).max(64),
   appId: z.string().regex(/^[a-z0-9]+(\.[a-z0-9-]+)+$/),

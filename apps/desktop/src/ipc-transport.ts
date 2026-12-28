@@ -30,8 +30,8 @@ export type InvokeResponse<TOut extends JsonControlValue = JsonControlValue> =
   | { readonly ok: false; readonly error: CanonicalError };
 
 export class CapabilityDenied extends Error {
-  readonly code: "FORBIDDEN" | "QUOTA_EXCEEDED";
-  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED") { super(code); this.code = code; }
+  readonly code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO";
+  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO") { super(code); this.code = code; }
 }
 
 export class CapabilityIpcTransport {
