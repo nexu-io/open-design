@@ -126,3 +126,16 @@ for (const scenario of ["safe mode", "browser sign-in"]) {
     assert.deepEqual(calls, []);
   });
 }
+
+it("keeps valid cold and pending protocol opens out of the startup gate", t => {
+  t.after(() => app.removeAllListeners());
+  const cold = new AbortController();
+  attachLinks(true, scheme, () => cold.abort());
+  assert.ok(cold.signal.aborted);
+  const waiting = new AbortController();
+  attachLinks(false, scheme, () => waiting.abort());
+  app.emit("open-url", { preventDefault() {} }, open + "?invalid");
+  assert.ok(!waiting.signal.aborted);
+  app.emit("second-instance", {}, ["desktop", open]);
+  assert.ok(waiting.signal.aborted);
+});

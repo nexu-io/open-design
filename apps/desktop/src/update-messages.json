@@ -68,5 +68,29 @@
   "other": {
     "zh": "检查更新失败。请稍后重试。如果仍然失败，请联系支持。",
     "en": "Update check failed. Try again later. If the problem continues, contact support."
+  },
+  "startup": {
+    "zh": {
+      "title": "需要更新",
+      "update": "更新并重启",
+      "diagnostics": "导出诊断信息",
+      "quit": "退出",
+      "updating": "正在更新…",
+      "detail": "请安装此版本后再打开 Studio。本机草稿会保留在这台设备上。",
+      "failed": "无法导出诊断信息。请选择新文件并检查剩余空间。",
+      "next": "下次启动时需要更新。你可以先完成当前工作。",
+      "prepare": "无法准备更新。你可以继续使用当前版本。"
+    },
+    "en": {
+      "title": "Update required",
+      "update": "Update and restart",
+      "diagnostics": "Export diagnostics",
+      "quit": "Quit",
+      "updating": "Updating…",
+      "detail": "Install this version to open Studio. Your local drafts will stay on this device.",
+      "failed": "Could not export diagnostics. Choose a new file and check the available space.",
+      "next": "This update will be required at the next launch. You can finish your work first.",
+      "prepare": "Could not prepare the update. You can keep using this version."
+    }
   }
 }

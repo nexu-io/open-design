@@ -1,5 +1,5 @@
 import { admitUpdateV2, updateCohortV2, type UpdateAdmissionV2 } from "@open-design/desktop-core";
-import { updateCheckpoint, updateSeed } from "../storage/update-state.js";
+import { startupHint, updateCheckpoint, updateSeed } from "../storage/update-state.js";
 import { UpdateFailure } from "./failure.js";
 import { verifyUpdateFeedV2 } from "./feed-v2.js";
 import { downloadRelease, type UpdateReader, type UpdateSource, type UpdateTarget, type UpdateRelease } from "./feed.js";
@@ -20,6 +20,43 @@ interface Client {
   state(): Pick<UpdateAdmissionV2, "effectiveArch" | "policy">;
 }
 export class UpdateStateError extends Error {}
+
+type Channel = ClientSource["channel"];
+
+export function startupUpdateStatus(root: string, channel: Channel, target: UpdateTarget): "skip" | "recover" | "probe" {
+  try {
+    const file = startupHint(root, channel);
+    const hint = file.read()?.data;
+    if (!hint) return "skip";
+    if (hint.version !== target.version) {
+      file.write(null);
+      return "skip";
+    }
+    if (hint.handoff) return "recover";
+    if (hint.platform === target.platform && hint.arch === target.arch && hint.expires > Date.now() &&
+        hint.digest === updateCheckpoint(root, channel).read()?.data.digest) return "probe";
+  } catch { /* Unavailable hints never delay launch for a network check. */ }
+  return "skip";
+}
+
+// Arm before shutdown, while failure to write can still return to Studio.
+// A successful handoff is distinguished by the running version on relaunch.
+export function armStartupRecovery(root: string, channel: Channel, target: UpdateTarget): void {
+  try {
+    const file = startupHint(root, channel);
+    const hint = file.read()?.data;
+    if (!hint || hint.version !== target.version) throw new UpdateStateError();
+    file.write({ ...hint, handoff: true });
+  } catch { throw new UpdateStateError(); }
+}
+
+export function reachedStudio(root: string, channel: Channel): void {
+  try {
+    const file = startupHint(root, channel);
+    const hint = file.read()?.data;
+    if (hint?.handoff) file.write({ ...hint, handoff: false });
+  } catch { /* Preserve the bypass if storage is still unavailable. */ }
+}
 
 export async function checkUpdateV2(
   client: Client, signal: AbortSignal, staged?: UpdateRelease,
@@ -60,12 +97,25 @@ export async function checkUpdateV2(
   if (state.effectiveArch !== target.arch) return;
   const admission = admitUpdateV2({
     ...state, feed, now: Date.now(), online: true, platform, currentVersion: target.version,
+    floorEnabled: feed[platform].minVersion !== null,
     cohort: seed ? updateCohortV2(feed, platform, seed) : undefined,
     ...(staged ? { staged } : {}),
   });
   if (!admission || (staged && (staged.arch !== target.arch || staged.platform !== platform ||
       staged.size !== admission.item.size))) return;
-  return { ...admission.item, platform, product: feed.product, notBeforeMs: feed.notBeforeMs, notAfterMs: feed.notAfterMs };
+  if (admission.blockNewTasks) {
+    try {
+      const hint = startupHint(root, source.channel);
+      const prior = hint.read()?.data;
+      if (prior?.digest !== checkpoint.digest || prior.version !== target.version ||
+          prior.platform !== platform || prior.arch !== target.arch) {
+        hint.write({ version: target.version, platform, arch: target.arch, digest: checkpoint.digest,
+          expires: feed.notAfterMs, handoff: prior?.version === target.version && prior.handoff });
+      }
+    } catch { /* Optional hint. A missing hint cannot require a startup update. */ }
+  }
+  return { ...admission.item, ...(admission.blockNewTasks ? { requiredAtStartup: true as const } : {}),
+    platform, product: feed.product, notBeforeMs: feed.notBeforeMs, notAfterMs: feed.notAfterMs };
 }
 
 export async function stageUpdateV2(
