@@ -1,0 +1,28 @@
+{
+  "en": {
+    "title": "Local Codex",
+    "confirm": "Allow this Studio conversation to use local Codex?",
+    "detail": "This turn uses your Codex login and quota. Studio receives messages and tool results. Project changes go through Studio tools. Reloading or closing this window will not stop the turn.",
+    "buttons": ["Cancel", "Allow this turn"],
+    "command": "Allow this command once?",
+    "file": "Allow this file change once?",
+    "approve": ["Deny", "Allow once"],
+    "quit": "Stop the active Codex turn and quit?",
+    "quitButtons": ["Keep working", "Stop and quit"],
+    "missing": "No trusted Codex installation found.",
+    "signedOut": "Sign in to Codex first."
+  },
+  "zh": {
+    "title": "本机 Codex",
+    "confirm": "允许本次 Studio 对话使用本机 Codex？",
+    "detail": "本轮将使用你的 Codex 登录和额度。Studio 会收到消息和工具结果，项目更改通过 Studio 工具完成。刷新或关闭此窗口后仍会继续执行。",
+    "buttons": ["取消", "允许本轮"],
+    "command": "允许执行一次此命令？",
+    "file": "允许此次文件更改？",
+    "approve": ["拒绝", "仅允许一次"],
+    "quit": "停止正在执行的 Codex 任务并退出？",
+    "quitButtons": ["继续工作", "停止并退出"],
+    "missing": "未找到受信任的 Codex 安装。",
+    "signedOut": "请先在 Codex 中登录。"
+  }
+}

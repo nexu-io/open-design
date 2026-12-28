@@ -54,7 +54,7 @@ function requestJson(url: string, signal: AbortSignal, profile?: Session): Promi
   });
 }
 
-async function workspace(profile: Session, page: string, account: string): Promise<string | null> {
+export async function workspace(profile: Session, page: string, account: string): Promise<string | null> {
   const url = new URL("auth/me", studioBase(page)).href;
   const body = await requestJson(url, AbortSignal.timeout(5000), profile);
   const data = identity.parse(parseJobObject(new TextDecoder().decode(body)));

@@ -58,3 +58,4 @@ export type {
   VerifiedCallContext,
   ViewRole,
 } from "./capability.js";
+export { LocalStart, LocalStop, LocalApprove, LocalReplay, type LocalStartInput, type LocalTarget } from "./local-agent.js";

@@ -12,6 +12,7 @@ export function createHostInfoCapability(
   manifest: DistributionManifest,
   isSafeMode: () => boolean,
   getVersion: () => Promise<string> = async () => (await import("electron")).app.getVersion(),
+  features: readonly string[] = [],
 ): CapabilityDefinition<Record<string, never>, HostInfo, AuthorizedCall<Record<string, never>>> {
   return defineCapability<Record<string, never>, HostInfo, AuthorizedCall<Record<string, never>>>({
     name: "host.info",
@@ -31,7 +32,7 @@ export function createHostInfoCapability(
               ? "linux"
               : "darwin",
         arch: process.arch === "x64" ? "x64" : "arm64",
-        features: [],
+        features: isSafeMode() ? [] : features,
         safeMode: isSafeMode(),
       };
     },

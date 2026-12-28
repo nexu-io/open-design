@@ -1,0 +1,110 @@
+import { z } from "zod";
+import type { LocalStartInput } from "@open-design/bridge-contract";
+import { localJson } from "./local-http.js";
+import { studio } from "./project-route.js";
+
+const turnId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
+const mcp = z.object({
+  url: z.enum(["https://apps.open-design.ai/mcp", studio + "mcp"]),
+  token: z.string().min(12).max(8192).regex(/^[\w.~-]+$/),
+  expiresAt: z.union([z.number(), z.string()]).transform(value => typeof value === "string" ? Date.parse(value) : value)
+    .refine(time => Number.isFinite(time) && time > Date.now()),
+});
+const grant = z.object({
+  turnId, instructions: z.string(), skills: z.unknown().optional(), context: z.unknown().optional(), mcp,
+});
+const tools = z.object({ tools: z.array(z.object({
+  name: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/), description: z.string().default(""),
+  inputSchema: z.record(z.string(), z.unknown()),
+})).max(256) });
+const result = z.object({
+  isError: z.boolean().optional(), content: z.array(z.object({
+    type: z.string(), text: z.string().optional(), mimeType: z.string().optional(), data: z.string().optional(),
+  })),
+});
+export interface LocalGrant {
+  turnId: string;
+  instructions: string;
+  skills?: unknown;
+  context?: unknown;
+  mcp: { url: string; token: string; expiresAt: number };
+}
+export type LocalEvent = { turnId: string; seq: number; event: Record<string, string | boolean> };
+export type Outcome = "completed" | "stopped" | "failed";
+
+export interface Cloud {
+  verify(signal: AbortSignal): Promise<void>;
+  create(input: LocalStartInput): Promise<LocalGrant>;
+  renew(signal: AbortSignal): Promise<number>;
+  list(signal: AbortSignal): Promise<import("./codex-turns.js").CodexTurn["tools"]>;
+  call(name: string, args: object, signal: AbortSignal): Promise<{ success: boolean; contentItems: object[] }>;
+  save(events: LocalEvent[], signal: AbortSignal): Promise<number>;
+  finish(status: Outcome, threadId: string | undefined, signal: AbortSignal): Promise<void>;
+}
+
+// Session and tool credentials have disjoint audiences. Only host code builds
+// request destinations. Never follow redirects or forward credentials to Codex.
+export function localCloud(account: string, workspace: string, cookie: string): Cloud {
+  const headers = { Cookie: "om_session=" + cookie, Origin: new URL(studio).origin };
+  let base = "", lease: LocalGrant["mcp"] | undefined;
+  let sequence = 0;
+  function post(path: string, body: object, signal: AbortSignal) {
+    return localJson(base + path, headers, AbortSignal.any([signal, AbortSignal.timeout(5000)]), body);
+  }
+  async function rpc(method: string, params: object, signal: AbortSignal, notification = false): Promise<unknown> {
+    if (!lease || Date.now() >= lease.expiresAt) throw Error("Expired MCP lease");
+    const id = ++sequence;
+    const reply = await localJson(lease.url, {
+      Authorization: "Bearer " + lease.token, Accept: "application/json, text/event-stream",
+    }, AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
+    { jsonrpc: "2.0", ...(!notification && { id }), method, params });
+    if (notification) return;
+    return z.object({ id: z.literal(id), result: z.unknown() }).parse(reply).result;
+  }
+  return {
+    async verify(signal) {
+      const identity = await localJson(studio + "auth/me", headers, AbortSignal.any([signal, AbortSignal.timeout(5000)]));
+      z.object({ authenticated: z.literal(true), user: z.object({ id: z.literal(account) }),
+        activeWorkspaceId: z.literal(workspace) }).parse(identity);
+    },
+    async create(input) {
+      base = studio + "cloud-api/super-agent/chats/" + input.chatId + "/local-turns";
+      // Let an in-flight reservation settle even on Stop so we can finish it.
+      const response = await post("", { requestId: input.requestId, engine: "codex" }, AbortSignal.timeout(2000));
+      const id = z.object({ turnId }).parse(response).turnId;
+      base += "/" + id;
+      const parsed = grant.safeParse(response);
+      if (!parsed.success) {
+        await post("/finish", { status: "failed" }, AbortSignal.timeout(1500));
+        throw Error("Invalid turn grant");
+      }
+      lease = parsed.data.mcp;
+      return parsed.data;
+    },
+    async renew(signal) {
+      await this.verify(signal);
+      lease = z.object({ mcp }).parse(await post("/renew", {}, signal)).mcp;
+      return lease.expiresAt;
+    },
+    async list(signal) {
+      await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {},
+        clientInfo: { name: "opendesign_desktop", version: "1.0.0" } }, signal);
+      await rpc("notifications/initialized", {}, signal, true);
+      return tools.parse(await rpc("tools/list", {}, signal)).tools;
+    },
+    async call(name, args, signal) {
+      const reply = result.parse(await rpc("tools/call", { name, arguments: args }, signal));
+      return { success: !reply.isError, contentItems: reply.content.map(item =>
+        item.type === "image" && item.data && /^image\/(png|jpeg|webp)$/.test(item.mimeType ?? "")
+          ? { type: "inputImage", imageUrl: "data:" + item.mimeType + ";base64," + item.data }
+          : { type: "inputText", text: item.text ?? "" }) };
+    },
+    async save(events, signal) {
+      return z.object({ ackSeq: z.int().nonnegative() }).parse(await post("/events", { events }, signal)).ackSeq;
+    },
+    async finish(status, threadId, signal) {
+      lease = undefined;
+      await post("/finish", { status, threadId, ...(status === "failed" && { error: "Local Codex failed" }) }, signal);
+    },
+  };
+}

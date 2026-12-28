@@ -142,11 +142,26 @@ export function invocation(program: Program, command: Command): string[] {
   return [program.file, ...program.script ? [program.script] : [], ...args(program.agent, command)];
 }
 
+export function killAgent(child: import("node:child_process").ChildProcess, env: NodeJS.ProcessEnv): void {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    if (windows) {
+      execFile(join(system[0]!, "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"],
+        { windowsHide: true, timeout: 3000, env }, error => { if (error) child.kill("SIGKILL"); });
+    }
+    else process.kill(-child.pid, "SIGKILL");
+  } catch { child.kill("SIGKILL"); }
+}
+
+export function agentEnvironment(file: string): NodeJS.ProcessEnv {
+  return { PATH: [dirname(file), ...system].join(delimiter), ...(windows && { SystemRoot: dirname(system[0]!) }) };
+}
+
 export function runAgent(program: Program, home: string, cwd: string, command: Command, signal: AbortSignal):
   Promise<string> {
   signal.throwIfAborted();
   const { file } = program;
-  const env: NodeJS.ProcessEnv = { HOME: home, PATH: [dirname(file), ...system].join(delimiter) };
+  const env: NodeJS.ProcessEnv = { HOME: home, ...agentEnvironment(file) };
   // Claude Code uses USER to select the same Keychain account as the terminal.
   const accountKeys = windows ? ["USER", "LOGNAME", "USERNAME"] : ["USER", "LOGNAME"];
   for (const key of [...accountKeys, "CODEX_HOME", "CLAUDE_CONFIG_DIR", "SystemRoot", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
@@ -165,14 +180,7 @@ export function runAgent(program: Program, home: string, cwd: string, command: C
     let output = "", errors = "", stopped = false;
     function stop(): void {
       stopped = true;
-      if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
-      try {
-        if (windows) {
-          execFile(join(system[0]!, "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"],
-            { windowsHide: true, timeout: 3000, env }, error => { if (error) child.kill("SIGKILL"); });
-        }
-        else process.kill(-child.pid, "SIGKILL");
-      } catch { child.kill("SIGKILL"); }
+      killAgent(child, env);
     }
     const timer = setTimeout(stop, command === "login" || command === "add" ? 180_000 : 15_000);
     signal.addEventListener("abort", stop, { once: true });

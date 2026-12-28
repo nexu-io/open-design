@@ -211,7 +211,7 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
   const incidentId = incidentIdOverride ?? traceStorage.getStore()?.incidentId ?? "inc_unscoped00";
 
   const report = capability.name === "jobs.v1.report";
-  if (report && (envelope.sessionPhase !== "Active" || !envelope.accountId || !envelope.workspaceId)) {
+  if ((report || capability.name.startsWith("localAgent.v1.")) && (envelope.sessionPhase !== "Active" || !envelope.accountId || !envelope.workspaceId)) {
     return { ok: false, error: createCanonicalError("FORBIDDEN", incidentId) };
   }
   if (envelope.sessionPhase !== "SignedOut" && envelope.sessionPhase !== "Active" &&
