@@ -2469,10 +2469,10 @@ a.avatar-item:visited {
    makes the iframe, annotation overlays, and composer popover share one
    unobstructed coordinate space; the toolbar may continue beneath the float.
    Preserve a small usable canvas on narrow split layouts instead of allowing
-   padding to consume the whole viewer. */
+   the reservation to consume the whole viewer. */
 .split:has(> .comment-float-host:not(:empty)) .viewer-body {
   box-sizing: border-box;
-  padding-right: max(0px, min(348px, calc(100% - 160px)));
+  margin-right: max(0px, min(348px, calc(100% - 160px)));
 }
 /* The portal target is pre-mounted so opening comments never waits a frame
    for parent state. An empty host must be visually and interactively absent. */

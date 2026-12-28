@@ -1040,8 +1040,17 @@ describe('FileViewer preview scale', () => {
     expect(canvas).not.toContain('border:');
     expect(canvas).toContain('outline: none;');
     expect(css).toMatch(
-      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail:not\(\.comment-preview-layer-deck-rail-collapsed\)::after\s*\{[^}]*pointer-events: none;[^}]*outline: 1px solid var\(--border-strong\);/,
+      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail \.deck-thumbnail-rail::after\s*\{[^}]*pointer-events: none;[^}]*outline: 1px solid var\(--border-strong\);/,
     );
+  });
+
+  it('uses the scaled slide size when deck comments are docked', () => {
+    const css = readExpandedIndexCss();
+
+    expect(css).toMatch(
+      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail \.comment-preview-canvas,[^{]+\{\s*width: calc\(var\(--preview-viewport-width\) \* var\(--preview-scale, 1\)\);/,
+    );
+    expect(css).toContain('.comment-preview-layer-with-side-dock:not(.comment-preview-layer-with-deck-rail) .comment-preview-canvas');
   });
 
   it('keeps the full slide visible when the thumbnail rail is collapsed', () => {
@@ -14247,7 +14256,7 @@ describe('FileViewer tweaks toolbar', () => {
     expect(shellRule('.comment-float-host')).toContain('width: min(320px, calc(100vw - 32px));');
     expect(shellRule('.comment-float-host')).toContain('border: 1px solid #E6E6E6;');
     expect(shellRule('.comment-float-host')).toContain('box-shadow: none;');
-    expect(shellCss).toContain('padding-right: max(0px, min(348px, calc(100% - 160px)));');
+    expect(shellCss).toContain('margin-right: max(0px, min(348px, calc(100% - 160px)));');
     expect(shellRule('.comment-float-host .comment-side-header')).toContain('min-height: 56px;');
   });
 
