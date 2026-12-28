@@ -180,11 +180,19 @@ test('only a canonical build input for the approved desktop project reaches stag
     dsn.replace('https:', 'http:'), dsn.replace('.us.', '.de.'), dsn.slice(0, -1), dsn.replace('@', ':x@')]) {
     assert.equal(parseDesktopDsn(invalid), undefined);
   }
-  for (const [index, value] of [undefined, dsn + '0', dsn].entries()) {
+  const { reportingInput } = await import('./stage.mjs');
+  const beta = { GITHUB_REF: 'refs/heads/next-beta-publish' };
+  assert.equal(reportingInput({ ...beta, OD_TEST_DESKTOP_SENTRY_DSN: dsn }).dsn, undefined);
+  assert.equal(reportingInput({ OD_BETA_DESKTOP_SENTRY_DSN: dsn }).dsn, undefined);
+  assert.equal(reportingInput({ ...beta, OD_BETA_DESKTOP_SENTRY_DSN: dsn }).channel, 'beta');
+  assert.equal(reportingInput({ OD_TEST_DESKTOP_SENTRY_DSN: dsn }).channel, 'test');
+  for (const [index, value] of [undefined, dsn + '0', dsn, dsn].entries()) {
     const app = join(root, String(index));
-    stage(repo, app, version, value);
+    const channel = index === 3 ? 'beta' : 'test';
+    stage(repo, app, version, value, channel);
     const path = join(app, 'node_modules/@open-design/desktop-adapters/dist/telemetry/build-destination.js');
     const config = await import(pathToFileURL(path));
     assert.equal(config.desktopDsn, value === dsn ? dsn : undefined);
+    assert.equal(config.reportingChannel, value === dsn ? channel : undefined);
   }
 });

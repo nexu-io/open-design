@@ -32,6 +32,8 @@ const draft = { draftId: "test", revision: 1, payloadJson: "{}", updatedAtMs: 1 
 
 app.whenReady().then(async () => {
   const runtime = bootstrapDesktopShell(root);
+  const outcomes = [];
+  runtime.reports = { update(fact) { outcomes.push(fact); }, pause() {}, record() {}, async finish() {} };
   const opening = new AbortController();
   const status = () => startupUpdateStatus(root, "test", target);
   const resume = mode.endsWith("-resume");
@@ -110,6 +112,7 @@ app.whenReady().then(async () => {
   const handoff = ["--floor-win", "--floor-mac-before", "--floor-mac-swap"].includes(mode);
   if (handoff) app.once("quit", () => {
     assert.equal(failures.length, 1);
+    assert.deepEqual(outcomes, ["download-success", "upgrade-failure"]);
     assert.equal(status(), "recover");
     assert.equal(readUpdateAttempt(root), undefined);
     console.log("PASS", mode, "installer failed after shutdown, notice acknowledged");
@@ -161,6 +164,7 @@ app.whenReady().then(async () => {
   const success = mode === "--floor-install";
   assert.equal(ended, success || mode === "--floor-quit");
   assert.equal(installed, success);
+  if (success) assert.deepEqual(outcomes, ["download-success", "handoff"]);
   assert.equal(downloads, mode === "--floor-fail" ? 2 : ["--floor-open", "--floor-quit"].includes(mode) ? 0 : 1);
   assert.ok(win.isDestroyed());
   if (!ended) {

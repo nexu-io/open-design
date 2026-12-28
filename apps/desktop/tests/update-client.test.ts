@@ -67,6 +67,10 @@ it("uses isolated Chromium requests, refuses redirects and distinguishes proxy, 
   }
   send = req => req.emit("response", Object.assign(new EventEmitter(), { statusCode: 407 }));
   await assert.rejects(read(), { kind: "proxy" });
+  for (const statusCode of [403, 500]) {
+    send = req => req.emit("response", Object.assign(new EventEmitter(), { statusCode }));
+    await assert.rejects(read(), { kind: "service" });
+  }
   send = req => req.emit("redirect");
   await assert.rejects(read(), { kind: "redirect" });
   const asset = "https://release-assets.githubusercontent.com/fixture";

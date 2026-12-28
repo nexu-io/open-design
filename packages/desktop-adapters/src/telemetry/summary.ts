@@ -5,7 +5,7 @@ export function count(value: number): number | null {
 }
 
 export function shellVersion(value: unknown): string | null {
-  return typeof value === "string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-beta\.\d{1,6})?$/.test(value) ? value : null;
+  return typeof value === "string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-(?:beta|alpha)\.\d{1,6})?$/.test(value) ? value : null;
 }
 
 // Callers first project onto a closed field list. Redaction is a second pass,
