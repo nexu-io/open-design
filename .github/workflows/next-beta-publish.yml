@@ -103,10 +103,23 @@ jobs:
         shell: bash
         env:
           OD_INTERNAL_OUT: out/rehearsal
+          OD_BETA_DESKTOP_SENTRY_DSN: ${{ secrets.OD_BETA_DESKTOP_SENTRY_DSN }}
         run: |
           mkdir -p out/rehearsal
           node packaging/internal/build.mjs ${{ matrix.target }}
           node packaging/rehearsal/label.mjs
+      - name: Export matching private source maps
+        id: maps
+        run: node packaging/internal/private-maps.mjs export
+      - name: Upload private source maps
+        if: steps.maps.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: node packaging/internal/private-maps.mjs upload
       - name: Reserve a private Mac session name
         if: runner.os == 'macOS'
         id: mac
@@ -184,10 +197,23 @@ jobs:
         shell: bash
         env:
           OD_INTERNAL_OUT: out/rehearsal
+          OD_BETA_DESKTOP_SENTRY_DSN: ${{ secrets.OD_BETA_DESKTOP_SENTRY_DSN }}
         run: |
           mkdir -p out/rehearsal
           node packaging/internal/build.mjs win32-x64
           node packaging/rehearsal/label.mjs
+      - name: Export matching private source maps
+        id: maps
+        run: node packaging/internal/private-maps.mjs export
+      - name: Upload private source maps
+        if: steps.maps.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: node packaging/internal/private-maps.mjs upload
       - name: Prepare pinned ssign and private session
         if: runner.os == 'Windows'
         id: tools

@@ -1,3 +1,4 @@
+import { checkReporting } from '../rehearsal/reporting-workflow.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -42,9 +43,9 @@ test('only the dedicated push reaches the draft, signing and publication have se
   assert.match(publish, /needs: \[draft, sign-apple, sign-windows, assemble\]/);
   assert.match(publish, /environment: next-beta-publish\n/);
   const secrets = job => [...job.matchAll(/secrets\.(\w+)/g)].map(match => match[1]);
-  assert.deepEqual(secrets(apple), ['APPLE_SIGNING_CERTIFICATE_BASE64', 'APPLE_SIGNING_CERTIFICATE_PASSWORD',
+  assert.deepEqual(secrets(apple), ['OD_BETA_DESKTOP_SENTRY_DSN', 'SENTRY_AUTH_TOKEN', 'APPLE_SIGNING_CERTIFICATE_BASE64', 'APPLE_SIGNING_CERTIFICATE_PASSWORD',
     'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD']);
-  assert.deepEqual(secrets(windows), ['NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP']);
+  assert.deepEqual(secrets(windows), ['OD_BETA_DESKTOP_SENTRY_DSN', 'SENTRY_AUTH_TOKEN', 'NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP']);
   assert.doesNotMatch(apple, /CERTUM|win32|windows-2025/i);
   assert.doesNotMatch(windows, /APPLE_|darwin|macos-15/i);
   for (const [job, group, operations] of [
@@ -53,7 +54,7 @@ test('only the dedicated push reaches the draft, signing and publication have se
   ]) {
     assert.ok(job.includes("    if: github.run_attempt == 1 && needs.draft.outputs." + group + " == 'true'\n"));
     assert.match(job, /environment: next-beta-publish-signing\n/);
-    assert.equal(job.split('      - name: ').filter(step => step.includes('secrets.')).length, 1);
+    checkReporting(job, true, job === apple);
     for (const op of ['internal/build.mjs', 'rehearsal/label.mjs', ...operations])
       assert.ok(job.includes(op) && job.indexOf(op) < job.indexOf('beta.mjs upload'));
   }

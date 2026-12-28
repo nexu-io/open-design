@@ -128,8 +128,26 @@ jobs:
           node packaging/internal/guard-packaging.mjs
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
+      - name: Package the isolated rehearsal
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+          OD_TEST_DESKTOP_SENTRY_DSN: ${{ vars.OD_TEST_DESKTOP_REPORTING == 'true' && secrets.OD_TEST_DESKTOP_SENTRY_DSN || '' }}
+        run: |
           node packaging/rehearsal/version.mjs "${{ matrix.version }}"
           node packaging/internal/build.mjs ${{ matrix.target }}
+      - name: Export matching private source maps
+        id: maps
+        run: node packaging/internal/private-maps.mjs export
+      - name: Upload private source maps
+        if: steps.maps.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: node packaging/internal/private-maps.mjs upload
       - name: Validate the reviewed signing identities and recipient
         id: reviewed
         shell: bash
@@ -219,8 +237,26 @@ jobs:
           node packaging/internal/guard-packaging.mjs
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
+      - name: Package the isolated rehearsal
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+          OD_TEST_DESKTOP_SENTRY_DSN: ${{ vars.OD_TEST_DESKTOP_REPORTING == 'true' && secrets.OD_TEST_DESKTOP_SENTRY_DSN || '' }}
+        run: |
           node packaging/rehearsal/version.mjs
           node packaging/internal/build.mjs win32-x64
+      - name: Export matching private source maps
+        id: maps
+        run: node packaging/internal/private-maps.mjs export
+      - name: Upload private source maps
+        if: steps.maps.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: node packaging/internal/private-maps.mjs upload
       - name: Validate the reviewed signing identities and recipient
         id: reviewed
         shell: bash
