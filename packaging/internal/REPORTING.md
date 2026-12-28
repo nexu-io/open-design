@@ -17,9 +17,9 @@ The ingest address is recoverable from the delivered client. Never pass an
 API token, signing credential or upload credential to this step. Keep the
 input out of command arguments, logs, repository files and build summaries.
 
-Current workflows supply neither value. Leave PR builds and ordinary signing
-rehearsals unconfigured. Enabling a protected step requires separate release
-approval. There is no runtime override or fallback between channels.
+Reporting is off by default. Enabling a protected step requires separate
+release approval. Leave repository and organization settings unset for all
+reporting inputs. There is no runtime override or fallback between channels.
 Missing or invalid inputs leave the menu item, worker and transport disabled.
 Rebuild without the input to disable that channel.
 
@@ -48,29 +48,36 @@ service can yield an offline result while reporting remains reachable.
 HTTP refusals and server errors count as failures. A reporting disconnect
 or receiver timeout discards pending records and can cause missing samples.
 
-## Protected build integration (proposed)
+## Protected build integration
 
-When release owners enable reporting, add the following binding alongside
-`OD_INTERNAL_OUT` in **both** “Package the selected architecture” steps in
-`.github/workflows/next-beta-publish.yml`. Only the protected
-`next-beta-publish-signing` jobs should receive it.
+Use environment secrets and variables only. PR builds, internal builds and
+the rehearsal dry run have no reporting bindings.
 
-```yaml
-          OD_BETA_DESKTOP_SENTRY_DSN: ${{ secrets.OD_BETA_DESKTOP_SENTRY_DSN }}
-```
+* In `next-beta-publish.yml`, only “Package the selected architecture” in
+  the two `next-beta-publish-signing` jobs receives the environment secret
+  `OD_BETA_DESKTOP_SENTRY_DSN`.
+* In `next-signing.yml`, use `next-beta-apple` or `next-beta-certum` for an
+  approved isolated rehearsal. Set the environment secret
+  `OD_TEST_DESKTOP_SENTRY_DSN` and enable the environment variable
+  `OD_TEST_DESKTOP_REPORTING` with value `true` only for that rehearsal.
+  Clear the switch afterwards. Only “Package the isolated rehearsal” receives
+  this address. Dependency installation and tests run before this step.
+* In each participating environment, supply the secret `SENTRY_AUTH_TOKEN`
+  and variables `SENTRY_ORG` and `SENTRY_PROJECT` for the matching destination.
+  Only “Upload private source maps” receives these inputs. Use a token scoped
+  to private source map upload.
 
-For an approved, isolated test build, use only this binding on the step
-running `node packaging/internal/build.mjs` outside the publish ref.
-
-```yaml
-          OD_TEST_DESKTOP_SENTRY_DSN: ${{ secrets.OD_TEST_DESKTOP_SENTRY_DSN }}
-```
-
-Keep these bindings off PR jobs, ordinary rehearsal jobs and the signing,
-upload and publication steps. The workflow tests currently pin every secret
-reference. Review the exact new packaging-only binding in those tests with
-the workflow change. Keep all signing credentials confined to their original
-steps. Neither binding is enabled by this change.
+Each selected Mac architecture and Windows x64 exports from its own staged
+app before release signing. Disabled builds skip export and upload. A mismatch
+stops the job before signing. A missing token records a skip in the step
+summary without downloading tools. Otherwise the uploader verifies the pinned
+native CLI archive before extraction and suppresses CLI output. Upload errors
+produce a warning and a failed step outcome with continued signing. Check the
+step summary and timeout annotations for each target. Never rerun signing to
+recover maps. For recovery use the reviewed commit, identical build inputs and
+the original staged app if available, verify the Debug IDs below and retry
+only the private upload. If verification is impossible, leave the frames
+unresolved.
 
 ## Private source maps
 
@@ -99,9 +106,9 @@ directory to a release. To verify locally, run
 `node --test packaging/internal/symbols.test.mjs`. This resolves a known
 frame to its original TS line and column and checks the public package gate.
 
-Only a separately authorized private upload job may run the following command.
-Supply `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` through its
-protected environment. Select the same project as the client address.
+The protected upload step runs the following command. It removes the export
+afterwards, including on skip or failure. Runner disposal covers interrupted
+jobs. Keep the private directory outside all artifact paths during recovery.
 
 ```sh
 sentry-cli sourcemaps upload --validate "$PRIVATE/desktop-symbols"

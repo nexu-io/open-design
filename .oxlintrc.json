@@ -1,3 +1,9 @@
 {
-  "extends": ["./node_modules/@opendesignai/harness/presets/base.json"]
+  "extends": ["./node_modules/@opendesignai/harness/presets/base.json"],
+  "overrides": [
+    {
+      "files": ["scripts/ci-env.ts"],
+      "rules": { "od/no-process-env": "off" }
+    }
+  ]
 }

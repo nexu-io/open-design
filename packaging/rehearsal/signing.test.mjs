@@ -1,3 +1,4 @@
+import { checkReporting } from '../rehearsal/reporting-workflow.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { basename, join } from 'node:path';
@@ -26,7 +27,9 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   assert.ok(yaml.includes("github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-rehearsal'"));
   const [preflight, dry, apple, windows] = yaml.split(/\n  (?:dry-run|apple|windows):\n/);
   assert.doesNotMatch(preflight + dry, /environment:|secrets\./);
-  assert.equal(yaml.match(/vars\./g).length, 1);
+  assert.deepEqual([...yaml.matchAll(/vars\.(\w+)/g)].map(match => match[1]), [
+    'NEXT_BETA_REQUEST_SIGNING', ...Array(2).fill(['OD_TEST_DESKTOP_REPORTING', 'SENTRY_ORG', 'SENTRY_PROJECT']).flat(),
+  ]);
   assert.ok(preflight.includes('REQUEST: ${{ vars.NEXT_BETA_REQUEST_SIGNING }}'));
   assert.ok(preflight.includes('platform: ${{ steps.select.outputs.platform }}'));
   assert.ok(preflight.includes('environment.mjs preflight "$REQUEST"'));
@@ -37,7 +40,7 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
     assert.ok(job.includes('environment.mjs prepare ' + platform));
     assert.ok(job.includes('environment.mjs check-recipient ' + platform));
     assert.ok(job.includes('test "$GITHUB_RUN_ATTEMPT" = 1'));
-    assert.equal(job.split('      - name: ').filter(step => step.includes('secrets.')).length, 1);
+    checkReporting(job, false, job === apple);
   }
   assert.doesNotMatch(apple, /CERTUM|next-beta-certum|windows-2025/);
   assert.doesNotMatch(windows, /APPLE_|next-beta-apple|macos-15/);
@@ -49,8 +52,10 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   assert.equal(yaml.match(/ref: \$\{\{ github.sha \}\}\s+fetch-depth: 0/g).length, 4);
   assert.ok(yaml.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
   assert.deepEqual([...yaml.matchAll(/secrets\.(\w+)/g)].map(match => match[1]), [
+    'OD_TEST_DESKTOP_SENTRY_DSN', 'SENTRY_AUTH_TOKEN',
     'APPLE_SIGNING_CERTIFICATE_BASE64', 'APPLE_SIGNING_CERTIFICATE_PASSWORD',
-    'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP',
+    'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD',
+    'OD_TEST_DESKTOP_SENTRY_DSN', 'SENTRY_AUTH_TOKEN', 'NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP',
   ]);
   assert.ok(yaml.includes('WINDOWS_SIGNER: ssign'));
   assert.equal(yaml.match(/WINDOWS_PUBLISHER: \$\{\{ steps.reviewed.outputs.publisher \}\}/g).length, 2);

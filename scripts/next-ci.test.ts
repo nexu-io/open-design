@@ -1,3 +1,4 @@
+import { toolPath } from "./ci-env.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -17,7 +18,7 @@ function step(name: string) {
 
 function bash(script: string, cwd: string, env: Record<string, string>) {
   return spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
-    cwd, encoding: "utf8", env: { PATH: process.env.PATH, ...env },
+    cwd, encoding: "utf8", env: { PATH: toolPath(), ...env },
   });
 }
 

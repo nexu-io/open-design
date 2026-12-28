@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { checkAddition } from './check.mjs';
 import { stage } from './stage.mjs';
+import { exportMaps } from './private-maps.mjs';
 import { indexScripts } from './symbols.mjs';
 import { ingestHost, projectId } from '../../packages/desktop-adapters/src/telemetry/destination.ts';
 
@@ -109,4 +110,20 @@ test('the public package gate rejects private maps, inline sources and the actua
   }
   writeFileSync(file + '.MAP', '{}');
   assert.throws(() => checkAddition(file + '.MAP'), /Private diagnostics/);
+});
+
+test('protected export skips unconfigured apps and rejects stale or mismatched maps', () => {
+  using dir = mkdtempDisposableSync(join(realpathSync(tmpdir()), 'protected-maps-'));
+  const app = join(dir.path, 'app');
+  const disabled = join(dir.path, 'disabled');
+  stage(repo, disabled, electron);
+  assert.equal(exportMaps(disabled, dir.path), false);
+  stage(repo, app, electron, 'https://' + '0'.repeat(32) + '@' + ingestHost + '/' + projectId);
+  assert.throws(() => exportMaps(app, app), /separate runner/);
+  assert.equal(exportMaps(app, dir.path), true);
+  assert.throws(() => exportMaps(app, dir.path), /EEXIST/);
+  using fresh = mkdtempDisposableSync(join(realpathSync(tmpdir()), 'fresh-maps-'));
+  writeFileSync(join(app, 'dist/electron.js'), 'changed');
+  assert.throws(() => exportMaps(app, fresh.path), /Mismatched packaged script/);
+  assert.deepEqual(readdirSync(fresh.path), []);
 });
