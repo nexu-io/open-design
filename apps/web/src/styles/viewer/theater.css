@@ -858,7 +858,8 @@
   border-radius: 0 var(--deck-device-frame-radius) var(--deck-device-frame-radius) 0;
 }
 .preview-viewport:not(.preview-viewport-desktop).comment-preview-layer-with-deck-rail.comment-preview-layer-deck-rail-collapsed .comment-preview-canvas {
-  border-left: 1px solid var(--border-strong);
+  border: 0;
+  outline: 1px solid var(--border-strong);
   border-radius: var(--deck-device-frame-radius);
 }
 .preview-viewport:not(.preview-viewport-desktop).comment-preview-layer-with-deck-rail .deck-thumbnail-list {

@@ -1030,9 +1030,15 @@ describe('FileViewer preview scale', () => {
     expect(css).toMatch(
       /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail \.deck-thumbnail-button\.active \.deck-thumbnail-number\s*\{[\s\S]*box-shadow: 0 0 0 2px/,
     );
-    expect(css).toMatch(
-      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail\.comment-preview-layer-deck-rail-collapsed \.comment-preview-canvas\s*\{[\s\S]*border-left: 1px solid var\(--border-strong\);[\s\S]*border-radius: var\(--deck-device-frame-radius\);/,
-    );
+  });
+
+  it('keeps the full slide visible when the thumbnail rail is collapsed', () => {
+    const css = readExpandedIndexCss();
+    const rule = css.match(/\.comment-preview-layer-deck-rail-collapsed \.comment-preview-canvas\s*\{[^}]+\}/)?.[0] ?? '';
+
+    expect(rule).toContain('border: 0;');
+    expect(rule).toContain('outline: 1px solid var(--border-strong);');
+    expect(rule).toContain('border-radius: var(--deck-device-frame-radius);');
   });
 
   it('keeps the draw toolbar floating without reserving preview space', () => {
