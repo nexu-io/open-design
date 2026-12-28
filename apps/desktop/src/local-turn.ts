@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import { SafeJsonFile } from "@open-design/desktop-adapters";
 import type { LocalStartInput } from "@open-design/bridge-contract";
@@ -64,7 +64,7 @@ export class LocalTurn {
       // Keep resume data outside the agent's working tree. A different tool
       // catalog requires a new session, since Codex binds tools at thread start.
       const state = new SafeJsonFile({
-        filePath: join(dirname(dirname(cwd)), "agent-" + driver.id + "-" + basename(cwd) + ".json"),
+        filePath: join(dirname(cwd), "agent-" + driver.id + ".json"),
         schema: z.strictObject({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,256}$/), catalog: z.string().length(64),
           cursor: z.union([z.string(), z.int()]) }),
         currentReaderVersion: 1, currentWriterVersion: 1, lockTimeoutMs: 0,

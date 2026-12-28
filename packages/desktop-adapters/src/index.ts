@@ -104,4 +104,4 @@ export { backupPath, prepareAgentDirectory } from "./storage/agent-config.js";
 export { changeAgent, drainAgentChanges, hasAgentChanges, inspect, stopAgentCleanup, type Action } from "./storage/agent-change.js";
 export { agentPaths, checkBackups, recoveryWarning } from "./storage/agent-recovery.js";
 export { mediaOutcome } from "./os-security/media-outcome.js";
-export { startCodexWorker, localChatDirectory, CodexSignedOut, CodexUnavailable, CodexIncompatible, type CodexWorker, type CodexMessage } from "./os-security/codex-worker.js";
+export { startCodexWorker, localChatDirectory, retireLocalChats, sweepLocalChats, CodexSignedOut, CodexUnavailable, CodexIncompatible, type CodexWorker, type CodexMessage } from "./os-security/codex-worker.js";

@@ -5,7 +5,7 @@ import { observeJobs, type JobEvidence } from "./job-evidence.js";
 import { workspace } from "./desktop-jobs.js";
 import { localChannel } from "./local-channel.js";
 import { localCloud } from "./local-cloud.js";
-import { localDevice, detachLocalPort, type LocalPort } from "./local-agent.js";
+import { localDevice, detachLocalPort, forgetLocal, reconcileLocal, type LocalPort } from "./local-agent.js";
 import { localCapabilities } from "./local-capabilities.js";
 import { studio } from "./project-route.js";
 import type { DesktopShellRuntime } from "./main.js";
@@ -74,6 +74,9 @@ export function attachLocalAgent(win: BrowserWindow, runtime: DesktopShellRuntim
         push(event) { if (valid()) channel?.push(event); },
       };
       port = owner;
+      void reconcileLocal(runtime, owner, signal).catch(() => {
+        if (!signal.aborted) console.warn("Local chat cleanup deferred");
+      });
       const transport = localCapabilities(runtime, owner, signal);
       channel = localChannel(view, valid, async (name, rawInput) => {
         if (!valid() || !ready() || !await proof.owns() || !valid() || !ready()) throw Error("Document expired");
@@ -97,7 +100,13 @@ export function attachLocalAgent(win: BrowserWindow, runtime: DesktopShellRuntim
       }, revoke);
     } catch { revoke(); }
   }
-  function changed(_: unknown, cookie: Electron.Cookie) { if (cookie.name === "om_session") clear(); }
+  function changed(_: unknown, cookie: Electron.Cookie, cause: string, removed: boolean) {
+    if (cookie.name !== "om_session") return;
+    const account = port?.account;
+    clear();
+    if (account && removed && cause === "explicit")
+      void forgetLocal(runtime, account).catch(() => console.warn("Local account cleanup deferred"));
+  }
   view.on("did-start-navigation", navigate);
   view.on("render-process-gone", clear);
   profile.cookies.on("changed", changed);

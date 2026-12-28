@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
-import { lstat, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, symlink } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { localWindowsPath } from "./agent-windows.js";
 import { agentEnvironment, findAgent, killAgent, runAgent } from "./agent-cli.js";
-import { createHash } from "node:crypto";
+import { assertNoSymlinkPath } from "./handle-guard.js";
+import { createHash, randomUUID } from "node:crypto";
 
 export interface CodexMessage {
   id?: number | string;
@@ -28,16 +29,51 @@ export class CodexIncompatible extends Error {}
 const failed = (): Error => Error("Codex worker unavailable");
 
 // Server and renderer identifiers never become path components.
-export async function localChatDirectory(root: string, account: string, workspace: string, chat: string): Promise<string> {
-  const name = createHash("sha256").update(JSON.stringify([account, workspace, chat])).digest("hex");
-  let path = await realpath(root);
-  for (const part of ["codex-chats", name]) {
-    path = join(path, part);
-    await mkdir(path, { recursive: true, mode: 0o700 });
-    if (!(await lstat(path)).isDirectory() || await realpath(path) !== path)
-      throw Error("Invalid local chat directory");
-  }
+const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+
+async function owned(root: string, ids: string[]): Promise<string> {
+  const path = join(await realpath(root), "codex-chats", ...ids.map(hash));
+  assertNoSymlinkPath(path);
   return path;
+}
+
+export async function localChatDirectory(root: string, account: string, workspace: string, chat: string): Promise<string> {
+  const path = join(await owned(root, [account, workspace, chat]), "draft");
+  assertNoSymlinkPath(path);
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  if (!(await lstat(path)).isDirectory() || await realpath(path) !== path) throw failed();
+  return path;
+}
+
+export async function retireLocalChats(root: string, account: string, chat?: { workspace: string; id: string }): Promise<void> {
+  const base = await owned(root, []);
+  const target = await owned(root, chat ? [account, chat.workspace, chat.id] : [account]);
+  const retired = join(base, ".retired-" + randomUUID());
+  try { await rename(target, retired); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  await rm(retired, { recursive: true, force: true });
+}
+
+export async function sweepLocalChats(root: string, account: string, workspace: string,
+  visit: (metadata: string, matches: (id: string) => boolean) => Promise<void>): Promise<void> {
+  const base = await owned(root, []);
+  const dir = await owned(root, [account, workspace]);
+  for (const path of [base, dir]) {
+    const entries = await readdir(path, { withFileTypes: true }).catch(error => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (path === base && /^\.retired-[a-f0-9-]{36}$/.test(entry.name))
+        await rm(join(base, entry.name), { recursive: true, force: true });
+      if (path === dir && /^[a-f0-9]{64}$/.test(entry.name))
+        await visit(join(dir, entry.name, "chat.json"), id => hash(id) === entry.name);
+    }
+  }
 }
 
 // app-server lacks exec's --ignore-user-config. Never read or copy login data.

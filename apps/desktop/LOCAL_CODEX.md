@@ -31,7 +31,11 @@ if (info?.ok && info.data.features.includes("localAgent.v1") && info.data.localA
 - `subscribe` receives `{turnId,seq,event}`. After reload, subscribe first, read the persisted conversation and call `localAgent.v1.replay` with `{chatId,turnId,afterSeq}`. Merge by sequence. The response includes `ackSeq` and up to eight events. Repeat for full batches and refetch on a gap.
 - `localAgent.v1.stop` takes `{chatId,turnId}`. Only a matching live owner can control the turn. Account changes, session cookie changes and confirmed quit stop the process. Reload or window detachment leaves the turn in main.
 - While a turn runs the shell requests sleep prevention. Explicit suspension and quit interrupt it and release the blocker. A failed save or lease renewal stops execution. A disconnected host may need server-side lease expiry to finalize the chat. Provider failures use a short engine-specific code such as `CODEX_QUOTA_EXCEEDED` and an optional ISO reset time. Do not display raw provider errors or automatically reroute to a paid model.
-- One active turn per app. A busy chat returns `CONFLICT`. The host coalesces deltas, limits events to 64 KiB each and 60 per second, retains up to 4096 pending events or 4 MiB and a 256-event or 1 MiB overlap for replay. It retries transient delivery failures briefly. An abandoned lease must expire on the server.
+- One active turn per app. A reserved chat returns `CONFLICT`. A different local chat already running in this app returns `LOCAL_AGENT_BUSY`. Studio should explain that another local conversation is running. The host coalesces deltas, limits events to 64 KiB each and 60 per second, retains up to 4096 pending events or 4 MiB and a 256-event or 1 MiB overlap for replay. It retries transient delivery failures briefly. An abandoned lease must expire on the server.
+
+After deleting a conversation, call `localAgent.v1.forget` with `{chatId}`. The host stops that turn and retires only its private directory. A new authorized document reconciles local records for that account and workspace against the Studio conversation endpoint. Only an explicit not-found response triggers removal. Offline failures defer reconciliation. Explicit session cookie removal retires the account's local directories. No operation traverses the user's own CLI session directories.
+
+Previews must use an isolated origin. A sandboxed preview with scripts and same-origin access to the Studio main page could otherwise act through its parent. The host keeps rejecting same-origin and `about:` subframes. On document revocation, reopen a trusted document and replay or fetch the saved conversation. The host will not resume sending to a revoked document.
 
 ## Cloud contract under test
 
@@ -61,8 +65,11 @@ Use Node 26 and the pinned pnpm. The Electron fixture needs a graphical macOS se
 
 ```sh
 corepack pnpm typecheck
+node apps/desktop/tests/codex-crash-smoke.ts
 node --test apps/desktop/tests/local-agent.test.ts apps/desktop/tests/local-cloud.test.ts packaging/internal/symbols.test.mjs
 CODEX_HOME=$(mktemp -d)/isolated corepack pnpm --filter @open-design/desktop-shell exec electron tests/codex-smoke.ts
 ```
+
+The crash fixture kills a disposable host during a loopback model request and checks that Codex exits when its stdio closes. No stale PID is trusted on restart. The test uses a synthetic login and records no provider messages.
 
 Add `--slow-tool` to hold the loopback sandbox call for 301 seconds. The synthetic run uses disposable policy signatures, login, Studio, model and MCP services. It checks denied local calls, remote tool dispatch, reload, renewal, diagnostics, matching events, resume and explicit stop. A separate `--live-codex <model>` run uses the existing ChatGPT login and consumes model quota. Its Studio and Motion MCP are still loopback fixtures. It requires a real tool write and readback. Neither fixture proves cloud interoperability or verifies a shipped package.

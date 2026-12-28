@@ -31,7 +31,10 @@ export type InvokeResponse<TOut extends JsonControlValue = JsonControlValue> =
 
 export class CapabilityDenied extends Error {
   readonly code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO";
-  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO") { super(code); this.code = code; }
+  readonly subcode: "localAgent.busy" | undefined;
+  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO", subcode?: "localAgent.busy") {
+    super(code); this.code = code; this.subcode = subcode;
+  }
 }
 
 export class CapabilityIpcTransport {
@@ -108,7 +111,7 @@ export class CapabilityIpcTransport {
         return { ok: true, data: closedOut };
       } catch (error) {
         const code = error instanceof CapabilityDenied ? error.code : "INTERNAL_ERROR";
-        return { ok: false, error: createCanonicalError(code, incidentId) };
+        return { ok: false, error: createCanonicalError(code, incidentId, error instanceof CapabilityDenied ? error.subcode : undefined) };
       }
     }, envelope.monotonicNowMs);
   }

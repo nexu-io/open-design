@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { CapabilityDenied } from "./ipc-transport.js";
 import { z } from "zod";
 import type { LocalStartInput } from "@open-design/bridge-contract";
-import { localJson as requestJson } from "./local-http.js";
+import { deletedChat, localJson as requestJson } from "./local-http.js";
 import { studio } from "./project-route.js";
 
 const turnId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
@@ -39,6 +39,7 @@ export type Outcome = "completed" | "stopped" | "failed";
 
 export interface Cloud {
   verify(signal: AbortSignal): Promise<void>;
+  deleted(chatId: string, signal: AbortSignal): Promise<boolean>;
   create(input: LocalStartInput, device: LocalDevice): Promise<LocalGrant>;
   renew(signal: AbortSignal): Promise<number>;
   list(signal: AbortSignal): Promise<import("./local-driver.js").DriverMcp["tools"]>;
@@ -77,6 +78,10 @@ export function localCloud(account: string, workspace: string, cookie: string, r
       const identity = await localJson(studio + "auth/me", headers, AbortSignal.any([signal, AbortSignal.timeout(5000)]));
       z.object({ authenticated: z.literal(true), user: z.object({ id: z.literal(account) }),
         activeWorkspaceId: z.literal(workspace) }).parse(identity);
+    },
+    async deleted(chatId, signal) {
+      return await localJson(studio + "cloud-api/super-agent/chats/" + chatId, headers,
+        AbortSignal.any([signal, AbortSignal.timeout(5000)])) === deletedChat;
     },
     async create(input, device) {
       base = studio + "cloud-api/super-agent/chats/" + input.chatId + "/local-turns";
