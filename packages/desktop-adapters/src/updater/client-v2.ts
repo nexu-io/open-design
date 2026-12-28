@@ -1,5 +1,6 @@
 import { admitUpdateV2, updateCohortV2, type UpdateAdmissionV2 } from "@open-design/desktop-core";
 import { updateCheckpoint, updateSeed } from "../storage/update-state.js";
+import { UpdateFailure } from "./failure.js";
 import { verifyUpdateFeedV2 } from "./feed-v2.js";
 import { downloadRelease, type UpdateReader, type UpdateSource, type UpdateTarget, type UpdateRelease } from "./feed.js";
 
@@ -31,7 +32,7 @@ export async function checkUpdateV2(
   await client.read(source.url + "feed-v2.json", deadline, chunk => {
     deadline.throwIfAborted();
     size += chunk.length;
-    if (size > 16384) throw Error("Oversized update feed");
+    if (size > 16384) throw new UpdateFailure("verification", "Oversized update feed");
     chunks.push(chunk);
   });
   deadline.throwIfAborted();
@@ -41,7 +42,14 @@ export async function checkUpdateV2(
   let previous;
   try { previous = file.read()?.data ?? null; }
   catch { throw new UpdateStateError(); }
-  const { feed, checkpoint } = verifyUpdateFeedV2(Buffer.concat(chunks), source.publicKeyPem, source.channel, Date.now(), previous);
+  let verified;
+  try {
+    verified = verifyUpdateFeedV2(Buffer.concat(chunks), source.publicKeyPem, source.channel, Date.now(), previous);
+  } catch (error) {
+    if (error instanceof UpdateFailure) throw error;
+    throw new UpdateFailure("verification", "Invalid update feed or replay");
+  }
+  const { feed, checkpoint } = verified;
   if (previous?.sequence !== checkpoint.sequence) {
     try { file.write(checkpoint); }
     catch { throw new UpdateStateError(); }

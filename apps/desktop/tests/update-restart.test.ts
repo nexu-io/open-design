@@ -356,3 +356,40 @@ for (const action of ["quit", "os", "busy", "update", "unsent", "full", "enterin
     assert.equal(runtime.getState().quit.phase, "Terminated");
   });
 }
+
+it("keeps beta.5 on v2 and explains missing, invalid and stale manifests without restarting", async t => {
+  const { runtime, win } = fixture(t);
+  const { packagedSource } = await import("../dist/update-source.js");
+  const target = { platform: "darwin", arch: process.arch, version: "1.0.0-beta.5" };
+  const pair = generateKeyPairSync("ed25519");
+  const source = { ...packagedSource(target.version), publicKeyPem: pair.publicKey.export({ type: "spki", format: "pem" }) };
+  const empty = { paused: false, percentage: 0, minVersion: null, revoked: [], targets: [] };
+  const stale = signUpdateFeedV2({
+    channel: "beta", schema: 2, sequence: 1, product: "opendesign-next-test",
+    notBeforeMs: Date.now() - 5000, notAfterMs: Date.now(), darwin: empty, win32: empty,
+  }, pair.privateKey.export({ type: "pkcs8", format: "pem" }));
+  const invalid = Buffer.from(JSON.stringify({ ...JSON.parse(stale), signatureBase64: "invalid" }));
+  for (const [body, guidance] of [[null, /missing/], [invalid, /signature/], [stale, /system date/]]) {
+    const prompts = [], urls = [];
+    dialog.showMessageBox = async (_, options) => { prompts.push(options.message); };
+    net.request = ({ url }) => {
+      urls.push(url);
+      const request = Object.assign(new EventEmitter(), {
+        abort() {},
+        end() {
+          const response = Object.assign(new PassThrough(), { statusCode: body ? 200 : 404 });
+          request.emit("response", response);
+          response.end(body);
+        },
+      });
+      return request;
+    };
+    for (const manual of [false, true]) {
+      await checkForUpdate(win, runtime, assert.fail, source, target, assert.fail, manual, assert.fail);
+      assert.equal(prompts.length, Number(manual));
+    }
+    assert.match(prompts[0], guidance);
+    assert.deepEqual(urls, Array(2).fill(updateRoot("beta") + "feed-v2.json"));
+    assert.ok(win.enabled && !win.destroyed && runtime.getState().quit.phase === "Idle");
+  }
+});

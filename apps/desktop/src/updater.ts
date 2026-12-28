@@ -5,7 +5,7 @@ import { updateOutcome } from "@open-design/desktop-core";
 import { useChinese } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
-  installBudgetMs, requireUpdateTime, UpdateExpiredError, checkUpdateManifest,
+  MissingUpdateError, installBudgetMs, requireUpdateTime, UpdateExpiredError, checkUpdateManifest,
   checkUpdateV2, stageUpdateV2, UpdateStateError, type ClientSource,
   readUpdateAttempt, UpdateInstallFailure,
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
@@ -253,6 +253,9 @@ export async function checkForUpdate(
     }
     if (error instanceof UpdateExpiredError) {
       return await notice(messages.expired.zh, messages.expired.en).catch(unavailable);
+    }
+    if (error instanceof MissingUpdateError && "channel" in feed) {
+      return await notice(messages.missing.zh, messages.missing.en).catch(unavailable);
     }
     if (error instanceof UpdateStateError) {
       return await notice(messages.history.zh, messages.history.en).catch(unavailable);
