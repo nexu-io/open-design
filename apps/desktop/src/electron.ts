@@ -2,6 +2,7 @@ import { startDesktop, notifyDatabaseRecovery } from "./startup-storage.js";
 import { bundledReportSource } from "./report-policy.js";
 import { trackMainWindows } from "./window-health.js";
 import { useChinese } from "./native-options.js";
+import { beforeStudio } from "./startup-update.js";
 import { confirmRevealBackup } from "./updater.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -38,7 +39,8 @@ function launchDesktop(): void {
     return;
   }
   const testBuild = app.name === internalName;
-  const bindActivation = attachLinks(activation === "open", scheme);
+  const opening = new AbortController();
+  const bindActivation = attachLinks(activation === "open", scheme, () => opening.abort());
   const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
     distributionId, testBuild, () => app.isReady() && net.isOnline());
   if (reports) {
@@ -71,7 +73,11 @@ function launchDesktop(): void {
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   const forcedOff = safeMode || runtime.policy.disableHardwareAcceleration;
   if (forcedOff || !hardwareAccelerationEnabled()) app.disableHardwareAcceleration();
-  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login, ready) => {
+  fireAndLog(app.whenReady().then(async () => {
+    if (await beforeStudio(runtime, opening.signal)) return;
+    await openAccountWindows(root, runtime, createEditor);
+  }).catch(() => { reports?.record("main.startup"); app.exit(1); }), "startup");
+  function createEditor(profile: Electron.Session, login: (switchAccount?: boolean) => void, ready: () => boolean) {
     const win = new BrowserWindow({
       minWidth: 480, minHeight: 480,
       ...windowChromeOptions(process.platform),
@@ -133,5 +139,5 @@ function launchDesktop(): void {
     });
     bindActivation(runtime, win, ready);
     return { win, open };
-  })).catch(() => { reports?.record("main.startup"); app.exit(1); }), "startup");
+  }
 }

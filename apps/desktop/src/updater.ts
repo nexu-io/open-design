@@ -38,6 +38,13 @@ export async function drainUpdates(): Promise<void> {
 const checks = new WeakMap<BrowserWindow, () => Promise<void>>();
 let started = false;
 
+// The pre-Studio probe already handled this launch. Manual checks and the
+// normal periodic schedule remain available after a fail-open decision.
+const checked = new WeakSet<DesktopShellRuntime>();
+export function startupChecked(runtime: DesktopShellRuntime): void {
+  checked.add(runtime);
+}
+
 export function manualUpdate(win: BrowserWindow): (() => Promise<void>) | undefined {
   return checks.get(win);
 }
@@ -83,7 +90,7 @@ export function attachUpdater(
     }, () => runtime.getState().boot.safeModeActive).catch(() => {
       console.warn("Desktop update notice unavailable");
     }).finally(() => {
-      if (!win.isDestroyed()) scheduleUpdates(win, scheduled, automatic);
+      if (!win.isDestroyed()) scheduleUpdates(win, scheduled, automatic && !checked.has(runtime));
     });
   });
 }
@@ -138,12 +145,13 @@ export async function checkForUpdate(
   quit: QuitForUpdate,
   feed: UpdateSource | ClientSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
   preflight: typeof checkUpdateLocation = checkUpdateLocation, retry?: () => void,
+  startup?: { signal: AbortSignal; expected: Staged["item"] },
 ): Promise<void> {
   const abort = new AbortController();
   function cancel(): void { abort.abort(); }
   function available(): boolean {
     const { boot, quit, session } = runtime.getState();
-    return !abort.signal.aborted && !win.isDestroyed() && win.isEnabled() && !boot.safeModeActive && quit.phase === "Idle" &&
+    return !startup?.signal.aborted && !abort.signal.aborted && !win.isDestroyed() && win.isEnabled() && !boot.safeModeActive && quit.phase === "Idle" &&
       (session.phase === "Active" || session.phase === "SignedOut") &&
       !runtime.policy.disableAutoUpdates && !runtime.policy.primaryRootRevoked;
   }
@@ -160,6 +168,7 @@ export async function checkForUpdate(
   if (!available()) return notice("暂时无法检查更新。", "Cannot check for updates right now.");
   const cleanup = Promise.withResolvers<void>();
   active.set(abort, cleanup.promise);
+  startup?.signal.addEventListener("abort", cancel, { once: true });
   if (!manual) automatic.set(win, () => {
     manual = true;
     return cleanup.promise;
@@ -183,6 +192,8 @@ export async function checkForUpdate(
     } : undefined;
     const admit = async (item: Staged["item"]) => {
       if (!available() || runtime.policy.revokedShellVersions.includes(item.version)) return false;
+      if (startup && (!item.requiredAtStartup || item.version !== startup.expected.version ||
+          item.sha256 !== startup.expected.sha256 || item.size !== startup.expected.size)) return false;
       // Each verified per-target manifest lists exactly one complete release.
       runtime.dispatch({
         type: "UPDATE_FEED_SEEN", version: item.version, listedInReleasesJson: true,
@@ -207,7 +218,9 @@ export async function checkForUpdate(
     const zh = useChinese();
     const preview = await hasPreviewRisk(runtime, abort.signal);
     if (!available()) return;
-    const choice = await dialog.showMessageBox(ensureEditorVisible(win), {
+    const choice = startup ? { response: 1 } : await dialog.showMessageBox(ensureEditorVisible(win), {
+      ...(staged.item.requiredAtStartup ? { detail: zh ? "下次启动时需要更新。你可以先完成当前工作。" :
+        "This update will be required at the next launch. You can finish your work first." } : {}),
       signal: abort.signal, type: preview ? "warning" : "info", defaultId: 0, cancelId: 0,
       ...(preview ? messages.preview[zh ? "zh" : "en"] : {
         message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
@@ -234,14 +247,17 @@ export async function checkForUpdate(
       const deadline = AbortSignal.any([signal, abort.signal]);
       const fresh = client ? await checkUpdateV2(client, deadline, item)
         : await checkUpdateManifest(feed, target, deadline, readUpdate);
-      if (!fresh || fresh.version !== item.version || fresh.sha256 !== item.sha256 || fresh.size !== item.size) {
+      if (!fresh || (startup && !fresh.requiredAtStartup) || fresh.version !== item.version || fresh.sha256 !== item.sha256 || fresh.size !== item.size) {
         throw new UpdateWithdrawn();
       }
       expires = Math.min(expires, fresh.notAfterMs);
       validFrom = Math.max(validFrom, fresh.notBeforeMs);
       await candidate.recheck(deadline);
       deadline.throwIfAborted();
-      return () => stillFresh(quitBudgetMs + installBudgetMs);
+      return () => {
+        startup?.signal.throwIfAborted();
+        stillFresh(quitBudgetMs + installBudgetMs);
+      };
     }, preview, () => { busyNotice = true; });
     if (!installed && !busyNotice && available()) {
       await notice(messages.paused.zh, messages.paused.en);
@@ -278,6 +294,7 @@ export async function checkForUpdate(
     const { zh: cn, en } = messages[updateFailureKind(error)];
     await notice(cn, en).catch(unavailable);
   } finally {
+    startup?.signal.removeEventListener("abort", cancel);
     automatic.delete(win);
     win.off("closed", cancel);
     try {

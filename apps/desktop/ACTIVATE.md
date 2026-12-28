@@ -2,7 +2,13 @@
 
 Keep the GitHub v1 bridge for beta.1 through beta.4 pinned to the approved beta.5 packages. Renew its manifests until migration completes. Verify [v2](../../packaging/release/NEXT-SYNC.md) first. Beginning with 1.0.0-beta.5, public clients use only the beta v2 root. Reserved 1.0.0-beta.999 and 1.0.0-beta.1000 use only test v2. Missing, invalid or expired feeds leave the current installation in place. Recheck admission online immediately before restart. A pause cannot recall an installation already handed off.
 
-Keep minimum-version enforcement disabled. The isolated edit probe detects risk without retaining text. The editor still needs durable save acknowledgement and recovery before any forced update. The jobs bridge reports events after submission. Require a separate pre-submit check in each editor that can refuse only new tasks, fails open without a fresh eligible upgrade, and always preserves ongoing work, export and quit. Verify those paths in signed clients before enabling a floor.
+## Startup minimum
+
+A signed v2 minimum can gate a normal launch before the account window or Studio exists. Only an eligible, newer, full-rollout package can trigger it. Without a minimum the ordinary update flow remains optional. Automatic-check opt-out, managed disable, a pending failed install, safe mode and validated external opens bypass this startup check. It adds a bounded manifest probe (three seconds) to online packaged v2 startup. A missing or invalid response opens Studio. No cached minimum can block a launch.
+
+The local page offers update, diagnostic export and quit. While idle it rechecks eligibility every 30 seconds. The update button authorizes only the displayed package. Recheck before downloading and again before quitting. One retry is allowed for a transient transfer failure while still online, within a two-minute transfer and preparation budget. Failure, revocation or clearing the minimum releases the startup gate. A running editor retains Later and normal export and quit controls. Never require an in-session restart.
+
+Use `node apps/desktop/tests/update-restart.mjs --ozone-platform=headless --disable-gpu` on Linux for isolated startup cases. Before approving a floor, test both Mac architectures and Windows x64 with signed packages and an existing local draft. Check diagnostics, ordinary quit, activation during download, cancellation and unchanged drafts after a failed update. Keep the minimum unset unless separately approved.
 
 ## Legacy bridge
 

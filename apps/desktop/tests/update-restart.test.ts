@@ -169,7 +169,7 @@ it("unlocks on timeout even if a provider ignores cancellation and settles late"
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
 
-for (const mode of ["busy first", "busy late", "withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
+for (const mode of ["runtime floor", "busy first", "busy late", "withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
   it("rechecks a staged Chromium download before restart: " + mode, t => checkRestart(t, mode));
 }
 
@@ -220,7 +220,7 @@ async function checkRestart(t, mode) {
           response.write(signUpdateFeedV2({
             channel: "test", schema: 2, sequence: count, product: "opendesign-next-test",
             notBeforeMs: Date.now() - 5000, notAfterMs: count === 1 ? original : mode === "v2 stale" ? now : refreshed,
-            darwin: { paused: revoked, percentage: revoked ? 0 : 100, revoked: revoked ? [version] : [], minVersion: null, targets: [item] },
+            darwin: { paused: revoked, percentage: revoked ? 0 : 100, revoked: revoked ? [version] : [], minVersion: mode === "runtime floor" ? version : null, targets: [item] },
             win32: { paused: false, percentage: 0, revoked: [], minVersion: null, targets: [] },
           }, pair.privateKey.export({ type: "pkcs8", format: "pem" })));
         } else response.write(bytes);
@@ -234,12 +234,26 @@ async function checkRestart(t, mode) {
   const quit = attachQuit(win, runtime, downloads);
   attachQuit(second, runtime, { ...downloads });
   const prompts = [];
-  dialog.showMessageBox = async (_, options) => { prompts.push(options.message); return { response: 1 }; };
+  dialog.showMessageBox = async (_, options) => {
+    prompts.push(options.message);
+    if (mode === "runtime floor") {
+      assert.match(options.detail, /next launch/);
+      assert.equal(options.buttons[0], "Later");
+      return { response: 0 };
+    }
+    return { response: 1 };
+  };
   await checkForUpdate(win, runtime, quit, source, target, async staged => ({
     async recheck() { if (mode === "busy late") downloads.directCount = 1; },
     async install(expiry) { installed.push(expiry); await staged.dispose(); },
     async discard() { discarded = true; await staged.dispose(); },
   }), false, async () => {});
+  if (mode === "runtime floor") {
+    assert.equal(prompts.length, 1);
+    assert.ok(discarded && !installed.length && win.enabled && second.enabled && !updateLocked(runtime));
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    return;
+  }
   if (mode.startsWith("busy ")) {
     assert.equal(prompts.length, 2);
     assert.match(prompts[1], /Downloads or agent/);

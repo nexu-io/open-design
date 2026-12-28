@@ -98,3 +98,28 @@ it("cleans partial downloads and rejects redirects, stale feeds, tampering and o
   client.read = async () => { throw Error("offline"); };
   await assert.rejects(check(), /offline/);
 });
+
+it("signals an enforceable startup minimum only for a fresh signed and reachable upgrade", async t => {
+  const { feed, check, policy } = fixture(t);
+  const os = feed.win32;
+  os.minVersion = null;
+  assert.equal((await check()).requiredAtStartup, undefined);
+  os.minVersion = "1.0.0-beta.9";
+  feed.sequence++;
+  assert.equal((await check()).requiredAtStartup, undefined);
+  os.minVersion = "1.0.0-beta.10";
+  feed.sequence++;
+  const offered = await check();
+  assert.equal(offered.requiredAtStartup, true);
+  policy.revokedShellVersions = [offered.version];
+  assert.equal(await check(), undefined);
+  policy.revokedShellVersions = [];
+  os.minVersion = null;
+  feed.sequence++;
+  assert.equal((await check(offered)).requiredAtStartup, undefined);
+  os.paused = true;
+  os.revoked = [offered.version];
+  os.percentage = 0;
+  feed.sequence++;
+  assert.equal(await check(offered), undefined);
+});

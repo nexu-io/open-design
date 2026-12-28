@@ -60,12 +60,14 @@ export async function checkUpdateV2(
   if (state.effectiveArch !== target.arch) return;
   const admission = admitUpdateV2({
     ...state, feed, now: Date.now(), online: true, platform, currentVersion: target.version,
+    floorEnabled: feed[platform].minVersion !== null,
     cohort: seed ? updateCohortV2(feed, platform, seed) : undefined,
     ...(staged ? { staged } : {}),
   });
   if (!admission || (staged && (staged.arch !== target.arch || staged.platform !== platform ||
       staged.size !== admission.item.size))) return;
-  return { ...admission.item, platform, product: feed.product, notBeforeMs: feed.notBeforeMs, notAfterMs: feed.notAfterMs };
+  return { ...admission.item, ...(admission.blockNewTasks ? { requiredAtStartup: true as const } : {}),
+    platform, product: feed.product, notBeforeMs: feed.notBeforeMs, notAfterMs: feed.notAfterMs };
 }
 
 export async function stageUpdateV2(
