@@ -1,17 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { rehearsalVersions } from '../rehearsal/version.mjs';
-import { plan } from './beta.mjs';
+import { plan, requiresProof } from './beta.mjs';
 import { publicAssets } from './public-assets.mjs';
 import { checkStructure } from './cyclonedx.mjs';
-import { sbom } from './sbom.mjs';
-
-export function signedInventory(file, version, hash) {
-  const payload = 'out/rehearsal/installer/payload';
-  const app = join(payload, file.group === 'apple' ? 'OpenDesign.app/Contents/Resources/app' : 'resources/app');
-  return sbom({ root: '.', payload, app, target: file.target, version, installerHash: hash });
-}
 
 export function verifyBinding(bom, file, version, hash) {
   const root = bom.metadata.component;
@@ -45,18 +39,33 @@ export function verifyBinding(bom, file, version, hash) {
   assert.equal(reachable.size, refs.size, 'Unreachable component');
 }
 
-export function reviewedRun() {
-  const { SIGNED_ARM64, SIGNED_INTEL, SIGNED_WINDOWS, DRAFT_ID, SUMS_ID, GITHUB_SHA } = process.env;
-  const env = { SIGNED_ARM64, SIGNED_INTEL, SIGNED_WINDOWS };
+// Only public evidence and hosted runner paths cross the release CLI boundary.
+export function proofInputs() {
+  const { SIGNED_ARM64, SIGNED_INTEL, SIGNED_WINDOWS, DRAFT_ID, SUMS_ID, GITHUB_SHA,
+    RUNNER_TEMP, RUNNER_ENVIRONMENT, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  return { records: { arm64: SIGNED_ARM64, intel: SIGNED_INTEL, windows: SIGNED_WINDOWS },
+    id: Number(DRAFT_ID), sumsId: Number(SUMS_ID), sha: GITHUB_SHA,
+    temp: RUNNER_TEMP, hosted: RUNNER_ENVIRONMENT === 'github-hosted', output: GITHUB_OUTPUT, summary: GITHUB_STEP_SUMMARY };
+}
+
+export function reviewedRun({ records, id, sumsId, sha }) {
   const data = plan(JSON.parse(readFileSync('packaging/release/beta.json')));
-  const signed = Object.fromEntries(data.files.map(({ slot }) =>
-    [slot, JSON.parse(env['SIGNED_' + slot.toUpperCase()])]));
-  return { plan: data, signed, id: Number(DRAFT_ID), sumsId: Number(SUMS_ID), sha: GITHUB_SHA };
+  const signed = {};
+  for (const { slot, name } of data.files) {
+    assert(records[slot], 'Missing signing record for ' + slot);
+    const { inventory, ...asset } = JSON.parse(records[slot]);
+    assert.equal(asset.name, name);
+    signed[slot] = { ...asset, bom: JSON.parse(gunzipSync(Buffer.from(inventory, 'base64'), { maxOutputLength: 2 ** 20 })) };
+  }
+  assert(Object.keys(records).every(slot => !records[slot] || signed[slot]), 'Unexpected signing record');
+  return { plan: data, signed, id, sumsId, sha };
 }
 
 export async function prepareProofs(run, prepare = stageSubjects) {
-  assert.equal(run.plan.files.length, 3, 'Proof requires the full release matrix');
-  assert(!['1.0.0-beta.1', '1.0.0-beta.2', ...rehearsalVersions].includes(run.plan.version));
+  assert(requiresProof(run.plan.version) && !rehearsalVersions.includes(run.plan.version));
+  const slots = run.plan.files.map(f => f.slot);
+  assert(['arm64,intel', 'windows', 'arm64,intel,windows'].includes(slots.join(',')), 'Incomplete release matrix');
+  assert.deepEqual(Object.keys(run.signed).sort(), [...slots].sort());
   // Complete both passes over the whole batch before touching any subjects.
   for (const { slot } of run.plan.files) checkStructure(run.signed[slot].bom);
   for (const file of run.plan.files) {
@@ -77,4 +86,11 @@ async function stageSubjects(run) {
   }
 }
 
-if (import.meta.main) await prepareProofs(reviewedRun());
+if (import.meta.main) {
+  const inputs = proofInputs();
+  const run = reviewedRun(inputs);
+  await prepareProofs(run);
+  const include = run.plan.files.map(({ os, target }) => ({ os, target }));
+  appendFileSync(inputs.output, 'matrix=' + JSON.stringify({ include }) + '\n' +
+    run.plan.files.map(f => f.slot + '=true\n').join(''));
+}

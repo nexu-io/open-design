@@ -14,7 +14,7 @@ async function digest(path) {
   return hash.digest('hex');
 }
 
-function system(tool, ...args) {
+export function system(tool, ...args) {
   const bin = tool === 'spctl' ? '/usr/sbin/' : tool === 'sleep' ? '/bin/' : '/usr/bin/';
   const result = childProcess.spawnSync(bin + tool, args, { encoding: 'utf8', timeout: 300000,
     env: { HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LC_ALL: 'C' } });
@@ -23,7 +23,7 @@ function system(tool, ...args) {
   return tool === 'spctl' ? result.stderr : result.stdout;
 }
 
-function verify(app, version, arch, run) {
+export function verifyMacApp(app, version, arch, run) {
   const { appleTeamId: team } = JSON.parse(readFileSync(new URL('../rehearsal/public.json', import.meta.url)));
   if (!/^[A-Z0-9]{10}$/.test(team) || !lstatSync(app).isDirectory()) throw Error('Unexpected app or team');
   run('codesign', '--verify', '--strict', '--deep', '-R',
@@ -50,11 +50,11 @@ export async function makeUpdate(input, approved, version, arch, run = system) {
     copyFileSync(input, image);
     if (await digest(image) !== approved) throw Error('DMG digest mismatch');
     mounted(run, image, work + '-volume', '-readonly', app => {
-      verify(app, version, arch, run);
+      verifyMacApp(app, version, arch, run);
       run('ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', app, archive);
       run('ditto', '-x', '-k', archive, unpacked);
       const candidate = join(unpacked, 'OpenDesign.app');
-      verify(candidate, version, arch, run);
+      verifyMacApp(candidate, version, arch, run);
       if (!isDeepStrictEqual(inventory(candidate), inventory(app))) throw Error('ZIP contents differ from DMG');
     });
     const size = lstatSync(archive).size;

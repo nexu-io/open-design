@@ -60,13 +60,14 @@ test('inventory follows installed packages, checks lock pins and keeps native ha
 });
 
 function batch() {
-  const version = '1.0.0-beta.3';
+  const version = '1.0.0-beta.5';
   const data = plan({ version, platforms: ['apple', 'windows'] });
   const signed = {};
   for (const [index, { slot, target }] of data.files.entries()) {
     const hash = String(index + 1).repeat(64);
     const hashes = [{ alg: 'SHA-256', content: hash }];
     signed[slot] = { hash, bom: {
+      serialNumber: 'urn:uuid:00000000-0000-8000-8000-000000000001',
       bomFormat: 'CycloneDX', specVersion: '1.6', version: 1,
       metadata: { component: { type: 'application', name: 'OpenDesign', 'bom-ref': 'desktop', version,
         properties: [{ name: 'opendesign:target', value: target }], hashes } },
@@ -86,6 +87,7 @@ test('no proof preparation or issuance if any inventory fails either validation 
   const publish = run => prepareProofs(run, () => { writes++; });
   for (const slot of Object.keys(batch().signed)) {
     for (const corrupt of [
+      b => delete b.serialNumber, b => b.serialNumber = 'invalid',
       b => b.specVersion = '1.5', b => b.unexpected = true, b => b.metadata.component.type = 'library',
       b => b.components[0].type = 'executable', b => delete b.components[1].type,
       b => delete b.components[0].name, b => b.components[1].name = ' ', b => b.components[0].scope = 'unknown',

@@ -312,3 +312,38 @@ jobs:
           SIGNED_WINDOWS: ${{ needs.sign-windows.outputs.windows }}
           SUMS_ID: ${{ needs.assemble.outputs.sums }}
         run: node packaging/release/beta.mjs publish
+
+  proof:
+    needs: [draft, sign-apple, sign-windows, assemble, publish]
+    # publish already required every selected signer. An unselected signer was skipped.
+    if: github.run_attempt == 1 && !cancelled() && needs.publish.result == 'success'
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    uses: ./.github/workflows/next-beta-proof.yml
+    with:
+      draft: ${{ needs.draft.outputs.id }}
+      sums: ${{ needs.assemble.outputs.sums }}
+      arm64: ${{ needs.sign-apple.outputs.arm64 || '' }}
+      intel: ${{ needs.sign-apple.outputs.intel || '' }}
+      windows: ${{ needs.sign-windows.outputs.windows || '' }}
+
+  public-check:
+    needs: [publish, proof]
+    if: github.run_attempt == 1 && !cancelled() && needs.publish.result == 'success'
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require proofs and all public installer checks
+        env:
+          RESULT: ${{ needs.proof.result }}
+          VERIFIED: ${{ needs.proof.outputs.verified }}
+        run: |
+          if [[ "$RESULT" != success || "$VERIFIED" != true ]]; then
+            echo "::error::Public proofs or installer checks incomplete. Freeze update feeds. Do not rerun publication."
+            echo "### Public release already live. Stop feed changes and inspect incomplete proofs or installer checks." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "### Public proofs and all selected installers verified. Feed approval remains separate." >> "$GITHUB_STEP_SUMMARY"

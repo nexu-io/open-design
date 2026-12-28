@@ -61,6 +61,7 @@ function setup(t) {
       const jobs = [
         job("assemble", "Verify the entire signed matrix and attach SHA256SUMS"),
         job("publish", "Recheck reviewed draft bytes and publish only as a prerelease"),
+        ...(version === v(5) ? [job("public-check", "Require proofs and all public installer checks")] : []),
         job("sign-windows", "Verify actual installation and uninstall"),
         ...["darwin-arm64", "darwin-x64"].map(target => job("sign-apple (" + target + ")", "Developer ID, notarization and Gatekeeper")),
       ];
@@ -667,5 +668,26 @@ it("rejects both reserved versions in the public feed signer", t => {
     });
     assert.equal(result.status, n === 998 ? 0 : 1);
     assert.equal(existsSync(out), n === 998);
+  }
+});
+
+it("requires a successful public check for new candidates on both plan and apply", async t => {
+  const { ctx, prepare, call, writes } = setup(t);
+  await call(await prepare());
+  const apply = await prepare(5);
+  const count = writes.length;
+  const candidate = ctx.candidate;
+  for (const result of ["missing", "failure", "skipped", "cancelled", "step-failed"]) {
+    ctx.candidate = (...args) => {
+      const data = candidate(...args);
+      const gate = data.jobs.find(j => j.name === "public-check");
+      if (result === "missing") data.jobs.splice(data.jobs.indexOf(gate), 1);
+      else if (result === "step-failed") gate.steps[0].conclusion = "failure";
+      else gate.conclusion = result;
+      return data;
+    };
+    await assert.rejects(prepare(5), /evidence/);
+    await assert.rejects(call(apply), /evidence/);
+    assert.equal(writes.length, count);
   }
 });

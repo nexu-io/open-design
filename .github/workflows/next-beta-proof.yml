@@ -2,6 +2,9 @@
 name: Next desktop public proofs
 on:
   workflow_call:
+    outputs:
+      verified:
+        value: ${{ jobs.recheck.outputs.verified }}
     inputs:
       draft:
         type: string
@@ -20,7 +23,49 @@ on:
         required: true
 permissions: {}
 jobs:
+  recheck:
+    needs: attest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.attest.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      attestations: read
+    outputs:
+      verified: ${{ steps.install.outputs.verified }}
+    steps:
+      - name: Require ephemeral GitHub runner
+        shell: bash
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Download public installer and SHA256SUMS anonymously
+        env:
+          DRAFT_ID: ${{ inputs.draft }}
+          SUMS_ID: ${{ inputs.sums }}
+          SIGNED_ARM64: ${{ inputs.arm64 }}
+          SIGNED_INTEL: ${{ inputs.intel }}
+          SIGNED_WINDOWS: ${{ inputs.windows }}
+        run: node packaging/release/recheck.mjs download ${{ matrix.target }}
+      - name: Verify GitHub provenance and CycloneDX for the reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packaging/release/recheck.mjs verify ${{ matrix.target }}
+      - name: Check native trust, install, launch offline and uninstall
+        id: install
+        run: node packaging/release/recheck.mjs install ${{ matrix.target }}
+
   attest:
+    outputs:
+      matrix: ${{ steps.prepare.outputs.matrix }}
     if: >-
       github.repository == 'nexu-io/open-design' && github.event_name == 'push' &&
       github.ref == 'refs/heads/next-beta-publish' && github.run_attempt == 1 &&
@@ -43,6 +88,7 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Verify the public release and every bound inventory
+        id: prepare
         env:
           DRAFT_ID: ${{ inputs.draft }}
           SUMS_ID: ${{ inputs.sums }}
@@ -55,16 +101,19 @@ jobs:
         with:
           subject-path: subjects/*
       - name: Attest Apple silicon inventory
+        if: steps.prepare.outputs.arm64 == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: subjects/${{ fromJSON(inputs.arm64).name }}
           sbom-path: arm64.cdx.json
       - name: Attest Intel inventory
+        if: steps.prepare.outputs.intel == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: subjects/${{ fromJSON(inputs.intel).name }}
           sbom-path: intel.cdx.json
       - name: Attest Windows inventory
+        if: steps.prepare.outputs.windows == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: subjects/${{ fromJSON(inputs.windows).name }}

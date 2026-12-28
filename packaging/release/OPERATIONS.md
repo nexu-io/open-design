@@ -3,7 +3,8 @@
 The release lead owns the SHA and evidence. The signing operator checks identity,
 the independent approver checks the exact run and bytes, and on-call owns the
 [stop decision](INCIDENT.md). Copy the [acceptance record](../../docs/qa/desktop-parity.md)
-for every release. Keep beta.1 and beta.2 on their original instructions.
+for every release. Keep beta.1 through beta.4 on their original instructions. Public proofs start
+with 1.0.0-beta.5. No proof was issued for beta.4 and none will be backfilled.
 
 ## Candidate
 
@@ -42,8 +43,8 @@ fi
 Use the [publication procedure](README.md) for protection checks. After the
 first approval, run only `git push origin "$sha:refs/heads/next-beta-publish"`.
 Approve next-beta-publish-signing for that first hosted attempt. Inspect the
-private draft and every native result. For beta.3 require both DMGs, Windows
-Setup and SHA256SUMS only. Compare each installer to the reviewed signing
+private draft and every native result. Require exactly the selected installers
+and SHA256SUMS. An Apple selection always includes both DMGs. Compare each installer to the reviewed signing
 output. Keep SBOMs in GitHub attestations and ZIPs on the update channel.
 Build the Mac update ZIP only from the verified public DMG.
 
@@ -62,29 +63,47 @@ Never rerun publication to repair a check.
 
 ## Proof preflight and partial publication
 
-Before staging any subject, validate all three inventories against the closed
+Before staging any subject, validate all selected inventories against the closed
 [CycloneDX 1.6 JSON structure](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json)
 used by the generator. The offline validator rejects fields outside this
 subset. Then check every installer binding, digest, component reference and
 dependency path from the application. Workspace hashes cover the sorted
 relative file inventory of each packaged module. The excluded lockfile
 connects build and other-platform inputs without marking them as shipped.
-Any failure stops the entire batch before the first public write.
+Any failure stops the entire batch before the first attestation write. The prerelease is already public.
 
-After anonymous byte verification the hosted job performs four sequential
-writes. First it records one provenance statement for the three installers
+After anonymous byte verification the hosted job records one provenance
+statement for all selected installers
 and SHA256SUMS together. Then it binds one SBOM per installer in Apple silicon,
-Intel and Windows order. These writes are permanent and non-atomic.
+Intel and Windows order, skipping only unselected platforms. These writes are permanent and non-atomic.
 
 If any step fails or times out, freeze feed changes and expansion. Record the
 release ID, SHA, run, step, subject digests and existing proof links. Verify
 each subject and predicate below, including the interrupted step. A timeout
 can follow a successful write. Keep missing or ambiguous proofs marked
 incomplete. Never rerun publication or replace public bytes to repair proof
-coverage. Escalate to the release lead for separate approval of missing
-proofs against the same reviewed bytes or a higher corrected release. A
+coverage. Escalate to the release lead for a higher corrected release. A
 withdrawal cannot remove already issued proofs. Recheck the entire set
 before reopening the feed.
+
+## First live run
+
+1. Compare the approved draft ID, commit, signing outputs, SHA256SUMS asset
+   ID and Latest before and after publication. Check that the public release
+   contains only the selected installers and SHA256SUMS.
+2. In `proof / attest`, inspect the provenance link for all subjects and one
+   CycloneDX link per installer. Check signer workflow, source ref, commit
+   and hosted runner. A Mac-only run must show both Mac inventories and no
+   Windows subject. A Windows-only run must show just Setup and SHA256SUMS.
+3. Inspect each `proof / recheck` summary on native Apple silicon, Intel or
+   Windows x64 as selected. Require fresh anonymous SHA-256 reads, both
+   provenance checks, matching SBOM, Developer ID and stapled tickets on the
+   DMG and app or timestamped Authenticode on Setup, app and uninstaller,
+   then successful clean install, offline first window and removal.
+4. Require the first attempt and `public-check` to succeed, then independently
+   verify the downloads below. Missing results block both feed approvals.
+   No job publishes a feed, edits a public release or sends a notification
+   during proof issuance or recheck.
 
 ## Public verification
 
@@ -94,13 +113,18 @@ installer against the independently recorded commit in a clean directory.
 The CycloneDX predicate contains the SBOM. Save the verified JSON with the run.
 
 ```bash
-gh release download "$tag" -R "$repo" -p "${pkg:?}" -p SHA256SUMS
+set -euo pipefail
+for file in "${pkg:?}" SHA256SUMS; do
+  curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+    "https://github.com/$repo/releases/download/${tag:?}/$file" --output "$file"
+done
 verify=(-R "$repo" --signer-workflow "$repo/.github/workflows/next-beta-proof.yml"
   --source-ref refs/heads/next-beta-publish --source-digest "$sha" --deny-self-hosted-runners)
 gh attestation verify SHA256SUMS "${verify[@]}"
 awk -v f="$pkg" '$2==f{print;n++} END{exit n!=1}' SHA256SUMS | shasum -a 256 -c -
 gh attestation verify "$pkg" "${verify[@]}"
 gh attestation verify "$pkg" "${verify[@]}" --predicate-type https://cyclonedx.org/bom --format json > verified.json
+jq '.[].verificationResult.statement.predicate | .metadata.component' verified.json
 ```
 
 A public release alone never authorizes a feed change. Require all checks

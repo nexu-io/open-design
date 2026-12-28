@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { checkStructure } from './cyclonedx.mjs';
 import { inventory } from '../internal/inventory.mjs';
 
 const manifest = dir => JSON.parse(readFileSync(join(dir, 'package.json')));
@@ -114,8 +116,22 @@ export function sbom({ root, payload, app, target, version, installerHash }) {
       hashes: hash(digest(join(root, 'pnpm-lock.yaml'))) });
     dependencies.push({ ref: 'lockfile', dependsOn: excluded });
   }
-  return { bomFormat: 'CycloneDX', specVersion: '1.6', version: 1,
+  // actions/attest identifies CycloneDX by serialNumber. Use a deterministic
+  // UUIDv8 from the installer digest, with the RFC 9562 version and variant bits.
+  const id = Buffer.from(installerHash.slice(0, 32), 'hex');
+  id[6] = (id[6] & 0x0f) | 0x80;
+  id[8] = (id[8] & 0x3f) | 0x80;
+  const serialNumber = 'urn:uuid:' + id.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  return { bomFormat: 'CycloneDX', specVersion: '1.6', serialNumber, version: 1,
     metadata: { component: { type: 'application', 'bom-ref': 'desktop', name: 'OpenDesign', version,
       hashes: hash(installerHash), properties: [{ name: 'opendesign:target', value: target }] } },
     components, dependencies };
+}
+
+export function signedInventory(file, version, hash) {
+  const payload = 'out/rehearsal/installer/payload';
+  const app = join(payload, file.group === 'apple' ? 'OpenDesign.app/Contents/Resources/app' : 'resources/app');
+  const bom = sbom({ root: '.', payload, app, target: file.target, version, installerHash: hash });
+  checkStructure(bom);
+  return gzipSync(JSON.stringify(bom)).toString('base64');
 }
