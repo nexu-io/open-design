@@ -3,19 +3,27 @@ import { homedir } from "node:os";
 import { isDeepStrictEqual } from "node:util";
 import { agentEnvironment, findAgent, killAgent, type Program } from "./agent-cli.js";
 
-export type TurnProgram = Program<"claude" | "agy">;
-export type SendFrame = (frame: object) => void;
+type SendFrame = (frame: object) => void;
 
 // Deliberately omit stderr from errors, diagnostics and the renderer.
-export async function runTurnCli(
-  program: TurnProgram, cwd: string, args: string[], signal: AbortSignal,
+export async function runClaudeCli(
+  program: Program, cwd: string, args: string[], signal: AbortSignal,
   start: (send: SendFrame) => void,
   line: (text: string, send: SendFrame) => boolean,
 ): Promise<void> {
   const home = homedir();
-  if (!isDeepStrictEqual(program, await findAgent(program.agent, home))) throw Error("Installation changed");
+  if (program.agent !== "claude" || !isDeepStrictEqual(program, await findAgent("claude", home))) throw Error("Installation changed");
   signal.throwIfAborted();
-  const env = agentEnvironment(program.file, home);
+  // Keep the CLI's own login. Do not let @file mentions, project instructions
+  // or profile discovery read additional local content on behalf of a prompt.
+  const env = {
+    ...agentEnvironment(program.file, home),
+    CLAUDE_CODE_RESTRICTED: "1", CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
+    ENABLE_TOOL_SEARCH: "false", DISABLE_AUTOUPDATER: "1",
+    CLAUDE_CODE_DISABLE_ATTACHMENTS: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    CLAUDE_CODE_DISABLE_ARTIFACT: "1", ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+    CLAUDE_CODE_AUTO_CONNECT_IDE: "0", CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: "1",
+  };
   const child = spawn(program.file, [...program.script ? [program.script] : [], ...args], {
     cwd, env, shell: false, windowsHide: true, detached: process.platform !== "win32",
     stdio: ["pipe", "pipe", "ignore"],

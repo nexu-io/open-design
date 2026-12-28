@@ -7,7 +7,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-for (const agent of ["claude", "agy"]) for (const crash of [false, true]) {
+const agent = "claude";
+for (const crash of [false, true]) {
   it(agent + " closes the process group on " + (crash ? "crash" : "stop"),
     { skip: process.platform === "win32", timeout: 8000 }, async t => {
       const home = await mkdtemp(join(await realpath(tmpdir()), "od-cli-process-"));
@@ -15,18 +16,23 @@ for (const agent of ["claude", "agy"]) for (const crash of [false, true]) {
       const bin = join(home, ".local", "bin");
       await mkdir(bin, { recursive: true });
       const file = join(bin, agent);
-      await writeFile(file, "#!/bin/sh\nsleep 20 &\necho $$ $!\n" + (crash ? "exit 7\n" : "wait\n"), { mode: 0o700 });
+      await writeFile(file, `#!/bin/sh
+test "$CLAUDE_CODE_RESTRICTED:$CLAUDE_CODE_DISABLE_CLAUDE_MDS:$CLAUDE_CODE_DISABLE_ATTACHMENTS" = "1:1:1" || exit 1
+test "$ENABLE_CLAUDEAI_MCP_SERVERS" = false || exit 1
+sleep 20 &
+echo $$ $!
+` + (crash ? "exit 7\n" : "wait\n"), { mode: 0o700 });
       // Isolate HOME in the test subprocess. Never search the developer's installation.
       const script = `
         import assert from "node:assert/strict";
         import { homedir } from "node:os";
-        import { findAgent, runTurnCli } from "${import.meta.resolve("../dist/index.js")}";
+        import { findAgent, runClaudeCli } from "${import.meta.resolve("../dist/index.js")}";
         const [file, agent, mode] = process.argv.slice(1);
         const home = homedir();
         const program = await findAgent(agent, home);
         assert.equal(program?.file, file);
         const stop = new AbortController();
-        await assert.rejects(runTurnCli(program, home, [], AbortSignal.any([stop.signal, AbortSignal.timeout(5000)]),
+        await assert.rejects(runClaudeCli(program, home, [], AbortSignal.any([stop.signal, AbortSignal.timeout(5000)]),
           () => {}, line => {
             console.log(line);
             if (mode === "stop") stop.abort();

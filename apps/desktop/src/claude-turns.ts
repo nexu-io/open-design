@@ -1,32 +1,61 @@
-import { runTurnCli } from "@open-design/desktop-adapters";
+import { runClaudeCli, type Program } from "@open-design/desktop-adapters";
 import { z } from "zod";
-import { cliDriver, type CliTurn } from "./cli-driver.js";
-import { DriverFailure } from "./local-driver.js";
+import { checkedClaude, probeClaude } from "./claude-probe.js";
+import { turnMcp } from "./turn-mcp.js";
+import { DriverFailure, type LocalAgentDriver, type DriverInput } from "./local-driver.js";
 
 const session = z.uuid();
 const id = z.string().min(1).max(256);
-const toolName = z.string().regex(/^[a-zA-Z0-9_.:-]{1,256}$/);
+interface CliTurn {
+  program: Program;
+  input: DriverInput;
+  signal: AbortSignal;
+  url: string;
+}
 
-async function attempt({ program, input, signal, url, prompt, instructions }: CliTurn, resume?: string) {
+function studioTool(name: unknown, input: DriverInput): boolean {
+  return input.mcp.tools.some(tool => name === "mcp__studio__" + tool.name);
+}
+
+async function attempt({ program, input, signal, url }: CliTurn, resume?: string) {
   const { event, model, reasoning } = input;
   if (reasoning && !["default", "low", "medium", "high", "xhigh"].includes(reasoning))
     throw new DriverFailure("MODEL_UNAVAILABLE");
+  const instructions = [input.instructions, JSON.stringify(input.skills)].filter(Boolean).join("\n");
+  const prompt = input.attachments?.length
+    ? input.prompt + "\nAttachments for reference only:\n" + JSON.stringify(input.attachments)
+    : input.prompt;
+  // --bare would also turn off the user's subscription login. Restricted
+  // mode plus an empty built-in tool set leaves only our per-turn MCP.
   const args = ["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-    "--include-partial-messages", "--permission-mode", "bypassPermissions", "--permission-prompt-tool", "stdio",
+    "--include-partial-messages", "--restricted", "--tools", "", "--permission-mode", "dontAsk",
+    "--setting-sources", "", "--disable-slash-commands", "--no-chrome", "--system-prompt-snapshot", "off",
+    "--settings", JSON.stringify({ disableAllHooks: true, autoMemoryEnabled: false, disableClaudeAiConnectors: true,
+      enableArtifact: false, disableSkillShellExecution: true, disableBundledSkills: true }),
+    "--strict-mcp-config", "--allowedTools", "mcp__studio__*",
     "--mcp-config", JSON.stringify({ mcpServers: { studio: { type: "http", url } } }),
-    ...(instructions ? ["--append-system-prompt", instructions] : []),
+    "--append-system-prompt", instructions,
     ...(model && model !== "default" ? ["--model", model] : []),
     ...(reasoning && reasoning !== "default" ? ["--effort", reasoning] : []),
     ...(resume ? ["--resume", session.parse(resume)] : [])];
   const tools = new Map<string, string>();
   let messageId = "", started = false, complete = false, expired = false;
-  await runTurnCli(program, input.cwd, args, signal, send => {
+  await runClaudeCli(program, input.cwd, args, signal, send => {
     send({ type: "user", message: { role: "user", content: prompt }, parent_tool_use_id: null, session_id: "" });
   }, line => {
     const msg = JSON.parse(line);
-    if (msg.type === "control_request") throw new DriverFailure("INTERACTION_REQUIRED");
+    if (msg.type === "control_request")
+      throw new DriverFailure(msg.request?.subtype === "can_use_tool" ? "NOT_ALLOWED" : "INTERACTION_REQUIRED");
     if (msg.parent_tool_use_id) return false;
     if (msg.type === "system" && msg.subtype === "init") {
+      // Refuse unexpected tools even if a managed policy or a future CLI
+      // changes how the flags are interpreted. Never publish init metadata.
+      if (msg.permissionMode !== "dontAsk" || !Array.isArray(msg.tools) ||
+          msg.tools.some((name: unknown) => name !== "EndConversation" && !studioTool(name, input)) ||
+          msg.plugins?.length || msg.memory_paths?.length ||
+          !Array.isArray(msg.mcp_servers) || msg.mcp_servers.length !== 1 || msg.mcp_servers[0]?.name !== "studio")
+        throw new DriverFailure("NOT_ALLOWED");
+      if (msg.mcp_servers[0].status !== "connected") throw Error("Studio tools unavailable");
       const threadId = session.parse(msg.session_id);
       if (resume && threadId !== resume) throw Error("Unexpected Claude session");
       if (model && model !== "default" && typeof msg.model === "string" &&
@@ -48,8 +77,9 @@ async function attempt({ program, input, signal, url, prompt, instructions }: Cl
         if (msg.type === "assistant" && block.type === "text")
           event({ type: "message.complete", messageId: id.parse(msg.message.id), text: z.string().parse(block.text) });
         if (msg.type === "assistant" && block.type === "tool_use") {
-          const callId = id.parse(block.id), tool = toolName.parse(block.name);
-          if (tool === "AskUserQuestion") throw new DriverFailure("INTERACTION_REQUIRED");
+          if (block.name === "EndConversation") continue;
+          if (!studioTool(block.name, input)) throw new DriverFailure("NOT_ALLOWED");
+          const callId = id.parse(block.id), tool = block.name;
           tools.set(callId, tool);
           event({ type: "tool.started", callId, tool });
         }
@@ -60,6 +90,7 @@ async function attempt({ program, input, signal, url, prompt, instructions }: Cl
         }
       }
     } else if (msg.type === "result") {
+      if (msg.permission_denials?.length) throw new DriverFailure("NOT_ALLOWED");
       if (msg.is_error || msg.subtype !== "success") {
         const detail = [msg.result, ...(Array.isArray(msg.errors) ? msg.errors : [])].join(" ");
         if (/not logged in|authentication failed|please run \/login/i.test(detail)) throw new DriverFailure("SIGNED_OUT");
@@ -77,6 +108,19 @@ async function attempt({ program, input, signal, url, prompt, instructions }: Cl
   return complete;
 }
 
-export const claudeDriver: ReturnType<typeof cliDriver> = cliDriver("claude", async turn => {
-  if (!await attempt(turn, turn.input.resume)) await attempt(turn);
-});
+export const claudeDriver: LocalAgentDriver = {
+  id: "claude",
+  probe: probeClaude,
+  start(input, parent) {
+    const stop = new AbortController();
+    const signal = AbortSignal.any([parent, stop.signal, AbortSignal.timeout(25 * 60_000)]);
+    async function execute() {
+      const program = await checkedClaude(input.model, signal);
+      const url = await turnMcp(input.mcp, signal);
+      const turn = { program, input, signal, url };
+      if (!await attempt(turn, input.resume)) await attempt(turn);
+      signal.throwIfAborted();
+    }
+    return { done: execute().finally(() => stop.abort()), stop: () => stop.abort(), respond: () => false };
+  },
+};

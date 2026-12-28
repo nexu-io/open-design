@@ -35,10 +35,8 @@ export function codexBinaries(modules: string, platform: NodeJS.Platform, arch: 
     path.join(root, "vendor", triple, bin, platform === "win32" ? "codex.exe" : "codex")));
 }
 
-// agy is a turn provider only. Never offer it the persistent MCP setup commands.
-type Binary = Agent | "agy";
-export interface Program<A extends Binary = Agent> {
-  agent: A;
+export interface Program {
+  agent: Agent;
   file: string;
   target: string;
   script?: string;
@@ -63,7 +61,7 @@ async function executable(path: string, cwd: string, home: string, roots: string
   return target;
 }
 
-async function locateAgent<A extends Binary>(agent: A, home: string): Promise<Program<A> | undefined> {
+async function locateAgent(agent: Agent, home: string): Promise<Program | undefined> {
   home = await realpath(home);
   const local = process.env.LOCALAPPDATA ?? join(home, "AppData/Local");
   const roaming = process.env.APPDATA ?? join(home, "AppData/Roaming");
@@ -76,7 +74,6 @@ async function locateAgent<A extends Binary>(agent: A, home: string): Promise<Pr
     join(local, "Programs", agent), join(local, "Volta/bin"), join(local, "Microsoft/WinGet/Links"),
     ...await versions(join(local, "fnm/node-versions"), "installation"),
     ...await versions(join(roaming, "nvm"), ""));
-  if (windows && agent === "agy" && localPath(local)) dirs.push(join(local, "agy/bin"));
   if (process.platform === "darwin" && agent === "codex") dirs.push("/Applications/Codex.app/Contents/Resources",
     join(home, "Applications/Codex.app/Contents/Resources"));
   dirs.push(...system);
@@ -96,14 +93,6 @@ async function locateAgent<A extends Binary>(agent: A, home: string): Promise<Pr
     "/opt/homebrew/Cellar", "/opt/homebrew/Caskroom", "/usr/local/Cellar", "/usr/local/Caskroom",
     ...(windows && localPath(local) ? [join(local, "Microsoft/WinGet/Packages"), join(local, "Volta/tools")] : [])];
   for (const dir of nodeDirs) {
-    if (agent === "agy") {
-      const file = join(dir, windows ? "agy.exe" : "agy");
-      try {
-        const target = await executable(file, cwd, home, [dir, ...trusted]);
-        if (!/\.[cm]?js$/i.test(target)) return { agent, file, target };
-      } catch { continue; }
-      continue;
-    }
     const modules = windows ? join(dir, "node_modules") : join(dirname(dir), "lib/node_modules");
     const native = agent === "claude" ? [join(modules, "@anthropic-ai/claude-code/bin/claude.exe")] :
       codexBinaries(modules, process.platform, process.arch);
@@ -129,7 +118,7 @@ async function locateAgent<A extends Binary>(agent: A, home: string): Promise<Pr
   }
 }
 
-export async function findAgent<A extends Binary>(agent: A, home: string): Promise<Program<A> | undefined> {
+export async function findAgent(agent: Agent, home: string): Promise<Program | undefined> {
   if (!localPath(home) || dirname(home) === home || !windows && dirname(home) === "/") return;
   let timer: NodeJS.Timeout | undefined;
   try {
