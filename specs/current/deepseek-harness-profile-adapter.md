@@ -157,14 +157,19 @@ The probe frame is one JSON line:
   "capabilities": {
     "session_resume": true,
     "session_cancel": true,
-    "structured_events": true
+    "structured_events": true,
+    "image_paths": true
   }
 }
 ```
 
-OD requires the runtime identity, protocol version, and phase-required
-capabilities. A missing profile, incompatible protocol, or absent resume
-capability makes the adapter unavailable with an actionable diagnostic.
+OD requires the runtime identity, protocol version, and the advertised
+resume, cancellation, structured-event and image-path capabilities. A missing
+profile, incompatible protocol, or missing capability makes the adapter
+unavailable with an actionable diagnostic. An older profile without
+`image_paths: true` is setup-required; the explicit setup flow upgrades it.
+Generation-1 frames without this optional wire field remain parseable for
+legacy text-only sessions.
 
 Version policy separates two concerns:
 
@@ -199,12 +204,20 @@ Execute:
   "request_id": "<OD run id>",
   "cwd": "<absolute project cwd>",
   "prompt": "<current input>",
+  "image_paths": ["<absolute staged image path>"],
   "resume_session_id": "<optional stable Harness session id>",
   "model": { "provider": "deepseek-official", "id": "<model>" },
   "reasoning_effort": "<optional>",
   "mcp_servers": []
 }
 ```
+
+`image_paths` is optional and omitted for text-only turns. The host sends it
+only when the `ready` frame advertises `image_paths: true`; otherwise an image
+turn fails with `DSH_PROFILE_IMAGE_UNSUPPORTED`. The companion validates the
+absolute image paths against its attachment service's format, size and count
+limits and stores the native image attachments before submitting the prompt.
+An invalid attachment fails the turn rather than dropping the image.
 
 Cancel:
 

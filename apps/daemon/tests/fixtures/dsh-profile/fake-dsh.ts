@@ -9,16 +9,16 @@ import {
   type DshProfileHostCommand,
 } from '../../../src/agent-protocol/dsh-profile/types.js';
 
-const capabilities: DshProfileCapabilities = {
-  session_resume: true,
-  session_cancel: true,
-  structured_events: true,
-};
-
 const args = process.argv.slice(2);
 const profileIndex = args.indexOf('--profile');
 const profile = profileIndex >= 0 ? args[profileIndex + 1] : null;
 const mode = process.env.OD_DSH_FAKE_MODE || 'normal';
+const capabilities: DshProfileCapabilities = {
+  session_resume: true,
+  session_cancel: true,
+  structured_events: true,
+  ...(mode === 'legacy-profile' ? {} : { image_paths: true }),
+};
 
 function emit(frame: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify({ v: DSH_PROFILE_PROTOCOL_VERSION, ...frame })}\n`);
