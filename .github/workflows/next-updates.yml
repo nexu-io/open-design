@@ -40,8 +40,9 @@ jobs:
               (p.signed && !/^[0-9a-f]{64}$/.test(p.sha256))) process.exit(1);
           const sha = createHash('sha256').update(JSON.stringify(p)).digest('hex');
           const mode = p.signed ? 'write ' + p.sha256 : 'read';
+          const recovery = 'On cancellation, timeout or sequence change, verify public state and request a fresh preview and approval. A pause requires successful public readback.';
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            [process.env.GITHUB_SHA, p.channel, p.action, mode, 'request ' + sha].join('\n\n'));
+            [process.env.GITHUB_SHA, p.channel, p.action, mode, 'request ' + sha, recovery].join('\n\n'));
           appendFileSync(process.env.GITHUB_OUTPUT, 'prepare=' + (p.action === 'plan' && !p.bundle) + '\n');
           JS
 
@@ -88,7 +89,9 @@ jobs:
        (needs.review.outputs.prepare == 'false' && needs.native.result == 'skipped'))
     environment: ${{ github.ref == 'refs/heads/next-beta-rehearsal' && 'next-updates-test' || 'next-updates' }}
     concurrency:
-      group: next-updates-${{ github.ref }}
+      # The default shared group replaces its pending run. The host queues
+      # signed writers per channel, so unrelated runs need separate slots.
+      group: next-updates-${{ github.ref }}-${{ github.run_id }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -126,3 +129,15 @@ jobs:
           path: preview.json
           if-no-files-found: error
           retention-days: 1
+
+  incomplete:
+    needs: [review, native, operation]
+    if: always() && needs.review.result != 'skipped' && needs.operation.result != 'success'
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Report unconfirmed operation
+        run: |
+          echo "::error::Operation cancelled, expired or failed. Freeze promotions and verify the public sequence. Preview again and obtain new approval for any changed state. A pause requires successful public readback."
+          exit 1

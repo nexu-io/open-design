@@ -8,6 +8,7 @@ import { signUpdateFeedV2, verifyUpdateFeedV2 } from '../../packages/desktop-ada
 import { source } from '../../apps/desktop/dist/update-source.js';
 import { api, candidate, downloadProof, payload } from './next-candidate.mjs';
 import { check, digest, r2Store, roots } from './next-store.mjs';
+import { withWriter } from './next-writers.mjs';
 import { sync } from './next-sync.mjs';
 
 // Pin both environment bindings without putting physical names in public plans.
@@ -151,6 +152,7 @@ export async function operate(input, connection, run, sha) {
   argv.push('--at', String(at));
   const dry = await execute([...argv, '--dry-run']);
   const feed = dry.feed ?? dry.plan.feed;
+  if (command === 'pause') check(feed.sequence === Number(args.sequence) + 1, 'Stale sequence');
   if (!writing) {
     const next = { ...request, sha, at, sha256: dry.sha256 };
     if (command === 'plan') Object.assign(next, { action: 'apply', bundle: request.bundle ?? run });
@@ -158,15 +160,22 @@ export async function operate(input, connection, run, sha) {
   }
   check(dry.sha256 === request.sha256, 'Preview changed');
   const grant = ['--sha256', request.sha256, '--approval', hash(approval)];
-  if (command !== 'plan') return execute([...argv, ...grant]);
-  const temp = mkdtempSync(join(tmpdir(), 'next-apply-'));
-  try {
-    const out = join(temp, 'plan');
-    await execute([...argv, '--out', out]);
-    const apply = ['apply', '--plan', out, ...grant];
-    await execute([...apply, '--dry-run']);
-    return await execute(apply);
-  } finally { rmSync(temp, { recursive: true, force: true }); }
+  receipt(request, signed, approval, connection.publicKeyPem)(feed, { sha256: request.sha256, approval: hash(approval) });
+  const completed = id => {
+    const prior = api('actions/runs/' + id);
+    return prior.id === id && prior.path === '.github/workflows/next-updates.yml' && prior.status === 'completed';
+  };
+  return withWriter(store, run, command === 'pause', completed, async () => {
+    if (command !== 'plan') return execute([...argv, ...grant]);
+    const temp = mkdtempSync(join(tmpdir(), 'next-apply-'));
+    try {
+      const out = join(temp, 'plan');
+      await execute([...argv, '--out', out]);
+      const apply = ['apply', '--plan', out, ...grant];
+      await execute([...apply, '--dry-run']);
+      return await execute(apply);
+    } finally { rmSync(temp, { recursive: true, force: true }); }
+  });
 }
 
 if (import.meta.main) {
@@ -188,7 +197,7 @@ if (import.meta.main) {
     }
   } catch (error) {
     console.error(error.message === 'Rehearsal interrupted after journal PUT' ? 'Rehearsal interrupted after journal PUT' :
-      'Operation stopped. Verify the live sequence and public readback before retrying the approved request.');
+      'Operation expired, stale or unconfirmed. Freeze promotions. Verify public readback and sequence, then preview again and obtain fresh approval.');
     process.exitCode = 1;
   }
 }

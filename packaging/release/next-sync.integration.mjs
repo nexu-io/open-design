@@ -714,7 +714,7 @@ it("rehearses protected operations with offline approvals and an actual staged d
   assert.equal(writes.length, before);
   await assert.rejects(deploy(next), /interrupted after journal/);
   assert.equal(live().sequence, 1);
-  assert.equal(writes.at(-1), "next/rollout.json");
+  assert.deepEqual(writes.slice(-2), ["next/rollout.json", "next/writers.json"]);
   console.log("lost journal PUT acknowledgement, live still 1, replaying the same approval");
   await deploy(next);
   await verify(2);
@@ -729,24 +729,33 @@ it("rehearses protected operations with offline approvals and an actual staged d
   assert.equal(admitUpdateV2({ ...admission, floorEnabled: true }).blockNewTasks, true);
   await advance(6, request("renew", { sequence: "5", hours: "336" }, { clearFloor: true }));
   const signal = new AbortController().signal;
-  const client = {
-    root: dir, source: { channel: "test", url: roots.test, publicKeyPem: ctx.publicKeyPem },
-    target: { version: v(3), platform: "win32", arch: "x64" },
-    state: () => ({ policy, effectiveArch: "x64" }),
-    read: async (url, _, receive) => {
-      assert.ok(url.startsWith(roots.test));
-      await receive(objects.get("next/" + url.slice(roots.test.length)).bytes);
-    },
-  };
-  const staged = await stageUpdateV2(client, signal, async () => true);
-  assert.equal(staged.item.version, v(4));
-  assert.ok(existsSync(staged.file));
+  const downloads = [];
+  for (const [platform, arch] of [["win32", "x64"], ["darwin", "arm64"], ["darwin", "x64"]]) {
+    const client = {
+      root: dir, source: { channel: "test", url: roots.test, publicKeyPem: ctx.publicKeyPem },
+      target: { version: v(3), platform, arch },
+      state: () => ({ policy, effectiveArch: arch }),
+      read: async (url, _, receive) => {
+        assert.ok(url.startsWith(roots.test));
+        await receive(objects.get("next/" + url.slice(roots.test.length)).bytes);
+      },
+    };
+    const staged = await stageUpdateV2(client, signal, async () => true);
+    assert.equal(staged.item.version, v(4));
+    assert.ok(existsSync(staged.file));
+    assert.equal(staged.item.arch, arch);
+    assert.equal(staged.item.platform, platform);
+    downloads.push({ client, staged });
+  }
+  await assert.rejects(deploy(request("pause", { sequence: "5", os: "all", "bad-version": v(4) })), /Stale sequence/);
   await advance(7, request("pause", { sequence: "6", os: "all", "bad-version": v(4) }));
-  assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
-  await staged.dispose();
-  assert.equal(existsSync(staged.file), false);
-  console.log("staged beta.4 denied at online recheck, discarded before install");
+  for (const { client, staged } of downloads) {
+    assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
+    await staged.dispose();
+    assert.equal(existsSync(staged.file), false);
+    console.log(staged.item.platform, staged.item.arch, "staged beta.4 denied at online recheck, discarded before install");
+  }
   await advance(8, request("rollback", { sequence: "7", "from-version": v(4), "rollback-to": v(3) }));
   assert.deepEqual(live().win32.revoked, [v(4)]);
-  assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
+  for (const { client, staged } of downloads) assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
 });

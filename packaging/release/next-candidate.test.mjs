@@ -84,3 +84,41 @@ it('accepts proof artifacts only from the dedicated first-attempt workflow on th
   assert.match(workflow, /cancel-in-progress: false/);
   assert.deepEqual([...workflow.matchAll(/secrets\.(\w+)/g)].map(m => m[1]), ['R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']);
 });
+
+import { withWriter } from './next-writers.mjs';
+
+it('runs a queued pause even when a third deployment verifies or promotes', async () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/next-updates.yml', import.meta.url), 'utf8');
+  const group = workflow.match(/^      group: (next-updates-.*)$/m)?.[1];
+  assert.ok(group?.includes('${{ github.run_id }}'), 'a shared default concurrency group drops the waiting pause');
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  for (const third of ['verify', 'promote']) {
+    let state = null;
+    const store = {
+      get: () => state,
+      put(path, bytes, etag) {
+        assert.equal(path, 'next/writers.json');
+        assert.equal(etag, state?.etag ?? null);
+        state = { bytes, etag: digest(bytes) };
+      },
+    };
+    const gate = Promise.withResolvers(), events = [];
+    const enter = (id, action) => withWriter(store, id, action === 'pause', () => false, async () => {
+      events.push(action);
+      if (id === 1) await gate.promise;
+    }, () => new Promise(resolve => setImmediate(resolve)));
+    const active = enter(1, 'apply');
+    const urgent = enter(2, 'pause');
+    const next = third === 'verify' ? Promise.resolve(events.push('verify')) : enter(3, third);
+    gate.resolve();
+    await Promise.all([active, urgent, next]);
+    assert.deepEqual(events, third === 'verify' ? ['apply', 'verify', 'pause'] : ['apply', 'pause', 'promote']);
+    assert.deepEqual(JSON.parse(state.bytes), []);
+    state = { bytes: Buffer.from('[{"run":4,"pause":false}]'), etag: 'old' };
+    let clock = 0;
+    await assert.rejects(withWriter(store, 5, true, () => false, assert.fail, () => { clock += 900000; }, () => clock), /expired/);
+    assert.deepEqual(JSON.parse(state.bytes).map(e => e.run), [4]);
+    await withWriter(store, 6, true, id => id === 4, () => events.push('recovered'));
+    assert.equal(events.at(-1), 'recovered');
+  }
+});
