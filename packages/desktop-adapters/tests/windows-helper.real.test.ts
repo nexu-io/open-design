@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
+
+const windows = process.platform === "win32";
+
+it("runs the Windows update helper after the launching process exits with literal paths", { skip: !windows }, async t => {
+  const root = await mkdtemp(join(tmpdir(), "OD 中文 & %TEMP% !PATH! "));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const setup = join(root, "更新 & %WINDIR% !TEMP!.exe");
+  const result = join(root, "result");
+  const gate = join(root, "parent-exited");
+  // Only the outer test can release this gate, after observing the parent's exit.
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    $until = [DateTime]::UtcNow.AddSeconds(10)
+    while (![IO.File]::Exists($env:OD_GATE)) {
+      if ([DateTime]::UtcNow -ge $until) { exit 1 }
+      Start-Sleep -Milliseconds 50
+    }
+    [IO.File]::WriteAllText($env:OD_RESULT, $env:OD_SETUP)
+  `;
+  const adapter = new URL("../dist/updater/windows.js", import.meta.url);
+  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import { launchWindowsHelper } from "${adapter.href}";
+    const { SystemRoot, WINDIR, TEMP, TMP, OD_SETUP, OD_GATE, OD_RESULT, USERPROFILE } = process.env;
+    await launchWindowsHelper({ SystemRoot, WINDIR, TEMP, TMP, OD_SETUP, OD_GATE, OD_RESULT, USERPROFILE,
+      PATH: SystemRoot + "/System32" }, ${JSON.stringify(script)});
+  `], {
+    timeout: 15000, windowsHide: true,
+    env: {
+      ...process.env, USERPROFILE: root,
+      OD_SETUP: setup, OD_GATE: gate, OD_RESULT: result,
+    },
+  });
+  await writeFile(gate, "");
+  const until = performance.now() + 10000;
+  while (!existsSync(result) && performance.now() < until) await delay(50);
+  assert.ok(existsSync(result), "Windows PowerShell did not write a result after parent exit");
+  assert.equal(await readFile(result, "utf8"), setup);
+});

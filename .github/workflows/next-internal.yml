@@ -51,6 +51,7 @@ jobs:
           cd "$stage"
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm run build
+          node --test packages/desktop-adapters/tests/windows-helper.real.test.ts
           pnpm run guard -- --json
           node packaging/internal/guard-packaging.mjs
           node --test packaging/rehearsal/*.test.mjs

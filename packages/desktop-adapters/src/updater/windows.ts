@@ -99,10 +99,15 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
   }
   return async expires => {
     env.OD_EXPIRY = String(installDeadline(item.notAfterMs, expires));
-    const helper = spawn(shell, [...args, verify + install], {
-      env, cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
-    });
-    await once(helper, "spawn");
-    helper.unref();
+    await launchWindowsHelper(env, verify + install);
   };
+}
+
+export async function launchWindowsHelper(env: NodeJS.ProcessEnv, script: string): Promise<void> {
+  const shell = join(env.SystemRoot!, "System32/WindowsPowerShell/v1.0/powershell.exe");
+  const helper = spawn(shell, ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env, cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
+  });
+  await once(helper, "spawn");
+  helper.unref();
 }
