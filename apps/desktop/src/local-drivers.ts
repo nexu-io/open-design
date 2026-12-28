@@ -1,8 +1,10 @@
 import type { LocalEngine, HostInfo } from "@open-design/bridge-contract";
 import type { LocalAgentDriver } from "./local-driver.js";
+import { agyDriver } from "./agy-turns.js";
+import { claudeDriver } from "./claude-turns.js";
 import { codexDriver } from "./codex-turns.js";
 
-export const drivers: readonly LocalAgentDriver[] = [codexDriver];
+export const drivers: readonly LocalAgentDriver[] = [codexDriver, claudeDriver, agyDriver];
 
 export function localDriver(engine: LocalEngine): LocalAgentDriver | undefined {
   return drivers.find(driver => driver.id === engine);
