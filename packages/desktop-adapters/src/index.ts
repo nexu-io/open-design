@@ -88,7 +88,7 @@ export type {
 export { TelemetryGate } from "./telemetry/index.js";
 export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
 export type { ExportDiagnosticBundleOptions } from "./telemetry/diagnostics.js";
-export { updateFailureKind } from "./updater/failure.js";
+export { UpdateFailure, updateFailureKind } from "./updater/failure.js";
 export { checkUpdateManifest, assetRedirect, MissingUpdateError, cleanUpdateStaging, checkReleaseTime, isUpdateVersion, stageUpdate, updateFeedUrl } from "./updater/feed.js";
 export type { UpdateReader, UpdateRelease, UpdateSource, UpdateTarget } from "./updater/feed.js";
 export * from "./updater/feed-v2.js";

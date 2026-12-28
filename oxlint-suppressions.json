@@ -508,7 +508,7 @@
   },
   "packages/desktop-adapters/src/updater/windows.ts": {
     "od/no-process-env": {
-      "count": 11
+      "count": 6
     }
   },
   "packages/desktop-adapters/tests/health-delivery.real.test.ts": {

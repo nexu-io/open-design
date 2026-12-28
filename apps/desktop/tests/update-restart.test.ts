@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { generateKeyPairSync, createHash } from "node:crypto";
 import { signPolicyEnvelope } from "@open-design/desktop-core";
-import { desktopOptions, signUpdateFeedV2, updateFeedUrl, updateRoot } from "@open-design/desktop-adapters";
+import { UpdateFailure, desktopOptions, signUpdateFeedV2, updateFeedUrl, updateRoot } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
 
 const native = "data:text/javascript," + encodeURIComponent(`
@@ -169,7 +169,7 @@ it("unlocks on timeout even if a provider ignores cancellation and settles late"
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
 
-for (const mode of ["runtime floor", "manual floor", "busy first", "busy late", "withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
+for (const mode of ["helper timeout", "helper exited", "runtime floor", "manual floor", "busy first", "busy late", "withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
   it("rechecks a staged Chromium download before restart: " + mode, t => checkRestart(t, mode));
 }
 
@@ -247,7 +247,13 @@ async function checkRestart(t, mode) {
     return { response: 1 };
   };
   await checkForUpdate(win, runtime, quit, source, target, async staged => ({
-    async recheck() { if (mode === "busy late") downloads.directCount = 1; },
+    async recheck() {
+      if (mode === "helper timeout") throw new UpdateFailure("launch", mode);
+      if (mode === "busy late") downloads.directCount = 1;
+    },
+    assertReady() {
+      if (mode === "helper exited") throw new UpdateFailure("launch", mode);
+    },
     async install(expiry) { installed.push(expiry); await staged.dispose(); },
     async discard() { discarded = true; await staged.dispose(); },
   }), manual, async () => {});
@@ -266,7 +272,11 @@ async function checkRestart(t, mode) {
   assert.equal(count, 2);
   if (mode === "withdrawn" || mode === "v1 changed") assert.match(prompts.at(-1), /no longer available/);
   if (mode.endsWith("stale")) assert.match(prompts.at(-1), /system date.*automatic time sync|系统日期.*自动对时/);
-  if (["short", "boundary", "withdrawn", "v1 changed", "v1 missing", "v1 stale", "v2 stale"].includes(mode)) {
+  if (mode.startsWith("helper ")) {
+    assert.match(prompts.at(-1), /update did not start/);
+    assert.ok(!log.some(s => s.startsWith("timer:")));
+  }
+  if (["helper timeout", "helper exited", "short", "boundary", "withdrawn", "v1 changed", "v1 missing", "v1 stale", "v2 stale"].includes(mode)) {
     assert.ok(discarded && win.enabled && !win.destroyed && second.enabled && !second.destroyed);
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.ok(!updateLocked(runtime));

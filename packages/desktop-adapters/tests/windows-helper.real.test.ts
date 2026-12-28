@@ -30,6 +30,15 @@ it("runs the Windows update helper after the launching process exits with litera
       if ([DateTime]::UtcNow -ge $until) { exit 1 }
       Start-Sleep -Milliseconds 50
     }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class ConsoleProbe {
+  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+}
+'@
+    if ([ConsoleProbe]::IsWindowVisible([ConsoleProbe]::GetConsoleWindow())) { exit 1 }
     [IO.File]::WriteAllText($env:OD_RESULT + '.tmp', $env:OD_SETUP)
     [IO.File]::Move($env:OD_RESULT + '.tmp', $env:OD_RESULT)
   `;

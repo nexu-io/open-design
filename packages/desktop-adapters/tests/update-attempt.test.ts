@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { PassThrough } from "node:stream";
+import { connect } from "node:net";
 import { prepareUpdate, readUpdateAttempt, UpdateInstallFailure } from "../dist/index.js";
 
 async function reportFailure(install: Promise<void>) {
@@ -31,22 +31,28 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   });
   process.env.SystemRoot = root;
   let fail = false, launches = 0, commits = 0;
+  let received = Promise.withResolvers<void>();
   const originalExec = childProcess.execFile;
   childProcess.execFile = (...args) => args.at(-1)(null, "", "");
   const calls: Array<{ script: string; expiry: string }> = [];
   t.mock.method(childProcess, "spawn", (_file, args, { env }) => {
     launches++;
     assert.equal(existsSync(record), false);
-    assert.ok(args.join(" ").length < 2048);
+    assert.ok(args.join(" ").length < 20000);
     assert.ok(!args.join(" ").includes(env.OD_SETUP));
-    const stdin = new PassThrough(), stdout = new PassThrough();
-    const helper = Object.assign(new EventEmitter(), { unref() {}, stdin, stdout, exitCode: null });
-    stdin.on("data", chunk => {
-      commits++;
-      assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).data, { previous, next, pending: true });
-      calls.push({ script: env.OD_SCRIPT, expiry: chunk.toString().trim().split(" ")[1] });
-    });
-    queueMicrotask(() => fail ? helper.emit("error", Error("spawn failed")) : stdout.write("READY\r\n"));
+    const helper = Object.assign(new EventEmitter(), { unref() {} });
+    if (fail) queueMicrotask(() => helper.emit("error", Error("spawn failed")));
+    else {
+      received = Promise.withResolvers<void>();
+      const pipe = connect("\\\\.\\pipe\\" + env.OD_PIPE, () => pipe.write(Buffer.of(1)));
+      pipe.on("data", chunk => {
+        commits++;
+        pipe.write(Buffer.of(2));
+        assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).data, { previous, next, pending: true });
+        calls.push({ script: Buffer.from(args.at(-1), "base64").toString("utf16le"), expiry: chunk.toString().trim().split(" ")[1] });
+      });
+      pipe.once("close", received.resolve);
+    }
     return helper;
   });
   syncBuiltinESMExports();
@@ -72,9 +78,11 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   assert.equal(readUpdateAttempt(root), undefined);
   fail = false;
   await (await start()).discard();
+  await received.promise;
   assert.equal(commits, 0);
   for (let i = 0; i < 2; i++) {
     await (await start()).install(now + (i === 0 ? 30000 : 90000));
+    await received.promise;
     const attempt = readUpdateAttempt(root)!;
     assert.deepEqual([attempt.previous, attempt.next], [previous, next]);
     await attempt.acknowledge();
@@ -87,6 +95,7 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   assert.match(expired.cause.message, /Update expired/);
   await expired.acknowledge();
   await pending.discard();
+  await received.promise;
   assert.equal(launches, 5);
   assert.equal(commits, 2);
   assert.deepEqual(calls.map(c => c.expiry), [String(now + 30000), String(now + 60000)]);

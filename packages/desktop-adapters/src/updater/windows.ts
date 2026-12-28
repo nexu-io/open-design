@@ -1,4 +1,6 @@
 import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createServer, type Socket } from "node:net";
 import { once } from "node:events";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -144,21 +146,22 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
   };
 }
 
-// The script is fixed by the adapter. cmd sees only a short, constant command,
-// even when the script or the UTF-16 paths would exceed its 8191 character limit.
-const bootstrap = Buffer.from(`
+// A pipe lives only for this attempt. EOF (cancel, crash or timeout) never
+// authorizes an install, and no handshake files enter the sealed staging dir.
+const handshake = String.raw`
 $ErrorActionPreference = 'Stop'
-$body = [ScriptBlock]::Create($env:OD_SCRIPT)
-Remove-Item Env:OD_SCRIPT
 function WaitForCommit {
-  [Console]::Out.WriteLine('READY')
-  [Console]::Out.Flush()
-  $line = [Console]::In.ReadLine()
-  if ($line -cnotmatch '^INSTALL [0-9]+$') { exit 1 }
-  $env:OD_EXPIRY = $line.Substring(8)
+  $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $env:OD_PIPE, [IO.Pipes.PipeDirection]::InOut)
+  try {
+    $pipe.Connect(3000)
+    $pipe.WriteByte(1)
+    $line = [IO.StreamReader]::new($pipe).ReadLine()
+    if ($line -cnotmatch '^INSTALL [0-9]+$') { exit 1 }
+    $env:OD_EXPIRY = $line.Substring(8)
+    $pipe.WriteByte(2)
+  } finally { $pipe.Dispose() }
 }
-& $body
-`, "utf16le").toString("base64");
+`;
 
 interface WindowsHelper {
   assertReady(): void;
@@ -174,58 +177,66 @@ export async function launchWindowsHelper(
   env: NodeJS.ProcessEnv, script: string, signal?: AbortSignal, timeoutMs = 5000,
 ): Promise<WindowsHelper> {
   signal?.throwIfAborted();
-  if (script.length > 7500) throw unavailable();
   const system = join(env.SystemRoot!, "System32");
-  // Keep cmd outside libuv's kill-on-close job. /b shares the hidden console
-  // and pipes, /wait makes an early PowerShell exit observable. No user input
-  // is interpolated into the command, including the working directory.
-  const helper = spawn(join(system, "cmd.exe"), [
-    "/d", "/v:off", "/c", "start", '""', "/b", "/wait",
-    "WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-NonInteractive",
-    "-WindowStyle", "Hidden", "-EncodedCommand", bootstrap,
-  ], {
-    cwd: system, env: { ...env, OD_SCRIPT: script }, windowsHide: true, windowsVerbatimArguments: true,
-    detached: true, stdio: ["pipe", "pipe", "ignore"],
-  });
+  const name = "od-update-" + randomUUID();
   const ready = Promise.withResolvers<void>();
+  let socket: Socket | undefined;
   let stopped = false;
   function stop(): void {
     stopped = true;
     ready.reject(unavailable());
   }
+  const server = createServer(client => {
+    server.close();
+    socket = client;
+    client.on("error", stop);
+    client.once("close", stop);
+    client.once("data", bytes => {
+      if (bytes.length === 1 && bytes[0] === 1) ready.resolve();
+      else stop();
+    });
+  });
+  server.maxConnections = 1;
   function discard(): void {
     stop();
-    helper.stdin.destroy();
-    helper.stdout.destroy();
-    helper.unref();
+    if (server.listening) server.close();
+    socket?.destroy();
   }
-  function assertReady(): void {
-    if (stopped || helper.exitCode !== null || helper.stdin.destroyed) throw unavailable();
+  function assertReady(): Socket {
+    if (stopped || !socket?.writable) throw unavailable();
+    return socket;
   }
-  helper.once("error", stop);
-  helper.once("exit", stop);
-  helper.stdin.on("error", stop);
-  helper.stdout.on("error", stop);
-  helper.stdout.once("end", stop);
-  let line = "";
-  helper.stdout.on("data", chunk => {
-    line += chunk.toString("ascii");
-    if (line === "READY\r\n" || line === "READY\n") ready.resolve();
-    else if (line.length >= 7 || line.includes("\n")) stop();
-  });
   const timer = setTimeout(stop, timeoutMs);
   signal?.addEventListener("abort", stop, { once: true });
+  server.on("error", stop);
   try {
+    server.listen("\\\\.\\pipe\\" + name, () => {
+      if (stopped) return discard();
+      try {
+        // Give Windows PowerShell a console without creating a visible window.
+        // Only the headless console host detaches from libuv's job. No cmd.exe
+        // expansion or 8191-character limit, and paths stay in the environment.
+        const helper = spawn(join(system, "conhost.exe"), [
+          "--headless", "--", join(system, "WindowsPowerShell/v1.0/powershell.exe"),
+          "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(handshake + script, "utf16le").toString("base64"),
+        ], { cwd: system, env: { ...env, OD_PIPE: name }, windowsHide: true, detached: true, stdio: "ignore" });
+        helper.once("error", stop);
+        helper.once("exit", stop);
+        helper.unref();
+      } catch { stop(); }
+    });
     await ready.promise;
     signal?.throwIfAborted();
     assertReady();
     return {
       assertReady, discard,
       async commit(expiry) {
-        assertReady();
+        const pipe = assertReady();
         try {
-          helper.stdin.end("INSTALL " + expiry + "\n");
-          await once(helper.stdin, "finish");
+          const reply = once(pipe, "data", { signal: AbortSignal.timeout(2000) });
+          pipe.write("INSTALL " + expiry + "\n");
+          const [ack] = await reply;
+          if (ack.length !== 1 || ack[0] !== 2) throw unavailable();
         } finally { discard(); }
       },
     };
