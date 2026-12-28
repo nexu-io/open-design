@@ -35,16 +35,18 @@ async function runHelper(t: TestContext, seconds: number) {
     $started = ([DateTimeOffset][Diagnostics.Process]::GetCurrentProcess().StartTime).ToUnixTimeMilliseconds()
     $origin = [long]$env:OD_START
     [IO.File]::WriteAllText($env:OD_LOG, "inner process started +$($started - $origin) ms, script entered +$($entered - $origin) ms")
-    $parent = Get-Process -Id ([int]$env:OD_PARENT)
-    [void]$parent.Handle
     WaitForCommit
-    if (!$parent.WaitForExit(10000)) { throw 'Parent still running' }
     $until = [DateTime]::UtcNow.AddSeconds(10)
     while (![IO.File]::Exists($env:OD_GATE)) {
       if ([DateTime]::UtcNow -ge $until) { throw 'Missing exit gate' }
-      Start-Sleep -Milliseconds 50
+      [Threading.Thread]::Sleep(50)
     }
-    Start-Sleep -Seconds ${seconds}
+    [Threading.Thread]::Sleep(${seconds * 1000})
+    # Time the old lookup against the surviving Node observer after handoff.
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $observer = Get-Process -Id ([int]$env:OD_OBSERVER)
+    [void]$observer.Handle
+    [IO.File]::AppendAllText($env:OD_LOG, ", Get-Process control $($watch.ElapsedMilliseconds) ms")
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -79,7 +81,7 @@ public class ConsoleProbe {
     timeout: 45000, windowsHide: true,
     env: {
       ...windowsEnvironment(), USERPROFILE: root,
-      OD_SETUP: setup, OD_GATE: gate, OD_RESULT: result, OD_LOG: log,
+      OD_SETUP: setup, OD_GATE: gate, OD_RESULT: result, OD_LOG: log, OD_OBSERVER: String(process.pid),
     },
   }).catch(error => {
     console.error(error.stdout, error.stderr);
@@ -88,7 +90,7 @@ public class ConsoleProbe {
   console.log(stdout.trim());
   const exited = performance.now();
   await writeFile(gate, "");
-  while (!existsSync(result) && performance.now() - exited < 20000) await delay(50);
+  while (!existsSync(result) && performance.now() - exited < 90000) await delay(50);
   assert.ok(existsSync(result), "Windows PowerShell did not write a result after parent exit");
   assert.ok(performance.now() - exited >= seconds * 1000);
   assert.equal(await readFile(result, "utf8"), root + "\n" + setup);

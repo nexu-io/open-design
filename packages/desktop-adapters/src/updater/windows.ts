@@ -8,6 +8,28 @@ import { installDeadline } from "./expiry.js";
 import type { UpdateRelease } from "./feed.js";
 import { UpdateFailure } from "./failure.js";
 
+// A pipe lives only for this attempt. EOF (cancel, crash or timeout) never
+// authorizes an install, and no handshake files enter the sealed staging dir.
+const handshake = String.raw`
+$ErrorActionPreference = 'Stop'
+function WaitForCommit {
+  $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $env:OD_PIPE, [IO.Pipes.PipeDirection]::InOut)
+  try {
+    $pipe.Connect(3000)
+    # Hold the original process handle before reporting readiness. No cmdlet
+    # discovery or module loading is needed to look up a single process ID.
+    $parent = [Diagnostics.Process]::GetProcessById([int]$env:OD_PARENT)
+    [void]$parent.Handle
+    $pipe.WriteByte(1)
+    $line = [IO.StreamReader]::new($pipe).ReadLine()
+    if ($line -cnotmatch '^INSTALL [0-9]+$') { exit 1 }
+    $env:OD_EXPIRY = $line.Substring(8)
+    $pipe.WriteByte(2)
+  } finally { $pipe.Dispose() }
+  if (!$parent.WaitForExit(30000)) { throw 'Application still running' }
+}
+`;
+
 // Setup owns the transaction, including recovery when the original path is missing.
 const verify = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -57,10 +79,8 @@ function CheckInstaller {
 `;
 const install = String.raw`
 # Leave cleanup to the next update check, which verifies the staging receipt.
-$parent = Get-Process -Id ([int]$env:OD_PARENT)
-[void]$parent.Handle
 WaitForCommit
-if (!$parent.WaitForExit(30000)) { throw 'Application still running' }
+${verify}
 $publisher = CheckInstaller
 try {
   if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
@@ -121,7 +141,7 @@ export async function windowsInstaller(file: string, item: UpdateRelease, curren
   return {
     recheck: preflight,
     async start() {
-      helper = await launchWindowsHelper(env, verify + install, signal);
+      helper = await launchWindowsHelper(env, install, signal);
       return helper.assertReady;
     },
     async install(expires) {
@@ -157,23 +177,6 @@ $info.Arguments = '-NoProfile -NonInteractive -EncodedCommand ' + $env:OD_SCRIPT
 $info.EnvironmentVariables.Remove('OD_SCRIPT')
 $child = [Diagnostics.Process]::Start($info)
 $child.WaitForExit()
-`;
-
-// A pipe lives only for this attempt. EOF (cancel, crash or timeout) never
-// authorizes an install, and no handshake files enter the sealed staging dir.
-const handshake = String.raw`
-$ErrorActionPreference = 'Stop'
-function WaitForCommit {
-  $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $env:OD_PIPE, [IO.Pipes.PipeDirection]::InOut)
-  try {
-    $pipe.Connect(3000)
-    $pipe.WriteByte(1)
-    $line = [IO.StreamReader]::new($pipe).ReadLine()
-    if ($line -cnotmatch '^INSTALL [0-9]+$') { exit 1 }
-    $env:OD_EXPIRY = $line.Substring(8)
-    $pipe.WriteByte(2)
-  } finally { $pipe.Dispose() }
-}
 `;
 
 interface WindowsHelper {
