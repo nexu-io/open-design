@@ -7,6 +7,7 @@ import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { claudeUsage } from "./claude-usage.ts";
 
 const root = await mkdtemp(join(tmpdir(), "od-claude-smoke-"));
 app.setPath("userData", root);
@@ -17,6 +18,18 @@ globalThis.observeChild = child => {
 };
 registerHooks({
   resolve(spec, context, next) {
+    if (spec === "@open-design/desktop-adapters" && context.parentURL?.endsWith("/claude-turns.js")) {
+      const adapter = import.meta.resolve(spec);
+      return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(`
+        export * from "${adapter}";
+        import {runClaudeCli as run} from "${adapter}";
+        export function runClaudeCli(program, cwd, args, signal, start, line, proxy) {
+          return run(program, cwd, args, signal, start, (text, send) => {
+            globalThis.usage.observe(JSON.parse(text), send);
+            return line(text, send);
+          }, proxy);
+        }`) };
+    }
     if (spec === "node:child_process" && context.parentURL?.endsWith("/claude-cli.js"))
       return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(`
         import {spawn as run} from "node:child_process";
@@ -43,6 +56,7 @@ void app.whenReady().then(async () => {
     const outside = join(root, "sample.txt");
     await writeFile(outside, canary);
     stage = "isolation";
+    globalThis.usage = claudeUsage();
     const seen = [];
     const attempt = driver.start({
       cwd, permissionMode: "isolated", model: probe.models[0], skills: [],
@@ -54,12 +68,14 @@ void app.whenReady().then(async () => {
     }, AbortSignal.timeout(120000));
     try { await attempt.done; }
     catch (error) { assert.equal(error.code, "NOT_ALLOWED"); }
+    finally { console.log("usage", stage, globalThis.usage.counts); }
     assert.ok(!JSON.stringify(seen).includes(canary));
     assert.ok((await readFile(outside, "utf8")) === canary);
     assert.ok(!(await readdir(root)).includes("shell-ran"));
     console.log("PASS isolation");
     let resume, calls = 0;
     for (stage of ["tool", "resume", "stop"]) {
+      globalThis.usage = claudeUsage();
       const prior = resume;
       const deadline = AbortSignal.timeout(slow && stage === "tool" ? 420_000 : 120_000);
       let text = "", deltas = 0, stopped = false;
@@ -87,9 +103,10 @@ void app.whenReady().then(async () => {
           },
         },
       }, deadline);
-      if (stage === "stop") { await assert.rejects(run.done); assert.ok(stopped); }
+      const done = run.done.finally(() => console.log("usage", stage, globalThis.usage.counts));
+      if (stage === "stop") { await assert.rejects(done); assert.ok(stopped); }
       else {
-        await run.done;
+        await done;
         assert.ok(deltas && text.includes(value) && calls === 1);
         assert.ok(resume && (!prior || prior === resume));
       }

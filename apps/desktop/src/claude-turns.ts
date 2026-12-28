@@ -84,7 +84,8 @@ async function attempt({ program, proxy, input, signal, url }: CliTurn, resume?:
         event({ type: "message.delta", messageId, delta: z.string().parse(block.delta.text) });
     } else if (msg.type === "assistant" || msg.type === "user") {
       if (msg.error === "authentication_failed") throw new DriverFailure("SIGNED_OUT");
-      if (msg.error === "rate_limit" || msg.error === "billing_error") throw quota(msg.usage_limit?.resets_at);
+      if (msg.error === "rate_limit" || msg.error === "billing_error")
+        throw quota(msg.api_error_params?.rate_limit_info?.resetsAt ?? msg.usage_limit?.resets_at);
       if (msg.error === "network_error") throw new DriverFailure("NETWORK_UNAVAILABLE");
       if (msg.error === "model_not_found" || (model && msg.error === "invalid_request"))
         throw new DriverFailure("MODEL_UNAVAILABLE");
