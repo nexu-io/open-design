@@ -162,6 +162,46 @@ for (const mode of ["resume", "expired"]) it(mode + " uses only Studio MCP and f
   assert.ok(f.sent.at(-1).message.content.includes(untrusted));
 });
 
+function post(endpoint, name, headers = {}, args = {}) {
+  return new Promise((resolve, reject) => {
+    const req = request(endpoint, { method: "POST", headers }, res => {
+      let text = "";
+      res.setEncoding("utf8").on("data", chunk => { text += chunk; });
+      res.on("end", () => resolve({ status: res.statusCode, data: text && JSON.parse(text) }));
+    });
+    req.on("error", reject);
+    req.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }));
+  });
+}
+
+it("preserves preview screenshots, asset references, and structured revision conflicts over MCP", async t => {
+  const stop = new AbortController();
+  t.after(() => stop.abort());
+  const calls = [];
+  const preview = { projectId: "demo", revision: "r1", width: 480, height: 320,
+    actions: [{ type: "click", x: 40, y: 50 }], selfTest: true };
+  const write = { baseRevision: "r1", assetId: "image-1" };
+  const conflict = { code: "VERSION_CONFLICT", revision: "r2" };
+  const url = await turnMcp({
+    tools: [{ name: "preview_check" }, { name: "opendesign_file_write" }],
+    async call(name, args) {
+      calls.push([name, args]);
+      if (name === "preview_check") return { success: true, contentItems: [
+        { type: "inputText", text: "No overflow" },
+        { type: "inputImage", imageUrl: "data:image/jpeg;base64,/9j/2Q==" },
+      ] };
+      return { success: false, contentItems: [{ type: "inputText", text: JSON.stringify(conflict) }] };
+    },
+  }, stop.signal);
+  assert.deepEqual((await post(url, "preview_check", {}, preview)).data.result, { isError: false, content: [
+    { type: "text", text: "No overflow" }, { type: "image", mimeType: "image/jpeg", data: "/9j/2Q==" },
+  ] });
+  const error = (await post(url, "opendesign_file_write", {}, write)).data.result;
+  assert.ok(error.isError);
+  assert.deepEqual(JSON.parse(error.content[0].text), conflict);
+  assert.deepEqual(calls, [["preview_check", preview], ["opendesign_file_write", write]]);
+});
+
 it("only relays catalog tools on this turn's route and rejects browser requests", async t => {
   const stop = new AbortController();
   t.after(() => stop.abort());
@@ -170,15 +210,6 @@ it("only relays catalog tools on this turn's route and rejects browser requests"
     calls++;
     return { success: true, contentItems: [{ type: "inputText", text: "ok" }] };
   } }, stop.signal);
-  const post = (endpoint, name, headers = {}) => new Promise((resolve, reject) => {
-    const req = request(endpoint, { method: "POST", headers }, res => {
-      let text = "";
-      res.setEncoding("utf8").on("data", chunk => { text += chunk; });
-      res.on("end", () => resolve({ status: res.statusCode, data: text && JSON.parse(text) }));
-    });
-    req.on("error", reject);
-    req.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name } }));
-  });
   assert.equal((await post(url + "x", "studio_sample")).status, 404);
   assert.equal((await post(url, "studio_sample", { Origin: "https://example.org" })).status, 404);
   assert.equal((await post(url, "unknown")).data.error.code, -32602);
