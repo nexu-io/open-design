@@ -23,7 +23,7 @@ it("does no work without both an approved Mac destination and explicit consent",
   const { root, host, start } = fixture(t);
   const mac = { ...host, product: "opendesign-unified", testBuild: false, online: () => true, packaged: true, platform: "darwin", translated: true };
   const destination = { product: mac.product, channel: "beta", purpose: "stability-v2", host: "o4507205453414400.ingest.us.sentry.io", project: "4512643265396736", publicKey: "0".repeat(32) };
-  assert.equal(TelemetryGate.desktop(root, true, host.version, true, mac.product, false, mac.online), undefined);
+  assert.equal(TelemetryGate.desktop(root, true, host.version, true, mac.product, mac.online), undefined);
   assert.equal(startReports(mac), undefined);
   assert.equal(startReports({ ...mac, packaged: false }, destination), undefined);
   assert.equal(startReports({ ...mac, platform: "win32" }, destination), undefined);

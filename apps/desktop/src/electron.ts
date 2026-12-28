@@ -40,7 +40,7 @@ function launchDesktop(): void {
   const testBuild = app.name === internalName;
   const bindActivation = attachLinks(activation === "open", scheme);
   const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
-    distributionId, testBuild, () => app.isReady() && net.isOnline());
+    distributionId, () => app.isReady() ? net.isOnline() : undefined);
   if (reports) {
     process.once("uncaughtExceptionMonitor", () => reports.record("main.crashed"));
     app.on("render-process-gone", (_, _view, details) => reports.record(processFault("renderer", details.reason)));
