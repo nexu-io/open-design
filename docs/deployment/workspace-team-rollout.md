@@ -1,5 +1,7 @@
 # Workspace Team 上线 Runbook
 
+> **历史文档说明**：本手册为 Workspace Team 初次上线阶段的历史 runbook；其中涉及的 `feature-test` 环境及对应 profile 已正式退役（参见 INFRA-380），当前仅保留 `prod` / `test` / `local`。
+
 本手册用于把 Workspace Team 从 Vela `feature-test` 推进到 `test`，最终再发布到 production。它同时覆盖 Vela DB/API/Link/Web/CLI 和 OpenDesign 桌面包；任何一层没有明确版本和验收证据，都不能把整体标记为已上线。
 
 > 安全边界：仓库内不得记录 Stripe 密钥、Webhook secret、数据库连接串、内部域名或测试账号密码。环境 URL、Secret 名称和值以 GitHub Environment、GitOps 仓库和内部上线记录为准。本手册中的 `<...>` 必须在受限上线记录中填写，不能直接提交真实 secret。

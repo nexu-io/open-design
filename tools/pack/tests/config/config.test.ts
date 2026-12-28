@@ -12,7 +12,7 @@ const savedAmrProfile = process.env.OPEN_DESIGN_AMR_PROFILE;
 const savedVelaWebUrl = process.env.OD_VELA_WEB_URL;
 const savedVelaWebUrlProd = process.env.OD_VELA_WEB_URL_PROD;
 const savedVelaWebUrlTest = process.env.OD_VELA_WEB_URL_TEST;
-const savedVelaWebUrlFeatureTest = process.env.OD_VELA_WEB_URL_FEATURE_TEST;
+const savedVelaWebUrlLocal = process.env.OD_VELA_WEB_URL_LOCAL;
 
 afterEach(() => {
   if (savedVelaWebUrl == null) {
@@ -24,8 +24,8 @@ afterEach(() => {
   else process.env.OD_VELA_WEB_URL_PROD = savedVelaWebUrlProd;
   if (savedVelaWebUrlTest == null) delete process.env.OD_VELA_WEB_URL_TEST;
   else process.env.OD_VELA_WEB_URL_TEST = savedVelaWebUrlTest;
-  if (savedVelaWebUrlFeatureTest == null) delete process.env.OD_VELA_WEB_URL_FEATURE_TEST;
-  else process.env.OD_VELA_WEB_URL_FEATURE_TEST = savedVelaWebUrlFeatureTest;
+  if (savedVelaWebUrlLocal == null) delete process.env.OD_VELA_WEB_URL_LOCAL;
+  else process.env.OD_VELA_WEB_URL_LOCAL = savedVelaWebUrlLocal;
   if (savedTelemetryRelayUrl == null) {
     delete process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL;
   } else {
@@ -60,15 +60,19 @@ afterEach(() => {
 
 describe("resolveToolPackConfig AMR profile", () => {
   it("bakes OPEN_DESIGN_AMR_PROFILE into packaged config when set at build time", () => {
-    process.env.OPEN_DESIGN_AMR_PROFILE = "feature-test";
+    process.env.OPEN_DESIGN_AMR_PROFILE = "test";
     const config = resolveToolPackConfig("mac", { namespace: "amr-profile-test" });
-    expect(config.amrProfile).toBe("feature-test");
+    expect(config.amrProfile).toBe("test");
   });
 
-  it("rejects unsupported AMR profiles before packaging", () => {
+  it("rejects unsupported and retired AMR profiles before packaging", () => {
     process.env.OPEN_DESIGN_AMR_PROFILE = "staging";
     expect(() => resolveToolPackConfig("mac")).toThrow(
-      /OPEN_DESIGN_AMR_PROFILE must be prod, test, feature-test, or local/,
+      /OPEN_DESIGN_AMR_PROFILE must be prod, test, or local/,
+    );
+    process.env.OPEN_DESIGN_AMR_PROFILE = "feature-test";
+    expect(() => resolveToolPackConfig("mac")).toThrow(
+      /OPEN_DESIGN_AMR_PROFILE must be prod, test, or local/,
     );
   });
 });
@@ -241,12 +245,12 @@ describe("resolveToolPackConfig vela web origin", () => {
   it("bakes every supplied profile origin for runtime environment switching", () => {
     process.env.OD_VELA_WEB_URL_PROD = "https://prod.example.invalid";
     process.env.OD_VELA_WEB_URL_TEST = "https://test.example.invalid/";
-    process.env.OD_VELA_WEB_URL_FEATURE_TEST = "https://feature.example.invalid";
+    process.env.OD_VELA_WEB_URL_LOCAL = "http://localhost:5173";
     const config = resolveToolPackConfig("mac", { namespace: "vela-web-test" });
     expect(config.velaWebUrls).toEqual({
       prod: "https://prod.example.invalid",
       test: "https://test.example.invalid",
-      "feature-test": "https://feature.example.invalid",
+      local: "http://localhost:5173",
     });
   });
 

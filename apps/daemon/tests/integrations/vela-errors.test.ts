@@ -31,13 +31,13 @@ describe('AMR account failure classification', () => {
 
     vi.stubEnv('OD_VELA_WEB_URLS', JSON.stringify({
       prod: 'https://prod.example.invalid/cloud',
-      'feature-test': 'https://feature.example.invalid/cloud',
+      test: 'https://test-override.example.invalid/cloud',
     }));
     try {
       expect(classifyAmrAccountFailure('insufficient_balance', {
-        OPEN_DESIGN_AMR_PROFILE: 'feature-test',
+        OPEN_DESIGN_AMR_PROFILE: 'test',
       })?.actionUrl).toBe(
-        'https://feature.example.invalid/cloud/dashboard?source=open_design',
+        'https://test-override.example.invalid/cloud/dashboard?source=open_design',
       );
     } finally {
       vi.unstubAllEnvs();

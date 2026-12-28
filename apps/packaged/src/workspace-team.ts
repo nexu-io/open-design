@@ -13,7 +13,6 @@
  * degrades to local-only instead of pointing at an unknown backend.
  */
 const WORKSPACE_TEAM_AMR_PROFILES: ReadonlySet<string> = new Set([
-  "feature-test",
   "prod",
   "test",
 ]);

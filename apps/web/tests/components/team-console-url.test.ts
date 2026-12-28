@@ -189,7 +189,7 @@ describe('workspaceUpgradeUrl', () => {
       expect(workspaceUpgradeUrl(context, billingSummary('team_pro'))).toBeNull();
       expect(
         workspaceUpgradeUrl(context, billingSummary('team_pro'), {
-          fallbackProfile: 'feature-test',
+          fallbackProfile: 'test',
         }),
       ).toBeNull();
     },
@@ -215,10 +215,10 @@ describe('workspaceUpgradeUrl', () => {
   // The fallback path is where T54's profile-awareness actually shows: with no
   // workspace identity to authorize yet, the caller's profile is the ONLY thing
   // choosing the origin. While this returned a hardcoded Pricing URL a
-  // feature-test build linked production checkout.
+  // test build linked production checkout.
   it('follows the caller profile for CTA callers that must always link somewhere', () => {
     setRuntimeAmrConsoleOrigin(RUNTIME_CONSOLE_ORIGIN);
-    expect(workspaceUpgradeUrl(null, null, { fallbackProfile: 'feature-test' })).toBe(
+    expect(workspaceUpgradeUrl(null, null, { fallbackProfile: 'test' })).toBe(
       `${RUNTIME_CONSOLE_ORIGIN}/dashboard?source=open_design&billing=plan`,
     );
     expect(workspaceUpgradeUrl(null, null, { fallbackProfile: 'prod' })).toBe(

@@ -5,7 +5,7 @@ import { amrConsoleUrlForProfile } from '../runtime/amr-guidance';
 export function amrWebTarget(url: string): string | null {
   let target: URL;
   try { target = new URL(url); } catch { return null; }
-  const consoles = ['prod', 'test', 'local', 'feature-test'].map(profile => new URL(amrConsoleUrlForProfile(profile)));
+  const consoles = ['prod', 'test', 'local'].map(profile => new URL(amrConsoleUrlForProfile(profile)));
   const console = consoles.find(candidate => candidate.origin === target.origin && target.pathname.startsWith(candidate.pathname.replace(/\/dashboard$/, '/')));
   if (!console) return null;
   const prefix = console.pathname.replace(/\/dashboard$/, '');

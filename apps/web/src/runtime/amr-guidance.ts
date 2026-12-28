@@ -94,10 +94,6 @@ export const AMR_CONSOLE_RECHARGE_INTENT = 'recharge';
 // (vela #1922 prepare, #1929 finalize). That host serves the test Landing page
 // at `/` and routes `/cloud*` to the AMR web origin; the legacy hostname is no
 // longer a mapped test route and must not be relied on for a redirect.
-//
-// feature-test has no row on purpose — see the note at the bottom of this file:
-// an internal hostname must not be a literal in a publicly shipped bundle, so
-// it arrives through the daemon's runtime console origin instead.
 const AMR_CONSOLE_URL_BY_PROFILE: Record<string, string> = {
   prod: DEFAULT_AMR_RECHARGE_URL,
   test: 'https://open-design.powerformer.net/cloud/dashboard?source=open_design',
@@ -109,7 +105,6 @@ const AMR_CONSOLE_URL_BY_PROFILE: Record<string, string> = {
 const KNOWN_AMR_PROFILES: ReadonlySet<string> = new Set([
   'prod',
   'test',
-  'feature-test',
   'local',
 ]);
 
@@ -134,11 +129,18 @@ export function setRuntimeAmrConsoleOrigin(origin: string | null | undefined): v
   runtimeAmrConsoleOrigin = normalized.length > 0 ? normalized : null;
 }
 
+export function normalizeAmrProfile(profile: string | null | undefined): string {
+  const trimmed = profile?.trim() || 'prod';
+  // Retired profile: map legacy persisted settings to test instead of prod.
+  if (trimmed === 'feature-test') return 'test';
+  return trimmed;
+}
+
 export function amrConsoleUrlForProfile(
   profile: string | null | undefined,
   consoleOrigin?: string | null,
 ): string {
-  const normalized = profile?.trim() || 'prod';
+  const normalized = normalizeAmrProfile(profile);
   // prod's console is the public product URL and stays pinned to it: a runtime
   // origin must never be able to redirect a production user's account, plan, or
   // upgrade links somewhere else. Unrecognized profiles are treated as prod for
@@ -210,7 +212,7 @@ export function amrPlansUrlForWorkspace(
  *
  * `profile` is load-bearing, and that is the whole point of the ruling. While
  * this returned a hardcoded public Pricing URL the parameter was prefixed `_`
- * and deliberately unused, so a test / local / feature-test build sent 升级 to
+ * and deliberately unused, so a test / local build sent 升级 to
  * PRODUCTION Pricing — and a card selected there carries plan + interval back
  * to production Vela for direct checkout. Routing through
  * {@link amrConsoleUrlForProfile} reuses the one origin decision the runtime
@@ -253,9 +255,9 @@ function amrConsoleUrlWithBillingIntent(
 }
 
 export function amrProfileBadgeLabel(profile: string | null | undefined): string | null {
-  if (profile === 'test') return 'TEST';
-  if (profile === 'feature-test') return 'FEATURE TEST';
-  if (profile === 'local') return 'LOCAL';
+  const normalized = normalizeAmrProfile(profile);
+  if (normalized === 'test') return 'TEST';
+  if (normalized === 'local') return 'LOCAL';
   return null;
 }
 

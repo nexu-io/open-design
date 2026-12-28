@@ -124,12 +124,12 @@ describe('runVelaCommand', () => {
     expect(rejection.message).toContain('API request failed with status 404');
   });
 
-  it('uses the configured AMR binary and feature-test login profile', async () => {
+  it('uses the configured AMR binary and test login profile', async () => {
     const stdout = await runVelaCommand(['resource', 'head', 'project-1'], {
       env: {
         ...process.env,
         VELA_BIN: process.execPath,
-        OPEN_DESIGN_AMR_PROFILE: 'feature-test',
+        OPEN_DESIGN_AMR_PROFILE: 'test',
         OD_DATA_DIR: '',
       },
     });
@@ -142,7 +142,7 @@ describe('runVelaCommand', () => {
     ];
     expect(command).toBe(process.execPath);
     expect(args).toEqual(['resource', 'head', 'project-1']);
-    expect(options.env.VELA_PROFILE).toBe('feature-test');
+    expect(options.env.VELA_PROFILE).toBe('test');
     expect(options.env.AMR_CLIENT_SOURCE).toBe('open_design');
   });
 

@@ -28,7 +28,7 @@ describe('resolveVelaConsoleOrigin', () => {
       OD_VELA_WEB_URLS: JSON.stringify({
         prod: 'https://prod.example.invalid',
         test: 'https://test.example.invalid',
-        'feature-test': 'https://feature.example.invalid',
+        local: 'http://localhost:5173',
       }),
     };
 
@@ -36,8 +36,8 @@ describe('resolveVelaConsoleOrigin', () => {
       OPEN_DESIGN_AMR_PROFILE: 'prod',
     })).toBe('https://prod.example.invalid');
     expect(resolveVelaConsoleOrigin(packagedEnv, {
-      OPEN_DESIGN_AMR_PROFILE: 'feature-test',
-    })).toBe('https://feature.example.invalid');
+      OPEN_DESIGN_AMR_PROFILE: 'local',
+    })).toBe('http://localhost:5173');
   });
 
   // The publicly named profiles resolve without any build injection, so their
@@ -58,22 +58,18 @@ describe('resolveVelaConsoleOrigin', () => {
     );
   });
 
-  // feature-test is deliberately NOT in the public table: its deployment
-  // hostname is internal, and this repository ships publicly. It arrives only
-  // through OD_VELA_WEB_URLS / OD_VELA_WEB_URL at packaging time, so with no
-  // injection the runtime reports nothing rather than guessing a hostname.
-  it('has no public origin for the internal feature-test profile', () => {
+  it('falls back a legacy persisted feature-test profile to the test console origin, not prod', () => {
     expect(
       resolveVelaConsoleOrigin({}, { OPEN_DESIGN_AMR_PROFILE: 'feature-test' }),
-    ).toBeUndefined();
+    ).toBe('https://open-design.powerformer.net/cloud');
   });
 
-  it('never reuses the packaged origin after switching to an unmapped profile', () => {
+  it('never reuses the packaged origin after switching to another profile', () => {
     expect(resolveVelaConsoleOrigin({
       OPEN_DESIGN_AMR_PROFILE: 'test',
       OD_VELA_WEB_URL: 'https://test.example.invalid',
     }, {
-      OPEN_DESIGN_AMR_PROFILE: 'feature-test',
-    })).toBeUndefined();
+      OPEN_DESIGN_AMR_PROFILE: 'local',
+    })).toBe('http://localhost:5173');
   });
 });

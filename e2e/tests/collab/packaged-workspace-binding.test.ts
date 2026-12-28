@@ -41,7 +41,7 @@ afterEach(async () => {
 
 describe('packaged Workspace Team transaction', () => {
   test(
-    '[P0] feature-test transport keeps Personal and Team project homes across a daemon restart',
+    '[P0] packaged workspace-team transport keeps Personal and Team project homes across a daemon restart',
     { timeout: 360_000 },
     async () => {
       externalRoot = await mkdtemp(join(tmpdir(), 'od-packaged-workspace-e2e-'));
@@ -62,14 +62,14 @@ describe('packaged Workspace Team transaction', () => {
         OD_TEAM_PROJECTS_TRANSPORT: 'vela-cli',
         OD_COLLAB_TRANSPORT: 'vela-cli',
         OD_RESOURCE_TRANSPORT: 'vela-cli',
-        OD_VELA_WEB_URL: 'https://feature-test.vela.example',
+        OD_VELA_WEB_URL: 'https://test.vela.example',
       };
       expect(packagedEnv).toEqual({
         OD_WORKSPACE_CONTEXT_SOURCE: 'vela',
         OD_TEAM_PROJECTS_TRANSPORT: 'vela-cli',
         OD_COLLAB_TRANSPORT: 'vela-cli',
         OD_RESOURCE_TRANSPORT: 'vela-cli',
-        OD_VELA_WEB_URL: 'https://feature-test.vela.example',
+        OD_VELA_WEB_URL: 'https://test.vela.example',
       });
       const runtimeEnv = {
         ...packagedEnv,

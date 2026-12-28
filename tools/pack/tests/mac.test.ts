@@ -324,7 +324,7 @@ describe("renderMacPackagedConfig", () => {
     const root = await mkdtemp(join(tmpdir(), "open-design-tools-pack-mac-"));
     try {
       const config = makeConfig(root, {
-        amrProfile: "feature-test",
+        amrProfile: "test",
         velaWebUrl: "https://vela.example.invalid",
       });
 

@@ -25,12 +25,13 @@ describe("AMR Environment Profile desktop menu helpers", () => {
     ])).resolves.toBe("http://127.0.0.1:17456");
   });
 
-  it("normalizes missing or invalid profile values to prod", () => {
+  it("normalizes missing or invalid profile values to prod, and maps retired feature-test to test", () => {
     expect(normalizeAmrEnvironmentProfile(undefined)).toBe("prod");
     expect(normalizeAmrEnvironmentProfile("")).toBe("prod");
     expect(normalizeAmrEnvironmentProfile("staging")).toBe("prod");
     expect(normalizeAmrEnvironmentProfile("local")).toBe("local");
-    expect(normalizeAmrEnvironmentProfile("feature-test")).toBe("feature-test");
+    expect(normalizeAmrEnvironmentProfile("feature-test")).toBe("test");
+    expect(normalizeAmrEnvironmentProfile(" feature-test ")).toBe("test");
     expect(normalizeAmrEnvironmentProfile("test")).toBe("test");
     expect(normalizeAmrEnvironmentProfile("prod")).toBe("prod");
   });
@@ -85,10 +86,10 @@ describe("AMR Environment Profile desktop menu helpers", () => {
   });
 
   it("creates the AMR env section when the existing config has no agentCliEnv", () => {
-    expect(mergeAmrEnvironmentProfileConfig({}, "feature-test")).toEqual({
+    expect(mergeAmrEnvironmentProfileConfig({}, "test")).toEqual({
       agentCliEnv: {
         amr: {
-          OPEN_DESIGN_AMR_PROFILE: "feature-test",
+          OPEN_DESIGN_AMR_PROFILE: "test",
         },
       },
     });
@@ -162,7 +163,7 @@ describe("AMR Environment Profile desktop menu helpers", () => {
     });
   });
 
-  it("builds radio menu items for prod, test, feature-test, and local", () => {
+  it("builds radio menu items for prod, test, and local without retired feature-test", () => {
     const selected: string[] = [];
     const [profileMenu] = createAmrEnvironmentProfileMenuItems("test", (profile) => {
       selected.push(profile);
@@ -172,7 +173,6 @@ describe("AMR Environment Profile desktop menu helpers", () => {
     expect(profileMenu.submenu).toEqual([
       expect.objectContaining({ label: "prod", type: "radio", checked: false }),
       expect.objectContaining({ label: "test", type: "radio", checked: true }),
-      expect.objectContaining({ label: "feature-test", type: "radio", checked: false }),
       expect.objectContaining({ label: "local", type: "radio", checked: false }),
     ]);
 
@@ -187,10 +187,10 @@ describe("AMR Environment Profile desktop menu helpers", () => {
     const onSelect = vi.fn();
     const binding = {
       profile: "test" as const,
-      apiUrl: "https://amr-feature-api.powerformer.net",
-      linkUrl: "https://amr-feature-link.powerformer.net",
-      webUrl: "https://amr-feature.powerformer.net",
-      credentialScope: "referral-feature-test",
+      apiUrl: "https://amr-bound-api.example.test",
+      linkUrl: "https://amr-bound-link.example.test",
+      webUrl: "https://amr-bound.example.test",
+      credentialScope: "referral-test",
     };
     const [menu] = createAmrEnvironmentProfileMenuItems("test", onSelect, binding);
     expect(menu.submenu).toEqual([{ label: binding.webUrl, enabled: false }]);
@@ -202,12 +202,12 @@ describe("AMR Environment Profile desktop menu helpers", () => {
     const discoverWebUrl = vi.fn();
     const amrEndpointBinding = {
       profile: "test" as const,
-      apiUrl: "https://amr-feature-api.powerformer.net",
-      linkUrl: "https://amr-feature-link.powerformer.net",
-      webUrl: "https://amr-feature.powerformer.net",
-      credentialScope: "referral-feature-test",
+      apiUrl: "https://amr-bound-api.example.test",
+      linkUrl: "https://amr-bound-link.example.test",
+      webUrl: "https://amr-bound.example.test",
+      credentialScope: "referral-test",
     };
-    for (const profile of ["prod", "test", "feature-test", "local"] as const) {
+    for (const profile of ["prod", "test", "local"] as const) {
       await expect(writeAmrEnvironmentProfile({ discoverDaemonUrl, discoverWebUrl, amrEndpointBinding }, profile)).resolves.toBe("test");
     }
     expect(discoverDaemonUrl).not.toHaveBeenCalled();

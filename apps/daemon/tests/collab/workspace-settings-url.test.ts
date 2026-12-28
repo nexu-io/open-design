@@ -58,21 +58,21 @@ describe('resolveWorkspaceSettingsUrl', () => {
       OD_VELA_WEB_URL: 'https://prod.example',
       OD_VELA_WEB_URLS: JSON.stringify({
         prod: 'https://prod.example',
-        'feature-test': 'https://feature.example',
+        test: 'https://test-override.example',
       }),
     }, {
-      OPEN_DESIGN_AMR_PROFILE: 'feature-test',
-    })).toBe('https://feature.example/settings?workspaceId=ws-1&source=open_design');
+      OPEN_DESIGN_AMR_PROFILE: 'test',
+    })).toBe('https://test-override.example/settings?workspaceId=ws-1&source=open_design');
   });
 
-  it('fails closed instead of reusing an explicit URL when the selected profile has no trusted origin', () => {
+  it('maps a legacy persisted feature-test profile to the test console origin instead of reusing prod', () => {
     expect(resolveWorkspaceSettingsUrl('ws-1', 'https://prod.example/settings', {
       OPEN_DESIGN_AMR_PROFILE: 'prod',
       OD_VELA_WEB_URL: 'https://prod.example',
       OD_VELA_WEB_URLS: JSON.stringify({ prod: 'https://prod.example' }),
     }, {
       OPEN_DESIGN_AMR_PROFILE: 'feature-test',
-    })).toBeUndefined();
+    })).toBe('https://open-design.powerformer.net/cloud/settings?workspaceId=ws-1&source=open_design');
   });
 });
 

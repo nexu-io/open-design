@@ -460,7 +460,7 @@ describe('AvatarMenu', () => {
         return new Response(JSON.stringify({
           loggedIn: true,
           loginInFlight: false,
-          profile: 'feature-test',
+          profile: 'test',
           user: { id: 'u1', email: 'a@b.c' },
           account: { plan: 'plus', balanceUsd: '247.5087' },
           configPath: '/Users/test/.amr/config.json',
@@ -483,7 +483,7 @@ describe('AvatarMenu', () => {
       config: {
         ...baseConfig,
         agentId: 'amr',
-        agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'feature-test' } },
+        agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'test' } },
       },
       projectWorkspaceScope: {
         loading: false,
@@ -546,7 +546,7 @@ describe('AvatarMenu', () => {
         return new Response(JSON.stringify({
           loggedIn: true,
           loginInFlight: false,
-          profile: 'feature-test',
+          profile: 'test',
           user: { id: 'u1', email: 'a@b.c' },
           account: { plan: 'plus', balanceUsd: '247.5087' },
           configPath: '/Users/test/.amr/config.json',
@@ -694,7 +694,7 @@ describe('AvatarMenu', () => {
         return new Response(JSON.stringify({
           loggedIn: true,
           loginInFlight: false,
-          profile: 'feature-test',
+          profile: 'test',
           user: { id: 'u1', email: 'a@b.c' },
           account: { plan: 'max', balanceUsd: '9.12' },
           configPath: '/Users/test/.amr/config.json',
@@ -749,7 +749,7 @@ describe('AvatarMenu', () => {
       config: {
         ...baseConfig,
         agentId: 'amr',
-        agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'feature-test' } },
+        agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: 'test' } },
       },
       projectWorkspaceScope: {
         loading: false,
@@ -809,7 +809,7 @@ describe('AvatarMenu', () => {
     // so without it the plan dialog would open against whichever workspace
     // vela's account-level "active workspace" happens to be.
     expect(target.origin + target.pathname).toBe(
-      'https://open-design.ai/cloud/dashboard',
+      'https://open-design.powerformer.net/cloud/dashboard',
     );
     expect(target.searchParams.get('workspaceId')).toBe('workspace-a');
     expect(target.searchParams.get('billing')).toBe('plan');
@@ -940,7 +940,7 @@ describe('AvatarMenu', () => {
         return new Response(JSON.stringify({
           loggedIn: true,
           loginInFlight: false,
-          profile: 'feature-test',
+          profile: 'test',
           user: { id: 'u1', email: 'a@b.c' },
           account: { plan: 'max', balanceUsd: '9.12' },
           configPath: '/Users/test/.amr/config.json',
@@ -1083,7 +1083,7 @@ describe('AvatarMenu', () => {
 
     expect(onAgentModelChange).not.toHaveBeenCalled();
     const target = new URL(openExternalUrlMock.mock.calls[0]![0]);
-    expect(target.origin + target.pathname).toBe('https://open-design.ai/cloud/dashboard');
+    expect(target.origin + target.pathname).toBe('https://open-design.powerformer.net/cloud/dashboard');
     expect(target.searchParams.get('workspaceId')).toBe('workspace-a');
     expect(target.searchParams.get('billing')).toBe('plan');
 

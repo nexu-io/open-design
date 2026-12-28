@@ -19,8 +19,6 @@ const profiles = [
   { profile: 'prod', dashboard: prodDashboard },
   { profile: 'test', dashboard: 'https://open-design.powerformer.net/cloud/dashboard' },
   { profile: 'local', dashboard: 'http://localhost:5173/dashboard' },
-  { profile: 'feature-test', dashboard: prodDashboard },
-  { profile: 'feature-test', runtime: runtimeOrigin, dashboard: `${runtimeOrigin}/dashboard` },
   { profile: 'test', runtime: runtimeOrigin, dashboard: `${runtimeOrigin}/dashboard` },
   { profile: 'local', runtime: runtimeOrigin, dashboard: `${runtimeOrigin}/dashboard` },
   { profile: 'prod', runtime: runtimeOrigin, dashboard: prodDashboard },

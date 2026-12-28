@@ -1,4 +1,5 @@
 import { useRegistrationInvite } from './useRegistrationInvite';
+import { normalizeAmrProfile } from '../runtime/amr-guidance';
 // EntryShell — the centered-hero entry layout.
 //
 // This component owns the entire JSX render and local UI state for
@@ -2046,7 +2047,7 @@ export function EntryShell({
     return () => window.clearTimeout(timer);
   }, [registrationEntryFade]);
   const registrationInvite = useRegistrationInvite({
-    status: amrRegistrationStatus, accountId: amrAccountId, configuredProfile: amrProfile?.trim() || config.agentCliEnv?.amr?.VELA_PROFILE?.trim() || amrRegistrationStatus?.profile || 'prod', context: railWorkspaceContext,
+    status: amrRegistrationStatus, accountId: amrAccountId, configuredProfile: normalizeAmrProfile(amrProfile?.trim() || config.agentCliEnv?.amr?.VELA_PROFILE?.trim() || amrRegistrationStatus?.profile), context: railWorkspaceContext,
     identityReady: !workspaceContextState.loading && !workspaceContextState.identityChangePending && !workspaceContextState.failure,
     identityUnavailable: Boolean(workspaceContextState.failure && !workspaceContextState.loading && !workspaceContextState.identityChangePending),
     onRetryIdentity: () => notifyWorkspaceContextRefresh(),

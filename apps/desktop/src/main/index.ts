@@ -116,7 +116,7 @@ export {
 
 const AMR_PROFILE_ENV_KEY = "OPEN_DESIGN_AMR_PROFILE";
 const AMR_PROFILE_AGENT_ID = "amr";
-const AMR_ENVIRONMENT_PROFILES = ["prod", "test", "feature-test", "local"] as const;
+const AMR_ENVIRONMENT_PROFILES = ["prod", "test", "local"] as const;
 const APP_CONFIG_CHANGED_IPC_CHANNEL = "od:app-config-changed";
 type AmrEnvironmentProfile = (typeof AMR_ENVIRONMENT_PROFILES)[number];
 type DesktopAppConfigPrefs = {
@@ -313,6 +313,8 @@ function resolveDaemonBaseUrl(
 export function normalizeAmrEnvironmentProfile(profile: unknown): AmrEnvironmentProfile {
   if (typeof profile !== "string") return "prod";
   const trimmed = profile.trim();
+  // Retired profile: map legacy persisted settings to test instead of prod.
+  if (trimmed === "feature-test") return "test";
   return AMR_ENVIRONMENT_PROFILES.includes(trimmed as AmrEnvironmentProfile)
     ? (trimmed as AmrEnvironmentProfile)
     : "prod";
@@ -324,7 +326,7 @@ export function mergeAmrEnvironmentProfileConfig(
 ): DesktopAppConfigPrefs {
   if (!AMR_ENVIRONMENT_PROFILES.includes(profile)) {
     throw new Error(
-      `AMR Environment Profile must be prod, test, feature-test, or local: ${String(profile)}`,
+      `AMR Environment Profile must be prod, test, or local: ${String(profile)}`,
     );
   }
   const currentProfile = normalizeAmrEnvironmentProfile(

@@ -1811,7 +1811,7 @@ describe('Settings-selected AMR credential directory isolation', () => {
 
   it.each([
     ['prod', 'https://amr-link.open-design.ai'], ['test', 'https://vela-link.powerformer.net'],
-    ['feature-test', 'https://amr-feature-link.powerformer.net'], ['local', 'http://localhost:18081'],
+    ['local', 'http://localhost:18081'],
   ])('uses only the CLI builtin Link endpoint for %s when no saved endpoint exists', (profile, linkUrl) => {
     const home = mkdtempSync(join(tmpdir(), 'od-vela-builtin-link-'));
     tempDirs.push(home);
