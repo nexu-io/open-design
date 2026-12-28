@@ -26,8 +26,8 @@
     "en": "This update is no longer available. You can keep using your current version."
   },
   "launch": {
-    "zh": "更新没有启动。你可以继续使用当前版本，稍后再试。",
-    "en": "The update did not start. You can keep using this version and try again later."
+    "zh": "更新没有启动。请稍后重试。",
+    "en": "The update did not start. Try again later."
   },
   "paused": {
     "zh": "更新已暂停。请保存未发送的内容和更改，等待进行中的操作完成后再试。",

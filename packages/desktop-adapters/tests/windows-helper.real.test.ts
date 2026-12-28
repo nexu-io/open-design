@@ -71,7 +71,6 @@ public class ConsoleProbe {
       const helper = await launchWindowsHelper(process.env, ${JSON.stringify(script)}, undefined, undefined, trace);
       trace("ready");
       await helper.commit(Date.now() + 60000);
-      trace("acknowledged");
       process.exit(0);
     } catch (error) {
       writeSync(2, error.stack);
@@ -88,6 +87,7 @@ public class ConsoleProbe {
     throw error;
   });
   console.log(stdout.trim());
+  assert.match(stdout, /^acknowledged \+\d+ ms$/m);
   const exited = performance.now();
   await writeFile(gate, "");
   while (!existsSync(result) && performance.now() - exited < 90000) await delay(50);
@@ -96,22 +96,22 @@ public class ConsoleProbe {
   assert.equal(await readFile(result, "utf8"), root + "\n" + setup);
 }
 
+const slow = "[Threading.Thread]::Sleep(2000); WaitForCommit";
 for (const [name, script, timeout] of [
   ["immediate exit", "exit 0", 30000],
-  ["readiness timeout", "Start-Sleep -Seconds 2; WaitForCommit", 200],
+  ["readiness timeout", slow, 200],
 ] as const) {
   it("rejects Windows helper " + name, { skip: !windows }, async () => {
-    const start = performance.now();
-    await assert.rejects(launchWindowsHelper(windowsEnvironment(), script, undefined, timeout),
+    const events: string[] = [];
+    await assert.rejects(launchWindowsHelper(windowsEnvironment(), script, undefined, timeout, event => events.push(event)),
       error => updateFailureKind(error) === "launch");
-    const elapsed = performance.now() - start;
-    if (name === "readiness timeout") assert.ok(elapsed >= timeout - 10);
-    else assert.ok(elapsed < 10000, "early exit should be detected before the timeout");
+    assert.equal(events.at(-1), name === "immediate exit" ? "outer exit 0" : name, events.join("\n"));
   });
 }
 
 it("cancels the Windows helper before readiness", { skip: !windows }, async () => {
-  const start = performance.now();
-  await assert.rejects(launchWindowsHelper(windowsEnvironment(), "Start-Sleep -Seconds 2; WaitForCommit", AbortSignal.timeout(200)));
-  assert.ok(performance.now() - start < 2000);
+  const controller = new AbortController();
+  await assert.rejects(launchWindowsHelper(windowsEnvironment(), slow, controller.signal, undefined, event => {
+    if (event === "outer process started") controller.abort();
+  }), error => error === controller.signal.reason);
 });

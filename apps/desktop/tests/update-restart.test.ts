@@ -50,6 +50,7 @@ function fixture(t) {
         cookies: { async flushStore() { log.push("cookies:" + id); } },
       },
       async executeJavaScriptInIsolatedWorld(world, [{ code }]) {
+        if (world === 999 && code.includes("hasPreviewText")) return !!view.previewText;
         if (world === 999) return code.includes("editRevision") ? view.revision : view.unsent;
         return !(code === "window.closeDecision" && view.veto);
       },
@@ -169,7 +170,8 @@ it("unlocks on timeout even if a provider ignores cancellation and settles late"
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
 
-for (const mode of ["helper timeout", "helper exited", "runtime floor", "manual floor", "busy first", "busy late", "withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
+for (const mode of ["helper timeout", "helper exited", "helper edit", "helper consent", "helper switch", "helper close", "helper open", "helper transient",
+  "runtime floor", "manual floor", "busy first", "busy late", "withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
   it("rechecks a staged Chromium download before restart: " + mode, t => checkRestart(t, mode));
 }
 
@@ -235,9 +237,19 @@ async function checkRestart(t, mode) {
   if (mode === "busy first") downloads.directCount = 1;
   const quit = attachQuit(win, runtime, downloads);
   attachQuit(second, runtime, { ...downloads });
+  const preview = mode === "helper edit" || mode === "helper consent";
+  if (preview) {
+    const main = second.webContents.mainFrame;
+    main.origin = "https://example.invalid";
+    main.framesInSubtree.push({ origin: mode === "helper edit" ? main.origin : "null" });
+  }
   const prompts = [];
   dialog.showMessageBox = async (_, options) => {
     prompts.push(options.message);
+    if (preview && options.type === "warning") {
+      log.push("warning");
+      return { response: mode === "helper edit" ? 0 : 1 };
+    }
     if (mode.endsWith(" floor")) {
       if (manual) assert.equal(options.detail, undefined);
       else assert.match(options.detail, /next launch/);
@@ -249,12 +261,27 @@ async function checkRestart(t, mode) {
   let title = "Project";
   win.getTitle = () => title;
   win.setTitle = value => { title = value; };
+  const failures = [];
+  if (mode === "helper timeout") runtime.reports = { update() {}, record: phase => failures.push(phase) };
   await checkForUpdate(win, runtime, quit, source, target, async staged => ({
     start: mode.startsWith("helper ") ? async () => {
       assert.equal(win.getTitle(), "Updating…");
       assert.ok(win.enabled && second.enabled && !updateLocked(runtime));
       if (mode === "helper timeout") throw new UpdateFailure("launch", mode);
-      return () => { throw new UpdateFailure("launch", mode); };
+      await new Promise(resolve => setImmediate(resolve));
+      if (preview) second.webContents.previewText = "new draft";
+      if (mode === "helper switch") {
+        runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId: "B", monotonicNowMs: 1 });
+        runtime.dispatch({ type: "SESSION_HYDRATED", accountId: "B", hydrationId: runtime.getState().session.hydrationId, outbox: [], monotonicNowMs: 2 });
+      }
+      if (mode === "helper close") second.destroy();
+      if (mode === "helper open" || mode === "helper transient") {
+        const third = window(3);
+        attachQuit(third, runtime, { ...downloads });
+        if (mode === "helper transient") third.destroy();
+      }
+      log.push("ready");
+      return () => { if (mode === "helper exited" && updateLocked(runtime)) throw new UpdateFailure("launch", mode); };
     } : undefined,
     async recheck() { if (mode === "busy late") downloads.directCount = 1; },
     async install(expiry) { installed.push(expiry); await staged.dispose(); },
@@ -272,10 +299,26 @@ async function checkRestart(t, mode) {
     assert.ok(discarded && !installed.length);
     return;
   }
+  if (mode === "helper timeout") assert.deepEqual(failures, ["update.prepare"]);
+  if (preview) {
+    assert.match(prompts[0], /Restart to install/);
+    assert.match(prompts[1], /Unsaved changes in previews/);
+    assert.ok(log.indexOf("warning") > log.indexOf("ready"));
+  }
+  if (["helper edit", "helper switch", "helper close", "helper open", "helper transient"].includes(mode)) {
+    if (mode === "helper switch") assert.equal(runtime.getState().session.activeAccountId, "B");
+    if (mode === "helper edit") assert.equal(second.webContents.previewText, "new draft");
+    assert.equal(count, 1);
+    assert.equal(title, "Project");
+    assert.ok(discarded && !installed.length && !win.destroyed && win.enabled && !updateLocked(runtime));
+    assert.ok(!log.some(s => s.startsWith("lock:") || s.startsWith("timer:")));
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    return;
+  }
   assert.equal(count, mode === "helper timeout" ? 1 : 2);
   if (mode === "withdrawn" || mode === "v1 changed") assert.match(prompts.at(-1), /no longer available/);
   if (mode.endsWith("stale")) assert.match(prompts.at(-1), /system date.*automatic time sync|系统日期.*自动对时/);
-  if (mode.startsWith("helper ")) {
+  if (mode === "helper timeout" || mode === "helper exited") {
     assert.equal(title, "Project");
     assert.match(prompts.at(-1), /update did not start/);
     assert.ok(!log.some(s => s.startsWith("timer:")));

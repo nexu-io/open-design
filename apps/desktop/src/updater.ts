@@ -16,7 +16,7 @@ import type { DesktopShellRuntime } from "./main.js";
 import { appId } from "./next-identity.js";
 import { packagedSource } from "./update-source.js";
 import { readUpdate, UpdateTransportError } from "./update-network.js";
-import { hasPreviewRisk, quitBudgetMs, type QuitForUpdate } from "./update-restart.js";
+import { hasPreviewRisk, quitBudgetMs, restartContext, type QuitForUpdate } from "./update-restart.js";
 import { scheduleUpdates } from "./update-schedule.js";
 
 const messages = { ...copy, date: { zh: hints.updateDate[0]!, en: hints.updateDate[1]! } };
@@ -258,7 +258,7 @@ export async function checkForUpdate(
     if (!available()) return;
     phase = undefined;
     const zh = chinese();
-    const preview = await hasPreviewRisk(runtime, abort.signal);
+    let preview = !prepared.start && await hasPreviewRisk(runtime, abort.signal);
     if (!available()) return;
     const choice = startup ? { response: 1 } : await dialog.showMessageBox(ensureEditorVisible(win), {
       ...(staged.item.requiredAtStartup && options().automaticUpdates ?
@@ -276,14 +276,26 @@ export async function checkForUpdate(
     // reserve the separate restart budget for the final checks and flush.
     let assertReady: (() => void) | undefined;
     if (prepared.start) {
+      const current = restartContext(runtime);
       const title = win.getTitle();
       const updating = messages.startup[zh ? "zh" : "en"].updating;
       win.setTitle(updating);
+      phase = "update.prepare";
       try { assertReady = await prepared.start(); }
       finally {
         if (!win.isDestroyed() && win.getTitle() === updating) win.setTitle(title);
       }
-      if (!available()) return;
+      phase = undefined;
+      if (!available() || !current()) return;
+      preview = await hasPreviewRisk(runtime, abort.signal);
+      if (!available() || !current()) return;
+      if (preview) {
+        const consent = await dialog.showMessageBox(ensureEditorVisible(win), {
+          ...messages.preview[zh ? "zh" : "en"], type: "warning", signal: abort.signal, defaultId: 0, cancelId: 0,
+        });
+        if (consent.response !== 1 || !available() || !current()) return settle("upgrade-cancelled");
+      }
+      assertReady();
     }
     // Committing a restart destroys the editor before running install().
     win.off("closed", cancel);

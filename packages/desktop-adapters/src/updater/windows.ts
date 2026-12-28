@@ -1,7 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer, type Socket } from "node:net";
-import { once } from "node:events";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { installDeadline } from "./expiry.js";
@@ -20,11 +19,13 @@ function WaitForCommit {
     # discovery or module loading is needed to look up a single process ID.
     $parent = [Diagnostics.Process]::GetProcessById([int]$env:OD_PARENT)
     [void]$parent.Handle
-    $pipe.WriteByte(1)
+    $proof = [Text.Encoding]::ASCII.GetBytes($env:OD_READY)
+    $env:OD_READY = $null
+    $pipe.Write($proof, 0, $proof.Length)
     $line = [IO.StreamReader]::new($pipe).ReadLine()
     if ($line -cnotmatch '^INSTALL [0-9]+$') { exit 1 }
     $env:OD_EXPIRY = $line.Substring(8)
-    $pipe.WriteByte(2)
+    try { $pipe.WriteByte(2) } catch [IO.IOException] { } # Already authorized.
   } finally { $pipe.Dispose() }
   if (!$parent.WaitForExit(30000)) { throw 'Application still running' }
 }
@@ -196,12 +197,15 @@ export async function launchWindowsHelper(
   signal?.throwIfAborted();
   const system = join(env.SystemRoot!, "System32");
   const name = "od-update-" + randomUUID();
+  const proof = randomUUID();
   const ready = Promise.withResolvers<void>();
+  const reply = Promise.withResolvers<Buffer | undefined>();
   let socket: Socket | undefined;
   let stopped = false;
   function stop(): void {
     stopped = true;
-    ready.reject(unavailable());
+    ready.reject(signal?.aborted ? signal.reason : unavailable());
+    reply.resolve(undefined);
   }
   const server = createServer(client => {
     trace?.("pipe connected");
@@ -210,9 +214,13 @@ export async function launchWindowsHelper(
     client.on("error", stop);
     client.once("end", stop);
     client.once("close", stop);
-    client.once("data", bytes => {
-      if (bytes.length === 1 && bytes[0] === 1) ready.resolve();
-      else stop();
+    let received = "";
+    client.on("data", function identify(bytes) {
+      received += bytes.toString("latin1");
+      if (!proof.startsWith(received)) return stop();
+      if (received !== proof) return;
+      client.off("data", identify);
+      ready.resolve();
     });
   });
   server.maxConnections = 1;
@@ -225,7 +233,7 @@ export async function launchWindowsHelper(
     if (stopped || !socket?.writable) throw unavailable();
     return socket;
   }
-  const timer = setTimeout(stop, timeoutMs);
+  const timer = setTimeout(() => { trace?.("readiness timeout"); stop(); }, timeoutMs);
   signal?.addEventListener("abort", stop, { once: true });
   server.on("error", stop);
   try {
@@ -235,7 +243,7 @@ export async function launchWindowsHelper(
         const helper = spawn(join(system, "WindowsPowerShell/v1.0/powershell.exe"),
           ["-NoProfile", "-NonInteractive", "-Command", launch], {
             cwd: system, windowsHide: true, stdio: trace ? ["ignore", "ignore", "pipe"] : "ignore",
-            env: { ...env, OD_PIPE: name, OD_SCRIPT: Buffer.from(handshake + script, "utf16le").toString("base64") },
+            env: { ...env, OD_PIPE: name, OD_READY: proof, OD_SCRIPT: Buffer.from(handshake + script, "utf16le").toString("base64") },
           });
         if (trace) {
           helper.once("spawn", () => trace("outer process started"));
@@ -254,12 +262,15 @@ export async function launchWindowsHelper(
       assertReady, discard,
       async commit(expiry) {
         const pipe = assertReady();
+        const timeout = setTimeout(() => reply.resolve(undefined), 2000);
         try {
-          const reply = once(pipe, "data", { signal: AbortSignal.timeout(2000) });
+          pipe.once("data", reply.resolve);
           pipe.write("INSTALL " + expiry + "\n");
-          const [ack] = await reply;
-          if (ack.length !== 1 || ack[0] !== 2) throw unavailable();
-        } finally { discard(); }
+          // INSTALL cannot be recalled. Even if the reply is lost, preserve
+          // staging and let the next launch settle the pending attempt.
+          const ack = await reply.promise;
+          if (ack?.length === 1 && ack[0] === 2) trace?.("acknowledged");
+        } finally { clearTimeout(timeout); discard(); }
       },
     };
   } catch (error) {

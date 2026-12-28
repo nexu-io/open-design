@@ -13,14 +13,26 @@ interface Editor {
   idle(onBusy?: () => void): boolean;
   retire(): void;
 }
-const editors = new WeakMap<DesktopShellRuntime, Set<Editor>>();
+const editors = new WeakMap<DesktopShellRuntime, Set<Editor> & { revision: number }>();
 const locks = new WeakMap<DesktopShellRuntime, AbortController>();
 
 export function registerEditor(runtime: DesktopShellRuntime, editor: Editor): void {
-  const group = editors.get(runtime) ?? new Set<Editor>();
+  const group = editors.get(runtime) ?? Object.assign(new Set<Editor>(), { revision: 0 });
   editors.set(runtime, group);
   group.add(editor);
-  editor.win.once("closed", () => group.delete(editor));
+  group.revision++;
+  editor.win.once("closed", () => { group.delete(editor); group.revision++; });
+}
+
+// A window opened and closed while PowerShell starts also invalidates the request.
+export function restartContext(runtime: DesktopShellRuntime): () => boolean {
+  const revision = editors.get(runtime)?.revision;
+  const { activeAccountId, hydrationId } = runtime.getState().session;
+  return () => {
+    const session = runtime.getState().session;
+    return editors.get(runtime)?.revision === revision &&
+      session.activeAccountId === activeAccountId && session.hydrationId === hydrationId;
+  };
 }
 
 export function updateLocked(runtime: DesktopShellRuntime): boolean {

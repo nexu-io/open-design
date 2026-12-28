@@ -16,7 +16,7 @@ async function reportFailure(install: Promise<void>) {
   await failure.acknowledge();
 }
 
-it("records only confirmed Windows handoffs and consumes each detached attempt once", async t => {
+it("authenticates the helper and preserves Windows handoffs even if the reply is lost", async t => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "handoff-")));
   const record = join(root, "update-recovery.json");
   const previous = "1.0.0-beta.9", next = "1.0.0-beta.10";
@@ -31,6 +31,7 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   });
   process.env.SystemRoot = root;
   let fail = false, launches = 0, commits = 0;
+  let response = "ack", previousProof = "";
   let received = Promise.withResolvers<void>();
   const originalExec = childProcess.execFile;
   childProcess.execFile = (...args) => args.at(-1)(null, "", "");
@@ -46,10 +47,17 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
     if (fail) queueMicrotask(() => helper.emit("error", Error("spawn failed")));
     else {
       received = Promise.withResolvers<void>();
-      const pipe = connect("\\\\.\\pipe\\" + env.OD_PIPE, () => pipe.write(Buffer.of(1)));
+      const pipe = connect("\\\\.\\pipe\\" + env.OD_PIPE, () => {
+        assert.ok(env.OD_READY && env.OD_READY !== previousProof && !args.join(" ").includes(env.OD_READY));
+        if (response === "wrong peer") return pipe.write(previousProof);
+        previousProof = env.OD_READY;
+        pipe.write(env.OD_READY.slice(0, 8));
+        setImmediate(() => pipe.write(env.OD_READY.slice(8)));
+      });
       pipe.on("data", chunk => {
         commits++;
-        pipe.write(Buffer.of(2));
+        if (response === "ack") pipe.write(Buffer.of(2));
+        if (response === "disconnect") pipe.end();
         assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).data, { previous, next, pending: true });
         calls.push({ script: Buffer.from(env.OD_SCRIPT, "base64").toString("utf16le"), expiry: chunk.toString().trim().split(" ")[1] });
       });
@@ -83,8 +91,12 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   await (await start()).discard();
   await received.promise;
   assert.equal(commits, 0);
-  for (let i = 0; i < 2; i++) {
-    await (await start()).install(now + (i === 0 ? 30000 : 90000));
+  response = "wrong peer";
+  await assert.rejects(start(), /did not start/);
+  await received.promise;
+  assert.equal(readUpdateAttempt(root), undefined);
+  for (response of ["ack", "timeout", "disconnect"]) {
+    await (await start()).install(now + (response === "ack" ? 30000 : 90000));
     await received.promise;
     const attempt = readUpdateAttempt(root)!;
     assert.deepEqual([attempt.previous, attempt.next], [previous, next]);
@@ -99,9 +111,9 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   await expired.acknowledge();
   await pending.discard();
   await received.promise;
-  assert.equal(launches, 5);
-  assert.equal(commits, 2);
-  assert.deepEqual(calls.map(c => c.expiry), [String(now + 30000), String(now + 60000)]);
+  assert.equal(launches, 7);
+  assert.equal(commits, 3);
+  assert.deepEqual(calls.map(c => c.expiry), [String(now + 30000), String(now + 60000), String(now + 60000)]);
   assert.doesNotMatch(calls[0].script, /MoveDirectory/);
   assert.match(calls[0].script, /try \{\s+if .*OD_EXPIRY.*\s+\$child = Start-Process/);
   assert.match(calls[0].script, /catch \{\s+CheckVersion \$env:OD_CURRENT_VERSION[\s\S]+Start-Process -FilePath \$exe/);
