@@ -11,6 +11,11 @@ app.whenReady().then(async () => {
   const mode = process.argv.at(-1);
   const runtime = bootstrapDesktopShell(process.env.OD_SMOKE_ROOT);
   const budgets = [];
+  const finishes = [];
+  runtime.reports = {
+    pause() {},
+    async finish(clean) { finishes.push(clean); return true; },
+  };
   runtime.shellStore.checkpointWal = budget => {
     budgets.push(budget);
     if (mode === "checkpoint-failure") throw new Error("checkpoint failed");
@@ -74,6 +79,7 @@ app.whenReady().then(async () => {
     assert.equal(feedbackDisposals, 1);
     assert.equal(runtime.getState().quit.phase, "Terminated");
     assert.equal(code, upgrading || ["stall", "throw", "checkpoint-failure", "busy"].includes(mode) ? 1 : 0);
+    assert.deepEqual(finishes, [code === 0]);
     console.log("PASS shutdown", mode);
     exit(0);
   } catch (error) {

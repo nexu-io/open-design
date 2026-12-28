@@ -9,23 +9,28 @@ export interface Destination {
   host: string;
   project: string;
   publicKey: string;
+  hourlyLimit?: 10;
+  discardOffline?: true;
 }
 
-function tags(version: string, channel: string) {
-  return { product_domain: "design", surface: "desktop", version, channel };
+function tags(version: string, channel: string, platform: string) {
+  return { product_domain: "design", surface: "desktop", version, channel, platform };
 }
 
-function outcomeLog({ id, session, at, kind }: Packet, channel: string): string {
+function outcomeLog({ id, session, at, kind, targetVersion }: Packet, channel: string): string {
   const launch = kind === "success" || kind === "failure";
+  const update = kind.startsWith("download-") || kind.startsWith("upgrade-");
   const string = (value: string) => ({ type: "string", value });
   const item = {
     timestamp: at / 1000, trace_id: session.sid.replaceAll("-", ""), level: "info",
-    body: launch ? "desktop_launch_finished" : "desktop_session_ended",
+    body: update ? (kind.startsWith("download-") ? "desktop_download_finished" : "desktop_upgrade_finished") :
+      launch ? "desktop_launch_finished" : "desktop_session_ended",
     attributes: {
-      event_id: string(id), session_id: string(session.sid), outcome: string(kind),
+      event_id: string(id), session_id: string(session.sid), outcome: string(update ? kind.split("-")[1]! : kind),
+      ...(targetVersion && { target_version: string(targetVersion) }),
       started_at: string(new Date(session.started).toISOString()),
-      ...Object.fromEntries(Object.entries(tags(session.version, channel)).map(([k, v]) => [k, string(v)])),
-      platform: string("darwin"), arch: string(session.arch), release_channel: string(channel),
+      ...Object.fromEntries(Object.entries(tags(session.version, channel, session.platform)).map(([k, v]) => [k, string(v)])),
+      arch: string(session.arch), release_channel: string(channel),
       current_version: string(session.version), ...(launch ? { launch_type: string("cold") } : {}),
     },
   };
@@ -35,11 +40,11 @@ function outcomeLog({ id, session, at, kind }: Packet, channel: string): string 
 
 export function envelope(packet: Packet, channel = "beta"): string {
   const { id, session, at, kind } = packet;
-  if (kind === "success" || kind === "failure") return "{}\n" + outcomeLog(packet, channel);
+  if (kind === "success" || kind === "failure" || kind.includes("-")) return "{}\n" + outcomeLog(packet, channel);
   const event_id = id.replaceAll("-", "");
   const timestamp = new Date(at).toISOString();
-  const labels = tags(session.version, channel);
-  const attrs = { release: "od-mac@" + session.version, environment: channel + "-" + session.chip };
+  const labels = tags(session.version, channel, session.platform);
+  const attrs = { release: (session.platform === "win32" ? "od-win@" : "od-mac@") + session.version, environment: channel + "-" + session.chip };
   const init = kind === "init";
   const event = kind.includes(".");
   const body = event ? {
