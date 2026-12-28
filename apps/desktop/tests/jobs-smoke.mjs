@@ -107,6 +107,12 @@ app.whenReady().then(async () => {
     contextIsolation: true, nodeIntegration: false } });
   const view = win.webContents;
   const js = code => view.executeJavaScript(code);
+  const isolated = view.executeJavaScriptInIsolatedWorld.bind(view);
+  let embeddedId = false;
+  view.executeJavaScriptInIsolatedWorld = (world, scripts, ...rest) => {
+    if (scripts.some(script => script.code.includes("opengame/image/render"))) embeddedId = true;
+    return isolated(world, scripts, ...rest);
+  };
   view.debugger.on("message", (_, method, data) => {
     if (method === "Network.responseReceived" && worker) data.response.fromServiceWorker = true;
   });
@@ -259,6 +265,7 @@ app.whenReady().then(async () => {
   notes[0].emit("click");
   for (let i = 0; i < 100 && !await js("selected.length"); i++) await delay(20);
   assert.deepEqual(await js("selected"), ["opengame/image/render"]);
+  assert.equal(embeddedId, false, "a job ID must never appear in executable source");
   toggle.click();
   assert.equal(taskNotificationsEnabled(), true);
   assert.equal(clicks, 1);
