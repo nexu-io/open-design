@@ -4,6 +4,16 @@ Keep the GitHub v1 bridge for beta.1 through beta.4 pinned to the approved beta.
 
 Keep minimum-version enforcement disabled. The isolated edit probe detects risk without retaining text. The editor still needs durable save acknowledgement and recovery before any forced update. The jobs bridge reports events after submission. Require a separate pre-submit check in each editor that can refuse only new tasks, fails open without a fresh eligible upgrade, and always preserves ongoing work, export and quit. Verify those paths in signed clients before enabling a floor.
 
+## Startup minimum
+
+A signed v2 minimum can gate a normal launch before the account window or Studio exists. Only an eligible, newer, full-rollout package can trigger it. Without a minimum the ordinary update flow remains optional. Automatic-check opt-out, managed disable, a pending failed install, safe mode and validated external opens bypass this startup check. A launch waits for a manifest probe (up to three seconds) only if a previous verified feed offered a required update for this version and platform. The scheduling hint expires with the feed and must match the last verified digest. A signed removal or withdrawal invalidates it. The first observation happens during an ordinary update check. A missing or invalid response opens Studio. No cached minimum can block a launch.
+
+The local page offers update, diagnostic export and quit. While idle it rechecks eligibility every 30 seconds. The update button authorizes only the displayed package. Recheck before downloading and again before quitting. One retry is allowed for a transient transfer failure while still online, within a two-minute transfer and preparation budget. After a failed download or preparation, show the reason and open Studio. Revocation or clearing the minimum also releases the startup gate. A running editor retains Later and normal export and quit controls. Never require an in-session restart.
+
+Before committing shutdown for a required update, persist a one-launch bypass separately from the error notification receipt. If that write fails, stay on the current version and open Studio. After a failed handoff, the old version consumes the bypass only when Studio actually loads. A successful version change retires the old hint. See the startup page in [English](docs/startup-en.png) and [Chinese](docs/startup-zh.png).
+
+Use `node apps/desktop/tests/update-restart.mjs --ozone-platform=headless --disable-gpu` on Linux for isolated startup cases. Before approving a floor, test both Mac architectures and Windows x64 with signed packages and an existing local draft. Check diagnostics, ordinary quit, activation during download, cancellation and unchanged drafts after a failed update. Keep the minimum unset unless separately approved.
+
 ## Legacy bridge
 
 The GitHub feed is fixed. The public key in `apps/desktop/src/update-source.ts` is pinned. Shipping a build or publishing assets still requires approval. A build with either setting missing will never check. It needs a separately distributed, approved bootstrap build to opt in. There is no runtime switch or renderer API. Record the owner, reviewer, target versions, full commit, package digests, rollout group and rollback operator on each approval. Obtain owner and company approval before any production action.
