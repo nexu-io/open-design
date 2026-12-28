@@ -71,8 +71,9 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   rmSync(record, { recursive: true });
   async function start() {
     const pending = await prepare();
+    const assertReady = await pending.start();
     await pending.recheck(new AbortController().signal);
-    pending.assertReady();
+    assertReady();
     return pending;
   }
   fail = true;

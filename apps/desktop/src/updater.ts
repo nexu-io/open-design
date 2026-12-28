@@ -271,12 +271,25 @@ export async function checkForUpdate(
     });
     if (!available()) return;
     if (choice.response !== 1) return settle(preview ? "upgrade-cancelled" : "upgrade-later");
+    manual = true;
+    // Windows can spend 30s starting PowerShell. Keep editors usable and
+    // reserve the separate restart budget for the final checks and flush.
+    let assertReady: (() => void) | undefined;
+    if (prepared.start) {
+      const title = win.getTitle();
+      const updating = messages.startup[zh ? "zh" : "en"].updating;
+      win.setTitle(updating);
+      try { assertReady = await prepared.start(); }
+      finally {
+        if (!win.isDestroyed() && win.getTitle() === updating) win.setTitle(title);
+      }
+      if (!available()) return;
+    }
     // Committing a restart destroys the editor before running install().
     win.off("closed", cancel);
     win.once("closed", abortOnClose);
     const { item } = staged;
     const candidate = prepared;
-    manual = true;
     let expires = item.notAfterMs;
     let validFrom = item.notBeforeMs;
     const stillFresh = (reserve = 0) => {
@@ -309,7 +322,7 @@ export async function checkForUpdate(
       return () => {
         startup?.signal.throwIfAborted();
         stillFresh(quitBudgetMs + installBudgetMs);
-        candidate.assertReady?.();
+        assertReady?.();
         if (client && fresh.requiredAtStartup) armStartupRecovery(parent, client.source.channel, target);
       };
     }, preview, () => { busyNotice = true; });

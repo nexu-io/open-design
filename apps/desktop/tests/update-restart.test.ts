@@ -246,14 +246,17 @@ async function checkRestart(t, mode) {
     }
     return { response: 1 };
   };
+  let title = "Project";
+  win.getTitle = () => title;
+  win.setTitle = value => { title = value; };
   await checkForUpdate(win, runtime, quit, source, target, async staged => ({
-    async recheck() {
+    start: mode.startsWith("helper ") ? async () => {
+      assert.equal(win.getTitle(), "Updating…");
+      assert.ok(win.enabled && second.enabled && !updateLocked(runtime));
       if (mode === "helper timeout") throw new UpdateFailure("launch", mode);
-      if (mode === "busy late") downloads.directCount = 1;
-    },
-    assertReady() {
-      if (mode === "helper exited") throw new UpdateFailure("launch", mode);
-    },
+      return () => { throw new UpdateFailure("launch", mode); };
+    } : undefined,
+    async recheck() { if (mode === "busy late") downloads.directCount = 1; },
     async install(expiry) { installed.push(expiry); await staged.dispose(); },
     async discard() { discarded = true; await staged.dispose(); },
   }), manual, async () => {});
@@ -269,10 +272,11 @@ async function checkRestart(t, mode) {
     assert.ok(discarded && !installed.length);
     return;
   }
-  assert.equal(count, 2);
+  assert.equal(count, mode === "helper timeout" ? 1 : 2);
   if (mode === "withdrawn" || mode === "v1 changed") assert.match(prompts.at(-1), /no longer available/);
   if (mode.endsWith("stale")) assert.match(prompts.at(-1), /system date.*automatic time sync|系统日期.*自动对时/);
   if (mode.startsWith("helper ")) {
+    assert.equal(title, "Project");
     assert.match(prompts.at(-1), /update did not start/);
     assert.ok(!log.some(s => s.startsWith("timer:")));
   }

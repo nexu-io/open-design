@@ -94,7 +94,7 @@ export function windowsEnvironment(): NodeJS.ProcessEnv {
 
 export async function windowsInstaller(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<{
   recheck(deadline: AbortSignal): Promise<void>;
-  assertReady(): void;
+  start(): Promise<() => void>;
   install(expires?: number): Promise<void>;
   discard(): void;
 }> {
@@ -119,13 +119,10 @@ export async function windowsInstaller(file: string, item: UpdateRelease, curren
   await preflight(signal);
   let helper: WindowsHelper | undefined;
   return {
-    async recheck(deadline) {
-      await preflight(deadline);
-      helper = await launchWindowsHelper(env, verify + install, deadline);
-    },
-    assertReady() {
-      if (!helper) throw unavailable();
-      helper.assertReady();
+    recheck: preflight,
+    async start() {
+      helper = await launchWindowsHelper(env, verify + install, signal);
+      return helper.assertReady;
     },
     async install(expires) {
       if (!helper) throw unavailable();
@@ -140,7 +137,7 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
   const installer = await windowsInstaller(file, item, current, signal);
   return async expires => {
     try {
-      await installer.recheck(signal ?? new AbortController().signal);
+      await installer.start();
       await installer.install(expires);
     } finally { installer.discard(); }
   };
@@ -190,7 +187,8 @@ function unavailable(): UpdateFailure {
 }
 
 export async function launchWindowsHelper(
-  env: NodeJS.ProcessEnv, script: string, signal?: AbortSignal, timeoutMs = 5000,
+  env: NodeJS.ProcessEnv, script: string, signal?: AbortSignal, timeoutMs = 30000,
+  trace?: (event: string) => void,
 ): Promise<WindowsHelper> {
   signal?.throwIfAborted();
   const system = join(env.SystemRoot!, "System32");
@@ -203,6 +201,7 @@ export async function launchWindowsHelper(
     ready.reject(unavailable());
   }
   const server = createServer(client => {
+    trace?.("pipe connected");
     server.close();
     socket = client;
     client.on("error", stop);
@@ -232,9 +231,14 @@ export async function launchWindowsHelper(
       try {
         const helper = spawn(join(system, "WindowsPowerShell/v1.0/powershell.exe"),
           ["-NoProfile", "-NonInteractive", "-Command", launch], {
-            cwd: system, windowsHide: true, stdio: "ignore",
+            cwd: system, windowsHide: true, stdio: trace ? ["ignore", "ignore", "pipe"] : "ignore",
             env: { ...env, OD_PIPE: name, OD_SCRIPT: Buffer.from(handshake + script, "utf16le").toString("base64") },
           });
+        if (trace) {
+          helper.once("spawn", () => trace("outer process started"));
+          helper.once("exit", code => trace("outer exit " + code));
+          helper.stderr?.on("data", chunk => trace("stderr " + chunk.toString()));
+        }
         helper.once("error", stop);
         helper.once("exit", stop);
         helper.unref();
