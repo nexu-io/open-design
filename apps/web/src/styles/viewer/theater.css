@@ -854,6 +854,9 @@
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.22);
 }
 .preview-viewport:not(.preview-viewport-desktop).comment-preview-layer-with-deck-rail .comment-preview-canvas {
+  /* The rail and the slide share one frame without a divider. */
+  outline: none;
+  border: 1px solid var(--border-strong);
   border-left: 0;
   border-radius: 0 var(--deck-device-frame-radius) var(--deck-device-frame-radius) 0;
 }
