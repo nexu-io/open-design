@@ -426,8 +426,9 @@ export async function captureStartupFailure(
   deps: CaptureDeps = {},
 ): Promise<void> {
   const key = args.posthogKey?.trim();
-  const tracertSpmA = args.tracertSpmA?.trim();
-  const tracertEndpoint = args.tracertEndpoint?.trim().replace(/\/+$/, "");
+  const tracertDisabled = process.env.TRACERT_ENABLED?.trim().toLowerCase() === "false";
+  const tracertSpmA = tracertDisabled ? undefined : args.tracertSpmA?.trim();
+  const tracertEndpoint = tracertDisabled ? undefined : args.tracertEndpoint?.trim().replace(/\/+$/, "");
   const hasPosthog = Boolean(key);
   const hasTracert = Boolean(tracertSpmA && tracertEndpoint);
   if (!hasPosthog && !hasTracert) return; // fork builds / unconfigured → no-op, zero network
@@ -520,7 +521,7 @@ export async function captureStartupFailure(
                 : null,
           },
           context: {
-            environment: normalizeTracertEnv(telemetryEnv),
+            environment: normalizeTracertEnv(process.env.TRACERT_ENVIRONMENT?.trim() || telemetryEnv),
             sdk: {
               name: "open-design-packaged",
               version: "1",

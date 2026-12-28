@@ -162,6 +162,36 @@ describe('standalone web Tracert analytics', () => {
     window.dispatchEvent(new Event('pagehide'));
     await new Promise((r) => setTimeout(r, 30));
     expect(tracertBodies.length).toBe(countBefore);
+
+    // Re-enabling consent restores the original installationId (no device_id rotation)
+    // and person properties populate wire `person.set`.
+    clientMod.applyConsent(true);
+    expect(clientMod.getResolvedDeviceId()).toBe('install-existing-123');
+    clientMod.setAnalyticsPersonProperties({ utm_source: 'github', role: 'designer' });
+    clientMod.capture(handle, {
+      event: 'ui_click',
+      properties: { area: 'after-reenable' },
+      insertId: '66666666-6666-4666-8666-666666666666',
+    });
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.waitFor(() => {
+      expect(tracertBodies.length).toBeGreaterThan(countBefore);
+    });
+    const resumedEvents = tracertBodies.slice(countBefore).flatMap((b) => (b.batch as Array<Record<string, unknown>>));
+    const resumedClick = resumedEvents.find((e) => e.id === '66666666-6666-4666-8666-666666666666');
+    expect(resumedClick).toMatchObject({
+      identity: {
+        anonymous_id: 'install-existing-123',
+        device_id: 'install-existing-123',
+      },
+    });
+    const personEvent = resumedEvents.find((e) => e.event === '$set');
+    expect(personEvent).toMatchObject({
+      person: {
+        processing: true,
+        set: { utm_source: 'github', role: 'designer' },
+      },
+    });
   });
 
   it('works in pure-Tracert mode without loading posthog-js when key/host are null', async () => {

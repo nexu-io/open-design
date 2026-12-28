@@ -597,6 +597,8 @@ export function applyConsent(consentGranted: boolean): void {
   applyWebTracertConsent(consentGranted);
   if (!consentGranted) {
     resolvedDeviceId = null;
+  } else if (!resolvedDeviceId && typeof lastRegisterPayload?.device_id === 'string' && lastRegisterPayload.device_id) {
+    resolvedDeviceId = lastRegisterPayload.device_id;
   }
 
   if (!client) return;

@@ -523,17 +523,19 @@ describe('standalone Tracert daemon telemetry & group-identify deduplication', (
         },
       });
 
-      // Pure-Tracert stock batch upload works without POSTHOG_KEY.
+      // Pure-Tracert stock batch upload works without POSTHOG_KEY and chunks batches > 48 KiB.
+      const largeEvents = Array.from({ length: 20 }, (_, idx) => ({
+        id: `33333333-3333-4333-8333-${String(idx + 1).padStart(12, '0')}`,
+        event: 'media_stock_search_summary',
+        timestamp: '2026-12-28T06:00:00.000Z',
+        properties: { provider: 'unsplash', note: 'x'.repeat(3500) },
+      }));
+      const requestsBeforeStock = sentRequests.length;
       const stockResult = await captureStockAnalyticsBatch({
         dataDir,
         appVersion: '0.27.4',
         sessionId: 'sess-1',
-        events: [{
-          id: '33333333-3333-4333-8333-333333333333',
-          event: 'media_stock_search_summary',
-          timestamp: '2026-12-28T06:00:00.000Z',
-          properties: { provider: 'unsplash' },
-        }] as unknown as Parameters<typeof captureStockAnalyticsBatch>[0]['events'],
+        events: largeEvents as unknown as Parameters<typeof captureStockAnalyticsBatch>[0]['events'],
         env: {
           TRACERT_SPMA: '2',
           TRACERT_ENDPOINT: 'https://collector.example.invalid/t/events',
@@ -541,6 +543,11 @@ describe('standalone Tracert daemon telemetry & group-identify deduplication', (
         },
       });
       expect(stockResult).toBe('uploaded');
+      const stockRequests = sentRequests.slice(requestsBeforeStock);
+      expect(stockRequests.length).toBeGreaterThan(1);
+      expect(
+        stockRequests.reduce((sum, req) => sum + ((req.body.batch as unknown[])?.length ?? 0), 0),
+      ).toBe(20);
     } finally {
       fetchSpy.mockRestore();
       await rm(dataDir, { recursive: true, force: true });

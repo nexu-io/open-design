@@ -34,6 +34,7 @@ export interface WebTracertInitOptions {
 let instance: Tracert | null = null;
 let active = false;
 let currentDeviceId: string | null = null;
+let lastKnownDeviceId: string | null = null;
 let currentSessionId: string | null = null;
 let currentUserId: string | null = null;
 let superProperties: Record<string, unknown> = {};
@@ -157,6 +158,16 @@ function scrubDraft(draft: EventDraft): EventDraft | null {
       props.$exception_source = scrubFilePath(props.$exception_source);
     }
   }
+  if (draft.event === '$set' && props.$set && typeof props.$set === 'object' && !Array.isArray(props.$set)) {
+    const cleanSet = sanitizeWebTracertProperties(props.$set as Record<string, unknown>);
+    if (Object.keys(cleanSet).length > 0) {
+      draft.person = {
+        ...draft.person,
+        processing: true,
+        set: cleanSet,
+      };
+    }
+  }
   draft.properties = sanitizeWebTracertProperties(props);
   return draft;
 }
@@ -180,6 +191,7 @@ export async function initWebTracert(options: WebTracertInitOptions): Promise<bo
   if (!isValidTracertConfig(options.tracert)) return false;
 
   currentDeviceId = cleanId(options.deviceId);
+  if (currentDeviceId) lastKnownDeviceId = currentDeviceId;
   currentSessionId = cleanId(options.sessionId);
   if (options.userId !== undefined) {
     currentUserId = cleanId(options.userId);
@@ -284,6 +296,10 @@ export function applyWebTracertConsent(consentGranted: boolean): void {
   if (!instance) return;
   try {
     if (consentGranted) {
+      if (!currentDeviceId && lastKnownDeviceId) {
+        currentDeviceId = lastKnownDeviceId;
+        superProperties = { ...superProperties, device_id: lastKnownDeviceId };
+      }
       instance.setConsent('granted');
       active = true;
       flushWebTracertPersonProperties();
@@ -301,6 +317,7 @@ export function applyWebTracertConsent(consentGranted: boolean): void {
 export function applyWebTracertIdentity(installationId: string | null): void {
   const cleaned = cleanId(installationId);
   if (!cleaned) return;
+  lastKnownDeviceId = cleaned;
   if (currentDeviceId === cleaned) return;
   currentDeviceId = cleaned;
   superProperties = {
@@ -432,6 +449,7 @@ export function resetWebTracertForTests(): void {
   instance = null;
   active = false;
   currentDeviceId = null;
+  lastKnownDeviceId = null;
   currentSessionId = null;
   currentUserId = null;
   superProperties = {};

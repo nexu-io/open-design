@@ -67,6 +67,8 @@ const PACKAGED_CHILD_ENV_ALLOWLIST = [
   "OD_ALLOWED_INTERNAL_HOSTS",
   "OD_JSON_IPC_TRACE",
   "OD_TELEMETRY_ENV",
+  "TRACERT_ENABLED",
+  "TRACERT_ENVIRONMENT",
 ] as const;
 
 // The daemon owns the historical-outer compatibility handoff. Preserve the

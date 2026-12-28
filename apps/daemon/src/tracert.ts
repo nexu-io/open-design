@@ -243,9 +243,14 @@ export interface StockBatchTracertEvent {
   properties: Record<string, unknown>;
 }
 
+const MAX_COLLECTOR_BATCH_BYTES = 49_152;
+const MAX_COLLECTOR_EVENT_BYTES = 16_384;
+const MAX_COLLECTOR_BATCH_EVENTS = 100;
+
 /**
  * Direct Collector v1 batch upload for bounded media-stock telemetry journals.
- * Returns 'uploaded' only when every item in the batch is accepted/duplicate.
+ * Splits batches at Collector v1 size/count limits (48 KiB / 100 events) so
+ * larger journals never stall in an infinite retry loop.
  */
 export async function captureStockBatchToTracert(args: {
   cfg: TracertDaemonConfig;
@@ -262,7 +267,7 @@ export async function captureStockBatchToTracert(args: {
   const cleanVersion = args.appVersion.trim()
     ? truncateCodePoints(args.appVersion.trim(), MAX_APP_VERSION_LENGTH)
     : undefined;
-  const batch = args.events.map(({ id, event, timestamp, properties }) => {
+  const envelopes = args.events.map(({ id, event, timestamp, properties }) => {
     const parsedTime = new Date(timestamp);
     const occurredAt = Number.isFinite(parsedTime.getTime())
       ? parsedTime.toISOString()
@@ -293,31 +298,63 @@ export async function captureStockBatchToTracert(args: {
     };
   });
 
-  const body = JSON.stringify({
-    schema_version: 1,
-    spmA: args.cfg.spmA,
-    batch,
-  });
-  if (Buffer.byteLength(body) > 49_152) return 'retry';
+  // Chunk into Collector-compliant payloads (<= 48 KiB and <= 100 items).
+  // Drop any individual event that exceeds the 16 KiB single-event limit so
+  // one malformed item cannot block the journal forever.
+  const chunks: Array<typeof envelopes> = [];
+  let current: typeof envelopes = [];
+  const envelopeWrapperBytes = Buffer.byteLength(
+    JSON.stringify({ schema_version: 1, spmA: args.cfg.spmA, batch: [] }),
+  );
+  let currentBytes = envelopeWrapperBytes;
+
+  for (const item of envelopes) {
+    const itemBytes = Buffer.byteLength(JSON.stringify(item));
+    if (itemBytes > MAX_COLLECTOR_EVENT_BYTES || envelopeWrapperBytes + itemBytes > MAX_COLLECTOR_BATCH_BYTES) {
+      continue;
+    }
+    const separatorBytes = current.length > 0 ? 1 : 0;
+    if (
+      current.length >= MAX_COLLECTOR_BATCH_EVENTS ||
+      (current.length > 0 && currentBytes + separatorBytes + itemBytes > MAX_COLLECTOR_BATCH_BYTES)
+    ) {
+      chunks.push(current);
+      current = [];
+      currentBytes = envelopeWrapperBytes;
+    }
+    current.push(item);
+    currentBytes += (current.length > 1 ? 1 : 0) + itemBytes;
+  }
+  if (current.length > 0) chunks.push(current);
+  if (chunks.length === 0) return 'uploaded';
 
   try {
-    const response = await (args.fetch ?? fetch)(args.cfg.endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body,
-      signal: args.signal
-        ? AbortSignal.any([args.signal, AbortSignal.timeout(10_000)])
-        : AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) return 'retry';
-    const receipt = (await response.json()) as {
-      results?: Array<{ status?: unknown }>;
-    };
-    if (!Array.isArray(receipt.results) || receipt.results.length !== batch.length) {
-      return 'retry';
+    for (const chunk of chunks) {
+      const body = JSON.stringify({
+        schema_version: 1,
+        spmA: args.cfg.spmA,
+        batch: chunk,
+      });
+      const response = await (args.fetch ?? fetch)(args.cfg.endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+        signal: args.signal
+          ? AbortSignal.any([args.signal, AbortSignal.timeout(10_000)])
+          : AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) return 'retry';
+      const receipt = (await response.json()) as {
+        results?: Array<{ status?: unknown }>;
+      };
+      if (!Array.isArray(receipt.results) || receipt.results.length !== chunk.length) {
+        return 'retry';
+      }
+      if (receipt.results.some((item) => item?.status === 'retry')) {
+        return 'retry';
+      }
     }
-    const needsRetry = receipt.results.some((item) => item?.status === 'retry');
-    return needsRetry ? 'retry' : 'uploaded';
+    return 'uploaded';
   } catch {
     return 'retry';
   }
