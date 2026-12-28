@@ -1,4 +1,4 @@
-import { desktopDsn } from "./build-destination.js";
+import { desktopDsn, reportingChannel } from "./build-destination.js";
 import { ingestHost, parseDesktopDsn, projectId } from "./destination.js";
 import { startReports, type HealthReports } from "./reporting.js";
 import { redactSensitiveText } from "../redaction/redact.js";
@@ -10,12 +10,12 @@ import type { HardenedSqliteStore } from "../storage/sqlite-store.js";
  */
 export class TelemetryGate {
   public static desktop(root: string, packaged: boolean, version: string, translated: boolean,
-    product: string, testBuild: boolean, online: () => boolean): HealthReports | undefined {
+    product: string, online: () => boolean | undefined): HealthReports | undefined {
     const publicKey = parseDesktopDsn(desktopDsn);
-    if (!publicKey) return;
-    return startReports({ root, packaged, version, translated, product, testBuild, online,
+    if (!publicKey || !reportingChannel) return;
+    return startReports({ root, packaged, version, translated, product, testBuild: reportingChannel === "test", online,
       platform: process.platform, arch: process.arch }, {
-      product: "opendesign-unified", channel: testBuild ? "test" : "beta", purpose: "stability-v2",
+      product: "opendesign-unified", channel: reportingChannel, hourlyLimit: 10, discardOffline: true, codeFrames: true, purpose: "stability-v2",
       host: ingestHost, project: projectId, publicKey,
     });
   }

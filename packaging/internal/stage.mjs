@@ -1,3 +1,4 @@
+import { indexScripts } from './symbols.mjs';
 import { parseDesktopDsn } from '../../packages/desktop-adapters/src/telemetry/destination.ts';
 import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { cpSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,14 @@ const copy = (from, to, excludedFile) => cpSync(from, to, {
   filter: file => file !== excludedFile && !/\.(?:map|[cm]?ts)$/.test(file) && !['demo.js', 'node_modules'].includes(basename(file)),
 });
 
-export function stage(root, app, version, reportingDsn) {
+// Both channels keep the same OS identity. Never infer consent from app.name.
+// Each protected packaging step supplies only its own public ingest input.
+export function reportingInput({ GITHUB_REF, OD_BETA_DESKTOP_SENTRY_DSN, OD_TEST_DESKTOP_SENTRY_DSN }) {
+  if (GITHUB_REF === 'refs/heads/next-beta-publish') return { channel: 'beta', dsn: OD_BETA_DESKTOP_SENTRY_DSN };
+  return { channel: 'test', dsn: OD_TEST_DESKTOP_SENTRY_DSN };
+}
+
+export function stage(root, app, version, reportingDsn, channel = 'test') {
   const desktop = join(root, 'apps/desktop');
   const shell = manifest(desktop);
   if (shell.main !== 'dist/electron.js' || shell.devDependencies?.electron !== version ||
@@ -48,9 +56,11 @@ export function stage(root, app, version, reportingDsn) {
     }
   }
   visit(desktop);
-  if (parseDesktopDsn(reportingDsn)) {
+  if ((channel === 'test' || channel === 'beta') && parseDesktopDsn(reportingDsn)) {
+    indexScripts(root, app);
     const config = join(app, 'node_modules/@open-design/desktop-adapters/dist/telemetry/build-destination.js');
-    writeFileSync(config, 'export const desktopDsn = ' + JSON.stringify(reportingDsn) + ';\n');
+    writeFileSync(config, 'export const desktopDsn = ' + JSON.stringify(reportingDsn) + ';\n' +
+      'export const reportingChannel = ' + JSON.stringify(channel) + ';\n');
   }
   // dist/legacy/index.js resolves four parents up inside the flattened package tree.
   copy(join(root, 'contracts/legacy-handoff-v1.json'), join(app, 'node_modules/contracts/legacy-handoff-v1.json'));

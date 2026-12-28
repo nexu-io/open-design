@@ -1,11 +1,14 @@
 name: next-internal
 on:
+  # Installers contain no product source, so product-only changes skip them.
   pull_request:
     branches: [next]
+    paths-ignore: ["products/**"]
   merge_group:
     branches: [next]
   push:
     branches: [next]
+    paths-ignore: ["products/**"]
 
 permissions:
   contents: read

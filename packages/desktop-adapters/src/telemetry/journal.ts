@@ -1,9 +1,10 @@
+import type { CodeFrame } from "./frames.js";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
 import {
   admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, retryHealth, advanceHealth, type WindowFact, type StabilityOutcome,
-  type HealthFault,
+  hourlyWait, updateFacts, updateOutcome, type UpdateFact, type UpdateResult, type HealthFault,
 } from "@open-design/desktop-core";
 import { SafeJsonFile } from "../storage/safe-json-file.js";
 import { count, shellVersion, summaryJson } from "./summary.js";
@@ -13,12 +14,19 @@ const time = integer.max(8_640_000_000_000_000);
 const version = z.string().refine(v => shellVersion(v) !== null);
 const arch = z.enum(["arm64", "x64"]);
 const session = z.strictObject({
-  sid: z.uuidv4(), version, arch, chip: arch, started: time, errors: integer,
+  sid: z.uuidv4(), version, platform: z.enum(["win32", "darwin"]).default("darwin"), arch, chip: arch, started: time, errors: integer,
 });
 const fault = z.enum(healthFaults);
+const updateResult = z.enum([...updateFacts.filter(f => f !== "handoff"), "upgrade-success", "upgrade-different"]);
+const frames = z.array(z.strictObject({
+  id: z.uuidv4(), line: integer.min(1).max(1_000_000), column: integer.min(1).max(1_000_000),
+  name: z.int().min(-1).max(65535),
+})).min(1).max(8);
 const packet = z.strictObject({
+  frames: frames.optional(),
   id: z.uuidv4(), at: time, attempt: integer.max(3), session,
-  kind: z.union([fault, z.enum(["success", "failure", "init", "exited", "crashed", "abnormal"])]),
+  targetVersion: version.optional(),
+  kind: z.union([fault, updateResult, z.enum(["success", "failure", "init", "exited", "crashed", "abnormal"])]),
 });
 const fingerprint = z.string().max(64).refine(key => {
   const [v, code, ...rest] = key.split(":");
@@ -31,6 +39,9 @@ const budget = z.strictObject({
   requests: integer.max(60), recent: z.array(time).max(10), retryAt: time,
 });
 const record = z.strictObject({
+  handoff: z.strictObject({ previous: version, next: version, at: time }).optional(),
+  hourly: z.array(time).max(10).default([]),
+  updates: z.array(z.tuple([version, version, updateResult])).max(dailyResultLimit).default([]),
   grant: z.uuidv4().nullable(), target: z.string().regex(/^[a-f0-9]{64}$/),
   current: session.extend({ phase: z.enum(["pending", "shown", "loaded", "running"]) }).nullable(), queue: z.array(packet).max(20), budget,
 });
@@ -40,12 +51,16 @@ export interface Packet {
   id: string;
   at: number;
   attempt: number;
-  session: { sid: string; version: string; arch: Arch; chip: Arch; started: number; errors: number };
-  kind: HealthFault | "init" | StabilityOutcome;
+  session: { sid: string; version: string; platform: "darwin" | "win32"; arch: Arch; chip: Arch; started: number; errors: number };
+  kind: HealthFault | "init" | StabilityOutcome | UpdateResult;
+  targetVersion?: string | undefined;
+  frames?: CodeFrame[] | undefined;
 }
-export type Instance = Pick<Packet["session"], "version" | "arch" | "chip"> & { root: string; target: string; channel: "test" | "beta" };
-export type Command = WindowFact | "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
-  { id: string; status: number; retryAfterMs: number };
+export type Instance = Pick<Packet["session"], "version" | "arch" | "chip" | "platform"> & {
+  root: string; target: string; channel: "test" | "beta"; hourlyLimit: 10 | undefined;
+};
+export type Command = WindowFact | "offline" | "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
+  { fault: HealthFault; frames: CodeFrame[] } | { update: UpdateFact; version: string } | { id: string; status: number; retryAfterMs: number };
 export type Result = "on" | "off" | "failed" | "saved" | "partial" | { send: Packet } | { wait: number };
 
 function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs = 150): SafeJsonFile<T> {
@@ -56,7 +71,7 @@ function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs
 // Synchronous storage runs exclusively in the journal worker. The independent
 // marker must agree with the journal; neither file alone can authorize replay.
 export function createJournal(instance: Instance): (command: Command, now: number) => Result {
-  const { root, target, channel, ...build } = instance;
+  const { root, target, channel, hourlyLimit, ...build } = instance;
   // Never inherit the old shared grant. Keep locks, replay and budgets local
   // to the channel, even when test and beta share a profile and destination.
   const name = channel === "test" ? "health-test" : "health-beta";
@@ -82,18 +97,38 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       state.budget.resultAttempts + cost(kind) <= dailyResultLimit;
   }
 
-  function append(kind: Packet["kind"], now: number): void {
+  function append(kind: Packet["kind"], now: number, targetVersion?: string, frames?: CodeFrame[]): void {
     if (!canSend(kind)) return;
     if (!kind.includes(".")) {
       if (state.budget.resultItems + cost(kind) > dailyResultLimit) return;
       state.budget.resultItems += cost(kind);
     }
     const { phase: _, ...snapshot } = state.current!;
-    state.queue.push({ kind, at: now, attempt: 0, id: randomUUID(), session: snapshot });
+    state.queue.push({ kind, targetVersion, frames, at: now, attempt: 0, id: randomUUID(), session: snapshot });
     while (state.queue.length > 20 || Buffer.byteLength(summaryJson(state.queue)) > 65_536) {
       const ordinary = state.queue.findIndex(p => fault.safeParse(p.kind).success && !p.kind.startsWith("main."));
       state.queue.splice(Math.max(0, ordinary), 1);
     }
+  }
+
+  function outcome(kind: UpdateResult, next: string, now: number): void {
+    const version = state.current!.version;
+    if (state.updates.some(([v, n, k]) => v === version && n === next && k === kind)) return;
+    if (state.updates.length >= dailyResultLimit) return;
+    state.updates.push([version, next, kind]);
+    append(kind, now, next);
+  }
+
+  function reset(now: number, saved?: typeof state) {
+    return { target, current: null, queue: [], budget: healthBudget(now, saved?.budget),
+      hourly: saved?.hourly ?? [],
+      updates: saved && Math.floor(now / healthDayMs) <= saved.budget.day ? saved.updates : [] };
+  }
+
+  function renew(now: number): void {
+    if (Math.floor(now / healthDayMs) > state.budget.day) state.updates = [];
+    state.budget = healthBudget(now, state.budget);
+    state.hourly = state.hourly.filter(at => at + 3_600_000 > now);
   }
 
   function advance(command: WindowFact | HealthFault | "exit" | "interrupted", now: number): void {
@@ -115,7 +150,7 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       let stopped = false;
       try { marker.write(null); stopped = true; } catch { /* Try the journal independently. */ }
       try {
-        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, state?.budget ?? journal.read()?.data.budget) });
+        journal.write({ grant: null, ...reset(now, state ?? journal.read()?.data) });
         return stopped ? "saved" : "partial";
       } catch { return stopped ? "partial" : "failed"; }
     }
@@ -128,16 +163,23 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       if (!allow && (!saved || saved.data.grant !== consent?.data || saved.data.target !== target)) {
         // Persist the veto even if a later build returns to the old receiver.
         marker.write(null);
-        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, saved?.data.budget) });
+        journal.write({ grant: null, ...reset(now, saved?.data) });
         return "off";
       }
       state = allow
-        ? { grant: randomUUID(), target, queue: [], current: null, budget: healthBudget(now, saved?.data.budget) }
+        ? { grant: randomUUID(), ...reset(now, saved?.data) }
         : saved!.data;
-      state.budget = healthBudget(now, state.budget);
+      renew(now);
       if (state.current && state.current.started <= now && now - state.current.started < healthDayMs) advance("interrupted", now);
-      state.current = { ...build, sid: randomUUID(), started: now, errors: 0, phase: "pending" };
+      state.current = { ...session.parse({ ...build, sid: randomUUID(), started: now, errors: 0 }), phase: "pending" };
       trackingOutcome = !allow;
+      const pending = state.handoff;
+      delete state.handoff;
+      if (pending && pending.at <= now && now - pending.at < healthDayMs) {
+        const result = updateOutcome(pending.previous, pending.next, build.version);
+        outcome(result === "installed" ? "upgrade-success" : result === "unchanged" ? "upgrade-failure" : "upgrade-different",
+          pending.next, now);
+      }
       if (allow) marker.write(state.grant);
       enabled = true;
     }
@@ -152,17 +194,27 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
         enabled = false;
         return "failed";
       }
+      renew(now);
     }
-    state.budget = healthBudget(now, state.budget);
     state.queue = state.queue.filter(p => p.at <= now && now - p.at < healthDayMs && p.attempt < 3);
     let result: Result = "on";
-    if (command === "next") {
+    const captured = typeof command === "object" && "fault" in command ? command.frames : undefined;
+    if (typeof command === "object" && "fault" in command) command = command.fault;
+    if (command === "offline") {
+      // Discard the interruption marker too. A subsequent restart must not
+      // recreate an offline session as an abnormal termination.
+      trackingOutcome = false;
+      delete state.handoff;
+      state.queue = [];
+    } else if (command === "next") {
       const head = state.queue[0];
       if (head) {
-        const wait = Math.max(state.budget.day * healthDayMs, nextHealthRequest(state.budget)) - now;
+        const wait = Math.max(state.budget.day * healthDayMs, nextHealthRequest(state.budget),
+          hourlyLimit ? hourlyWait(state.hourly, cost(head.kind), hourlyLimit) : 0) - now;
         if (wait > 0) return { wait };
         if (head.kind.includes(".")) state.budget.faultAttempts++;
         else state.budget.resultAttempts += cost(head.kind);
+        if (hourlyLimit) for (let i = 0; i < cost(head.kind); i++) state.hourly.push(now);
         state.budget.requests++;
         state.budget.recent.push(now);
         head.attempt++;
@@ -170,6 +222,9 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
         if (head.kind === "init") state.queue.shift();
         result = { send: head };
       }
+    } else if (typeof command === "object" && "update" in command) {
+      if (command.update === "handoff") state.handoff = { previous: build.version, next: command.version, at: now };
+      else outcome(command.update, command.version, now);
     } else if (typeof command === "object") {
       const head = state.queue.find(p => p.id === command.id);
       const delay = retryHealth(command.status, head?.attempt ?? 3, command.retryAfterMs);
@@ -181,7 +236,7 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       if (code.success) {
         state.current.errors++;
         const admitted = admitFault(state.budget, state.current.version, code.data);
-        if (admitted) { state.budget = admitted; append(code.data, now); }
+        if (admitted) { state.budget = admitted; append(code.data, now, undefined, captured); }
       }
       if (trackingOutcome) advance(command, now);
     }

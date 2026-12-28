@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { desktopMenu } from "../dist/desktop-menu.js";
 import { preferencesMenu } from "../dist/preferences.js";
 import { TelemetryGate } from "@open-design/desktop-adapters";
 
@@ -31,14 +32,20 @@ app.whenReady().then(async () => {
     menu.closePopup();
     await delay(80);
   }
-  const before = preferencesMenu(win, false, false, TelemetryGate.desktop(root, true, "1.0.0", false, "opendesign-unified", false, () => true)).submenu;
+  const before = preferencesMenu(win, false, false, TelemetryGate.desktop(root, true, "1.0.0", false, "opendesign-unified", () => true)).submenu;
   assert.equal(before.items.some(item => item.label === "Share crash and stability reports"), false);
   assert.deepEqual(before.items.slice(3).map(item => item.type === "separator" ? "-" : item.label), [
     "-", "Desktop language (after restart)", "Download location",
     "Automatically check for updates", "Confirm before quitting",
   ]);
   await capture(before, "no-destination");
-  const menu = preferencesMenu(win, false, false, reports).submenu;
+  const options = preferencesMenu(win, false, false, reports);
+  for (const platform of ["darwin", "win32"]) {
+    const [top] = desktopMenu(platform, false, assert.fail, assert.fail, [], [options]);
+    if (platform === "win32") assert.equal(top.label, "File");
+    assert.ok(top.submenu.includes(options));
+  }
+  const menu = options.submenu;
   const item = menu.items[3];
   assert.equal(item.checked, false);
   await capture(menu, "configured-off");
@@ -52,6 +59,8 @@ app.whenReady().then(async () => {
     }
     prompts++;
     assert.equal(options.defaultId, 0);
+    assert.match(options.detail, /download and upgrade outcomes/);
+    assert.match(options.detail, /up to 8 code frames/);
     assert.match(options.detail, /Sentry sees your IP/);
     assert.match(options.detail, /refly-ai\/open-design-web/);
     assert.match(options.detail, /pending confirmation/);

@@ -2,12 +2,25 @@
 
 仅发布 GitHub 预发布版。工作流不写更新源、不改 Latest、不发通知。合入 `next` 不会发布。以下涉及生产的操作仅限发布人取得主人和公司所需批准后执行。工作流的两次人工审批也不能省略。
 
+## 用户和支持如何校验安装包
+
+从 **1.0.0-beta.5** 开始，发布流程为每个公开的 DMG 和 EXE 生成 GitHub 来源证明和 CycloneDX 1.6 软件清单。beta.1 到 beta.4 仍用原有摘要和系统签名校验。beta.4 发布时没有生成这些证明，不能事后补发。
+
+从对应版本的预发布页下载你的安装包和 `SHA256SUMS`。安装前先找出文件名完全相同的那一行。Mac 运行 `shasum -a 256 FILE`，Windows PowerShell 运行 `Get-FileHash -Algorithm SHA256 FILE`。将 `FILE` 换成下载的文件名，逐位比对摘要。再用新版 GitHub CLI 检查来源和清单。下载无需登录，查询证明时 CLI 可能要求登录 GitHub。
+
+```sh
+gh attestation verify FILE -R nexu-io/open-design --signer-workflow nexu-io/open-design/.github/workflows/next-beta-proof.yml --source-ref refs/heads/next-beta-publish --deny-self-hosted-runners
+gh attestation verify FILE -R nexu-io/open-design --signer-workflow nexu-io/open-design/.github/workflows/next-beta-proof.yml --source-ref refs/heads/next-beta-publish --deny-self-hosted-runners --predicate-type https://cyclonedx.org/bom --format json
+```
+
+Mac 还要通过 Gatekeeper，Windows 在文件属性中核对有效数字签名和该版本 [签名记录](../rehearsal/public.json) 中的发布者。任何一项失败或证明暂不可查，都先停止安装，保留系统保护。联系支持时只提供公开版本、文件名、摘要和失败步骤。支持人员按[精确提交校验步骤](OPERATIONS.md#public-verification)核对发布记录，检查清单里的版本、目标架构和安装包摘要。标为 `excluded` 的项目只记录构建或其他平台的输入。
+
 ## 首次启用
 
 1. 管理员限制 `next-beta-publish` 分支只允许指定发布人快进推送，禁止强推、删除和其他写入。标签规则禁止修改和删除 `desktop-next-v*`，不限制创建，不加绕过。限制有权修改草稿的人。审批到公开期间只允许下文指定的建标签操作，禁止手工改附件、正文、环境或保护规则。
 2. 管理员预先准备 `next-beta-publish-signing` 和 `next-beta-publish` 两个环境。各自设置独立审核人、禁止自批、禁止管理员绕过，选定分支策略只能有一条，类型为 branch，精确匹配 `next-beta-publish`。工作流在建草稿前读取两套保护规则，每次签名和公开时复查相应环境。不要放宽演练环境的分支规则。
 3. 签名管理员核实 `packaging/rehearsal/public.json` 中所选平台的 `appleTeamId` 或 `windowsPublisher` 已通过评审。工作流从本次提交读取清单和签名身份，两个签名作业都用 `packaging/rehearsal/label.mjs` 在「关于」窗口写入「测试版 · Beta」。CI 验证文案不含 rehearsal，客户端不向页面添加测试版横幅。参考 [签名演练及验签步骤](../rehearsal/README.md)。苹果作业仅引用四个组织凭据 `APPLE_SIGNING_CERTIFICATE_BASE64`、`APPLE_SIGNING_CERTIFICATE_PASSWORD`、`APPLE_ID` 和 `APPLE_APP_SPECIFIC_PASSWORD`。Windows 作业仅引用新签名环境中的 `NEXT_BETA_CERTUM_EMAIL` 和 `NEXT_BETA_CERTUM_OTP`，由凭据管理员配置。公开环境不需要签名凭据。任何私钥、口令、登录响应和带签名的下载地址都不得进仓库或日志。
-4. 内置 `GITHUB_TOKEN` 只负责管理 Release 和核验标签。GitHub 只向有推送权限的调用方展示草稿，故涉及草稿的作业使用 `contents: write`。读取环境保护规则的作业另用 `actions: read`。不使用个人令牌，不保留检出凭据。首次上线前确认仓库允许将已发布版本转回草稿，特别检查不可变发布策略。
+4. 公开后的证明作业只获内容读取、OIDC 和证明写入权限，复检作业只读内容和证明。仅查询证明的步骤向 CLI 提供临时令牌。GitHub 只向有推送权限的调用方展示草稿，故涉及草稿的作业使用 `contents: write`。读取环境保护规则的作业另用 `actions: read`。不使用个人令牌，不保留检出凭据。首次上线前确认仓库允许将已发布版本转回草稿，特别检查不可变发布策略。
 
 GitHub 在[创建](https://docs.github.com/en/rest/releases/releases#create-a-release)和[更新](https://docs.github.com/en/rest/releases/releases#update-a-release) Release 时检查目标提交相对默认分支的工作流变更。内置令牌无法取得修改工作流的权限。两个请求都省略 `target_commitish`，草稿沿用默认分支，更新保留原目标。实际构建提交由正文和发布人提前创建的标签共同确认。
 
@@ -16,7 +29,7 @@ GitHub 在[创建](https://docs.github.com/en/rest/releases/releases#create-a-re
 发布人通过 PR 把本目录的 `beta.json` 改成下面的形式。初始 `{}` 会在访问发布 API 前失败。只发苹果用 `["apple"]`，包含 Apple 芯片和 Intel。只发 Windows 用 `["windows"]`，生成 x64 NSIS 安装器。选择两个平台时缺任何一个都不能公开。若 Windows 尚未就绪，先用苹果单独发版，之后用新版本补发 Windows。版本必须是没有前导零的 `X.Y.Z-beta.N`，每段最多六位。安装包名、清单和 tag 都由代码生成。
 
 ```json
-{"version":"1.0.0-beta.4","platforms":["apple","windows"]}
+{"version":"1.0.0-beta.5","platforms":["apple","windows"]}
 ```
 
 发布人同时审阅本目录的 `NOTES.md`，确认说明与所选安装包一致。发布说明只用英文撰写。工作流从事件提交读取说明，缺失或空白时在创建草稿前停止。正文在说明后空一行，附完整提交和运行编号。
@@ -96,6 +109,8 @@ gh release download "$tag" -R "$repo" --dir "$work"
 cat "$work/SHA256SUMS"
 (cd "$work" && sha256sum -c SHA256SUMS)
 ```
+
+**公开后复检**。先核对[首次运行清单](OPERATIONS.md#first-live-run)，确认本次 `public-check` 成功后再申请更新清单审批。只发 Mac 也必须两个架构都通过。失败、取消、跳过、超时或证明不完整时，保留已公开的版本和现有更新清单，禁止重新运行、补签、换包或继续推广。工作流不会回写发布页或发送外部通知。
 
 ## 中止、重试和撤下
 
@@ -210,7 +225,7 @@ umask 077
 repo=nexu-io/open-design
 arch=arm64  # Intel 用 x64
 target=darwin-$arch
-version=1.0.0-beta.2
+version=1.0.0-beta.5
 read -r -p '输入已批准的 DMG SHA256 ' dmg_hash
 [[ $dmg_hash =~ ^[0-9a-f]{64}$ ]]
 base="OpenDesign-$version-$target"
@@ -233,6 +248,10 @@ test "$(shasum -a 256 "$file" | cut -d ' ' -f1)" = "$APPROVED_SHA256"
 
 ### 签名和灰度
 
+从 beta.5 起，签发和续签 v1 清单都要传入本版本的发布运行编号 `--run`。`check` 无需私钥，会匿名核对首次发布的工作流、提交、标签、发布页、`public-check` 和该平台成功复检的安装包名及 SHA-256。`sign` 对实际待签副本重新执行同一检查。若记录缺失、运行不成功或平台与文件不符，停止签发并保留原清单。v2 的 `next-sync` 在计划和应用时检查 `public-check`。
+
+Windows 的 EXE 必须与该次复检记录逐字节一致。Mac 的 ZIP 必须与本次公开的原名 DMG 放在同一目录。程序校验 DMG 摘要，挂载并验证应用，再解压待签 ZIP，核对签名、版本、架构、逐文件摘要和符号链接。保留原始 DMG 和已批准的 ZIP 供续签。禁止自行重打包或为未选平台复用成功记录。
+
 在 Mac 发布机用以下变量。每个平台分别执行，目标只取 darwin-arm64、darwin-x64、win32-x64，Windows 用已签名的 exe。先独立核实公证或 Authenticode、包内版本、架构和批准的摘要。输出目录必须全新。签名只生成本地副本和清单，失败时弃用该目录。公钥来自已复核构建，不能从下载端取信。
 
 ```bash
@@ -249,11 +268,13 @@ ext=zip
 if [[ $target == win32-x64 ]]; then ext=exe; fi
 out="upload-$target-$version"
 tool=packaging/release/update-feed.mjs
+read -r -p '输入本版本已批准的发布运行编号 ' run
+node "$tool" check "$target" "$version" "$file" --run "$run"
 node --input-type=module -e 'import {source} from "./apps/desktop/dist/update-source.js"; process.stdout.write(source.publicKeyPem)' > public.pem
 digest="$(shasum -a 256 "$file" | cut -d ' ' -f1)"
 test "$digest" = "$APPROVED_SHA256"
 security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -d |
-  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 24 "$out"
+  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 24 "$out" --run "$run"
 ```
 
 仅首次创建，APPROVED_SHA 是获批完整提交。该命令会公开标签和预发布。创建错误时停止上传并交发布负责人撤回预发布。后续只复用它。读回确认 prerelease 为 true，latest 仍指向原正式版。
@@ -280,11 +301,20 @@ node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
 
 发布负责人跟踪每个平台的 notAfterMs，密钥保管人按批准窗口续签。有效期为 1 到 336 小时。起点提前到签署前 10 分钟以兼容稍慢的客户端时钟，到期时间也相应提前 10 分钟，总时长不超过 14 天。到期后拒绝下载和安装，保留当前应用和草稿，续签后下次启动或手动检查恢复。是否每周续签由主人决定，下面只给手动命令。使用同一份已核实包，重新确认批准摘要，更新清单并复验，失败时撤回。
 
+beta.1 至 beta.4 原包续签仍按已有批准记录核对原文件摘要，不加运行编号。这些版本没有证明，不能用 `check` 或 `--run` 把它们标为已证明。beta.5 及之后的版本须使用原发布运行编号。
+
 ```bash
+set -euo pipefail
 renew="renew-$target-$(date -u +%Y%m%dT%H%M%SZ)"
+renew_args=(sign "$target" "$version" public.pem "$file" 336 "$renew")
+case "$version" in
+  1.0.0-beta.[1-4]) ;;
+  *) node "$tool" check "$target" "$version" "$file" --run "${run:?}"
+     renew_args+=(--run "$run") ;;
+esac
 test "$(shasum -a 256 "$file" | cut -d ' ' -f1)" = "$digest"
 security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -d |
-  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 336 "$renew"
+  node "$tool" "${renew_args[@]}"
 gh release upload "$tag" -R "$repo" "$renew/$target.json" --clobber
 node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
 ```

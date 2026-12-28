@@ -86,3 +86,23 @@ export function advanceHealth(phase: LaunchPhase, fact: WindowFact | HealthFault
   if (phase === "pending" || phase === fact) return { phase: fact };
   return { phase: "running", outcome: "success" };
 }
+
+// Only a later process can settle a handoff. An unrelated installation
+// replacing both versions cannot tell us whether the installer succeeded.
+export const updateFacts = [
+  "download-success", "download-failure", "download-cancelled", "download-offline",
+  "upgrade-later", "upgrade-cancelled", "upgrade-offline", "upgrade-failure", "handoff",
+] as const;
+export type UpdateFact = typeof updateFacts[number];
+export type UpdateResult = Exclude<UpdateFact, "handoff"> | "upgrade-success" | "upgrade-different";
+
+export function stageResult(stage: "download" | "upgrade", cancelled: boolean, offline: boolean): UpdateFact {
+  if (cancelled) return `${stage}-cancelled`;
+  return offline ? `${stage}-offline` : `${stage}-failure`;
+}
+
+// A terminal session and its log need two free slots in the same window.
+export function hourlyWait(items: readonly number[], cost: number, limit: number): number {
+  const last = items[items.length + cost - limit - 1];
+  return last === undefined ? 0 : last + 3_600_000;
+}

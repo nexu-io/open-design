@@ -13,7 +13,13 @@ export function checkAddition(path) {
     return;
   }
   if (!stat.isFile()) throw Error('Unexpected link or special file: ' + path);
+  if (/\.map$|stability-probe/i.test(path.split(/[\\/]/).at(-1))) throw Error('Private diagnostics in package');
   const bytes = readFileSync(path);
+  const text = bytes.toString();
+  if ((/"sources"\s*:/.test(text) && /"mappings"\s*:/.test(text)) ||
+      /sourceMappingURL\s*=\s*data:|process\s*\.\s*crash\s*\(|forcefullyCrashRenderer|stability-probe/i.test(text)) {
+    throw Error('Private diagnostics in package');
+  }
   if (isNative(bytes)) throw Error('Unexpected native binary: ' + path);
   checkText(bytes, scan);
 }

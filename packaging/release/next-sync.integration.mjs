@@ -13,6 +13,7 @@ import { stageUpdateV2, checkUpdateV2, signUpdateFeedV2 } from "../../packages/d
 import { sync } from "./next-sync.mjs";
 import { digest, roots } from "./next-store.mjs";
 import { plan } from "./beta.mjs";
+import { feedFixture } from "../../apps/desktop/tests/feed-fixture.mjs";
 
 const v = n => "1.0.0-beta." + n;
 const tag = n => "desktop-next-v" + v(n);
@@ -63,6 +64,7 @@ function setup(t) {
       const jobs = [
         job("assemble", "Verify the entire signed matrix and attach SHA256SUMS"),
         job("publish", "Recheck reviewed draft bytes and publish only as a prerelease"),
+        ...(version === v(5) ? [job("public-check", "Require proofs and all public installer checks")] : []),
         job("sign-windows", "Verify actual installation and uninstall"),
         ...["darwin-arm64", "darwin-x64"].map(target => job("sign-apple (" + target + ")", "Developer ID, notarization and Gatekeeper")),
       ];
@@ -665,8 +667,10 @@ it("rejects both reserved versions in the public feed signer", t => {
   writeFileSync(file, "fixture");
   for (const n of [998, 999, 1000]) {
     const out = join(dir, v(n));
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./update-feed.mjs", import.meta.url)),
-      "sign", "darwin-arm64", v(n), pub, file, "24", out], {
+    writeFileSync(join(dir, "OpenDesign-" + v(n) + "-darwin-arm64.dmg"), "fixture");
+    const result = spawnSync(process.execPath, [...feedFixture(v(n), "darwin-arm64", digest("fixture")),
+      fileURLToPath(new URL("./update-feed.mjs", import.meta.url)),
+      "sign", "darwin-arm64", v(n), pub, file, "24", out, "--run", "42"], {
       input: privateKey.export({ type: "pkcs8", format: "pem" }),
     });
     assert.equal(result.status, n === 998 ? 0 : 1);
@@ -841,4 +845,25 @@ it("rehearses protected operations with offline approvals and an actual staged d
   await advance(8, request("rollback", { sequence: "7", "from-version": v(4), "rollback-to": v(3) }));
   assert.deepEqual(live().win32.revoked, [v(4)]);
   for (const { client, staged } of downloads) assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
+});
+
+it("requires a successful public check for new candidates on both plan and apply", async t => {
+  const { ctx, prepare, call, writes } = setup(t);
+  await call(await prepare());
+  const apply = await prepare(5);
+  const count = writes.length;
+  const candidate = ctx.candidate;
+  for (const result of ["missing", "failure", "skipped", "cancelled", "step-failed"]) {
+    ctx.candidate = (...args) => {
+      const data = candidate(...args);
+      const gate = data.jobs.find(j => j.name === "public-check");
+      if (result === "missing") data.jobs.splice(data.jobs.indexOf(gate), 1);
+      else if (result === "step-failed") gate.steps[0].conclusion = "failure";
+      else gate.conclusion = result;
+      return data;
+    };
+    await assert.rejects(prepare(5), /evidence/);
+    await assert.rejects(call(apply), /evidence/);
+    assert.equal(writes.length, count);
+  }
 });
