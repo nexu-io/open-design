@@ -330,7 +330,7 @@ export class JobReports {
               times: [],
               owners: new Set<object>(),
             };
-            if (!keys.has(key) && keys.size >= 512) throw new CapabilityDenied("QUOTA_EXCEEDED");
+            if (!keys.has(key) && keys.size >= 512) throw new CapabilityDenied("QUOTA_EXCEEDED", "jobs.capacity");
             if (entry.terminal || input.seq <= entry.seq) throw new CapabilityDenied("FORBIDDEN");
             const terminal = ["SUCCEEDED", "FAILED", "CANCELLED"].includes(input.state);
             const active = !terminal && input.state !== "INTERRUPTED_RETRYABLE";
@@ -341,7 +341,7 @@ export class JobReports {
             if ((samples.get(key)?.expires ?? Infinity) <= now || (active && !samples.has(key) && samples.size >= 16)) {
               draw();
               if (!valid()) throw new CapabilityDenied("FORBIDDEN");
-              if (active && samples.size >= 16) throw new CapabilityDenied("QUOTA_EXCEEDED");
+              if (active && samples.size >= 16) throw new CapabilityDenied("QUOTA_EXCEEDED", "jobs.capacity");
             }
             entry.times.push(now);
             entry.seq = input.seq;

@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { randomUUID } from "node:crypto";
 import type { JobSignal } from "@open-design/bridge-contract";
+import { jobReportRetryable } from "@open-design/desktop-core";
 import type { WebContents } from "electron";
 import { parseJobObject } from "./job-json.js";
 import type { DocumentPort } from "./job-reports.js";
@@ -113,7 +114,7 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
       const result = await port.invoke(view, frame, port.generation, input);
       if (closed) return;
       // Expose only retryability. Never forward incident IDs or host error details.
-      const retryable = !result.ok && result.error.retryable;
+      const retryable = !result.ok && jobReportRetryable(result.error);
       await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ',' + retryable + ')');
     }
   }
