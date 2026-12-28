@@ -44,7 +44,8 @@ interface ReportWindow {
   view(): View | null;
   rechecking?(): Promise<void> | undefined;
   focused(): boolean;
-  focusOriginal(): void;
+  verifyIdentity(): Promise<boolean>;
+  focusOriginal(jobId: string): void;
   progress(samples: readonly (number | undefined)[]): void;
   notify(title: string, click: () => void): () => void;
   onInvalidate(clear: () => void): () => void;
@@ -59,6 +60,9 @@ interface Host {
   track?(identity: Identity, jobId: string): void;
   forget?(identity: Identity, jobId: string): void;
   resumed?(): Promise<void> | undefined;
+  // Routine polling may outlast the report ACK deadline. Only a click
+  // needs to wait for it while the current signed grant is still valid.
+  polling?(): Promise<void> | undefined;
 }
 export interface DocumentPort {
   valid(destination?: string): boolean;
@@ -71,7 +75,7 @@ interface WindowRegistration {
 }
 interface Entry {
   seq: number;
-  terminal: boolean;
+  terminal: boolean | "pending";
   sample?: Sample | undefined;
   times: number[];
   owners: Set<object>;
@@ -291,6 +295,9 @@ export class JobReports {
             if (!host.enabled() || win.focused() || await host.confirmed(identity, input) !== true) return;
             const pending = win.rechecking?.();
             if (pending) await pending;
+            // Another window can switch the shared session without navigating
+            // this one. Resolve the live identity after the result is proven.
+            if (!valid() || win.rechecking?.() || await win.verifyIdentity() !== true) return;
             const now = host.now();
             this.budget = this.budget.filter((t) => t > now - 60_000);
             if (
@@ -311,16 +318,27 @@ export class JobReports {
             }
             const close: () => void = win.notify(title, () => {
               if (!notices.delete(close)) return;
-              const focus = () => {
-                if (!win.rechecking?.() && valid() && host.enabled()) win.focusOriginal();
+              // Opt-out stops future notices. An existing click is a user
+              // action, still bound to this exact document and signed grant.
+              const focus = async () => {
+                for (;;) {
+                  const pending = host.resumed?.() ?? host.polling?.() ?? win.rechecking?.();
+                  if (pending) {
+                    await pending;
+                    if (!valid()) return;
+                    continue;
+                  }
+                  if (!valid() || !await win.verifyIdentity()) return;
+                  if (host.resumed?.() || host.polling?.() || win.rechecking?.()) continue;
+                  if (valid()) win.focusOriginal(input.jobId);
+                  return;
+                }
               };
-              const pending = win.rechecking?.();
-              if (pending) void pending.then(focus);
-              else focus();
+              void focus().catch(() => console.warn("Desktop task return unavailable."));
             });
             notices.add(close);
           };
-          const accept = async (input: JobReport): Promise<void> => {
+          const accept = (input: JobReport): void => {
             if (!valid()) throw new CapabilityDenied("FORBIDDEN");
             const key = JSON.stringify([view.accountId, view.workspaceId, input.jobId]);
             const now = host.now();
@@ -330,7 +348,7 @@ export class JobReports {
               times: [],
               owners: new Set<object>(),
             };
-            if (!keys.has(key) && keys.size >= 512) throw new CapabilityDenied("QUOTA_EXCEEDED");
+            if (!keys.has(key) && keys.size >= 512) throw new CapabilityDenied("QUOTA_EXCEEDED", "jobs.capacity");
             if (entry.terminal || input.seq <= entry.seq) throw new CapabilityDenied("FORBIDDEN");
             const terminal = ["SUCCEEDED", "FAILED", "CANCELLED"].includes(input.state);
             const active = !terminal && input.state !== "INTERRUPTED_RETRYABLE";
@@ -341,11 +359,12 @@ export class JobReports {
             if ((samples.get(key)?.expires ?? Infinity) <= now || (active && !samples.has(key) && samples.size >= 16)) {
               draw();
               if (!valid()) throw new CapabilityDenied("FORBIDDEN");
-              if (active && samples.size >= 16) throw new CapabilityDenied("QUOTA_EXCEEDED");
+              if (active && samples.size >= 16) throw new CapabilityDenied("QUOTA_EXCEEDED", "jobs.capacity");
             }
             entry.times.push(now);
             entry.seq = input.seq;
-            entry.terminal = terminal;
+            const confirm = terminal && input.state !== "CANCELLED" && samples.has(key);
+            entry.terminal = confirm ? "pending" : terminal;
             entry.owners.add(owner);
             keys.add(key);
             this.records.set(key, entry);
@@ -354,17 +373,15 @@ export class JobReports {
               entry.sample = { jobId: input.jobId, expires: now + 90_000, progress: input.progress };
               samples.set(key, entry.sample);
             } else entry.sample = undefined;
-            const confirm = terminal && input.state !== "CANCELLED" && samples.has(key);
             for (const refresh of this.redraw) refresh(key, confirm ? owner : undefined);
-            if (confirm && valid()) {
-              try {
-                await notify(input);
-              } catch {
-                console.warn("Desktop task notification unavailable.");
-              } finally {
-                if (ticket === epoch) host.forget?.(identity, input.jobId);
-              }
-            }
+            // Reject terminal replays, but acknowledge receipt without holding
+            // the report channel open while a late poll confirms this job.
+            if (confirm && valid()) void notify(input).catch(() => {
+              console.warn("Desktop task notification unavailable.");
+            }).finally(() => {
+              entry.terminal = true;
+              if (ticket === epoch) host.forget?.(identity, input.jobId);
+            });
           };
           const transport = new CapabilityIpcTransport();
           transport.register(
@@ -376,7 +393,7 @@ export class JobReports {
                 inputSchema: JobReportSchema,
                 outputSchema: z.null(),
                 async handle(call) {
-                  await accept(call.input);
+                  accept(call.input);
                   return null;
                 },
               },

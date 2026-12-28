@@ -13,6 +13,7 @@ import { app, BrowserWindow, Notification, powerMonitor, session } from "electro
 import { signPolicyEnvelope } from "@open-design/desktop-core";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { attachQuit } from "../dist/quit.js";
+import { reportSourceFromPins } from "../dist/job-source.js";
 import { desktopJobs } from "../dist/desktop-jobs.js";
 import { nativeProgress } from "../dist/job-feedback.js";
 import { preferencesMenu, taskNotificationsEnabled } from "../dist/preferences.js";
@@ -36,15 +37,13 @@ assert.ok(root && root !== import.meta.filename);
 mkdirSync(join(root, "profile"));
 app.setPath("userData", join(root, "profile"));
 app.getLoginItemSettings = () => ({ status: "not-registered" });
-const source = {
-  endpoint,
-  trustAnchors: { primaryRootPublicKeyPem: config.pub, recoveryRootPublicKeyPem: recovery.pub },
-  releaseTrustAnchors: { primaryRootPublicKeyPem: releases.pub, recoveryRootPublicKeyPem: fallback.pub },
-  builtInDefaults: {
-    privilegedDocuments: [], reportDocuments, minBundledConfigSequence: 1,
-    minBundledReleasesSequence: 1, defaultShellVersion: "1.0.0",
-  },
-};
+const pinned = reportSourceFromPins({
+  config: { primaryRootPublicKeyPem: config.pub, recoveryRootPublicKeyPem: recovery.pub },
+  releases: { primaryRootPublicKeyPem: releases.pub, recoveryRootPublicKeyPem: fallback.pub },
+  allowPublicStudio: true, minBundledConfigSequence: 1, minBundledReleasesSequence: 1,
+}, "1.0.0");
+assert.ok(pinned);
+const source = { ...pinned, endpoint };
 const validity = { sequence: 1, notBeforeMs: Date.now() - 5000, notAfterMs: Date.now() + 120000 };
 const pair = {
   signedConfig: signPolicyEnvelope({ ...validity, privilegedDocuments: [], reportDocuments,
@@ -62,8 +61,8 @@ const pin = createHash("sha256").update(new X509Certificate(cert).publicKey
   .export({ type: "spki", format: "der" })).digest("base64");
 const bars = [], notes = [], requests = [];
 let marked = false, withdrawn = false, focused = false, clicks = 0, worker = false, otherUser = false;
-let activeWorkspaceId = "workspace", slowIdentity = false;
-const job = { id: "render", modality: "image", state: "completed", libraryAssets: [{ assetId: "a", versionId: "b" }] };
+let activeWorkspaceId = "workspace", slowIdentity = false, identityUnavailable = false, identityChecks = 0;
+const job = { id: "render", modality: "image", state: "completed", updatedAt: 3, libraryAssets: [{ assetId: "a", versionId: "b" }] };
 const server = createServer({ cert, key: pem }, async (request, response) => {
   response.setHeader("Cache-Control", "no-store");
   if (request.url === "/studio/" || reportDocuments.some(doc => new URL(doc).pathname === request.url)) {
@@ -85,9 +84,17 @@ const server = createServer({ cert, key: pem }, async (request, response) => {
     requests.push(action);
     if (action === "generate") return response.end(JSON.stringify({ id: "library" }));
     if (action === "status") return response.end(JSON.stringify({ job: { ...job, id: "library" } }));
-    return response.end(JSON.stringify({ jobs: [job] }));
+    return response.end(JSON.stringify({ jobs: [job, { ...job, id: "unversioned", updatedAt: undefined }] }));
   }
-  if (request.url === "/studio/auth/me" && slowIdentity) await delay(120);
+  if (request.url === "/studio/fixture-switch" && request.method === "POST") {
+    activeWorkspaceId = "changed";
+    return response.end("{}");
+  }
+  if (request.url === "/studio/auth/me") {
+    identityChecks++;
+    if (identityUnavailable) return response.writeHead(503).end();
+    if (slowIdentity) await delay(120);
+  }
   if (request.url === "/studio/auth/me") return response.end(JSON.stringify({
     authenticated: true, user: { id: otherUser ? "other" : "account" }, activeWorkspaceId,
   }));
@@ -108,6 +115,12 @@ app.whenReady().then(async () => {
     contextIsolation: true, nodeIntegration: false } });
   const view = win.webContents;
   const js = code => view.executeJavaScript(code);
+  const isolated = view.executeJavaScriptInIsolatedWorld.bind(view);
+  let embeddedId = false;
+  view.executeJavaScriptInIsolatedWorld = (world, scripts, ...rest) => {
+    if (scripts.some(script => script.code.includes("opengame/image/render"))) embeddedId = true;
+    return isolated(world, scripts, ...rest);
+  };
   view.debugger.on("message", (_, method, data) => {
     if (method === "Network.responseReceived" && worker) data.response.fromServiceWorker = true;
   });
@@ -122,7 +135,8 @@ app.whenReady().then(async () => {
   assert.equal(desktopJobs(runtime), undefined);
   assert.equal(taskNotificationsEnabled(), false);
   const menu = preferencesMenu(win, false, false, undefined, true).submenu;
-  menu.items.find(item => item.label === "Notify when tasks finish").click();
+  const toggle = menu.items.find(item => item.label === "Notify when tasks finish");
+  toggle.click();
   assert.equal(taskNotificationsEnabled(), true);
   const bar = nativeProgress(win);
   const jobs = desktopJobs(runtime, source);
@@ -178,6 +192,18 @@ app.whenReady().then(async () => {
   console.log("PASS home denied, same-loader creation allowed, assets cleared, return reopened, stale handle denied");
   const send = (seq, state, progress, id = "image/render") =>
     js('window.odJobsV1?.report(' + JSON.stringify({ jobId: "opengame/" + id, state, seq, progress }) + ') ?? {ok:false}');
+  for (const invalid of ["1n", "(() => { const cycle = {}; cycle.self = cycle; return cycle; })()"]) {
+    assert.deepEqual(await js("odJobsV1.report(" + invalid + ")"), { ok: false, error: { retryable: false } });
+  }
+  const update = seq => send(seq, "RUNNING", 0.3, "video/rate");
+  assert.ok((await update(0)).ok);
+  assert.ok((await update(1)).ok);
+  assert.deepEqual(await update(2), { ok: false, error: { retryable: true } });
+  await delay(1050);
+  assert.ok((await update(2)).ok);
+  assert.deepEqual(await update(2), { ok: false, error: { retryable: false } });
+  assert.ok((await send(3, "CANCELLED", undefined, "video/rate")).ok);
+  console.log("PASS temporary job throttle retryable, identical update accepted after one second and replay refused");
   for (const [method, outside] of [
     ["pushState", "/pricing"], ["replaceState", "/studio/auth/login#sign-in"],
     ["pushState", "/studio-preview/#return"], ["replaceState", "/pricing#details"],
@@ -230,11 +256,36 @@ app.whenReady().then(async () => {
   await js(`fetch("/studio/motion-api/phase1/call", { method: "POST", body: JSON.stringify({
     name: "openmotion_assets_use", channel: "gui", arguments: { action: "jobs" }
   }) }).then(r => r.json())`);
+  assert.ok((await send(0, "RUNNING", 0.4, "image/unversioned")).ok);
+  assert.ok((await send(1, "SUCCEEDED", undefined, "image/unversioned")).ok);
+  await delay(120);
+  assert.equal(notes.length, 0, "a result without updatedAt cannot notify");
   assert.ok((await send(1, "SUCCEEDED")).ok);
   assert.equal(bars.at(-1), -1);
+  for (let i = 0; i < 100 && !notes.length; i++) await delay(20);
   assert.equal(notes.length, 1);
+  await js(`document.body.innerHTML =
+    '<input value="abc"><div tabindex="-1" data-od-job-id="opengame/image/other"></div>' +
+    '<div tabindex="-1" data-od-job-id="opengame/image/render"></div>';
+    window.editor = document.querySelector("input");
+    editor.focus();
+    editor.setSelectionRange(1, 2);
+    window.selected = [];
+    editor.addEventListener("blur", () => selected.push("unexpected blur"));
+    document.addEventListener("od-desktop-job-return", e => selected.push([e.target.dataset.odJobId, e.bubbles, "detail" in e]));
+    document.addEventListener("click", () => selected.push("unexpected click"))`);
+  toggle.click();
+  assert.equal(taskNotificationsEnabled(), false);
+  powerMonitor.emit("resume");
+  notes[0].emit("close", { reason: "timedOut" });
   notes[0].emit("click");
   notes[0].emit("click");
+  for (let i = 0; i < 100 && !await js("selected.length"); i++) await delay(20);
+  assert.deepEqual(await js("selected"), [["opengame/image/render", true, false]]);
+  assert.deepEqual(await js("[document.activeElement === editor, editor.selectionStart, editor.selectionEnd]"), [true, 1, 2]);
+  assert.equal(embeddedId, false, "a job ID must never appear in executable source");
+  toggle.click();
+  assert.equal(taskNotificationsEnabled(), true);
   assert.equal(clicks, 1);
   console.log("PASS marker required, image 0.4, download 0.7, video indeterminate, restored 0.4, confirmed, cleared, one click");
   win.emit("blur");
@@ -257,6 +308,35 @@ app.whenReady().then(async () => {
   switchStart();
   assert.equal(bars.at(-1), -1);
   assert.equal((await send(1, "RUNNING", 0.5, "video/test")).ok, false);
+  const sibling = new BrowserWindow({ show: false, webPreferences: { session: profile, sandbox: true,
+    contextIsolation: true, nodeIntegration: false } });
+  await sibling.loadURL(url);
+  focused = false;
+  for (const change of ["workspace", "account", "unavailable"]) {
+    await load();
+    assert.ok((await send(0, "RUNNING", 0.4)).ok);
+    await js(`fetch("/studio/motion-api/phase1/call", { method: "POST", body: JSON.stringify({
+      name: "openmotion_assets_use", channel: "gui", arguments: { action: "jobs" }
+    }) }).then(r => r.json())`);
+    if (change === "workspace") {
+      await sibling.webContents.executeJavaScript('fetch("/studio/fixture-switch", {method:"POST"}).then(r => r.ok)');
+      assert.equal(activeWorkspaceId, "changed");
+    }
+    otherUser = change === "account";
+    identityUnavailable = change === "unavailable";
+    const before = identityChecks;
+    await send(1, "SUCCEEDED");
+    for (let i = 0; i < 100 && await js("!!window.odJobsV1"); i++) await delay(20);
+    assert.equal(await js("typeof window.odJobsV1"), "undefined");
+    assert.equal(identityChecks, before + 1);
+    assert.equal(notes.length, 1);
+    assert.equal(bars.at(-1), -1);
+    activeWorkspaceId = "workspace";
+    otherUser = identityUnavailable = false;
+  }
+  sibling.destroy();
+  focused = true;
+  console.log("PASS no delivery after a sibling workspace switch, account change or unavailable identity");
   // Real Electron and loopback HTTPS. This local page simulates Studio's
   // created -> library switch, without loading the OpenGame web app.
   async function libraryHandoff(from, to, awaitFirst) {
@@ -280,7 +360,7 @@ app.whenReady().then(async () => {
     const queued = await run(`(async () => {
       window.initial = odJobsV1;
       window.call = (action, id) => fetch("/studio/motion-api/phase1/call", {
-        method: "POST", body: JSON.stringify({ name:"openmotion_assets_use", channel:"gui", arguments:{ action, id } })
+        method: "POST", body: JSON.stringify({ name:"openmotion_assets_use", channel:"gui", arguments:{ action, jobId:id } })
       }).then(r => r.json());
       const { id } = await call("generate");
       window.execution = id;
@@ -306,6 +386,7 @@ app.whenReady().then(async () => {
     })()`), "lost the original channel or completion");
     assert.equal((await run('initial.report({ jobId, state:"SUCCEEDED", seq:2 })')).ok, false);
     assert.equal(progress.at(-1), -1);
+    for (let i = 0; i < 100 && notes.length === before; i++) await delay(20);
     assert.equal(notes.length, before + 1);
     assert.deepEqual(requests.slice(start), ["generate", "status"]);
     const note = notes.at(-1);
@@ -331,7 +412,16 @@ app.whenReady().then(async () => {
       assert.equal((await send(2, "RUNNING", 0.7, "video/sibling")).ok, false);
       assert.equal((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:2 })')).ok, false);
     }
+    if (!awaitFirst) await run(`document.body.innerHTML =
+      '<div tabindex="-1" data-od-job-id="opengame/image/library"></div>'.repeat(2);
+      window.selected = false;
+      document.addEventListener("od-desktop-job-return", () => { selected = true; });
+      document.addEventListener("focusin", () => { selected = true; })`);
     note.emit("click");
+    if (!awaitFirst) {
+      for (let i = 0; i < 100 && !siblingClicks; i++) await delay(20);
+      assert.equal(await run("selected"), false, "ambiguous anchors must not select a task");
+    }
     assert.equal(siblingClicks, awaitFirst ? 0 : 1);
     assert.equal(clicks, 1, "a sibling notification cannot focus the original editor");
     library.destroy();
