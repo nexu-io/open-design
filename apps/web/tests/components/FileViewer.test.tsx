@@ -1016,7 +1016,6 @@ describe('FileViewer preview scale', () => {
       '.preview-viewport:not(.preview-viewport-desktop).comment-preview-layer-with-deck-rail',
     );
     expect(css).toContain('--deck-device-frame-radius: 18px;');
-    expect(css).toContain('--deck-compact-rail-width: 56px;');
     expect(css).toContain('.preview-viewport-mobile.comment-preview-layer-with-deck-rail');
     expect(css).toMatch(
       /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail \.deck-thumbnail-rail\s*\{[\s\S]*width: var\(--deck-compact-rail-width\);[\s\S]*height: calc\(var\(--preview-viewport-height\) \* var\(--preview-scale, 1\)\);[\s\S]*border-radius: var\(--deck-device-frame-radius\) 0 0 var\(--deck-device-frame-radius\);/,
@@ -1030,9 +1029,30 @@ describe('FileViewer preview scale', () => {
     expect(css).toMatch(
       /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail \.deck-thumbnail-button\.active \.deck-thumbnail-number\s*\{[\s\S]*box-shadow: 0 0 0 2px/,
     );
+  });
+
+  it('frames the rail and slide together without taking space from the slide', () => {
+    const css = readExpandedIndexCss();
+    const canvas = css.match(
+      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail \.deck-thumbnail-rail \+ \.comment-preview-canvas\s*\{[^}]+\}/,
+    )?.[0] ?? '';
+
+    expect(canvas).not.toContain('border:');
+    expect(canvas).toContain('outline: none;');
     expect(css).toMatch(
-      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail\.comment-preview-layer-deck-rail-collapsed \.comment-preview-canvas\s*\{[\s\S]*border-left: 1px solid var\(--border-strong\);[\s\S]*border-radius: var\(--deck-device-frame-radius\);/,
+      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail:not\(\.comment-preview-layer-deck-rail-collapsed\)::after\s*\{[^}]*pointer-events: none;[^}]*outline: 1px solid var\(--border-strong\);/,
     );
+  });
+
+  it('keeps the full slide visible when the thumbnail rail is collapsed', () => {
+    const css = readExpandedIndexCss();
+    const rule = css.match(
+      /\.preview-viewport:not\(\.preview-viewport-desktop\)\.comment-preview-layer-with-deck-rail\.comment-preview-layer-deck-rail-collapsed \.comment-preview-canvas\s*\{[^}]+\}/,
+    )?.[0] ?? '';
+
+    expect(rule).not.toContain('border:');
+    expect(rule).not.toContain('outline:');
+    expect(rule).toContain('border-radius: var(--deck-device-frame-radius);');
   });
 
   it('keeps the draw toolbar floating without reserving preview space', () => {
@@ -11333,6 +11353,34 @@ describe('FileViewer tweaks toolbar', () => {
     expect(screen.getByTestId('comment-side-collapsed-rail')).toBeTruthy();
     expect(canvas.contains(screen.getByTestId('artifact-preview-frame'))).toBe(true);
     expect(dock.contains(screen.getByTestId('artifact-preview-frame'))).toBe(false);
+  });
+
+  it('fits a tablet slide beside the thumbnails and reclaims their width on collapse', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function getBoundingClientRectMock(this: HTMLElement) {
+        if (this.classList.contains('viewer-body')) return testRect(0, 0, 400, 800);
+        return testRect(0, 0, 0, 0);
+      });
+
+    const { container } = render(
+      <FileViewer
+        projectId="project-deck-fit"
+        projectKind="prototype"
+        file={htmlPreviewFile()}
+        isDeck
+        liveHtml='<section class="slide">One</section><section class="slide">Two</section>'
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview viewport' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Tablet' }));
+    const layout = screen.getByTestId('comment-preview-layout');
+    const scale = () => Number(layout.style.getPropertyValue('--preview-scale'));
+
+    await waitFor(() => expect(scale()).toBeCloseTo((400 - 48 - 56) / 820));
+    expect(layout.style.getPropertyValue('--deck-compact-rail-width')).toBe('56px');
+    fireEvent.click(container.querySelector('.deck-thumbnail-toolbar-toggle')!);
+    expect(scale()).toBeCloseTo((400 - 48) / 820);
   });
 
   it('keeps non-docked tablet comment-tool previews fitted to the padded canvas', async () => {
