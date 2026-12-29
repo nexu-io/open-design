@@ -204,6 +204,11 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.platform == 'windows'
     environment: next-beta-certum
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        version: [1.0.0-beta.999, 1.0.0-beta.1000]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -243,7 +248,7 @@ jobs:
           OD_INTERNAL_OUT: out/rehearsal
           OD_TEST_DESKTOP_SENTRY_DSN: ${{ vars.OD_TEST_DESKTOP_REPORTING == 'true' && secrets.OD_TEST_DESKTOP_SENTRY_DSN || '' }}
         run: |
-          node packaging/rehearsal/version.mjs
+          node packaging/rehearsal/version.mjs "${{ matrix.version }}"
           node packaging/internal/build.mjs win32-x64
       - name: Export matching private source maps
         id: maps
@@ -277,6 +282,10 @@ jobs:
         env:
           COMPILER: ${{ steps.tools.outputs.compiler }}
         run: node packaging/rehearsal/windows.mjs prepare
+      # A previous job may have failed immediately after consuming its code.
+      - name: Wait for a fresh Certum TOTP window
+        shell: pwsh
+        run: Start-Sleep -Seconds (31 - ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() % 30))
       - name: Sign Windows payload and both NSIS executables
         if: runner.os == 'Windows'
         env:
@@ -310,7 +319,7 @@ jobs:
             -out "$PACKAGE.cms" -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: OpenDesign-rehearsal-win32-x64
+          name: OpenDesign-rehearsal-win32-x64-${{ matrix.version }}
           path: out/rehearsal/installer/OpenDesign-Setup.exe.cms
           if-no-files-found: error
           compression-level: 0
