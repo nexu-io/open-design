@@ -6,6 +6,19 @@ const readStudioCss = (relativePath: string) =>
   readFileSync(resolve(import.meta.dirname, relativePath), 'utf8');
 
 describe('Studio UI layout regressions', () => {
+  it('reserves the selector for owned game previews at 560px without a feed rail', () => {
+    const css = readStudioCss('../super-agent/gameSessionToolbar.css');
+    const rules = [...css.matchAll(/@container sa-viewer \(max-width: (\d+)px\) \{([\s\S]*?)\n\}/g)]
+      .filter(([, width]) => Number(width) >= 560)
+      .map(([, , body]) => body).join('\n');
+    expect(css).not.toContain('.om-gf-rail');
+    expect(css).toMatch(/om-sa-game-studio-bar[^{}]*:has\(\.om-sa-publish-trigger\)\s*\{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
+    expect(css).toMatch(/om-sa-game-studio-center\s*\{[^}]*flex: 1 1 min\(220px, 40%\);/);
+    expect(css).toContain('grid-template-columns: auto minmax(0, 1fr) max-content;');
+    expect(rules).toMatch(/om-sa-publish-trigger[^{}]*om-game-mcp\s*\{\s*display: none/);
+    expect(rules).toMatch(/om-sa-publish-trigger[^{}]*a\[data-layout="header"\]\s*\{\s*display: none/);
+  });
+
   it('keeps design template metadata labels on one line while tag values wrap', () => {
     const css = readStudioCss('../design/design.css');
     expect(css).toMatch(/\.om-design-tpl-meta-row > \.om-design-muted\s*\{[^}]*flex-shrink: 0;[^}]*white-space: nowrap;/);
@@ -275,6 +288,16 @@ describe('Studio UI layout regressions', () => {
 
     const controlStatesCss = readStudioCss('../../../packages/design-system/studio/control-states.css');
     expect(controlStatesCss).toContain('.om-sa-design-deck-card');
+  });
+
+  it('reserves an opaque collapsed header above HTML Explore and profile scrollers', () => {
+    const css = readStudioCss('./appSidebar.css');
+    const rule = css.match(/\.om-app-stage-body:has\(([^{}]*\.om-html-scroll[^{}]*)\)\s*>\s*\.om-app-collapsed-bar\[data-variant='bar'\][^{]*\{([^}]*)\}/);
+    expect(rule?.[1]).toContain('.om-profile-shell');
+    expect(rule?.[1]).toContain(':not([hidden], [hidden] *)');
+    expect(rule?.[2]).toContain('position: relative;');
+    expect(rule?.[2]).toContain('background: var(--design-shell);');
+    expect(rule?.[2]).toContain('animation: none;');
   });
 
   it('keeps the full-width stage top bar transparent at y=0 and restores frosted glass on scroll across studios', () => {

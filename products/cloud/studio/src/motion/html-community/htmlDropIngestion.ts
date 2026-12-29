@@ -45,7 +45,7 @@ export {
 type PastedHtmlAnalysis = {
   html: string;
   wrapped: boolean;
-  kind: 'empty' | 'full_document' | 'svg' | 'fragment' | 'jsx_warning';
+  kind: 'empty' | 'invalid' | 'full_document' | 'svg' | 'fragment' | 'jsx_warning';
   title?: string;
   description?: string;
 };
@@ -100,6 +100,19 @@ function looksLikeReactOrJsx(trimmed: string): boolean {
   return hasModuleJsx || hasHooksWithoutScript;
 }
 
+function hasPastedElement(text: string): boolean {
+  if (!/<[a-z]/i.test(text)) return false;
+  // Fragment parsing drops document-level tags. Recognize them before parsing a large page.
+  if (/<(?:html|head|body)(?:\s[^<>]*)?\/?>/i.test(text.replace(/<!--[\s\S]*?(?:-->|$)/g, ' '))) return true;
+  // Keep scripts and subresources inert while checking fragments, including standalone SVG.
+  const template = document.createElement('template');
+  template.innerHTML = text;
+  for (const element of template.content.querySelectorAll('*')) {
+    if (!(element instanceof HTMLUnknownElement)) return true;
+  }
+  return false;
+}
+
 /**
  * Inspect pasted markup and auto-wrap HTML fragments or standalone SVGs into a responsive HTML5 document.
  */
@@ -110,6 +123,9 @@ export function normalizePastedHtmlDocument(raw: string): PastedHtmlAnalysis {
   const meta = extractMetaFromHtmlText(trimmed);
   if (looksLikeReactOrJsx(trimmed)) {
     return { html: trimmed, wrapped: false, kind: 'jsx_warning', ...meta };
+  }
+  if (!hasPastedElement(trimmed)) {
+    return { html: '', wrapped: false, kind: 'invalid' };
   }
   if (/^\s*<!doctype\s+html\b/i.test(trimmed) || /<html[\s>]/i.test(trimmed)) {
     return { html: trimmed, wrapped: false, kind: 'full_document', ...meta };

@@ -17,10 +17,14 @@ export function useGameCoverLookahead(section: RefObject<HTMLElement | null>, en
   useEffect(() => {
     const root = section.current?.closest<HTMLElement>('.om-sa-messages');
     if (!enabled || !root || typeof IntersectionObserver !== 'function') return;
-    let height = -1;
+    // The initial pane only needs visible covers. Restore the full pane of
+    // lookahead on scroll intent, before the virtual window starts moving.
+    let scrolling = root.scrollTop > 0;
+    let margin = -1;
     const syncMargin = () => {
-      if (height === root.clientHeight) return;
-      height = root.clientHeight;
+      const next = scrolling ? root.clientHeight : 0;
+      if (margin === next) return;
+      margin = next;
       observer.current?.disconnect();
       observer.current = new IntersectionObserver((entries, current) => {
         if (observer.current !== current) return;
@@ -31,14 +35,23 @@ export function useGameCoverLookahead(section: RefObject<HTMLElement | null>, en
             current.unobserve(image);
           }
         }
-      }, { root, rootMargin: `${height}px 0px` });
+      }, { root, rootMargin: `${margin}px 0px` });
       for (const image of pending.current) observer.current.observe(image);
     };
+    const startLookahead = () => {
+      scrolling = true;
+      syncMargin();
+    };
+    const events = ['wheel', 'touchstart', 'scroll'];
+    if (!scrolling) {
+      for (const event of events) root.addEventListener(event, startLookahead, { passive: true, once: true });
+    }
     syncMargin();
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(syncMargin) : null;
     if (resize) resize.observe(root);
     else window.addEventListener('resize', syncMargin);
     return () => {
+      for (const event of events) root.removeEventListener(event, startLookahead);
       resize?.disconnect();
       window.removeEventListener('resize', syncMargin);
       observer.current?.disconnect();

@@ -119,10 +119,10 @@ function HtmlUploadMcpPanel() {
       </div>
 
       <div className="grid gap-2">
-        <span className="truncate font-mono text-xs text-text-muted" title={snippets.endpoint}>
+        <span className="break-all font-mono text-xs text-text-muted">
           {snippets.endpoint}
         </span>
-        <pre className="om-html-mcp-code">{snippetText}</pre>
+        <pre className="om-html-mcp-code om-html-mcp-code-wrap">{snippetText}</pre>
       </div>
 
       <div className="flex items-center justify-end">
@@ -177,6 +177,8 @@ export function HtmlUploadDropzone({
   error: string | null;
 }) {
   const { t } = useI18n();
+  const showFilePicker = sourceTab !== 'paste' && sourceTab !== 'mcp';
+  const errorId = useId();
   const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -206,61 +208,63 @@ export function HtmlUploadDropzone({
         onChange={e => handleFileList(e.target.files)}
       />
 
-      <div
-        className="om-html-drop-card"
-        data-dragging={dragging || undefined}
-        onDragOver={e => {
-          e.preventDefault();
-          onDraggingChange(true);
-        }}
-        onDragLeave={() => onDraggingChange(false)}
-        onDrop={e => {
-          e.preventDefault();
-          onDraggingChange(false);
-          void extractDroppedFiles(e.dataTransfer).then(files => {
-            if (files.length > 0) onFilesSelected(files);
-          });
-        }}
-      >
-        <label htmlFor={fileInputId} className="om-html-drop-trigger">
-          <span className="om-html-drop-medallion-wrap" aria-hidden="true">
-            <span className="om-html-drop-medallion">
-              <RemixIcon name="upload-2-line" size={26} />
+      {showFilePicker && (
+        <div
+          className="om-html-drop-card"
+          data-dragging={dragging || undefined}
+          onDragOver={e => {
+            e.preventDefault();
+            onDraggingChange(true);
+          }}
+          onDragLeave={() => onDraggingChange(false)}
+          onDrop={e => {
+            e.preventDefault();
+            onDraggingChange(false);
+            void extractDroppedFiles(e.dataTransfer).then(files => {
+              if (files.length > 0) onFilesSelected(files);
+            });
+          }}
+        >
+          <label htmlFor={fileInputId} className="om-html-drop-trigger">
+            <span className="om-html-drop-medallion-wrap" aria-hidden="true">
+              <span className="om-html-drop-medallion">
+                <RemixIcon name="upload-2-line" size={26} />
+              </span>
             </span>
-          </span>
-          <div className="grid gap-1">
-            <span className="text-sm font-bold text-text-0">
-              {t('Drop your webpage here, or click to pick')}
-            </span>
-            <span className="text-xs text-text-muted">
-              {t('Supports a single .html file, a folder, or a .zip bundle')}
-            </span>
-          </div>
-        </label>
+            <div className="grid gap-1">
+              <span className="text-sm font-bold text-text-0">
+                {t('Drop your webpage here, or click to pick')}
+              </span>
+              <span className="text-xs text-text-muted">
+                {t('Supports a single .html file, a folder, or a .zip bundle')}
+              </span>
+            </div>
+          </label>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button
-            type="button"
-            variant="plain"
-            className="om-html-warm-cta"
-            disabled={analyzingBundle}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <RemixIcon name="file-code-line" size={15} />
-            <span>{t('Choose File or ZIP')}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="plain"
-            className="om-html-warm-soft-btn"
-            disabled={analyzingBundle}
-            onClick={() => folderInputRef.current?.click()}
-          >
-            <RemixIcon name="folder-open-line" size={15} />
-            <span>{t('Choose Folder')}</span>
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button
+              type="button"
+              variant="plain"
+              className="om-html-warm-cta"
+              disabled={analyzingBundle}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <RemixIcon name="file-code-line" size={15} />
+              <span>{t('Choose File or ZIP')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="plain"
+              className="om-html-warm-soft-btn"
+              disabled={analyzingBundle}
+              onClick={() => folderInputRef.current?.click()}
+            >
+              <RemixIcon name="folder-open-line" size={15} />
+              <span>{t('Choose Folder')}</span>
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {analyzingBundle && (
         <div className="om-html-preflight-bar" role="status" aria-live="polite">
@@ -271,9 +275,11 @@ export function HtmlUploadDropzone({
         </div>
       )}
 
-      <div className="om-html-alt-divider">
-        <span>{t('Or start another way')}</span>
-      </div>
+      {showFilePicker && (
+        <div className="om-html-alt-divider">
+          <span>{t('Or start another way')}</span>
+        </div>
+      )}
 
       <div className="om-html-alt-tabs">
         {ALT_SOURCE_CHIPS.map(chip => (
@@ -304,6 +310,8 @@ export function HtmlUploadDropzone({
             <textarea
               className="om-html-warm-textarea om-html-paste-editor"
               rows={4}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
               value={htmlCode}
               onChange={e => onHtmlCodeChange(e.target.value)}
               placeholder={t('Paste a full HTML document, fragment, or <svg>…')}
@@ -318,7 +326,7 @@ export function HtmlUploadDropzone({
                 )}
               </div>
               <div className="om-html-paste-preview-stage">
-                {pastedAnalysis.kind === 'empty' ? (
+                {!pastedAnalysis.html ? (
                   <span className="text-xs text-text-muted">{t('Preview appears live as you paste or edit HTML')}</span>
                 ) : pastedAnalysis.kind === 'jsx_warning' ? (
                   <span className="text-xs text-text-muted">{t('Static HTML / SVG preview only')}</span>
@@ -377,7 +385,7 @@ export function HtmlUploadDropzone({
       {sourceTab === 'mcp' && <HtmlUploadMcpPanel />}
 
       {error && (
-        <div className="om-html-warm-alert" role="alert">
+        <div id={errorId} className="om-html-warm-alert" role="alert">
           <span>{error}</span>
         </div>
       )}

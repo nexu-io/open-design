@@ -891,28 +891,36 @@
 
 .om-html-pin-banner {
   position: absolute;
-  top: var(--space-3);
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
+  top: var(--motion-space-12);
+  inset-inline: var(--motion-space-12);
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--motion-space-12));
+  box-sizing: border-box;
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1-5) var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--surface-2);
-  border: 1px solid var(--accent-primary);
-  color: var(--text-0);
-  font-size: var(--text-xs);
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-6) var(--motion-space-8) var(--motion-space-6) var(--motion-space-12);
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-floating-surface);
+  box-shadow: var(--motion-shadow-md);
+  color: var(--motion-text);
+  font-size: var(--motion-text-xs);
+  overflow-wrap: anywhere;
+  cursor: default;
   pointer-events: auto;
 }
 
-.om-html-pin-cancel {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  text-decoration: underline;
+:root[data-motion-ui][data-motion-studio] .om-html-pin-cancel {
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: 0;
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+  color: var(--motion-text);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-html-pin-cancel:hover {
+  background: color-mix(in srgb, var(--motion-text) 15%, transparent);
 }
 
 .om-html-pin-dot {

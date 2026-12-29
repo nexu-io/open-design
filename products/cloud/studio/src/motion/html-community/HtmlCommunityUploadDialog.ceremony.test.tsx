@@ -92,6 +92,57 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     vi.restoreAllMocks();
   });
 
+  it.each(['Paste HTML', 'Agent MCP & CLI'])('replaces the file picker with %s and restores it on Back', async source => {
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider locale="en">
+        <HtmlCommunityUploadDialog open onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
+      </I18nProvider>);
+    });
+    const button = (label: string) => Array.from(document.querySelectorAll('button')).find(b => b.textContent === label);
+    await act(async () => button(source)!.click());
+    expect(document.querySelector('.om-html-drop-card')).toBeNull();
+    expect(document.querySelector('.om-html-alt-divider')).toBeNull();
+    if (source === 'Agent MCP & CLI') {
+      const code = document.querySelector('pre')!;
+      expect(code.classList.contains('om-html-mcp-code-wrap')).toBe(true);
+      expect(button('Continue to Publish')).toBeUndefined();
+      await act(async () => button('Copy')!.click());
+      expect(clipboardWrite).toHaveBeenCalledWith(code.textContent);
+    } else {
+      expect(document.querySelector('.om-html-paste-preview-stage')).not.toBeNull();
+      expect(button('Continue to Publish')).toBeDefined();
+    }
+    await act(async () => button('Back')!.click());
+    expect(document.querySelector('.om-html-drop-card')).not.toBeNull();
+    expect(document.querySelector('.om-html-alt-panel')).toBeNull();
+  });
+
+  it('stays on the paste step for plain text and accepts the corrected fragment immediately', async () => {
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider initialLocale="zh-CN">
+        <HtmlCommunityUploadDialog open initialHtml="hello world not html"
+          onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
+      </I18nProvider>);
+    });
+    const dialog = document.querySelector('.om-html-upload-popup')!;
+    const next = Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === '下一步')!;
+    await act(async () => next.click());
+    expect(dialog.getAttribute('data-step')).toBe('1');
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('至少一个有效的 HTML 标签');
+    expect(dialog.querySelector('iframe')).toBeNull();
+    const editor = dialog.querySelector('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(editor, '<div></div>');
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(dialog.querySelector('[role="alert"]')).toBeNull();
+    await act(async () => next.click());
+    expect(dialog.getAttribute('data-step')).toBe('2');
+    expect(dialog.querySelector('iframe')?.getAttribute('srcdoc')).toContain('<div></div>');
+  });
+
   it.each([false, true])('refreshes the file title unless manually edited (%s)', async edited => {
     await act(async () => {
       root = createRoot(container);

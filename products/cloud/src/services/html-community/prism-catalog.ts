@@ -8,7 +8,7 @@ import {
 import type { HtmlCommunityLocale } from '../../../shared/localized-html-community.ts';
 import { prismCatalogUrl } from '../../../shared/prism-publication.ts';
 import { createCloudHtmlCatalog } from './curated-catalog.ts';
-import { isSafeHtmlCommunityUrl, normalizeHtmlExploreSeoSlug } from './helpers.ts';
+import { isSafeHtmlCommunityUrl, normalizeHtmlExploreSeoSlug, normalizeHtmlTags } from './helpers.ts';
 import type { HtmlCatalogPort } from './ports.ts';
 
 export const HTML_COMMUNITY_PRISM_RESOURCE_ID = 'be62e358-5715-4cd3-ae05-c1108f7a1ca7';
@@ -256,7 +256,7 @@ export function parsePrismHtmlCommunityPublication(
       title: entry.title,
       description: entry.description,
       category: entry.category,
-      tags: entry.tags,
+      tags: normalizeHtmlTags(entry.tags),
       sourceKind: entry.sourceKind,
       deploymentMode: baseItem?.deploymentMode ?? 'builtin',
       shareUrl: entry.shareUrl,

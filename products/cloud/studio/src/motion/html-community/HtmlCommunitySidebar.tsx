@@ -7,6 +7,7 @@ import type {
   HtmlCommunityItem,
   HtmlCommunitySuggestedAuthor,
 } from '../../../../shared/html-community';
+import { localizedHtmlAuthorPath } from '../../../../shared/localized-html-community';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
@@ -216,7 +217,11 @@ export function HtmlCommunitySidebar({
                 const isFollowing = followedAuthors.has(author.authorId);
                 return (
                   <div key={author.authorId} className="om-html-author-row">
-                    <div className="om-html-author-left">
+                    <a
+                      className="om-html-author-left group"
+                      href={localizedHtmlAuthorPath(locale, author.authorId)}
+                      aria-label={author.authorName}
+                    >
                       <CreatorAvatar
                         authorId={author.authorId}
                         authorName={author.authorName}
@@ -225,7 +230,7 @@ export function HtmlCommunitySidebar({
                         size="md"
                       />
                       <div className="grid min-w-0">
-                        <span className="truncate text-xs font-semibold text-text-0">{author.authorName}</span>
+                        <span className="truncate text-xs font-semibold text-text-0 group-hover:underline">{author.authorName}</span>
                         <span className="om-html-author-meta">
                           <span className="om-html-cat-dot" data-category={author.primaryCategory} aria-hidden="true" />
                           <span className="truncate">
@@ -233,7 +238,7 @@ export function HtmlCommunitySidebar({
                           </span>
                         </span>
                       </div>
-                    </div>
+                    </a>
                     <Button
                       type="button"
                       size="sm"

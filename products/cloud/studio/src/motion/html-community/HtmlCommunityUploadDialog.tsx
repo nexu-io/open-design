@@ -47,6 +47,15 @@ function resolveProjectPreviewUrl(targetKind: string, targetId: string): string 
   return null;
 }
 
+function pastedHtmlError(kind: ReturnType<typeof normalizePastedHtmlDocument>['kind'], t: Translate) {
+  if (kind === 'empty') return t('Paste your HTML code before publishing.');
+  if (kind === 'invalid') return t('Include at least one valid HTML tag.');
+  if (kind === 'jsx_warning') {
+    return t('This looks like React/JSX code. Export it as a standalone .html file or .zip bundle to host directly.');
+  }
+  return null;
+}
+
 async function buildDeployRequestBody(params: {
   sourceTab: UploadSourceTab;
   htmlCode: string;
@@ -74,10 +83,8 @@ async function buildDeployRequestBody(params: {
 
   if (sourceTab === 'paste') {
     const analysis = normalizePastedHtmlDocument(htmlCode);
-    if (analysis.kind === 'empty') return { ok: false, error: t('Paste your HTML code before publishing.') };
-    if (analysis.kind === 'jsx_warning') {
-      return { ok: false, error: t('This looks like React/JSX code. Export it as a standalone .html file or .zip bundle to host directly.') };
-    }
+    const error = pastedHtmlError(analysis.kind, t);
+    if (error) return { ok: false, error };
     return { ok: true, body: { ...basePayload, mode: 'html', htmlContent: analysis.html } };
   }
 
@@ -262,7 +269,7 @@ export function HtmlCommunityUploadDialog({
       void analyzeAndStageFiles(initialFiles, { isStale: () => cancelled });
     } else if (trimmedInitialHtml) {
       const analysis = normalizePastedHtmlDocument(trimmedInitialHtml);
-      setLocalHtmlPreview(analysis.kind === 'jsx_warning' ? null : analysis.html);
+      setLocalHtmlPreview(analysis.kind === 'jsx_warning' ? null : analysis.html || null);
       if (!updatingItem) {
         setDraft(prev => ({
           ...prev,
@@ -299,7 +306,7 @@ export function HtmlCommunityUploadDialog({
 
   const draftPreview = useMemo(() => {
     if (sourceTab === 'paste') {
-      return { srcDoc: pastedAnalysis.kind !== 'empty' && pastedAnalysis.kind !== 'jsx_warning' ? pastedAnalysis.html : null, src: null };
+      return { srcDoc: pastedAnalysis.kind === 'jsx_warning' ? null : pastedAnalysis.html || null, src: null };
     }
     if (sourceTab === 'project' && selectedProject) {
       return { srcDoc: null, src: resolveProjectPreviewUrl(selectedProject.targetKind, selectedProject.targetId) };
@@ -343,12 +350,11 @@ export function HtmlCommunityUploadDialog({
   };
 
   const handleProceedFromPaste = () => {
-    if (!htmlCode.trim()) return setError(t('Paste your HTML code before publishing.'));
     const analysis = normalizePastedHtmlDocument(htmlCode);
-    if (analysis.kind === 'jsx_warning') {
-      return setError(t('This looks like React/JSX code. Export it as a standalone .html file or .zip bundle to host directly.'));
-    }
-    setError(null);
+    const validationError = pastedHtmlError(analysis.kind, t);
+    setError(validationError);
+    if (validationError) return;
+    setDebouncedHtmlCode(htmlCode);
     setLocalHtmlPreview(analysis.html);
     const nextTitle = draft.title.trim() || analysis.title || '';
     const nextDesc = draft.description.trim() || analysis.description || '';
@@ -513,7 +519,7 @@ export function HtmlCommunityUploadDialog({
                 onToggleSourceTab={tab => { setError(null); setSourceTab(prev => (prev === tab ? 'files' : tab)); }}
                 dragging={dragging} onDraggingChange={setDragging} analyzingBundle={analyzingBundle}
                 onFilesSelected={files => void analyzeAndStageFiles(files, { fireMicroConfetti: true })}
-                htmlCode={htmlCode} onHtmlCodeChange={setHtmlCode} onLoadSampleHtml={handleLoadSampleHtml}
+                htmlCode={htmlCode} onHtmlCodeChange={code => { setError(null); setHtmlCode(code); }} onLoadSampleHtml={handleLoadSampleHtml}
                 pastedAnalysis={pastedAnalysis} title={draft.title} category={draft.category}
                 projects={projects} selectedProjectKey={selectedProjectKey} onSelectProject={handleSelectProject} error={error}
               />
@@ -530,7 +536,7 @@ export function HtmlCommunityUploadDialog({
             )}
           </div>
 
-          {!submitting && ((step === 3 && Boolean(result)) || step === 2 || (step === 1 && sourceTab === 'paste')) && (
+          {!submitting && ((step === 3 && Boolean(result)) || step === 2 || (step === 1 && (sourceTab === 'paste' || sourceTab === 'mcp'))) && (
             <div className="om-html-upload-footer">
               {step === 3 && result ? (
                 <>
@@ -558,12 +564,14 @@ export function HtmlCommunityUploadDialog({
                 </>
               ) : (
                 <>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setSourceTab('files')}>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => { setError(null); setSourceTab('files'); }}>
                     <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
                   </Button>
-                  <Button type="button" variant="plain" className="om-html-warm-cta" onClick={handleProceedFromPaste}>
-                    <span>{t('Continue to Publish')}</span><RemixIcon name="arrow-right-line" size={14} />
-                  </Button>
+                  {sourceTab === 'paste' && (
+                    <Button type="button" variant="plain" className="om-html-warm-cta" onClick={handleProceedFromPaste}>
+                      <span>{t('Continue to Publish')}</span><RemixIcon name="arrow-right-line" size={14} />
+                    </Button>
+                  )}
                 </>
               )}
             </div>

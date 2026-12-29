@@ -26,6 +26,7 @@ import { finishHostedSignoutNavigation, isSigningOut, releaseHostedSignout, requ
 import { mergedSignoutEnabled, bindStudioSignoutOwner, noteOdSessionAccount, signOutMergedSiteAmrSessionBeforeNavigation, subscribeMergedSessionChanges, type MergedSessionSource, type MergedSessionState } from './odSessionChannel';
 import { isDesktopApp } from '../utils/platformHost';
 export { buildLoginUrl } from './accountLogin';
+import { AccountSignoutButton } from './SignoutConfirmation';
 import { Avatar } from 'open-design-ui/avatar';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -47,7 +48,7 @@ import { GITHUB_REPOSITORY } from './githubRepository';
 import { notifyProvidersChanged } from './useProviderDirectory';
 import { createOfferVisit, reportOfferClick, useOfferImpression, type OfferVisit } from './offerTracking';
 import { AccountOfferBadge } from './AccountOfferBadge';
-import { activeAccountOffer, buildCloudSubscriptionUrl, DEFAULT_CONSOLE_URL, MULTIMODAL_CAPABILITIES, setHostedSubscriptionAccount } from './accountOffer';
+import { activeAccountOffer, buildAccountSettingsBillingUrl, DEFAULT_CONSOLE_URL, MULTIMODAL_CAPABILITIES, setHostedSubscriptionAccount } from './accountOffer';
 import { ModelAvatar, SettingsError, SettingsLoading } from './settingsPrimitives';
 import { UserAvatar } from './UserAvatar';
 import offerStyles from './GenerationOffer.module.css';
@@ -1025,7 +1026,7 @@ export function AccountStatus({ account, busy: localBusy, action, showToast, ren
   const signInIcon = expired || failure
     ? (retry ? <RiRefreshLine size={17} /> : <RiLoginBoxLine size={17} />)
     : <span className="om-opendesign-mark" aria-hidden="true" />;
-  const signOut = <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => void action('logout')} disabled={busy} aria-busy={signingOut}>{signingOut ? t('Signing out…') : t('Sign out')}</Button>;
+  const signOut = <AccountSignoutButton busy={busy} signingOut={signingOut} onSignOut={() => void action('logout')} />;
   const signIn = <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={busy} onClick={() => void action('login', undefined, signInGuideEntryIdRef.current ?? signInGuideEntryId, showSignInGuide ? { v2Area: 'entitlement_gate' } : undefined)}>{signInIcon}{t(retry ? 'Retry' : expired || failure ? 'Sign in again' : 'Sign in with OpenDesign')}</Button>;
   // When the service cannot install the sign-in component itself, this command installs it where the service looks,
   // independent of the terminal's PATH; Retry then finds it without a restart.
@@ -1088,7 +1089,6 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
   const grantImageModel = defaultSignupGrantImageModel(signupGrant);
   function openBilling(billing: 'plan' | 'recharge') {
     if (billingRestricted) return;
-    const hookId = billing === 'plan' ? 'settings_subscription' : 'balance_gate_topup';
     const entryId = newTrackingId();
     trackV2ElementClicked(
       {
@@ -1102,15 +1102,7 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
       },
       { studio: 'none', workType: 'none' },
     );
-    const url = buildCloudSubscriptionUrl(
-      { hookId, entryId, studioId: 'account' },
-      account,
-      {
-        requireAuth: true,
-        billing,
-        ...(billing === 'plan' && plan ? { recommendedPlan: 'plus' as const, billingCycle: 'yearly' as const } : {}),
-      },
-    );
+    const url = buildAccountSettingsBillingUrl(billing, plan, account, entryId);
     void openExternalUrl(url).catch(() => toast.showToast(t('Unable to open billing'), 'error'));
   }
   const accountKey = `${account?.userId ?? email ?? ''}:${account?.activeWorkspace?.id ?? ''}`;

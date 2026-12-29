@@ -699,7 +699,12 @@ export class HtmlCommunityService extends HtmlModerationService {
             : profile.coverPreset,
         updatedAt: Date.now(),
       };
-      return { profile: await scopedStore.saveProfile(updated) };
+      const saved = await scopedStore.saveProfile(updated);
+      // The store adds a suffix when a default handle is taken. A handle the user typed must not change silently.
+      if (updated.handle !== profile.handle && saved.handle !== updated.handle) {
+        throw new HtmlCommunityError(409, 'HANDLE_TAKEN', 'That handle is already in use. Choose another handle.');
+      }
+      return { profile: saved };
     });
   }
 

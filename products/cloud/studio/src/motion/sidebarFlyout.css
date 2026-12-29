@@ -12,11 +12,11 @@
 }
 
 .om-app-sidebar-split:is(:hover, [data-open='true']) {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+  background: var(--om-sidebar-row-hover-bg);
 }
 
 .om-app-sidebar-split[data-active='true'] {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  background: var(--om-sidebar-row-active-bg);
 }
 
 .om-app-sidebar-new-task-wrap {
@@ -24,11 +24,11 @@
 }
 
 .om-app-sidebar-new-task-wrap:is(:hover, [data-open='true']) {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 9%, transparent), var(--motion-hover));
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), color-mix(in srgb, var(--motion-neutral-n0) 8%, transparent));
 }
 
 .om-app-sidebar-new-task-wrap[data-active='true'] {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 11%, transparent), var(--motion-chrome-active));
+  background: var(--om-sidebar-row-active-bg);
 }
 
 .om-app-sidebar-split:has(.om-app-sidebar-subitem) {

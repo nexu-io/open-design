@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { Hono, type MiddlewareHandler } from 'hono';
+import type { GameCard } from '../../shared/game-contract.ts';
 import { apiUrl, LEGACY_API_PREFIX } from '../../shared/api-paths.ts';
 import type { AuthEnv } from '../../src/auth/index.ts';
 import {
@@ -15,6 +16,7 @@ import {
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { isCloudError } from '../../src/contracts/errors.ts';
 import { parseConfig } from '../../src/infra/config.ts';
+import { PublicGameCatalog } from '../../src/routes/games/public-catalog.ts';
 import { createGamesRouter } from '../../src/routes/games/index.ts';
 import { createGamePlayRoutes } from '../../src/routes/games/play.ts';
 import {
@@ -1306,4 +1308,65 @@ describe('SC-2 Game Play Engine & Isolated Preview Token', () => {
     assert.equal(r3.status, 200);
     assert.equal(readCount, 1);
   });
+});
+
+it('keeps public card lists scoped to locale, publication and live visibility without mutating details', async t => {
+  const summary = {
+    id: 'space-race', title: 'Race', source: 'template', status: 'published', genre: 'racing',
+    style: null, setting: null, multiplayer: false, maxPlayers: 1, cover: null, playUrl: '/play/space-race',
+    plays: 0, likes: 0, dislikes: 0, reaction: 0, favorite: false, remixOf: null,
+    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+  } as const;
+  const card: GameCard = {
+    ...summary, description: 'Speed', controls: 'Tap',
+    i18n: { en: { title: 'Race' }, fr: { title: 'Course', description: 'Vitesse' }, de: { title: 'Rennen' } },
+  };
+  const gameIds = new Set([card.id]);
+  const root = { dir: '', fromPrism: true, publicationId: 'first', gameIds, cards: new Map([[card.id, card]]) };
+  const source = new BuiltinTemplateGameSource({ cacheDir: null, resolveTemplatesRoot: async () => root });
+  const catalog = new PublicGameCatalog(source);
+  const original = JSON.stringify(await source.catalog());
+  // Hold a completed visibility read while a later request observes a delisting.
+  const snapshot = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read = source.catalog.bind(source);
+  const reads = t.mock.method(source, 'catalog', async () => {
+    const result = await read();
+    snapshot.resolve();
+    await release.promise;
+    return result;
+  }, { times: 1 });
+  const first = catalog.cardList('en');
+  await snapshot.promise;
+  gameIds.clear();
+  const later = catalog.cardList(' EN ');
+  release.resolve();
+  await first;
+  assert.deepEqual(JSON.parse(await later).games, []);
+  assert.deepEqual(JSON.parse(await catalog.cardList('en')).games, []);
+  reads.mock.restore();
+  gameIds.add(card.id);
+  const [french, alias] = await Promise.all([catalog.cardList('fr'), catalog.cardList(' FR ')]);
+  assert.equal(alias, french);
+  assert.deepEqual(JSON.parse(await catalog.cardList('unsupported')).games, JSON.parse(await catalog.cardList('en')).games);
+  assert.deepEqual(JSON.parse(french).games, [{
+    ...summary, i18n: { fr: { title: 'Course' } },
+  }]);
+  assert.equal(await catalog.cardList('fr'), french);
+  assert.deepEqual(JSON.parse(await catalog.cardList('de')).games[0].i18n, { de: { title: 'Rennen' } });
+  assert.equal(JSON.stringify(await source.catalog()), original);
+  gameIds.clear();
+  assert.deepEqual(JSON.parse(await catalog.cardList('fr')).games, []);
+  root.publicationId = 'second';
+  gameIds.add(card.id);
+  root.cards.set(card.id, { ...card, title: 'New race' });
+  assert.equal(JSON.parse(await catalog.cardList('fr')).games[0].title, 'New race');
+
+  // Oversized projections are served but never retained.
+  root.publicationId = 'third';
+  const large = { ...card, title: '跑'.repeat(200_000) };
+  root.cards.set(card.id, large);
+  assert.equal(JSON.parse(await catalog.cardList('fr')).games[0].title, large.title);
+  large.title = 'Smaller';
+  assert.equal(JSON.parse(await catalog.cardList('fr')).games[0].title, large.title);
 });

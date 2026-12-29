@@ -55,7 +55,7 @@ function build11LocalePrismPublication(overrides: {
       title,
       description: `${title} interactive HTML creation (${studioLocale}).`,
       category: 'games',
-      tags: ['3d', 'arcade'],
+      tags: ['3D Art', '#arcade', 'Arcade'],
       sourceKind: 'game-template',
       shareUrl: '/html-explore/breakout-siege-3d',
       previewUrl: '/game-templates/breakout-siege-3d/index.html',
@@ -164,6 +164,7 @@ describe('HTML Explore Prism 11-locale consumer, clean 2-level slugs, and /zh ro
     const item = parsedA.items[0]!;
     assert.equal(item.slug, 'breakout-siege-3d');
     assert.equal(item.authorHandle, '@opendesign');
+    assert.deepEqual(item.tags, ['3d-art', 'arcade']);
     assert.equal(item.remixTarget?.mode, 'game');
     assert.equal(item.remixTarget?.templateId, 'breakout-siege-3d');
     assert.equal(item.publishedAt, parsedB.items[0]!.publishedAt);

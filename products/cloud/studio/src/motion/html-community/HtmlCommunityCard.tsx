@@ -6,7 +6,7 @@ import type {
   HtmlCommunitySortMode,
   HtmlRecommendReason,
 } from '../../../../shared/html-community';
-import { localizedHtmlCommunityPath } from '../../../../shared/localized-html-community';
+import { localizedHtmlAuthorPath, localizedHtmlCommunityPath } from '../../../../shared/localized-html-community';
 import { Menu, MenuItem, MenuSeparator } from '../../components/ui/Menu';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useI18n } from '../../i18n/I18n';
@@ -218,7 +218,7 @@ export function HtmlCommunityCard({
         )}
 
         <div className="om-html-card-meta">
-          <a className="om-html-card-author" href={`${localizedHtmlCommunityPath(locale)}?author=${encodeURIComponent(item.authorId)}`}>
+          <a className="om-html-card-author" href={localizedHtmlAuthorPath(locale, item.authorId)}>
             <CreatorAvatar
               authorId={item.authorId}
               authorName={item.authorName}

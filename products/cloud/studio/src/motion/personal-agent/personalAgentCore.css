@@ -58,8 +58,9 @@
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-empty-identity .om-pa-dot-orb {
-  width: 64px;
-  height: 60px;
+  --om-pa-greeting-size: clamp(80px, 16svh, 128px);
+  width: var(--om-pa-greeting-size);
+  height: var(--om-pa-greeting-size);
 }
 
 .om-pa-identity-stack,
@@ -77,7 +78,8 @@
 .om-pa-empty-identity {
   max-width: 100%;
   gap: var(--motion-space-4);
-  margin-bottom: var(--motion-space-4);
+  /* Reserve the wheel's lower edge even before opening so the heading stays put. */
+  margin-bottom: var(--motion-space-24);
 }
 
 .om-pa-identity-info {

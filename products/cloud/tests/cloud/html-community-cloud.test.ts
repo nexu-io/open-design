@@ -869,9 +869,10 @@ test('profile media reports a failed write without saving an unusable URL', asyn
 
 test('curated HTML frames use exact reviewed origins and creator pages filter public works', async () => {
   const { buildStudioDocumentSecurityHeaders } = await import('../../src/entrypoints/studio-document-headers.ts');
-  const headers = buildStudioDocumentSecurityHeaders({ enforce: true });
+  const headers = buildStudioDocumentSecurityHeaders({ enforce: true, htmlCommunityEnabled: true });
   const frames = headers['Content-Security-Policy'].split('; ').find(rule => rule.startsWith('frame-src '))!.split(' ');
   assert.ok(frames.includes('https://excalidraw.com'));
+  assert.ok(!buildStudioDocumentSecurityHeaders({ enforce: true })['Content-Security-Policy'].includes('https://excalidraw.com'));
   assert.ok(!frames.includes('https://canvas-gauges.com'));
   assert.ok(!frames.includes('https:') && !frames.includes('*'));
   const h = await createHarness();
@@ -957,3 +958,13 @@ for (const action of ['moderate', 'takedown']) {
     assert.equal(audit.mock.calls[0]!.arguments[0].actorId, 'reviewer');
   });
 }
+
+test('a handle the user typed is rejected when taken instead of being changed', async (t) => {
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const save = h.store.saveProfile.bind(h.store);
+  t.mock.method(h.store, 'saveProfile', (profile: Parameters<typeof save>[0]) =>
+    save(profile.handle === 'taken' ? { ...profile, handle: 'taken-user1' } : profile));
+  await assert.rejects(h.service.updateProfile(owner, { handle: 'taken' }), { status: 409, code: 'HANDLE_TAKEN' });
+  assert.equal((await h.service.updateProfile(owner, { handle: 'free-name' })).profile.handle, 'free-name');
+});

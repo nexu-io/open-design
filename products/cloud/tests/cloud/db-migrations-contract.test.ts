@@ -65,7 +65,7 @@ function stripSqlComments(sqlText: string): string {
 
 describe('Database migrations contract', () => {
   it('matches community tables across the schema, migration and live contract', async () => {
-    const communityMigrations = ['0040_html_community.sql', '0041_html_community_deployments.sql'];
+    const communityMigrations = ['0041_html_community.sql', '0042_html_community_deployments.sql'];
     const sql = stripSqlComments((await Promise.all(communityMigrations.map(file => readFile(path.join(MIGRATIONS_DIR, file), 'utf8')))).join('\n'));
     const created = [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?"(html_community_\w+)"/gi)].map(match => match[1]).sort();
     const expected = Object.values(communitySchema).map(table => getTableName(table)).sort();
@@ -332,7 +332,7 @@ describe('studio_products table', { skip: !ONLINE_DB_URL }, () => {
         try {
           const journal = JSON.parse(await readFile(JOURNAL_PATH, 'utf8'));
           // Recreate the pre-cloud HTML fork with the original timestamps and unchanged SQL.
-          const html = journal.entries.splice(40, 5);
+          const html = journal.entries.splice(41, 5);
           journal.entries.length = 35;
           if (legacy) {
             html.splice(1, 1); // SEO and cards occupied the next two slots before the ledger existed.

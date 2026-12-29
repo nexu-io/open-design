@@ -54,9 +54,16 @@ function resolveIframeSandbox(item: HtmlCommunityItem): string {
   return isUntrustedUserPreview(item) ? USER_PUBLISHED_IFRAME_SANDBOX : TRUSTED_EMBED_IFRAME_SANDBOX;
 }
 
+// This whiteboard references an undefined variable in its iframe-only callback.
+function opensWhiteboardExternally(item: HtmlCommunityItem): boolean {
+  return item.sourceKind === 'open-source' && item.slug === 'excalidraw-whiteboard'
+    && /^https:\/\/excalidraw\.com\/?$/i.test(item.previewUrl);
+}
+
 function resolveStageEmbedSrc(item: HtmlCommunityItem | null): string {
   const raw = item?.previewUrl || '';
   if (item?.sourceKind === 'open-source' && raw && !raw.startsWith('/')) {
+    if (opensWhiteboardExternally(item)) return '';
     if (!HTML_DEMO_FRAME_ORIGINS.some(origin => raw === origin || raw.startsWith(origin + '/'))) return '';
   }
   if (!raw || !item || !isUntrustedUserPreview(item) || !/(?:^|\/)share\/html(?:\/|$)/i.test(raw)) {
@@ -147,6 +154,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
   const wheelCooldownUntilRef = useRef(0);
   const pointerSwipeRef = useRef<{ id: number; startX: number; startY: number } | null>(null);
 
+  const canShowDetails = Boolean(activeItem || !fetchError);
   const embedSrc = resolveStageEmbedSrc(activeItem);
   const isVideoPreview = /\.(?:mp4|webm|mov)(?:[?#]|$)/i.test(embedSrc);
   const coverSrc = activeItem ? resolveHtmlCoverSrc(activeItem) : null;
@@ -284,10 +292,14 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
       <div className="om-html-detail-stage-bar">
         <div className="om-html-detail-bar-left">
           <IconButton type="button" size="sm" variant="plain" className="om-html-detail-bar-btn" aria-label={t('Close')} onClick={onClose} icon={<RemixIcon name="arrow-left-line" size={16} />} />
-          <Button type="button" variant="plain" className="om-html-detail-title-btn" data-active={asideOpen || undefined} aria-expanded={asideOpen} onClick={onToggleAside}>
-            <Dialog.Title render={<h1 />} className="om-html-detail-bar-title">{localizedTitle || t('Loading preview…')}</Dialog.Title>
-            <RemixIcon name="information-line" size={14} className="om-html-detail-title-cue" />
-          </Button>
+          {canShowDetails ? (
+            <Button type="button" variant="plain" className="om-html-detail-title-btn" data-active={asideOpen || undefined} aria-expanded={asideOpen} onClick={onToggleAside}>
+              <Dialog.Title render={<h1 />} className="om-html-detail-bar-title">{localizedTitle || t('Loading preview…')}</Dialog.Title>
+              <RemixIcon name="information-line" size={14} className="om-html-detail-title-cue" />
+            </Button>
+          ) : (
+            <Dialog.Title render={<h1 />} className="om-html-detail-bar-title">{fetchError}</Dialog.Title>
+          )}
           {activeItem && <span className="om-html-detail-bar-type">{t(CATEGORY_VISUAL_META[activeItem.category].label)}</span>}
         </div>
 
@@ -320,10 +332,10 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
             {embedSrc && !isVideoPreview && <MenuItem icon={<RemixIcon name={viewportIcon} size={14} />} onClick={handleToggleViewport}>{viewportLabel}</MenuItem>}
             <MenuItem icon={<RemixIcon name={isStageFullscreen ? 'fullscreen-exit-line' : 'fullscreen-line'} size={14} />} onClick={onToggleFullscreen}>{t(isStageFullscreen ? 'Exit full screen' : 'Full screen')}</MenuItem>
             {openTabHref && <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={openInNewTab}>{t('Open tab')}</MenuItem>}
-            <MenuSeparator />
+            {canShowDetails && <MenuSeparator />}
             {canCopyShareUrl && <MenuItem icon={<RemixIcon name={copied ? 'check-line' : 'link'} size={14} />} onClick={onCopyShareUrl}>{t(copied ? 'Copied' : 'Copy link')}</MenuItem>}
             {activeItem && <MenuItem icon={<RemixIcon name={bookmarked ? 'bookmark-fill' : 'bookmark-line'} size={14} />} onClick={onToggleBookmark}>{t(bookmarked ? 'Saved' : 'Save')}</MenuItem>}
-            <MenuItem icon={<RemixIcon name="information-line" size={14} />} onClick={onToggleAside}>{t('Details & Comments')}</MenuItem>
+            {canShowDetails && <MenuItem icon={<RemixIcon name="information-line" size={14} />} onClick={onToggleAside}>{t('Details & Comments')}</MenuItem>}
           </Menu>
         </div>
       </div>
@@ -365,15 +377,15 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                 )
               ) : activeItem ? (
                 <div className="om-html-detail-external">
-                  {coverSrc && <img src={coverSrc} alt={localizedTitle} className="om-html-detail-external-cover" />}
+                  {coverSrc && brokenCoverSrc !== coverSrc && <img src={coverSrc} alt={localizedTitle} className="om-html-detail-external-cover" onError={() => setBrokenCoverSrc(coverSrc)} />}
                   <RemixIcon name="external-link-line" size={24} />
                   <span>{t('This external creation opens in a separate tab.')}</span>
-                  {openTabHref && <a href={openTabHref} target="_blank" rel="noopener noreferrer" className="om-html-primary-btn">{t('Open external link')}</a>}
+                  {openTabHref && <a href={openTabHref} target="_blank" rel="noopener noreferrer" className="om-html-primary-btn">{t(opensWhiteboardExternally(activeItem) ? 'Open in new window' : 'Open external link')}</a>}
                 </div>
               ) : fetchError ? (
                 <div className="om-html-detail-external" role="alert">
-                  <RemixIcon name="error-warning-line" size={24} />
-                  <span>{fetchError || t('Could not load this creation.')}</span>
+                  <RemixIcon name="alert-line" size={24} />
+                  <span>{fetchError}</span>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     {feedNav.canSwitch && <Button type="button" variant="plain" className="om-html-card-primary-btn" onClick={feedNav.goNext}>{t('Next item')}</Button>}
                     <Button type="button" variant="primary" onClick={onClose}>{t('Close')}</Button>
@@ -384,10 +396,10 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
               {activeItem && (pin.pinMode || pin.pinnedComments.length > 0 || pin.pendingAnchor) && (
                 <div className="om-html-pin-layer" data-picking={pin.pinMode || undefined} onClick={pin.onStagePinClick}>
                   {pin.pinMode && (
-                    <div className="om-html-pin-banner" role="status">
+                    <div className="om-html-pin-banner" role="status" onClick={event => event.stopPropagation()}>
                       <RemixIcon name="chat-1-line" size={14} />
                       <span>{t('Click anywhere on the preview to pin a review comment')}</span>
-                      <Button type="button" variant="plain" className="om-html-pin-cancel" onClick={ev => { ev.stopPropagation(); pin.onCancelPinMode(); }}>{t('Cancel')}</Button>
+                      <Button type="button" variant="plain" size="sm" className="om-html-pin-cancel" onClick={pin.onCancelPinMode}>{t('Cancel')}</Button>
                     </div>
                   )}
                   {pin.pinnedComments.map((comment, idx) => (
@@ -476,14 +488,16 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
               </Tooltip>
               {(activeItem?.stats.likes ?? 0) > 0 && <span className="om-html-detail-rail-label" data-liked={liked || undefined}>{formatCompactMetric(activeItem!.stats.likes)}</span>}
             </div>
-            <div className="om-html-detail-rail-item" data-action="comments">
-              <Tooltip label={t('Details & Comments')} side="left">
-                <Button type="button" variant="plain" className="om-html-detail-rail-btn" data-active={asideOpen || undefined} aria-label={t('Details & Comments')} aria-pressed={asideOpen} onClick={onToggleAside}>
-                  <RemixIcon name={asideOpen ? 'chat-1-fill' : 'chat-1-line'} size={17} />
-                </Button>
-              </Tooltip>
-              {commentsCount > 0 && <span className="om-html-detail-rail-label" data-active={asideOpen || undefined}>{formatCompactMetric(commentsCount)}</span>}
-            </div>
+            {canShowDetails && (
+              <div className="om-html-detail-rail-item" data-action="comments">
+                <Tooltip label={t('Details & Comments')} side="left">
+                  <Button type="button" variant="plain" className="om-html-detail-rail-btn" data-active={asideOpen || undefined} aria-label={t('Details & Comments')} aria-pressed={asideOpen} onClick={onToggleAside}>
+                    <RemixIcon name={asideOpen ? 'chat-1-fill' : 'chat-1-line'} size={17} />
+                  </Button>
+                </Tooltip>
+                {commentsCount > 0 && <span className="om-html-detail-rail-label" data-active={asideOpen || undefined}>{formatCompactMetric(commentsCount)}</span>}
+              </div>
+            )}
             {activeItem?.allowRemix && (
               <div className="om-html-detail-rail-item" data-action="remix">
                 <Tooltip label={t('Remix')} side="left">
