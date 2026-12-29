@@ -1,5 +1,5 @@
 import { externalBillingTools, externalMediaTools, mediaApprovalGuide, signupCreditLimit, signupCreditPolicy } from './external-media-mcp.ts';
-import { externalGameTools } from './external-game-mcp.ts';
+import { externalGameTools, hostedDesignImport } from './external-game-mcp.ts';
 import { externalCatalogTools } from './external-social-catalog-mcp.ts';
 import { assetManageActions } from './capability-tools.ts';
 import { projectFileExample, projectFileInstruction } from './project-file-guide.ts';
@@ -13,7 +13,7 @@ import {
   isHostedOpenDesignIntegration, isStreamableHttpTransport,
   setupGuideUrl, setupReadmeUrl, setupSkillUrl, supportsChatgptCloud,
 } from './integration-info.ts';
-import type { ProductId } from './product-identity.ts';
+import { parseProductId, type ProductId } from './product-identity.ts';
 
 export * from './integration-info.ts';
 
@@ -99,12 +99,13 @@ export function buildCloudIntegrationInfo(options: {
 }): IntegrationInfo {
   const origin = options.publicOrigin.replace(/\/$/, '');
   const mcpUrl = `${origin}/mcp`;
+  const hosted = options.product === 'opengame';
   return {
     deployment: { type: 'cloud' },
     mcpProfile: 'phase1-cloud',
     templateSource: 'catalog',
     ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
-    name: options.product === 'opengame' ? 'OpenDesign' : 'OpenMotion',
+    name: hosted ? 'OpenDesign' : 'OpenMotion',
     version: options.version,
     previewUrl: origin,
     dataDirectory: options.workspaceId ? `workspace:${options.workspaceId}` : '',
@@ -115,13 +116,13 @@ export function buildCloudIntegrationInfo(options: {
         mode: options.authMode,
         oauth2: options.oauth2Enabled ?? true,
         pat: options.patEnabled ?? true,
-        devBypass: options.authMode === 'dev' && options.product !== 'opengame',
+        devBypass: options.authMode === 'dev' && !hosted,
         authorizationServerUrl: options.authorizationServerUrl ?? origin,
         resourceMetadataUrl:
           options.resourceMetadataUrl ?? `${origin}/.well-known/oauth-protected-resource/mcp`,
       },
     },
-    tools: options.product === 'opengame'
+    tools: hosted
       ? [...hostedOpenGameTools, ...options.tools.filter(tool => tool.name === 'opendesign_publish')].map(({ name, description }) => ({ name, description }))
       : options.tools,
   };
@@ -333,9 +334,8 @@ export function cloudMcpPostAuthorizationInstructions(
   productOrHelpUrl?: ProductId | string,
   helpUrlArg?: string,
 ) {
-  const isProduct = productOrHelpUrl === 'openmotion' || productOrHelpUrl === 'opengame';
-  const product: ProductId = isProduct ? productOrHelpUrl : 'openmotion';
-  const helpUrl = (isProduct ? helpUrlArg : productOrHelpUrl) ?? new URL('/mcp-setup', publicOrigin).href;
+  const product = parseProductId(productOrHelpUrl);
+  const helpUrl = (product ? helpUrlArg : productOrHelpUrl) ?? new URL('/mcp-setup', publicOrigin).href;
   const hostName = host ? hostNames[host] : null;
   const brandName = product === 'opengame' ? 'OpenDesign' : 'OpenMotion';
   if (locale === 'zh-CN') {
@@ -477,7 +477,13 @@ ${apiDiscoveryCommand(info)}
 
 ${info.tools.map(tool => `- ${tool.name}: ${tool.description}`).join('\n')}
 
-## Read one project file
+${isHostedOpenDesignIntegration(info) ? `## ${hostedDesignImport.title}
+
+${hostedDesignImport.prompt}
+
+${hostedDesignImport.help}
+
+` : ''}## Read one project file
 
 ${projectFileInstruction}
 
