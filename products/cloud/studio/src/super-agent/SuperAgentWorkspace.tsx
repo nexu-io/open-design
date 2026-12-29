@@ -7,7 +7,7 @@ import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { chatConflict } from '../utils/chatConflict';
-import { accountMismatch, draftRoute, holdRejectedDraft } from './rejectedChatDraft';
+import { accountMismatch, draftRoute, holdRejectedDraft, workspaceHandoffTarget } from './rejectedChatDraft';
 import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
@@ -915,14 +915,25 @@ export function SuperAgentWorkspace({
     setGameTemplateSeed({ id: ++handoffSeqRef.current, game: externalGameRemixSeed.game });
   }, [active, externalGameRemixSeed]);
   const returnRoute = draftRoute(chatId, studio);
-  const restoreRejectedDraft = useCallback((route: number, error: unknown, draft: Omit<SuperAgentDraftSeed, 'id'>) => {
+  const restoreRejectedDraft = useCallback((route: number, error: unknown, draft: Omit<SuperAgentDraftSeed, 'id'>, ownerEpoch: number) => {
     if (accountMismatch(error)) {
       holdRejectedDraft(returnRoute, draft);
       showConflict(error, draft.submission);
       return;
     }
-    if (composerScopeRef.current.route !== route || !showConflict(error, draft.submission, draft.text)) return;
-    setDraftSeed({ ...draft, id: ++handoffSeqRef.current, restoreOnly: true });
+    if (composerScopeRef.current.route !== route) return;
+    let submission = draft.submission;
+    if (ownerEpoch !== getPrivateAccountLeaveEpoch()) {
+      // The route survives an account change. Restore only for the same user in the workspace that rejected the send.
+      const target = workspaceHandoffTarget(error, submission, ownerEpoch);
+      submission = holdRejectedDraft(returnRoute, draft, target);
+      if (!target || !submission) {
+        showConflict(error, draft.submission);
+        return;
+      }
+    }
+    if (!showConflict(error, draft.submission, draft.text)) return;
+    setDraftSeed({ ...draft, submission, id: ++handoffSeqRef.current, restoreOnly: true });
   }, [returnRoute, showConflict]);
   const { pendingAutoSend, pendingAutoSends, setPendingAutoSends, holdHandoff } = useAutoSendQueue(composerRoute, returnRoute);
   const pendingExternalHandoff = usePendingSuperAgentHandoff();
@@ -2398,6 +2409,7 @@ export function SuperAgentWorkspace({
     // A late result can only update its original composer, including a draft materialized in place.
     const submission = meta?.submission ?? captureChatSubmission();
     const outgoingAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
+    const ownerEpoch = getPrivateAccountLeaveEpoch();
     const { key: sendScopeKey, route } = composerScopeRef.current;
     const scopeStillOwned = () => composerScopeRef.current.key === sendScopeKey;
     beginSending();
@@ -2484,7 +2496,7 @@ export function SuperAgentWorkspace({
       }
       if (accountMismatch(error) || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
         const { mode, requestId, hiddenInstructions, contextTags } = meta ?? {};
-        restoreRejectedDraft(route, error, { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments });
+        restoreRejectedDraft(route, error, { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments }, ownerEpoch);
         return !scopeStillOwned();
       }
       if (error instanceof Error && 'code' in error && error.code === 'MODEL_UNAVAILABLE') refreshRuntimes();
@@ -4341,6 +4353,7 @@ export function SuperAgentWorkspace({
   const handleUseGameInAgent = useCallback(async (artifact: SuperAgentArtifact, publicationId?: string, overrides?: GameRemixOverrides, firstPrompt?: string, previewGame?: GameCard) => {
     if (isMultiplayerGameArtifact(artifact) || remixingTrial.current) return;
     const submission = firstPrompt ? captureChatSubmission() : undefined;
+    const ownerEpoch = getPrivateAccountLeaveEpoch();
     const { route } = composerScopeRef.current;
     const gameId = artifact.projectId || (artifact.id.startsWith('game:') ? artifact.id.slice('game:'.length).split('@')[0] : '');
     if (gameId && isExternalEmbedRemixBlocked(gameId)) return;
@@ -4411,7 +4424,7 @@ export function SuperAgentWorkspace({
       } catch (error) {
         if (error instanceof AcceptedChatOutsideScope) return null;
         if (isUnauthorizedError(error) && openSuperAgentGuestSignIn({ cloud, hookId: 'session_expired_401', studioId: 'game' })) return null;
-        if (firstPrompt && (error as { current?: unknown })?.current) restoreRejectedDraft(route, error, { submission, text: firstPrompt, mode: 'game', attachments: copyAttachment && [copyAttachment] });
+        if (firstPrompt && (error as { current?: unknown })?.current) restoreRejectedDraft(route, error, { submission, text: firstPrompt, mode: 'game', attachments: copyAttachment && [copyAttachment] }, ownerEpoch);
         else showToast(error instanceof Error ? error.message : t('Could not remix template'), 'error', 'feedback');
         return null;
       } finally {
@@ -4773,7 +4786,7 @@ export function SuperAgentWorkspace({
         const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error);
         if (recovery) {
           if (recovery !== 'held' && composerScopeRef.current.route === composerRoute) {
-            return restoreRejectedDraft(composerRoute, error, recovery);
+            return restoreRejectedDraft(composerRoute, error, recovery, getPrivateAccountLeaveEpoch());
           }
           showConflict(error, payload.submission);
           return;
