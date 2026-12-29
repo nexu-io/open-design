@@ -338,7 +338,8 @@
     "Filter by type": "유형별 필터",
     "Sort projects": "프로젝트 정렬",
     "{shown} of {total}": "{shown} / {total}개",
-    "No design projects match your current search or filters.": "현재 검색 또는 필터 조건과 일치하는 디자인 프로젝트가 없습니다."
+    "No design projects match your current search or filters.": "현재 검색 또는 필터 조건과 일치하는 디자인 프로젝트가 없습니다.",
+    "Skill": "Skill"
   },
   "de": {
     "Prototype": "Prototyp",
