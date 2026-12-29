@@ -423,6 +423,7 @@
   "Test": "Test",
   "{count} Agents": "{count} Agents",
   "Connecting to {agent}…": "Connecting to {agent}…",
+  "Thinking": "생각 중",
   "Thinking…": "Thinking…",
   "Writing response…": "Writing response…",
   "Waiting for approval…": "Waiting for approval…",
@@ -1999,5 +2000,12 @@
   "Social template": "SNS 템플릿",
   "Creative notes (optional)": "크리에이티브 메모 (선택)",
   "Leave blank to follow the template, or describe your twist": "비워 두면 템플릿 그대로 제작되며, 원하는 변형을 적을 수도 있습니다",
-  "Create a video using the “{title}” template.": "“{title}” 템플릿으로 영상을 만들어 주세요."
+  "Create a video using the “{title}” template.": "“{title}” 템플릿으로 영상을 만들어 주세요.",
+  "Executing": "실행 중",
+  "Reading project files…": "프로젝트 파일 읽는 중…",
+  "Finished thinking": "생각 완료",
+  "Wrote {target}": "{target}에 기록함",
+  "Execution details ({count})": "실행 세부 정보({count}건)",
+  "Command failed": "명령 실행 실패",
+  "Tool result unavailable": "도구 결과를 받지 못했습니다"
 }

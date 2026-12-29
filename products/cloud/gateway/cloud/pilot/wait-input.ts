@@ -34,7 +34,7 @@ export type FinalPilotInput = Awaited<ReturnType<PilotWaitClient['waitForInput']
 
 type StreamProgressUpdate =
   | { kind: 'settled' }
-  | { kind: 'draft'; text: string; tools: readonly unknown[]; reset?: boolean };
+  | { kind: 'draft'; text: string; thinking?: string; tools: readonly unknown[]; reset?: boolean };
 
 export function createStreamActivityTracker() {
   let lastActivityAt = Date.now();
@@ -48,12 +48,12 @@ export function createStreamActivityTracker() {
       markActivity();
       return;
     }
-    if (update.reset && !update.text && update.tools.length === 0) {
+    if (update.reset && !update.text && !update.thinking && update.tools.length === 0) {
       // Pilot SDK yields synthetic empty reset drafts on every 15s SSE idle reconnect;
       // ignore empty reconnect resets so the processing idle watchdog still fires on stalled turns.
       return;
     }
-    const signature = JSON.stringify([update.text, update.tools]);
+    const signature = JSON.stringify([update.text, update.thinking, update.tools]);
     if (signature !== lastDraftSignature) {
       lastDraftSignature = signature;
       markActivity();

@@ -132,7 +132,8 @@ export type AgentRunDispatch = {
 export type AgentRunEvent =
   | { type: 'thread.started'; threadId: string }
   | { type: 'status.update'; phase: SuperAgentTurnActivity['phase']; label?: string; activeToolName?: string }
-  | { type: 'reasoning.delta'; messageId?: string; delta: string }
+  | { type: 'reasoning.delta'; messageId?: string; delta: string; replace?: boolean }
+  | { type: 'reasoning.discard'; messageId: string }
   | { type: 'reasoning.complete'; messageId?: string; text: string; durationMs?: number }
   | { type: 'plan.update'; entries: SuperAgentPlanEntry[] }
   | { type: 'usage.update'; usage: SuperAgentUsage; cumulative?: boolean }

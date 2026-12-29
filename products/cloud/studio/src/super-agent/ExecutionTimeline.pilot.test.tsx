@@ -1,0 +1,372 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SuperAgentChat } from '../../../shared/super-agent';
+import { I18nProvider } from '../i18n/I18n';
+import { ExecutionTimeline } from './ExecutionTimeline';
+
+vi.mock('../motion/gatewayClient', () => ({ gatewayRequest: vi.fn(async () => ({ state: 'signed-out', consoleUrl: '' })) }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let container: HTMLDivElement | null = null;
+
+afterEach(async () => {
+  if (root) {
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+  }
+  container?.remove();
+  container = null;
+});
+
+const timelineCallbacks = {
+  onOpenArtifactId: () => {},
+  onPreviewAttachment: () => {},
+  onCopyText: () => {},
+  onApprove: () => {},
+};
+
+describe('Pilot execution timeline', () => {
+  async function render(node: React.ReactNode) {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(<I18nProvider initialLocale="en">{node}</I18nProvider>);
+    });
+  }
+
+  it('shows the active Pilot step, follows only at the bottom and folds the persisted record', async () => {
+    const now = Date.now();
+    const chat: SuperAgentChat = {
+      id: 'timer', title: 'Timer', model: 'default', reasoning: 'default', permissionMode: 'on-request',
+      createdAt: now, updatedAt: now, artifacts: [], approvals: [], engine: 'pilot', intent: 'website', state: 'running',
+      turnActivity: { phase: 'thinking', startedAt: now, updatedAt: now },
+      messages: [{ id: 'u', role: 'user', text: 'Create a timer', createdAt: now }],
+    };
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const show = async () => act(async () => root!.render(
+      <I18nProvider initialLocale="en">
+        <ExecutionTimeline {...timelineCallbacks} chat={structuredClone(chat)} busy={chat.state === 'running'} sending={false} />
+      </I18nProvider>,
+    ));
+    await show();
+    const summary = () => container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!;
+    const thought = () => container!.querySelector<HTMLButtonElement>('.om-sa-reasoning-trigger')!;
+    expect(summary().getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('.om-sa-live-reply-phase')).toBeTruthy();
+    expect(summary().textContent).toContain('Executing');
+    expect(thought()).toBeNull();
+    chat.turnActivity!.phase = 'connecting';
+    chat.turnActivity!.label = 'private-provider/model';
+    await show();
+    expect(container.textContent).not.toContain('private-provider');
+    chat.turnActivity!.phase = 'thinking';
+    chat.messages.push({ id: 'r', role: 'reasoning', text: 'Plan', status: 'streaming', createdAt: now });
+    await show();
+    expect(thought()?.textContent).toBe('Thinking');
+    expect(thought().getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('.om-sa-live-reply-phase')).toBeNull();
+    await act(async () => thought().click());
+    expect(summary().getAttribute('aria-expanded')).toBe('true');
+    expect(thought().getAttribute('aria-expanded')).toBe('false');
+    chat.messages[1]!.text += ' for';
+    await show();
+    expect(container.querySelector('.om-sa-reasoning-body')).toBeNull();
+    await act(async () => thought().click());
+    const body = container.querySelector<HTMLElement>('.om-sa-reasoning-body')!;
+    expect(body.textContent).toBe('Plan for');
+    expect(thought().getAttribute('aria-controls')).toBe(body.id);
+    Object.defineProperties(body, { scrollHeight: { value: 480 }, clientHeight: { value: 96 } });
+    chat.messages[1]!.text += ' the timer';
+    await show();
+    expect(body.scrollTop).toBeGreaterThanOrEqual(384);
+    body.scrollTop = 10;
+    body.dispatchEvent(new Event('scroll'));
+    chat.messages[1]!.text += ' layout';
+    await show();
+    expect(body.scrollTop).toBe(10);
+    chat.messages[1] = { ...chat.messages[1]!, status: 'completed', durationMs: 2100 };
+    chat.messages.push({ id: 'note', role: 'assistant', phase: 'commentary', text: 'Build the dial', createdAt: now + 2100 },
+      { id: 't', role: 'tool', text: 'read', createdAt: now + 2200,
+        toolEvent: { callId: 'c', tool: 'read', label: 'Read', category: 'file_read', status: 'completed', summary: 'index.html', durationMs: 320, startedAt: now + 2200 } });
+    await show();
+    expect(thought().getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('.om-sa-reasoning-body')).toBeNull();
+    const items = () => container!.querySelector('.om-sa-work-items')!;
+    expect(items().textContent).toMatch(/2.1s.*Build the dial.*index.html.*320ms/);
+    const previous = thought();
+    await act(async () => previous.click());
+    expect(container.querySelector('.om-sa-reasoning-body')?.textContent).toContain('Plan for the timer layout');
+    chat.messages.push({ id: 't2', role: 'tool', text: 'read', createdAt: now + 2600,
+      toolEvent: { callId: 'c2', tool: 'read', label: 'Read', category: 'file_read', status: 'running', startedAt: now + 2600 } });
+    chat.turnActivity!.phase = 'tool';
+    await show();
+    expect(items().textContent).toMatch(/index.html.*Reading project files/);
+    expect(items().querySelector('.om-sa-live-reply-phase')).toBeNull();
+    chat.messages[4]!.toolEvent!.status = 'completed';
+    chat.turnActivity!.phase = 'thinking';
+    chat.messages.push({ id: 'n', role: 'assistant', phase: 'commentary', text: 'Check the dial', createdAt: now + 2700 });
+    await show();
+    expect(items().textContent).toContain('Check the dial');
+    chat.messages.push({ id: 'r2', role: 'reasoning', text: 'Second thought', status: 'streaming', createdAt: now + 2800 });
+    await show();
+    expect(thought()).toBe(previous);
+    expect(previous.getAttribute('aria-expanded')).toBe('true');
+    expect(items().querySelectorAll('.om-sa-reasoning-trigger')).toHaveLength(2);
+    expect(items().textContent).toMatch(/Plan for the timer layout.*Build the dial.*index.html.*Check the dial.*Second thought/);
+    expect(items().querySelector('.om-sa-reasoning-body[data-live]')?.textContent).toBe('Second thought');
+    await act(async () => previous.click());
+    expect(items().querySelectorAll('.om-sa-reasoning-body')).toHaveLength(1);
+    chat.turnActivity!.plan = [{ status: 'in_progress', content: 'Review spacing' }];
+    await show();
+    expect(items().textContent?.match(/Review spacing/g)).toHaveLength(1);
+    chat.messages[6]!.status = 'completed';
+    chat.messages[6]!.durationMs = 0;
+    chat.messages[0]!.durationMs = 8000;
+    chat.messages.push({ id: 'w', role: 'tool', text: 'write', createdAt: now + 2900,
+      toolEvent: { callId: 'w', tool: 'write', label: 'Created index.html', category: 'file_write',
+        fileOp: { action: 'create', path: 'index.html' }, status: 'completed', startedAt: now + 2900 } });
+    chat.state = 'idle';
+    chat.turnActivity = undefined;
+    chat.messages.push({ id: 'a', role: 'assistant', text: 'Done', createdAt: now + 3000 });
+    await show();
+    expect(summary().getAttribute('aria-expanded')).toBe('false');
+    expect(summary().textContent).toContain('Completed');
+    chat.messages.push({ id: 'followup', role: 'user', text: 'Change the title', createdAt: now + 9000 });
+    await show();
+    expect(summary().textContent).toMatch(/8 sec/);
+    expect(container.textContent).toContain('Done');
+    await act(async () => summary().click());
+    expect(container.querySelectorAll('.om-sa-reasoning-trigger')).toHaveLength(2);
+    expect(items().textContent).toMatch(/Finished thinking.*Wrote index.html/);
+    await act(async () => thought().click());
+    expect(container.querySelector('.om-sa-reasoning-body')?.textContent).toContain('Plan for the timer layout');
+  });
+
+  it('follows appended Pilot steps until the reader scrolls up and starts replay at the top', async () => {
+    const now = Date.now();
+    const chat: SuperAgentChat = {
+      id: 'scroll', title: 'Timer', model: 'default', reasoning: 'default', permissionMode: 'on-request',
+      createdAt: now, updatedAt: now, artifacts: [], approvals: [], engine: 'pilot', intent: 'website', state: 'running',
+      messages: [{ id: 'u', role: 'user', text: 'Create a timer', createdAt: now }],
+    };
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const show = async () => act(async () => root!.render(
+      <I18nProvider initialLocale="en">
+        <ExecutionTimeline {...timelineCallbacks} chat={structuredClone(chat)} busy={chat.state === 'running'} sending={false} />
+      </I18nProvider>,
+    ));
+    const append = () => {
+      const id = String(chat.messages.length);
+      chat.messages.push({ id, role: 'reasoning', text: id, status: 'completed', createdAt: now + Number(id) });
+      return show();
+    };
+    await append();
+    const items = () => container!.querySelector<HTMLDivElement>('.om-sa-work-items')!;
+    const summary = () => container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!;
+    const list = items();
+    let height = 480;
+    Object.defineProperties(list, { scrollHeight: { get: () => height }, clientHeight: { value: 240 } });
+    const scroll = (top: number) => {
+      list.scrollTop = top;
+      list.dispatchEvent(new Event('scroll'));
+    };
+    await append();
+    expect(list.scrollTop).toBeGreaterThanOrEqual(240);
+    scroll(40);
+    height += 60;
+    await append();
+    expect(list.scrollTop).toBe(40);
+    scroll(300);
+    height += 60;
+    await append();
+    expect(list.scrollTop).toBeGreaterThanOrEqual(360);
+    chat.state = 'idle';
+    chat.messages.push({ id: 'a', role: 'assistant', text: 'Done', createdAt: now + 9000 });
+    await show();
+    expect(summary().getAttribute('aria-expanded')).toBe('false');
+    await act(async () => summary().click());
+    expect(items().scrollTop).toBe(0);
+    expect(items().querySelectorAll('.om-sa-reasoning-row')).toHaveLength(4);
+  });
+
+  it('folds anonymous work in place without swallowing live thinking, progress, results or failures', async () => {
+    const now = Date.now();
+    const chat: SuperAgentChat = {
+      id: 'actions', title: 'Check', model: 'default', permissionMode: 'auto', state: 'running',
+      createdAt: now, updatedAt: now, artifacts: [], approvals: [], engine: 'pilot', intent: 'coding',
+      messages: [{ id: 'u', role: 'user', text: 'Review the project', createdAt: now }],
+    };
+    const command = (id: string, status: 'running' | 'completed' | 'failed', label = 'Executed command') => ({
+      id, role: 'tool' as const, text: 'bash', createdAt: now,
+      toolEvent: { callId: id, tool: 'bash', category: 'command' as const, command: 'tool ' + id,
+        startedAt: now, label, status, outputPreview: 'output-' + id },
+    });
+    const thought = { id: 'r', role: 'reasoning' as const, text: 'Next question', status: 'streaming' as const, createdAt: now };
+    chat.messages.push(command('a', 'completed'), thought);
+    const view = () => <ExecutionTimeline {...timelineCallbacks} chat={structuredClone(chat)} busy sending={false} />;
+    await render(view());
+    const update = () => act(async () => root!.render(<I18nProvider initialLocale="en">{view()}</I18nProvider>));
+    const groups = () => container!.querySelectorAll<HTMLButtonElement>('[data-group-kind="commands"] > button');
+    const first = groups()[0]!;
+    expect(first?.textContent).toContain('Execution details');
+    expect(container!.querySelector('.om-sa-reasoning-body[data-live]')?.textContent).toBe(thought.text);
+    chat.messages[2] = { ...thought, status: 'completed' };
+    chat.messages.push(command('b', 'running'));
+    await update();
+    expect(groups()[0]).toBe(first);
+    expect(groups()).toHaveLength(1);
+    expect(first.textContent).toContain('2');
+    expect(first.querySelector('[data-status="running"]')).toBeTruthy();
+    expect(container!.textContent).not.toMatch(/tool a|output-a|Next question/);
+    await act(async () => first.click());
+    const details = container!.querySelector('.om-sa-prep-group-items')!;
+    expect(details.textContent).toMatch(/tool a.*Finished thinking.*tool b/);
+    await act(async () => details.querySelector<HTMLButtonElement>('.om-sa-reasoning-trigger')!.click());
+    expect(details.textContent).toContain(thought.text);
+    chat.messages[3] = command('b', 'completed');
+    chat.messages.push(command('c', 'completed', 'Inspect release changes'),
+      command('d', 'completed'),
+      { id: 'note', role: 'assistant', text: 'Checking the preview', phase: 'commentary', createdAt: now },
+      command('e', 'failed'), command('f', 'completed'));
+    await update();
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    expect(first.querySelector('[data-status="running"]')).toBeNull();
+    expect(groups()).toHaveLength(3);
+    expect(container!.textContent).toMatch(/Inspect release changes.*Checking the preview.*Command failed/);
+    expect(container!.textContent).not.toContain('output-e');
+  });
+
+  it('keeps failed Pilot work accessible after a manual collapse and hides raw JSON or redundant Kernel v2 enum summaries (OPEND-6920)', async () => {
+    const now = Date.now();
+    const chat: SuperAgentChat = {
+      id: 'chat-pilot-digest-clean',
+      title: 'Tile Match',
+      engine: 'pilot',
+      runtimeId: 'service:pilot',
+      model: 'vela/claude-sonnet-4-5',
+      permissionMode: 'auto',
+      state: 'running',
+      createdAt: now - 15_000,
+      updatedAt: now,
+      turnActivity: { phase: 'thinking', startedAt: now - 15_000, updatedAt: now },
+      messages: [
+        { id: 'u1', role: 'user', text: 'Make a tile match puzzle', createdAt: now - 15_000 },
+        {
+          id: 'a1',
+          role: 'assistant',
+          text: 'I will build an original tile-matching game first.',
+          phase: 'commentary',
+          status: 'completed',
+          createdAt: now - 14_000,
+        },
+        {
+          id: 'tool:c1',
+          role: 'tool',
+          text: 'opendesign_project_write',
+          createdAt: now - 12_000,
+          toolEvent: {
+            callId: 'c1',
+            tool: 'opendesign_project_write',
+            label: 'Created interactive game project',
+            status: 'completed',
+            category: 'mcp',
+            summary: '{"ok":true,"projectId":"legacy-raw-json"}',
+            startedAt: now - 12_000,
+            finishedAt: now - 11_000,
+            durationMs: 1_000,
+          },
+        },
+        {
+          id: 'tool:c2',
+          role: 'tool',
+          text: 'opendesign_project_write',
+          createdAt: now - 10_000,
+          toolEvent: {
+            callId: 'c2',
+            tool: 'opendesign_project_write',
+            label: 'Updated game status',
+            status: 'completed',
+            category: 'mcp',
+            summary: 'set_status',
+            startedAt: now - 10_000,
+            finishedAt: now - 9_500,
+            durationMs: 500,
+          },
+        },
+        {
+          id: 'tool:check', role: 'tool', text: 'bash', createdAt: now - 9500,
+          toolEvent: { callId: 'check', tool: 'bash', label: 'Executed command', category: 'command',
+            command: 'ls', status: 'failed', summary: 'shell-output-raw', outputPreview: 'shell-output-raw',
+            startedAt: now - 9500, durationMs: 218 },
+        },
+        {
+          id: 'tool:c3',
+          role: 'tool',
+          text: 'generate_media',
+          createdAt: now - 9_000,
+          toolEvent: {
+            callId: 'c3',
+            tool: 'generate_media',
+            label: 'Generated image',
+            status: 'failed',
+            category: 'media',
+            summary: '[media_error:quota] Out of credit',
+            startedAt: now - 9_000,
+            finishedAt: now - 8_500,
+            durationMs: 500,
+          },
+        },
+      ],
+      artifacts: [],
+      approvals: [],
+    };
+
+    await render(
+      <I18nProvider initialLocale="zh-CN">
+        <ExecutionTimeline
+          chat={chat}
+          busy
+          sending={false}
+          onOpenArtifactId={vi.fn()}
+          onPreviewAttachment={vi.fn()}
+          onCopyText={vi.fn()}
+          onApprove={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(container!.querySelector('.om-sa-work-items')).toBeTruthy();
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!.click();
+    });
+    expect(container!.querySelector('.om-sa-work-items')).toBeNull();
+    expect(container!.querySelector('.om-sa-live-digest')).toBeNull();
+    expect(container!.querySelector('.om-sa-work-pill')).toBeTruthy();
+
+    // Expanding L2 hides legacy raw JSON and redundant Kernel v2 action summaries, while preserving bracketed errors
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!.click();
+    });
+    const expanded = container!.querySelector('.om-sa-work-items');
+    expect(expanded).not.toBeNull();
+    expect(expanded!.textContent).not.toContain('legacy-raw-json');
+    expect(expanded!.textContent).not.toContain('set_status');
+    expect(expanded!.textContent).toContain('[media_error:quota] Out of credit');
+    expect(expanded!.textContent).toContain('命令执行失败');
+    expect(expanded!.textContent).not.toContain('shell-output-raw');
+    const command = expanded!.querySelector<HTMLElement>('[data-category="command"]')!.closest('button')!;
+    await act(async () => command.click());
+    expect(expanded!.querySelector('.om-sa-tool-body')?.textContent).toContain('shell-output-raw');
+  });
+});

@@ -423,6 +423,7 @@
   "Test": "Test",
   "{count} Agents": "{count} Agents",
   "Connecting to {agent}…": "Connecting to {agent}…",
+  "Thinking": "Pensando",
   "Thinking…": "Thinking…",
   "Writing response…": "Writing response…",
   "Waiting for approval…": "Waiting for approval…",
@@ -2005,5 +2006,12 @@
   "Social template": "Modelo social",
   "Creative notes (optional)": "Notas criativas (opcional)",
   "Leave blank to follow the template, or describe your twist": "Deixe em branco para seguir o modelo ou descreva sua variação",
-  "Create a video using the “{title}” template.": "Crie um vídeo usando o modelo “{title}”."
+  "Create a video using the “{title}” template.": "Crie um vídeo usando o modelo “{title}”.",
+  "Executing": "Em execução",
+  "Reading project files…": "Lendo arquivos do projeto…",
+  "Finished thinking": "Raciocínio concluído",
+  "Wrote {target}": "Gravou {target}",
+  "Execution details ({count})": "Detalhes da execução ({count})",
+  "Command failed": "Falha no comando",
+  "Tool result unavailable": "Resultado da ferramenta indisponível"
 }

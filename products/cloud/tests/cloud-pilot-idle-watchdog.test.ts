@@ -62,8 +62,8 @@ class FakePilot {
     this.notify();
   }
 
-  emitDraft(text: string, tools: unknown[] = [], reset = false) {
-    this.drafts.push({ kind: 'draft', text, tools: tools as any, reset });
+  emitDraft(text: string, tools: unknown[] = [], reset = false, thinking?: string) {
+    this.drafts.push({ kind: 'draft', text, tools: tools as any, reset, thinking });
     this.notify();
   }
 
@@ -329,20 +329,23 @@ test('pilot turn: synthetic SDK reconnect-reset drafts do not defeat the process
   }
 });
 
-test('pilot turn: substantive changing draft progress resets the processing idle watchdog (OPEND-7590)', async () => {
-  const { chat, pilot, deps } = turnSetup();
-  pilot.initialInputState = 'processing';
-  deps.processingIdleTimeoutMs = 80;
-  const running = runPilotTurn({ chat }, input, deps);
-  await until(() => pilot.sent.length === 1, 'input sent');
-  for (let i = 1; i <= 4; i += 1) {
-    await delay(30);
-    pilot.emitDraft(`Generating chunk ${i}`, [], false);
-  }
-  assert.equal(pilot.cancels, 0, 'changing draft tokens must keep resetting the idle watchdog');
-  pilot.finish(sendId, 'completed');
-  assert.deepEqual(await running, { state: 'idle' });
-});
+for (const field of ['text', 'thinking']) {
+  test('pilot turn: changing ' + field + ' keeps the input active', async () => {
+    const { chat, pilot, deps } = turnSetup();
+    pilot.initialInputState = 'processing';
+    deps.processingIdleTimeoutMs = 80;
+    const running = runPilotTurn({ chat }, input, deps);
+    await until(() => pilot.sent.length === 1, 'input sent');
+    for (let i = 1; i <= 4; i += 1) {
+      await delay(30);
+      if (field === 'text') pilot.emitDraft('Generating ' + i);
+      else pilot.emitDraft('', [], true, 'Thinking ' + i);
+    }
+    assert.equal(pilot.cancels, 0, 'changing draft tokens must keep resetting the idle watchdog');
+    pilot.finish(sendId, 'completed');
+    assert.deepEqual(await running, { state: 'idle' });
+  });
+}
 
 test('pilot turn: definitive no-approval errors (404 not_found / 403 approval_actor_forbidden / 4xx http_error) cancel stalled auto-mode turns immediately instead of resetting idle timer (OPEND-8683)', async () => {
   for (const err of [
