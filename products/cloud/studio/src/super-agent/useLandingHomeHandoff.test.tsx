@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalAgent } from '../../../shared/local-agents';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
-import { clearPrivateAccountStorage } from '../motion/privateAccountStorage';
+import { clearPrivateAccountStorage, STUDIO_LOGOUT_REVISION } from '../motion/privateAccountStorage';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import type { AgentSelection } from './ConversationStream';
-import { LANDING_HOME_HANDOFF_POINTER_KEY } from './landingHomeHandoff';
+import { clearLandingHomeHandoffPointer, LANDING_HOME_HANDOFF_POINTER_KEY } from './landingHomeHandoff';
 import { buildAutoSendTurnPayload } from './optimisticHandoff';
 import { landingSubmissionGuard, useLandingHomeHandoff } from './useLandingHomeHandoff';
 
@@ -119,6 +119,7 @@ describe('useLandingHomeHandoff', () => {
     root = createRoot(container);
     vi.clearAllMocks();
     safeSessionStorage()?.clear();
+    safeLocalStorage()?.removeItem(STUDIO_LOGOUT_REVISION);
     mocks.currentHref = 'https://open-design.ai/studio/agent?home_handoff=h-model-1&auto_send=1&prompt=fallback+prompt';
   });
 
@@ -129,6 +130,153 @@ describe('useLandingHomeHandoff', () => {
     container.remove();
     vi.restoreAllMocks();
     mocks.cloud = true;
+  });
+
+  async function renderLanding(chatId: string | null = null) {
+    const onNotice = vi.fn();
+    const onExpired = vi.fn();
+    const applyPendingHandoff = vi.fn();
+    const onChatIdChange = vi.fn(() => { mocks.currentHref = 'https://open-design.ai/studio/agent'; });
+    function Harness() {
+      const [selection, setSelection] = useState<AgentSelection>({ engine: 'pilot', model: 'default', reasoning: 'default' });
+      useLandingHomeHandoff({
+        active: true, agents: [], agentsLoaded: true, chatId, cloudGuest: false, cloudAccountEpoch: 1,
+        selection, setSelection, markModelPicked: vi.fn(), routedChatIdRef: useRef(chatId),
+        onChatIdChange, applyPendingHandoff, onNotice, onExpired,
+      });
+      return null;
+    }
+    await act(async () => { root.render(<Harness />); });
+    await flush();
+    return { onNotice, onExpired, applyPendingHandoff, onChatIdChange };
+  }
+
+  function mockDraft(ownerKind?: string) {
+    const record = {
+      id: 'h-model-1', createdAt: Date.now(), ...(ownerKind ? { ownerKind } : {}),
+      ownerAccountId: ownerKind === 'authenticated' ? 'first' : null, rolloutAutoSend: true,
+      prompt: 'private', files: [new File(['private'], 'private.txt')], media: {},
+    };
+    mocks.readLandingHomeHandoff.mockResolvedValue(record);
+    mocks.claimLandingHomeHandoff.mockResolvedValue({ status: 'claimed', record, canAutoSend: true });
+    mocks.uploadSuperAgentFile.mockResolvedValue({ id: 'file', kind: 'file', title: 'private.txt' });
+    mocks.readHostedAccountSummary.mockResolvedValue({
+      state: 'signed-in', userId: 'user', appUserId: 'first', activeWorkspace: { id: 'workspace' },
+    });
+    return record;
+  }
+
+  function saveGuestDraft() {
+    const record = mockDraft('guest');
+    const storage = safeLocalStorage()!;
+    const logout = () => clearPrivateAccountStorage(storage, true);
+    logout(); // A sign-out before the draft was written must not block this login.
+    safeSessionStorage()?.setItem(LANDING_HOME_HANDOFF_POINTER_KEY, JSON.stringify({
+      id: record.id, createdAt: record.createdAt, logoutRevision: storage.getItem(STUDIO_LOGOUT_REVISION),
+    }));
+    mocks.currentHref = 'https://open-design.ai/studio/agent?home_handoff=h-model-1';
+    return { record, logout };
+  }
+
+  it.each([false, true])('restores a guest draft once for the original login with auto-send %s', async autoSend => {
+    const { record } = saveGuestDraft();
+    record.rolloutAutoSend = autoSend;
+    mocks.deleteLandingHomeHandoff.mockImplementationOnce(async id => clearLandingHomeHandoffPointer(id));
+    const { applyPendingHandoff } = await renderLanding();
+    expect(applyPendingHandoff).toHaveBeenCalledTimes(1);
+    expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      prompt: 'private', autoSend, attachments: [{ id: 'file', kind: 'file', title: 'private.txt' }],
+    }));
+    const guard = landingSubmissionGuard(mocks.holdSuperAgentHandoff.mock.calls[0]![0]);
+    if (autoSend) {
+      expect(await guard!()).toBe(true);
+      expect(await guard!()).toBe(false);
+    } else expect(guard).toBeUndefined();
+    await renderLanding();
+    expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledTimes(1);
+    expect(mocks.uploadSuperAgentFile).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteLandingHomeHandoff).toHaveBeenCalledExactlyOnceWith(record.id);
+  });
+
+  it.each(['before lookup', 'during lookup', 'during claim'])('blocks the next account after sign-out %s', async stage => {
+    const { record, logout } = saveGuestDraft();
+    if (stage === 'before lookup') logout();
+    mocks.readHostedAccountSummary.mockImplementation(async () => {
+      if (stage === 'during lookup') logout();
+      return { state: 'signed-in', userId: 'other', appUserId: 'second', activeWorkspace: { id: 'other' } };
+    });
+    if (stage === 'during claim') mocks.claimLandingHomeHandoff.mockImplementationOnce(async () => {
+      logout();
+      return { status: 'claimed', record, canAutoSend: true };
+    });
+    const { applyPendingHandoff, onNotice } = await renderLanding();
+    expect(mocks.claimLandingHomeHandoff).toHaveBeenCalledTimes(stage === 'during claim' ? 1 : 0);
+    expect(mocks.uploadSuperAgentFile).not.toHaveBeenCalled();
+    expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
+    expect(applyPendingHandoff).not.toHaveBeenCalled();
+    expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('verify your account'));
+  });
+
+  it('revokes a queued guest submission on sign-out even if the same account returns', async () => {
+    const { logout } = saveGuestDraft();
+    await renderLanding();
+    const guard = landingSubmissionGuard(mocks.holdSuperAgentHandoff.mock.calls[0]![0]);
+    logout();
+    expect(await guard!()).toBe(false);
+  });
+
+  it('does not adopt a legacy guest pointer after a sign-out with automatic sending off', async () => {
+    const record = mockDraft('guest');
+    record.rolloutAutoSend = false;
+    safeSessionStorage()?.setItem(LANDING_HOME_HANDOFF_POINTER_KEY, JSON.stringify({ id: record.id, createdAt: record.createdAt }));
+    clearPrivateAccountStorage(safeLocalStorage()!, true);
+    mocks.currentHref = 'https://open-design.ai/studio/agent';
+    const { applyPendingHandoff } = await renderLanding();
+    expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
+    expect(mocks.uploadSuperAgentFile).not.toHaveBeenCalled();
+    expect(mocks.claimLandingHomeHandoff).not.toHaveBeenCalled();
+    expect(applyPendingHandoff).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 'unexpected', 'unknown'])('ignores stored content with ownerKind %s and keeps the manual URL prompt', async ownerKind => {
+    mockDraft(ownerKind);
+    const { applyPendingHandoff } = await renderLanding();
+    expect(mocks.claimLandingHomeHandoff).not.toHaveBeenCalled();
+    expect(mocks.uploadSuperAgentFile).not.toHaveBeenCalled();
+    expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith({
+      prompt: 'fallback prompt', autoSend: false, newChat: true,
+    });
+    expect(applyPendingHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the prompt and files for manual sending after routing away from an existing chat', async () => {
+    mockDraft('authenticated');
+    mocks.currentHref = 'https://open-design.ai/studio/agent/old?home_handoff=h-model-1&auto_send=1';
+    const { onChatIdChange } = await renderLanding('old');
+    expect(onChatIdChange).toHaveBeenCalledExactlyOnceWith(null, true, null);
+    expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      prompt: 'private', newChat: true, autoSend: false, attachments: [{ id: 'file', kind: 'file', title: 'private.txt' }],
+    }));
+    expect(landingSubmissionGuard(mocks.holdSuperAgentHandoff.mock.calls[0]![0])).toBeUndefined();
+  });
+
+  it.each(['read', 'claim'])('reports a missing explicit draft without a fallback during %s', async stage => {
+    mockDraft('authenticated');
+    mocks.currentHref = 'https://open-design.ai/studio/agent?home_handoff=h-model-1';
+    if (stage === 'read') mocks.readLandingHomeHandoff.mockResolvedValue(null);
+    else mocks.claimLandingHomeHandoff.mockResolvedValue({ status: 'missing' });
+    const { onNotice } = await renderLanding();
+    expect(onNotice).toHaveBeenCalledExactlyOnceWith('Could not restore draft');
+    expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
+  });
+
+  it('reports a lone expired pointer once without reading a draft', async () => {
+    mocks.currentHref = 'https://open-design.ai/studio/agent';
+    safeSessionStorage()?.setItem(LANDING_HOME_HANDOFF_POINTER_KEY, JSON.stringify({ id: 'old', createdAt: Date.now() - 900_000 }));
+    const { onExpired } = await renderLanding();
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(safeSessionStorage()?.getItem(LANDING_HOME_HANDOFF_POINTER_KEY)).toBeNull();
+    expect(mocks.readLandingHomeHandoff).not.toHaveBeenCalled();
   });
 
   it.each(['handoff', 'pointer', 'prompt'])('keeps Studio drafts private in mounted Game for %s', async entry => {
@@ -999,15 +1147,18 @@ describe('useLandingHomeHandoff', () => {
   it('prefills the URL fallback prompt when another tab consumes the draft before claiming', async () => {
     const record = {
       id: 'h-claim-missing',
-      ownerKind: 'unknown' as const,
-      ownerAccountId: null,
+      ownerKind: 'authenticated' as const,
+      ownerAccountId: 'first',
       rolloutAutoSend: true,
-      prompt: '',
+      prompt: 'original',
       mode: 'website' as const,
       media: {},
       files: [],
     };
     mocks.currentHref = 'https://open-design.ai/studio/agent?home_handoff=h-claim-missing&prompt=fallback+prompt';
+    mocks.readHostedAccountSummary.mockResolvedValue({
+      state: 'signed-in', appUserId: 'first', activeWorkspace: { id: 'workspace' },
+    });
     mocks.readLandingHomeHandoff.mockResolvedValue(record);
     mocks.claimLandingHomeHandoff.mockResolvedValue({ status: 'missing' });
     mocks.deleteLandingHomeHandoff.mockResolvedValue(undefined);
@@ -1040,6 +1191,7 @@ describe('useLandingHomeHandoff', () => {
     await act(async () => { root.render(<Harness />); });
     await flush(10);
 
+    expect(mocks.claimLandingHomeHandoff).toHaveBeenCalledTimes(1);
     expect(mocks.deleteLandingHomeHandoff).toHaveBeenCalledWith(record.id);
     expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledTimes(1);
     const fallback = mocks.holdSuperAgentHandoff.mock.calls[0]?.[0] as SuperAgentHandoffPayload;

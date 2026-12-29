@@ -59,6 +59,7 @@ interface PendingModelDispatch {
   createdAt?: number;
   epoch: number;
   owner: HostedAccountIdentity | null;
+  guestCheck: ReturnType<typeof startGuestRead>;
   payload: GuardedPayload;
   urlHref: string;
 }
@@ -193,7 +194,7 @@ function useStudioLandingHomeHandoff({
   latestRef.current = { agents, agentsLoaded, selection, cloudAccountEpoch, onExpired, onNotice, active, cloudGuest };
 
   const dispatch = useCallback(async (queued: PendingModelDispatch) => {
-    const { handoffId, owner, payload, urlHref, createdAt } = queued;
+    const { handoffId, owner, guestCheck, payload, urlHref, createdAt } = queued;
     const stillHere = () => mounted.current && latestRef.current.active && !latestRef.current.cloudGuest &&
       currentGameUrl().href === urlHref;
     const retire = () => {
@@ -208,7 +209,8 @@ function useStudioLandingHomeHandoff({
       if (!stillHere()) return 'left';
       if (current === 'signed-out' && guestRead.current?.id === handoffId) guestRead.current.interrupted = true;
       if (current === 'signed-out' || current === 'incomplete' || (owner && !current?.workspaceId) || epoch !== latestRef.current.cloudAccountEpoch) return 'wait';
-      if (guestRead.current?.id === handoffId && !guestRead.current.matches(current)) {
+      if ((guestCheck && !guestCheck.isCurrent()) ||
+          (guestRead.current?.id === handoffId && !guestRead.current.matches(current))) {
         latestRef.current.onNotice?.(accountUnverified);
         completed.current = handoffId;
         return 'stop';
@@ -227,7 +229,8 @@ function useStudioLandingHomeHandoff({
     const result = await verify(Boolean(queued.targetModel));
     if (result === 'wait') return false;
     if (result === 'stop' || result === 'left') return true;
-    if (result === 'prefill') payload.autoSend = false;
+    // Opening a new chat changes the URL that guards automatic submission.
+    if (result === 'prefill' || routedChatIdRef.current) payload.autoSend = false;
     if (owner && payload.autoSend) {
       waitingForQueue.current = handoffId;
       payload[submissionCheck] = async () => {
@@ -278,7 +281,7 @@ function useStudioLandingHomeHandoff({
     // Once this entry handled an explicit link, removing its query must not consume
     // a different draft from the same tab, even on subsequent readiness events.
     if (hasLink || explicitId !== null) skipPointer.current = true;
-    const homeHandoffId = skipPointer.current ? explicitId : peekLandingHomeHandoffId(url.search);
+    const homeHandoffId = skipPointer.current ? explicitId : peekLandingHomeHandoffId(url.search, latestRef.current.onExpired);
     if (homeHandoffId) {
       if (cloudGuest || completed.current === homeHandoffId) return;
       if (waitingForQueue.current === homeHandoffId) {
@@ -314,6 +317,7 @@ function useStudioLandingHomeHandoff({
           await rejectStaleUpload();
           if (completed.current !== homeHandoffId) return;
           if (wasExpired) latestRef.current.onExpired?.();
+          else if (explicitId && !fallbackLink) latestRef.current.onNotice?.('Could not restore draft');
           if (!fallbackLink) return;
           holdSuperAgentHandoff(fallbackLink);
           if (routedChatIdRef.current) onChatIdChange(null, true, fallbackLink.mode ?? null);
@@ -324,7 +328,7 @@ function useStudioLandingHomeHandoff({
           // and wait for model catalog before acquiring the cross-tab processing lock.
           const peeked = await readLandingHomeHandoff(homeHandoffId);
           if (peeked === 'unavailable') { unavailable = true; return; }
-          if (!peeked || peeked === 'expired') {
+          if (!peeked || peeked === 'expired' || (peeked.ownerKind !== 'authenticated' && peeked.ownerKind !== 'guest')) {
             await fallback(peeked === 'expired');
             return;
           }
@@ -335,7 +339,7 @@ function useStudioLandingHomeHandoff({
             return;
           }
 
-          const verifyOwner = tracksCloudAccountEpoch && peeked.ownerKind !== 'unknown';
+          const verifyOwner = tracksCloudAccountEpoch;
           const explainGuestFailure = () => {
             completed.current = homeHandoffId;
             latestRef.current.onNotice?.(accountUnverified);
@@ -354,6 +358,7 @@ function useStudioLandingHomeHandoff({
           }
           if (!mounted.current || currentGameUrl().href !== url.href) return;
           const prior = claimedRef.current?.id === homeHandoffId ? claimedRef.current : null;
+          if (check && !check.isCurrent()) return explainGuestFailure();
           if (retrying && identity !== null && (typeof identity === 'string' || !check?.matches(identity))) return explainGuestFailure();
           if (prior?.guestIdentityUncertain && !prior.owner) return;
           if (identity === 'signed-out' || (verifyOwner && identity === null)) {
@@ -396,7 +401,7 @@ function useStudioLandingHomeHandoff({
             completed.current = homeHandoffId;
             return;
           }
-          if (retrying && !check?.matches(owner)) return explainGuestFailure();
+          if (check && (!check.isCurrent() || (retrying && !check.matches(owner)))) return explainGuestFailure();
           if (bindOnly || claimed.status === 'bound') {
             if ((incomplete && !(peeked.ownerKind === 'guest' && identity === 'incomplete')) || retryQueuedRef.current) unavailable = true;
             return;
@@ -449,7 +454,7 @@ function useStudioLandingHomeHandoff({
           }
 
           const payload = buildLandingHomeHandoffPayload(record, uploadedAttachments, { autoSend: canAutoSend });
-          const queued = { handoffId: homeHandoffId, owner, payload, urlHref: url.href,
+          const queued = { handoffId: homeHandoffId, owner, guestCheck: check, payload, urlHref: url.href,
             createdAt: record.createdAt, keepFiles: failedCount > 0, epoch: attemptAccountEpoch };
 
           // 5. If switching models, keep consumingLandingHandoffRef locked until the

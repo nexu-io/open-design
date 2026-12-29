@@ -8,7 +8,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function seed(ownerKind: string) {
+async function seed(ownerKind?: string) {
   vi.stubGlobal('indexedDB', new IDBFactory());
   await new Promise<void>(resolve => {
     const open = indexedDB.open('opendesign.home-studio-handoff.v1', 1);
@@ -21,6 +21,12 @@ async function seed(ownerKind: string) {
     };
   });
 }
+
+it.each([undefined, 'unexpected'])('refuses to claim a stored draft with ownerKind %s', async kind => {
+  await seed(kind);
+  const owner = { appUserId: 'first', workspaceId: 'workspace' };
+  expect(await claimLandingHomeHandoff('draft', 'tab', owner)).toEqual({ status: 'mismatch' });
+});
 
 it.each(['guest', 'authenticated'])('binds the %s owner and workspace in the claim transaction', async ownerKind => {
   await seed(ownerKind);

@@ -151,7 +151,7 @@ export function isKnownLandingMediaModel(
   return true;
 }
 
-function readPointerId(): string | null {
+function readPointerId(onExpired?: () => void): string | null {
   const storage = safeSessionStorage();
   if (!storage) return null;
   try {
@@ -164,6 +164,7 @@ function readPointerId(): string | null {
     }
     if (isHandoffExpired(parsed.createdAt)) {
       storage.removeItem(LANDING_HOME_HANDOFF_POINTER_KEY);
+      onExpired?.();
       return null;
     }
     return parsed.id.trim();
@@ -222,7 +223,7 @@ export function clearLandingHomeHandoffPointer(expectedId?: string): void {
  * (`?home_handoff=<id>`) or the same-tab `sessionStorage` pointer written right
  * before sign-in.
  */
-export function peekLandingHomeHandoffId(search: string): string | null {
+export function peekLandingHomeHandoffId(search: string, onExpired?: () => void): string | null {
   try {
     const params = new URLSearchParams(search);
     const fromUrl = params.get('home_handoff')?.trim();
@@ -230,7 +231,7 @@ export function peekLandingHomeHandoffId(search: string): string | null {
   } catch (error) {
     console.warn('[landingHomeHandoff] failed to parse URL search', error);
   }
-  return readPointerId();
+  return readPointerId(onExpired);
 }
 
 /**
@@ -239,7 +240,7 @@ export function peekLandingHomeHandoffId(search: string): string | null {
  * - Explicit `guest`: allowed (`'match'`).
  * - Explicit `authenticated`: waits (`'pending'`) until `currentAppUserId` is loaded,
  *   then requires exact equality with `ownerAccountId` (otherwise `'mismatch'`).
- * - Missing/unrecognized `ownerKind`: `'unverified'` (prefill only, never auto-send).
+ * - Missing/unrecognized `ownerKind`: `'unverified'` (never claim).
  */
 export function evaluateHandoffAccountMatch(
   handoff: Pick<ConsumedLandingHomeHandoff, 'ownerKind' | 'ownerAccountId'>,
@@ -425,6 +426,10 @@ export async function claimLandingHomeHandoff(
         if (!parsed) {
           store.delete(trimmedId);
           outcome = { status: 'missing' };
+          return;
+        }
+        if (parsed.ownerKind === 'unknown') {
+          outcome = { status: 'mismatch' };
           return;
         }
         if (raw.processingTabId && raw.processingTabId !== tabId) {

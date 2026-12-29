@@ -18,18 +18,28 @@ export function startGuestRead(id: string) {
     const marked = JSON.stringify({ ...pointer, verifying: true });
     const scope = getPrivateSwrIdentity(true);
     const epoch = getPrivateStorageEpoch();
-    const revision = local.getItem(STUDIO_LOGOUT_REVISION);
+    // Compare the pointer’s pre-login snapshot even on the first successful read.
+    // Legacy pointers without a snapshot can only match an absent logout revision.
+    const revision = pointer.logoutRevision ?? null;
+    if (revision !== local.getItem(STUDIO_LOGOUT_REVISION)) return null;
     const stored = local.getItem(ACCOUNT_SCOPE_STORAGE_KEY);
     session.setItem(key, marked);
     if (session.getItem(key) !== marked) return null;
     return {
       id,
       interrupted: false,
+      isCurrent() {
+        try {
+          return !this.interrupted && revision === local.getItem(STUDIO_LOGOUT_REVISION);
+        } catch {
+          return false;
+        }
+      },
       matches(owner: HostedAccountIdentity | null) {
         try {
-          return !this.interrupted && !!owner?.userId && !!owner.workspaceId &&
+          return this.isCurrent() && !!owner?.userId && !!owner.workspaceId &&
             scope === `${owner.userId}:${owner.workspaceId}` && scope === getPrivateSwrIdentity(true) &&
-            epoch === getPrivateStorageEpoch() && revision === local.getItem(STUDIO_LOGOUT_REVISION) &&
+            epoch === getPrivateStorageEpoch() &&
             (!stored || stored === scope) && stored === local.getItem(ACCOUNT_SCOPE_STORAGE_KEY);
         } catch {
           console.warn('[landingGuestRetry] Cannot confirm the original account.');
