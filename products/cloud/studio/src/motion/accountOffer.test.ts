@@ -147,6 +147,40 @@ it('binds hosted credit recharge handoff to the signed-in account and active wor
   expect(recharge.searchParams.get('expectedExternalWorkspaceId')).toBe('ws_qa_6304');
 });
 
+it('falls back to hostedSubscriptionAccount when caller passes null and avoids forcing /auth/login while loading', () => {
+  const attribution = {
+    hookId: 'settings_subscription' as const,
+    entryId: '11111111-2222-4333-8444-555555555557',
+    studioId: 'account',
+    modality: 'all' as const,
+  };
+  setHostedSubscriptionAccount({
+    state: 'signed-in',
+    authMode: 'oidc',
+    appUserId: 'usr_cached',
+    activeWorkspace: { externalWorkspaceId: 'ws_cached' },
+  });
+  try {
+    const bound = new URL(buildCloudSubscriptionUrl(attribution, null, { requireAuth: true, loginForGuest: true, recommendedPlan: 'plus', billingCycle: 'yearly' }));
+    expect(bound.pathname).toBe('/auth/upgrade-handoff');
+    expect(bound.searchParams.get('requireAuth')).toBe('1');
+    expect(bound.searchParams.get('expectedAppUserId')).toBe('usr_cached');
+    expect(bound.searchParams.get('expectedExternalWorkspaceId')).toBe('ws_cached');
+    expect(bound.searchParams.get('plan')).toBe('plus');
+    expect(bound.searchParams.get('interval')).toBe('yearly');
+
+    setHostedSubscriptionAccount(null);
+    const loading = new URL(buildCloudSubscriptionUrl(attribution, null, { requireAuth: true, loginForGuest: true }));
+    expect(loading.pathname).toBe('/auth/upgrade-handoff');
+    expect(loading.searchParams.get('requireAuth')).toBe('1');
+
+    const knownGuest = new URL(buildCloudSubscriptionUrl(attribution, { state: 'signed-out', authMode: 'oidc' }, { requireAuth: true, loginForGuest: true }));
+    expect(knownGuest.pathname).toBe('/auth/login');
+  } finally {
+    setHostedSubscriptionAccount(null);
+  }
+});
+
 it('carries the selected workspace and project on subscription and campaign links', () => {
   const previous = window.location.pathname + window.location.search + window.location.hash;
   vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
@@ -198,4 +232,32 @@ it('keeps only unambiguous Studio navigation that AMR accepts', () => {
   const max = 512 - (origin + '/game/?billingReturn=1').length;
   expect(billingReturnUrl(origin, '/game/' + 'a'.repeat(max))).toHaveLength(512);
   expect(billingReturnUrl(origin, '/game/' + 'a'.repeat(max + 1))).toBe(origin + '/settings/subscription?billingReturn=1');
+});
+
+it('forwards rechargeAmount, placementOverride, and od_mcp_client for mcp_setup $10 credit pack CTA', () => {
+  const account = {
+    state: 'signed-in' as const,
+    authMode: 'oidc' as const,
+    appUserId: 'usr_mcp_setup',
+    activeWorkspace: { externalWorkspaceId: 'ws_mcp_1' },
+  };
+  const topup = new URL(
+    buildCloudSubscriptionUrl(
+      { hookId: 'balance_gate_topup', entryId: '22222222-3333-4444-8555-666666666666', studioId: 'none', modality: 'all' },
+      account,
+      {
+        requireAuth: true,
+        billing: 'recharge',
+        rechargeAmount: 10,
+        placementOverride: 'cloud_web__mcp_setup__claude_code__all',
+        mcpClient: 'claude_code',
+      },
+    ),
+  );
+  expect(topup.pathname).toBe('/auth/upgrade-handoff');
+  expect(topup.searchParams.get('billing')).toBe('recharge');
+  expect(topup.searchParams.get('rechargeAmount')).toBe('10');
+  expect(topup.searchParams.get('od_placement_id')).toBe('cloud_web__mcp_setup__claude_code__all');
+  expect(topup.searchParams.get('od_mcp_client')).toBe('claude_code');
+  expect(topup.searchParams.get('expectedExternalWorkspaceId')).toBe('ws_mcp_1');
 });

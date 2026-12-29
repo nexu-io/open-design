@@ -1,7 +1,9 @@
+import { SEO_SITE_DAILY_LIMIT, SEO_USER_DAILY_LIMIT } from '../services/html-community/seo-quota.ts';
 import { gameTestConfig, type GameTestConfig } from './game-test-config.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
+import { htmlCommunityEnabled } from '../../shared/html-community-feature.ts';
 import { prismPublicOrigin } from '../../shared/prism-publication.ts';
 import { RuntimeEnv } from '../../shared/runtime-env.ts';
 import { shelfAddress } from '../../gateway/cloud/shelf/client.ts';
@@ -110,9 +112,13 @@ const rawConfigSchema = z.object({
   WORKER_METRICS_PORT: z.coerce.number().int().min(0).max(65535).default(9090),
   METRICS_AUTH_TOKEN: optionalNonEmptyString,
   SYNTHETIC_PROBE_TOKEN: optionalNonEmptyString,
-  // Optional outbound feedback delivery. Supply only to media workers.
+  // Shared application identity for feedback delivery and HTML moderation.
   FEISHU_APP_ID: optionalNonEmptyString,
   FEISHU_APP_SECRET: optionalNonEmptyString,
+  FEISHU_HTML_REVIEW_CHAT_ID: optionalNonEmptyString,
+  FEISHU_HTML_REVIEW_OPEN_IDS: optionalNonEmptyString,
+  FEISHU_HTML_REVIEW_ENCRYPT_KEY: optionalNonEmptyString,
+  FEISHU_HTML_REVIEW_VERIFICATION_TOKEN: optionalNonEmptyString,
   FEISHU_FEEDBACK_APP_TOKEN: optionalNonEmptyString,
   FEISHU_FEEDBACK_TABLE_ID: optionalNonEmptyString,
   NODE_ENV: z.preprocess(
@@ -320,6 +326,43 @@ const rawConfigSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.enum(['prod', 'test']).optional(),
   ),
+
+  // OpenDesign Explore (HTML Community) cloud controls & quotas
+  HTML_COMMUNITY_ENABLED: z.preprocess(htmlCommunityEnabled, z.boolean()),
+  HTML_COMMUNITY_REVIEW_PREVIEW_SECRET: optionalNonEmptyString,
+  HTML_COMMUNITY_REVIEWER_ACCOUNTS: optionalNonEmptyString,
+  OPENDESIGN_HTML_MODERATION_TOKEN: optionalNonEmptyString,
+  OPENDESIGN_HTML_COMMUNITY_ADMIN_TOKEN: optionalNonEmptyString,
+  HTML_COMMUNITY_AUTO_APPROVE: booleanEnv.default(false),
+  HTML_COMMUNITY_FREE_MAX_BYTES: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_PAID_MAX_BYTES: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_FREE_DAILY_DEPLOYS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_FREE_MAX_PUBLIC_LINKS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_AUTO_APPROVE_MIN_SCORE: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_SEO_LLM_ENABLED: booleanEnv.default(false),
+  HTML_COMMUNITY_SEO_LLM_USER_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(SEO_USER_DAILY_LIMIT),
+  HTML_COMMUNITY_SEO_LLM_SITE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(SEO_SITE_DAILY_LIMIT),
+  HTML_COMMUNITY_SEO_LLM_BASE_URL: optionalUrl,
+  HTML_COMMUNITY_SEO_LLM_API_KEY: optionalNonEmptyString,
+  HTML_COMMUNITY_SEO_LLM_PROVIDER_ID: optionalNonEmptyString,
+  HTML_COMMUNITY_SEO_LLM_FORMAT: z.enum(['json_schema', 'json_object', 'off']).default('json_schema'),
+  HTML_COMMUNITY_SEO_LLM_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(25_000),
+  HTML_COMMUNITY_SEO_LLM_MODEL: optionalNonEmptyString,
 });
 
 export function maintenanceDatabaseUrl(env = new RuntimeEnv().source): string {

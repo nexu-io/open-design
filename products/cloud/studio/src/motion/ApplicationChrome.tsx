@@ -25,6 +25,8 @@ import { GitHubMark } from '../../../packages/design-system/react/GitHubMark';
 import { OPENDESIGN_GITHUB_REPOSITORY, repositorySupportLinks } from './githubRepository';
 import { openDesignLocalizedUrl, routerUrl, siteOrigin } from './navigationUrls';
 import type { SettingsSection } from './workspacePageRouting';
+import { useRequestSignout } from './unsentContent';
+import type { MenuRootActions } from '@base-ui/react/menu';
 import { useEffect, useRef } from 'react';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
@@ -73,10 +75,11 @@ if (typeof window !== 'undefined') {
   });
 }
 import { preloadWorkspacePage } from '../router/lazyPages';
+import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { canInviteWorkspaceMembers } from './workspaceInvite';
 import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { studioPathname } from '../utils/publicBase';
-import { RiAddLine, RiArrowRightSLine, RiCodeSSlashLine, RiComputerLine, RiDownload2Line, RiExternalLinkLine, RiGlobalLine, RiGroupLine, RiHistoryLine, RiLoginBoxLine, RiMore2Line, RiPaletteLine, RiPlugLine, RiQuestionLine, RiRefreshLine, RiSettings3Line, RiSparklingLine, RiStackLine, RiSunLine, RiUser3Line, RiUserAddLine } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowRightSLine, RiCodeSSlashLine, RiComputerLine, RiDownload2Line, RiExternalLinkLine, RiGlobalLine, RiGroupLine, RiHistoryLine, RiLink, RiLoginBoxLine, RiMore2Line, RiPaletteLine, RiPlugLine, RiQuestionLine, RiRefreshLine, RiSettings3Line, RiSparklingLine, RiStackLine, RiSunLine, RiUser3Line, RiUserAddLine } from 'open-design-ui/icons';
 
 /**
  * Resolve a safe workspace-level destination when switching workspaces from a
@@ -181,6 +184,7 @@ export function ApplicationAccountMenu({
   const routerHref = sessionLinks ? routerUrl(locale) : null;
   const brandKitEnabled = useCloudFeatureEnabled('brandKit');
   const desktopApp = isDesktopApp();
+  const chrome = useOptionalWorkspaceChrome();
   const silentSignInPending = useOdSilentSignInPending();
   const { account, error, refresh } = useAccountSummary();
   const cloudWeb = useCloudWebMode();
@@ -258,6 +262,9 @@ export function ApplicationAccountMenu({
   const merged = mergedSignoutEnabled();
   const signingOut = useSigningOut();
   const toast = useToast();
+  const requestSignout = useRequestSignout();
+  const avatar = useRef<HTMLButtonElement>(null);
+  const menu = useRef<MenuRootActions>(null);
   async function signOut() {
     if (isSigningOut()) return;
     try {
@@ -477,6 +484,11 @@ export function ApplicationAccountMenu({
         if (trackingPage) send('ui_click', { page_name: trackingPage, area: 'header', element: 'open_subscription' });
         openSettings('subscription');
       }}><span className="om-menu-label"><RiUser3Line size={16} /><span className={balanceStyles.identity}><strong data-clarity-mask="true">{userName}</strong>{planText && <span className={balanceStyles.plan}>{planText}</span>}</span><RiArrowRightSLine className="om-menu-external" size={14} /></span></MenuItem>
+      {chrome?.openProfile && (
+        <MenuItem onClick={() => { chrome.openProfile?.('links'); }}>
+          <span className="om-menu-label"><RiLink size={16} />{t('My Profile & Links')}</span>
+        </MenuItem>
+      )}
       {canUpgrade && <MenuItem className="om-account-upgrade" onClick={() => {
         const entryId = newCampaignEntryId();
         trackV2ElementClicked({ ...v2RouteFields, area: 'user_menu', element: 'upgrade', hook_id: 'plan_tier_gate', nav_target: 'pricing', entry_id: entryId });
@@ -638,7 +650,7 @@ export function ApplicationAccountMenu({
       {account?.authMode === 'oidc' && signedIn && (
         <>
           <MenuSeparator />
-          <MenuItem closeOnClick={!merged} disabled={signingOut} aria-busy={signingOut} onClick={() => void signOut()}>
+          <MenuItem closeOnClick={!merged} disabled={signingOut} aria-busy={signingOut} onClick={() => requestSignout(avatar.current, signOut, () => menu.current?.close())}>
             <span className="om-menu-label"><RiLoginBoxLine size={16} style={{ transform: 'scaleX(-1)' }} />{signingOut ? t('Signing out…') : t('Sign out')}</span>
           </MenuItem>
         </>
@@ -729,6 +741,7 @@ export function ApplicationAccountMenu({
     return (<>
       <StudioToastViewport {...toast} />
       <Menu
+        actionsRef={menu}
         modal={false}
         side="top"
         align="start"
@@ -737,6 +750,7 @@ export function ApplicationAccountMenu({
         className="om-account-menu om-selection-panel om-menu-panel"
         trigger={
           <Button
+            ref={avatar}
             variant="plain"
             type="button"
             className="om-nav-item om-account-trigger om-app-sidebar-account-btn"
@@ -766,7 +780,7 @@ export function ApplicationAccountMenu({
     : t('Account menu');
   return <>
     <StudioToastViewport {...toast} />
-    <Menu tooltip={headerTooltip} modal={false} side="bottom" align="end" onOpenChange={onAccountMenuOpenChange} aria-label={t('Account menu')} className="om-account-menu om-selection-panel om-menu-panel" trigger={<Button variant="plain" type="button" className="om-nav-item om-account-trigger" data-low={balanceStatus?.low ? 'true' : undefined} aria-current={settings === 'account' || settings === 'subscription' ? 'page' : undefined} aria-label={t('Account menu')} onPointerEnter={() => preloadWorkspacePage('settings')} onFocus={() => preloadWorkspacePage('settings')}><span className="om-avatar" aria-hidden="true" data-round={signedIn || silentSignInPending || undefined}>{avatarGlyph}</span></Button>}>
+    <Menu actionsRef={menu} tooltip={headerTooltip} modal={false} side="bottom" align="end" onOpenChange={onAccountMenuOpenChange} aria-label={t('Account menu')} className="om-account-menu om-selection-panel om-menu-panel" trigger={<Button ref={avatar} variant="plain" type="button" className="om-nav-item om-account-trigger" data-low={balanceStatus?.low ? 'true' : undefined} aria-current={settings === 'account' || settings === 'subscription' ? 'page' : undefined} aria-label={t('Account menu')} onPointerEnter={() => preloadWorkspacePage('settings')} onFocus={() => preloadWorkspacePage('settings')}><span className="om-avatar" aria-hidden="true" data-round={signedIn || silentSignInPending || undefined}>{avatarGlyph}</span></Button>}>
       {menuBody}
     </Menu>
   </>;

@@ -5,7 +5,8 @@
  * annotates, versions, exports and hands briefs to those Agents.
  */
 import type { ReviewAnnotation } from './review-comments.ts';
-import { cloudInstallGuideUrl, guideUrl, isCloudIntegration, isStreamableHttpTransport, setupGuideUrl, setupReadmeUrl, setupSkillUrl, type IntegrationInfo } from './integration.ts';
+import { cloudInstallGuideUrl, guideUrl, isCloudIntegration, isStreamableHttpTransport, setupGuideUrl, setupReadmeUrl, setupSkillUrl } from './integration-info.ts';
+import type { IntegrationInfo } from './integration.ts';
 
 import type {
   WebPublicationRecord,

@@ -7,9 +7,12 @@ import type { AccountSummary } from '../../../shared/provider-directory';
 import type { EntitlementHookId } from '../../../shared/entitlement-hooks';
 import type { V2OptionValue } from '../../../tracking/v2/enums.ts';
 import { useAccountSummary } from './AccountSettings';
+import { getHostedSubscriptionAccount, type HostedSubscriptionAccount } from './accountOffer';
 import { markExternalCheckoutPending, useCloudWebMode } from './entitlementModalBus';
 import { resolveWorkspaceBillingNotice } from './monetization/monetizationGateBus';
+import { isDesktopApp } from '../utils/platformHost';
 import {
+  campaignPricingHref,
   campaignPricingUrl,
   campaignRechargeUrl,
   newCampaignEntryId,
@@ -413,20 +416,43 @@ export function YearEndAccountMenuItem({
 
   if (!shown) return null;
   const source = productCampaignSource('header_pricing');
-  const buildUpgradeHref = (id: string, persistAuthContext = false) =>
-    campaignPricingUrl(locale, source, id, {
+  const resolveBinding = (targetAccount: HostedSubscriptionAccount | null) =>
+    targetAccount?.state === 'signed-in'
+      ? {
+          requireAuth: true,
+          expectedAppUserId: targetAccount.appUserId,
+          expectedExternalWorkspaceId: targetAccount.activeWorkspace?.externalWorkspaceId,
+        }
+      : {};
+  const buildUpgradeHref = (id: string, targetAccount: HostedSubscriptionAccount | null, persistAuthContext = false) => {
+    const handoff = cloudWeb && !isDesktopApp() && targetAccount?.authMode !== 'dev';
+    if (handoff) {
+      return campaignPricingHref(locale, source, id, true, {
+        ...resolveBinding(targetAccount),
+        hookId: checkoutHookId,
+        studioId: 'account_menu',
+        placementId,
+        ...(lowQuota ? { recommendedPlan: lowBalanceTargetTier, billingCycle: 'yearly' as const } : {}),
+        ...(persistAuthContext ? { persistAuthContext: true } : {}),
+      });
+    }
+    return campaignPricingUrl(locale, source, id, {
       hookId: checkoutHookId,
       studioId: 'account_menu',
       modality: 'all',
       placementId,
       ...(lowQuota ? { recommendedPlan: lowBalanceTargetTier, billingCycle: 'yearly' as const } : {}),
-      account,
+      account: targetAccount,
       ...(persistAuthContext ? { persistAuthContext: true } : {}),
     });
-  const href = buildUpgradeHref(entryId);
+  };
+  const resolvedAccount = (account as HostedSubscriptionAccount | null) ?? getHostedSubscriptionAccount();
+  const href = buildUpgradeHref(entryId, resolvedAccount);
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedId = entryIdRef.current;
     const method = interactionMethod(event);
+    const liveAccount = (account as HostedSubscriptionAccount | null) ?? getHostedSubscriptionAccount();
+    // Cloud Web has no local account refresh: the hosted checkout return is followed through markExternalCheckoutPending.
     if (cloudWeb) markExternalCheckoutPending(checkoutHookId, clickedId, { studioId: 'account_menu' });
     else onCheckout?.(clickedId);
     if (trackingPage) {
@@ -442,7 +468,7 @@ export function YearEndAccountMenuItem({
         ...templateTrackingIds(),
       });
     }
-    event.currentTarget.href = buildUpgradeHref(clickedId, true);
+    event.currentTarget.href = buildUpgradeHref(clickedId, liveAccount, true);
     const report = (destination: UpgradeDestination) => {
       if (trackingPage) {
         reportYearEndClick(trackingPage, 'account_menu', 'open_pricing', {

@@ -122,6 +122,7 @@
     "ismobilejs": "1.1.1",
     "jose": "6.2.17",
     "miniprogram-ci": "2.1.31",
+    "parse5": "8.1.0",
     "pg": "8.23.1",
     "pptxgenjs": "4.0.1",
     "prom-client": "15.1.3",

@@ -155,6 +155,7 @@ const featuredSkills = Array.from({ length: Math.max(...coveredByCategory.map(li
 type ExploreProps = {
   campaign: ExploreCampaign;
   viewStateRef?: RefObject<ExploreViewState>;
+  homeBriefRef?: RefObject<string>;
   initialTemplateCollection?: TemplateCollection | null;
   onSkill: (id: string) => void;
   onChooseStudio: (studio: CreativeStudio) => void;
@@ -744,7 +745,7 @@ function ExploreStudiosView({ pathname, ...props }: ExploreProps & { pathname: s
   // Keep the scrolled News shelf mounted only when Community was opened from it.
   if (showingCommunity && !newsSource.current) return feed;
   const landing = <main ref={landingScrollRef} className="om-explore" hidden={showingCommunity} data-home-landing={isExploreHome || undefined} {...resolveExploreVisualAttrs(isExploreHome && !showingCommunity, prismLoaded, locale)}>
-    {isExploreHome && <SectionErrorBoundary section="explore-home-landing" resetKey={locale}><Suspense fallback={<div data-home-landing-placeholder="true" style={{ minHeight: '960px' }} aria-hidden="true" />}><HomeLanding showCampaignHero={showBlackFridayHero} modelsFirst={showHotGames} exploreConfig={exploreConfig} active={props.active} onExpireCampaign={expireHeroCampaign}
+    {isExploreHome && <SectionErrorBoundary section="explore-home-landing" resetKey={locale}><Suspense fallback={<div data-home-landing-placeholder="true" style={{ minHeight: '960px' }} aria-hidden="true" />}><HomeLanding showCampaignHero={showBlackFridayHero} modelsFirst={showHotGames} exploreConfig={exploreConfig} active={props.active} homeBriefRef={props.homeBriefRef} onExpireCampaign={expireHeroCampaign}
       onMarkGridCheckoutReturn={props.onMarkGridCheckoutReturn}
       onOpenModelHub={props.onModelHub} onOpenModel={target => props.onNavigate(target)}
       afterModelsSlot={showEditorialPicks ? (

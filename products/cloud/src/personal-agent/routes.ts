@@ -25,6 +25,7 @@ import { getAuthContext, type AuthEnv } from '../auth/middleware.ts';
 import { hasMinRole, hasScope } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { RateLimiter } from '../infra/redis.ts';
+import { rewritePersonalAgentPayloadForMergedSite } from './merged-site-urls.ts';
 import type { PersonalAgentRuntime } from './runtime.ts';
 import { isPersonalAgentMemoryScope } from './types.ts';
 import {
@@ -120,6 +121,8 @@ export type PersonalAgentRoutesDeps = {
   patAuthEnabled?: boolean;
   /** Optional synthetic traffic classifier so patrol traffic is excluded from business metrics. */
   isSynthetic?: (c: Context<AuthEnv>) => boolean;
+  /** Canonical application origin (APP_PUBLIC_ORIGIN) used to rewrite absolute links for merged-site requests. */
+  appOrigin?: string;
 };
 
 export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<AuthEnv> {
@@ -127,6 +130,11 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
   const limiter = deps.rateLimiter ?? createInMemoryRateLimiter();
   const forceRedactSecrets = deps.forceRedactSecrets ?? true;
   const patAuthEnabled = deps.patAuthEnabled ?? (runtimeEnv.source.PAT_AUTH_ENABLED?.trim().toLowerCase() === 'true');
+  const appOrigin = deps.appOrigin?.trim() || undefined;
+
+  function rewriteForRequest<T>(c: Context<AuthEnv>, payload: T): T {
+    return rewritePersonalAgentPayloadForMergedSite(payload, c.get('mergedSiteBase'), appOrigin);
+  }
 
   function requirePilotWrite(c: Context<AuthEnv>) {
     const owner = requireWrite(c);
@@ -218,7 +226,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
 
   app.get('/', async (c) => {
     const owner = requireRead(c);
-    return c.json(await deps.runtime.getState(owner, { locale: resolveRequestLocale(c) }));
+    return c.json(rewriteForRequest(c, await deps.runtime.getState(owner, { locale: resolveRequestLocale(c) })));
   });
 
   app.patch('/profile', async (c) => {
@@ -236,23 +244,23 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     const proactivePushEnabled = typeof body.proactivePushEnabled === 'boolean'
       ? body.proactivePushEnabled
       : undefined;
-    return c.json(await deps.runtime.updateProfile(owner, {
+    return c.json(rewriteForRequest(c, await deps.runtime.updateProfile(owner, {
       name,
       activeWorkerChatId,
       paused,
       persona,
       proactivePushEnabled,
-    }, { locale }));
+    }, { locale })));
   });
 
   app.get('/activities', async (c) => {
     const owner = requireRead(c);
-    return c.json({ activities: await deps.runtime.listActivities(owner) });
+    return c.json(rewriteForRequest(c, { activities: await deps.runtime.listActivities(owner) }));
   });
 
   app.get('/schedules', async (c) => {
     const owner = requireRead(c);
-    return c.json({ schedules: await deps.runtime.listSchedules(owner) });
+    return c.json(rewriteForRequest(c, { schedules: await deps.runtime.listSchedules(owner) }));
   });
 
   app.post('/schedules', async (c) => {
@@ -276,7 +284,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
       cadence,
       scheduleLabel: typeof body.scheduleLabel === 'string' ? body.scheduleLabel : undefined,
     }, { locale });
-    return c.json(state, 201);
+    return c.json(rewriteForRequest(c, state), 201);
   });
 
   app.patch('/schedules/:id', async (c) => {
@@ -300,19 +308,19 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
       status,
       cadence,
     }, { locale });
-    return c.json(state);
+    return c.json(rewriteForRequest(c, state));
   });
 
   app.post('/schedules/:id/run', async (c) => {
     const owner = requirePilotWrite(c);
     const id = c.req.param('id');
-    return c.json(await deps.runtime.runScheduleNow(owner, id, { locale: resolveRequestLocale(c) }));
+    return c.json(rewriteForRequest(c, await deps.runtime.runScheduleNow(owner, id, { locale: resolveRequestLocale(c) })));
   });
 
   app.delete('/schedules/:id', async (c) => {
     const owner = requireWrite(c);
     const id = c.req.param('id');
-    return c.json(await deps.runtime.deleteSchedule(owner, id, { locale: resolveRequestLocale(c) }));
+    return c.json(rewriteForRequest(c, await deps.runtime.deleteSchedule(owner, id, { locale: resolveRequestLocale(c) })));
   });
 
   app.post('/briefs/:id/feedback', async (c) => {
@@ -326,7 +334,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     if (!feedback) {
       throw new CloudError('INVALID_ARGUMENT', 'feedback must be up, down, or dismiss.', { status: 400 });
     }
-    return c.json(await deps.runtime.recordBriefFeedback(owner, id, feedback, { locale }));
+    return c.json(rewriteForRequest(c, await deps.runtime.recordBriefFeedback(owner, id, feedback, { locale })));
   });
 
   app.post('/turns', async (c) => {
@@ -359,16 +367,16 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
       requestId,
       ...(deps.isSynthetic?.(c) ? { isSynthetic: true } : {}),
     });
-    return c.json({
+    return c.json(rewriteForRequest(c, {
       userMessage: result.userMessage,
       assistantMessage: result.assistantMessage,
       state: result.state,
-    });
+    }));
   });
 
   app.get('/sessions', async (c) => {
     const owner = requireRead(c);
-    return c.json({ sessions: await deps.runtime.listSessions(owner) });
+    return c.json(rewriteForRequest(c, { sessions: await deps.runtime.listSessions(owner) }));
   });
 
   app.get('/sessions/:chatId', async (c) => {
@@ -378,7 +386,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     if (!detail) {
       throw new CloudError('NOT_FOUND', 'Session not found.', { status: 404 });
     }
-    return c.json({ session: detail });
+    return c.json(rewriteForRequest(c, { session: detail }));
   });
 
   app.post('/sessions/:chatId/action', async (c) => {
@@ -395,12 +403,12 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
       text: typeof body.text === 'string' ? body.text : undefined,
       approvalId: typeof body.approvalId === 'string' ? body.approvalId : undefined,
     }, { locale });
-    return c.json(state);
+    return c.json(rewriteForRequest(c, state));
   });
 
   app.get('/memories', async (c) => {
     const owner = requireRead(c);
-    return c.json(await deps.runtime.listMemories(owner));
+    return c.json(rewriteForRequest(c, await deps.runtime.listMemories(owner)));
   });
 
   app.put('/memories', async (c) => {
@@ -412,13 +420,13 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     }
     const key = typeof body.key === 'string' ? body.key : '';
     const content = typeof body.content === 'string' ? body.content : '';
-    return c.json(await deps.runtime.upsertMemory(owner, { scope: body.scope, key, content }, { locale }));
+    return c.json(rewriteForRequest(c, await deps.runtime.upsertMemory(owner, { scope: body.scope, key, content }, { locale })));
   });
 
   app.delete('/memories/:id', async (c) => {
     const owner = requireWrite(c);
     const id = c.req.param('id');
-    return c.json(await deps.runtime.deleteMemory(owner, id, { locale: resolveRequestLocale(c) }));
+    return c.json(rewriteForRequest(c, await deps.runtime.deleteMemory(owner, id, { locale: resolveRequestLocale(c) })));
   });
 
   app.get('/messages', async (c) => {
@@ -429,7 +437,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     const afterId = rawAfter ? validateMessageId(rawAfter) : undefined;
     const rawLimit = Number(c.req.query('limit') ?? '40');
     const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.floor(rawLimit))) : 40;
-    return c.json(await deps.runtime.listMessagesPage(owner, { beforeId, afterId, limit }));
+    return c.json(rewriteForRequest(c, await deps.runtime.listMessagesPage(owner, { beforeId, afterId, limit })));
   });
 
   app.get('/messages/search', async (c) => {
@@ -456,7 +464,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
         ...(params.platform ? { platform: params.platform } : {}),
       },
     });
-    return c.json({ query: params.query, hits });
+    return c.json(rewriteForRequest(c, { query: params.query, hits }));
   });
 
   app.get('/messages/export', async (c) => {
@@ -471,7 +479,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
       limit: c.req.query('limit'),
       redactSecrets: c.req.query('redactSecrets'),
     });
-    const result = await deps.runtime.exportMessages(owner, {
+    const result = rewriteForRequest(c, await deps.runtime.exportMessages(owner, {
       since: params.since,
       until: params.until,
       platform: params.platform,
@@ -479,7 +487,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
       limit: params.limit,
       redactSecrets: forceRedactSecrets ? true : params.redactSecrets,
       actorSource: 'web',
-    });
+    }));
     if (params.format === 'jsonl') {
       const body = result.messages.map((m) => JSON.stringify(m)).join('\n');
       return new Response(body, {
@@ -499,19 +507,19 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     const messageId = validateMessageId(c.req.param('messageId'));
     const rawRadius = Number(c.req.query('radius') ?? '6');
     const radius = Number.isFinite(rawRadius) ? Math.max(1, Math.min(20, Math.floor(rawRadius))) : 6;
-    return c.json(await deps.runtime.listMessagesAround(owner, messageId, radius));
+    return c.json(rewriteForRequest(c, await deps.runtime.listMessagesAround(owner, messageId, radius)));
   });
 
   app.delete('/messages/:messageId', async (c) => {
     const owner = requireWrite(c);
     await enforceRateLimit(owner, 'delete', 30, 60);
     const messageId = validateMessageId(c.req.param('messageId'));
-    return c.json(await deps.runtime.deleteMessage(owner, messageId, 'web', { locale: resolveRequestLocale(c) }));
+    return c.json(rewriteForRequest(c, await deps.runtime.deleteMessage(owner, messageId, 'web', { locale: resolveRequestLocale(c) })));
   });
 
   app.get('/compactions', async (c) => {
     const owner = requireRead(c);
-    return c.json(await deps.runtime.listCompactions(owner));
+    return c.json(rewriteForRequest(c, await deps.runtime.listCompactions(owner)));
   });
 
   app.post('/compact', async (c) => {
@@ -523,7 +531,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     const keepRecent = typeof body.keepRecent === 'number' && Number.isFinite(body.keepRecent)
       ? Math.max(0, Math.floor(body.keepRecent))
       : undefined;
-    return c.json(await deps.runtime.compactNow(owner, { trigger: 'manual', focus, keepRecent, locale }));
+    return c.json(rewriteForRequest(c, await deps.runtime.compactNow(owner, { trigger: 'manual', focus, keepRecent, locale })));
   });
 
   app.get('/audit', async (c) => {
@@ -542,7 +550,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
     if (!emoji) {
       throw new CloudError('INVALID_ARGUMENT', 'emoji is required.', { status: 400 });
     }
-    return c.json(await deps.runtime.toggleMessageReaction(owner, messageId, emoji, { locale }));
+    return c.json(rewriteForRequest(c, await deps.runtime.toggleMessageReaction(owner, messageId, emoji, { locale })));
   });
 
   return app;
