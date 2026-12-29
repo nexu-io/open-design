@@ -1,3 +1,5 @@
+import { matchesAuthReturnPath } from './authReturnPath';
+import { studioHref } from '../utils/publicBase';
 import { CARRY_GUEST_SEND_DRAFT_KEY as draftKey } from '../../../shared/draft-carry';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
@@ -26,13 +28,9 @@ function path() {
   return location.pathname + location.search + location.hash;
 }
 
-function landing(value: string) {
-  return value.replace(/^(\/(?:studio\/)?(?:agent|design))\/(?=[?#]|$)/, '$1');
-}
-
 function onReturnPage(action: Action) {
   const age = Date.now() - action.at;
-  return age >= 0 && age <= ttl && landing(action.path) === landing(path())
+  return age >= 0 && age <= ttl && matchesAuthReturnPath(studioHref(action.path))
     && !new URLSearchParams(location.search).has('auth_cancelled');
 }
 
