@@ -62,7 +62,7 @@ jobs:
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
           # Only the version fixture sees the rehearsal ref. Never upload this copy.
-          GITHUB_REF=refs/heads/next-beta-rehearsal node packaging/rehearsal/version.mjs
+          GITHUB_REF=refs/heads/next-beta-rehearsal node packaging/rehearsal/version.mjs 1.0.0-beta.1000
           node packaging/internal/build.mjs win32-x64
       - name: Prepare pinned NSIS only
         id: nsis
