@@ -4,6 +4,8 @@ import {
   workflowAppsApiPath,
   type CloneVariantsInput,
   type DramaSceneResult,
+  type DramaReviewImageEdit,
+  type DramaReviewVersions,
   type CreateWorkflowAppBatchInput,
   type WorkflowAppBootstrapInfo,
   type WorkflowAppDefinition,
@@ -167,18 +169,32 @@ export async function submitWorkflowAppBatch(
   });
 }
 
+export async function changeDramaRun(
+  runId: string,
+  change: { title: string } | DramaReviewImageEdit,
+  owner?: WorkflowAppSessionOwner,
+): Promise<WorkflowAppRunRecord> {
+  const action = 'title' in change ? 'rename' : 'review-image';
+  const { run } = await requestJson<{ run: WorkflowAppRunRecord }>(
+    '/drama-ad/runs/' + encodeURIComponent(runId) + '/' + action,
+    { method: 'POST', headers: sessionOwnerHeaders(owner), body: JSON.stringify(change) },
+  );
+  return run;
+}
+
 export async function confirmWorkflowAppRun(
   slug: string,
   runId: string,
   feedback?: string,
   sessionOwner?: WorkflowAppSessionOwner,
+  reviewVersions?: DramaReviewVersions,
 ): Promise<WorkflowAppRunRecord> {
   const data = await requestJson<{ run: WorkflowAppRunRecord }>(
     `/${encodeURIComponent(slug)}/runs/${encodeURIComponent(runId)}/confirm`,
     {
       method: 'POST',
       headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(feedback?.trim() ? { feedback: feedback.trim() } : {}),
+      body: JSON.stringify({ feedback: feedback?.trim() || undefined, reviewVersions }),
     },
   );
   return data.run;
@@ -188,13 +204,14 @@ export async function approveWorkflowAppRunsBatch(
   slug: string,
   runIds?: readonly string[],
   sessionOwner?: WorkflowAppSessionOwner,
+  reviewVersions?: Record<string, DramaReviewVersions>,
 ): Promise<{ approvedCount: number; runs: WorkflowAppRunRecord[] }> {
   return requestJson<{ approvedCount: number; runs: WorkflowAppRunRecord[] }>(
     `/${encodeURIComponent(slug)}/runs/approve-batch`,
     {
       method: 'POST',
       headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(runIds && runIds.length > 0 ? { runIds } : {}),
+      body: JSON.stringify({ runIds: runIds?.length ? runIds : undefined, reviewVersions }),
     },
   );
 }

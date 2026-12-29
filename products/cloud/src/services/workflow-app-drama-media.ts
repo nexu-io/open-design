@@ -67,14 +67,14 @@ export async function advanceDramaShots(
   let state: WorkflowAppRunState = run.state;
   const existingShots = state.shots ?? [];
   const scriptLang = detectDramaScriptLanguage(
-    [run.input.script ?? '', currentPlan.continuityNote ?? '', run.title].join('\n'),
+    run.input.script?.trim() || currentPlan.continuityNote || run.input.title || run.title,
   );
 
   // Check every new clip before submitting the first one. Never extend a dense
   // locked line a second time or leave a partially submitted, mistimed batch.
   const submissions = existingShots.map((shot) => {
     if (shot.mediaJobId || shot.status !== 'pending' || shot.stage === 'recovery_only') return undefined;
-    const fixedTiming = currentPlan.sourceTimeline || shot.promptEdited;
+    const fixedTiming = currentPlan.sourceTimeline || shot.promptEdited || run.input.targetDurationSec !== undefined;
     const targetSec = fixedTiming ? shot.durationSec : estimateNaturalShotDurationSec(
       { lines: shot.lines, dialogue: shot.dialogue, requestedDurationSec: shot.durationSec },
       scriptLang,
@@ -103,7 +103,8 @@ export async function advanceDramaShots(
       hasProductReference,
       sceneReferenceIndex: scene ? references.length : undefined,
     });
-    return { ...duration, fittedLines, paramDuration: duration.paramDuration ?? (currentPlan.templateId || shot.promptEdited ? targetSec : undefined), prompt, references };
+    return { ...duration, fittedLines, paramDuration: duration.paramDuration ??
+      (currentPlan.templateId || shot.promptEdited || run.input.targetDurationSec ? targetSec : undefined), prompt, references };
   });
   const updatedShots: WorkflowAppShotState[] = [];
   let traces = state.traces;
@@ -160,7 +161,8 @@ export async function advanceDramaShots(
           name: `${run.title} - ${shot.label} v${shotVersion}`,
           parameters: videoParams,
           ...(references.length > 0 ? { references } : {}),
-        }, currentPlan.templateId || shot.promptEdited || aspectRatio === '16:9' ? { preserveVideoParameters: true } : undefined),
+        }, currentPlan.templateId || shot.promptEdited || run.input.targetDurationSec || aspectRatio === '16:9'
+          ? { preserveVideoParameters: true } : undefined),
       );
       if (result.state === 'queued' || result.state === 'running') {
         newActiveClips += 1;

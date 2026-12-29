@@ -28,7 +28,13 @@ export function estimateDramaSpeechSeconds(lines: readonly string[]): number {
 
 export type DramaScriptLanguage = 'zh' | 'en' | 'other';
 
+type ImageDirection = Readonly<Record<
+  'turnaround' | 'scene' | 'reference' | 'editReference' | 'product' | 'previous' |
+  'requirements' | 'feedback' | 'preserve' | 'guard', string
+>>;
+
 interface ZhVideoMeta {
+  readonly imageDirection: ImageDirection;
   readonly framing: Readonly<Record<'9:16' | '16:9', string>>;
   readonly offscreenPrefix: string;
   readonly pacing: {
@@ -62,6 +68,7 @@ interface ZhVideoMeta {
 }
 
 interface EnVideoMeta {
+  readonly imageDirection: ImageDirection;
   readonly framing: Readonly<Record<'9:16' | '16:9', string>>;
   readonly retryParts: readonly [string, string];
   readonly productReference: string;
@@ -290,15 +297,11 @@ export function compileDramaAdVideoPrompt(input: {
     return prompt;
   }
   const skill = loadDramaAdDirectorSkill();
-  const sampleText = [
-    input.script ?? '',
-    input.shot.dialogue ?? '',
-    ...(input.shot.lines ?? []).map((l) => l.text),
-    input.plan.continuityNote ?? '',
-    // A visual note written in another language must not switch the spoken language.
-    input.shot.promptEdited ? '' : input.shot.visualPrompt ?? '',
-  ].join('\n');
-  const lang = detectDramaScriptLanguage(sampleText);
+  // A translated location or wardrobe note can appear in both continuity and camera
+  // prompts. Only use those as language hints for silent shots without a script.
+  const source = [input.script, input.shot.dialogue, ...input.shot.lines?.map(l => l.text) ?? []].join('\n').trim();
+  const lang = detectDramaScriptLanguage(source ||
+    [input.plan.continuityNote, input.shot.promptEdited ? '' : input.shot.visualPrompt].join('\n'));
 
   const rawLines: readonly WorkflowAppPlanLine[] =
     input.shot.lines && input.shot.lines.length > 0
@@ -510,6 +513,7 @@ export function resolveDramaAdVideoTarget(input: {
 
 export function resolveDramaPlanSchedule(input: {
   readonly script: string;
+  readonly targetDurationsSec?: readonly number[];
   readonly shotCount: number;
   readonly timingMode?: 'smart' | 'original';
   readonly adaptationNote?: string;
@@ -520,8 +524,9 @@ export function resolveDramaPlanSchedule(input: {
   readonly aspectRatio: string;
 }) {
   const baseSchedule = input.commerceDirector
-    ? commerceSchedule(input.script, input.shotCount, input.timingMode, input.adaptationNote)
+    ? commerceSchedule(input.script, input.shotCount, input.timingMode, input.adaptationNote, undefined, input.targetDurationsSec)
     : undefined;
+  if (input.targetDurationsSec) return { baseSchedule, schedule: baseSchedule, maxClipSec: undefined };
   const usesOriginal = input.timingMode === 'original' ||
     (baseSchedule?.timeline ?? planDramaScript(input.script, input.shotCount, input.timingMode)).timingMode === 'original';
   const { matchedVideoModel } = resolveDramaAdVideoTarget({
@@ -590,6 +595,7 @@ export function verifyDramaSourceTimeline(
   savedDurations?: number | readonly number[],
   voiceReadings?: WorkflowAppDramaPlan['voiceReadings'],
   savedBeats?: WorkflowAppDramaPlan['beats'],
+  targetDurationsSec?: readonly number[],
 ): void {
   let sources: DramaScriptPlan['shots'];
   if (templateId === 'commerce-dialogue/yam-v1') {
@@ -607,7 +613,7 @@ export function verifyDramaSourceTimeline(
     // Existing capped schedules and exact discrete schedules are alternative
     // ways to fit the source. Never apply one on top of the other.
     const maxClipSec = typeof savedDurations === 'number' ? savedDurations : undefined;
-    if (templateId === 'commerce-dialogue/locked' && savedBeats && !voiceReadings && !Array.isArray(savedDurations) &&
+    if (!targetDurationsSec && templateId === 'commerce-dialogue/locked' && savedBeats && !voiceReadings && !Array.isArray(savedDurations) &&
         (mode === 'smart' || mode === 'original') && !shots.some(shot => shot.retryPart)) {
       if (shots.length !== savedBeats.length || savedBeats.some((beat, i) => beat.index !== i + 1 ||
           beat.dialogue !== shots[i].dialogue || !matchesTimelineShot(shots[i], i + 1, beat.durationSec, beat.lines ?? []))) {
@@ -616,7 +622,7 @@ export function verifyDramaSourceTimeline(
       script = replaySpeakerChanges(script, savedBeats);
     }
     const original = templateId === 'commerce-dialogue' ? templateTimeline(script)
-      : planDramaScript(script, maxShots, mode, maxClipSec);
+      : planDramaScript(script, maxShots, mode, maxClipSec, targetDurationsSec);
     const timeline = Array.isArray(savedDurations) && original ? fitDramaTimeline(original, savedDurations) : original;
     sources = timeline ? withDirectorVoices(timeline, voiceReadings).shots : [];
   }

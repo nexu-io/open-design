@@ -1,7 +1,9 @@
 import { dramaScene } from './workflow-app-drama-scene.ts';
+import { checkedTargetDurations } from './workflow-app-drama-target.ts';
 import { randomUUID } from 'node:crypto';
 import {
   workflowAssetContentPath,
+  type DramaReviewImageEdit,
   type WorkflowAppArtifactRecord,
   type WorkflowAppAtomicStepSpec,
   type WorkflowAppDefinition,
@@ -15,7 +17,10 @@ import type { AuthContext } from '../contracts/auth.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import type { Logger } from '../infra/logger.ts';
 import type { MediaJobPort } from '../routes/models.ts';
-import { advanceDramaAdRun, checkDramaLandscape, preflightDramaProducts, type ResolveDramaProducts } from './workflow-app-drama-ad.ts';
+import { prepareDramaImage } from './workflow-app-drama-images.ts';
+import { hasDramaReferences, resolveImages } from './workflow-app-drama-references.ts';
+import { failUnsubmittedImageEdit, reviewReplacement, updateReviewImage } from './workflow-app-drama-review.ts';
+import { advanceDramaAdRun, dramaAdConfig, checkDramaLandscape, preflightDramaProducts, type ResolveDramaProducts } from './workflow-app-drama-ad.ts';
 import {
   DEFAULT_DRAMA_AD_CONFIG,
   authFromSnapshot,
@@ -132,14 +137,34 @@ export class WorkflowAppRunner {
     const models = await preflightDramaProducts(
       { resolveProducts: this.resolveProducts, listModels: this.listModels }, actor, app, items, videoOnly,
     );
-    if (items.some(item => item.aspectRatio === '16:9')) {
-      checkDramaLandscape(app, items, models.length ? models : await this.listModels?.(actor) ?? []);
+    if (items.some(item => item.aspectRatio === '16:9' || (!videoOnly && item.targetDurationSec !== undefined))) {
+      const catalog = models.length ? models : await this.listModels?.(actor) ?? [];
+      checkDramaLandscape(app, items, catalog);
+      if (!videoOnly) for (const item of items) checkedTargetDurations(item, catalog);
     }
+  }
+
+  async preflightReviewImage(
+    actor: AuthContext, app: WorkflowAppDefinition, run: WorkflowAppRunRecord, edit: DramaReviewImageEdit,
+  ): Promise<string | undefined> {
+    const deps = { resolveProducts: this.resolveProducts, listModels: this.listModels };
+    const reference = reviewReplacement(run, edit);
+    if (reference) {
+      const resolved = await resolveImages(deps, actor, [reference]);
+      return resolved(reference).mimeType;
+    }
+    const { state } = updateReviewImage(run, edit, new Date().toISOString());
+    const models = await preflightDramaProducts(deps, actor, app, [run.input], false, Boolean(state.plan?.templateId));
+    await prepareDramaImage(
+      deps, actor, { ...run, state }, dramaAdConfig(app, run.input),
+      models.length ? models : await this.listModels?.(actor) ?? [], edit.target,
+    );
+    return undefined;
   }
 
   async planRetrySplits(actor: AuthContext, app: WorkflowAppDefinition, run: WorkflowAppRunRecord, videoModel: string) {
     if (app.orchestratorKind !== 'drama_ad') return undefined;
-    const models = run.input.productReference || run.input.sceneReference
+    const models = hasDramaReferences(run.input)
       ? await preflightDramaProducts({ resolveProducts: this.resolveProducts, listModels: this.listModels },
         actor, app, [{ ...run.input, videoModel }], true)
       : await this.listModels?.(actor);
@@ -222,7 +247,7 @@ export class WorkflowAppRunner {
         status: 'failed',
         errorMessage: message.slice(0, 1000),
         state: {
-          ...state,
+          ...(currentStep === 'turnaround' ? failUnsubmittedImageEdit(state, message.slice(0, 500)) : state),
           steps: upsertStep(state.steps, currentStep, {
             status: 'failed',
             finishedAt: new Date().toISOString(),
@@ -239,12 +264,10 @@ export class WorkflowAppRunner {
   /** Cancels any in-flight `mediaJobs` owned by the run when user cancels the batch item. */
   async cancelInFlightMediaJobs(auth: AuthContext, run: WorkflowAppRunRecord): Promise<void> {
     const jobIds = new Set<string>();
-    if (
-      run.state.turnaround?.mediaJobId &&
-      run.state.turnaround.status !== 'succeeded' &&
-      run.state.turnaround.status !== 'failed'
-    ) {
-      jobIds.add(run.state.turnaround.mediaJobId);
+    for (const image of [run.state.turnaround, run.state.scene]) {
+      if (image?.mediaJobId && image.status !== 'succeeded' && image.status !== 'failed') {
+        jobIds.add(image.mediaJobId);
+      }
     }
     for (const shot of run.state.shots ?? []) {
       if (shot.mediaJobId && shot.status !== 'succeeded' && shot.status !== 'failed') {
@@ -290,7 +313,7 @@ export class WorkflowAppRunner {
       return;
     }
 
-    if ((run.input.productReference || run.input.sceneReference) && (!actorSnapshot?.scopes?.length ||
+    if ((hasDramaReferences(run.input) || run.state.turnaround?.editReferences) && (!actorSnapshot?.scopes?.length ||
       actorSnapshot.workspaceId !== run.workspaceId || actorSnapshot.userId !== run.userId)) {
       throw new Error('Missing or inconsistent product photo authorization.');
     }

@@ -13,6 +13,7 @@ import { SchemaWorkflowAppMain } from './SchemaWorkflowAppMain';
 import { useWorkflowAppWorkbench } from './useWorkflowAppWorkbench';
 import './workflowApps.css';
 import './workflowAppsStage.css';
+import './workflowAppsProduction.css';
 
 interface WorkflowAppPageProps {
   readonly slug?: string | null;
@@ -47,7 +48,7 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               icon={<RemixIcon name="stack-line" size={15} />}
               onClick={() => wb.setQueueOpen((open) => !open)}
             >
-              {t('24h Queue')}
+              {t('Production Queue')}
               {wb.queueCounts.review > 0 ? (
                 <span className="od-wa-tag od-wa-tag-review">{t('Pending')} {wb.queueCounts.review}</span>
               ) : wb.queueCounts.running > 0 && (
@@ -70,6 +71,8 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               </span>
             </Button>
           </Tooltip>
+          {wb.production && (wb.stageOpen || wb.queueOpen) && <Button size="sm" type="button" variant="secondary"
+            onClick={() => { wb.setStageOpen(false); wb.setQueueOpen(false); }}>{t('Continue writing')}</Button>}
           <Tooltip label={t('Copy share link')} side="bottom">
             <Button
               variant="ghost"
@@ -87,7 +90,7 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
         <div className="od-wa-notice-strip od-wa-notice-auth" role="status">
           <span className="od-wa-notice-text">
             <RemixIcon name="user-line" size={14} />
-            <span>{t('Sign in to OpenDesign to submit 24h cloud jobs and view your team queue.')}</span>
+            <span>{t('Sign in to OpenDesign to submit jobs and view the team production queue.')}</span>
           </span>
           <Button variant="primary" size="sm" type="button" onClick={() => wb.triggerSignIn('header_signin')}>
             {t('Sign in now')}
@@ -97,9 +100,14 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
       <StudioToastViewport {...wb.toast} />
 
       {wb.activeApp.uiMode === 'drama_ad_workbench' ? (
-        <TurnaroundReview runs={wb.runs}>
+        <TurnaroundReview runs={wb.runs} ownerId={wb.production ? wb.ownerId : undefined}>
         <main className="od-wa-workbench" data-queue={wb.queueOpen} data-stage={wb.stageOpen}>
           <DramaAdIntakePanel
+            production={wb.production}
+            sceneCount={wb.sceneCount}
+            titleOffset={wb.titleOffset}
+            onVisualPhotosChange={wb.updateVisualPhotos}
+            onSignIn={wb.authRequired ? () => wb.triggerSignIn('studio_generate') : undefined}
             drafts={wb.drafts}
             activeDraft={wb.activeDraft}
             selectedDraftCount={wb.selectedDraftCount}
@@ -119,8 +127,6 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
             accountPrompt={wb.accountPrompt}
             account={wb.account}
             modelProvidersEnabled={wb.modelProvidersEnabled}
-            adaptationNote={wb.adaptationNote}
-            showNoteBox={wb.showNoteBox}
             liveEstimate={wb.liveEstimate}
             castEstimateUsd={wb.castEstimateUsd}
             submitting={wb.submitting}
@@ -148,13 +154,16 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
                 : undefined
             }
             onOpenPricing={() => wb.setPricingModalOpen(true)}
-            onToggleNoteBox={() => wb.setShowNoteBox((prev) => !prev)}
-            onAdaptationNoteChange={wb.setAdaptationNote}
             onSubmitBatch={() => void wb.handleSubmitDramaBatch()}
           />
 
           {wb.queueOpen && (
             <DramaAdQueuePanel
+              production={wb.production}
+              runs={wb.runs}
+              ownerId={wb.ownerId}
+              onRename={wb.handleTaskChange}
+              presets={wb.presets}
               queueScope={wb.queueScope}
               queueFilter={wb.queueFilter}
               queueCounts={wb.queueCounts}
@@ -165,7 +174,7 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               onScopeChange={wb.setQueueScope}
               onFilterChange={wb.setQueueFilter}
               onManualRefresh={wb.refreshManual}
-              onBatchApprove={() => void wb.handleBatchApprove()}
+              onBatchApprove={wb.handleBatchApprove}
               onSelectRun={wb.showRun}
               onOpenExport={() => wb.setExportModalOpen(true)}
             />
@@ -173,6 +182,8 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
 
           {wb.stageOpen && (
             <DramaAdStagePanel
+              onEditImage={wb.production && wb.ownerId && wb.selectedRun?.userId === wb.ownerId ? wb.handleTaskChange : undefined}
+              onCopyRun={wb.production && wb.ownerId && wb.selectedRun?.userId === wb.ownerId ? wb.copyRun : undefined}
               activeSlug={wb.activeSlug}
               selectedRun={wb.selectedRun}
               selectedRunPreset={wb.selectedRunPreset}
@@ -181,12 +192,10 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               modelCheckWarning={wb.modelCheckWarning}
               alternativeVideoModels={wb.alternativeVideoModels}
               selectedVideoModel={wb.selectedVideoModel}
-              stageTab={wb.stageTab}
               deliverMode={wb.deliverMode}
               castAdjustNote={wb.castAdjustNote}
               viewingCastVersion={wb.viewingCastVersion}
               runVideoModelLabel={wb.runVideoModelLabel}
-              onStageTabChange={wb.setStageTab}
               onDeliverModeChange={wb.setDeliverMode}
               onCastAdjustNoteChange={wb.setCastAdjustNote}
               onViewingCastVersionChange={wb.setViewingCastVersion}
@@ -197,7 +206,7 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
                 wb.setStageOpen(false);
                 window.requestAnimationFrame(() => wb.queueButtonRef.current?.focus());
               }}
-              onConfirmRun={(run) => void wb.handleConfirmRun(run)}
+              onConfirmRun={wb.handleConfirmRun}
               onRerollCast={(run) => void wb.handleRerollCast(run)}
               onRerollShot={wb.handleRerollShot}
               onRetryStitch={(run) => void wb.handleRetryStitch(run)}

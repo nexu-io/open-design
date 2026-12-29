@@ -1,0 +1,411 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Model } from '../../../shared/gateway';
+import {
+  BUILTIN_WORKFLOW_APPS, DRAMA_AD_MODEL_PRESETS, workflowAppsApiPath, type WorkflowAppRunRecord,
+} from '../../../shared/workflow-apps';
+import { I18nProvider } from '../i18n/I18n';
+import type { LoadedGateway } from '../motion/gatewayCache';
+import * as assets from '../motion/assetClient';
+import * as media from '../motion/useMediaCatalog';
+import * as gateway from '../motion/gatewayClient';
+import { WorkflowAppPage } from './WorkflowAppPage';
+import { analyzeDraft, draftRunItem } from './dramaAdHelpers';
+import { shouldGenerateScene } from './dramaProduction';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const actor = { userId: 'test', workspaceId: 'test' };
+const runsPath = workflowAppsApiPath('/drama-ad/runs');
+const model = (id: string, ratios: string[]): Model => ({
+  id: 'opendesign:' + id, modelId: id, label: id, provider: 'opendesign',
+  modality: 'video', mode: 'text-to-video', source: 'live', maxInputImages: 3,
+  nativeOptions: { image_roles: ['reference'], durations: { values: [4, 5] }, ratios },
+});
+const dual = model('magi-2', ['9:16', '16:9']);
+const image: Model = {
+  id: 'opendesign:seedream-5.0-flash', modelId: 'seedream-5.0-flash', label: 'Seedream',
+  provider: 'opendesign', modality: 'image', mode: 'text-to-image', source: 'live', supportsImageReference: true, maxInputImages: 3,
+  nativeOptions: { ratios: ['9:16', '16:9'] },
+};
+const sample = '(1) 5s\n店员：欢迎光临。';
+let root: Root;
+let container: HTMLDivElement;
+
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function button(label: string, scope: Element = container) {
+  const match = Array.from(scope.querySelectorAll('button')).find(element => element.textContent?.includes(label));
+  expect(match, label).toBeDefined();
+  return match!;
+}
+
+async function start(
+  enabled = true,
+  runs: WorkflowAppRunRecord[] = [],
+  locale: 'en' | 'zh-CN' = 'en',
+  videoModel: Model = dual,
+) {
+  const catalog: LoadedGateway = {
+    mode: 'opendesign', models: [image, videoModel],
+    status: { agents: [], capabilities: [], routes: {}, providers: [{
+      id: 'opendesign', label: 'OpenDesign', configured: true, enabled: true, available: true,
+      verification: 'verified', credentialSource: 'environment', mediaEntitlement: 'included', reason: '',
+    }] },
+  };
+  vi.spyOn(media, 'useMediaCatalog').mockReturnValue({ catalog, settled: true, failed: false, retry: vi.fn() });
+  vi.spyOn(gateway, 'loadGateway').mockResolvedValue(catalog);
+  const submitted: unknown[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith(runsPath + '/') && init?.method === 'POST') {
+      submitted.push({ url, ...JSON.parse(String(init.body)) });
+      return Response.json({ run: runs[0] });
+    }
+    if (url === runsPath && init?.method === 'POST') {
+      submitted.push(JSON.parse(String(init.body)));
+      return Response.json({ runs: [{ ...example(), status: 'queued', currentStep: 'plan', state: { steps: [], traces: [] } }], batchId: 'test' }, { status: 201 });
+    }
+    if (url === workflowAppsApiPath()) return Response.json({ apps: BUILTIN_WORKFLOW_APPS });
+    if (url.startsWith(runsPath + '?')) return Response.json({ runs });
+    if (url === workflowAppsApiPath('/drama-ad/bootstrap')) {
+      return Response.json({ bootstrap: { ...actor, dramaImageReview: enabled, concurrencyLimit: 2, activeRuns: 0, todayCompleted: 0, modelPresets: DRAMA_AD_MODEL_PRESETS } });
+    }
+    return Response.json({}, { status: 404 });
+  }));
+  await act(async () => root.render(<I18nProvider initialLocale={locale}><WorkflowAppPage slug="drama-ad" /></I18nProvider>));
+  return submitted;
+}
+
+async function typeScript(
+  text = sample, editor = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!,
+) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(editor, text);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+
+function example(): WorkflowAppRunRecord {
+  const now = new Date().toISOString();
+  return {
+    ...actor, runId: 'pair', batchId: 'test', appSlug: 'drama-ad', title: 'Afternoon shift',
+    mode: 'confirm_turnaround', status: 'awaiting_confirmation', currentStep: 'confirm_turnaround',
+    input: { title: 'Afternoon shift', script: sample, videoModel: dual.modelId, imageModel: image.modelId,
+      sceneReference: { assetId: 'room', versionId: 'r3' } },
+    createdAt: now, updatedAt: now, createdAtMs: 0, updatedAtMs: 0, errorMessage: null, creditsCharged: 0,
+    state: {
+      steps: [], traces: [], outputs: {},
+      turnaround: { version: 1, prompt: 'cast', status: 'succeeded', url: '/cast.png' },
+      scene: { version: 3, prompt: 'room', status: 'succeeded', url: '/room.png' },
+      shots: [{ index: 1, slot: 'shot_01', version: 1, durationSec: 5, label: 'Clip 01', status: 'pending',
+        visualPrompt: 'Shop', dialogue: 'Hello' }],
+    },
+  };
+}
+
+function dialog() { return document.querySelector('[role="dialog"]')!; }
+
+function checkbox(label: string) {
+  const control = Array.from(container.querySelectorAll<HTMLInputElement>('.od-wa-intake input[type="checkbox"]'))
+    .find(input => input.closest('label')?.textContent?.includes(label));
+  expect(control, label).toBeDefined();
+  return control!;
+}
+
+it('groups the two reference inputs before framing and timing and removes redundant intake controls', async () => {
+  await start(true, [], 'zh-CN');
+  const intake = container.querySelector('.od-wa-intake')!;
+  const queueToggle = button('生产队列');
+  if (queueToggle.getAttribute('aria-expanded') === 'false') await act(async () => queueToggle.click());
+  expect(queueToggle.getAttribute('aria-controls')).toBe('od-wa-queue');
+  expect(container.querySelector('#od-wa-queue')?.getAttribute('aria-label')).toBe('生产队列');
+  expect(container.textContent).not.toMatch(/24h\s*(?:云端)?(?:生产|排产)?队列|排产队列/);
+  expect(button('添加参考图', intake).closest('.od-wa-visual')).not.toBeNull();
+  expect(button('上传商品参考图', intake).closest('.od-wa-product-photo')).not.toBeNull();
+  const fields = ['.od-wa-visual', '.od-wa-product-photo', '.od-wa-frame', '.od-wa-duration'];
+  const ordered = Array.from(intake.querySelectorAll(fields.join(', ')));
+  expect(ordered.map(node => fields.find(selector => node.matches(selector)))).toEqual(fields);
+  expect(intake.querySelector('.od-wa-scene, .od-wa-note-box')).toBeNull();
+  expect(intake.textContent).not.toMatch(/执行方式|上传场景图|改编要求|视频底模/);
+  expect(intake.textContent).toContain('视频模型');
+  expect(intake.textContent).not.toContain('生成三视图时一并生成固定场景图');
+  expect(intake.querySelector('.od-wa-scene-check')).toBeNull();
+  expect(checkbox('免审图，直接生成视频').checked).toBe(false);
+});
+
+it('expands one script directly below its title without changing which scripts are in the batch', async () => {
+  await start();
+  const intake = container.querySelector('.od-wa-intake')!;
+  const titles = () => Array.from(intake.querySelectorAll<HTMLButtonElement>('.od-wa-draft-select'));
+  const checks = () => Array.from(intake.querySelectorAll<HTMLInputElement>('.od-wa-draft-row input[type="checkbox"]'));
+  const select = (index: number) => act(async () => titles()[index].click());
+  const expectOpen = (index: number, text: string) => {
+    const rows = titles().map(title => title.closest('.od-wa-draft-row')!);
+    expect(rows).toHaveLength(3);
+    titles().forEach((title, i) => expect(title.getAttribute('aria-expanded')).toBe(String(i === index)));
+    expect(intake.querySelectorAll('.od-wa-editor')).toHaveLength(1);
+    const editor = intake.querySelector('.od-wa-editor')!;
+    expect(rows[index].nextElementSibling).toBe(editor);
+    if (index < 2) expect(editor.nextElementSibling).toBe(rows[index + 1]);
+    expect(editor.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!.value).toBe(text);
+  };
+
+  expect(titles()).toHaveLength(0);
+  expect(intake.querySelector('.od-wa-editor-head input[type="checkbox"]')).not.toBeNull();
+  await typeScript(sample);
+  await act(async () => button('New script', intake).click());
+  await typeScript('店员：您需要什么？');
+  await act(async () => button('New script', intake).click());
+  await typeScript('店员：下次再见。');
+  expectOpen(2, '店员：下次再见。');
+
+  await select(1);
+  expectOpen(1, '店员：您需要什么？');
+  await typeScript('店员：需要帮忙吗？');
+  expect(checks().map(input => input.checked)).toEqual([true, true, true]);
+  await act(async () => checks()[0].click());
+  expectOpen(1, '店员：需要帮忙吗？');
+  expect(checks().map(input => input.checked)).toEqual([false, true, true]);
+  await select(0);
+  expectOpen(0, sample);
+  await select(0);
+  expect(intake.querySelector('.od-wa-editor')).toBeNull();
+  expect(titles().map(title => title.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
+  await select(0);
+  expectOpen(0, sample);
+  await select(1);
+  expectOpen(1, '店员：需要帮忙吗？');
+  expect(checks().map(input => input.checked)).toEqual([false, true, true]);
+});
+
+it('only submits automatic video generation after opting out of review and confirming the full charge', async () => {
+  const requests = await start();
+  await typeScript();
+  const skip = checkbox('Skip image review and generate video directly');
+  const estimate = () => container.querySelector('.od-wa-intake .od-wa-est-usd')?.textContent;
+  expect(skip.checked).toBe(false);
+  expect(estimate()).toBe('$0.08');
+  await act(async () => skip.click());
+  expect(estimate()).toBe('$0.19');
+  await act(async () => button('Queue for automatic production').click());
+  expect(dialog().textContent).toContain('$0.19');
+  expect(dialog().textContent).toContain('Character turnaround × 1 · Scene image × 1');
+  expect(dialog().textContent).toContain('This includes automatic video generation without image review.');
+  await act(async () => button('Cancel', dialog()).click());
+  expect(requests).toEqual([]);
+
+  await act(async () => skip.click());
+  expect(estimate()).toBe('$0.08');
+  expect(button('Queue cast and scenes').disabled).toBe(false);
+  await act(async () => skip.click());
+  await act(async () => button('Queue for automatic production').click());
+  expect(requests).toEqual([]);
+  await act(async () => button('Queue for automatic production', dialog()).click());
+  expect(requests).toMatchObject([{ mode: 'auto', items: [{ script: sample, generateScene: true }] }]);
+});
+
+it('quotes both images, sends the exact references in selection order and leaves a clean script for the next order', async () => {
+  const requests = await start();
+  const fileAsset = (id: string) => ({
+    id, name: id, modality: 'image' as const, currentVersionId: 'v1', createdAt: 0, updatedAt: 0,
+    versions: [{ id: 'v1', createdAt: 0, source: 'upload' as const, filename: id, mimeType: 'image/png',
+      bytes: 32, sha256: '', references: [] }],
+  });
+  let release!: (asset: ReturnType<typeof fileAsset>) => void;
+  vi.spyOn(assets, 'uploadLibraryAsset')
+    .mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
+    .mockResolvedValueOnce(fileAsset('look'));
+  await typeScript();
+  await typeScript('Use Image 1 for the shop and Image 2 for lighting.', container.querySelector('.od-wa-visual textarea')!);
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="Reference images"]')!;
+  const files = new DataTransfer();
+  for (const id of ['shop', 'look']) files.items.add(new File(['img'], id + '.png', { type: 'image/png' }));
+  await act(async () => {
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(button('Queue cast and scenes').disabled).toBe(true);
+  await act(async () => release(fileAsset('shop')));
+  expect(button('Queue cast and scenes').disabled).toBe(false);
+  await act(async () => button('Queue cast and scenes').click());
+  expect(requests).toHaveLength(0);
+  expect(dialog().textContent).toContain('Images now (2)');
+  await act(async () => button('Queue cast and scenes', dialog()).click());
+  expect(requests).toMatchObject([{ mode: 'confirm_turnaround', items: [{
+    script: sample, generateScene: true, visualRequirements: 'Use Image 1 for the shop and Image 2 for lighting.',
+    visualReferences: [{ assetId: 'shop', versionId: 'v1' }, { assetId: 'look', versionId: 'v1' }],
+  }] }]);
+  expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!.value).toBe('');
+  expect(container.querySelectorAll('.od-wa-ref-item')).toHaveLength(2);
+  expect(container.querySelector('.od-wa-q-list')?.textContent).toContain('Afternoon shift');
+});
+
+it('preserves a pinned scene and reserves the product slot before adding another billable image', () => {
+  const draft = analyzeDraft({ id: 'shop', title: 'Morning', script: sample, selected: true });
+  const photo = { status: 'ready' as const, name: 'shop.png', mimeType: 'image/png', sizeBytes: 32,
+    reference: { assetId: 'shop', versionId: 'v1' } };
+  const pinned = { ...draft, scenePhoto: photo };
+  const generateScene = shouldGenerateScene(pinned, image, dual);
+  expect(generateScene).toBe(false);
+  const item = draftRunItem({ ...pinned, generateScene }, 'Morning');
+  expect(item.sceneReference).toEqual(photo.reference);
+  expect(item).not.toHaveProperty('generateScene');
+  const withProduct = { ...draft, templateId: undefined, productPhoto: photo };
+  expect(shouldGenerateScene(withProduct, image, { ...dual, maxInputImages: 2 })).toBe(false);
+  expect(shouldGenerateScene(withProduct, image, dual)).toBe(true);
+});
+
+it('only quotes and requests a turnaround when the video model accepts a single reference', async () => {
+  const requests = await start(true, [], 'en', { ...dual, maxInputImages: 1 });
+  await typeScript();
+  expect(container.querySelector('.od-wa-intake .od-wa-est-usd')?.textContent).toBe('$0.04');
+  expect(container.querySelector('.od-wa-intake')?.textContent).toContain('Total: $0.15');
+  const submit = button('Generate turnarounds & queue');
+  expect(submit.disabled).toBe(false);
+  await act(async () => submit.click());
+  expect(requests).toEqual([]);
+  expect(dialog().textContent).toContain('$0.04');
+  await act(async () => button('Generate turnarounds & queue', dialog()).click());
+  expect(requests).toMatchObject([{ mode: 'confirm_turnaround', items: [{ script: sample }] }]);
+  expect(requests[0]).not.toHaveProperty('items.0.generateScene');
+  expect(requests[0]).not.toHaveProperty('items.0.sceneReference');
+});
+
+it('never sends production-only options to a server that predates image review', async () => {
+  const requests = await start(false);
+  await typeScript();
+  await typeScript('A quiet store', container.querySelector('.od-wa-visual textarea')!);
+  expect(button('Generate turnarounds & queue').disabled).toBe(true);
+  expect(container.textContent).toContain('This server does not support');
+  expect(requests).toEqual([]);
+});
+
+async function openReview(run = example()) {
+  const requests = await start(true, [run]);
+  if (!container.querySelector('.od-wa-q-list')) await act(async () => button('Production Queue').click());
+  await act(async () => button('Afternoon shift').click());
+  return requests;
+}
+
+function expectReviewStage() {
+  const stage = container.querySelector('.od-wa-stage')!;
+  expect(stage.querySelector('.od-wa-pane-title-text')?.textContent).toBe('Review before rendering');
+  expect(stage.querySelectorAll('.od-wa-review .od-wa-review-image')).toHaveLength(2);
+  expect(stage.querySelector('.od-wa-review .od-wa-render-button')).not.toBeNull();
+  expect(stage.querySelector('[role="tablist"], .od-wa-tabs-list, .od-wa-cinema-viewport, .od-wa-dl-row, video')).toBeNull();
+  expect(stage.textContent).not.toMatch(/Final Video|Clean Cut|Rough Cut|Editor Handoff Downloads/);
+}
+
+it('shows planning, review, clip progress and delivery as a run advances without a manual tab change', async () => {
+  const review = example();
+  const runs: WorkflowAppRunRecord[] = [{ ...review, status: 'queued', currentStep: 'plan',
+    state: { steps: [], traces: [], outputs: {} } }];
+  const requests = await start(true, runs);
+  if (!container.querySelector('.od-wa-q-list')) await act(async () => button('Production Queue').click());
+  await act(async () => button(review.title).click());
+  const refresh = () => act(async () => container.querySelector<HTMLButtonElement>('#od-wa-queue button[aria-label="Refresh"]')!.click());
+  expect(container.querySelector('.od-wa-stage .od-wa-render-button')).toBeNull();
+  runs[0] = review;
+  await refresh();
+  expectReviewStage();
+  await act(async () => button('Shots', container.querySelector('.od-wa-stage')!).click());
+  expect(container.querySelector('.od-wa-planned-shot')?.textContent).toContain('Hello');
+  runs[0] = { ...review, status: 'running', currentStep: 'shots', state: { ...review.state,
+    shots: [{ ...review.state.shots![0], status: 'running', progress: 42 }],
+  } };
+  await refresh();
+  expect(container.querySelector('.od-wa-stage .od-wa-shots-progress')?.textContent).toContain('42%');
+  expect(container.querySelector('.od-wa-stage .od-wa-shot-line')?.textContent).toContain('Hello');
+  expect(container.querySelector('.od-wa-stage .od-wa-render-button, .od-wa-stage video')).toBeNull();
+  runs[0] = { ...review, status: 'succeeded', currentStep: 'completed', state: { ...review.state, outputs: {
+    final: { slot: 'final', label: 'Final', kind: 'video', mimeType: 'video/mp4', url: '/finished.mp4' },
+  } } };
+  await refresh();
+  expect(container.querySelector('.od-wa-stage .od-wa-review')).toBeNull();
+  expect(container.querySelector('.od-wa-stage video')?.getAttribute('src')).toBe('/finished.mp4');
+  expect(requests).toEqual([]);
+});
+
+it('waits for both previews and explicit video consent, then pins both versions', async () => {
+  const requests = await openReview();
+  expectReviewStage();
+  const previews = Array.from(container.querySelectorAll('.od-wa-review-viewport img'));
+  expect(previews).toHaveLength(2);
+  await act(async () => previews[0].dispatchEvent(new Event('load')));
+  expect(button('Confirm & render').disabled).toBe(true);
+  await act(async () => previews[1].dispatchEvent(new Event('load')));
+  expect(button('Confirm & render').disabled).toBe(false);
+  await act(async () => button('Confirm & render').click());
+  expect(requests).toEqual([]);
+  await act(async () => button('Confirm and generate', dialog()).click());
+  expect(requests).toEqual([{ url: runsPath + '/pair/confirm', reviewVersions: { turnaround: 1, scene: 3 } }]);
+});
+
+it('charges only after confirming a targeted scene adjustment', async () => {
+  const requests = await openReview();
+  const scene = container.querySelector('.od-wa-review-image[aria-label="Scene image"]')!;
+  await act(async () => button('Adjust or regenerate', scene).click());
+  await typeScript('Keep the people unchanged. Move the counter.', dialog().querySelector('textarea')!);
+  expect(requests).toEqual([]);
+  await act(async () => button('Confirm and generate', dialog()).click());
+  expect(requests).toEqual([{ url: runsPath + '/pair/review-image', target: 'scene', action: 'regenerate',
+    confirmed: true, version: 3, references: [], feedback: 'Keep the people unchanged. Move the counter.' }]);
+});
+
+it('allows free replacement of a failed scene without reordering the cast or submitting video', async () => {
+  const run = example();
+  const requests = await openReview({ ...run, status: 'failed', currentStep: 'turnaround', mode: 'auto',
+    state: { ...run.state, scene: { version: 3, status: 'failed', prompt: 'room' } } });
+  expect(container.querySelectorAll('.od-wa-review-tools')).toHaveLength(1);
+  const scene = container.querySelector('.od-wa-review-image[aria-label="Scene image"]')!;
+  await act(async () => button('Replace image', scene).click());
+  expect(dialog().textContent).toContain('No generation charge');
+  const confirm = button('Replace image', dialog());
+  expect(confirm.disabled).toBe(true);
+  vi.spyOn(assets, 'uploadLibraryAsset').mockResolvedValue({
+    id: 'replacement', name: 'set', modality: 'image', currentVersionId: 'r7', createdAt: 0, updatedAt: 0,
+    versions: [{ id: 'r7', createdAt: 0, source: 'upload', filename: 'set.jpg', mimeType: 'image/jpeg',
+      bytes: 100, sha256: '', references: [] }],
+  });
+  const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+  const files = new DataTransfer();
+  files.items.add(new File(['test'], 'set.jpg', { type: 'image/jpeg' }));
+  await act(async () => {
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(requests).toEqual([]);
+  await act(async () => confirm.click());
+  expect(requests).toEqual([{ url: runsPath + '/pair/review-image', target: 'scene', action: 'replace',
+    version: 3, replacement: { assetId: 'replacement', versionId: 'r7' } }]);
+});
+
+it('copies a task into the editor without placing another order or overwriting the current script', async () => {
+  const run = example();
+  const requests = await openReview({ ...run, input: { ...run.input, sceneReference: undefined,
+    visualRequirements: 'Soft window light', targetDurationSec: 5, aspectRatio: '16:9' } });
+  await typeScript('Keep my draft');
+  await act(async () => button('Copy to editor').click());
+  const script = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!.value;
+  expect(script()).toBe(sample);
+  expect(container.querySelector<HTMLTextAreaElement>('.od-wa-visual textarea')!.value).toBe('Soft window light');
+  expect(button('Landscape 16:9').getAttribute('aria-selected')).toBe('true');
+  await act(async () => button('Script 1').click());
+  expect(script()).toBe('Keep my draft');
+  expect(requests).toEqual([]);
+});

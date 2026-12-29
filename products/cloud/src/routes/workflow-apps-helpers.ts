@@ -1,10 +1,12 @@
 import { Readable } from 'node:stream';
 import type { Context } from 'hono';
 import { detectRasterImageMime } from '../../shared/raster-image-mime.ts';
-import { isUuid } from '../../shared/project-validation.ts';
+import { validDramaTarget } from '../../shared/drama-ad-target.ts';
+import { parseDramaVisuals, parseImageReference } from '../services/workflow-app-drama-visual.ts';
 import {
   workflowAssetContentPath,
   type CreateWorkflowAppInput,
+  type WorkflowAppArtifactRecord,
   type WorkflowAppConfig,
   type WorkflowAppOrchestratorKind,
   type WorkflowAppRunInput,
@@ -18,6 +20,7 @@ import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import { singleByteRange } from '../infra/byte-range.ts';
 import { validateSafeFilename } from '../services/asset-library-validation.ts';
+import type { ResolveDramaProducts } from '../services/workflow-app-drama-ad.ts';
 import type { WorkflowAppAssetByteReader } from '../services/workflow-app-runner.ts';
 import {
   WORKFLOW_APP_LIMITS,
@@ -283,18 +286,6 @@ export async function readDramaProductPhoto(request: Request) {
   return { filename, mimeType, buffer };
 }
 
-function parseImageReference(raw: unknown, index: number, field: 'productReference' | 'sceneReference'): WorkflowAppRunInput['productReference'] {
-  if (raw === undefined) return undefined;
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    const ref = raw as Record<string, unknown>;
-    if (Object.keys(ref).length === 2 && isUuid(ref.assetId) && isUuid(ref.versionId)) {
-      return { assetId: ref.assetId.toLowerCase(), versionId: ref.versionId.toLowerCase() };
-    }
-  }
-  throw new CloudError('INVALID_ARGUMENT',
-    `items[${index}].${field} requires only assetId and versionId UUIDs`, { status: 400 });
-}
-
 export function parseCreateBatchInput(raw: unknown): {
   mode: WorkflowAppRunMode;
   modelPresetId?: string;
@@ -334,11 +325,20 @@ export function parseCreateBatchInput(raw: unknown): {
         ? [obj]
         : [];
 
+  if (obj.targetDurationSec !== undefined && rawItems[0] !== obj) {
+    throw new CloudError('INVALID_ARGUMENT', 'Attach targetDurationSec to an individual script.', { status: 400 });
+  }
   if (obj.sceneReference !== undefined && rawItems[0] !== obj) {
     throw new CloudError('INVALID_ARGUMENT', 'Attach sceneReference to an individual script.', { status: 400 });
   }
+  if (obj.generateScene !== undefined && rawItems[0] !== obj) {
+    throw new CloudError('INVALID_ARGUMENT', 'Attach generateScene to an individual script.', { status: 400 });
+  }
   if (obj.productReference !== undefined && rawItems[0] !== obj) {
     throw new CloudError('INVALID_ARGUMENT', 'Attach productReference to an individual script.', { status: 400 });
+  }
+  if ((obj.visualReferences !== undefined || obj.visualRequirements !== undefined) && rawItems[0] !== obj) {
+    throw new CloudError('INVALID_ARGUMENT', 'Attach visual direction to an individual script.', { status: 400 });
   }
 
   if (rawItems.length === 0 || rawItems.length > WORKFLOW_APP_LIMITS.maxBatchItems) {
@@ -358,6 +358,9 @@ export function parseCreateBatchInput(raw: unknown): {
     const item = entry as Record<string, unknown>;
     const productReference = parseImageReference(item.productReference, i, 'productReference');
     const sceneReference = parseImageReference(item.sceneReference, i, 'sceneReference');
+    if (item.generateScene !== undefined && (typeof item.generateScene !== 'boolean' || (item.generateScene && sceneReference))) {
+      throw new CloudError('INVALID_ARGUMENT', 'Choose an uploaded scene or generate a scene, never both.', { status: 400 });
+    }
     const aspectRatio = frame(item.aspectRatio, `items[${i}].aspectRatio`) ?? defaultRatio;
     const timingMode = item.timingMode;
     if (timingMode !== undefined && timingMode !== 'smart' && timingMode !== 'original') {
@@ -395,6 +398,11 @@ export function parseCreateBatchInput(raw: unknown): {
         adapted.some(sec => !Number.isInteger(sec) || sec < 4 || sec > 10))) {
       throw new CloudError('INVALID_ARGUMENT', `items[${i}] requires an explicit model and a valid smart clip estimate`, { status: 400 });
     }
+    const target = item.targetDurationSec;
+    if (target !== undefined && (!validDramaTarget(target) || !Array.isArray(adapted) ||
+        adapted.reduce((sum: number, sec: number) => sum + sec, 0) !== target)) {
+      throw new CloudError('INVALID_ARGUMENT', `items[${i}] requires an exact clip estimate matching the target duration`, { status: 400 });
+    }
     const title = (
       typeof item.title === 'string' && item.title.trim()
         ? item.title.trim()
@@ -403,12 +411,15 @@ export function parseCreateBatchInput(raw: unknown): {
 
     items.push({
       title,
+      ...parseDramaVisuals(item, i),
       ...(aspectRatio && { aspectRatio }),
       ...(Array.isArray(adapted) ? { adaptedDurationsSec: adapted } : {}),
-      ...(timingMode === 'original' || timingMode === 'smart' ? { timingMode } : {}),
+      ...(typeof target === 'number' ? { targetDurationSec: target, timingMode: 'smart' as const }
+        : timingMode === 'original' || timingMode === 'smart' ? { timingMode } : {}),
       ...(rawScript ? { script: rawScript } : {}),
       ...(productReference ? { productReference } : {}),
       ...(sceneReference ? { sceneReference } : {}),
+      ...(item.generateScene === true ? { generateScene: true } : {}),
       ...(itemNote ? { adaptationNote: itemNote } : {}),
       ...(itemModelPreset ? { modelPresetId: itemModelPreset } : {}),
       ...(itemImageModel ? { imageModel: itemImageModel } : {}),
@@ -420,6 +431,18 @@ export function parseCreateBatchInput(raw: unknown): {
   return { mode, modelPresetId, imageModel, videoModel, adaptationNote, items };
 }
 
+function exportArtifact(run: WorkflowAppRunRecord, slot: string): WorkflowAppArtifactRecord | undefined {
+  const output = run.state.outputs[slot];
+  if (slot !== 'scene' || run.appSlug !== 'drama-ad') return output;
+  // Both current and legacy runs pin the scene used by the video on the input.
+  // Never follow a preview URL, an obsolete output, or an in-progress edit.
+  const ref = run.input.sceneReference;
+  const scene = run.state.scene;
+  if (!ref || (scene && (scene.status !== 'succeeded' ||
+      scene.assetId !== ref.assetId || scene.versionId !== ref.versionId))) return;
+  return { assetId: ref.assetId, versionId: ref.versionId, slot, label: 'Scene', kind: 'image', mimeType: output?.mimeType ?? 'image/png' };
+}
+
 export async function buildRunExportZipResponse(
   c: Context,
   auth: AuthContext,
@@ -427,18 +450,19 @@ export async function buildRunExportZipResponse(
   deps: {
     readonly storage?: Pick<StoragePort, 'getObjectBuffer'>;
     readonly readAssetBytes?: WorkflowAppAssetByteReader;
+    readonly resolveProducts?: ResolveDramaProducts;
   },
 ): Promise<Response> {
   const includeParam = c.req.query('include');
   const includeSet = includeParam
     ? new Set(includeParam.split(',').map((s) => s.trim()).filter(Boolean))
-    : new Set(['clean', 'film', 'raw_clips', 'subs', 'cast', 'plan']);
+    : new Set(['clean', 'film', 'raw_clips', 'subs', 'cast', 'plan', 'scene', 'script', 'rough_cut']);
 
   const folder = sanitizeZipFolderName(run.title);
   const entries: { name: string; data: Buffer }[] = [];
 
   const loadArtifactBytes = async (slot: string): Promise<Buffer | null> => {
-    const artifact = run.state.outputs[slot];
+    const artifact = exportArtifact(run, slot);
     if (!artifact) return null;
     if (artifact.storageKey && deps.storage) {
       try {
@@ -450,12 +474,12 @@ export async function buildRunExportZipResponse(
     }
     if (artifact.assetId && artifact.versionId && deps.readAssetBytes) {
       try {
-        return await deps.readAssetBytes({
-          auth,
-          workspaceId: run.workspaceId,
-          assetId: artifact.assetId,
-          versionId: artifact.versionId,
-        });
+        const ref = { assetId: artifact.assetId, versionId: artifact.versionId };
+        if (artifact.kind === 'image' && deps.resolveProducts) {
+          const [image] = await deps.resolveProducts(auth, [ref]);
+          if (image?.modality !== 'image' || image.assetId !== ref.assetId || image.versionId !== ref.versionId) return null;
+        }
+        return await deps.readAssetBytes({ auth, workspaceId: run.workspaceId, ...ref });
       } catch {
         // fail-open: omit unavailable asset blob from ZIP archive.
         return null;
@@ -464,17 +488,28 @@ export async function buildRunExportZipResponse(
     return null;
   };
 
-  if (includeSet.has('clean')) {
-    const bytes = await loadArtifactBytes('clean');
-    if (bytes) entries.push({ name: `${folder}/clean.mp4`, data: bytes });
+  const clean = includeSet.has('clean') && await loadArtifactBytes('clean');
+  if (clean) entries.push({ name: `${folder}/clean.mp4`, data: clean });
+  const cleanKey = run.state.outputs.clean?.storageKey;
+  if (includeSet.has('rough_cut') && (!clean || !cleanKey || cleanKey !== run.state.outputs.rough_cut?.storageKey)) {
+    const rough = await loadArtifactBytes('rough_cut');
+    if (rough && (!clean || !rough.equals(clean))) entries.push({ name: `${folder}/rough_cut.mp4`, data: rough });
   }
   if (includeSet.has('film')) {
     const bytes = await loadArtifactBytes('final');
     if (bytes) entries.push({ name: `${folder}/film.mp4`, data: bytes });
   }
-  if (includeSet.has('cast')) {
-    const bytes = await loadArtifactBytes('turnaround');
-    if (bytes) entries.push({ name: `${folder}/cast.png`, data: bytes });
+  for (const [key, slot] of [['cast', 'turnaround'], ['scene', 'scene']]) {
+    if (!includeSet.has(key)) continue;
+    if (slot === 'scene' && run.mode === 'confirm_turnaround' && run.state.scene && !run.state.scene.confirmedAt) continue;
+    const bytes = await loadArtifactBytes(slot);
+    if (!bytes) continue;
+    const mime = detectRasterImageMime(bytes) ?? run.state.outputs[slot]?.mimeType;
+    const ext = mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png';
+    entries.push({ name: `${folder}/${key}.${ext}`, data: bytes });
+  }
+  if (includeSet.has('script') && run.input.script) {
+    entries.push({ name: `${folder}/script.txt`, data: Buffer.from(run.input.script, 'utf8') });
   }
   if (includeSet.has('subs') && run.state.plan?.srt) {
     entries.push({ name: `${folder}/subs.srt`, data: Buffer.from(run.state.plan.srt, 'utf8') });
@@ -608,30 +643,16 @@ export async function serveRunArtifactResponse(
   download: boolean,
   storage?: WorkflowAppArtifactStorage,
 ): Promise<Response> {
-  if (slot === 'subtitles') {
-    const srt = run.state.plan?.srt;
-    if (!srt) throw new CloudError('NOT_FOUND', 'Subtitle artifact not ready', { status: 404 });
-    const filename = sanitizeDownloadFilename(`${run.title}_subtitles`, 'srt');
-    return new Response(c.req.method === 'HEAD' ? null : srt, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/plain; charset=utf-8',
-        'Content-Length': String(Buffer.byteLength(srt, 'utf8')),
-        'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(filename)}`,
-        'Cache-Control': 'private, no-store',
-      },
-    });
-  }
-
-  if (slot === 'storyboard') {
-    const plan = run.state.plan;
-    if (!plan) throw new CloudError('NOT_FOUND', 'Storyboard artifact not ready', { status: 404 });
-    const payload = JSON.stringify(plan, null, 2);
-    const filename = sanitizeDownloadFilename(`${run.title}_storyboard`, 'json');
+  if (slot === 'subtitles' || slot === 'storyboard' || (slot === 'script' && run.appSlug === 'drama-ad')) {
+    const payload = slot === 'script' ? run.input.script
+      : slot === 'subtitles' ? run.state.plan?.srt : run.state.plan && JSON.stringify(run.state.plan, null, 2);
+    if (!payload) throw new CloudError('NOT_FOUND', `Artifact "${slot}" not ready`, { status: 404 });
+    const ext = slot === 'script' ? 'txt' : slot === 'subtitles' ? 'srt' : 'json';
+    const filename = sanitizeDownloadFilename(`${run.title}_${slot}`, ext);
     return new Response(c.req.method === 'HEAD' ? null : payload, {
       status: 200,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Type': slot === 'storyboard' ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
         'Content-Length': String(Buffer.byteLength(payload, 'utf8')),
         'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(filename)}`,
         'Cache-Control': 'private, no-store',
@@ -639,7 +660,7 @@ export async function serveRunArtifactResponse(
     });
   }
 
-  const artifact = run.state.outputs[slot];
+  const artifact = exportArtifact(run, slot);
   if (!artifact) throw new CloudError('NOT_FOUND', `Artifact slot "${slot}" not found`, { status: 404 });
 
   if (artifact.storageKey && storage) {

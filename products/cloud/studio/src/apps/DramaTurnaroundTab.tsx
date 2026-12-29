@@ -53,7 +53,7 @@ export function DramaTurnaroundTab({
   const unknownBatch = automatic && (!plan || !shots.length);
   const target = [
     t('Turnaround'), selectedRun.input.imageModel,
-    unknownBatch ? t('Full auto 24h') : pending && t('Continue with {model} ({count})', { model: videoModel, count: pending }),
+    unknownBatch ? t('Automatic video generation') : pending && t('Continue with {model} ({count})', { model: videoModel, count: pending }),
   ].filter(Boolean).join(' · ');
   const estimate = unknownBatch || selectedRunCastUsd === undefined ? undefined
     : !pending ? selectedRunCastUsd

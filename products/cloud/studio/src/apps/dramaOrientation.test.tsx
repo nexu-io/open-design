@@ -168,13 +168,13 @@ it('keeps the approved ratio when reopening a run and blocks retries on an incom
   const requests = await start([portrait, landscape], [run]);
   // A draft can have a different frame from a previously completed ad.
   await typeScript();
-  await act(async () => button('24h Queue').click());
+  await act(async () => button('Production Queue').click());
   await act(async () => button('Landscape run').click());
   const stage = container.querySelector('.od-wa-stage')!;
   expect(stage.getAttribute('data-ratio')).toBe('16:9');
   expect(stage.querySelector('video')?.getAttribute('src')).toBe('/wide.mp4');
-  await act(async () => stage.querySelector<HTMLButtonElement>('[data-tab-id="shots"]')!.click());
-  expect(button('Reroll').disabled).toBe(true);
+  await act(async () => button('Original clips (1)').click());
+  expect(button('Redo clip').disabled).toBe(true);
   expect(stage.textContent).toContain('portrait cannot use a turnaround for landscape video.');
   expect(stage.textContent).toContain('Compatible model: landscape.');
   expect(requests).toHaveLength(0);

@@ -155,15 +155,16 @@ export function commerceSchedule(
   timingMode?: 'smart' | 'original',
   _adaptationNote?: string,
   maxClipSec?: number,
+  targetDurationsSec?: readonly number[],
 ): CommerceSchedule | undefined {
   const clipCap = typeof maxClipSec === 'number' && Number.isFinite(maxClipSec) && maxClipSec >= 4 && maxClipSec < 10
     ? Math.floor(maxClipSec)
     : undefined;
-  const preview = templateTimeline(script);
+  const preview = targetDurationsSec ? undefined : templateTimeline(script);
   if (preview && (!clipCap || preview.shots.every(shot => shot.durationSec <= clipCap))) {
     return { templateId: 'commerce-dialogue', timeline: preview };
   }
-  const timeline = planDramaScript(script, maxShots, timingMode, clipCap);
+  const timeline = planDramaScript(script, maxShots, timingMode, clipCap, targetDurationsSec);
   const dialogue = timeline.shots.flatMap(shot => shot.lines.map(line => line.text)).join('');
   if (!timeline.shots.length || !hasChineseDialogue(dialogue)) return undefined;
   return {

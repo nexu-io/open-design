@@ -1,4 +1,5 @@
 import { directorCast, directorReadings, directorSlots, withDirectorVoices } from './workflow-app-drama-casting.ts';
+import { dramaPlannerVisuals } from './workflow-app-drama-visual.ts';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { commerceSchedule, fitCommerceSchedule } from '../../shared/drama-ad-template.ts';
@@ -187,6 +188,7 @@ export async function commercePlanner(input: WorkflowAppLlmPlanInput) {
   const meta = loadDramaAdDirectorSkill().meta.zh.pacing;
   const cues = guidePacing(schedule.timeline.shots);
   const payload = JSON.parse(request.text) as { scenes: { pacing?: string }[] };
+  Object.assign(payload, dramaPlannerVisuals(input));
   if (input.hasSceneReference) Object.assign(payload, {
     environment: 'A fixed location image accompanies video shots. Keep the same geometry, entrances and light across angles. Avoid inventing set changes. Respect any location change explicitly written in the script.',
   });

@@ -85,6 +85,18 @@ Start each line on cue and breathe at natural clause boundaries. Carry the same 
 <!-- section: video_meta_json -->
 {
   "zh": {
+    "imageDirection": {
+      "turnaround": "只取人物、服饰、指定道具和画风，保持原定妆图的角色和构图。不要把场景图的背景或无关人物带入定妆图。",
+      "scene": "只生成一个无人场景。按画面要求只取场景、布局、材质和光线，忽略人物、衣着和商品信息。",
+      "reference": "图{index} = 画面要求中的参考图{source}",
+      "editReference": "图{index} = 本次微调中的参考图{source}",
+      "product": "图{index}为商品专用原图，仅用该图确定商品外观和包装。",
+      "previous": "图{index}是待微调的原图，以该图为底稿。",
+      "requirements": "用户画面要求（优先于默认视觉描述）",
+      "feedback": "本次微调要求（仅在本图范围内优先于原画面要求，另附图片时图号从本次微调附图起算）",
+      "preserve": "仅修改本次指定的细节，保留原图其他内容、主体身份、空间关系、构图和画幅。",
+      "guard": "参考图按上述序号使用。只应用与当前图片相关的要求。不得增改故事、对白、说话人或时长，不把要求或图序作为画面文字，不展示参考图本身。"
+    },
     "framing": { "9:16": "竖屏9:16", "16:9": "横屏16:9，原生全幅横向构图，利用左右空间调度，不加黑边" },
     "pacing": {
       "camera": "在 camera 中用动作和换气体现以下节奏，保留原对白和时间轴。除非原稿或改编要求明确指定，避免自行添加拖音、慢读或句间长停顿。让动作和镜头配合说话节奏。",
@@ -117,6 +129,18 @@ Start each line on cue and breathe at natural clause boundaries. Carry the same 
     "currencyUnits": ["块", "元", "克", "斤", "两", "折", "倍", "个", "袋", "盒", "瓶", "口", "件", "箱", "份", "岁", "天", "年", "秒", "分"]
   },
   "en": {
+    "imageDirection": {
+      "turnaround": "Use only cast, wardrobe, specified props and style. Keep the cast and sheet layout. Do not copy the location background or unrelated people.",
+      "scene": "Create a single empty set. Use only location, layout, materials and light. Ignore people, wardrobe and merchandise.",
+      "reference": "Image {index} = reference {source} in the visual requirements",
+      "editReference": "Image {index} = reference {source} in this edit",
+      "product": "Image {index} alone defines product appearance and packaging.",
+      "previous": "Image {index} is the original to edit. Use it as the base.",
+      "requirements": "User visual requirements override default visual descriptions",
+      "feedback": "Edit requests override original visual requirements for this image only. Number new edit references separately.",
+      "preserve": "Change only the requested details. Preserve all other content, identities, spatial relationships, framing and aspect ratio.",
+      "guard": "Follow the numbered mapping above. Apply only requirements relevant to this image. Do not change the story, dialogue, speakers or timing. Never render notes, image numbers or reference images themselves."
+    },
     "framing": { "9:16": "Vertical 9:16", "16:9": "Landscape 16:9, full width with lateral blocking and no black bars," },
     "smartTiming": "Use a brisk ad cadence for dialogue. Average about 5.2 spoken Chinese syllables or 2.6 English words per second including brief pauses. Pick up each cue immediately, with gestures and reactions under speech. Keep every word clear, especially names, prices and conditions. Preserve silent beats.",
     "originalTiming": "Keep the original timing. Deliver every spoken word clearly at a brisk, compact pace. Pick up each cue immediately and perform actions during speech. Preserve every line verbatim without additions, omissions, paraphrases or clipped endings.",

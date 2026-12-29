@@ -1,12 +1,23 @@
-import { incompatibleDramaClip, supportsDramaProductReference, supportsDramaSceneReference } from '../../shared/drama-ad-video.ts';
+import {
+  incompatibleDramaClip, supportsDramaImageReferences, supportsDramaProductReference, supportsDramaSceneReference,
+} from '../../shared/drama-ad-video.ts';
 import { commerceSchedule } from '../../shared/drama-ad-template.ts';
 import type { Model } from '../../shared/gateway.ts';
 import type { WorkflowAppDefinition, WorkflowAppDramaAdConfig, WorkflowAppRunInput } from '../../shared/workflow-apps.ts';
 import { hasScope, type AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { DramaAdRunnerContext } from './workflow-app-drama-ad.ts';
+import { dramaImageReferences } from './workflow-app-drama-visual.ts';
+import { resolveLiveImageModel } from './workflow-app-runner-helpers.ts';
 
-type ProductReference = NonNullable<WorkflowAppRunInput['productReference']>;
+export { dramaImageReferences, dramaImagePrompt } from './workflow-app-drama-visual.ts';
+
+type ImageReference = NonNullable<WorkflowAppRunInput['productReference']>;
+type ImageLookup = Pick<DramaAdRunnerContext, 'resolveProducts'>;
+
+export function hasDramaReferences(input: WorkflowAppRunInput) {
+  return Boolean(input.productReference || input.sceneReference || input.visualReferences?.length || input.generateScene);
+}
 
 export function validateReferenceImage(asset: { modality: string; mimeType: string; sizeBytes: number }) {
   if (asset.modality !== 'image' || !['image/jpeg', 'image/png', 'image/webp'].includes(asset.mimeType) ||
@@ -15,9 +26,55 @@ export function validateReferenceImage(asset: { modality: string; mimeType: stri
   }
 }
 
-// Reuse the same ACL-aware resolver as mediaJobs. Never use the stitcher's
-// system/blob fallback to load a user-supplied reference. Check all items
-// before enqueueing, then recheck access and model support before paid steps.
+const key = (ref: ImageReference) => `${ref.assetId}/${ref.versionId}`;
+
+// Resolve unique versions with the actor's own permissions, then restore model input order.
+export async function resolveImages(deps: ImageLookup, actor: AuthContext, images: readonly ImageReference[]) {
+  if (!hasScope(actor, 'assets:read')) {
+    throw new CloudError('INSUFFICIENT_SCOPE', 'Missing required scope: assets:read', { status: 403 });
+  }
+  if (!deps.resolveProducts) {
+    throw new CloudError('SERVICE_UNAVAILABLE', 'Reference image validation is unavailable.', { status: 503 });
+  }
+  const refs = new Map(images.map(ref => [key(ref), ref]));
+  const resolved = refs.size ? await deps.resolveProducts(actor, [...refs.values()]) : [];
+  const photos = new Map(resolved.map(asset => [key(asset), asset]));
+  for (const id of refs.keys()) {
+    const asset = photos.get(id);
+    if (!asset) throw new CloudError('ASSET_VERSION_UNAVAILABLE', 'Reference image unavailable.', { status: 404 });
+    validateReferenceImage(asset);
+  }
+  return (ref: ImageReference) => photos.get(key(ref))!;
+}
+
+function checkImageInputs(model: Model | undefined, images: readonly { sizeBytes: number; mimeType: string }[]) {
+  if (!supportsDramaImageReferences(model, images)) {
+    throw new CloudError('INVALID_ARGUMENT', 'Choose an image model that supports all the selected references.', {
+      status: 400, details: { reason: 'image_reference_limit' },
+    });
+  }
+}
+
+export async function validateDramaImageReferences(
+  deps: ImageLookup, actor: AuthContext, model: Model | undefined, references: readonly ImageReference[],
+) {
+  if (!references.length) return;
+  const getPhoto = await resolveImages(deps, actor, references);
+  checkImageInputs(model, references.map(getPhoto));
+}
+
+export function sceneImageParameters(model: Model | undefined, ratio: string, hasInputs: boolean) {
+  if (!model || model.modality !== 'image') {
+    throw new CloudError('INVALID_ARGUMENT', 'Choose an available scene image model.', { status: 400, details: { reason: 'scene_image_model' } });
+  }
+  const { parameters } = resolveLiveImageModel(model.modelId, [model], ratio, hasInputs);
+  if (parameters.aspect_ratio && parameters.aspect_ratio !== ratio) {
+    throw new CloudError('INVALID_ARGUMENT', 'Choose an image model supporting the requested aspect ratio.', { status: 400, details: { reason: 'scene_aspect_ratio' } });
+  }
+  return parameters;
+}
+
+// Check every script before enqueueing and recheck permissions before paid steps.
 export async function preflightReferences(
   deps: Pick<DramaAdRunnerContext, 'resolveProducts' | 'listModels'>,
   actor: AuthContext,
@@ -27,37 +84,23 @@ export async function preflightReferences(
   videoOnly = false,
   useSheetOnly?: boolean,
 ): Promise<readonly Model[]> {
-  const items = inputs.filter(input => input.productReference || input.sceneReference);
+  const items = inputs.filter(hasDramaReferences);
   if (!items.length) return [];
   if (app.orchestratorKind !== 'drama_ad') {
     throw new CloudError('INVALID_ARGUMENT', 'Reference images require a drama ad script.', { status: 400 });
   }
-  if (!hasScope(actor, 'assets:read')) {
-    throw new CloudError('INSUFFICIENT_SCOPE', 'Missing required scope: assets:read', { status: 403 });
-  }
-  if (!deps.resolveProducts || !deps.listModels) {
-    throw new CloudError('SERVICE_UNAVAILABLE', 'Reference image validation is unavailable.', { status: 503 });
-  }
-  const key = (ref: ProductReference) => `${ref.assetId}/${ref.versionId}`;
-  const refs = new Map<string, ProductReference>();
-  for (const item of items) {
-    for (const ref of [item.productReference, item.sceneReference]) if (ref) refs.set(key(ref), ref);
-  }
-  const resolved = await deps.resolveProducts(actor, [...refs.values()]);
-  const photos = new Map(resolved.map(asset => [key(asset), asset]));
-  for (const id of refs.keys()) {
-    const asset = photos.get(id);
-    if (!asset) throw new CloudError('ASSET_VERSION_UNAVAILABLE', 'Reference image unavailable.', { status: 404 });
-    validateReferenceImage(asset);
-  }
+  const getPhoto = await resolveImages(deps, actor, items.flatMap(item => [
+    ...dramaImageReferences(item, 'turnaround'), ...(item.sceneReference ? [item.sceneReference] : []),
+  ]));
   const unavailable = (cause?: unknown) => new CloudError(
     'SERVICE_UNAVAILABLE', 'Cannot check reference image model support. Please retry.', { status: 503, cause },
   );
+  if (!deps.listModels) throw unavailable();
   const models = await deps.listModels(actor).catch(cause => { throw unavailable(cause); });
   if (!models.length) throw unavailable();
   for (const item of items) {
-    const photo = item.productReference && photos.get(key(item.productReference));
-    const scene = item.sceneReference && photos.get(key(item.sceneReference));
+    const photo = item.productReference && getPhoto(item.productReference);
+    const scene = item.sceneReference && getPhoto(item.sceneReference);
     const config = configure(app, item);
     // A producer's reference must never be silently dropped or routed to another model.
     const image = models.find(m => m.modality === 'image' && m.modelId === config.imageModel);
@@ -65,10 +108,15 @@ export async function preflightReferences(
     if (photo && !videoOnly && !supportsDramaProductReference(image, photo)) {
       throw new CloudError('INVALID_ARGUMENT', 'Select an image model that accepts a product photo.', { status: 400 });
     }
+    if (!videoOnly) {
+      checkImageInputs(image, dramaImageReferences(item, 'turnaround').map(getPhoto));
+      if (item.generateScene) sceneImageParameters(image, config.aspectRatio, Boolean(item.visualReferences?.length));
+    }
     const sheetOnly = useSheetOnly ?? Boolean(commerceSchedule(
       item.script || item.title, config.shotCount, item.timingMode, item.adaptationNote,
+      undefined, item.targetDurationSec === undefined ? undefined : item.adaptedDurationsSec,
     ));
-    if (scene && !supportsDramaSceneReference(video, Boolean(photo && !sheetOnly), scene)) {
+    if ((scene || item.generateScene) && !supportsDramaSceneReference(video, Boolean(photo && !sheetOnly), scene)) {
       throw new CloudError('INVALID_ARGUMENT', 'Choose a video model that accepts all reference images.', { status: 400 });
     }
     if (sheetOnly || !photo) {

@@ -15,14 +15,13 @@ interface SessionOwnerOptions {
   bootstrap: WorkflowAppBootstrapInfo | null;
   account: CloudAccountSummary | null;
   drafts: readonly DraftScriptItem[];
-  adaptationNote: string;
   stageOpen: boolean;
   queueOpen: boolean;
   schemaFormDirty: boolean;
 }
 
 export function useWorkflowAppSessionOwners({
-  bootstrap, account, drafts, adaptationNote, stageOpen, queueOpen, schemaFormDirty,
+  bootstrap, account, drafts, stageOpen, queueOpen, schemaFormDirty,
 }: SessionOwnerOptions) {
   const dramaDraftOwnerRef = useRef<WorkflowAppSessionOwner | null>(null);
   const schemaFormOwnerRef = useRef<WorkflowAppSessionOwner | null>(null);
@@ -46,9 +45,8 @@ export function useWorkflowAppSessionOwners({
     () =>
       drafts.some((draft) => draft.title.trim().length > 0 || draft.script.trim().length > 0 ||
         draft.productPhoto?.status === 'ready' || draft.productPhoto?.status === 'uploading' ||
-        Boolean(draft.sceneJob || draft.scenePhoto)) ||
-      adaptationNote.trim().length > 0,
-    [drafts, adaptationNote],
+        Boolean(draft.sceneJob || draft.scenePhoto || draft.visualPhotos?.length || draft.visualRequirements?.trim())),
+    [drafts],
   );
   if (!hasAuthoredDramaDraft) {
     dramaDraftOwnerRef.current = liveSessionOwner ?? null;

@@ -9,6 +9,18 @@ const zh: Translate = (key, values, context) => translate('zh-CN', key, values, 
 const en: Translate = (key, values, context) => translate('en', key, values, context);
 
 describe('workflow run localization', () => {
+  it('keeps image previews distinct from audio previews and inflects approval counts', () => {
+    const name = zh('Image {n}', { n: 2 });
+    expect(zh('Preview {name}', { name }, 'reference image')).toBe('预览图2');
+    expect(zh('Scene image')).toBe('固定场景图');
+    expect(zh('Review images')).toBe('统一审图');
+    expect(en('{count} of your tasks await approval', { count: 1 })).toBe('1 of your tasks awaits approval');
+    expect(en('{count} clips', { count: 1 })).toBe('1 clip');
+    expect(en('{count} clips', { count: 2 })).toBe('2 clips');
+    expect(translate('ru', '{count} clips', { count: 2 })).toBe('2 клипа');
+    expect(translate('ru', '{count} clips', { count: 5 })).toBe('5 клипов');
+  });
+
   const labels = {
     queued: ['排队中', 'Queued'],
     running: ['运行中', 'Running'],

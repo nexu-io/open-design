@@ -1,0 +1,42 @@
+import type { DramaReviewImageEdit, DramaReviewVersions } from '../../shared/workflow-apps.ts';
+import { CloudError } from '../contracts/errors.ts';
+import { parseDramaVisuals, parseImageReference } from '../services/workflow-app-drama-visual.ts';
+
+function invalid(message: string): never {
+  throw new CloudError('INVALID_ARGUMENT', message, { status: 400 });
+}
+
+function revision(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) invalid('Specify an image version.');
+  return value;
+}
+
+export function parseReviewEdit(body: Record<string, unknown>): DramaReviewImageEdit {
+  const { target, action } = body;
+  if (target !== 'turnaround' && target !== 'scene') invalid('Specify a turnaround or scene.');
+  const version = revision(body.version);
+  if (action === 'replace') {
+    const replacement = parseImageReference(body.replacement, 0, 'replacement');
+    if (!replacement) invalid('Select a replacement image.');
+    return { target, version, action, replacement };
+  }
+  if (action === 'restore') return { target, version, action, restoreVersion: revision(body.restoreVersion) };
+  if (action !== 'regenerate' || body.confirmed !== true) invalid('Confirm the charge for generating a new image.');
+  const { visualRequirements: feedback, visualReferences: references } = parseDramaVisuals({
+    visualRequirements: body.feedback, visualReferences: body.references,
+  });
+  return { target, version, action, feedback, references, confirmed: true };
+}
+
+export function parseReviewVersions(value: unknown): DramaReviewVersions | undefined {
+  if (value === undefined) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('Specify review image versions.');
+  const pair = value as Record<string, unknown>;
+  return { turnaround: revision(pair.turnaround), ...(pair.scene !== undefined && { scene: revision(pair.scene) }) };
+}
+
+export function parseReviewBatch(value: unknown) {
+  if (value === undefined) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('Specify review versions by run.');
+  return Object.fromEntries(Object.entries(value).map(([id, pair]) => [id, parseReviewVersions(pair)!]));
+}

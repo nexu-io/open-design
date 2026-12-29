@@ -8,6 +8,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { DramaResilientImage } from './DramaResilientImage';
 import {
   buildExportTreePreview,
+  distinctRoughCut,
   CLONE_PERSONA_POOL,
   CLONE_SCENE_POOL,
   estimateDraftBatch,
@@ -68,7 +69,20 @@ export function DramaAdModals({
   onCloseLightbox,
 }: DramaAdModalsProps) {
   const { t } = useI18n();
-  const exportTreePreview = buildExportTreePreview(selectedRun, exportIncludes, t);
+  const outputs = selectedRun?.state.outputs;
+  const options = !exportModalOpen ? [] : [
+    { key: 'clean', label: t('Clean cut clean.mp4 (subtitle-free, editor primary)'), available: outputs?.clean },
+    { key: 'raw_clips', label: t('All raw clips (raw_clips/)'), available: selectedRun?.state.shots?.some(shot => outputs?.[shot.slot]) },
+    { key: 'film', label: t('Final subtitled reference film.mp4'), available: outputs?.final },
+    { key: 'subs', label: t('Timecoded subtitles subs.srt'), available: selectedRun?.state.plan?.srt },
+    { key: 'cast', label: t('Character turnaround'), available: outputs?.turnaround },
+    { key: 'scene', label: t('Scene image'), available: selectedRun?.state.scene || selectedRun?.input.sceneReference },
+    { key: 'script', label: t('Original script'), available: selectedRun?.input.script },
+    { key: 'plan', label: t('Director storyboard plan.json'), available: selectedRun?.state.plan },
+    { key: 'rough_cut', label: t('Rough Cut'), available: selectedRun && distinctRoughCut(selectedRun) },
+  ].filter(item => item.available);
+  const selection = exportIncludes.filter(key => options.some(item => item.key === key));
+  const exportTreePreview = buildExportTreePreview(selectedRun, selection, t);
 
   return (
     <>
@@ -173,14 +187,7 @@ export function DramaAdModals({
       >
         <div aria-label={t('Export ZIP')} className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
           <div className="od-wa-modal-bd">
-            {[
-              { key: 'clean', label: t('Clean cut clean.mp4 (subtitle-free, editor primary)') },
-              { key: 'raw_clips', label: t('All raw clips (raw_clips/)') },
-              { key: 'film', label: t('Final subtitled reference film.mp4') },
-              { key: 'subs', label: t('Timecoded subtitles subs.srt') },
-              { key: 'cast', label: t('3:2 turnaround sheet cast.png') },
-              { key: 'plan', label: t('Director storyboard plan.json') },
-            ].map((item) => {
+            {options.map((item) => {
               const checked = exportIncludes.includes(item.key);
               return (
                 <label key={item.key} className="od-wa-check-row">
@@ -201,9 +208,9 @@ export function DramaAdModals({
               <Button variant="secondary" size="sm" type="button" onClick={() => onExportModalOpenChange(false)}>
                 {t('Cancel')}
               </Button>
-              {selectedRun && (
+              {selectedRun && selection.length > 0 && (
                 <a
-                  href={workflowExportZipUrl(activeSlug, selectedRun.runId, exportIncludes)}
+                  href={workflowExportZipUrl(activeSlug, selectedRun.runId, selection)}
                   className={buttonClasses('primary', buttonSizes.sm)}
                   download
                   onClick={() => onExportModalOpenChange(false)}

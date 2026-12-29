@@ -19,6 +19,7 @@ import {
   type WorkflowAppRunStepRecord,
 } from '../../shared/workflow-apps.ts';
 import type { Model } from '../../shared/gateway.ts';
+import { dramaPlannerVisuals } from './workflow-app-drama-visual.ts';
 import { compatibleImageResolutions, generationOptions } from '../../shared/generation-options.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { WorkflowAppActorSnapshot } from '../db/schema/workflow-apps.ts';
@@ -116,6 +117,7 @@ export function renderPromptTemplate(template: string, values: Record<string, st
 }
 
 export interface WorkflowAppLlmPlanInput {
+  readonly targetDurationsSec?: readonly number[];
   readonly commerce?: ReturnType<typeof commerceSchedule>;
   readonly title: string;
   readonly script: string;
@@ -123,6 +125,8 @@ export interface WorkflowAppLlmPlanInput {
   readonly maxClipSec?: number;
   readonly hasSceneReference?: boolean;
   readonly hasProductReference?: boolean;
+  readonly visualRequirements?: string;
+  readonly visualReferenceCount?: number;
   readonly adaptationNote?: string;
   readonly config: WorkflowAppDramaAdConfig;
   readonly requestId: string;
@@ -249,13 +253,14 @@ export function dramaPlannerTimingDirection(timeline: DramaScriptPlan): string {
 export function compileDramaAdPlanFallback(input: {
   title: string;
   script: string;
+  targetDurationsSec?: readonly number[];
   timingMode?: WorkflowAppDramaPlan['timingMode'];
   maxClipSec?: number;
   adaptationNote?: string;
   config: WorkflowAppDramaAdConfig;
 }): WorkflowAppDramaPlan {
   const maxShots = Math.max(1, Math.min(12, input.config.shotCount || 6));
-  const timeline = planDramaScript(input.script, maxShots, input.timingMode, input.maxClipSec);
+  const timeline = planDramaScript(input.script, maxShots, input.timingMode, input.maxClipSec, input.targetDurationsSec);
   // The offline planner has no director. Preserve addressees in its local preview.
   const roles = new Set(input.script.split(dramaLineBreak).flatMap(raw => {
     const row = splitDialogueRow(raw);
@@ -270,6 +275,9 @@ export function compileDramaAdPlanFallback(input: {
     }));
   const noteSuffix = input.adaptationNote?.trim() ? ` Adaptation note: ${input.adaptationNote.trim()}.` : '';
   const castSummary = characters.map((c) => `${c.name}(${c.appearance}, ${c.wardrobe})`).join('; ');
+  if (input.targetDurationsSec && !timeline.shots.length) {
+    throw new Error('The director could not schedule this script. Check the target duration or retry planning.');
+  }
   const shots = timeline.shots.length ? timeline.shots : [{
     durationSec: input.config.shotDurationSec, lines: [],
   }];
@@ -322,6 +330,7 @@ export function createDefaultWorkflowAppLlmPort(
           Math.max(1, Math.min(12, input.config.shotCount || 6)),
           input.timingMode,
           input.maxClipSec,
+          input.targetDurationsSec,
         );
         const endpoint = apiUrl.endsWith('/chat/completions')
           ? apiUrl
@@ -344,12 +353,14 @@ export function createDefaultWorkflowAppLlmPort(
                   title: input.title,
                   script: input.script,
                   adaptationNote: input.adaptationNote ?? '',
-                  shotCount: timeline.shots.length || input.config.shotCount,
+                  shotCount: timeline.shots.length || input.targetDurationsSec?.length || input.config.shotCount,
+                  targetDurationsSec: input.targetDurationsSec,
                   lockedTimeline: timeline.shots.length ? timeline.shots : undefined,
                   timingMode: timeline.timingMode,
                   performanceDirection: dramaPlannerTimingDirection(timeline),
                   ...(input.hasProductReference ? { hasProductReference: true } : {}),
-                  shotDurationSec: timeline.shots.length ? undefined : input.config.shotDurationSec,
+                  ...dramaPlannerVisuals(input),
+                  shotDurationSec: timeline.shots.length || input.targetDurationsSec ? undefined : input.config.shotDurationSec,
                   aspectRatio: input.config.aspectRatio,
                 }),
               },
@@ -377,8 +388,8 @@ export function createDefaultWorkflowAppLlmPort(
         }
         const beats: WorkflowAppPlanBeat[] = parsed.beats.slice(0, 12).map((beat, idx) => ({
           index: idx + 1,
-          durationSec:
-            typeof beat.durationSec === 'number' && beat.durationSec > 0 ? beat.durationSec : input.config.shotDurationSec,
+          durationSec: input.targetDurationsSec?.[idx] ??
+            (typeof beat.durationSec === 'number' && beat.durationSec > 0 ? beat.durationSec : input.config.shotDurationSec),
           camera: String(beat.camera || `Shot ${idx + 1}`),
           action: String(beat.action || beat.dialogue || `Shot ${idx + 1}`),
           dialogue: String(beat.dialogue || ''),
@@ -403,7 +414,8 @@ export function createDefaultWorkflowAppLlmPort(
           characters,
           beats,
           ...dramaPlanTiming(timeline, input.maxClipSec),
-          srt: !timeline.shots.length && typeof parsed.srt === 'string' && parsed.srt.trim() ? parsed.srt : buildSrtFromBeats(beats),
+          srt: !timeline.shots.length && !input.targetDurationsSec && typeof parsed.srt === 'string' && parsed.srt.trim()
+            ? parsed.srt : buildSrtFromBeats(beats),
         };
       } catch (error) {
         options.logger?.warn('Workflow app LLM call failed; falling back to structured planner', {

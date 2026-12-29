@@ -1,0 +1,36 @@
+.od-wa-queue-entry {
+  position: relative;
+  min-width: 0;
+}
+
+.od-wa-queue-entry .od-wa-q-card {
+  padding-inline-end: var(--od-space-40);
+}
+
+.od-wa-queue-rename {
+  position: absolute;
+  inset-inline-end: var(--od-space-8);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.od-wa-queue-quotes {
+  max-block-size: 45dvh;
+  overflow-y: auto;
+  margin-block-end: var(--od-space-12);
+  padding: 0;
+  list-style: none;
+}
+
+.od-wa-queue-quotes li {
+  display: flex;
+  gap: var(--od-space-12);
+  justify-content: space-between;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+  padding-block: var(--od-space-8);
+}
+
+.od-wa-queue-quotes li + li {
+  border-block-start: 1px solid var(--motion-border);
+}

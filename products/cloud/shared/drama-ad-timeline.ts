@@ -1,4 +1,5 @@
 import { pauseSeconds, speechUnits, type SpeechUnit as Unit } from './drama-ad-speech.ts';
+import { fitRequestedDialogue } from './drama-ad-duration-fit.ts';
 import {
   dialogueSubject, dramaCastMembers, dramaLineBreak, isDramaDirection, isWrappedNote, splitDialogueRow, unwrapDialogueRow,
 } from './drama-ad-cues.ts';
@@ -244,6 +245,7 @@ export function planDramaScript(
   maxShots = 6,
   mode?: DramaTimelineMode,
   maxClipSec?: number,
+  targetDurationsSec?: readonly number[],
 ): DramaScriptPlan {
   const smart = mode !== 'legacy';
   const current = smart && mode !== 'smart-v1';
@@ -318,6 +320,16 @@ export function planDramaScript(
     }
   }
 
+  if (targetDurationsSec) {
+    // Unstructured prose still goes through the director. Only fix the slot
+    // durations there, never infer that a missing local cue means silence.
+    const target: DramaScriptPlan = { ...plan, requestedSec: undefined, warnings: [] };
+    if (unparsed || !units.length) return target;
+    const shots = fitRequestedDialogue(units, plan.roles, targetDurationsSec);
+    if (!shots) target.warnings.push('dense');
+    else target.shots = shots;
+    return target;
+  }
   if (!sections.length && totalHint !== undefined) {
     sections.push({ seconds: totalHint, units });
     plan.requestedSec = totalHint;

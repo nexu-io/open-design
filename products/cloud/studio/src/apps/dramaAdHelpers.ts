@@ -1,4 +1,7 @@
 import { commerceSchedule, fitCommerceSchedule } from '../../../shared/drama-ad-template';
+import {
+  dramaDurationTarget, MAX_DRAMA_TARGET_SEC, MIN_DRAMA_TARGET_SEC, type DramaDurationIssue,
+} from '../../../shared/drama-ad-target';
 import { dramaDurations, maxDramaClipSeconds } from '../../../shared/drama-ad-video-options';
 import { planDramaScript } from '../../../shared/drama-ad-timeline';
 import { incompatibleDramaClip, supportsDramaProductReference, supportsDramaSceneReference } from '../../../shared/drama-ad-video';
@@ -38,15 +41,17 @@ export interface DraftScriptItem {
   readonly script: string;
   readonly selected: boolean;
   readonly timingMode?: WorkflowAppRunInput['timingMode'];
+  readonly targetDurationSec?: number;
   readonly aspectRatio?: WorkflowAppRunInput['aspectRatio'];
   readonly productPhoto?: DraftProductPhoto;
   readonly scenePhoto?: DraftProductPhoto;
+  readonly visualPhotos?: readonly DraftProductPhoto[];
+  readonly visualRequirements?: string;
   readonly sceneJob?: { status: 'generating'; controller: AbortController }
     | { status: 'unconfirmed'; requestId: string; jobId?: string };
 }
 
 export type DramaAdQueueFilter = 'all' | 'review' | 'running' | 'done' | 'error';
-export type DramaAdStageTab = 'delivery' | 'cast' | 'shots';
 export type DramaAdDeliverMode = 'final' | 'clean' | 'rough_cut' | 'turnaround';
 
 export interface PricingComparisonRow {
@@ -183,6 +188,8 @@ export function dramaMediaLabel(label: string, t: Translate): string {
   if (clip) return t('Clip {index}', { index: clip[1] });
   const cast = /^Turnaround (V\d+)$/.exec(label);
   if (cast) return `${t('Turnaround')} ${cast[1]}`;
+  const scene = /^Scene (V\d+)$/.exec(label);
+  if (scene) return `${t('Scene image')} ${scene[1]}`;
   return t(label, undefined, 'drama ad');
 }
 
@@ -214,22 +221,43 @@ export function analyzeDraft(
   maxShots?: number,
   adaptationNote?: string,
   maxClipSec?: number,
+  videoModel?: Model,
 ) {
   // Keep an explicit opt-out. Otherwise revalidate the script's timing after every edit.
-  const mode = draft.timingMode === 'smart' ? 'smart' : undefined;
-  const schedule = commerceSchedule(draft.script, maxShots, mode, adaptationNote, maxClipSec);
-  const plan = schedule?.timeline ?? planDramaScript(draft.script, maxShots, mode, maxClipSec);
+  const target = draft.targetDurationSec === undefined ? undefined : dramaDurationTarget(draft.targetDurationSec, videoModel);
+  const mode = target || draft.timingMode === 'smart' ? 'smart' : undefined;
+  const schedule = commerceSchedule(draft.script, maxShots, mode, adaptationNote, maxClipSec, target?.durations);
+  const plan = schedule?.timeline ?? planDramaScript(draft.script, maxShots, mode, maxClipSec, target?.durations);
+  const durationIssue: DramaDurationIssue | undefined = target?.issue ??
+    (target && plan.warnings.includes('dense') ? 'dense' : undefined);
+  // Free-form scripts get the same price and clip count before the director
+  // resolves their dialogue. The placeholder slots are for preview only.
+  if (target && !durationIssue && !plan.shots.length && draft.script.trim()) {
+    plan.shots = target.durations.map(durationSec => ({ durationSec, lines: [] }));
+  }
   const { timingMode, canUseOriginal } = plan;
   const sections = new Map<number, number>();
   for (const { sectionIndex, durationSec } of plan.shots) {
     if (sectionIndex !== undefined) sections.set(sectionIndex, (sections.get(sectionIndex) ?? 0) + durationSec);
   }
-  return { ...draft, templateId: schedule?.templateId, timingMode, canUseOriginal, plan, sec: totalSeconds(plan.shots), sections: [...sections.values()] };
+  return { ...draft, templateId: schedule?.templateId, timingMode, canUseOriginal, plan,
+    durationIssue, sec: totalSeconds(plan.shots), sections: [...sections.values()] };
 }
 
 export type PlannedDraft = ReturnType<typeof analyzeDraft> & {
+  readonly generateScene?: boolean;
   readonly originalShots?: readonly TimedClip[];
 };
+
+export function targetDurationWarning(drafts: readonly PlannedDraft[], t: Translate): string | undefined {
+  const issue = drafts.find(draft => draft.durationIssue)?.durationIssue;
+  if (!issue) return;
+  if (issue === 'range') return t('Enter a whole number of seconds from {min} to {max}.',
+    { min: MIN_DRAMA_TARGET_SEC, max: MAX_DRAMA_TARGET_SEC });
+  if (issue === 'unsupported') return t('Choose a video model that supports a fixed duration.');
+  if (issue === 'dense') return t('The dialogue cannot fit the target duration. Increase it or shorten the script.');
+  return t('This model cannot match the target duration. Try {sec}s or switch models.', { sec: issue.suggestedSec });
+}
 
 function fitSelectedDraft(draft: PlannedDraft, model: Model): PlannedDraft {
   const { plan, templateId } = draft;
@@ -259,9 +287,15 @@ export function draftRunItem(draft: PlannedDraft, title: string, videoModel?: st
     title,
     script: draft.script,
     timingMode: draft.timingMode,
+    ...(draft.targetDurationSec !== undefined && { targetDurationSec: draft.targetDurationSec }),
     ...(draft.aspectRatio && { aspectRatio: draft.aspectRatio }),
     ...(videoModel && draft.timingMode === 'smart' && draft.plan.shots.length
       ? { adaptedDurationsSec: draft.plan.shots.map(shot => shot.durationSec) } : {}),
+    ...(draft.visualRequirements?.trim() && { visualRequirements: draft.visualRequirements.trim() }),
+    ...(draft.visualPhotos?.length && {
+      visualReferences: draft.visualPhotos.flatMap(photo => photo.status === 'ready' ? [photo.reference] : []),
+    }),
+    ...(draft.generateScene && !draft.scenePhoto && { generateScene: true }),
     ...(draft.scenePhoto?.status === 'ready' ? { sceneReference: draft.scenePhoto.reference } : {}),
     ...(draft.productPhoto?.status === 'ready' ? { productReference: draft.productPhoto.reference } : {}),
   };
@@ -278,6 +312,12 @@ export function analyzeDraftsForVideoModel(
   const cap = maxDramaClipSeconds(videoModel, true);
   return baseDrafts.map((draft, i) => {
     if (!draft.selected || draft.plan.timingMode !== 'smart') return draft;
+    if (draft.targetDurationSec !== undefined) {
+      const fitted = analyzeDraft(draftInputs[i], maxShots, adaptationNote, undefined, videoModel);
+      if (fitted.durationIssue || !draft.plan.shots.length || (draft.plan.shots.length === fitted.plan.shots.length &&
+        draft.plan.shots.every((shot, n) => shot.durationSec === fitted.plan.shots[n].durationSec))) return fitted;
+      return { ...fitted, originalShots: draft.plan.shots };
+    }
     // Smart mode also covers an explicit opt-out of the script's authored timing.
     if (draft.templateId && incompatibleDramaClip(videoModel, draft.plan.shots, draft.aspectRatio) === undefined) return draft;
     const fitted = fitSelectedDraft(draft, videoModel);
@@ -321,8 +361,9 @@ export function estimateDraftBatch(
   preset: DramaAdModelPreset,
   shotCounts: readonly number[],
   mode: WorkflowAppRunMode,
+  sceneCount = 0,
 ) {
-  return estimateDramaAdCost({ preset, shotCounts, mode });
+  return estimateDramaAdCost({ preset, shotCounts, mode, sceneCount });
 }
 
 export function clampPercent(value: number | undefined): number | null {
@@ -427,6 +468,7 @@ export function isUnconfirmed(shot: WorkflowAppShotState) {
 }
 
 export function dramaRunLabel(run: WorkflowAppRunRecord, t: Translate): string {
+  if (run.status === 'awaiting_confirmation' && run.state.scene) return t('Review images');
   if (run.status === 'running' && run.currentStep === 'shots' &&
       run.state.shots?.some(s => s.status === 'running' && s.stage === 'awaiting_confirmation')) {
     return t('Awaiting confirmation');
@@ -438,7 +480,7 @@ export function dramaRunLabel(run: WorkflowAppRunRecord, t: Translate): string {
   return getRunStatusLabel(run.status, t);
 }
 
-export function getRunStepLabel(run: Pick<WorkflowAppRunRecord, 'currentStep' | 'status'>, t: Translate): string {
+export function getRunStepLabel(run: Pick<WorkflowAppRunRecord, 'currentStep' | 'status'> & Partial<Pick<WorkflowAppRunRecord, 'state'>>, t: Translate): string {
   switch (run.currentStep) {
     case 'queued':
       return t('Step: Queued');
@@ -447,7 +489,7 @@ export function getRunStepLabel(run: Pick<WorkflowAppRunRecord, 'currentStep' | 
     case 'turnaround':
       return t('Step: Turnaround');
     case 'confirm_turnaround':
-      return t('Step: Review Cast');
+      return run.state?.scene ? t('Review images') : t('Step: Review Cast');
     case 'shots':
       return t('Step: Video Shots');
     case 'stitch':
@@ -524,6 +566,13 @@ export function buildPricingComparisonRows(
   }));
 }
 
+/** Legacy runs can expose the same file as both the rough and the clean cut. */
+export function distinctRoughCut(run: WorkflowAppRunRecord) {
+  const { rough_cut: rough, clean } = run.state.outputs ?? {};
+  if (!rough?.url || rough.url === clean?.url || (rough.storageKey && rough.storageKey === clean?.storageKey)) return;
+  return rough.url;
+}
+
 export function buildExportTreePreview(
   selectedRun: WorkflowAppRunRecord | null,
   exportIncludes: readonly string[],
@@ -535,7 +584,10 @@ export function buildExportTreePreview(
   if (exportIncludes.includes('clean')) lines.push(`  |-- clean.mp4     (${t('Subtitle-free clean cut for editors')})`);
   if (exportIncludes.includes('film')) lines.push(`  |-- film.mp4      (${t('Subtitled final reference')})`);
   if (exportIncludes.includes('subs')) lines.push(`  |-- subs.srt      (${t('Timecoded subtitles')})`);
-  if (exportIncludes.includes('cast')) lines.push(`  |-- cast.png      (${t('3:2 character & product turnaround')})`);
+  if (exportIncludes.includes('cast')) lines.push(`  |-- cast.*        (${t('Character turnaround')})`);
+  if (exportIncludes.includes('scene')) lines.push(`  |-- scene.*       (${t('Scene image')})`);
+  if (exportIncludes.includes('script')) lines.push(`  |-- script.txt    (${t('Original script')})`);
+  if (exportIncludes.includes('rough_cut')) lines.push(`  |-- rough_cut.mp4 (${t('Rough Cut')})`);
   if (exportIncludes.includes('plan')) lines.push(`  |-- plan.json     (${t('Director storyboard & prompts')})`);
   if (exportIncludes.includes('raw_clips')) {
     const n = selectedRun.state.shots?.length;

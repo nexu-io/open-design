@@ -30,6 +30,9 @@ export function workflowRequestErrorMessage(error: unknown, t: Translate): strin
       return t('The run has changed. Refresh the queue to see its current status.');
     }
     if (error.status === 404) return t('The requested workflow or run was not found.');
+    if (error.reason === 'image_reference_limit') return t('Remove references or choose an image model that supports them.');
+    if (error.reason === 'review_image_model' || error.reason === 'scene_image_model') return t('Select an available image model.');
+    if (error.reason === 'scene_aspect_ratio') return t('Choose an image model supporting the requested aspect ratio.');
     if (error.code === 'INVALID_ARGUMENT') return t('Check your input and try again.');
     if (error.code === 'QUOTA_EXCEEDED') return t('The workspace quota has been reached.');
   }
