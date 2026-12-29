@@ -146,7 +146,7 @@ describe('HtmlCommunityDetailModal', () => {
     vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
     await act(async () => {
       root = createRoot(container);
-      root.render(<I18nProvider initialLocale="en"><HtmlCommunityDetailModal
+      root.render(<I18nProvider initialLocale="en"><HtmlCommunityDetailModal openComments
         itemId={item.id} poolItems={[item]} onClose={() => {}} onRemix={() => {}}
         onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
     });
@@ -170,7 +170,7 @@ describe('HtmlCommunityDetailModal', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     await act(async () => {
       root = createRoot(container);
-      root.render(<I18nProvider initialLocale="en"><HtmlCommunityDetailModal
+      root.render(<I18nProvider initialLocale="en"><HtmlCommunityDetailModal openComments
         itemId={item.id} poolItems={[item]} onClose={() => {}} onRemix={() => {}}
         onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
     });
