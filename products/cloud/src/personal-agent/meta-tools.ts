@@ -116,6 +116,25 @@ function isInternalWorkspaceFileContentUrl(rawUrl?: string): boolean {
   return Boolean(rawUrl && INTERNAL_WORKSPACE_FILE_CONTENT_RE.test(rawUrl));
 }
 
+function ensureFileContentDownloadParam(rawUrl?: string): string | undefined {
+  if (!rawUrl || !isInternalWorkspaceFileContentUrl(rawUrl)) return rawUrl;
+  const isHttp = /^https?:\/\//i.test(rawUrl);
+  const isRootRelative = rawUrl.startsWith('/') && !rawUrl.startsWith('//');
+  if (!isHttp && !isRootRelative) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl, 'http://studio.local');
+    const hasRaw = parsed.searchParams.get('raw') === '1';
+    const hasDownload = parsed.searchParams.has('download');
+    if (hasRaw && hasDownload) return rawUrl;
+    if (!hasRaw) parsed.searchParams.set('raw', '1');
+    if (!hasDownload) parsed.searchParams.set('download', '1');
+    return isRootRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.href;
+  } catch {
+    // fail-open: preserve malformed URL unchanged instead of corrupting query params.
+    return rawUrl;
+  }
+}
+
 function resolveAssetMediaUrls(
   assetId?: string,
   versionId?: string,
@@ -334,11 +353,13 @@ export function buildSessionLinks(
       const path = `/editor/${encodeURIComponent(art.projectId)}`;
       add(art.title ? `Edit ${art.title}` : PA_LABELS.linkMotionStudio, `${base}${path}`, path);
     } else if (art.kind === 'motion-export' && (art.downloadUrl || art.url)) {
-      const dl = art.downloadUrl ?? art.url;
+      const dl = ensureFileContentDownloadParam(art.downloadUrl ?? art.url);
       if (dl) add(art.title ? `Download ${art.title}` : 'Download Video', dl.startsWith('http') ? dl : `${base}${dl}`);
     } else if (art.kind === 'asset-image' || art.kind === 'asset-video' || art.kind === 'asset-audio') {
       const urls = resolveAssetMediaUrls(art.assetId, art.versionId, base);
-      const dl = urls.downloadUrl ?? art.downloadUrl ?? art.previewUrl ?? urls.previewUrl ?? art.url;
+      const dl = ensureFileContentDownloadParam(
+        urls.downloadUrl ?? art.downloadUrl ?? art.previewUrl ?? urls.previewUrl ?? art.url,
+      );
       const abs = dl ? (dl.startsWith('http') ? dl : `${base}${dl}`) : undefined;
       const fallbackLabel = art.kind === 'asset-video' ? 'Download Video' : art.kind === 'asset-audio' ? 'Download Audio' : 'Download Image';
       add(art.title ? `Download ${art.title}` : fallbackLabel, abs);

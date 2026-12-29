@@ -48,7 +48,7 @@ import { GITHUB_REPOSITORY } from './githubRepository';
 import { notifyProvidersChanged } from './useProviderDirectory';
 import { createOfferVisit, reportOfferClick, useOfferImpression, type OfferVisit } from './offerTracking';
 import { AccountOfferBadge } from './AccountOfferBadge';
-import { activeAccountOffer, buildCloudSubscriptionUrl, DEFAULT_CONSOLE_URL, MULTIMODAL_CAPABILITIES, setHostedSubscriptionAccount } from './accountOffer';
+import { activeAccountOffer, buildAccountSettingsBillingUrl, DEFAULT_CONSOLE_URL, MULTIMODAL_CAPABILITIES, setHostedSubscriptionAccount } from './accountOffer';
 import { ModelAvatar, SettingsError, SettingsLoading } from './settingsPrimitives';
 import { UserAvatar } from './UserAvatar';
 import offerStyles from './GenerationOffer.module.css';
@@ -1089,7 +1089,6 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
   const grantImageModel = defaultSignupGrantImageModel(signupGrant);
   function openBilling(billing: 'plan' | 'recharge') {
     if (billingRestricted) return;
-    const hookId = billing === 'plan' ? 'settings_subscription' : 'balance_gate_topup';
     const entryId = newTrackingId();
     trackV2ElementClicked(
       {
@@ -1103,15 +1102,7 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
       },
       { studio: 'none', workType: 'none' },
     );
-    const url = buildCloudSubscriptionUrl(
-      { hookId, entryId, studioId: 'account' },
-      account,
-      {
-        requireAuth: true,
-        billing,
-        ...(billing === 'plan' && plan ? { recommendedPlan: 'plus' as const, billingCycle: 'yearly' as const } : {}),
-      },
-    );
+    const url = buildAccountSettingsBillingUrl(billing, plan, account, entryId);
     void openExternalUrl(url).catch(() => toast.showToast(t('Unable to open billing'), 'error'));
   }
   const accountKey = `${account?.userId ?? email ?? ''}:${account?.activeWorkspace?.id ?? ''}`;

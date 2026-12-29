@@ -28,7 +28,7 @@ import { safeLocalStorage, safeSessionStorage } from './safeStorage';
  * sessionStorage (per tab, unreadable and unwritable by other origins). Without a fresh marker the fragment is cleared
  * and discarded (`unexpected`), so a crafted link cannot seed drafts. The marker is consumed on every carry.
  *
- * Carried drafts never act on their own: a pending draft's `autoResume` is removed, so the user resumes it manually.
+ * Carried drafts lose both autoResume and autoSend so that the user resumes them manually.
  *
  * Merge rules (a value already on this host is never replaced by an older carried one):
  * - sign-in pending draft and Game Studio guest draft: written when this host has none, or when the carried `savedAt`
@@ -163,7 +163,7 @@ function mergeValue(key: string, carried: string, context: MergeContext): string
       const carriedAt = savedAt(draft);
       if (currentAt === null || carriedAt === null || currentAt >= carriedAt) return null;
     }
-    const { autoResume: _ignored, ...rest } = draft;
+    const { autoResume: _ignored, autoSend: _send, ...rest } = draft;
     const rewritten = rest.returnTo === undefined ? rest : { ...rest, returnTo: mergedHostReturnTo(rest.returnTo, base) };
     return JSON.stringify(rewritten);
   }
@@ -238,7 +238,9 @@ export function applyDraftCarry(options: ApplyDraftCarryOptions = {}): DraftCarr
     const written: string[] = [];
     const skipped: string[] = [];
     const conversationKeys = Object.keys(payload.drafts).filter(key => key.startsWith(CARRY_CONVERSATION_DRAFT_PREFIX));
-    const scope = conversationScope(payload.drafts[CARRY_PRIVATE_SCOPE_KEY], areas.localStorage, conversationKeys.length > 0 || CARRY_STUDIO_DRAFTS_KEY in payload.drafts);
+    const sessionKeys = [CARRY_STUDIO_DRAFTS_KEY, CARRY_GUEST_SEND_DRAFT_KEY, CARRY_PENDING_DRAFT_KEY];
+    const scope = conversationScope(payload.drafts[CARRY_PRIVATE_SCOPE_KEY], areas.localStorage,
+      conversationKeys.length > 0 || sessionKeys.some(key => key in payload.drafts));
     if (scope.write) {
       try {
         areas.localStorage!.setItem(CARRY_PRIVATE_SCOPE_KEY, scope.write);
@@ -256,7 +258,7 @@ export function applyDraftCarry(options: ApplyDraftCarryOptions = {}): DraftCarr
       }
       const storage = areas[draftCarryArea(key) ?? 'localStorage'];
       try {
-        if (storage && key === CARRY_STUDIO_DRAFTS_KEY) {
+        if (storage && sessionKeys.includes(key)) {
           const owner = areas.localStorage?.getItem(CARRY_PRIVATE_SCOPE_KEY) ?? null;
           if (!scope.allowed && (owner || payload.drafts[CARRY_PRIVATE_SCOPE_KEY])) {
             skipped.push(key);

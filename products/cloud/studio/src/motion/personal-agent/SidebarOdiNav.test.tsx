@@ -97,6 +97,63 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('plays Odi only on mouse hover and respects reduced motion and paused status', async () => {
+  const media = '(prefers-reduced-motion: reduce)';
+  const preference = Object.assign(new EventTarget(), {
+    media, matches: false, onchange: null, addListener() {}, removeListener() {},
+  });
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => query === media ? preference : matchMedia(query));
+  await act(async () => {
+    root.render(
+      <I18nProvider initialLocale="zh-CN">
+        <SidebarOdiNav odiActive conversations={[]} openSettings={() => {}} navigateAndClose={fn => fn()} scheduleCloseFlyout={() => {}} />
+      </I18nProvider>,
+    );
+  });
+
+  const button = container.querySelector('.om-app-sidebar-odi')!;
+  const icon = button.querySelector('.om-app-sidebar-odi-icon')!;
+  const pointer = (type: string, pointerType = 'mouse') => act(() => {
+    button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
+  });
+  const svg = icon.querySelector('svg')!;
+  const [body, eyes] = svg.querySelectorAll(':scope > path');
+  expect(body.getAttribute('fill')).toBe('light-dark(var(--color-black), var(--motion-brand-surface))');
+  expect(body.getAttribute('stroke')).toBe(body.getAttribute('fill'));
+  expect(eyes.getAttribute('fill')).toBe('light-dark(var(--motion-brand-surface), var(--motion-chrome-active))');
+  expect(svg.querySelector('defs, mask, use')).toBeNull();
+  expect(icon.querySelector('animate')).toBeNull();
+  await pointer('pointerover', 'touch');
+  expect(icon.querySelector('animate')).toBeNull();
+  await pointer('pointerout', 'touch');
+  await pointer('pointerover');
+  expect(icon.querySelectorAll('animate')).toHaveLength(2);
+  expect(icon.querySelector('svg')).toBe(svg);
+  expect(svg.querySelector('path')).toBe(body);
+  await pointer('pointerout');
+  expect(icon.querySelector('animate')).toBeNull();
+  expect(icon.querySelector('svg')).toBe(svg);
+  await pointer('pointerover');
+  expect(icon.querySelectorAll('animate')).toHaveLength(2);
+
+  const reduceMotion = (matches: boolean) => act(() => {
+    preference.matches = matches;
+    preference.dispatchEvent(new Event('change'));
+  });
+  await reduceMotion(true);
+  expect(icon.querySelector('animate')).toBeNull();
+  expect(icon.querySelector('path')?.getAttribute('d')).toBeTruthy();
+  await reduceMotion(false);
+  expect(icon.querySelectorAll('animate')).toHaveLength(2);
+
+  const snapshot = makeSnapshot();
+  snapshot.profile.paused = true;
+  act(() => publishPersonalAgentPresence(snapshot));
+  expect(icon.querySelector('animate')).toBeNull();
+  expect(container.querySelector('.om-app-sidebar-odi-pause')).not.toBeNull();
+});
+
 describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
   it('hides the green ready dot when authRequired is published or in known cloud-guest state, and restores it after sign-in', async () => {
     setCachedCloudDisklessMode(true);
@@ -194,6 +251,9 @@ describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
     });
     const btn = container.querySelector<HTMLButtonElement>('.om-app-sidebar-odi');
     expect(btn?.getAttribute('data-odi-status')).toBe('ready');
+    expect(btn?.querySelector('.om-app-sidebar-odi-icon svg > path')?.getAttribute('fill')).toBe('none');
+    expect(btn?.querySelector('.om-app-sidebar-odi-icon svg > path:last-child')?.getAttribute('fill')).toBe('light-dark(var(--motion-asset-logo-ink), currentColor)');
+    expect(btn?.querySelector('mask')).toBeNull();
     expect(container.querySelector('.om-app-sidebar-odi-dot')).not.toBeNull();
   });
 

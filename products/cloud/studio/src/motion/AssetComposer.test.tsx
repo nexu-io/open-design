@@ -4,6 +4,7 @@ import { act, useState, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { trackMotion } from './tracking';
+import { captureGuestComposerEvents } from './guestComposerTrackingTestUtils';
 import { loadReportingTransport } from './reporting';
 import { validProperties, uuid } from '../../../tracking/core';
 import { studioEvents } from '../../../tracking/events';
@@ -997,14 +998,11 @@ it('keeps the local setup and sign-in actions when background removal has no com
   expect(chrome.openAccountSettings).toHaveBeenCalledOnce();
 });
 
-it('shares the exact entry_id between AssetComposer sign-in gate element_viewed and element_clicked', async () => {
-  const { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } = await import('./trackingV2');
-  const { buildBrowserTrackingRuntimeConfig } = await import('../../../shared/tracking-runtime-config');
-
+function captureSignInGateEvents() {
   const v2Events: Array<{ event_name: string; properties: Record<string, unknown> }> = [];
   const origFetch = globalThis.fetch;
   vi.stubGlobal('fetch', vi.fn(async (_input, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { events?: Array<{ event_name: string; properties: Record<string, unknown> }> };
+    const body = JSON.parse(String(init?.body ?? '{}')) as { events?: typeof v2Events };
     if (Array.isArray(body.events)) v2Events.push(...body.events);
     return Response.json({ ok: true, accepted: true });
   }));
@@ -1018,6 +1016,11 @@ it('shares the exact entry_id between AssetComposer sign-in gate element_viewed 
     appCommit: '1234567',
     testRunId: '55555555-5555-4555-8555-555555555555',
   }));
+  return { v2Events, origFetch };
+}
+
+it('shares the exact entry_id between AssetComposer sign-in gate element_viewed and element_clicked', async () => {
+  const { v2Events, origFetch } = captureSignInGateEvents();
   try {
     const missingDedicatedModel: CapabilityDefinition = {
       ...defaultCapabilities.find(capability => capability.id === 'remove-background')!,
@@ -1049,27 +1052,8 @@ it('shares the exact entry_id between AssetComposer sign-in gate element_viewed 
 });
 
 it('keeps dock collapse/expand sign-in clicks paired with the emitted gate impression and suppresses hidden keep-alive renders', async () => {
-  const { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } = await import('./trackingV2');
-  const { buildBrowserTrackingRuntimeConfig } = await import('../../../shared/tracking-runtime-config');
   const { mediaEditorDestination } = await import('./creativeStudios');
-
-  const v2Events: Array<{ event_name: string; properties: Record<string, unknown> }> = [];
-  const origFetch = globalThis.fetch;
-  vi.stubGlobal('fetch', vi.fn(async (_input, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { events?: Array<{ event_name: string; properties: Record<string, unknown> }> };
-    if (Array.isArray(body.events)) v2Events.push(...body.events);
-    return Response.json({ ok: true, accepted: true });
-  }));
-  configureTrackingV2(buildBrowserTrackingRuntimeConfig({
-    protocol: 'v2',
-    env: 'test',
-    surface: 'cloud_web',
-    posthogEnabled: true,
-    allowlistEnabled: true,
-    appVersion: '2.0.0',
-    appCommit: '1234567',
-    testRunId: '55555555-5555-4555-8555-555555555555',
-  }));
+  const { v2Events, origFetch } = captureSignInGateEvents();
   try {
     const missingDedicatedModel: CapabilityDefinition = {
       ...defaultCapabilities.find(capability => capability.id === 'remove-background')!,
@@ -3552,6 +3536,7 @@ it('signs in a known cloud guest directly before account resolves, preserves pre
   setCloudAuthHint('guest');
   gatewayRequest.mockImplementation(() => new Promise(() => {}));
   try {
+    const events = captureGuestComposerEvents();
     const knownGuestStudio = {
       catalog: {
         catalog: { models: [flare], mode: 'opendesign' as const, status: { routes: {}, providers: [{ ...unifiedCloudProvider, available: false }], agents: [], capabilities: [] } },
@@ -3578,6 +3563,14 @@ it('signs in a known cloud guest directly before account resolves, preserves pre
     const loginUrl = new URL(String(assign.mock.calls[0]![0]), location.origin);
     expect(loginUrl.pathname).toBe('/auth/login');
     expect(loginUrl.searchParams.get('hook_id')).toBe('onboarding_signin');
+    expect(loginUrl.searchParams.get('entry_id')).toMatch(uuid);
+    expect(await events()).toMatchObject([{
+      event_name: 'element_clicked', studio: 'design', work_type: 'design',
+      properties: {
+        page: 'studio', area: 'composer', element: 'sign_in',
+        hook_id: 'onboarding_signin', entry_id: loginUrl.searchParams.get('entry_id'),
+      },
+    }]);
     expect(loginUrl.searchParams.get('studio')).toBe('design');
     expect(loginUrl.searchParams.get('work_type')).toBe('design');
     expect(modal).not.toHaveBeenCalled();
