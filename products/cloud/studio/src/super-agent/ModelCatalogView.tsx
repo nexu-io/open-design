@@ -155,13 +155,13 @@ export function ModelCatalogView({ query, dimension, conversationId, onAskAgent,
   useEffect(() => {
     if (!hasHostedProps) return;
     const controller = new AbortController();
-    void motionApi<{ games: { id: string; title: string; source: string; shelfProjectId?: string }[] }>('/games', { signal: controller.signal })
+    void motionApi<{ games: { id: string; title: string; source: string; shelfProjectId?: string }[] }>(`/games?locale=${encodeURIComponent(locale)}&view=cards`, { signal: controller.signal })
       .then(({ games }) => {
         if (!controller.signal.aborted) setGames(games.filter(game => game.source === 'mine' && game.shelfProjectId));
       })
       .catch(() => { if (!controller.signal.aborted) notify?.(t('Could not load games'), 'error'); });
     return () => controller.abort();
-  }, [hasHostedProps]);
+  }, [hasHostedProps, locale]);
   const targetGame = games.find(game => game.id === gameId);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);

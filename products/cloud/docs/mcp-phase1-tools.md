@@ -66,6 +66,8 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
 | `openmotion_media_use` | `inspect`, `reference`, `models` |
 | `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume`, `prepare_upload`, `confirm_upload`, `abort_upload` |
+| `get_balance_and_plans` | Read-only check of current OpenDesign plan, spendable USD balance, multimodal entitlement, and available upgrade/top-up options (`assets:read`). |
+| `create_topup_checkout` | Mint a workspace-bound 15-minute signed checkout shortlink and localized USD billing card for plan upgrade or pay-as-you-go top-up (`assets:read`). |
 
 To upload a local image, ask “Upload my local cover.png to workspace Assets and return its assetId and versionId.” An editor or higher needs a writable workspace and `mcp:tools` plus `assets:write`. Existing connections keep their scopes. Authorize again for uploads. PNG, JPEG, WebP and GIF are supported up to 16 MiB. Uploads use workspace storage and cost no generation credits.
 
