@@ -144,6 +144,9 @@ export function StudioFreeGateCard({
 
   if (isTeamNonOwner || awaitingCloudAccount) return null;
 
+  const liveAccount = (account as CloudAccountSummary | null) ?? getHostedSubscriptionAccount();
+  const billingCycle = liveAccount?.billingInterval === 'month' ? 'monthly' : 'yearly';
+
   const upgrade = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedId = entryIdRef.current;
     onUpgrade?.();
@@ -176,6 +179,8 @@ export function StudioFreeGateCard({
         studioId: effectiveStudioId,
         modality: modality ?? 'all',
         recommendedPlan: 'plus',
+        billingCycle,
+        account: liveAccount,
         ...(validGameId ? { gameId: validGameId } : {}),
         persistAuthContext: true,
       });
@@ -184,7 +189,13 @@ export function StudioFreeGateCard({
     } else {
       markCheckoutReturn(clickedId);
       routeUpgradeClick(event, 'opengame_studio_free_gate', clickedId, {
-        context: { studioId: effectiveStudioId, modality: modality ?? 'all', ...(validGameId ? { gameId: validGameId } : {}) },
+        context: {
+          studioId: effectiveStudioId,
+          modality: modality ?? 'all',
+          recommendedPlan: 'plus',
+          billingCycle,
+          ...(validGameId ? { gameId: validGameId } : {}),
+        },
         report,
       });
     }
@@ -226,6 +237,8 @@ export function StudioFreeGateCard({
             studioId: effectiveStudioId,
             modality: modality ?? 'all',
             recommendedPlan: 'plus',
+            billingCycle,
+            account: liveAccount,
             ...(validGameId ? { gameId: validGameId } : {}),
           })}
           {...(cloudCheckout ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}

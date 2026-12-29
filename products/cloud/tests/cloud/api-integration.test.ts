@@ -2759,7 +2759,7 @@ describe('Cloud API Entrypoint — Health Probes', () => {
 describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstrap', () => {
   it('offers workspace media and owned games to external OpenGame clients independently of Pilot', async (t) => {
     const { app, authStore, config, db, gateway, eventBus, storage, library } = createApiFixture({ config: { APP_PRODUCT: 'opengame', AUTH_MODE: 'oidc' } });
-    const names = ['openmotion_media_use', 'openmotion_assets_use', 'opendesign_project_read', 'opendesign_project_write', 'opendesign_file_read', 'opendesign_file_write', 'opendesign_studio_action', 'opendesign_verify', 'opendesign_present', 'opendesign_catalog'];
+    const names = ['openmotion_media_use', 'openmotion_assets_use', 'get_balance_and_plans', 'create_topup_checkout', 'opendesign_project_read', 'opendesign_project_write', 'opendesign_file_read', 'opendesign_file_write', 'opendesign_studio_action', 'opendesign_verify', 'opendesign_present', 'opendesign_catalog'];
     for (const path of ['/api/health', '/motion-api/health']) {
       const health = await (await app.request(path)).json();
       assert.equal(health.mcp.protocol, 1);
@@ -3245,8 +3245,12 @@ describe('Cloud API Entrypoint — End-to-End Product, Studio & Streamable HTTP 
       description: string;
       inputSchema: { properties: { action?: { enum: string[] }; sourcePath?: unknown } };
     }>;
-    assert.deepEqual(tools.map(tool => tool.name), cloudPhase1Tools(config.APP_PUBLIC_ORIGIN).map(tool => tool.name));
-    assert.equal(tools.length, 23);
+    assert.deepEqual(tools.map(tool => tool.name), [
+      ...cloudPhase1Tools(config.APP_PUBLIC_ORIGIN).map(tool => tool.name),
+      'get_balance_and_plans',
+      'create_topup_checkout',
+    ]);
+    assert.equal(tools.length, 25);
     const archiveTool = tools.find(tool => tool.name === 'openmotion_project_archive');
     assert.ok(archiveTool);
     assert.deepEqual(archiveTool.inputSchema.properties.action?.enum, ['export']);

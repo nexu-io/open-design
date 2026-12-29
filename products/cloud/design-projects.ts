@@ -29,6 +29,8 @@ import {
   buildDesignTemplateMcpDetail,
   designCatalog,
 } from './shared/design-catalog.ts';
+import { inlineDesignHtml } from './shared/design-export-html.ts';
+import { sliceBufferByRange } from './src/infra/byte-range.ts';
 import { designIsolatedSnapshotCsp, designMimeFor, designPreviewHeaders, injectThumbPerfGuard, serveDesignCatalog, thumbScrollY } from './shared/design-catalog-http.ts';
 import {
   analyzeChangePreservation,
@@ -2835,33 +2837,8 @@ export class DesignProjects {
   }
 
   private inlineHtml(entry: string, files: Map<string, Buffer>): string {
-    let html = files.get(entry)?.toString('utf8');
-    if (html === undefined) throw new DesignError('NOT_FOUND', `Entry file ${entry} not found`);
-    const resolveLocal = (ref: string) => {
-      if (/^(?:https?:|data:|blob:|#|mailto:|javascript:)/i.test(ref)) return null;
-      const clean = ref.split(/[?#]/)[0];
-      const joined = path.posix.normalize(path.posix.join(path.posix.dirname(entry), clean));
-      return files.has(joined) ? joined : null;
-    };
-    const toDataUri = (filePath: string) => `data:${mimeFor(filePath).split(';')[0]};base64,${files.get(filePath)!.toString('base64')}`;
-    html = html.replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*\/?>/gi, (match, href) => {
-      const target = resolveLocal(href);
-      if (!target) return match;
-      const css = files.get(target)!.toString('utf8').replace(/url\(\s*["']?([^"')]+)["']?\s*\)/gi, (m, u) => {
-        const asset = resolveLocal(u);
-        return asset ? `url("${toDataUri(asset)}")` : m;
-      });
-      return `<style data-inlined="${target}">\n${css}\n</style>`;
-    });
-    html = html.replace(/<script\b[^>]*src=["']([^"']+)["'][^>]*><\/script>/gi, (match, src) => {
-      const target = resolveLocal(src);
-      if (!target) return match;
-      return `<script data-inlined="${target}">\n${files.get(target)!.toString('utf8').replace(/<\/script>/gi, '<\\/script>')}\n</script>`;
-    });
-    html = html.replace(/(<img\b[^>]*\bsrc=["'])([^"']+)(["'])/gi, (match, pre, src, post) => {
-      const target = resolveLocal(src);
-      return target ? `${pre}${toDataUri(target)}${post}` : match;
-    });
+    const html = inlineDesignHtml(entry, files, mimeFor);
+    if (html === null) throw new DesignError('NOT_FOUND', `Entry file ${entry} not found`);
     return html;
   }
 
@@ -4511,8 +4488,9 @@ export async function designHttp(
     return true;
   };
   const sendPreviewResponse = (body: Buffer, mime: string, cacheControl: string) => {
-    res.writeHead(200, designPreviewHeaders(mime, cacheControl));
-    res.end(req.method === 'HEAD' ? undefined : body);
+    const ranged = sliceBufferByRange(body, typeof req.headers.range === 'string' ? req.headers.range : undefined, designPreviewHeaders(mime, cacheControl));
+    res.writeHead(ranged.status, ranged.headers);
+    res.end(req.method === 'HEAD' || !ranged.body ? undefined : ranged.body);
     return true;
   };
 

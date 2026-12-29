@@ -162,7 +162,7 @@ it('prefetches the challenge and fixed GIS URL at once, prompts 2000ms after pag
         challengeId: 'otc_web_1',
         nonce: 'nonce_web_1',
         clientId: 'gid-client-1',
-        expiresAt: '2026-11-24T12:00:00.000Z',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
       });
     }
     if (url === '/auth/one-tap') {
@@ -349,7 +349,7 @@ it('prompts as soon as the challenge and GIS are ready when the page is already 
       challengeId: 'otc_late',
       nonce: 'nonce_late',
       clientId: 'gid-late',
-      expiresAt: '2026-11-24T12:00:00.000Z',
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
     }),
   );
   vi.stubGlobal('fetch', fetchSpy);
@@ -396,17 +396,13 @@ it('never requests the Google GIS script when the challenge is unavailable or re
     expect(document.querySelector(`script[src="${GOOGLE_GIS_SCRIPT_URL}"]`)).toBeNull();
     expect(document.getElementById(ONETAP_ANCHOR_ID)).toBeNull();
     expect(tracked.some(entry => entry.event === 'onetap_login_failed')).toBe(false);
-    if (status === 404) {
-      expect(tracked.some(entry => entry.event === 'onetap_prompt_observed')).toBe(false);
-    } else {
-      const observed = tracked.find(entry => entry.event === 'onetap_prompt_observed');
-      expect(observed?.properties).toMatchObject({
-        surface: 'motion_web',
-        outcome: 'challenge_failed',
-        reason: 'ONE_TAP_UNAVAILABLE',
-      });
-      expect(validProperties(studioEvents, 'onetap_prompt_observed', observed!.properties)).toBe(true);
-    }
+    const observed = tracked.find(entry => entry.event === 'onetap_prompt_observed');
+    expect(observed?.properties).toMatchObject({
+      surface: 'motion_web',
+      outcome: 'challenge_failed',
+      reason: 'ONE_TAP_UNAVAILABLE',
+    });
+    expect(validProperties(studioEvents, 'onetap_prompt_observed', observed!.properties)).toBe(true);
 
     act(() => root?.unmount());
     root = undefined;
@@ -423,7 +419,7 @@ it('omits prompt_parent_id on mobile viewports (< 768px) and reports script_load
         challengeId: 'otc_mob',
         nonce: 'nonce_mob',
         clientId: 'gid-mob',
-        expiresAt: '2026-11-24T12:00:00.000Z',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
       }),
     ),
   );
@@ -479,7 +475,7 @@ it('suppresses prompts after confirmed logout, cancels queued prompts, and disca
         challengeId: 'otc_late',
         nonce: 'nonce_late',
         clientId: 'gid-late',
-        expiresAt: '2026-11-24T12:00:00.000Z',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
       });
     }
     throw new Error(`Should not exchange after logout: ${url}`);
@@ -554,7 +550,7 @@ it('reports onetap_login_failed and invokes onError without clearing drafts when
           challengeId: 'otc_ban',
           nonce: 'nonce_ban',
           clientId: 'gid-ban',
-          expiresAt: '2026-11-24T12:00:00.000Z',
+          expiresAt: new Date(Date.now() + 900_000).toISOString(),
         });
       }
       return Response.json({ code: 'ACCOUNT_BANNED', message: 'Your account is suspended.' }, { status: 403 });
@@ -644,7 +640,7 @@ it('consumes cross-origin od_onetap_suppress=1 on first landing, cleans the URL,
       challengeId: 'otc_after_refresh',
       nonce: 'nonce_after_refresh',
       clientId: 'gid-refresh',
-      expiresAt: '2026-11-24T12:00:00.000Z',
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
     }),
   );
   vi.stubGlobal('fetch', fetchSpy);
@@ -709,7 +705,7 @@ it('degrades silently on pre-display challenge failure, shows localized failure 
         challengeId: `otc_ui_retry_${challengeSeq}`,
         nonce: `nonce_ui_retry_${challengeSeq}`,
         clientId: 'gid-ui-retry',
-        expiresAt: '2026-11-24T12:00:00.000Z',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
       });
     }
     if (url === '/auth/one-tap') {
@@ -816,6 +812,8 @@ it('degrades silently on pre-display challenge failure, shows localized failure 
 
   // 3. Post-click ACCOUNT_BANNED -> displays banned copy (ERR-06)
   exchangeMode = 'banned';
+  await act(async () => retryMotionOneTap());
+  expect(challengeSeq).toBe(3);
   await act(async () => {
     capturedInit!.callback({ credential: 'jwt_banned', select_by: 'user' });
     await Promise.resolve();
@@ -859,7 +857,7 @@ it('restores One Tap eligibility immediately on manual page reload after in-page
         challengeId: 'otc_reload_ok',
         nonce: 'nonce_reload_ok',
         clientId: 'gid-reload',
-        expiresAt: '2026-11-24T12:00:00.000Z',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
       });
     }
     throw new Error(`Unexpected fetch: ${url}`);
@@ -930,7 +928,7 @@ it('supports cross-tab logout cancellation and in-place retry with a fresh chall
         challengeId: `otc_retry_${challengeSeq}`,
         nonce: `nonce_retry_${challengeSeq}`,
         clientId: 'gid-retry',
-        expiresAt: '2026-11-24T12:00:00.000Z',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
       });
     }
     if (url === '/auth/one-tap') {
@@ -1177,7 +1175,7 @@ it('suppresses pre-prompt challenge and error telemetry for crawler UAs, hidden 
 
 it('stays hidden after a manual Studio sign-out, across refreshes, until the user signs in again', async () => {
   const fetchSpy = vi.fn(async () =>
-    Response.json({ challengeId: 'otc_opt_out', nonce: 'nonce_opt_out', clientId: 'gid-opt-out', expiresAt: '2026-11-24T12:00:00.000Z' }),
+    Response.json({ challengeId: 'otc_opt_out', nonce: 'nonce_opt_out', clientId: 'gid-opt-out', expiresAt: new Date(Date.now() + 900_000).toISOString() }),
   );
   vi.stubGlobal('fetch', fetchSpy);
   localStorage.setItem(OD_SILENT_SIGNIN_OPT_OUT_KEY, '1');
@@ -1253,7 +1251,7 @@ it('Round 4 Fix 3: One Tap never mints od_device_id or forwards v2 touch cookies
               challengeId: `otc_${mode}`,
               nonce: `nonce_${mode}`,
               clientId: `gid-${mode}`,
-              expiresAt: '2026-12-09T00:00:00.000Z',
+              expiresAt: new Date(Date.now() + 900_000).toISOString(),
             });
           }
           if (url === '/auth/one-tap') {
@@ -1324,7 +1322,7 @@ it.each(['free', 'go'])('keeps a %s account on its authoring page after One Tap'
   vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/auth/session'
     ? Response.json({ authenticated: false })
     : url === '/auth/one-tap/challenge'
-    ? Response.json({ challengeId: 'fixture', nonce: 'fixture-nonce', clientId: 'fixture-client' })
+    ? Response.json({ challengeId: 'fixture', nonce: 'fixture-nonce', clientId: 'fixture-client', expiresAt: new Date(Date.now() + 900_000).toISOString() })
     : Response.json({ authenticated: true, user: { appUserId: 'fixture-user' }, activeWorkspaceId: 'fixture-workspace', planTier: tier })));
   mountOneTap({ stayOnPage: true, refreshAccount, navigateToPricing });
   await act(async () => { await vi.advanceTimersByTimeAsync(MOTION_ONETAP_DELAY_MS); });
@@ -1351,7 +1349,7 @@ it('uses the official GIS button in the explicit modal and delegates session con
     initialize: value => { config = value; }, renderButton, prompt, cancel: vi.fn(),
   } } };
   vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/auth/one-tap/challenge'
-    ? Response.json({ challengeId: 'fixture', nonce: 'fixture-nonce', clientId: 'fixture-client' })
+    ? Response.json({ challengeId: 'fixture', nonce: 'fixture-nonce', clientId: 'fixture-client', expiresAt: new Date(Date.now() + 900_000).toISOString() })
     : Response.json({ authenticated: true, user: { appUserId: 'fixture-user' }, activeWorkspaceId: 'fixture-workspace', planTier: 'free' })));
   mountOneTap({ explicitButton: button, stayOnPage: true, onSuccess, refreshAccount, navigateToPricing });
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
@@ -1378,7 +1376,7 @@ it.each(['dismiss', 'eligible-success'] as const)('settles the registration bonu
   } } };
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === '/auth/session') return Response.json({ authenticated: false });
-    if (url === '/auth/one-tap/challenge') return Response.json({ challengeId: 'signup', nonce: 'signup-nonce', clientId: 'client' });
+    if (url === '/auth/one-tap/challenge') return Response.json({ challengeId: 'signup', nonce: 'signup-nonce', clientId: 'client', expiresAt: new Date(Date.now() + 900_000).toISOString() });
     if (url === '/auth/one-tap') return Response.json({ authenticated: true, user: { appUserId: 'signup-user' }, planTier: 'free' });
     throw new Error('Unexpected One Tap fixture request');
   }));
@@ -1422,7 +1420,9 @@ it.each(['user_cancel', 'tap_outside'] as const)('settles without sign-in on One
     cancel: vi.fn(),
   } } };
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url === '/auth/one-tap/challenge') return Response.json({ challengeId: 'dismiss', nonce: 'dismiss-nonce', clientId: 'client' });
+    if (url === '/auth/one-tap/challenge') return Response.json({
+      challengeId: 'dismiss', nonce: 'dismiss-nonce', clientId: 'client', expiresAt: new Date(Date.now() + 900_000).toISOString(),
+    });
     throw new Error('Unexpected One Tap fixture request');
   }));
   const onPromptSettled = vi.fn();
@@ -1467,7 +1467,7 @@ it.each(['authenticated', 'guest', 'unavailable', 'rejected', 'no headers'] as c
         return outcome === 'unavailable' ? new Response(null, { status: 503 })
           : Response.json({ authenticated: outcome !== 'guest' });
       }
-      if (url === '/auth/one-tap/challenge') return Response.json({ challengeId: 'test', nonce: 'test', clientId: 'test' });
+      if (url === '/auth/one-tap/challenge') return Response.json({ challengeId: 'test', nonce: 'test', clientId: 'test', expiresAt: new Date(Date.now() + 900_000).toISOString() });
       if (url !== '/auth/one-tap') return Response.json({});
       posts++;
       if (outcome === 'no headers') return new Promise<Response>(() => {});

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { guideBridgeScript } from '../shared/template-motion-guide-document.ts';
 import { presenterScript } from './src/design/presenterScript';
 import { videoEscapeScript } from './src/motion/xVideoEmbed';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { build as esbuild } from 'esbuild';
@@ -335,7 +335,19 @@ export default defineConfig({
   base: '/',
   root: local('./'),
   experimental: { renderBuiltUrl: renderStudioBuiltUrl },
-  plugins: [openmotionBootLoadingPlugin(), openmotionPreloadMainPlugin(), openmotionLexicalScanFormattingPlugin(), openmotionTrimBundledGameI18nPlugin(), react(), tailwindcss(), openmotionI18nPlugin(), {
+  plugins: [{
+    // A native import lets this optional catalog fail without Vite's page recovery.
+    // Emit the compiled module URL, not the raw TypeScript asset returned by ?url.
+    name: 'bundled-game-catalog-url',
+    enforce: 'pre',
+    apply: 'build',
+    load(id) {
+      const catalog = normalizePath(local('./src/motion/game/gameBundledCatalog.ts'));
+      if (id !== catalog + '?url') return null;
+      const ref = this.emitFile({ type: 'chunk', id: catalog, preserveSignature: 'strict' });
+      return `export default import.meta.ROLLUP_FILE_URL_${ref}`;
+    },
+  }, openmotionBootLoadingPlugin(), openmotionPreloadMainPlugin(), openmotionLexicalScanFormattingPlugin(), openmotionTrimBundledGameI18nPlugin(), react(), tailwindcss(), openmotionI18nPlugin(), {
     name: 'openmotion-design-system',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {

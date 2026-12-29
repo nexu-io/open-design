@@ -1,4 +1,5 @@
-import { agentConnectionGuideUrl, isCloudIntegration, isStreamableHttpTransport, type IntegrationInfo, type PartialIntegrationHint } from './integration.ts';
+import type { IntegrationInfo } from './integration.ts';
+import { agentConnectionGuideUrl, isCloudIntegration, isStreamableHttpTransport, type PartialIntegrationHint } from './integration-info.ts';
 import type { TranscriptDocument } from './transcript.ts';
 
 export type TranscriptWorkflow = { projectId: string; sourcePaths: string[]; sourceLinks: string; targets: string; languages: string; goal: 'highlights' | 'adapt'; notes: string; transcript?: Pick<TranscriptDocument, 'id' | 'revision'> | null };

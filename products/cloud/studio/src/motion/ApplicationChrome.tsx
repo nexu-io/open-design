@@ -25,6 +25,8 @@ import { GitHubMark } from '../../../packages/design-system/react/GitHubMark';
 import { OPENDESIGN_GITHUB_REPOSITORY, repositorySupportLinks } from './githubRepository';
 import { openDesignLocalizedUrl, routerUrl, siteOrigin } from './navigationUrls';
 import type { SettingsSection } from './workspacePageRouting';
+import { useRequestSignout } from './unsentContent';
+import type { MenuRootActions } from '@base-ui/react/menu';
 import { useEffect, useRef } from 'react';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
@@ -258,6 +260,9 @@ export function ApplicationAccountMenu({
   const merged = mergedSignoutEnabled();
   const signingOut = useSigningOut();
   const toast = useToast();
+  const requestSignout = useRequestSignout();
+  const avatar = useRef<HTMLButtonElement>(null);
+  const menu = useRef<MenuRootActions>(null);
   async function signOut() {
     if (isSigningOut()) return;
     try {
@@ -638,7 +643,7 @@ export function ApplicationAccountMenu({
       {account?.authMode === 'oidc' && signedIn && (
         <>
           <MenuSeparator />
-          <MenuItem closeOnClick={!merged} disabled={signingOut} aria-busy={signingOut} onClick={() => void signOut()}>
+          <MenuItem closeOnClick={!merged} disabled={signingOut} aria-busy={signingOut} onClick={() => requestSignout(avatar.current, signOut, () => menu.current?.close())}>
             <span className="om-menu-label"><RiLoginBoxLine size={16} style={{ transform: 'scaleX(-1)' }} />{signingOut ? t('Signing out…') : t('Sign out')}</span>
           </MenuItem>
         </>
@@ -729,6 +734,7 @@ export function ApplicationAccountMenu({
     return (<>
       <StudioToastViewport {...toast} />
       <Menu
+        actionsRef={menu}
         modal={false}
         side="top"
         align="start"
@@ -737,6 +743,7 @@ export function ApplicationAccountMenu({
         className="om-account-menu om-selection-panel om-menu-panel"
         trigger={
           <Button
+            ref={avatar}
             variant="plain"
             type="button"
             className="om-nav-item om-account-trigger om-app-sidebar-account-btn"
@@ -766,7 +773,7 @@ export function ApplicationAccountMenu({
     : t('Account menu');
   return <>
     <StudioToastViewport {...toast} />
-    <Menu tooltip={headerTooltip} modal={false} side="bottom" align="end" onOpenChange={onAccountMenuOpenChange} aria-label={t('Account menu')} className="om-account-menu om-selection-panel om-menu-panel" trigger={<Button variant="plain" type="button" className="om-nav-item om-account-trigger" data-low={balanceStatus?.low ? 'true' : undefined} aria-current={settings === 'account' || settings === 'subscription' ? 'page' : undefined} aria-label={t('Account menu')} onPointerEnter={() => preloadWorkspacePage('settings')} onFocus={() => preloadWorkspacePage('settings')}><span className="om-avatar" aria-hidden="true" data-round={signedIn || silentSignInPending || undefined}>{avatarGlyph}</span></Button>}>
+    <Menu actionsRef={menu} tooltip={headerTooltip} modal={false} side="bottom" align="end" onOpenChange={onAccountMenuOpenChange} aria-label={t('Account menu')} className="om-account-menu om-selection-panel om-menu-panel" trigger={<Button ref={avatar} variant="plain" type="button" className="om-nav-item om-account-trigger" data-low={balanceStatus?.low ? 'true' : undefined} aria-current={settings === 'account' || settings === 'subscription' ? 'page' : undefined} aria-label={t('Account menu')} onPointerEnter={() => preloadWorkspacePage('settings')} onFocus={() => preloadWorkspacePage('settings')}><span className="om-avatar" aria-hidden="true" data-round={signedIn || silentSignInPending || undefined}>{avatarGlyph}</span></Button>}>
       {menuBody}
     </Menu>
   </>;

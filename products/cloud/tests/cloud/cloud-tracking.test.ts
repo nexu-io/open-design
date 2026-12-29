@@ -3876,7 +3876,7 @@ describe('OpenDesign Tracking v2 — MCP Tool Attribution (#528 / #561 / #568)',
             challengeId: 'otc_dnt_1',
             nonce: 'nonce_dnt_1',
             clientId: 'gid-dnt',
-            expiresAt: '2026-12-09T00:00:00.000Z',
+            expiresAt: new Date(Date.now() + 900_000).toISOString(),
           });
         }
         if (url.endsWith('/one-tap/exchange')) {
@@ -5355,7 +5355,7 @@ describe('OpenDesign Tracking v2 — MCP Tool Attribution (#528 / #561 / #568)',
             challengeId: `otc_r2_5c_${challengeSeq}`,
             nonce: `nonce_r2_5c_${challengeSeq}`,
             clientId: 'gid-r2-5c',
-            expiresAt: '2026-12-08T23:59:59.000Z',
+            expiresAt: new Date(Date.now() + 900_000).toISOString(),
           });
         }
         if (url.endsWith('/one-tap/exchange')) {
