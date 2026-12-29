@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { languages } from '../../i18n/manifest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -360,4 +361,23 @@ it.each([
     { id: 'bad', createdAt: '', updatedAt: '' },
     { id: 'empty', createdAt: '', updatedAt: '' },
   ]);
+});
+
+it('requests localized cloud cards without changing local catalog requests', async () => {
+  const paths: string[] = [];
+  globalThis.fetch = vi.fn(async input => {
+    paths.push(String(input));
+    return Response.json({ games: [] });
+  });
+  for (const { locale } of languages) {
+    await gameApi.catalog(locale);
+    expect(paths.at(-1)).toMatch(new RegExp('/games\\?locale=' + locale + '&view=cards$'));
+  }
+  await gameApi.catalog();
+  expect(paths.at(-1)).toMatch(/\/games\?locale=[\w-]+&view=cards$/);
+  await gameApi.lookup('sample');
+  expect(paths.at(-1)).toMatch(/\/games\/sample\/card$/);
+  setCachedCloudDisklessMode(false);
+  await gameApi.catalog();
+  expect(paths.at(-1)).toMatch(/\/games$/);
 });

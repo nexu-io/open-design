@@ -372,7 +372,7 @@ test('capability-center handbook documents live sound-effects, 3d-asset (.glb), 
 
   const sfx = mcpScenarios.find(item => item.id === 'sound-effects-generate')!;
   assert.ok(sfx);
-  assert.match(sfx.description, /provider credits/i);
+  assert.match(sfx.description, /provider balance/i);
   assert.doesNotMatch(sfx.description, /spend confirmation/i);
   assert.match(sfx.prompt, /action=models modality=audio/);
   assert.match(sfx.prompt, /capabilityId="sound-effects"/);

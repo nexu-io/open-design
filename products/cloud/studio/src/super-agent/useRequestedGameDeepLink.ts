@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
-import { communityGames, gameApi, loadBundledGames } from '../motion/game/gameCatalogRuntime';
+import { communityGames, loadBundledGames } from '../motion/game/gameCatalogRuntime';
+import { lookupGameForPlay } from './gamePlayDetails';
 import { fetchExternalPlayableCatalog, getExternalPlayableGameById } from '../motion/game/externalPlayableGames';
 import { getCachedCloudDisklessMode, getCloudAuthHint } from '../utils/cloudRuntime';
 
@@ -59,7 +60,7 @@ export function useRequestedGameDeepLink({ active, gameId, publicationId, owner,
               },
             )
           : Promise.resolve(undefined);
-      const lookup = () => void gameApi.lookup(gameId, pin, Boolean(pin)).then(
+      const lookup = () => void lookupGameForPlay(gameId, pin).then(
         found => {
           if (cancelled) return;
           if (found) open(found);

@@ -66,6 +66,8 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
 | `openmotion_media_use` | `inspect`, `reference`, `models`, `estimate` (read-only) |
 | `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
+| `get_balance_and_plans` | Read-only check of current OpenDesign plan, spendable USD balance, multimodal entitlement, and available upgrade/top-up options (`assets:read`). |
+| `create_topup_checkout` | Mint a workspace-bound 15-minute signed checkout shortlink and localized USD billing card for plan upgrade or pay-as-you-go top-up (`assets:read`). |
 
 To check a price before generating an image, video or audio, select a live model with `action=models`. Use the same workspace, `media:generate` permission, prompt, parameters and pinned references as `openmotion_assets_use` generation. The read-only quote needs no `requestId`, submits no job and neither charges nor reserves quota.
 
