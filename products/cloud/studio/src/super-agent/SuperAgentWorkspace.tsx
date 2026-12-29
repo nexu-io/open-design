@@ -830,6 +830,7 @@ export function SuperAgentWorkspace({
   const prevActivationCloudGuestRef = useRef(cloudGuest);
   const [activeChat, setActiveChat] = useState<SuperAgentChat | null>(initialCachedChat);
   const routedChatIdRef = useRef(chatId);
+  const deletedChatIds = useRef(new Set<string>());
   const catalogComposerRef = useRef<((conversationId: string, prompt: string) => void) | null>(null);
   routedChatIdRef.current = chatId;
   // Tracks a single chat materialized in-place from the current blank draft so its immediate
@@ -2294,6 +2295,7 @@ export function SuperAgentWorkspace({
         }
       }
       await deleteSuperAgentChat(id);
+      deletedChatIds.current.add(id);
       unbindGamePublishChatIfActive(id);
       setConversations(prev => prev.filter(item => item.id !== id));
       if (chatId === id) {
@@ -5142,7 +5144,7 @@ export function SuperAgentWorkspace({
       )}
 
         <div className="om-sa-center-slot" style={effectiveViewerOpen && viewerExpanded ? { display: 'none' } : undefined}>
-          <ConversationStream catalogComposerRef={catalogComposerRef} active={active} onHasDraftChange={setHasComposerDraft} chat={presentedChat}
+          <ConversationStream catalogComposerRef={catalogComposerRef} deletedChatIds={deletedChatIds.current} active={active} onHasDraftChange={setHasComposerDraft} chat={presentedChat}
             externalPendingSubmission={externalPendingSubmission}
             routedChatId={chatId}
             composerScopeKey={composerScopeKey}

@@ -235,6 +235,7 @@ export function isExplicitNoCreateAdvisoryPrompt(text: string | null | undefined
 
 export function ConversationStream({
   catalogComposerRef,
+  deletedChatIds,
   active = true,
   chat,
   externalPendingSubmission = null,
@@ -337,6 +338,8 @@ export function ConversationStream({
 }: {
   onHasDraftChange?: (hasDraft: boolean) => void; active?: boolean;
   catalogComposerRef?: Ref<(conversationId: string, prompt: string) => void>;
+  /** Conversations deleted in this workspace. Their unsent text went with them. */
+  deletedChatIds?: ReadonlySet<string>;
   chat: SuperAgentChat | null;
   externalPendingSubmission?: SuperAgentPendingSubmission | null;
   /** Route-selected chat ID; changes before `chat` finishes loading when switching conversations. */
@@ -1203,6 +1206,11 @@ export function ConversationStream({
     request: typeof pendingDraftRequestIdRef.current;
     firstSend: typeof firstSendRef.current;
   }>());
+  const parkedDrafts = () => Array.from(studioDrafts.current)
+    .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds?.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
+    .map(([, draft]) => draft);
+  const parkedDraftsRef = useRef(parkedDrafts);
+  parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
   const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
   const pendingStarter = useRef<HomeStarter | null>(null);
@@ -1219,15 +1227,16 @@ export function ConversationStream({
 
   // Protect unsent text & attachments across workspace switches (OPEND-8266 review #03).
   useEffect(() => {
-    if (!active) return;
     return registerWorkspaceSwitchDirtyCheck('super-agent-composer', () => {
       const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-      const manualText = exampleDraftRef.current && hasUntouchedExample(snapshot, exampleDraftRef.current)
+      const manualText = !active || (exampleDraftRef.current && hasUntouchedExample(snapshot, exampleDraftRef.current))
         ? ''
         : snapshot.text.trim();
-      const attachmentCount = attachmentsRef.current.length;
-      if (!manualText && attachmentCount === 0) return null;
-      return { label: 'super-agent-composer', text: manualText, attachmentCount };
+      const attachmentCount = active ? attachmentsRef.current.length : 0;
+      if (manualText || attachmentCount > 0) return { label: 'super-agent-composer', text: manualText, attachmentCount };
+      // Switching also discards the text waiting in other conversations and studios.
+      const parked = parkedDraftsRef.current()[0];
+      return parked ? { label: 'super-agent-composer', text: parked.text.trim(), attachmentCount: parked.attachments.length } : null;
     });
   }, [active, text, segments, inlineMentions]);
 
@@ -1398,7 +1407,7 @@ export function ConversationStream({
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
   useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
-    || Array.from(studioDrafts.current.values()).some(hasUnsentDraft));
+    || parkedDrafts().length > 0);
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
   useReportKeepAliveState(Boolean(scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);
