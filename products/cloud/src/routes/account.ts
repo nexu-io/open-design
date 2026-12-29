@@ -112,6 +112,7 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
           displayName: user?.displayName ?? auth.displayName ?? 'User',
           avatarUrl: user?.avatarUrl ?? null,
           planTier: billing?.plan ?? user?.planTier ?? null,
+          firstMcpClient: user?.firstMcpClient ?? null,
         },
         activeWorkspace: activeWorkspace
           ? {

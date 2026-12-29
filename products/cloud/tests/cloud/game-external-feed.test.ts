@@ -550,7 +550,7 @@ describe('Cloud guest public external playable routes, HTML auth hints, and auth
       OPENDESIGN_ONE_TAP_INTERNAL_TOKEN: 'test-onetap-token',
     });
     const oneTapHtml = await (await oneTapApp.request('/agent?mode=game')).text();
-    assert.ok(oneTapHtml.includes('<meta name="openmotion-auth" content="guest" data-one-tap="1" data-embedded-auth="0">'));
+    assert.ok(oneTapHtml.includes('<meta name="openmotion-auth" content="guest" data-one-tap="1" data-embedded-auth="0" data-one-tap-account-origin="https://amr-api.example.test">'));
 
     // AUTH_MODE=dev advertises content="dev".
     const { app: devApp } = createOidcTestApi(runtimeRoot, { AUTH_MODE: 'dev' });

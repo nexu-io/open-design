@@ -420,4 +420,44 @@ describe('Scene-isolated monetization gate attribution (Motion, Assets, Design) 
       vi.unstubAllGlobals();
     }
   });
+
+  it('forwards recommendedPlan=plus and billingCycle when clicking StudioFreeGateCard without cloudCheckout', async () => {
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    const { setHostedSubscriptionAccount } = await import('../accountOffer');
+    setCachedCloudDisklessMode(true);
+    setHostedSubscriptionAccount({
+      state: 'signed-in',
+      authMode: 'oidc',
+      appUserId: 'usr_free_gate_1',
+      plan: 'free',
+      billingInterval: 'month',
+      activeWorkspace: { id: 'local_ws', externalWorkspaceId: 'ws_free_gate_1' },
+    });
+    mocks.gatewayRequest.mockResolvedValue({
+      state: 'signed-in',
+      authMode: 'oidc',
+      appUserId: 'usr_free_gate_1',
+      plan: 'free',
+      billingInterval: 'month',
+      activeWorkspace: { id: 'local_ws', externalWorkspaceId: 'ws_free_gate_1' },
+    });
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <StudioFreeGateCard pageName="creative_studio" studioId="sound" modality="audio" />
+        </I18nProvider>,
+      );
+    });
+    const cta = container.querySelector<HTMLAnchorElement>('a')!;
+    cta.addEventListener('click', event => event.preventDefault());
+    await act(async () => {
+      cta.click();
+    });
+    const href = new URL(cta.href);
+    expect(href.pathname).toBe('/auth/upgrade-handoff');
+    expect(href.searchParams.get('plan')).toBe('plus');
+    expect(href.searchParams.get('plan_id')).toBe('plus');
+    expect(href.searchParams.get('billing_cycle')).toBe('monthly');
+    expect(href.searchParams.get('interval')).toBe('monthly');
+  });
 });

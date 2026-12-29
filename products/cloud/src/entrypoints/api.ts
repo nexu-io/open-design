@@ -150,7 +150,7 @@ import { CLOUD_P1_FEATURES } from '../../shared/cloud-features.ts';
 import { createCloudBridgeMotionBindings } from '../services/motion-deliverables.ts';
 import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import { communityGames } from '../../shared/community-games.ts';
-import { gameGalleryPage, slimGameCardsForLocale } from '../../shared/game-gallery.ts';
+import { PublicGameCatalog } from '../routes/games/public-catalog.ts';
 import { cloudPrismGameCacheDir, isGamePublicationId, prismGameCover, setPrismPublicationIndex } from '../../shared/prism-game-templates.ts';
 import {
   isPrismGameObjectStoreEnabled,
@@ -384,7 +384,7 @@ import {
 } from '../infra/node-lens.ts';
 import { registerGameRequestContextBridge } from '../../gateway/cloud/shelf/request-context.ts';
 import { WindowedRateLimiter, resolveTrustedClientIp, type RateLimitConsumer } from '../infra/request-rate-limit.ts';
-import { cspReportRoutes, STUDIO_CSP_REPORT_PATH } from '../routes/csp-report.ts';
+import { cspReportRoutes, STUDIO_CSP_REPORT_PATH, type CspReportEnv } from '../routes/csp-report.ts';
 import { embeddedAuthConfigured } from '../auth/embedded-auth.ts';
 import { amrSessionSyncFrameOrigin } from '../auth/amr-session-sync.ts';
 import { gameTrailerRecordJobId, QueueService } from '../infra/queues.ts';
@@ -417,10 +417,11 @@ import {
   RedisEventBus,
   createRedisClient,
 } from '../infra/redis.ts';
+import { sliceBufferByRange } from '../infra/byte-range.ts';
 import { ShutdownCoordinator, closeHttpServerWithDrain, retireDrainingSockets } from '../infra/shutdown.ts';
 import { StorageService } from '../infra/storage.ts';
 import { parseStudioCspExtraFrameOrigins } from '../infra/studio-csp.ts';
-import { applyIsolatedPreviewHeaders, buildStudioDocumentSecurityHeaders, normalizeCspOrigin, studioDocumentPolicies, hostedPopupMeta, hostedPopupOrigin } from './studio-document-headers.ts';
+import { applyIsolatedPreviewHeaders, buildStudioDocumentSecurityHeaders, normalizeCspOrigin, oneTapGuestProbeMeta, studioDocumentPolicies, hostedPopupMeta, hostedPopupOrigin } from './studio-document-headers.ts';
 import { missingStudioBuildAssetResponse } from './studio-build-assets.ts';
 export { buildStudioDocumentSecurityHeaders };
 import {
@@ -3735,7 +3736,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
           },
         }
       : {}) },
-    { cloudTracking, logger },
+    { cloudTracking, logger, authCache },
   );
 
   const templateGames = new BuiltinTemplateGameSource({
@@ -3960,7 +3961,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     return authMiddleware(c, next);
   };
 
-  const app = new Hono<AuthEnv>().use('/auth/*', preventAuthStorage);
+  const app = new Hono<AuthEnv & CspReportEnv>().use('/auth/*', preventAuthStorage);
   installMergedSite(app, config);
   installGameBoundary(app, {
     config: config.gameTestVerifier, redis: deps.gameReplayStore, store: authStore, amr: amrIdentity,
@@ -4048,8 +4049,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       path.startsWith('/motion-api/') ||
       path.startsWith('/cloud-api/') ||
       path.startsWith('/api/') ||
-      path === '/mcp' ||
-      path.startsWith('/mcp/') ||
+      path === '/mcp' || path.startsWith('/mcp/') ||
       path.startsWith('/auth/') ||
       path.startsWith('/oauth/');
     if (!isAuditedRoute || path.startsWith('/api/health')) {
@@ -4059,6 +4059,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     const startedAt = Date.now();
     const synthetic = isTrustedSynthetic(c);
     await next();
+    if (c.get('expectedCspReportOnly') && c.res.status < 500) return;
     const auth = c.get('auth') as AuthContext | undefined;
     if (auth) {
       lens.identify(auth.userId);
@@ -5918,22 +5919,11 @@ export function createApiApp(deps: CreateApiAppDeps): {
     c.header('Cache-Control', 'private, no-store');
     return c.json(await pickGameTrials(() => templateGames.catalog(), request));
   });
+  const publicGames = new PublicGameCatalog(templateGames);
   gallery.get('/', optionalGameAuth(authMiddleware), async c => {
     const auth = c.get('auth');
     if (auth && hasScope(auth, 'projects:read')) return toCloudBridge(c);
-    c.header('Cache-Control', 'private, no-store');
-    const { games, publicationId, templateSource, issues } = await templateGames.catalog();
-    const params = new URL(c.req.url).searchParams;
-    const locale = params.get('locale')?.trim() || '';
-    if (!params.has('limit')) {
-      return c.json({ games: locale ? slimGameCardsForLocale(games, locale) : games, templateSource, issues });
-    }
-    try {
-      return c.json({ ...gameGalleryPage([...communityGames, ...games], params), publicationId, issues });
-    } catch (error) {
-      if (error instanceof RangeError) return c.json({ error: error.message }, 400);
-      throw error;
-    }
+    return publicGames.respond(c);
   });
   gallery.get('/:id/catalog-cover/:pin', async c => {
     if (!prismEnvActive) return c.notFound();
@@ -6109,14 +6099,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
     try {
       const bridge = await loadCloudBridge(config, authStore, authCache);
       const { body, headers } = await bridge.previewDesignFile(owner, decodeURIComponent(match[1]), filePath, url.searchParams);
-      return new Response(c.req.method === 'HEAD' ? null : new Uint8Array(body), { status: 200, headers });
+      const ranged = sliceBufferByRange(body, c.req.header('range'), headers);
+      return new Response(c.req.method === 'HEAD' || !ranged.body ? null : new Uint8Array(ranged.body), { status: ranged.status, headers: ranged.headers });
     } catch (error) {
       const status = Number((error as { status?: unknown }).status);
       if (status >= 400 && status < 500) return c.json({ code: 'NOT_FOUND', error: 'Design file not found.' }, 404);
       // Storage that is unavailable for now, or an old version whose files are gone, keeps its own status.
-      if (status === 501 || status === 503) {
-        return c.json({ code: status === 503 ? 'SERVICE_UNAVAILABLE' : 'UNSUPPORTED', error: (error as Error).message }, status);
-      }
+      if (status === 501 || status === 503) return c.json({ code: status === 503 ? 'SERVICE_UNAVAILABLE' : 'UNSUPPORTED', error: (error as Error).message }, status);
       throw error;
     }
   });
@@ -6466,14 +6455,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
         ? `<meta name="cloud-features" content="${enabledCloudFeatures}">` : '';
       const previewOriginMeta = previewHostIsolationEnabled && previewOriginUrl
         ? `<meta name="openmotion-preview-origin" content="${previewOriginUrl.origin}">` : '';
-      // Expose the browser request's auth hint (`guest` when OIDC has no session cookie or
-      // Authorization header) and One Tap availability so Studio skips auth-only cold-load
-      // fetches for guests without delaying sign-in transitions.
-      // Validate the selected browser session before including authenticated editor preloads.
+      // Validate the browser session before advertising guest probes or private editor preloads.
       const { cookies: browserCookies, hasSession: hasValidBrowserSession, cloudAuthState } = page;
       const embeddedAuth = Boolean(embeddedAuthConfigured(config) && authDeps.cache?.getdel && authDeps.amrIdentity);
+      const guestProbe = oneTapEnabled && cloudAuthState === 'guest' && !notFoundRoute && !previewHostRequests.has(c.req.raw)
+        ? oneTapGuestProbeMeta(config) : '';
       const popupOrigin = notFoundRoute || previewHostRequests.has(c.req.raw) ? null : hostedPopupOrigin(config, publicOrigin, requestUrl);
-      const authMeta = `<meta name="openmotion-auth" content="${cloudAuthState}" data-one-tap="${oneTapEnabled ? '1' : '0'}" data-embedded-auth="${embeddedAuth ? '1' : '0'}"${hostedPopupMeta(config, popupOrigin)}${mergedSiteAmrSignoutMeta(config, c.req.raw)}>`;
+      const authMeta = `<meta name="openmotion-auth" content="${cloudAuthState}" data-one-tap="${oneTapEnabled ? '1' : '0'}" data-embedded-auth="${embeddedAuth ? '1' : '0'}"${guestProbe}${hostedPopupMeta(config, popupOrigin)}${mergedSiteAmrSignoutMeta(config, c.req.raw)}>`;
       // Only a direct, explicit project open needs the editor inventory and root source.
       // The normal authenticated GETs consume these navigation-scoped browser preloads.
       const projectId = editorProjectIdFromPath(pathname) ?? requestUrl.searchParams.get('project');
