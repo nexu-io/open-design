@@ -9,7 +9,7 @@ import { build } from "vite";
 import media from "../../../media.lock.json" with { type: "json" };
 import { productCss } from "../../../build/product-css.ts";
 import { isLegacyInput } from "../../../build/legacy-inputs.ts";
-import { bundledGames, loadBundledGameHtml } from "./catalog.ts";
+import { bundledGames, loadBundledCatalog, loadBundledGames, loadBundledGameHtml } from "./catalog.ts";
 
 test("product styles scope every selector and isolate animation and property names", async () => {
   const input = `
@@ -39,6 +39,8 @@ test("only exact reviewed inputs enter the graph and local templates cannot be s
   assert.equal(isLegacyInput(join(motion, "editorTracking.ts")), true);
   assert.equal(isLegacyInput(join(motion, "studioTracking.ts")), true);
   assert.deepEqual(bundledGames, []);
+  assert.equal(await loadBundledGames(), bundledGames);
+  assert.deepEqual(await loadBundledCatalog(), { bundledGames, loadBundledGameHtml });
   await assert.rejects(loadBundledGameHtml("bundled:example"), /Failed to load templates/);
 });
 
@@ -59,6 +61,7 @@ test("Game pins external artwork and ships attribution and inert brief data", as
   writeFileSync(entry, [
     'export { designSystemAsset } from "' + resolve("../design-system/index.js") + '";',
     'export { default as briefs } from "' + briefs + '";',
+    'export { loadBundledCatalog, loadBundledGames } from "' + resolve("../../studio/src/motion/game/loadBundledCatalog.ts") + '";',
     'export const load = () => import("' + resolve("../../studio/src/motion/game/gameBundledCatalog.ts") + '");',
   ].join("\n"));
   const [result] = await build({ logLevel: "silent", build: { lib: { entry, formats: ["es"] }, write: false } });

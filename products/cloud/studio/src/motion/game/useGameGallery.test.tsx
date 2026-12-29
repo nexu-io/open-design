@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { languages } from '../../i18n/manifest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGameGallery } from './useGameGallery';
-import { setPrivateSwrIdentity } from '../swrCache';
+import { clearPrivateSwrCache, setPrivateSwrIdentity } from '../swrCache';
 import { gameApi } from './gameCatalog';
 import { buildGameLeaderboards } from './gameLeaderboardData';
 import { localizedGameControls, localizedGameDescription, localizedGameTitle } from './gameSuperAgent';
@@ -256,6 +257,58 @@ describe('Explore and Game Studio catalog timeouts (OPEND-6700)', () => {
     expect(calls).toBe(2);
     expect(catalog.games.map(game => game.id)).toEqual(['community-1']);
   });
+
+  it('does not reuse a superseded epoch in-flight gameApi.catalog() promise after private cache invalidation', async () => {
+    setCachedCloudDisklessMode(false);
+    let resolveFirst!: (value: Response) => void;
+    let calls = 0;
+    globalThis.fetch = vi.fn(() => {
+      calls++;
+      if (calls === 1) {
+        return new Promise<Response>(resolve => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(Response.json({
+        games: [
+          {
+            id: 'fresh-template',
+            title: 'Fresh Template',
+            genre: 'casual',
+            status: 'published',
+            playUrl: '/play/fresh-template',
+            source: 'template',
+            createdAt: '2026-12-09T00:00:00.000Z',
+            updatedAt: '2026-12-09T00:00:00.000Z',
+          },
+        ],
+      }));
+    });
+
+    const first = gameApi.catalog('en');
+    clearPrivateSwrCache();
+    const second = gameApi.catalog('en');
+
+    resolveFirst(Response.json({
+      games: [
+        {
+          id: 'stale-template',
+          title: 'Stale Template',
+          genre: 'casual',
+          status: 'published',
+          playUrl: '/play/stale-template',
+          source: 'template',
+          createdAt: '2026-12-09T00:00:00.000Z',
+          updatedAt: '2026-12-09T00:00:00.000Z',
+        },
+      ],
+    }));
+
+    await expect(first).rejects.toThrow('The active workspace changed.');
+    const fresh = await second;
+    expect(calls).toBe(2);
+    expect(fresh.games.map(game => game.id)).toEqual(['fresh-template']);
+  });
 });
 
 it.each([null, {}, { games: null }, { games: {} }])('settles an invalid game response and permits manual recovery for %j', async response => {
@@ -360,4 +413,23 @@ it.each([
     { id: 'bad', createdAt: '', updatedAt: '' },
     { id: 'empty', createdAt: '', updatedAt: '' },
   ]);
+});
+
+it('requests localized cloud cards without changing local catalog requests', async () => {
+  const paths: string[] = [];
+  globalThis.fetch = vi.fn(async input => {
+    paths.push(String(input));
+    return Response.json({ games: [] });
+  });
+  for (const { locale } of languages) {
+    await gameApi.catalog(locale);
+    expect(paths.at(-1)).toMatch(new RegExp('/games\\?locale=' + locale + '&view=cards$'));
+  }
+  await gameApi.catalog();
+  expect(paths.at(-1)).toMatch(/\/games\?locale=[\w-]+&view=cards$/);
+  await gameApi.lookup('sample');
+  expect(paths.at(-1)).toMatch(/\/games\/sample\/card$/);
+  setCachedCloudDisklessMode(false);
+  await gameApi.catalog();
+  expect(paths.at(-1)).toMatch(/\/games$/);
 });

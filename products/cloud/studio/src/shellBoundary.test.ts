@@ -119,6 +119,16 @@ function collectStaticImportGraph(entryFile: string): {
 }
 
 describe("Studio entry shell dependency boundary", () => {
+  it.each([
+    ["components/StudioLeftPanels.tsx", "SourceEditor"],
+    ["scenario/AdsHeroComposer.tsx", "LazyStudioLauncherModelPicker"],
+    ["motion/MotionAppShell.tsx", "LazyMotionEditorHost"],
+  ])("keeps %s on the shared Vite recovery path", (file, view) => {
+    const source = readFileSync(path.resolve(studioSrcDir, file), "utf8");
+    expect(source).toContain(`const ${view} = lazyWithChunkReload(`);
+    expect(source).toContain("viteOnly: true");
+  });
+
   it("keeps early Explore discovery independent of React, the page and the routing catalog", () => {
     const graph = collectStaticImportGraph(path.resolve(studioSrcDir, "startStudio.ts"));
     for (const file of ["main.tsx", "motion/ExploreStudios.tsx", "router/lazyPages.ts", "../../shared/studio-catalog.ts"]) {
@@ -198,6 +208,7 @@ describe("Studio entry shell dependency boundary", () => {
       "player/lib/thumbnailScheduler.ts",
       "webmcp/registrar.ts",
       "../../tracking/tool-fields.ts",
+      "../../shared/integration.ts",
       "../../shared/capability-registry.ts",
       "../../shared/generation-options.ts",
       "../../shared/video-features.ts",
@@ -248,6 +259,19 @@ describe("Studio entry shell dependency boundary", () => {
     const graph = collectStaticImportGraph(breadcrumb);
     expect(graph.files.has(path.resolve(studioSrcDir, "motion/settingsMeta.ts"))).toBe(true);
     expect(graph.files.has(settingsCenter)).toBe(false);
+  });
+
+  it("keeps the full integration guide out of Motion and template browsing", () => {
+    for (const page of ["MotionStudioPage", "TemplateLibraryOverlay", "SkillsPage"]) {
+      const graph = collectStaticImportGraph(path.resolve(studioSrcDir, "motion", page + ".tsx"));
+      expect(graph.files.has(path.resolve(studioSrcDir, "../../shared/integration.ts")), page).toBe(false);
+    }
+  });
+
+  it("keeps the offline game catalog out of the home recommendations", () => {
+    const graph = collectStaticImportGraph(path.resolve(studioSrcDir, "super-agent/HomeTemplateGallery.tsx"));
+    expect(graph.files.has(path.resolve(studioSrcDir, "motion/game/gameCatalogRuntime.ts"))).toBe(true);
+    expect(graph.files.has(path.resolve(studioSrcDir, "motion/game/gameBundledCatalog.ts"))).toBe(false);
   });
 
   it("keeps SuperAgentWorkspace initial landing decoupled from chat timeline, lightbox, and gamePublishStore", () => {

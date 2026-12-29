@@ -5,8 +5,6 @@ import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { resolveNavTrackingPage, resolveV2PageArrival } from '../router/routeRegistry';
 import { useV2RouteContext } from '../router/V2RouteContext';
-import { isEmbeddedAuthEnabled } from '../utils/cloudRuntime';
-import { hostedPopupApi } from '../utils/hostedPopup';
 import { isDesktopApp } from '../utils/platformHost';
 import { cancelAuthPendingIntent, currentReturnToPath } from './authRecoveryStore';
 import { newCampaignEntryId } from './campaignAttribution';
@@ -21,6 +19,7 @@ import {
   entitlementAttributionFields,
   setEntitlementModalOpenSignal,
   subscribeEntitlementModal,
+  usesEmbeddedGuestSignIn,
   type EntitlementModalRequest,
 } from './entitlementModalBus';
 import { gatewayRequest } from './gatewayClient';
@@ -223,6 +222,7 @@ export function EntitlementModalHost() {
       hookId: request.hookId,
       entryId: request.entryId,
       signInClickTracked: isRetry ? false : request.signInClickTracked,
+      invitationRedirect: request.invitationRedirect,
       attribution: request.attribution,
       returnTo: request.returnTo,
       preferPopup: request.preferPopup,
@@ -340,7 +340,7 @@ export function EntitlementModalHost() {
         return;
       }
 
-      if ((hostedPopupApi || isEmbeddedAuthEnabled()) && !isDesktopApp()) {
+      if (!resolvedRequest.invitationRedirect && usesEmbeddedGuestSignIn()) {
         const embeddedState: ActiveEmbeddedRequest = { kind: 'embedded', id, request: resolvedRequest };
         activeRef.current = embeddedState;
         setEntitlementModalOpenSignal(true);
@@ -396,7 +396,7 @@ export function EntitlementModalHost() {
 
   // Warm the embedded modal chunk during browser idle only when embedded auth is enabled.
   useEffect(() => {
-    if (typeof window === 'undefined' || !(hostedPopupApi || isEmbeddedAuthEnabled()) || isDesktopApp()) return;
+    if (typeof window === 'undefined' || !usesEmbeddedGuestSignIn()) return;
     let idleId: number | null = null;
     let timerId: number | null = null;
     const scheduleWarmup = () => {

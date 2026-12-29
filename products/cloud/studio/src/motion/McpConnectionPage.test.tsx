@@ -13,13 +13,14 @@ import { formatMcpAgentPrompt, localizedMcpExample, mcpHeroBeats, mcpShowcaseMod
 import { mcpGalleryCards } from './mcpGallery';
 import { mcpCapabilities } from './mcpCapabilities';
 import { externalGameTools } from '../../../shared/external-game-mcp';
-import { externalMediaTools } from '../../../shared/external-media-mcp';
+import { externalBillingTools, externalMediaTools } from '../../../shared/external-media-mcp';
 import { externalCatalogTools } from '../../../shared/external-social-catalog-mcp';
 import { buildCloudIntegrationInfo, containerIntegration, gameRemixInstruction, manualConnection, setupPrompt, type IntegrationInfo } from '../../../shared/integration';
 
 // Reporting is covered separately. Its lazy initialization/retries must not
 // add transport requests to this page's discovery and read-only assertions.
-vi.mock('./AccountSettings', async importOriginal => ({ ...await importOriginal<typeof import('./AccountSettings')>(), useAccountSummary: () => ({ account: { state: 'signed-out' } }) }));
+const accountState = vi.hoisted(() => ({ state: 'signed-out', plan: '', balance: '' }));
+vi.mock('./AccountSettings', async importOriginal => ({ ...await importOriginal<typeof import('./AccountSettings')>(), useAccountSummary: () => ({ account: accountState }) }));
 vi.mock('./tracking', () => ({ trackMotion: vi.fn(async () => 'disabled') }));
 vi.mock('./useWorkspace', () => ({ motionApi: async (path: string, options: RequestInit) => {
   const response = await fetch('/motion-api' + path, options);
@@ -392,6 +393,139 @@ describe('hosted OpenDesign MCP onboarding', () => {
   });
   afterEach(() => setCachedCloudDisklessMode(null));
 
+  it.each([
+    ['free', 'plus', '$16/mo'],
+    ['go', 'plus', '$16/mo'],
+    ['plus', 'pro', '$80/mo'],
+    ['pro', 'max', '$160/mo'],
+    ['max', null, '$10'],
+    ['ultra_200', null, '$10'],
+    ['ultra_300', null, '$10'],
+    ['team', null, '$10'],
+  ])('opens the correct billing action for %s', async (plan, target, price) => {
+    Object.assign(accountState, { state: 'signed-in', plan, balance: '0.00', billingInterval: 'month' });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      await mount();
+      const cta = document.querySelector<HTMLButtonElement>('[data-testid="mcp-setup-topup-strip"] button')!;
+      expect(cta.textContent).toContain(price);
+      const strip = cta.parentElement!;
+      expect(strip.textContent).toContain(target === 'plus' ? 'unlock multimodal' : target ? 'higher MCP media generation allowance' : 'pay-as-you-go balance');
+      expect(strip.textContent).not.toMatch(/credits/i);
+      const optional = strip.querySelectorAll('button')[1];
+      expect(Boolean(optional)).toBe(plan === 'plus' || plan === 'pro');
+      if (optional) {
+        act(() => optional.click());
+        const topup = new URL(String(open.mock.calls[0]?.[0]));
+        expect(topup.searchParams.get('billing')).toBe('recharge');
+        expect(topup.searchParams.get('rechargeAmount')).toBe('10');
+        expect(topup.searchParams.has('plan')).toBe(false);
+        open.mockClear();
+      }
+      act(() => cta.click());
+      const url = new URL(String(open.mock.calls[0]?.[0]));
+      expect(url.searchParams.get('billing')).toBe(target ? 'plan' : 'recharge');
+      expect(url.searchParams.get('plan')).toBe(target);
+      expect(url.searchParams.get('rechargeAmount')).toBe(target ? null : '10');
+      expect(url.searchParams.get('od_mcp_client')).toBeTruthy();
+    } finally {
+      Object.assign(accountState, { state: 'signed-out', plan: '', balance: '', billingInterval: undefined });
+    }
+  });
+
+  it('defaults yearly Plus users on /mcp-setup to $10 top-up with a secondary yearly Pro upgrade (never Plus $16/mo)', async () => {
+    Object.assign(accountState, { state: 'signed-in', plan: 'plus', balance: '0.00', billingInterval: 'year', mediaEntitlement: 'included' });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      await mount();
+      const strip = document.querySelector('[data-testid="mcp-setup-topup-strip"]')!;
+      const [primaryBtn, upgradeBtn] = strip.querySelectorAll('button');
+      expect(primaryBtn?.textContent).toContain('$10');
+      expect(strip.textContent).not.toContain('Plus');
+      expect(upgradeBtn?.textContent).toContain('Upgrade to Pro');
+      act(() => upgradeBtn!.click());
+      const url = new URL(String(open.mock.calls[0]?.[0]));
+      expect(url.searchParams.get('billing')).toBe('plan');
+      expect(url.searchParams.get('plan')).toBe('pro');
+      expect(url.searchParams.get('interval')).toBe('year');
+    } finally {
+      Object.assign(accountState, { state: 'signed-out', plan: '', balance: '', billingInterval: undefined, mediaEntitlement: undefined });
+    }
+  });
+
+  it('hides the /mcp-setup billing CTA strip for Team non-owners and read-only workspaces', async () => {
+    for (const activeWorkspace of [
+      { id: 'ws-team', name: 'Design Squad', workspaceType: 'team', role: 'editor', effectiveWriteAccess: 'writable' },
+      { id: 'ws-locked', name: 'Locked', workspaceType: 'personal', role: 'owner', effectiveWriteAccess: 'read_only' },
+    ]) {
+      Object.assign(accountState, {
+        state: 'signed-in',
+        plan: 'free',
+        balance: '0.00',
+        mediaEntitlement: 'not-included',
+        activeWorkspace,
+      });
+      try {
+        await mount();
+        expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).toBeNull();
+      } finally {
+        Object.assign(accountState, {
+          state: 'signed-out',
+          plan: '',
+          balance: '',
+          mediaEntitlement: undefined,
+          activeWorkspace: undefined,
+        });
+      }
+    }
+  });
+
+  it('shows the /mcp-setup strip when spendable walletBalanceUsd is depleted even if grant balance is non-zero', async () => {
+    Object.assign(accountState, {
+      state: 'signed-in',
+      plan: 'plus',
+      balance: '5.00',
+      walletBalanceUsd: '0.00',
+      hasWalletBalance: false,
+      mediaEntitlement: 'included',
+      billingUnavailable: false,
+    });
+    try {
+      await mount();
+      expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).not.toBeNull();
+    } finally {
+      Object.assign(accountState, {
+        state: 'signed-out',
+        plan: '',
+        balance: '',
+        walletBalanceUsd: undefined,
+        hasWalletBalance: undefined,
+        mediaEntitlement: undefined,
+        billingUnavailable: undefined,
+      });
+    }
+  });
+
+  it('hides the /mcp-setup strip when billing summary is unavailable', async () => {
+    Object.assign(accountState, {
+      state: 'signed-in',
+      plan: 'unknown',
+      balance: '0.00',
+      billingUnavailable: true,
+    });
+    try {
+      await mount();
+      expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).toBeNull();
+    } finally {
+      Object.assign(accountState, {
+        state: 'signed-out',
+        plan: '',
+        balance: '',
+        billingUnavailable: undefined,
+      });
+    }
+  });
+
   it.each(languages)('names OpenDesign in supported product descriptions in $locale', async ({ locale }) => {
     await mount(locale);
     for (const id of ['claude', 'deepseek', 'cursor']) {
@@ -452,7 +586,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(faq?.textContent).toContain('Your private Studio preview stays available');
     expect(faq?.textContent).toContain('merge your edits with the latest changes');
     expect([...faq!.querySelectorAll('dt code')].map(node => node.textContent).sort()).toEqual(
-      [...externalGameTools, ...externalMediaTools, ...externalCatalogTools].map(tool => tool.name).sort(),
+      [...externalGameTools, ...externalMediaTools, ...externalBillingTools, ...externalCatalogTools].map(tool => tool.name).sort(),
     );
     for (const unrelated of ['Costs & local permissions', 'Prepare a platform version', 'Name project assets', 'openmotion_get_project']) {
       expect(document.body.textContent).not.toContain(unrelated);

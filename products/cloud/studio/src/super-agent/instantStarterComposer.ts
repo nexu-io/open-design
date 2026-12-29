@@ -6,12 +6,13 @@ import type {
   SuperAgentPromptSegment,
   SuperAgentResourceAttachment,
 } from '../../../shared/super-agent';
-import { generateRandomUuid, sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
+import { generateRandomUuid, normalizeHookId, sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.ts';
 import type { Translate } from '../i18n/messages';
 import { findStarterBundledGame } from '../motion/game/starterBundledGames';
 type GameCard = NonNullable<ReturnType<typeof findStarterBundledGame>>;
 import { trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV2';
+import { hasEntitlementModalListeners, usesEmbeddedGuestSignIn } from '../motion/entitlementModalBus';
 import { send as sendMotionReport } from '../motion/reporting';
 import { buildGuestSendDraftSnapshot, type GuestSendDraftBuildInput } from './useGuestSendDraft';
 import type { SuperAgentChoiceCardDraft } from './ChoiceCard';
@@ -289,6 +290,24 @@ export function resolveInstantSignInContext(params: {
   };
 }
 
+function trackComposerSignInClick(
+  routeCtx: RouteTrackingCtx,
+  { hookId, entryId, studioId }: ReturnType<typeof resolveInstantSignInContext>,
+  opensModal: boolean,
+) {
+  trackV2ElementClicked(
+    {
+      page: routeCtx.page,
+      ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+      area: 'composer',
+      element: opensModal ? 'open_sign_in_modal' : 'sign_in',
+      hook_id: normalizeHookId(hookId),
+      entry_id: entryId,
+    },
+    { studio: studioId ?? 'super_agent', workType: studioId === 'game' ? 'game' : 'none' },
+  );
+}
+
 export async function tryRunInstantStarterSubmit<TDraft>(params: {
   hasChat: boolean;
   editingQueuedId: string | null;
@@ -441,6 +460,7 @@ export type GuestDraftRestorePayload<TMotionGallery = unknown> = {
   text: string;
   example: boolean;
   gameTemplate: GameCard | null;
+  attachments?: readonly SuperAgentResourceAttachment[];
   templateAttachment?: SuperAgentResourceAttachment;
   instantHandoffRestore?: boolean;
   projectStarterId?: string;
@@ -488,10 +508,13 @@ export function restoreSavedGuestDraft<TMotionGallery>(
   } else if (ctx.isHomeComposer && saved.projectStarterId) {
     ctx.setSelectedStarter(saved.projectStarterId);
   }
-  if (saved.templateAttachment) {
-    const merged = ctx.currentAttachments.some(item => ctx.resourceKey(item) === ctx.resourceKey(saved.templateAttachment!))
-      ? [...ctx.currentAttachments]
-      : [...ctx.currentAttachments, saved.templateAttachment];
+  if (saved.templateAttachment || saved.attachments?.length) {
+    const merged = [...ctx.currentAttachments];
+    const append = (item: SuperAgentResourceAttachment) => {
+      if (!merged.some(existing => ctx.resourceKey(existing) === ctx.resourceKey(item))) merged.push(item);
+    };
+    saved.attachments?.forEach(append);
+    if (saved.templateAttachment) append(saved.templateAttachment);
     ctx.onAttachmentsChange(ctx.keepLatestDesignTemplate(merged).slice(0, ctx.maxTurnAttachments));
   }
   if (saved.example) {
@@ -504,36 +527,33 @@ export function restoreSavedGuestDraft<TMotionGallery>(
   }
 }
 
-export function trackComposerSignInClick(params: {
-  routeCtx: RouteTrackingCtx;
-  hookId: ReturnType<typeof resolveInstantSignInContext>['hookId'];
-  entryId: string;
-  studioId?: string;
-}) {
-  const { routeCtx, hookId, entryId, studioId } = params;
-  sendMotionReport('ui_click', {
-    page_name: 'creative_studio',
-    area: studioId ? 'game_composer' : 'asset_create',
-    element: 'sign_in',
-    hook_id: hookId,
-    entry_id: entryId,
-    ...(studioId ? { studio_id: studioId } : {}),
-  });
-  trackV2ElementClicked(
-    {
-      page: routeCtx.page,
-      ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-      area: 'composer',
-      element: 'sign_in',
-      hook_id: 'onboarding_signin',
-      entry_id: entryId,
-    },
-    { studio: studioId ?? 'super_agent', workType: studioId === 'game' ? 'game' : 'none' },
-  );
+export function prepareComposerSignIn(
+  routeCtx: RouteTrackingCtx,
+  signIn: ReturnType<typeof resolveInstantSignInContext>,
+) {
+  const { hookId, entryId, studioId, instantTrackingAlreadyReported, mediaDraft } = signIn;
+  const picker = hookId === 'model_picker_upgrade';
+  const preferPopup = picker || mediaDraft;
+  const useHost = preferPopup || hasEntitlementModalListeners();
+  const embedded = useHost && usesEmbeddedGuestSignIn();
+  const report = !picker && !instantTrackingAlreadyReported;
+  if (report) {
+    sendMotionReport('ui_click', {
+      page_name: 'creative_studio', area: studioId ? 'game_composer' : 'asset_create',
+      element: 'sign_in', hook_id: hookId, entry_id: entryId, ...(studioId ? { studio_id: studioId } : {}),
+    });
+    if (!embedded) trackComposerSignInClick(routeCtx, signIn, false);
+  }
+  return {
+    useHost,
+    options: embedded && report ? { onSignInStart: (modal: boolean) => trackComposerSignInClick(routeCtx, signIn, modal) } : undefined,
+    request: { preferPopup, signInClickTracked: picker || (!embedded && report) },
+  };
 }
 
 export function buildInstantSignInDraftSnapshot(params: {
   signInCtx: ReturnType<typeof resolveInstantSignInContext>;
+  attachments?: GuestSendDraftBuildInput['attachments'];
   projectStarterId?: string;
   motionGallery?: GuestSendDraftBuildInput['motionGallery'];
   appliedMoneyDefaultPortrait: boolean;
@@ -541,13 +561,14 @@ export function buildInstantSignInDraftSnapshot(params: {
   shouldAutoSend: boolean;
   buildFallbackSnapshot: (options?: { autoSend?: boolean; idempotencyKey?: string }) => ReturnType<typeof buildGuestSendDraftSnapshot>;
 }) {
-  const { signInCtx, projectStarterId, motionGallery, appliedMoneyDefaultPortrait, cloneUrl, shouldAutoSend, buildFallbackSnapshot } = params;
+  const { signInCtx, attachments, projectStarterId, motionGallery, appliedMoneyDefaultPortrait, cloneUrl, shouldAutoSend, buildFallbackSnapshot } = params;
   const { resolvedInstantHandoff, effectiveDraftText, effectiveGameTemplate, instantTemplateAttachment, effectiveModeIdForDraft, effectiveModeOptionsForDraft, entryId } = signInCtx;
   if (!resolvedInstantHandoff) {
     return buildFallbackSnapshot({ autoSend: shouldAutoSend, idempotencyKey: entryId });
   }
   return buildGuestSendDraftSnapshot({
     text: effectiveDraftText,
+    attachments,
     example: false,
     gameTemplate: effectiveGameTemplate,
     templateAttachment: instantTemplateAttachment ?? undefined,

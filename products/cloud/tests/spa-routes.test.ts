@@ -327,15 +327,61 @@ test('NB3 HTML advertises canonical and reciprocal language alternates without c
   assert.equal(injectLocalizedModelHubSeo(html, '/model-hub/happywan', origin), html);
 });
 
-test('Game bookmarks preserve editor identity and leave service routes and unrelated paths untouched', () => {
+test('Game editor bookmarks discard competing destinations and preserve unrelated query fields', () => {
+  const discarded = [
+    'page=agent&game=old&id=stale',
+    'scene=text-to-video',
+    'templates=1',
+    'template=abc',
+    'chat=other',
+    'templates=1&template=abc&%74emplate=other&scene=text-to-video',
+  ];
+  const retained = [
+    'templatePublicationId=release',
+    'view=templates&tab=community&home=1',
+    'project=x&session=s&openArtifact=1',
+    'embed=1&sidebar=0&conversation=0&hostChrome=1',
+    'superAgent=1&saBridge=example&projectList=collapsed',
+    'mode=game&prompt=hello',
+    'info=news&earnings=sample&community=real',
+    'skill=x&collection=x&industry=x&creator=x&medium=video',
+    'model=x&designProject=x&cinemaTemplate=x&hub=x',
+    'scenario=x&category=x&run=x&step=x&entry=workspace',
+    'asset=x&version=x&kit=x&section=x&provider=x&skillCategory=x',
+    'host=x&setup=manual&example=x',
+    'type=motion&slug=x',
+    'remix=x&ratio=1&aspect=1&duration=5',
+    'auth_cancelled=1&billingReturn=1',
+    'previewGate=plan&remixSignedOut=1&remixPlan=free',
+    'preview=yearend&bf_modal_preview=1&bf_modal_variant=x&od_bf_seen=1',
+    'tracking_context=x&entry_from=x&od_ref_share=x&ref=x',
+    'utm_source=x&utm_medium=x&utm_campaign=x&utm_content=x&utm_term=x',
+    'od_origin=x&od_entry_id=x&od_entry_source=x&od_entry_at=x&od_campaign_id=x&od_placement_id=x&od_conversion_source=x',
+    'lang=ja&mobile=1&via=a%20b&tag=a&tag=b',
+  ];
+  for (const path of ['/game/editor/p1', '/studios/game/app/editor/p1/']) {
+    for (const fields of [...discarded, ...retained]) {
+      const keep = retained.includes(fields) ? fields + '&' : '';
+      assert.equal(gameBookmarkRedirect(path, '?' + fields, '#clip'), '/studios/game?' + keep + 'game=p1#clip', fields);
+      const page = new URLSearchParams(spaPathnameToSearch(path, '?' + fields));
+      assert.deepEqual([...page], [...new URLSearchParams(keep + 'game=p1&page=game')], fields);
+    }
+  }
+});
+
+test('Game editor bookmarks open Game Studio and leave service routes and unrelated paths untouched', () => {
   for (const prefix of ['/game', '/studios/game']) {
     for (const suffix of ['/app/editor/p1', '/editor/p1/']) {
       const path = prefix + suffix;
       assert.equal(isSpaRoutePath(path), true);
-      assert.equal(isEditorSpaPath(path), true);
-      assert.equal(isStandaloneSpaPath(path), false);
-      assert.equal(editorProjectIdFromPath(path), 'p1');
-      assert.equal(gameBookmarkRedirect(path, '?project=stale&embed=1', '#project/p1'), '/editor/p1?embed=1#project/p1');
+      assert.equal(isEditorSpaPath(path), false);
+      assert.equal(isStandaloneSpaPath(path), true);
+      assert.equal(editorProjectIdFromPath(path), null);
+      assert.equal(gameBookmarkRedirect(path, '?game=old&id=other&project=x&tag=a&tag=b', '#tab'),
+        '/studios/game?project=x&tag=a&tag=b&game=p1#tab');
+      const query = new URLSearchParams(spaPathnameToSearch(path, '?game=old'));
+      assert.equal(query.get('page'), 'game');
+      assert.equal(query.get('game'), 'p1');
     }
     for (const suffix of ['/app/unknown', '/app//explore', '/app/editor', '/app/editor/a%2Fb', '/play/a%5Cb', '/play/fail.js']) {
       assert.equal(gameBookmarkRedirect(prefix + suffix, ''), null);

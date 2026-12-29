@@ -43,7 +43,7 @@ it('observes pending covers across appends, pane resizes and filter replacements
     await render(['one', 'two']);
     const [near, far] = host.querySelectorAll('img');
     const [initial] = observers;
-    expect(initial.options).toEqual({ root: host, rootMargin: '600px 0px' });
+    expect(initial.options).toEqual({ root: host, rootMargin: '0px 0px' });
     initial.intersect(near);
     initial.intersect(far, false);
     expect(near.loading).toBe('eager');
@@ -56,9 +56,13 @@ it('observes pending covers across appends, pane resizes and filter replacements
     expect(observers).toHaveLength(1);
     expect(initial.observe.mock.calls).toEqual([[near], [far], [appended]]);
 
+    host.dispatchEvent(new Event('wheel'));
+    const lookahead = observers[1];
+    expect(lookahead.options).toEqual({ root: host, rootMargin: '600px 0px' });
+    expect(lookahead.observe.mock.calls).toEqual([[far], [appended]]);
     height = 400;
     reportResize();
-    const resized = observers[1];
+    const resized = observers[2];
     expect(initial.disconnect).toHaveBeenCalledOnce();
     expect(resized.options).toEqual({ root: host, rootMargin: '400px 0px' });
     expect(resized.observe.mock.calls).toEqual([[far], [appended]]);

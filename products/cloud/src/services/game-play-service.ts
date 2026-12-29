@@ -391,28 +391,21 @@ export class BuiltinTemplateGameSource implements GamePlayContentSource {
         root = undefined;
       }
     }
-    if (playDetails) {
-      const effectiveRoot = root ?? await this.resolveTemplatesRoot(publicationId ? { gameId, publicationId } : undefined);
-      if (effectiveRoot.cloudObjectStore && effectiveRoot.prismEnv) {
-        return (await getCloudPrismGameCard(
-          effectiveRoot.prismEnv,
-          gameId,
-          publicationId ?? effectiveRoot.publicationId,
-          true,
-        )) ?? null;
-      }
-      root = effectiveRoot;
+    if (playDetails && !root) {
+      root = await this.resolveTemplatesRoot(publicationId ? { gameId, publicationId } : undefined);
     }
-    if (root?.cards && (!publicationId || publicationId === root.publicationId)) {
+    if (!playDetails && root?.cards && (!publicationId || publicationId === root.publicationId)) {
       return root.gameIds?.has(gameId) ? root.cards.get(gameId) ?? null : null;
     }
     if (root?.cloudObjectStore && root.prismEnv) {
-      return (await getCloudPrismGameCard(root.prismEnv, gameId, publicationId ?? root.publicationId, playDetails)) ?? null;
+      const card = await getCloudPrismGameCard(root.prismEnv, gameId, publicationId ?? root.publicationId, playDetails);
+      return card && playDetails ? { ...card, playDetails: true } : card ?? null;
     }
     const record = await this.readTemplateMeta(gameId, publicationId, publicationId && publicationId !== root?.publicationId ? undefined : root);
     if (!record) return null;
     const urls = gameCardUrls(gameId, '/motion-api', record.cover, normalizeGamePlayAssetPath, record.publicationId);
-    return templateGalleryCard(record, gameId, urls, record.publicationId);
+    const card = templateGalleryCard(record, gameId, urls, record.publicationId);
+    return playDetails ? { ...card, playDetails: true } : card;
   }
 
   async catalog() {

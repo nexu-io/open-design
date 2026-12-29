@@ -140,7 +140,7 @@ describe('GameStudio cloud interaction authority', () => {
         if (/\/games\/[^/]+\/trailer$/.test(url)) {
           return json({ status: 'recording', progress: 0.5, updatedAt: UPDATED_AT });
         }
-        if (/\/games$/.test(url)) return json({ games: [trailerGame(), otherGame()] });
+        if (/\/games$/.test(url.split('?')[0])) return json({ games: [trailerGame(), otherGame()] });
         return json({});
       }),
     );
@@ -234,7 +234,7 @@ describe('GameStudio cloud interaction authority', () => {
         if (/\/games\/[^/]+\/play$/.test(url)) {
           return json(authoritative({ plays: 4 }));
         }
-        if (/\/games$/.test(url)) return json({ games: [hydrationRaceGame()] });
+        if (/\/games$/.test(url.split('?')[0])) return json({ games: [hydrationRaceGame()] });
         return json({});
       }),
     );
@@ -315,7 +315,7 @@ describe('GameStudio cloud interaction authority', () => {
         if (/\/games\/[^/]+\/play$/.test(url)) {
           return json(summary({ plays: 4 }));
         }
-        if (/\/games$/.test(url)) return json({ games: [hydrationRaceGame()] });
+        if (/\/games$/.test(url.split('?')[0])) return json({ games: [hydrationRaceGame()] });
         return json({});
       }),
     );
@@ -402,7 +402,7 @@ describe('GameStudio cloud interaction authority', () => {
         }
         if (/\/games\/[^/]+\/play$/.test(url)) return json(snap());
         if (/\/games\/[^/]+\/preview-origin/.test(url)) return json({ origin: null });
-        if (/\/games$/.test(url)) return json({ games: [playableCard] });
+        if (/\/games$/.test(url.split('?')[0])) return json({ games: [playableCard] });
         return json({});
       }),
     );
@@ -502,7 +502,7 @@ describe('GameStudio cloud interaction authority', () => {
         }
         if (/\/games\/[^/]+\/play$/.test(url)) return json(snap());
         if (/\/games\/[^/]+\/preview-origin/.test(url)) return json({ origin: null });
-        if (/\/games$/.test(url)) return json({ games: [playableCard] });
+        if (/\/games$/.test(url.split('?')[0])) return json({ games: [playableCard] });
         return json({});
       }),
     );
@@ -653,7 +653,7 @@ describe('GameStudio cloud interaction authority', () => {
         }
         if (/\/games\/[^/]+\/play$/.test(url)) return json(snap());
         if (/\/games\/[^/]+\/preview-origin/.test(url)) return json({ origin: null });
-        if (/\/games$/.test(url)) return json({ games: [playableCard] });
+        if (/\/games$/.test(url.split('?')[0])) return json({ games: [playableCard] });
         return json({});
       }),
     );

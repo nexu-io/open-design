@@ -5,6 +5,7 @@ import { isDesktopApp, openBillingAndRefreshOnFocus } from '../utils/platformHos
 import { useI18n } from '../i18n/I18n';
 import styles from './BlackFridayTopBanner.module.css';
 import { useAccountSummary } from './AccountSettings';
+import { getHostedSubscriptionAccount } from './accountOffer';
 import { resolveWorkspaceBillingNotice } from './monetization/monetizationGateBus';
 import { COUNTDOWN_CYCLE_SECONDS, blackFridayActive, campaignPricingUrl, newCampaignEntryId, pricingLinkTargetProps, productCampaignSource, readBlackFridayCountdown } from './campaignAttribution';
 import { useCheckoutReturnRefresh } from './entitlementAttribution';
@@ -195,7 +196,13 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
 
   // Hosted web builds open Pricing through this deployment's upgrade handoff (bound to the account and workspace).
   const bannerHref = (id: string, persistAuthContext?: boolean) => {
-    const basePricing = campaignPricingUrl(locale, productCampaignSource('bf_banner'), id, { studioId: 'header', modality: 'all', account, ...(persistAuthContext ? { persistAuthContext } : {}) });
+    const liveAccount = account ?? getHostedSubscriptionAccount();
+    const basePricing = campaignPricingUrl(locale, productCampaignSource('bf_banner'), id, {
+      studioId: 'header',
+      modality: 'all',
+      account: liveAccount,
+      ...(persistAuthContext ? { persistAuthContext } : {}),
+    });
     if (!cmsCta?.href) return basePricing;
     return mergeAttributedPlacementHref(cmsCta.href, {
       defaultQuery: cmsCta.defaultQuery,
@@ -335,7 +342,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
               tracking={activeCmsNotice.tracking}
               fallbackAttributedUrl={pricingHref}
               countdownText={countdownText}
-              extraCss=":host{display:inline-flex;align-items:center;max-width:100%;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
+              extraCss=":host{display:inline-flex;align-items:center;max-width:100%;text-wrap:balance;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
               onLinkClick={trackShadowLinkClick}
             />
           ) : (

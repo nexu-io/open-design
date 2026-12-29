@@ -417,7 +417,13 @@ describe('Cloud guest public external playable routes, HTML auth hints, and auth
         APP_PRODUCT: product, APP_PUBLIC_ORIGIN: `https://${host}`, APP_GAME_SHELL_ENABLED: flag,
         APP_MOTION_LANE_ENABLED: lane,
       });
-      const html = await (await app.request('/motion')).text();
+      const motion = await app.request('/motion');
+      // Without its own Motion lane, the host sends the legacy path to the canonical Studio page.
+      assert.equal(motion.status, mounted ? 200 : 302);
+      assert.equal(motion.headers.get('location'), mounted ? null : '/studios/motion');
+      const page = mounted ? motion : await app.request('/studios/motion');
+      assert.equal(page.status, 200);
+      const html = await page.text();
       const runtime = html.match(/<meta name="openmotion-runtime" [^>]*>/)?.[0];
       assert.ok(runtime);
       assert.equal(runtime.includes('data-motion-lane="1"'), mounted);
@@ -464,7 +470,7 @@ describe('Cloud guest public external playable routes, HTML auth hints, and auth
     assert.notEqual(switched.headers.get('etag'), guestTag);
     assert.equal(switched.headers.get('content-security-policy'), guestRes.headers.get('content-security-policy-report-only'));
     assert.ok(guestHtml.includes('<meta name="cloud-features" content="gameStudio">'));
-    assert.ok(guestHtml.includes('<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query">'));
+    assert.ok(guestHtml.includes('<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query" data-html-community-disabled="1">'));
     assert.ok(guestHtml.includes('<meta name="openmotion-auth" content="guest" data-one-tap="0" data-embedded-auth="0">'));
     assert.ok(!guestHtml.includes('data-editor-bootstrap'), 'guests must not receive authenticated editor fetch preloads');
 
@@ -550,7 +556,7 @@ describe('Cloud guest public external playable routes, HTML auth hints, and auth
       OPENDESIGN_ONE_TAP_INTERNAL_TOKEN: 'test-onetap-token',
     });
     const oneTapHtml = await (await oneTapApp.request('/agent?mode=game')).text();
-    assert.ok(oneTapHtml.includes('<meta name="openmotion-auth" content="guest" data-one-tap="1" data-embedded-auth="0">'));
+    assert.ok(oneTapHtml.includes('<meta name="openmotion-auth" content="guest" data-one-tap="1" data-embedded-auth="0" data-one-tap-account-origin="https://amr-api.example.test">'));
 
     // AUTH_MODE=dev advertises content="dev".
     const { app: devApp } = createOidcTestApi(runtimeRoot, { AUTH_MODE: 'dev' });

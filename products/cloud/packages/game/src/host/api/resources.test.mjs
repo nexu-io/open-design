@@ -11,6 +11,7 @@ import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../../../../shared/api-p
 import * as studioAssets from '../../../../../shared/asset-library.ts';
 import * as studioPublish from '../../../../../shared/taptap-publish.ts';
 import { resolveHost } from '../../../build/resolve-host.ts';
+import { gameLocalePlugin } from '../../locales/plugin.ts';
 
 // Render the real cards and links. Isolate their unrelated editor actions and controls.
 const standIns = new Map([
@@ -96,7 +97,7 @@ test('mounted mixed cards omit foreign covers and retain gateway previews and do
       name: 'fixture:card-controls', enforce: 'pre',
       resolveId(id) { if (standIns.has(id)) return '\0' + id; },
       load(id) { if (id.startsWith('\0')) return standIns.get(id.slice(1)); },
-    }, await resolveHost()],
+    }, await resolveHost(), gameLocalePlugin(resolve(dir, 'assets'))],
     build: {
       outDir: resolve(dir, 'dist'), lib: { entry, formats: ['es'], fileName: () => 'resources.mjs' },
       rolldownOptions: { external: ['react', 'react/jsx-runtime'] },
