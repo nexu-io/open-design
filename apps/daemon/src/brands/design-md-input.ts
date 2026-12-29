@@ -209,7 +209,14 @@ function collectColors(parsed: ParsedDesignMd): DesignMdColor[] {
 function isColorField(key: string): boolean {
   const path = key.toLowerCase().split('.');
   const field = path.at(-1) ?? '';
-  return path.some((part) => /^(?:colors?|palette)$/.test(part)) || field.endsWith('color') || COLOR_KEYS.has(field);
+  // Generic aliases (base, text, line, etc.) also occur in non-color metadata.
+  // Keep the legacy top-level aliases; nested bare tokens need an explicit
+  // color field or palette context.
+  return (
+    path.some((part) => /^(?:colors?|palette)$/.test(part)) ||
+    field.endsWith('color') ||
+    (path.length === 1 && COLOR_KEYS.has(field))
+  );
 }
 
 function collectHexValues(value: unknown, path: string[], add: (key: string, raw: string) => void): void {
