@@ -4,13 +4,8 @@
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import {
-  createFeishuSignedEnvelope,
-  decodeReleaseFeishuBot,
-  postFeishuWebhook,
-  requiredEnv,
-  type FeishuCard,
-} from "./lib/feishu/client.ts";
+import { FeishuAppClient, type FeishuCard } from "../../tools/release/src/notifications/feishu-app.ts";
+import { requiredEnv } from "./lib/feishu/client.ts";
 
 const REPOSITORY = "nexu-io/open-design";
 const WORKFLOW_PATH = ".github/workflows/next-beta-publish.yml";
@@ -177,7 +172,6 @@ async function loadBetaCard(runId: string): Promise<FeishuCard> {
 async function main(): Promise<void> {
   const runId = requiredEnv("RUN_ID");
   if (!/^\d+$/u.test(runId)) throw new Error("RUN_ID must be a numeric run id");
-  const bot = decodeReleaseFeishuBot(process.env.FEISHU_BOT ?? "");
   const card = await loadBetaCard(runId);
 
   const preview = JSON.stringify(card, null, 2);
@@ -189,11 +183,13 @@ async function main(): Promise<void> {
     console.log("Preview only; nothing was posted.");
     return;
   }
-  if (bot === null) {
-    console.log("::warning::NEXT_DESKTOP_FEISHU_BOT is not configured, so the card was not posted.");
+  const { FEISHU_APP_ID: appId, FEISHU_APP_SECRET: appSecret, FEISHU_CHAT_ID: chatId } = process.env;
+  if (!appId || !appSecret || !chatId) {
+    console.log("::warning::The Feishu app or group is not configured, so the card was not posted.");
     return;
   }
-  await postFeishuWebhook(bot.webhook, createFeishuSignedEnvelope(card, bot.signSecret));
+  await new FeishuAppClient({ appId, appSecret }).sendCard(chatId, card);
+  console.log("Posted the card.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -67,6 +67,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             .github/scripts
+            tools/release/src/notifications
           sparse-checkout-cone-mode: true
 
       - name: Setup Node.js
@@ -77,8 +78,11 @@ jobs:
       - name: Post the card
         env:
           GH_TOKEN: ${{ github.token }}
-          # JSON tuple ["v1","webhook","sign-secret"]. Without it the card is only previewed.
-          FEISHU_BOT: ${{ secrets.NEXT_DESKTOP_FEISHU_BOT }}
+          # The release app bot, already used for prerelease cards. It must be a member
+          # of the group. If any value is missing, the card is only previewed.
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_CHAT_ID: ${{ secrets.NEXT_DESKTOP_FEISHU_CHAT_ID }}
           RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
           SEND: ${{ github.event_name == 'workflow_run' || inputs.send }}
         run: node --experimental-strip-types .github/scripts/notify-next-beta.ts
