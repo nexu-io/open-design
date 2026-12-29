@@ -1,3 +1,6 @@
+import type { MouseEvent } from 'react';
+import { publicUrl } from '../utils/publicBase';
+import { triggerFetchDownload } from './gameDownload';
 import type { SuperAgentArtifact } from '../../../shared/super-agent';
 import { gameResourceUrl } from '../gameHostBoundary/api';
 
@@ -50,4 +53,24 @@ export function resolveMotionExportDownloadUrl(
     return gameResourceUrl(`/motion-api/exports/${encodedJobId}/download`);
   }
   return raw ? gameResourceUrl(raw.replace(/^\/api\//, '/motion-api/')) : undefined;
+}
+
+// A cloud GET redirects to signed storage. Keep that redirect in fetch so the
+// desktop download handler receives a same-origin blob, as for local exports.
+export async function handleMotionExportDownload(
+  event: MouseEvent<HTMLAnchorElement>, cloud: boolean, title: string, onError: () => void,
+): Promise<void> {
+  if (!cloud) return;
+  event.preventDefault();
+  const link = event.currentTarget;
+  if (link.getAttribute('aria-busy') === 'true') return;
+  link.setAttribute('aria-busy', 'true');
+  try {
+    const name = link.download || (/\.(mp4|mov|webm|gif)$/i.test(title) ? title : title + '.mp4');
+    await triggerFetchDownload(publicUrl(link.getAttribute('href')!), name);
+  } catch {
+    onError();
+  } finally {
+    link.removeAttribute('aria-busy');
+  }
 }

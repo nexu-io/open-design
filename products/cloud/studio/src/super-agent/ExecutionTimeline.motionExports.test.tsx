@@ -118,3 +118,37 @@ describe('ExecutionTimeline motion exports', () => {
     expect(groups[1].querySelectorAll('.om-sa-audio-row')).toHaveLength(6);
   });
 });
+
+it.each(['', '/studio/_api/site'])('reports a failed export GET with API prefix "%s" instead of navigating to storage', async prefix => {
+  const { resetPublicBaseCache } = await import('../../../shared/public-base');
+  const meta = document.createElement('meta');
+  meta.name = 'od-public-base';
+  meta.content = '/studio';
+  Object.assign(meta.dataset, { origin: location.origin, api: prefix, auth: '/studio/_api/game', assets: '/studio-assets/game' });
+  if (prefix) document.head.append(meta);
+  resetPublicBaseCache();
+  setCachedCloudDisklessMode(true);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const notify = vi.fn();
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+  try {
+    act(() => root.render(<I18nProvider initialLocale="en">
+      <ArtifactDeliverableCard artifact={{ id: 'e', kind: 'motion-export', title: 'Film', jobId: 'one', createdAt: 1, updatedAt: 1 }}
+        layout="hero" onNotify={notify} />
+    </I18nProvider>));
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(async () => { host.querySelector('a[download]')!.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    expect(fetch.mock.calls.some(([url]) => url === prefix + '/motion-api/exports/one/download')).toBe(true);
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    meta.remove();
+    resetPublicBaseCache();
+    setCachedCloudDisklessMode(null);
+    vi.restoreAllMocks();
+  }
+});
