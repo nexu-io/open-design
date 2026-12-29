@@ -83,8 +83,10 @@ async function createHarness(options?: { billing?: { plan: string; unavailable?:
   const authenticate: MiddlewareHandler<AuthEnv> = async (c, next) => {
     const uid = c.req.header('x-test-user');
     if (!uid) return c.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, 401);
-    const role = (c.req.header('x-test-role') as 'viewer' | 'editor' | 'owner') || 'viewer';
-    c.set('auth', makeAuth({ userId: uid, appUserId: uid, role }));
+    const role = (c.req.header('x-test-role') as 'viewer' | 'editor' | 'owner') || 'editor';
+    const access = c.req.header('x-test-write-access') as AuthContext['effectiveWriteAccess'];
+    const scopes = c.req.header('x-test-scopes')?.split(',') as AuthContext['scopes'] | undefined;
+    c.set('auth', makeAuth({ userId: uid, appUserId: uid, role, ...(access && { effectiveWriteAccess: access }), ...(scopes && { scopes }) }));
     return next();
   };
 
@@ -137,7 +139,7 @@ test('cloud upload-deploy serves sandboxed snapshot, respects showShareShell tog
         'content-type': 'application/json',
         cookie: 'om_session=test',
         'x-test-user': 'user-free-1',
-        'x-test-role': 'viewer',
+        'x-test-role': 'editor',
       },
       body: JSON.stringify({
         title: 'Solar Orbit Toy',
@@ -321,7 +323,7 @@ test('enforces trusted share URLs, Plus Private 402 gate, free quotas, S3 profil
 
     const goodMedia = await h.app.request(apiUrl('html-community/profile/media'), {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer test', 'x-test-user': 'user-free-1' },
+      headers: { 'content-type': 'application/json', authorization: 'Bearer test', 'x-test-user': 'user-free-1', 'x-test-role': 'viewer' },
       body: JSON.stringify({ kind: 'avatar', mime: 'image/png', dataBase64: TINY_PNG_BASE64 }),
     });
     assert.equal(goodMedia.status, 200);
@@ -878,9 +880,10 @@ test('failed local avatar and cover writes leave the profile intact', async t =>
 
 test('curated HTML frames use exact reviewed origins and creator pages filter public works', async () => {
   const { buildStudioDocumentSecurityHeaders } = await import('../../src/entrypoints/studio-document-headers.ts');
-  const headers = buildStudioDocumentSecurityHeaders({ enforce: true });
+  const headers = buildStudioDocumentSecurityHeaders({ enforce: true, htmlCommunityEnabled: true });
   const frames = headers['Content-Security-Policy'].split('; ').find(rule => rule.startsWith('frame-src '))!.split(' ');
   assert.ok(frames.includes('https://canvas-gauges.com'));
+  assert.ok(!buildStudioDocumentSecurityHeaders({ enforce: true })['Content-Security-Policy'].includes('https://canvas-gauges.com'));
   assert.ok(!frames.includes('https:') && !frames.includes('*'));
   const h = await createHarness();
   try {
@@ -942,3 +945,40 @@ for (const action of ['moderate', 'takedown']) {
     assert.equal(audit.mock.calls[0]!.arguments[0].actorId, 'reviewer');
   });
 }
+
+test('browser publishing needs workspace write access while the owner can always take work down', async (t) => {
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const { submission } = await h.service.uploadAndDeploy(owner, bundle);
+  const send = (method: string, route: string, access: Record<string, string>, body?: unknown) => h.app.request(
+    apiUrl(`html-community${route}`), {
+      method, headers: { 'content-type': 'application/json', 'x-test-user': owner.userId, ...access },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const denied: Record<string, string>[] = [
+    { 'x-test-role': 'viewer' },
+    { 'x-test-write-access': 'read_only' },
+    { 'x-test-write-access': 'unknown' },
+    { 'x-test-scopes': 'projects:read' },
+  ];
+  const before = await h.store.getSubmission(submission.id);
+  for (const access of denied) {
+    assert.equal((await send('POST', '/upload-deploy', access, bundle)).status, 403);
+    assert.equal((await send('POST', '/submissions', access, { submissionId: submission.id })).status, 403);
+    assert.equal((await send('PATCH', `/submissions/${submission.id}`, access, { title: 'Changed' })).status, 403);
+  }
+  assert.deepEqual(await h.store.getSubmission(submission.id), before);
+  assert.equal((await send('PATCH', `/submissions/${submission.id}`, { 'x-test-write-access': 'writable' }, { title: 'Changed' })).status, 200);
+  assert.equal((await send('POST', `/submissions/${submission.id}/withdraw`, denied[1]!)).status, 200);
+  assert.equal((await send('DELETE', `/submissions/${submission.id}`, denied[0]!)).status, 200);
+});
+
+test('a handle the user typed is rejected when taken instead of being changed', async (t) => {
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const save = h.store.saveProfile.bind(h.store);
+  t.mock.method(h.store, 'saveProfile', (profile: Parameters<typeof save>[0]) =>
+    save(profile.handle === 'taken' ? { ...profile, handle: 'taken-user1' } : profile));
+  await assert.rejects(h.service.updateProfile(owner, { handle: 'taken' }), { status: 409, code: 'HANDLE_TAKEN' });
+  assert.equal((await h.service.updateProfile(owner, { handle: 'free-name' })).profile.handle, 'free-name');
+});
