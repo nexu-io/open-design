@@ -3,6 +3,7 @@ import { publishApprovalMcpResult, publishApprovalRetry } from '../../shared/mcp
 import { externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
+import { withQuoteAction } from './media-quote-schema.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
 import { CLIENT_CAPABILITIES_META_KEY, Server, inputRequired } from '@modelcontextprotocol/server';
 import { createToolRegistry } from '../../shared/mcp-registry.ts';
@@ -124,7 +125,7 @@ const mediaToolDefinitions = externalMediaTools.map(({ name, description, action
   const annotations = name === 'openmotion_media_use'
     ? { readOnlyHint: true, openWorldHint: true }
     : tool.annotations;
-  return { ...tool, description, inputSchema, annotations };
+  return { ...tool, description, inputSchema: actions.includes('estimate') ? withQuoteAction(inputSchema) : inputSchema, annotations };
 });
 
 function discoverExternalTools(auth: AuthContext) {

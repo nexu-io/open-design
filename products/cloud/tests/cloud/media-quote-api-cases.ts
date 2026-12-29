@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { it } from 'node:test';
+import { createPat } from '../../src/auth/index.ts';
+import { DEFAULT_PAT_SCOPES, type PatScope } from '../../src/contracts/auth.ts';
+import { GatewayError, type GatewayCallContext } from '../../src/services/model-gateway.ts';
+import { clearMediaBalanceCircuit, isMediaBalanceCircuitOpen, tripMediaBalanceCircuit } from '../../src/services/media-balance-circuit.ts';
+import type { createApiFixture } from './api-integration.test.ts';
+import { externalMediaTools } from '../../shared/external-media-mcp.ts';
+import type { connectMcp } from './signup-grant-api-cases.ts';
+
+const image = { modality: 'image', model: 'opendesign:mock-image-1', prompt: 'Flower', parameters: { size: '1024x1024' } };
+const video = { modality: 'video', model: 'opendesign:mock-video-1', prompt: 'Pan', parameters: { duration: 5, resolution: '720p' } };
+const audio = { modality: 'audio', model: 'opendesign:mock-music-1', prompt: 'Beat', parameters: { duration: 10 } };
+
+async function connectActor(connect: typeof connectMcp, f: ReturnType<typeof createApiFixture>, team: string, scopes: PatScope[] = ['mcp:tools', 'media:generate', 'assets:read']) {
+  const { user, workspace } = f.authStore.seedWorkspace({ oidcSub: team, role: 'owner' });
+  f.authStore.workspaces.set(workspace.id, { ...workspace, externalWorkspaceId: team });
+  const pat = await createPat(f.authStore, {
+    authMode: 'oidc', authMethod: 'session_cookie', role: 'owner', userId: user.id, workspaceId: workspace.id, scopes: DEFAULT_PAT_SCOPES,
+  }, { name: 'Media pricing', scopes });
+  const call = await connect(f.app, { Authorization: 'Bearer ' + pat.token });
+  return {
+    workspaceId: workspace.id,
+    userId: user.id,
+    quote: (args: object) => call(externalMediaTools[0].name, { action: 'estimate', ...args }),
+    generate: (args: object) => call(externalMediaTools[1].name, { action: 'generate', requestId: randomUUID(), ...args }),
+  };
+}
+
+export async function verifyMediaDiscovery(
+  listed: { name: string; annotations: { readOnlyHint: boolean }; inputSchema: { properties: { action: { enum: string[] } } } }[],
+  invoke: (name: string, action: string, args?: Record<string, unknown>) => Promise<{ isError?: boolean; structuredContent: { error: { code: string }; jobs: unknown[] } }>,
+) {
+  const media = listed.find(tool => tool.name === externalMediaTools[0].name)!;
+  assert.equal(media.annotations.readOnlyHint, true);
+  assert.ok(media.inputSchema.properties.action.enum.includes('estimate'));
+  const unlinked = await invoke(externalMediaTools[0].name, 'estimate', {
+    model: 'opendesign:mock-image-1', modality: 'image', prompt: 'Flower',
+  });
+  assert.equal(unlinked.structuredContent.error.code, 'quote_unavailable');
+  assert.deepEqual((await invoke(externalMediaTools[1].name, 'jobs')).structuredContent.jobs, []);
+  assert.equal((await invoke(externalMediaTools[1].name, 'web_publish')).isError, true);
+}
+
+export function registerMediaQuoteCases(createFixture: typeof createApiFixture, product: string, connectClient: typeof connectMcp) {
+  const connect = connectActor.bind(null, connectClient);
+  const fixture = () => createFixture({ config: { APP_PRODUCT: product, AUTH_MODE: 'oidc' } });
+
+  it('MCP quote normalizes the same image, video and audio as generation without jobs, reservations or provider submissions', async t => {
+    const f = fixture();
+    const actor = await connect(f, 'team-a');
+    const reserve = t.mock.method(f.services.assets.libraryQuota, 'reserveGeneration');
+    const enqueue = t.mock.method(f.queues, 'enqueueMediaGenerate');
+    const submit = t.mock.method(f.gateway, 'submitTask');
+    const upload = t.mock.method(f.gateway, 'uploadReference');
+    const specs: Record<string, unknown>[] = [];
+    Object.assign(f.gateway, { async estimateMedia(ctx: GatewayCallContext, spec: Record<string, unknown>) {
+      assert.equal(ctx.workspaceId, actor.workspaceId);
+      assert.equal(ctx.externalWorkspaceId, 'team-a');
+      specs.push(spec);
+      return { model: spec.model, credits: 125, exact: true, workspace_id: 'team-a', quote_expires_at: '2099-01-01T00:00:00Z' };
+    } });
+    await tripMediaBalanceCircuit(actor.workspaceId, {});
+    t.after(() => clearMediaBalanceCircuit(actor.workspaceId, {}));
+    const inputs = [image, video, audio];
+    const quotes = [];
+    for (const input of inputs) {
+      const result = await actor.quote(input);
+      assert.ok(!result.isError, JSON.stringify(result));
+      const data = result.structuredContent;
+      assert.equal(data.model, input.model);
+      assert.equal(data.quantity, 1);
+      assert.equal(data.totalUsd, 0.0125);
+      assert.equal(data.expiresAt, '2099-01-01T00:00:00Z');
+      quotes.push(data);
+    }
+    assert.equal(specs[0].ratio, '1:1');
+    assert.equal(specs[0].resolution, '1K');
+    assert.equal(specs[1].duration, 5);
+    assert.equal(specs[2].audio_duration_millis, 10000);
+    assert.equal(await isMediaBalanceCircuitOpen(actor.workspaceId, {}), true);
+    assert.equal(f.pgClient.rows('jobs').length, 0);
+    for (const mock of [reserve, enqueue, submit, upload]) assert.equal(mock.mock.callCount(), 0);
+    await clearMediaBalanceCircuit(actor.workspaceId, {});
+    for (const [i, input] of inputs.entries()) {
+      const generated = await actor.generate(input);
+      assert.ok(!generated.isError, JSON.stringify(generated));
+      const payload = f.pgClient.rows('jobs')[i].input_payload as Record<string, unknown>;
+      assert.deepEqual(payload.parameters, quotes[i].parameters);
+      assert.equal(payload.mode, quotes[i].mode);
+    }
+    assert.equal(enqueue.mock.callCount(), 3);
+    assert.equal(specs.length, 3);
+  });
+
+  it('MCP quote rejects the same invalid generation inputs and inaccessible references before pricing', async t => {
+    const f = fixture();
+    const actor = await connect(f, 'team-a');
+    const catalog = await f.gateway.listMediaModels({ workspaceId: actor.workspaceId });
+    t.mock.method(f.gateway, 'listMediaModels', async () => [...catalog, { ...catalog[0], id: 'opendesign:live-image', modelId: 'live-image' }]);
+    const estimateMedia = t.mock.fn();
+    Object.assign(f.gateway, { estimateMedia });
+    for (const input of [
+      { ...image, prompt: '  ' }, { ...image, model: 'missing' }, { ...image, parameters: { aspect_ratio: '5:2' } },
+      { ...video, parameters: { duration: 9 } }, { ...audio, parameters: { duration: -1 } },
+      { ...image, references: [{ assetId: randomUUID(), versionId: randomUUID() }] },
+      { ...image, references: [{ assetId: randomUUID(), versionId: randomUUID(), role: 'first_frame' }] },
+      { ...image, requireSignupGrant: true }, { ...image, workspaceId: randomUUID() },
+    ]) {
+      const result = await actor.quote(input);
+      const generate = await actor.generate(input);
+      assert.equal(generate.isError, true, JSON.stringify(input));
+      assert.equal(result.isError, true, JSON.stringify(input));
+      assert.equal(result.structuredContent.error.code, generate.structuredContent.error.code);
+    }
+    assert.equal(estimateMedia.mock.callCount(), 0);
+    assert.equal(f.pgClient.rows('jobs').length, 0);
+  });
+
+  it('MCP quote enforces generation scopes, current membership, workspace binding and safe failure responses', async t => {
+    const f = fixture();
+    const calls: string[] = [];
+    const reserve = t.mock.method(f.services.assets.libraryQuota, 'reserveGeneration');
+    let failure: Error | undefined;
+    Object.assign(f.gateway, { async estimateMedia(ctx: GatewayCallContext) {
+      calls.push(String(ctx.externalWorkspaceId));
+      if (failure) throw failure;
+      return { workspace_id: 'team-a', credits: 50, exact: true };
+    } });
+    const limited = await connect(f, 'limited', ['mcp:tools', 'assets:read']);
+    const viewer = await connect(f, 'viewer');
+    f.authStore.setRole(viewer.workspaceId, viewer.userId, 'viewer');
+    for (const actor of [limited, viewer]) {
+      const result = await actor.quote(image);
+      assert.equal(result.isError, true);
+      assert.equal(result.structuredContent.error.code, (await actor.generate(image)).structuredContent.error.code);
+    }
+    assert.deepEqual(calls, []);
+    const a = await connect(f, 'team-a');
+    const b = await connect(f, 'team-b');
+    const assetId = randomUUID();
+    const versionId = randomUUID();
+    f.pgClient.seed('assets', {
+      id: assetId, workspace_id: a.workspaceId, owner_user_id: a.userId, modality: 'image', current_version_id: versionId, trashed: false,
+    });
+    f.pgClient.seed('asset_versions', { id: versionId, workspace_id: a.workspaceId, asset_id: assetId, mime_type: 'image/png', size_bytes: 10 });
+    const foreign = { ...image, references: [{ assetId, versionId }] };
+    const denied = await b.quote(foreign);
+    assert.equal(denied.isError, true);
+    assert.equal(denied.structuredContent.error.code, (await b.generate(foreign)).structuredContent.error.code);
+    assert.deepEqual(calls, []);
+    assert.equal((await a.quote(image)).structuredContent.totalUsd, 0.005);
+    assert.equal((await b.quote(image)).structuredContent.error.code, 'quote_unavailable');
+    assert.deepEqual(calls, ['team-a', 'team-b']);
+    for (const [error, reason] of [
+      [new GatewayError('provider_error', 'private', { status: 401 }), 'upstream_unauthorized'],
+      [new GatewayError('provider_error', 'private', { status: 503 }), 'upstream_failure'],
+      [new DOMException('private', 'TimeoutError'), 'upstream_timeout'],
+    ] as const) {
+      failure = error;
+      const result = await a.quote(image);
+      assert.equal(result.isError, true);
+      assert.equal(result.structuredContent.error.code, 'quote_unavailable');
+      assert.equal(result.structuredContent.error.details.reason, reason);
+      assert.doesNotMatch(JSON.stringify(result), /private|totalUsd/);
+    }
+    assert.equal(reserve.mock.callCount(), 0);
+    assert.equal(f.pgClient.rows('jobs').length, 0);
+  });
+}

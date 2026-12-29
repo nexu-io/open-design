@@ -1,4 +1,5 @@
 import { projectSessionRequest, verifyProjectSessionSwitch } from './session-recovery-api-cases.ts';
+import { verifyMediaDiscovery } from './media-quote-api-cases.ts';
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
 import { registerMergedPreviewOriginCases } from './merged-preview-origin-cases.ts';
 import { registerPrismReadinessCases } from './prism-readiness-api-cases.ts';
@@ -2828,10 +2829,8 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     assert.deepEqual(listed.map((tool: { name: string }) => tool.name).sort(), names.toSorted());
     const invoke = async (name: string, action: string, args: Record<string, unknown> = {}) =>
       (await (await rpc('tools/call', { name, arguments: { action, ...args } })).json()).result;
-    assert.deepEqual((await invoke('openmotion_assets_use', 'jobs')).structuredContent.jobs, []);
-    assert.equal((await invoke('openmotion_assets_use', 'web_publish')).isError, true);
+    await verifyMediaDiscovery(listed, invoke);
     assert.equal((await invoke('openmotion_get_project', 'get')).isError, true);
-
     const models = await invoke('openmotion_media_use', 'models');
     const createdJobIds: string[] = [];
     for (const [modality, model] of [

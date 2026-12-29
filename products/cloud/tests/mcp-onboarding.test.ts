@@ -492,3 +492,22 @@ test('signup credit instructions use the hosted grant-only option and cover reco
     }
   }
 });
+
+test('hosted MCP pricing is discoverable and the localized example only requests a quote', async () => {
+  const { hostedMediaQuote } = await import('../studio/src/motion/mcpCapabilities.ts');
+  const { renderCloudInstallGuide } = await import('../src/services/cloud-onboarding.ts');
+  const options = { product: 'opengame', publicOrigin: 'https://game.example.test' } as const;
+  const info = buildCloudIntegrationInfo({ ...options, authMode: 'oidc', version: '1', tools: [] });
+  const install = await renderCloudInstallGuide({ ...options, runtimeRoot: '.' });
+  assert.match(install, /action=estimate/);
+  assert.ok(agentGuide(info, 'codex').includes(hostedMediaQuote.prompt));
+  assert.match(info.tools.find(tool => tool.name === 'openmotion_media_use')!.description, /quote_unavailable/);
+  const locales = JSON.parse(readFileSync(new URL('../studio/src/i18n/mcp-migration-ui.json', import.meta.url), 'utf8'));
+  for (const locale of NON_ENGLISH_LOCALES) {
+    const strings = locales[locale];
+    assert.ok(strings[hostedMediaQuote.title]);
+    assert.match(strings[hostedMediaQuote.prompt], /action=models.*action=estimate/);
+    assert.doesNotMatch(strings[hostedMediaQuote.prompt], /action=generate/);
+    assert.match(strings[hostedMediaQuote.help], /media:generate/);
+  }
+});

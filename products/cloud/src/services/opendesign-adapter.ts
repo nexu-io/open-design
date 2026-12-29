@@ -22,6 +22,7 @@ import { classifyAudioKind } from '../../shared/audio-kind.ts';
 import { buildAmrVideoSubmitPayload, submitWithAmrVideoAdaptation } from './amr-video-adaptation.ts';
 import { generationOptions, resolveGenerationParameters, validateGenerationOptions } from '../../shared/generation-options.ts';
 import { normalizeImageParameters } from './image-profile-compat.ts';
+import { buildImageWireParameters } from './amr-image-parameters.ts';
 import { buildAudioSubmitRequest } from './opendesign-audio-routing.ts';
 import { featureDeferredP2 } from '../contracts/errors.ts';
 import {
@@ -272,6 +273,15 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
   private async requestJson(url: string, init: RequestInit, timeoutMs = this.requestTimeoutMs): Promise<Record<string, unknown>> {
     return (await this.requestJsonWithHeaders(url, init, timeoutMs)).body;
+  }
+
+  async estimateMedia(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.requestJson(`${this.apiUrl}/api/v1/media/pricing/estimate`, {
+      method: 'POST',
+      headers: this.buildHeaders(ctx, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ ...spec, mode: 'exact' }),
+      signal: ctx.signal,
+    }, Math.min(3_000, this.requestTimeoutMs));
   }
 
   async listMediaModels(
@@ -670,7 +680,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       if (modelForValidation.imageAccess === 'grant' && !input.requireSignupGrant) {
         throw new GatewayError('invalid_request', 'This model requires signup credit.', { status: 403, retryable: false });
       }
-      const wireParams = this.buildImageWireParameters(resolved);
+      const wireParams = buildImageWireParameters(resolved);
       const imageIds = input.inputs.map((entry) => entry.remoteAssetId);
       const isEdit =
         imageIds.length > 0 || (Array.isArray(resolved.images) && resolved.images.length > 0);
@@ -733,36 +743,6 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     }
 
     return { remoteTaskId: submitted.task_id };
-  }
-
-  private buildImageWireParameters(parameters: Record<string, unknown>): Record<string, unknown> {
-    const hasRatio = parameters.aspect_ratio !== undefined;
-    const hasResolution = parameters.resolution !== undefined;
-    if (!hasRatio && !hasResolution) return parameters;
-    if (parameters.size !== undefined) {
-      throw new GatewayError('invalid_request', 'Cannot combine size with aspect_ratio or resolution.', {
-        status: 400,
-      });
-    }
-    if (parameters.output !== undefined) {
-      throw new GatewayError('invalid_request', 'Cannot combine output with aspect_ratio or resolution.', {
-        status: 400,
-      });
-    }
-    if (
-      typeof parameters.aspect_ratio !== 'string' ||
-      !parameters.aspect_ratio.trim() ||
-      typeof parameters.resolution !== 'string' ||
-      !parameters.resolution.trim()
-    ) {
-      throw new GatewayError(
-        'invalid_request',
-        'OpenDesign Cloud image requests require both aspect_ratio and resolution together, or an explicit output object.',
-        { status: 400 },
-      );
-    }
-    const { aspect_ratio, resolution, ...rest } = parameters;
-    return { ...rest, output: { aspect_ratio, resolution } };
   }
 
   async pollTask(

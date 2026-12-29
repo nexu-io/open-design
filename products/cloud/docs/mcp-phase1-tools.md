@@ -64,8 +64,16 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_verify` | Run read-only TV Studio audits (`studio="tv"`, `verifier="canvas_audit"` or `"interactive_audit"`) before paid production. |
 | `opendesign_present` | Use `studio="game"` or `"design"`, `target="share"`, and `projectId` to manage a public link. Supply `versionId` only for `action="publish"`. The other actions are `status`, `stop`, and `resume`. |
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
-| `openmotion_media_use` | `inspect`, `reference`, `models` |
+| `openmotion_media_use` | `inspect`, `reference`, `models`, `estimate` (read-only) |
 | `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
+
+To check a price before generating an image, video or audio, select a live model with `action=models`. Use the same workspace, `media:generate` permission, prompt, parameters and pinned references as `openmotion_assets_use` generation. The read-only quote needs no `requestId`, submits no job and neither charges nor reserves quota.
+
+```text
+openmotion_media_use({"action":"estimate","model":"<live-video-model-id>","modality":"video","prompt":"Sunset","parameters":{"duration":5,"resolution":"720p"}})
+```
+
+Read `model`, `modality`, `mode`, normalized `parameters`, `quantity`, `totalUsd` and optional `expiresAt` and `quoteId`. When `exact=false`, only `estimatedUsd` is available. Label it as an estimate. Final charges depend on actual provider usage. The pricing service supports one output at a time. Multi-output requests return `quote_unavailable`. Prices are snapshots. Requote after expiry or changes. Correct invalid specifications using the model catalog. For `quote_unavailable` (including a grant-only request, uncertain cost, or pricing outage), report that no exact price is available. Never infer a free generation. A quote is optional and does not authorize generation.
 
 For media generation, use a stable `requestId` for each asset. A queued job only confirms submission. Poll `openmotion_assets_use` with `action=status` and the original `jobId` before starting another batch. Check `job.state` and `job.errorCode` even when the tool call succeeds. If `error.stopBatch` is true or `error.code` or `job.errorCode` is `insufficient_balance`, pause new submissions and ask the user to check available credits. Keep tracking jobs already submitted. Do not retry automatically. If the user explicitly asks to generate again after resolving the balance issue, use a new `requestId`. Reusing the original `requestId` returns the failed job.
 

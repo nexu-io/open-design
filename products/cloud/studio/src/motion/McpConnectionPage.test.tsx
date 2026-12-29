@@ -375,6 +375,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     ['Build and preview a design', 'Create a clean product launch landing page in Design Studio. Save it and open its private preview. If you can’t open my browser, give me a clickable Studio link.'],
     ['Build and preview a playable game', 'Make a game where I catch falling stars. Save it and open its private preview in Game Studio. If you can’t open my browser, give me a clickable Studio link.'],
     ['Share a saved project', 'Publish the saved design or game version I selected and give me a public link anyone can view without signing in.'],
+    ['Check the price before generating', 'Use openmotion_media_use action=models to pick a video model. With action=estimate, price a 5-second sunset clip at 720p. Show the settings, quantity, USD total and any expiry. Do not generate.'],
     ['Generate visual assets', 'List available image models, then generate a clean editorial hero visual and save it to my workspace Assets.'],
   ] as const;
 
@@ -433,6 +434,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(document.body.textContent).toContain('Start creating in Codex');
     const faq = [...document.querySelectorAll('h2, h3, [role="heading"]')]
       .find(title => /frequently asked questions|\bFAQ\b/i.test(title.textContent ?? ''))?.closest('section, [role="region"]');
+    expect(faq?.textContent).toContain('without spending or reserving quota');
     expect(faq?.textContent).toContain('What if my Agent cannot connect?');
     expect(faq?.textContent).toContain('projects:read and projects:write');
     expect(faq?.textContent).toContain('open your project in OpenDesign Studio and review the current save on the right');

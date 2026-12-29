@@ -8,7 +8,7 @@ import {
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
 import { mediaGenerationIdentity, splitCloudModelIdentity } from './media-job-request.ts';
-import { resolveGenerationModeAndModel, serializeJob, serializeListedJob } from './media-job-response.ts';
+import { serializeJob, serializeListedJob } from './media-job-response.ts';
 import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts';
 import { createPageRollout } from './legacy-page-rollout.ts';
 import { registerLegacyPageRedirects } from './legacy-redirect-routes.ts';
@@ -117,8 +117,8 @@ import { motionAttachmentCatalog, type MotionAttachmentCatalogSource } from '../
 import { cloudPhase1Tools, cloudPhase1McpCapabilities } from '../../shared/cloud-phase1-tools.ts';
 import { MAX_GENERATION_PROMPT_LENGTH } from '../../shared/asset-limits.ts';
 import { assetMediaUrl } from '../../shared/asset-library.ts';
-import { modelCapabilities } from '../../shared/model-capabilities.ts';
-import type { Model } from '../../shared/gateway.ts';
+import { resolveGenerationCatalog } from './media-generation-catalog.ts';
+import { quoteMediaGeneration, quoteUnavailable } from '../services/media-quote.ts';
 import { buildCapabilityParameters, checkCapabilityGenerateInput, findCapability } from '../../shared/capability-registry.ts';
 import { cloudProjectArchiveDownloadInstructions } from '../../shared/project-archive.ts';
 import { isUuid, validateStableRequestId } from '../../shared/project-validation.ts';
@@ -1178,7 +1178,8 @@ function createCloudMediaJobsPort(deps: {
     context?: MediaJobSubmissionContext,
   ): Promise<Record<string, unknown>>;
 } {
-  const submitGeneration = async (
+  const processGeneration = async (
+    operation: 'generate' | 'estimate',
     auth: AuthContext,
     input: Record<string, unknown>,
     context?: MediaJobSubmissionContext,
@@ -1218,7 +1219,8 @@ function createCloudMediaJobsPort(deps: {
     const isExplicitSignupGrant = input.requireSignupGrant === true;
     // A cooldown blocks new submissions, not a lookup of an accepted request.
     // Keep payload validation below so a reused ID cannot mask a conflict.
-    const circuitOpen = !isExplicitSignupGrant
+    const quoting = operation === 'estimate';
+    const circuitOpen = !quoting && !isExplicitSignupGrant
       && (await isMediaBalanceCircuitOpen(auth.workspaceId, { redis: deps.balanceCircuitRedis }));
     const prior = circuitOpen && hasRequestId ? await findExisting() : undefined;
     const actorUserId = auth.appUserId ?? auth.userId;
@@ -1384,7 +1386,7 @@ function createCloudMediaJobsPort(deps: {
       projectId: trackingWorkId ?? projectId, resolvedRefs,
     }, grantOnly, context);
 
-    const existing = prior ?? await findExisting();
+    const existing = quoting ? undefined : prior ?? await findExisting();
     if (existing?.idempotencyKey === requestId) {
       if (existing.requestHash && existing.requestHash !== requestHash) {
         throw new CloudError(
@@ -1396,60 +1398,8 @@ function createCloudMediaJobsPort(deps: {
       return { job: serializeJob(existing), replayed: true };
     }
 
-    let cachedCatalogModels: Model[] | null = null;
-    const loadCatalogModels = async (propagateError = false): Promise<Model[]> => {
-      if (cachedCatalogModels !== null) return cachedCatalogModels;
-      try {
-        cachedCatalogModels = await deps.gateway.listMediaModels(gatewayCallContextFromAuth(auth));
-      } catch (error) {
-        if (propagateError) throw error;
-        cachedCatalogModels = [];
-      }
-      return cachedCatalogModels;
-    };
-
-    if (modality === 'video' && resolvedRefs.some(ref => ref.role)) {
-      const frames = resolvedRefs[0].role === 'first_frame' &&
-        (resolvedRefs.length === 1 || (resolvedRefs.length === 2 && resolvedRefs[1].role === 'last_frame'));
-      if (!frames && !resolvedRefs.every(ref => ref.role === 'reference')) {
-        throw new CloudError('INVALID_ARGUMENT', 'Use a first frame with an optional end frame, or reference images only.', {
-          status: 400, applied: false,
-        });
-      }
-      if (parameters.images !== undefined || resolvedRefs.some(ref => ref.modality !== 'image')) {
-        throw new CloudError('INVALID_ARGUMENT', 'Use pinned images only and omit parameters.images.', {
-          status: 400, applied: false,
-        });
-      }
-      const models = await loadCatalogModels(true);
-      const model = models.find(m => m.modality === 'video' && m.modelId === modelId);
-      const video = model && modelCapabilities(model).video;
-      if (!video || resolvedRefs.length > video.maxReferences || (frames && resolvedRefs.length === 2 && !video.lastFrame)) {
-        throw new CloudError('INVALID_ARGUMENT', 'The selected video model does not support these image inputs.', {
-          status: 400, applied: false,
-        });
-      }
-    }
-
-    if (modality === 'image' && resolvedRefs.some(ref => ref.modality !== 'image')) {
-      throw new CloudError('INVALID_ARGUMENT', 'Image generation only accepts image references.', {
-        status: 400,
-        applied: false,
-      });
-    }
-
-    // Pre-flight model parameter & reference-limit validation (OPEND-7004): reject invalid inputs
-    // synchronously with HTTP 400 before creating a job row or enqueuing doomed media worker runs.
-    const catalogModels = await loadCatalogModels();
-    const matchedCatalogModel =
-      catalogModels.find((m) => m.modelId === modelId && m.modality === modality && m.mode === requestedMode) ??
-      catalogModels.find((m) => m.modelId === modelId && m.modality === modality);
-    const { mode, modelForValidation } = resolveGenerationModeAndModel({
-      modality,
-      requestedMode,
-      modelId,
-      matchedCatalogModel,
-      hasImageInputs: hasVideoImageInputs,
+    const { catalogModels, matchedCatalogModel, mode, modelForValidation } = await resolveGenerationCatalog({
+      gateway: deps.gateway, auth, modality, requestedMode, modelId, resolvedRefs, parameters, hasVideoImageInputs, quoting,
     });
     // Pre-billing library capacity gate (OPEND-8106). Replays returned above; retry_save/resume never reach here.
     // Only caller-supplied restrictions belong in the request hash. Freeze
@@ -1457,7 +1407,7 @@ function createCloudMediaJobsPort(deps: {
     const { preflightBilling, signupGrantModelIds, activeGrantRule } =
       (auth.entry === 'mcp' || grantOnly) && modality === 'image' && !editTarget
         ? await resolveMediaSignupGrant(deps, auth, {
-            modelId, grantOnly, referenceRequest: resolvedRefs.length > 0 || parameters.images !== undefined,
+            modelId, grantOnly, readOnly: quoting, referenceRequest: resolvedRefs.length > 0 || parameters.images !== undefined,
           })
         : {};
     if (activeGrantRule) grantOnly = true;
@@ -1467,7 +1417,7 @@ function createCloudMediaJobsPort(deps: {
         details: { legacyCode: SIGNUP_RESTRICTED, upgradeUrl: signupGrantUpgradeUrl(deps.consoleUrl) },
       });
     }
-    if (isExternalMcp && !grantOnly) {
+    if (!quoting && isExternalMcp && !grantOnly) {
       const billing = preflightBilling
         ?? (deps.gateway.getBillingSummary
           // fail-open: AMR enforces the final billing decision if this early probe is unavailable.
@@ -1512,7 +1462,7 @@ function createCloudMediaJobsPort(deps: {
       ...(caller === 'external_client' || caller === 'own_agent' ? { toolRequest: { capabilityId } } : {}),
       requireSignupGrant: grantOnly, signupGrantModelIds,
       signup: activeGrantRule && { rule: activeGrantRule, consoleUrl: deps.consoleUrl },
-      tracking: {
+      tracking: quoting ? undefined : {
         cloudTracking: deps.cloudTracking, actorUserId, externalWorkspaceId: auth.externalWorkspaceId ?? null,
         workspaceType: auth.workspaceType ?? 'personal', email: auth.email ?? null, studio: v2Studio, workType: v2WorkType,
         caller, clientApp, traceId: requestId, modality, modelId: telemetryModelId || modelId,
@@ -1524,6 +1474,13 @@ function createCloudMediaJobsPort(deps: {
 
     if (typeof input.assetId === 'string' && isUuid(input.assetId)) {
       await deps.assets.assertAssetWritable(auth, input.assetId);
+    }
+
+    if (quoting) {
+      if (!matchedCatalogModel || grantOnly) throw quoteUnavailable();
+      return quoteMediaGeneration(deps.gateway, gatewayCallContextFromAuth(auth), {
+        model: modelForValidation, mode, prompt, parameters, references: resolvedRefs,
+      });
     }
 
     const queuedCap = resolveQueuedCapPerWorkspace(undefined, deps.queuedCapPerWorkspace);
@@ -1853,8 +1810,9 @@ function createCloudMediaJobsPort(deps: {
   ): Promise<Record<string, unknown>> => {
     const action = String(args.action ?? '');
     switch (action) {
+      case 'estimate':
       case 'generate':
-        return submitGeneration(auth, args, context);
+        return processGeneration(action, auth, args, context);
       case 'jobs':
         return listJobs(auth, {
           projectId: typeof args.projectId === 'string' ? args.projectId : undefined,
@@ -1878,7 +1836,7 @@ function createCloudMediaJobsPort(deps: {
   };
 
   return {
-    submitGeneration,
+    submitGeneration: (auth, input, context) => processGeneration('generate', auth, input, context),
     listJobs,
     getJob,
     cancelJob,

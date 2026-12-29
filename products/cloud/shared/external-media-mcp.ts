@@ -1,11 +1,16 @@
+const mediaQuoteGuide = 'Use action=estimate with the same model, modality, prompt, parameters and pinned references as generation. Requires media:generate. Returns totalUsd for exact prices and estimatedUsd only for exact=false. Label estimates clearly. Final charges depend on actual usage. Check expiresAt when supplied. No job, charge or quota reservation. If quote_unavailable, do not assume free generation. Refresh models and request a new quote.';
+
+const mediaUseName = 'openmotion_media_use';
+export const mediaQuotePrompt = `Use ${mediaUseName} action=models to pick a video model. With action=estimate, price a 5-second sunset clip at 720p. Show the settings, quantity, USD total and any expiry. Do not generate.`;
+
 const mediaBatchGuidance = 'Check job.state and job.errorCode before starting another batch. On error.stopBatch=true or insufficient_balance in error.code or job.errorCode, stop submitting new jobs. Keep tracking jobs already submitted. Do not retry automatically. Ask the user to check available credits. Only after the user confirms they want to try again, submit a new generation with a new requestId. Reusing the original requestId returns the failed job.';
 
 /** Tools offered to external clients of hosted OpenGame. Pilot uses its own turn-scoped contract. */
 export const externalMediaTools = [
   {
-    name: 'openmotion_media_use',
-    description: 'Inspect media providers, signup-grant eligible models (action=inspect), and live image/video/audio models with supported aspect_ratio/resolution profiles and maxInputImages reference caps (action=models). Check supportedParameters for quality choices and resolutionGroups. With images use editFields and editResolutionGroups when present. Use reference for provider guidance.',
-    actions: ['inspect', 'reference', 'models'],
+    name: mediaUseName,
+    description: 'Inspect media providers, signup-grant eligible models (action=inspect), and live image/video/audio models with supported aspect_ratio/resolution profiles and maxInputImages reference caps (action=models). Check supportedParameters for quality choices and resolutionGroups. With images use editFields and editResolutionGroups when present. Use reference for provider guidance. ' + mediaQuoteGuide + ' Example: ' + mediaQuotePrompt,
+    actions: ['inspect', 'reference', 'models', 'estimate'],
     fields: ['provider', 'refresh', 'query', 'modality', 'mode', 'offset', 'limit'],
   },
   {
