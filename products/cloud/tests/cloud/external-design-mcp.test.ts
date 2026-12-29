@@ -524,7 +524,8 @@ describe('Hosted Design asset imports', () => {
     const files = [{ path: 'index.html', content: 'hello' }];
     for (const studio of ['design', 'game']) {
       const text = { studio, projectId: 'page', requestId: 'edit', expectedVersionId: '1', files };
-      validateInput(tool.inputSchema, text);
+      if (studio === 'design') validateInput(tool.inputSchema, text);
+      else assert.throws(() => validateInput(tool.inputSchema, text));
       validateInput(tool.inputSchema, { ...text, action: 'write' });
     }
     for (const extra of [{ files }, { studio: 'game' }, { studio: 'tv' }, { studio: 'motion' },
@@ -557,6 +558,83 @@ describe('Hosted Design asset imports', () => {
     const write = (args: Record<string, unknown>) => design.call(auth, name, args);
     return { client, projects, revisions, auth, source, write };
   }
+
+  it('accepts an unregistered numeric Pilot revision and looks up only the shared project key', async () => {
+    const { client, projects, write, revisions } = await setupImport();
+    const get = client.getExternalProjectDetail;
+    projects.get('page')!.headRevision = '2';
+    revisions.get('page')!.set('2', new Map([['pilot.txt', Buffer.from('Pilot')]]));
+    client.getExternalProjectDetail = async (owner, id, keys) => {
+      assert.deepEqual(keys, ['od-mcp:' + requestDigest(['page', 'import'])]);
+      const detail = await get(owner, id, keys);
+      return { ...detail, project: { ...detail.project!, headRevision: '1' } };
+    };
+    const saved = await write({ ...input, expectedVersionId: '2' });
+    assert.equal(saved.versionId, '3');
+    assert.equal(revisions.get('page')!.get('3')!.get('pilot.txt')!.toString(), 'Pilot');
+  });
+
+  for (const fault of ['removed source', 'registered snapshot']) {
+    it('keeps the outcome unknown after SQL rollback and ' + fault, async () => {
+      const { client, source, write } = await setupImport();
+      const commit = client.commitExternalProjectFiles;
+      const get = client.getExternalProjectDetail;
+      client.commitExternalProjectFiles = async (...args) => {
+        await commit(...args);
+        throw new CloudError('SERVICE_UNAVAILABLE', 'Receipt insert failed', { status: 503 });
+      };
+      await assert.rejects(write(input), { applied: 'unknown' });
+      client.commitExternalProjectFiles = async () => { throw Object.assign(new Error('Stale'), { status: 409 }); };
+      client.getExternalProjectDetail = async (...args) => {
+        const detail = await get(...args);
+        for (const key of Object.keys(detail.commitReceipts!)) detail.commitReceipts![key] = null;
+        if (fault === 'removed source') {
+          detail.project = { ...detail.project!, headRevision: '1' };
+          detail.versions.pop();
+          source.removed = true;
+        }
+        return detail;
+      };
+      await assert.rejects(write(input), { applied: 'unknown', message: /live project files/i });
+    });
+  }
+
+  it('keeps a missing source definitive when the live revision never advanced', async () => {
+    const { source, write } = await setupImport();
+    source.removed = true;
+    await assert.rejects(write(input), { code: 'ASSET_NOT_FOUND', applied: false });
+  });
+
+  it('treats an import saved by a legacy API without a digest as uncertain on retry', async () => {
+    const { client, write, source } = await setupImport();
+    const commit = client.commitExternalProjectFiles;
+    client.commitExternalProjectFiles = (owner, request) => commit(owner, {
+      projectId: request.projectId, basis: request.basis, requestKey: request.requestKey, puts: request.puts,
+    });
+    await assert.rejects(write(input), { applied: 'unknown' });
+    await assert.rejects(write(input), { applied: 'unknown' });
+    assert.equal(source.reads, 1);
+  });
+
+  it('reports a definite stale write when the next revision contains different bytes', async () => {
+    const { client, auth, write } = await setupImport();
+    await client.commitExternalProjectFiles(auth, {
+      projectId: 'page', basis: '1', requestKey: 'other', puts: [{ path: input.path, contentBase64: 'QQ==' }],
+    });
+    await assert.rejects(write(input), { code: 'VERSION_CONFLICT', applied: false });
+  });
+
+  it('preserves a successful creation without logging a failed creation receipt', async t => {
+    const { client, auth } = await setupImport();
+    client.writeExternalReceipt = async () => { throw new Error('Unavailable'); };
+    const warn = t.mock.method(console, 'warn', () => {});
+    const tool = createExternalDesignTool({ client, appOrigin: 'https://design.example.test' });
+    const created = await tool.call(auth, 'opendesign_project_write', {
+      studio: 'design', action: 'create', title: 'Test', requestId: 'create',
+    });
+    assert.equal(created.versionId, '1');
+    assert.equal(warn.mock.callCount(), 0);
+  });
 
   it('replays a lost import response after source removal only while the project remains writable', async () => {
     const { client, projects, revisions, source, write } = await setupImport();

@@ -263,7 +263,7 @@ function resolveProjectRevision(
 }
 
 function unconfirmedWrite(cause?: unknown): CloudError {
-  return new CloudError('SERVICE_UNAVAILABLE', 'Could not confirm the Design write. Retry the original request.', {
+  return new CloudError('SERVICE_UNAVAILABLE', 'Could not confirm the Design write. Read the live project files first, then retry with identical arguments.', {
     status: 503, applied: 'unknown', cause,
   });
 }
@@ -554,7 +554,7 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
             entry: result.entry,
           },
         }).catch(() => {
-          console.warn('Could not persist the external Design project creation receipt.');
+          // Receipt write failure should not discard an already committed project creation.
         });
         return result;
       }
@@ -644,8 +644,7 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
         const rawRequestId = requireRequestId(args.requestId);
         // Share the legacy project key across actions so concurrent imports and text writes serialize.
         const requestKey = 'od-mcp:' + requestDigest([projectId, rawRequestId]);
-        const previousImportKey = 'od-mcp-import:' + requestDigest([cloudDataKey(auth), projectId, rawRequestId]);
-        const detail = await client.getExternalProjectDetail(auth, projectId, [requestKey, previousImportKey]);
+        const detail = await client.getExternalProjectDetail(auth, projectId, [requestKey]);
         const project = detail?.project;
         if (project === null || project?.trashedAt) {
           throw new CloudError('PROJECT_NOT_FOUND', 'Design project not found.', { status: 404, applied: false });
@@ -655,7 +654,7 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
           throw new CloudError('FORBIDDEN', 'This Design project is read-only.', { status: 403, applied: false });
         }
         const receipt = detail.commitReceipts?.[requestKey];
-        if (receipt === undefined || detail.commitReceipts?.[previousImportKey] !== null ||
+        if (receipt === undefined ||
             !Array.isArray(detail.versions) || !validRevision(project.headRevision) ||
             !detail.versions.every(v => typeof v?.id === 'string' && v.id && validRevision(v.revision) && Array.isArray(v.files))) {
           throw unconfirmedWrite();
@@ -672,7 +671,11 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
           }
           if (actual === null) {
             if (importPath !== null) throw unconfirmedWrite();
-            if (importing) throw conflictingWrite();
+            if (importing) {
+              // A mixed API rollout can save an import without a digest.
+              if (!args.path || manifest.some(file => file.path === args.path)) throw unconfirmedWrite();
+              throw conflictingWrite();
+            }
             verifyLegacyWrite(detail.versions, { revision, files: manifest }, rawExpected, files);
           } else if (actual !== inputHash) {
             throw conflictingWrite();
@@ -695,10 +698,17 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
           return confirm({ ...receipt, revision: saved.revision, files: saved.files });
         }
 
-        const basis = importing
+        // A numeric revision can be live in Shelf before Pilot registers it in SQL.
+        const basis = validRevision(rawExpected) ? rawExpected : importing
           ? resolveProjectRevision(detail, rawExpected).revision
           : String(detail.versions.find(v => v.id === rawExpected)?.revision || rawExpected);
-        const asset = importing ? await prepareDesignAsset(options.assets, auth, args) : undefined;
+        const asset = importing ? await prepareDesignAsset(options.assets, auth, args).catch(async error => {
+          // An earlier attempt may have committed in Shelf and lost the SQL transaction.
+          // Only an unchanged live revision rules that out when the source is gone.
+          const live = await client.snapshotExternalProjectFiles(auth, projectId).catch(() => null);
+          if (!validRevision(live?.revision) || BigInt(live.revision) > BigInt(basis)) throw unconfirmedWrite(error);
+          throw error;
+        }) : undefined;
         const puts = asset ? [asset] : files.map(file => ({
           path: file.path,
           contentBase64: Buffer.from(file.body, 'utf8').toString('base64'),
@@ -708,6 +718,18 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
           ...(asset ? { importPath: asset.path, summary: `Imported ${asset.path}` } : {
             entry: project.entry, title: project.title, summary: textSummary(puts.length),
           }),
+        }).catch(error => {
+          if (error?.status !== 409 || !validRevision(basis)) throw error;
+          // versions/add can register an orphaned Shelf write without its request ID.
+          // A different immediate successor proves this input did not win.
+          const next = detail.versions.find(v => v.revision === String(BigInt(basis) + 1n));
+          if (next && validManifest(next.files) && puts.some(put => {
+            const digest = createHash('sha256').update(put.contentBase64, 'base64').digest('hex');
+            return !next.files.some(file => file.path === put.path && file.sha256 === digest);
+          })) throw error;
+          throw new CloudError('VERSION_CONFLICT', 'The revision changed. Read the live project files before retrying.', {
+            status: 409, applied: 'unknown', cause: error,
+          });
         }));
       }
 

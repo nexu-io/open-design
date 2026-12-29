@@ -285,7 +285,7 @@ export function createExternalGameTool(options: Options): ExternalGameProjectToo
       if (name === 'opendesign_project_read' && args.action === 'get') {
         return { studio: 'game', ...projectSummary(project), versionId: (await shelf.getRevision(location)).revision, studioUrl: studioUrl(options.appOrigin, projectId, clientName) };
       }
-      if (name === 'opendesign_file_write' && (args.action === undefined || args.action === 'write')) {
+      if (name === 'opendesign_file_write' && args.action === 'write') {
         const puts = fileBatch(args.files);
         const baseRevision = version(args.expectedVersionId);
         const requestId = requestKey(args.requestId, location.projectId);

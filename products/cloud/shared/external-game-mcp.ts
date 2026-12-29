@@ -136,12 +136,13 @@ export const externalGameTools = [
   },
   {
     name: 'opendesign_file_write', title: 'OpenDesign · Write Files',
-    description: `Write UTF-8 game or design files atomically (default action). For design only, import_asset copies a workspace asset up to 16 MiB by assetId and versionId to an optional path. Use the returned path in HTML and the new project versionId as expectedVersionId for the next write. Reuse requestId only for identical retries. ${studioPreview}`,
+    description: `Use write for UTF-8 game or design files (optional action for design only). For design only, import_asset copies a workspace asset up to 16 MiB by assetId and versionId to an optional path. Use the returned path in HTML and the new project versionId as expectedVersionId for the next write. Reuse requestId only for identical retries. ${studioPreview}`,
     inputSchema: {
       ...object({ studio, action: { enum: ['write', 'import_asset'] }, ...fileWriteFields, files, ...assetRef, path },
         ['studio', ...Object.keys(fileWriteFields)]),
       oneOf: [
-        object({ studio, action: { const: 'write' }, ...fileWriteFields, files }, ['studio', ...Object.keys(fileWriteFields), 'files']),
+        object({ studio: gameStudio, action: { const: 'write' }, ...fileWriteFields, files }),
+        object({ studio: designStudio, action: { const: 'write' }, ...fileWriteFields, files }, ['studio', ...Object.keys(fileWriteFields), 'files']),
         object({ studio: designStudio, action: { enum: ['import_asset'] }, ...fileWriteFields, ...assetRef, path },
           ['studio', 'action', ...Object.keys(fileWriteFields), 'assetId', 'versionId']),
       ],
