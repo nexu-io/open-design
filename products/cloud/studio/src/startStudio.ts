@@ -2,10 +2,12 @@
 import './publicBaseBoot';
 // Then write back drafts carried from the original host and clear `#og_carry`, before anything reads the address bar.
 import './draftCarryBoot';
+import { htmlCommunityAvailable } from './utils/htmlCommunityAvailable';
 import { captureLandingAttribution } from '../../tracking/browser-attribution';
 import { installTrackingContextFetch } from './utils/trackingContextFetch';
 import { studioPathname } from './utils/publicBase';
 import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub';
+import { parseLocalizedHtmlCommunityPath } from '../../shared/localized-html-community';
 import { readInitialLocaleChoice } from './i18n/initialLocale';
 import { importLocaleChunk } from './i18n/importLocaleChunk';
 import { afterLegacyHandoff, attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError, warmModule } from './utils/chunkLoadRecovery';
@@ -28,7 +30,10 @@ import.meta.hot?.dispose(unbindPreloadErrorReload);
 // Mount still waits for localization; the page uses its normal Suspense boundary.
 // Before React and the runtime probe load, the server declares cloud mode in the shell.
 const cloudShell = Boolean(globalThis.document?.head?.querySelector('meta[content="cloud-diskless"]'));
-const locale = parseLocalizedModelHubPath(studioPathname())?.locale ?? readInitialLocaleChoice(cloudShell).locale;
+const initialHtmlRoute = htmlCommunityAvailable() ? parseLocalizedHtmlCommunityPath(studioPathname()) : null;
+const locale = parseLocalizedModelHubPath(studioPathname())?.locale
+  ?? (initialHtmlRoute?.explicitLocalePrefix ? initialHtmlRoute.locale : undefined)
+  ?? readInitialLocaleChoice(cloudShell).locale;
 const initialShell = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('#root > .motion-loading');
 void import('./main').catch(error => {
   // Vite attempts a bounded reload for vite:preloadError, and a speculative

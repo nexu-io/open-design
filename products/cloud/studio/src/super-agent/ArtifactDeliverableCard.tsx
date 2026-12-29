@@ -50,7 +50,7 @@ import { useAccountSummary } from '../motion/AccountSettings';
 import { modelDisplayLabel } from '../motion/generationLabels';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from '../motion/swrCache';
 import { isMediaArtifact, mediaDownloadExtension, type MotionExportVersionMeta } from './assetPresentation';
-import { resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
+import { handleMotionExportDownload, resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import { buildGamePublishOpenInput, resolveGameCloudTarget, resolvePublishableGameId } from './gamePublish/gamePublishEntry';
 import { gamePublishActions, useGamePublishSession } from './gamePublish/gamePublishStore';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -1486,7 +1486,10 @@ export function ArtifactDeliverableCard({
           className="om-sa-deliverable-btn"
           href={mediaDownloadUrl}
           download
-          onClick={() => trackSuperAgentDownloadClick(artifact, { optionValue: 'motion_export' })}
+          onClick={event => {
+            trackSuperAgentDownloadClick(artifact, { optionValue: 'motion_export' });
+            handleMotionExportDownload(event, cloud, artifact.title, () => onNotify?.(t('Download failed'), 'error'));
+          }}
         >
           <RiDownload2Line size={13} /><span>{t('Download')}</span>
         </a>

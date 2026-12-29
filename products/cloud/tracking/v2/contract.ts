@@ -972,7 +972,7 @@ export function sanitizeAppCommit(raw: string | null | undefined): string {
 }
 
 const CREDENTIAL_TOKEN_BODY_SOURCE =
-  '(?:om_pat_[A-Za-z0-9_-]{8,}|(?:sk|pk|rk|SK|PK|RK|pat|PAT)[_-][A-Za-z0-9_-]{6,}|(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|ph[cx]_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9-]{6,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}(?:\\.[A-Za-z0-9_-]+)?)';
+  '(?:om_hu_[A-Za-z0-9_-]{43}|om_pat_[A-Za-z0-9_-]{8,}|(?:sk|pk|rk|SK|PK|RK|pat|PAT)[_-][A-Za-z0-9_-]{6,}|(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|ph[cx]_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9-]{6,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}(?:\\.[A-Za-z0-9_-]+)?)';
 const CREDENTIAL_TOKEN_RE = new RegExp(`(?<![A-Za-z0-9_])${CREDENTIAL_TOKEN_BODY_SOURCE}`);
 const CREDENTIAL_TOKEN_REPLACE_RE = new RegExp(`(?<![A-Za-z0-9_])${CREDENTIAL_TOKEN_BODY_SOURCE}`, 'g');
 const BEARER_TOKEN_RE = /(?<![A-Za-z0-9_])bearer\s+\S+/i;
