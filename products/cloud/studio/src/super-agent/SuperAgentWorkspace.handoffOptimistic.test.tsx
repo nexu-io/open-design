@@ -777,7 +777,7 @@ it.each([
   'late workspace 409', 'late workspace 409 after account return',
   'late workspace 409 without account change', 'late workspace 409 from another tab',
 ])(
-  'keeps a Home handoff private through %s and requires an explicit retry', async scenario => {
+  'keeps a Home handoff private through %s and never sends it without an explicit retry', async scenario => {
     await loadExecutionTimelineComponent();
     const { container, render, runtimesGate, createDeferred, createBodies } = createHarness({ delayRuntimes: true, delayCreate: true });
     const publish = (userId: string, workspaceId = 'shared') => act(async () => {
@@ -837,6 +837,12 @@ it.each([
       await send();
       expect.soft(createBodies).toHaveLength(posts);
       await publish('first');
+    }
+    // OPEND-9602: a brief still in the queue is discarded for good when its account leaves.
+    if (scenario === 'before mount' || staged) {
+      expectPrivate();
+      expect(createBodies).toHaveLength(0);
+      return;
     }
     expect(editor()).toBe(prompt);
     expect(container.textContent).toContain(file);

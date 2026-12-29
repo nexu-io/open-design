@@ -193,7 +193,7 @@ it.each(['personal-agent/turns?locale=en', 'personal-agent/sessions/chat/action?
     bind('first', 'shared');
     const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({}));
     vi.stubGlobal('fetch', fetch);
-    const sending = gatewayRequest(path, 'POST', { text: 'Continue' });
+    const sending = gatewayRequest(path, 'POST', { text: 'Continue' }, { submission: captureChatSubmission() });
     bind('second', 'other');
     await sending;
     const headers = new Headers(fetch.mock.calls[0][1]?.headers);

@@ -270,7 +270,7 @@ describe('Studio source and style persistence', () => {
     await act(async () => {
       fileInput.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(uploadLibraryAssetMock).toHaveBeenCalledWith(photo);
+    expect(uploadLibraryAssetMock).toHaveBeenCalledWith(photo, { submission: undefined });
     expect(addPool).toHaveBeenCalledWith([
       expect.objectContaining({
         label: 'cica-bottle.png',

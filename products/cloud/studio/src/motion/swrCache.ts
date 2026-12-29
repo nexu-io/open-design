@@ -253,7 +253,7 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity): boolean {
   // Purge any recovered draft not owned by the verified target user even if the persisted
   // scope already matched (e.g. cold reload as guest or different account with stale sessionStorage).
   purgeRecoveredWorkspaceDraftForOwner(nextUser);
-  retireWorkspaceRetry(nextScope, userPart);
+  retireWorkspaceRetry(nextScope, identity?.userId?.trim() || '');
   if (currentScope === nextScope) {
     return false;
   }

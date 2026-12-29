@@ -6,6 +6,7 @@ import type { Model } from '../../../shared/gateway';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { MotionApp } from './MotionApp';
 import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { bindChatAccount } from './chatOwner';
 import { invalidateGatewayCache } from './gatewayClient';
 import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
 import { sceneExamples } from './sceneShowcase';
@@ -63,6 +64,7 @@ afterEach(async () => {
     invalidateGatewayCache();
     resetAccountSummaryCacheForTest();
   }
+  bindChatAccount(null);
   host.remove();
   sessionStorage.clear();
   setCachedCloudDisklessMode(null);
@@ -71,6 +73,12 @@ afterEach(async () => {
 });
 
 async function openPage(path: string, locale: Locale = 'en') {
+  if (getCachedCloudDisklessMode()) {
+    bindChatAccount({
+      state: 'signed-in', userId: 'music-user', consoleUrl: 'https://example.test',
+      activeWorkspace: { id: 'music-team', name: 'Music', slug: 'music', role: 'owner' },
+    });
+  }
   history.replaceState(null, '', path);
   await act(async () => root.render(<I18nProvider initialLocale={locale}><MotionApp /></I18nProvider>));
   await act(() => vi.dynamicImportSettled());
