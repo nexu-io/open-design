@@ -151,6 +151,7 @@ describe('HtmlCommunityDetailModal', () => {
         onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
     });
     expect(document.querySelector('.om-html-detail-iframe')).toBeNull();
+    expect(document.querySelector('[aria-label="Copy link"], a[href*="/intent/tweet"]')).toBeNull();
     expect(issue).not.toHaveBeenCalled();
     await act(async () => document.querySelector<HTMLButtonElement>('.om-html-detail-external button')!.click());
     expect(issue).toHaveBeenCalledWith(item.id);
@@ -183,6 +184,7 @@ describe('HtmlCommunityDetailModal', () => {
     await click('Open tab');
     expect(issue).not.toHaveBeenCalled();
     expect(open.mock.calls[0]?.[0]).toBe(url);
+    expect(document.querySelector('[aria-label="Copy link"]')).not.toBeNull();
   });
 
   it('opens Excalidraw outside the stage with its cover and a localized link', async () => {

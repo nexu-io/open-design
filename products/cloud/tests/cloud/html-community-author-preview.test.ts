@@ -141,12 +141,17 @@ test('the preview host only redirects to the address the application signed', as
   assert.equal((await h.confirm(target.href, owner.userId)).status, 404);
 });
 
-test('several previews can open at once in the same browser', async t => {
+test('two first previews can open at once in the same browser', async t => {
   const h = await setup(t);
-  const { url: entry } = await (await h.issue(owner.userId)).json() as { url: string };
-  const first = await h.follow(entry, owner.userId);
-  const again = await h.app.request(entry, { headers: { cookie: first.browser } });
-  assert.equal(again.headers.get('set-cookie')!.split(';')[0], first.browser);
+  const issue = async () => (await (await h.issue(owner.userId)).json() as { url: string }).url;
+  // Neither tab has a cookie when it starts, and both start before either opens its link.
+  const first = await h.follow(await issue(), owner.userId);
+  const second = await h.follow(await issue(), owner.userId);
+  assert.notEqual(first.browser.split('=')[0], second.browser.split('=')[0]);
+  const cookies = first.browser + '; ' + second.browser;
+  for (const tab of [first, second]) {
+    assert.equal((await h.exchange(tab.confirmed.headers.get('location')!, cookies)).status, 200);
+  }
 });
 
 test('private previews work without the Feishu review setup', async t => {

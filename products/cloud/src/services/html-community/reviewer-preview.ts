@@ -79,15 +79,14 @@ export function createReviewerPreview(store: HtmlCommunityStorePort, config?: Re
         secret, startFormat);
       return origin.origin + reviewPath + '/author?state=' + state;
     },
-    beginAuthorPreview(state: string | undefined, existing: string | undefined) {
+    beginAuthorPreview(state: string | undefined) {
       const claims = verifySignedTokenEnvelope(state, secret, startFormat);
       if (!claims || claims.origin !== origin.origin || typeof claims.confirmUrl !== 'string'
         || typeof claims.expires !== 'number' || claims.expires <= Date.now()) return null;
-      // Reuse the browser's verifier so that several previews can open at once.
-      const verifier = existing && /^[a-f0-9]{64}$/.test(existing) ? existing : randomBytes(32).toString('hex');
+      const verifier = randomBytes(32).toString('hex');
       const url = new URL(claims.confirmUrl);
       url.searchParams.set('challenge', challengeFor(verifier));
-      return { verifier, url: url.href };
+      return { id: randomUUID(), verifier, url: url.href };
     },
     async confirmAuthorPreview(target: ReviewTarget & { authorId: string }, challenge: string) {
       if (!/^[a-f0-9]{64}$/.test(challenge) || !target.authorId || !await current(target)) return null;

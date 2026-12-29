@@ -9,7 +9,8 @@ import { SnapshotFileTooLarge } from '../../services/motion-share-storage.ts';
 import { getMimeType } from '../../studio/etag.ts';
 
 const cookie = '__Secure-html-review';
-const verifierCookie = '__Secure-html-author';
+// One cookie per preview, so that several tabs can open at once without replacing each other's verifier.
+const verifierCookie = '__Secure-html-author-';
 const fileLimit = 8 * 1024 * 1024;
 const unavailable = 'This review link has expired or the submission is no longer available. Request a new link.';
 const locked = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -119,16 +120,18 @@ export function reviewerPreviewRoutes(service: HtmlCommunityService, trustProxyH
     return c.html(shell(nonce));
   });
   router.get('/author', c => {
-    const start = preview.beginAuthorPreview(c.req.query('state'), getCookie(c, verifierCookie));
+    const start = preview.beginAuthorPreview(c.req.query('state'));
     if (!start) return c.text(unavailable, 403);
-    setCookie(c, verifierCookie, start.verifier, {
-      httpOnly: true, secure: true, sameSite: 'Lax', path: reviewPath, maxAge: 15 * 60,
+    setCookie(c, verifierCookie + start.id, start.verifier, {
+      httpOnly: true, secure: true, sameSite: 'Lax', path: reviewPath, maxAge: 2 * 60,
     });
     return c.redirect(start.url, 302);
   });
   router.get('/open', async c => {
     const token = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '')?.[1];
-    const access = await preview.exchange(token, getCookie(c, verifierCookie));
+    const verifiers = Object.entries(getCookie(c)).filter(([name]) => name.startsWith(verifierCookie)).map(([, value]) => value);
+    let access = await preview.exchange(token, verifiers.shift());
+    for (const verifier of verifiers) access ??= await preview.exchange(token, verifier);
     if (!access) return c.text(unavailable, 403);
     const prefix = `${reviewPath}/files/${access.scope}/`;
     setCookie(c, cookie, access.grant, {
