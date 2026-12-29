@@ -164,7 +164,7 @@ export async function openAccountWindows(
           const current = view.getURL();
           if (!isStudioSite(current)) return resumeExpiredStudio(view);
           if (current !== url) return;
-          await navigateEditor(editor, idle, () => view.reload(), { signal });
+          await navigateEditor(editor, idle, () => view.reload(), { signal, reason: "signIn" });
         }));
         return;
       }

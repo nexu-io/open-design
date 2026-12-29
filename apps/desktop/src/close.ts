@@ -434,8 +434,8 @@ export function cancelLeave(win: BrowserWindow): void {
 // loading begins a new executeJavaScript call may wait for the next document.
 export async function navigateEditor(
   win: BrowserWindow, valid: () => boolean, start: () => void | Promise<void>,
-  { signal, approved, destination = win.webContents.getURL(), history = false }: {
-    signal?: AbortSignal; approved?: Permission; destination?: string; history?: boolean;
+  { signal, reason, approved, destination = win.webContents.getURL(), history = false }: {
+    signal?: AbortSignal; reason?: "signIn"; approved?: Permission; destination?: string; history?: boolean;
   } = {},
 ): Promise<boolean> {
   const view = win.webContents;
@@ -477,7 +477,7 @@ export async function navigateEditor(
     const snapshot = approved?.snapshot ?? editorSnapshot(win);
     if (snapshot.win !== win) return false;
     const answer = approved?.decision ?? await probeLeave(win, now() + 5000, until, false, snapshot);
-    const decision = decide(win, answer);
+    const decision = decide(win, answer, reason);
     if (decision === "cancel" || until.aborted || win.isDestroyed()) return false;
     // Duplicate routing can start at did-navigate, before the new document
     // accepts script execution. Arm its observer before starting another load.

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { it, type TestContext } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 import { deriveAccountKey } from "@open-design/desktop-adapters";
+import projectText from "../dist/project-text.json" with { type: "json" };
 import { bootstrapDesktopShell } from "../dist/main.js";
 
 import { app, BrowserWindow, dialog, net, powerMonitor, powerSaveBlocker, openAccountWindows, studio,
@@ -336,6 +337,28 @@ it("offers sign-in for a Studio 401 and restores only the project after the same
   await tick();
   assert.equal(f.view.getURL(), studio + "project/p_1-2");
 });
+
+for (const locale of ["zh", "en"] as const) {
+  it("keeps the guest draft on cancelled same-account sign-in: " + locale, budget, async t => {
+    const f = await setup(t, true);
+    await f.attempt("A");
+    app.getLocale = () => locale;
+    const view = f.window().webContents;
+    await view.loadURL(studio + "editor/p");
+    view.isLoadingMainFrame = () => false;
+    f.log.length = 0;
+    dialog.showMessageBoxSync = (_, options) => {
+      f.events.emit("confirmed", options);
+      return 0;
+    };
+    const prompt = await f.attempt("A", "confirmed");
+    assert.equal(prompt.message, projectText[locale].signInLeave);
+    assert.deepEqual(prompt.buttons, projectText[locale].signInButtons);
+    assert.equal(prompt.defaultId, 0);
+    assert.equal(prompt.cancelId, 0);
+    assert.deepEqual(f.log, ["commit:Active"]);
+  });
+}
 
 it("reloads the live editor after consent without stopping a download", budget, async t => {
   const f = await setup(t, true);
