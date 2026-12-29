@@ -138,6 +138,30 @@ it('keeps an Agent draft typed before the Home text through sign-in', async () =
   expect(consumeGuestDraft('agent')?.text).toBe('write a novel');
 });
 
+it('keeps the text of an editor left before signing in from another page', async () => {
+  history.replaceState(null, '', '/motion');
+  edit(await mount('HomePromptBox'), 'Animate a logo');
+  // Moving inside the app changes the address first and fires no pagehide.
+  history.replaceState(null, '', '/explore');
+  await act(async () => root.render(null));
+  await leave('HomeLanding');
+  await completeRedirect();
+  expect((await mount('HomeLanding')).value).toBe(text);
+  history.replaceState(null, '', '/motion');
+  expect((await mount('HomePromptBox')).value).toBe('Animate a logo');
+});
+
+it('does not save text again when Send leaves the page', async () => {
+  history.replaceState(null, '', '/motion');
+  setCloudAuthHint('authenticated');
+  setPrivateSwrIdentity(signedIn);
+  edit(await mount('HomePromptBox'), 'Sent');
+  open.mockImplementationOnce(() => root.render(null));
+  await act(async () => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(open).toHaveBeenCalledOnce();
+  expect((await mount('HomePromptBox')).value).toBe('');
+});
+
 it('rejects a different account on return', async () => {
   await leave('HomeLanding');
   await completeRedirect({ scope: { ...signedIn, userId: 'other' } });
@@ -159,7 +183,7 @@ it('keeps Home separate from Motion and legacy Agent text even at the same path'
   expect((await mount('HomeLanding')).value).toBe(text);
   await act(async () => root.render(null));
   saveGuestSendDraft(true, JSON.stringify({ text: 'Agent' }));
-  expect((await mount('HomeLanding')).value).toBe('');
+  expect((await mount('HomeLanding')).value).toBe(text);
   expect(consumeGuestDraft('agent')?.text).toBe('Agent');
 });
 

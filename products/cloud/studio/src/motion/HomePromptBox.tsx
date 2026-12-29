@@ -48,6 +48,7 @@ export function StudioPromptBox({ active = true, hints, mode, onOpenAgent, label
   const cloudGuest = useIsKnownCloudGuest();
   const [draft, setDraft] = useState(() => readInitialPendingBrief(true, false));
   useUnsentContent(() => Boolean(draft.trim()));
+  const clearBackupRef = useRef(() => {});
   const dispatchBrief = useCallback((prompt: string) => {
     const allowCreativeAlign =
       mode === 'game'
@@ -63,12 +64,13 @@ export function StudioPromptBox({ active = true, hints, mode, onOpenAgent, label
       interactionTrack: allowCreativeAlign ? 'creative-align' : 'direct',
       supportsChoiceCard: allowCreativeAlign,
     });
+    clearBackupRef.current();
     setDraft('');
     onOpenAgent();
   }, [mode, onOpenAgent]);
   const dispatchBriefRef = useRef(dispatchBrief);
   dispatchBriefRef.current = dispatchBrief;
-  usePendingBriefAutoResume({
+  clearBackupRef.current = usePendingBriefAutoResume({
     enabled: true, draft,
     backup: { active, composer: `studio:${mode}`, setDraft },
     chrome,

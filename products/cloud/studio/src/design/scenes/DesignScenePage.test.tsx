@@ -247,6 +247,26 @@ it('keeps the brief when a guest signs in from the Projects tab', async () => {
   expect(brief().value).toBe('Build a portfolio');
 });
 
+it('keeps the brief when a guest opens another page and signs in there', async () => {
+  startGuest();
+  await mount({});
+  await editBrief('Build a portfolio');
+  const designPath = location.pathname;
+  history.replaceState(null, '', '/agent');
+  await act(async () => root.render(null));
+  saveGuestSendDraft(true, JSON.stringify({ composer: 'agent', text: 'write a novel', returnTo: '/agent' }));
+  buildLoginUrl(undefined, { hookId: 'other_hook', entryId: 'entry' });
+  setCloudAuthHint('authenticated');
+  await completeRedirect();
+  expect(consumeGuestDraft('agent')?.text).toBe('write a novel');
+  history.replaceState(null, '', designPath);
+  await mount({});
+  expect(brief().value).toBe('Build a portfolio');
+  await act(async () => { setPrivateSwrIdentity(null); });
+  await act(async () => root.render(null));
+  expect(safeSessionStorage()!.getItem(draftKey)).toBeNull();
+});
+
 it('rejects the brief when the returning workspace does not own the login receipt', async () => {
   startGuest();
   await mount({});
@@ -271,6 +291,7 @@ it.each(['clear', 'create'])('retires a cached Design backup on %s and does not 
     const create = vi.spyOn(designClient, 'createProject');
     await act(async () => Array.from(host.querySelectorAll('button')).find(b => b.textContent === 'Create blank project')!.click());
     expect(create).toHaveBeenCalledOnce();
+    await act(async () => root.render(null));
   }
   expect(safeSessionStorage()!.getItem(draftKey)).toBeNull();
   hidePage();

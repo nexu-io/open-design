@@ -63,11 +63,11 @@ function AgentCard({ active, cloudMode, homeBriefRef, onSubmit }: { active: bool
     }
     if (homeBriefRef) homeBriefRef.current = draft;
   }, [homeBriefRef, draft, cloudMode]);
-  usePendingBriefAutoResume({
+  const clearBackup = usePendingBriefAutoResume({
     enabled: cloudMode, chrome, draft,
     backup: { active, composer: 'home', setDraft: setDraftState },
     page: 'explore', studio: 'super_agent', viewKeyPrefix: 'home_brief_autosend',
-    onResume: (prompt, key) => { setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },
+    onResume: (prompt, key) => { clearBackup(); setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },
   });
   const hint = AGENT_HINTS[useRotatingIndex(AGENT_HINTS.length) % AGENT_HINTS.length];
   useUnsentContent(() => Boolean(draft.trim()));
@@ -89,6 +89,7 @@ function AgentCard({ active, cloudMode, homeBriefRef, onSubmit }: { active: bool
         chrome.startGuestSignIn({ action: 'create_brief', instruction: draft });
         return;
       }
+      clearBackup();
       const pending = readAuthPendingDraft();
       const saved = isHomeBriefDraftAction(pending?.action) && matchesAuthReturnPath(pending?.returnTo ?? '') ? pending : null;
       if (saved) clearAuthPendingDraft();

@@ -10,7 +10,7 @@ import {
   readAuthPendingDraft,
   retireUnclaimedStudioIntent,
 } from './authRecoveryStore';
-import { consumeGuestDraft, useGuestDraftPageHide } from '../utils/guestDraftStore';
+import { consumeGuestDraft, useGuestDraftBackup } from '../utils/guestDraftStore';
 import { subscribeStudioDraftReset } from './studioDraftSession';
 import { useGuestAction, useGuestLoginStatus } from './useStudioDraftBoundary';
 import { getPrivateSwrIdentity, subscribePrivateSwrIdentity } from './swrCache';
@@ -55,7 +55,7 @@ export function usePendingBriefAutoResume(params: {
   const scope = useSyncExternalStore(subscribePrivateSwrIdentity, getPrivateSwrIdentity);
   const loginStatus = useGuestLoginStatus();
   // Keep saving after sign-in: text carried over from the guest page must also survive a refresh or another sign-in.
-  const clearBackup = useGuestDraftPageHide(enabled && Boolean(active) && (isGuest || Boolean(scope)) && !loginStatus, () => ({
+  const clearBackup = useGuestDraftBackup(enabled && Boolean(active) && (isGuest || Boolean(scope)) && !loginStatus, draft, () => ({
     hasSavedDraft: Boolean(draft.trim()) && !readInitialPendingBrief(true, composer === 'home'),
     serializedDraft: JSON.stringify({ composer, text: draft, returnTo: currentReturnToPath(), autoSend: false, savedAt: Date.now() }),
   }));
@@ -108,4 +108,7 @@ export function usePendingBriefAutoResume(params: {
     }, { studio, viewKey: `${viewKeyPrefix}:${claimed.idempotencyKey}` });
     onResumeRef.current(claimed.instruction.trim(), claimed.idempotencyKey);
   }, [approved, confirmedSignedIn, page, studio, viewKeyPrefix]);
+
+  // For the owner to drop the backup when it sends the text and may unmount in the same update.
+  return clearBackup;
 }

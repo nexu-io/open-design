@@ -4,7 +4,7 @@ import { currentReturnToPath, retireUnclaimedStudioIntent } from '../../motion/a
 import { subscribeStudioDraftReset } from '../../motion/studioDraftSession';
 import { getPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../../motion/swrCache';
 import { useGuestLoginStatus } from '../../motion/useStudioDraftBoundary';
-import { consumeGuestDraft, publicAttachments, useGuestDraftPageHide } from '../../utils/guestDraftStore';
+import { consumeGuestDraft, publicAttachments, useGuestDraftBackup } from '../../utils/guestDraftStore';
 import { useCloudDisklessMode, useIsKnownCloudGuest } from '../../utils/cloudRuntime';
 import type { SelectedBrandKit } from '../BrandKitPicker';
 
@@ -36,7 +36,8 @@ export function useDesignBrief(scene: DesignScenarioId | undefined) {
   const loginStatus = useGuestLoginStatus();
   const hasSavedDraft = Boolean(brief.trim() || selectedBrandKit?.catalogId || selectedSkills.length || selectedTemplates.length);
   // Keep saving after sign-in: a brief carried over from the guest page must also survive a refresh.
-  const clearBackup = useGuestDraftPageHide((guest || Boolean(scope)) && !loginStatus, () => {
+  const contentKey = JSON.stringify([scene, brief, selectedBrandKit?.catalogId, selectedSkills, selectedTemplates]);
+  const clearBackup = useGuestDraftBackup((guest || Boolean(scope)) && !loginStatus, contentKey, () => {
     const catalogId = selectedBrandKit?.catalogId;
     const scenario = previousScene.current;
     const attachments = publicAttachments([
