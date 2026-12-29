@@ -657,6 +657,26 @@
   color: var(--motion-text);
 }
 
+/* Grouped messages have no timestamp. Float hover controls in the gap without moving either bubble. */
+@media (hover: hover) {
+  .om-pa-msg-row[data-grouped-next='true'] {
+    grid-template-rows: auto auto var(--motion-space-8);
+    row-gap: 0;
+  }
+
+  .om-pa-msg-row[data-grouped-next='true'] .om-pa-msg-rail {
+    grid-column: 1 / -1;
+    justify-self: end;
+    z-index: 3;
+    background: var(--motion-floating-surface);
+    box-shadow: var(--motion-shadow-sm);
+  }
+
+  .om-pa-msg-row[data-grouped-next='true'][data-role='user'] .om-pa-msg-rail {
+    justify-self: start;
+  }
+}
+
 /* Keep actions beside the timestamp, including when hidden between hovers. */
 .om-pa-msg-rail[data-role='user'] {
   grid-column: 2;

@@ -281,6 +281,16 @@ describe('Studio UI layout regressions', () => {
     expect(extras).toMatch(/\.om-pa-im-card\s*\{[^}]*var\(--om-pa-onboarding-max-width\)/);
   });
 
+  it('reserves only the group gap for hover actions and keeps touch controls in flow', () => {
+    const core = readStudioCss('./personal-agent/personalAgentCore.css');
+    const grouped = core.match(
+      /@media \(hover: hover\)\s*\{\s*\.om-pa-msg-row\[data-grouped-next='true'\]\s*\{([^}]+)\}/,
+    )?.[1];
+    expect(grouped).toContain('grid-template-rows: auto auto var(--motion-space-8);');
+    expect(grouped).toContain('row-gap: 0;');
+    expect(core).toMatch(/@media \(hover: none\)[\s\S]*?\.om-pa-msg-rail\s*\{\s*pointer-events: auto;/);
+  });
+
   it('keeps Motion Studio PromptInput surface, 24px radius, 16px inner padding, and expanded dock aligned with ODUI 0.4.1', () => {
     const composerCss = readStudioCss('../super-agent/composerInput.css');
     const promptRule = composerCss.match(/\.om-sa-motion-prompt\[data-slot='prompt-input'\]\s*\{([^}]*)\}/);
