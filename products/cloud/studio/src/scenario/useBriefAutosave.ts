@@ -73,7 +73,13 @@ export function useBriefAutosave(
 
   const flushInBackgroundRef = useRef(flushInBackground);
   flushInBackgroundRef.current = flushInBackground;
-  useEffect(() => () => flushInBackgroundRef.current(), []);
+  const scheduleAutosaveRef = useRef(scheduleAutosave);
+  scheduleAutosaveRef.current = scheduleAutosave;
+  useEffect(() => {
+    // Edits kept through an account check still need saving once the same owner is back.
+    if (dirtyFields.current.size) scheduleAutosaveRef.current();
+    return () => flushInBackgroundRef.current();
+  }, [dirtyFields]);
 
   return { flushBrief, flushInBackground, scheduleAutosave };
 }

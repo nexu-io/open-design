@@ -859,6 +859,55 @@ it.each([
   },
 );
 
+it.each(['another user', 'signed out', 'same user in the new workspace', 'same user after another account'])(
+  'restores a manual send rejected by a workspace change only to its verified owner (%s)', async next => {
+    await loadExecutionTimelineComponent();
+    const { container, render, createDeferred, createBodies } = createHarness({ delayCreate: true });
+    const publish = (userId?: string, workspaceId = 'shared') => act(async () => {
+      bindChatAccount(userId ? { state: 'signed-in', userId, activeWorkspace: { id: workspaceId } } as Parameters<typeof bindChatAccount>[0] : { state: 'signed-out' } as Parameters<typeof bindChatAccount>[0]);
+      setPrivateSwrIdentity(userId ? { userId, workspaceId } : null, !userId);
+    });
+    onTestFinished(() => { act(() => { bindChatAccount(null); setPrivateSwrIdentity(null); }); });
+    const prompt = 'First account private brief';
+    const file = 'private.png';
+    const editor = () => container.querySelector('.om-sa-composer-editor')?.textContent;
+    const send = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    const expectPrivate = () => {
+      for (const value of [prompt, file]) expect.soft(container.textContent).not.toContain(value);
+      expect.soft(editor()).toBe('');
+    };
+    await publish('first');
+    await render();
+    await act(async () => queueSuperAgentHandoff({ prompt, autoSend: false, newChat: true, hiddenInstructions: 'private instructions',
+      attachments: [{ id: 'source', kind: 'asset', title: file, modality: 'image', versionId: 'v1' }] }));
+    expect(editor()).toBe(prompt);
+    await send();
+    expect(createBodies).toHaveLength(1);
+    expect(createBodies[0]).toMatchObject({ turn: { hiddenInstructions: 'private instructions' } });
+    if (next === 'same user in the new workspace') await publish('first', 'other');
+    else await publish(next === 'signed out' ? undefined : 'second');
+    if (next === 'same user after another account') await publish('first', 'other');
+    expectPrivate();
+    await act(async () => createDeferred!.resolve(Response.json({
+      code: 'DRAFT_WORKSPACE_MISMATCH', current: { user: 'first', workspace: 'other' },
+    }, { status: 409 })));
+    if (next !== 'same user in the new workspace') {
+      expectPrivate();
+      if (next !== 'signed out') await send();
+      expect(createBodies).toHaveLength(1);
+      await publish('first');
+      // Signing out ends the draft. Every other owner gets it back only in its original workspace.
+      if (next === 'signed out') return expectPrivate();
+    }
+    expect(editor()).toBe(prompt);
+    expect(container.textContent).toContain(file);
+    expect(createBodies).toHaveLength(1);
+    await send();
+    expect(createBodies).toHaveLength(2);
+    expect(createBodies[1]).toMatchObject({ turn: { text: prompt, hiddenInstructions: 'private instructions', attachments: [{ id: 'source' }] } });
+  },
+);
+
 for (const autoSend of [true, false]) {
   it.each(hydrationCases)(`${autoSend ? 'Home handoff' : 'Studio send'} during $stage hydration ($change)`, async testCase => {
     const harness = createHarness({ hydration: testCase });
