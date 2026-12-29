@@ -14,6 +14,7 @@ import {
   isReservedBackendPath,
   isSpaRoutePath,
   isStandaloneSpaPath,
+  openTemplateTarget,
   spaPathnameToSearch,
 } from '../shared/spa-routes.ts';
 
@@ -54,6 +55,9 @@ test('whitelisted SPA routes match while backend, missing asset, and source path
     '/studios/3d',
     '/studios/3d/text-to-video',
     '/studios/game',
+    '/studios/motion',
+    '/studios/design',
+    '/studios/design/projects/demo-1',
     '/scenarios',
     '/scenarios/product-launch',
     '/apps',
@@ -86,6 +90,8 @@ test('whitelisted SPA routes match while backend, missing asset, and source path
     '/templates',
     '/editor/project',
     '/editor/project.v2',
+    '/odi',
+    '/channels',
     '/404',
   ];
   for (const route of allowed) {
@@ -138,6 +144,12 @@ test('standalone SPA paths skip native Studio pre-launch while editor paths extr
   assert.equal(isStandaloneSpaPath('/studios/3d', '?session=conversation'), true);
   assert.equal(isStandaloneSpaPath('/studios/3d/text-to-video', '?session=conversation'), true);
   assert.equal(isStandaloneSpaPath('/studios/game', '?session=conversation&game=done'), true);
+  assert.equal(isStandaloneSpaPath('/studios/motion', '?session=conversation'), true);
+  assert.equal(isStandaloneSpaPath('/studios/motion', '?template=promo'), true);
+  assert.equal(isStandaloneSpaPath('/studios/motion/unknown'), false);
+  assert.equal(isStandaloneSpaPath('/studios/design', '?session=conversation'), true);
+  assert.equal(isStandaloneSpaPath('/studios/design', '?scene=deck'), true);
+  assert.equal(isStandaloneSpaPath('/studios/design/projects/demo-1'), true);
   assert.equal(isStandaloneSpaPath('/studios', '?session=conversation'), false);
   assert.equal(isStandaloneSpaPath('/studios/unknown', '?session=conversation'), false);
   assert.equal(isStandaloneSpaPath('/create/text-to-image', '?session=conversation'), true);
@@ -148,6 +160,9 @@ test('standalone SPA paths skip native Studio pre-launch while editor paths extr
   assert.equal(isStandaloneSpaPath('/', '?project=project'), false);
   assert.equal(isStandaloneSpaPath('/editor/project'), false);
   assert.equal(isStandaloneSpaPath('/models'), false);
+  assert.equal(isStandaloneSpaPath('/templates'), true);
+  assert.equal(isStandaloneSpaPath('/odi'), true);
+  assert.equal(isStandaloneSpaPath('/channels'), true);
   assert.equal(isStandaloneSpaPath('/404'), true);
   assert.equal(editorProjectIdFromPath('/editor/my%20proj'), 'my proj');
   assert.equal(editorProjectIdFromPath('/explore'), null);
@@ -181,6 +196,7 @@ test('unknown and incomplete routes are classified as 404 rather than editor rou
     ['/models', '', ''],
     ['/studios', '', ''],
     ['/studios/unknown', '', ''],
+    ['/studios/motion/unknown', '', ''],
     ['/templates/unknown', '', ''],
     ['/editor/proj-1/extra', '', ''],
     ['/', '?page=unknown', ''],
@@ -192,9 +208,11 @@ test('unknown and incomplete routes are classified as 404 rather than editor rou
   }
 
   assert.equal(isNotFoundSpaPath('/', '?page=model-hub'), false);
-  for (const route of ['/model-hub', '/explore', '/brand-kit', '/design/deck', '/scenarios', '/apps', '/apps/drama-ad', '/studios/game', '/settings/local', '/templates', '/']) {
+  for (const route of ['/model-hub', '/explore', '/brand-kit', '/design/deck', '/studios/design', '/studios/motion', '/studios/design/projects/d-1', '/scenarios', '/apps', '/apps/drama-ad', '/studios/game', '/settings/local', '/templates', '/odi', '/channels', '/']) {
     assert.equal(isNotFoundSpaPath(route), false, `valid route must not be 404: ${route}`);
   }
+  assert.equal(isNotFoundSpaPath('/studios/motion', '?template=promo'), false);
+  assert.equal(isNotFoundSpaPath('/studios/design', '?scene=deck'), false);
 });
 
 test('spaPathnameToSearch maps semantic SPA pathnames to workspace query parameters', () => {
@@ -215,6 +233,22 @@ test('spaPathnameToSearch maps semantic SPA pathnames to workspace query paramet
   assert.equal(spaPathnameToSearch('/studios/3d/text-to-video'), '?page=3d&scene=text-to-video');
   assert.equal(spaPathnameToSearch('/studios/game', '?game=done'), '?game=done&page=game');
   assert.equal(spaPathnameToSearch('/studios/game', '?id=done'), '?page=game&game=done');
+  assert.equal(spaPathnameToSearch('/studios/motion'), '?page=agent&mode=motion');
+  assert.equal(spaPathnameToSearch('/studios/motion', '?template=promo'), '?template=promo&page=agent&mode=motion');
+  assert.equal(spaPathnameToSearch('/studios/design'), '?page=design');
+  assert.equal(spaPathnameToSearch('/studios/design', '?scene=deck'), '?scene=deck&page=design');
+  assert.equal(spaPathnameToSearch('/studios/design/projects/d-1'), '?page=design&scene=projects&designProject=d-1');
+  assert.equal(spaPathnameToSearch('/studios/design/projects/d-1', '?scene=deck'), '?scene=deck&page=design&designProject=d-1');
+  assert.deepEqual(openTemplateTarget('?type=motion&slug=product-promo&embed=1'), {
+    slug: 'product-promo',
+    href: '/studios/motion?template=product-promo&embed=1',
+    detail: '/templates/product-promo',
+  });
+  assert.deepEqual(openTemplateTarget('?type=game&slug=lantern'), {
+    slug: 'lantern',
+    href: '/studios/game?game=lantern',
+    detail: '/games/lantern/card',
+  });
   assert.equal(spaPathnameToSearch('/game', '?id=done'), '?page=game&game=done');
   assert.equal(spaPathnameToSearch('/game', '?game=explicit&id=legacy'), '?game=explicit&page=game');
   assert.equal(spaPathnameToSearch('/studios'), '?page=studios');
@@ -223,6 +257,8 @@ test('spaPathnameToSearch maps semantic SPA pathnames to workspace query paramet
   assert.equal(spaPathnameToSearch('/apps/en/models/nano-banana-3'), '');
   assert.equal(spaPathnameToSearch('/templates'), '?templates=1');
   assert.equal(spaPathnameToSearch('/editor/proj-1'), '?page=editor&project=proj-1');
+  assert.equal(spaPathnameToSearch('/odi'), '?page=odi');
+  assert.equal(spaPathnameToSearch('/channels'), '?page=settings&section=channels');
   assert.equal(spaPathnameToSearch('/', '?page=assets'), '?page=assets');
   assert.equal(isStandaloneSpaPath('/account'), true);
   assert.equal(isStandaloneSpaPath('/account/subscription'), true);

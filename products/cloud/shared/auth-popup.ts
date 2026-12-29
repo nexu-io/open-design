@@ -8,6 +8,7 @@
  * - `attemptId` correlates one popup attempt to its originating tab so concurrent tabs
  *   cannot interfere with each other over `BroadcastChannel` or `storage`.
  */
+export const GITHUB_EMAIL_UNVERIFIED_MESSAGE = "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.";
 export const AUTH_POPUP_MESSAGE_TYPE = 'om:auth-popup-result' as const;
 export const AUTH_POPUP_CHANNEL_NAME = 'om_auth_popup_v1' as const;
 export const AUTH_POPUP_STORAGE_KEY = 'om_auth_popup_signal_v1' as const;
@@ -18,6 +19,7 @@ export type AuthPopupStatus = 'success' | 'cancelled' | 'error' | 'provider-erro
 export interface AuthPopupResultMessage {
   readonly type: typeof AUTH_POPUP_MESSAGE_TYPE;
   readonly status: AuthPopupStatus;
+  readonly signInHint?: 'github_email_unverified';
   readonly attemptId?: string;
   readonly ts: number;
 }

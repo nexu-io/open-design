@@ -1,0 +1,32 @@
+{
+  "zh-CN": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "你的 GitHub 邮箱还没验证。请先在 GitHub 验证邮箱，再重新登录；也可以改用这个邮箱收验证码登录。"
+  },
+  "ja": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "GitHub のメールアドレスがまだ認証されていません。GitHub でメールアドレスを認証してから再度ログインするか、そのアドレスに届く確認コードでログインしてください。"
+  },
+  "ko": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "GitHub 이메일 주소가 아직 인증되지 않았습니다. GitHub에서 이메일 주소를 인증한 후 다시 로그인하거나 해당 주소로 받은 인증 코드로 로그인하세요."
+  },
+  "ru": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "Ваш адрес электронной почты на GitHub ещё не подтверждён. Подтвердите его на GitHub и войдите снова или войдите с помощью кода, отправленного на этот адрес."
+  },
+  "fr": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "Votre adresse e-mail GitHub n’est pas encore vérifiée. Vérifiez-la sur GitHub et reconnectez-vous, ou utilisez un code envoyé à cette adresse pour vous connecter."
+  },
+  "de": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "Deine GitHub-E-Mail-Adresse ist noch nicht bestätigt. Bestätige sie auf GitHub und melde dich erneut an oder melde dich mit einem Code an, der an diese Adresse gesendet wird."
+  },
+  "es": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "Tu dirección de correo de GitHub aún no está verificada. Verifícala en GitHub y vuelve a iniciar sesión o inicia sesión con un código enviado a esa dirección."
+  },
+  "pt-BR": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "Seu e-mail do GitHub ainda não foi verificado. Verifique-o no GitHub e entre novamente ou use um código enviado para esse e-mail para entrar."
+  },
+  "it": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "Il tuo indirizzo email GitHub non è ancora verificato. Verificalo su GitHub e accedi di nuovo oppure accedi con un codice inviato a quell’indirizzo."
+  },
+  "tr": {
+    "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.": "GitHub e-posta adresiniz henüz doğrulanmadı. Adresinizi GitHub’da doğrulayıp tekrar oturum açın veya bu adrese gönderilen kodla oturum açın."
+  }
+}

@@ -19,6 +19,54 @@ export interface RecoveredWorkspaceDraft {
   readonly attachmentCount: number;
   readonly savedAt: number;
   readonly sourceOwner: string;
+  readonly ownerUserId?: string;
+}
+
+/**
+ * Extract the verified user ID from a private scope string, supporting both
+ * `userId:workspaceId` and host JSON 2-tuples such as `["user:1","ws:1"]`.
+ */
+export function extractPrivateScopeUserId(scope: string | null | undefined): string | null {
+  const trimmed = scope?.trim() ?? '';
+  if (!trimmed) return null;
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (Array.isArray(parsed) && parsed.length >= 1 && typeof parsed[0] === 'string') {
+        return parsed[0].trim() || null;
+      }
+    } catch {
+      // fail-open: malformed JSON scope fails closed to no verified user ID.
+    }
+    return null;
+  }
+  const sep = trimmed.indexOf(':');
+  const userId = (sep >= 0 ? trimmed.slice(0, sep) : trimmed).trim();
+  return userId || null;
+}
+
+/**
+ * Extract the verified account user ID from a structured draft owner key such as
+ * `local` or `cloud:<userId>|<workspaceId>`. Opaque epoch-only keys (e.g. `cloud:0`)
+ * return `null` so unverified or cross-account drafts fail closed.
+ */
+export function extractDraftOwnerUserId(sourceOwner: string | null | undefined): string | null {
+  const trimmed = sourceOwner?.trim() ?? '';
+  if (!trimmed) return null;
+  if (trimmed === 'local') return 'local';
+  const match = /^cloud:([^:|]+)[|:](.+)$/.exec(trimmed);
+  return match?.[1]?.trim() || null;
+}
+
+export function isRecoveredWorkspaceDraftOwnedBy(
+  draft: RecoveredWorkspaceDraft | null | undefined,
+  currentUserId: string | null | undefined,
+): boolean {
+  if (!draft) return false;
+  const current = currentUserId?.trim() ?? '';
+  if (!current) return false;
+  const draftUser = draft.ownerUserId?.trim() || extractDraftOwnerUserId(draft.sourceOwner) || '';
+  return Boolean(draftUser && draftUser === current);
 }
 
 export interface WorkspaceSwitchDraftStorage {
@@ -80,41 +128,55 @@ export function confirmWorkspaceSwitchIfDirty(isZh: boolean): boolean {
 export function stashRecoveredWorkspaceDraft(draft: Omit<RecoveredWorkspaceDraft, 'savedAt'>): void {
   const trimmed = draft.text.trim();
   if (!trimmed && draft.attachmentCount <= 0) return;
+  const resolvedOwnerUserId = draft.ownerUserId?.trim() || extractDraftOwnerUserId(draft.sourceOwner) || undefined;
   const entry: RecoveredWorkspaceDraft = {
     text: draft.text,
     attachmentCount: Math.max(0, draft.attachmentCount),
     sourceOwner: draft.sourceOwner,
+    ...(resolvedOwnerUserId ? { ownerUserId: resolvedOwnerUserId } : {}),
     savedAt: Date.now(),
   };
   recoveredDraftMemory = entry;
   try {
     persistenceAdapter?.write(RECOVERED_DRAFT_STORAGE_KEY, JSON.stringify(entry));
   } catch {
-    // Best-effort persistence for copyable recovery.
+    // fail-open: best-effort session persistence for copyable workspace-switch recovery.
   }
   for (const listener of recoveredDraftListeners) listener();
 }
 
-export function readRecoveredWorkspaceDraft(): RecoveredWorkspaceDraft | null {
-  if (recoveredDraftMemory) return recoveredDraftMemory;
-  try {
-    const raw = persistenceAdapter?.read(RECOVERED_DRAFT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<RecoveredWorkspaceDraft>;
-      if (typeof parsed.text === 'string' && typeof parsed.savedAt === 'number') {
-        recoveredDraftMemory = {
-          text: parsed.text,
-          attachmentCount: typeof parsed.attachmentCount === 'number' ? parsed.attachmentCount : 0,
-          sourceOwner: typeof parsed.sourceOwner === 'string' ? parsed.sourceOwner : '',
-          savedAt: parsed.savedAt,
-        };
-        return recoveredDraftMemory;
+export function readRecoveredWorkspaceDraft(options?: {
+  currentUserId?: string | null;
+}): RecoveredWorkspaceDraft | null {
+  let entry = recoveredDraftMemory;
+  if (!entry) {
+    try {
+      const raw = persistenceAdapter?.read(RECOVERED_DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<RecoveredWorkspaceDraft>;
+        if (typeof parsed.text === 'string' && typeof parsed.savedAt === 'number') {
+          const ownerUserId = typeof parsed.ownerUserId === 'string' && parsed.ownerUserId.trim()
+            ? parsed.ownerUserId.trim()
+            : undefined;
+          entry = {
+            text: parsed.text,
+            attachmentCount: typeof parsed.attachmentCount === 'number' ? parsed.attachmentCount : 0,
+            sourceOwner: typeof parsed.sourceOwner === 'string' ? parsed.sourceOwner : '',
+            ...(ownerUserId ? { ownerUserId } : {}),
+            savedAt: parsed.savedAt,
+          };
+          recoveredDraftMemory = entry;
+        }
       }
+    } catch {
+      // fail-open: malformed or unavailable session storage falls back to no recovered draft.
     }
-  } catch {
-    // Ignore storage read errors.
   }
-  return null;
+  if (!entry) return null;
+  if (options && 'currentUserId' in options) {
+    return isRecoveredWorkspaceDraftOwnedBy(entry, options.currentUserId) ? entry : null;
+  }
+  return entry;
 }
 
 export function clearRecoveredWorkspaceDraft(): void {
@@ -122,9 +184,21 @@ export function clearRecoveredWorkspaceDraft(): void {
   try {
     persistenceAdapter?.write(RECOVERED_DRAFT_STORAGE_KEY, null);
   } catch {
-    // Ignore storage removal errors.
+    // fail-open: best-effort session storage removal for recovered draft cleanup.
   }
   for (const listener of recoveredDraftListeners) listener();
+}
+
+/**
+ * Purge any recovered workspace draft unless it is explicitly owned by `nextUserId`.
+ * Guests (`null`/empty), cross-account transitions, and legacy unscoped drafts are always cleared.
+ */
+export function purgeRecoveredWorkspaceDraftForOwner(nextUserId: string | null | undefined): void {
+  const current = readRecoveredWorkspaceDraft();
+  if (!current) return;
+  if (!isRecoveredWorkspaceDraftOwnedBy(current, nextUserId)) {
+    clearRecoveredWorkspaceDraft();
+  }
 }
 
 export function subscribeRecoveredWorkspaceDraft(listener: () => void): () => void {

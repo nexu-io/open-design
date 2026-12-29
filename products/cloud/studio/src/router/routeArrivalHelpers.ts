@@ -1,5 +1,34 @@
 import type { WorkspacePage } from '../motion/workspacePageRouting';
-import type { V2Page } from '../../../tracking/v2/enums.ts';
+import type { V2Page, V2PageScene, V2WorkType } from '../../../tracking/v2/enums.ts';
+import { designScenarioToV2WorkType } from '../../../shared/cloud-tracking-bridge.ts';
+
+/** Maps a Design Studio scene or super-agent design module to Tracking v2 scene and workType. */
+export function resolveDesignModuleV2(
+  module: string | null | undefined,
+): { scene: V2PageScene; workType: V2WorkType } {
+  switch (module) {
+    case 'image':
+      return { scene: 'image', workType: 'design' };
+    case 'prototype':
+      return { scene: 'prototype', workType: 'prototype' };
+    case 'mobile-app':
+      return { scene: 'mobile_app', workType: 'prototype' };
+    case 'deck':
+      return { scene: 'deck', workType: 'ppt' };
+    case 'document':
+      return { scene: 'document', workType: 'design' };
+    case 'poster':
+      return { scene: 'poster', workType: 'design' };
+    case 'web-clone':
+      return { scene: 'web_clone', workType: 'website' };
+    case 'live-artifact':
+      return { scene: 'live_artifact', workType: 'prototype' };
+    case 'webgl':
+      return { scene: 'webgl', workType: 'prototype' };
+    default:
+      return { scene: 'design', workType: designScenarioToV2WorkType(module) };
+  }
+}
 
 /** The creative-studio dimensions reported for an arrival key returned by `resolveRouteArrival`. */
 export function routeArrivalTarget(view: string, page: WorkspacePage): { studio?: string; scene?: string; landing?: boolean } {

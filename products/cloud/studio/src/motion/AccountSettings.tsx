@@ -9,7 +9,7 @@ import { openExternalUrl } from '../utils/platformHost';
 import { newTrackingId } from './reporting';
 import { activeSignupGrant, defaultSignupGrantImageModel } from '../../../shared/signup-grant';
 import {
-  dispatchCloudSignOutAccountChanged, hasDocumentCloudAuthMeta, isCloudSignOutDispatch, isKnownCloudGuest, markInitialAccountHydrationEvent,
+  dispatchCloudSignOutAccountChanged, getCachedCloudDisklessMode, hasDocumentCloudAuthMeta, isCloudSignOutDispatch, isKnownCloudGuest, markInitialAccountHydrationEvent,
   resolvePendingCloudDisklessMode, setCloudAuthHint, subscribeStudioWindowEvent, useCloudDisklessMode, useIsKnownCloudGuest,
 } from '../utils/cloudRuntime';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
@@ -353,31 +353,8 @@ function fetchCloudAccountSummary(
     stamp.isBilling = isBilling;
   };
   if (options?.billing) {
-    if (!options.coalesce) {
-      invalidateCloudAccountSummary();
-      invalidateCloudBillingSummary();
-      const change = hostedAccountChange;
-      const accountEpoch = cloudAccountEpoch;
-      const billingEpoch = cloudBillingEpoch;
-      let entry!: PendingCloudSummaryEntry;
-      const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary?refresh=true')
-        .then(raw => {
-          if (change === hostedAccountChange && billingEpoch === cloudBillingEpoch && raw.authenticated === true) {
-            const at = Date.now();
-            recentCloudBillingSummary = { value: raw, at };
-            if (accountEpoch === cloudAccountEpoch) recentCloudAccountSummary = { value: raw, at };
-          }
-          return raw;
-        })
-        .finally(() => {
-          if (pendingCloudBillingSummary === entry) pendingCloudBillingSummary = null;
-        });
-      entry = { promise, accountEpoch, billingEpoch };
-      pendingCloudBillingSummary = entry;
-      applyStamp(accountEpoch, billingEpoch, true);
-      return promise;
-    }
-    const fresh = readFreshCloudSummary(true);
+    if (!options.coalesce) invalidateCloudBillingSummary();
+    const fresh = options.coalesce && readFreshCloudSummary(true);
     if (fresh) {
       applyStamp(cloudAccountEpoch, cloudBillingEpoch, true);
       return Promise.resolve(fresh.value);
@@ -895,6 +872,7 @@ export function useAccountSignIn(area: GuideArea, showToast: ShowToast, provider
   const { account, refresh } = state;
   const accountState = account?.state;
   const inGenerator = typeof area !== 'string';
+  const hostedAccountPage = area === 'account' && getCachedCloudDisklessMode();
   const refreshBilling = useCallback(async (checkout?: EntryAttribution) => {
     const prevPlan = readAccountPlan(account);
     const updated = await refresh(true);
@@ -959,10 +937,16 @@ export function useAccountSignIn(area: GuideArea, showToast: ShowToast, provider
   const activeWorkspaceId = (account as CloudAccountSummary | null)?.activeWorkspace?.id ?? '';
   useEffect(() => {
     if (accountState !== 'signed-in') return;
+    if (hostedAccountPage) {
+      // Let a transient mount retire before reading. Join a pending read, never a settled balance.
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) void refresh(true, Boolean(pendingCloudBillingSummary)); });
+      return () => { cancelled = true; };
+    }
     const billing = refresh(true);
     // The composer replaces its sign-in card when the catalog reloads. Resolve the plan first.
     if (inGenerator) void billing.then(notifyProvidersChanged);
-  }, [accountState, activeWorkspaceId, inGenerator, refresh]);
+  }, [accountState, activeWorkspaceId, hostedAccountPage, inGenerator, refresh]);
   async function action(name: AccountAction, cardAttribution?: EntryAttribution, fallbackEntryId?: string, options?: { v2Area?: V2Area }) {
     if (name === 'logout' && isSigningOut()) return;
     const fallbackSignInHook = accountState === 'reauth-required'

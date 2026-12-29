@@ -1,3 +1,4 @@
+import { extractPrivateScopeUserId, purgeRecoveredWorkspaceDraftForOwner } from "../../../../../shared/workspace-switch-guard.ts";
 import { getGameHost } from "../binding.ts";
 import type { GameHost } from "../types.ts";
 import { storageOwner } from "./keys.ts";
@@ -31,6 +32,7 @@ export function installCache(account: GameHost["account"], signal: AbortSignal) 
     const leavingAccount = owner !== null;
     owner = next;
     cache.private.clear();
+    purgeRecoveredWorkspaceDraftForOwner(extractPrivateScopeUserId(next));
     notifyInvalidation(leavingAccount);
   };
   const off = account.subscribe(invalidate);

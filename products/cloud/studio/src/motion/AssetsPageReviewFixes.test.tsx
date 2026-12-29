@@ -7,7 +7,7 @@ import type { LibraryAsset } from '../../../shared/asset-library';
 import { apiUrl } from '../../../shared/api-paths';
 import { AssetDetailWorkspace } from './AssetDetailWorkspace';
 import { SoundStudioWorkspace } from './SoundStudioWorkspace';
-import { deleteLibraryAssetVersion, importLibraryAssetFromUrl } from './assetClient';
+import { deleteLibraryAsset, deleteLibraryAssetVersion, importLibraryAssetFromUrl } from './assetClient';
 import { canInviteWorkspaceMembers, openWorkspaceInvite } from './workspaceInvite';
 import { AssetsBulkActionBar, AssetsLibraryDialogs, AssetsLibraryHeader } from './AssetsLibraryOverlays';
 import { ensureLocaleNamespaces, translate } from '../i18n/messages';
@@ -52,7 +52,7 @@ describe('assetClient cloud prefix routes', () => {
   });
 
   it('uses /motion-api/assets prefix for import-url and delete version requests', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify({ ok: true, assetId: 'a1' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
     );
 
@@ -62,6 +62,21 @@ describe('assetClient cloud prefix routes', () => {
     expect(fetchSpy).toHaveBeenCalledWith(
       importUrl,
       expect.objectContaining({ method: 'POST' }),
+    );
+
+    await deleteLibraryAsset('asset/1', { permanent: true });
+    const permanentDeleteUrl = apiUrl('assets/asset%2F1?permanent=true');
+    expect(permanentDeleteUrl.startsWith(apiUrl(''))).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      permanentDeleteUrl,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+
+    await deleteLibraryAsset('asset/1');
+    const softDeleteUrl = apiUrl('assets/asset%2F1');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      softDeleteUrl,
+      expect.objectContaining({ method: 'DELETE' }),
     );
 
     await deleteLibraryAssetVersion('asset/1', 'ver 2');
@@ -465,5 +480,153 @@ describe('viewer read-only protection in detail, header, and Trash bulk bar', ()
     expect(reportedColumns.length).toBeGreaterThan(0);
     const renderedTiles = container.querySelectorAll('[data-project-card]');
     expect(renderedTiles.length).toBe(reportedColumns.at(-1));
+  });
+
+  it('OPEND-9853: empties trash and permanently deletes >100 MB video assets via REST DELETE instead of phase1/call', async () => {
+    const videoA: LibraryAsset = {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'qa_9284_over100mb.mp4',
+      modality: 'video',
+      createdAt: 1,
+      updatedAt: 2,
+      trashedAt: 3,
+      currentVersionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      versions: [
+        {
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          createdAt: 1,
+          source: 'upload',
+          filename: 'media.mp4',
+          mimeType: 'video/mp4',
+          bytes: 109_806_000,
+          sha256: 'a'.repeat(64),
+          references: [],
+        },
+      ],
+    };
+    const videoB: LibraryAsset = {
+      ...videoA,
+      id: '22222222-2222-4222-8222-222222222222',
+      currentVersionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      versions: [
+        {
+          ...videoA.versions[0],
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        },
+      ],
+    };
+
+    const requests: Array<{ url: string; method: string }> = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      requests.push({ url, method });
+      // Mirror the live cloud API contract: phase1/call rejects openmotion_assets_use action=delete with HTTP 400.
+      if (url === apiUrl('phase1/call') && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { name?: string; arguments?: { action?: string } };
+        if (body.name === 'openmotion_assets_use' && body.arguments?.action === 'delete') {
+          return new Response(
+            JSON.stringify({ code: 'INVALID_ARGUMENT', error: 'action must be one of list, get, ...', applied: false }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+      }
+      const deleteMatch = new RegExp(`^${apiUrl('assets')}/([^/?]+)\\?permanent=true$`).exec(url);
+      if (deleteMatch && method === 'DELETE') {
+        return new Response(
+          JSON.stringify({ assetId: decodeURIComponent(deleteMatch[1]), deleted: true, decrementedBlobs: 1 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ error: `Unexpected ${method} ${url}` }), { status: 500 });
+    });
+
+    const showToast = vi.fn();
+    const onError = vi.fn();
+    const refresh = vi.fn();
+    const closePreview = vi.fn();
+    const noop = vi.fn();
+    const updateMock = vi.fn(async () => true);
+    const stableVisibleAssets = [videoA, videoB];
+    const translateFn = (text: string, values?: Record<string, string | number>) =>
+      text.replace(/\{(\w+)\}/g, (match, key) => String(values?.[key] ?? match));
+    let captured!: ReturnType<typeof useAssetsLibraryActions>;
+
+    function Harness() {
+      const selectedRef = useRef<LibraryAsset | undefined>(videoA);
+      captured = useAssetsLibraryActions({
+        studio: false,
+        kind: 'trash',
+        gamesView: false,
+        designView: false,
+        motionView: false,
+        tvView: false,
+        workspaceReadOnly: false,
+        visibleAssets: stableVisibleAssets,
+        selected: videoA,
+        selectedAssetRef: selectedRef,
+        versionId: videoA.currentVersionId,
+        setSelected: noop,
+        setVersionId: noop,
+        closePreview,
+        refresh,
+        update: updateMock,
+        startDraft: noop,
+        locale: 'en',
+        t: translateFn,
+        showToast,
+        onError,
+      });
+      return null;
+    }
+
+    await act(async () => { root.render(<Harness />); });
+
+    // 1. Empty trash deletes both >100 MB copies via DELETE /motion-api/assets/:id?permanent=true.
+    await act(async () => { captured.setBulkDeleteMode('all'); });
+    await act(async () => { await captured.confirmBulkPermanentDelete(); });
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Permanently deleted 2 items', 'info');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(closePreview).toHaveBeenCalledTimes(1);
+    expect(requests).toEqual([
+      { url: apiUrl(`assets/${videoA.id}?permanent=true`), method: 'DELETE' },
+      { url: apiUrl(`assets/${videoB.id}?permanent=true`), method: 'DELETE' },
+    ]);
+
+    // 2. Single permanent delete from trash card also uses REST DELETE ?permanent=true.
+    requests.length = 0;
+    showToast.mockClear();
+    onError.mockClear();
+    refresh.mockClear();
+    await act(async () => { captured.setDeletingAsset(videoB); });
+    await act(async () => { await captured.confirmPermanentDelete(); });
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Asset deleted permanently', 'info');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(requests).toEqual([
+      { url: apiUrl(`assets/${videoB.id}?permanent=true`), method: 'DELETE' },
+    ]);
+
+    // 3. Selected permanent delete in Trash also uses REST DELETE ?permanent=true.
+    requests.length = 0;
+    showToast.mockClear();
+    onError.mockClear();
+    refresh.mockClear();
+    await act(async () => {
+      captured.setBulkSelecting(true);
+      captured.setBulkSelectedIds([videoA.id]);
+      captured.setBulkDeleteMode('selected');
+    });
+    await act(async () => { await captured.confirmBulkPermanentDelete(); });
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Permanently deleted 1 items', 'info');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(requests).toEqual([
+      { url: apiUrl(`assets/${videoA.id}?permanent=true`), method: 'DELETE' },
+    ]);
   });
 });

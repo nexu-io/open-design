@@ -187,6 +187,7 @@ const KNOWN_SETTINGS_SUBROUTES = new Set([
   'about',
   'help',
   'mcp',
+  'channels',
   'brand-kit',
 ]);
 const KNOWN_ROUTE_ROOTS = new Set([
@@ -201,6 +202,8 @@ const KNOWN_ROUTE_ROOTS = new Set([
   'motion',
   'agent',
   'super-agent',
+  'odi',
+  'channels',
   'create',
   'cinema',
   'sound',
@@ -333,13 +336,13 @@ function domainFromPathname(rawPath?: string | null): ProductDomain | null {
   if (/^\/(?:motion|studios\/motion|editor)(?:\/|$)/.test(stripped)) {
     return 'motion';
   }
-  if (/^\/(?:agent|super-agent)(?:\/|$)/.test(stripped)) {
+  if (/^\/(?:agent|super-agent|odi)(?:\/|$)/.test(stripped)) {
     return 'agent';
   }
   if (/^\/(?:create|cinema|sound|audio|ads|studios\/ads)(?:\/|$)/.test(stripped)) {
     return 'media';
   }
-  if (/^\/(?:explore|settings|assets|skills|plugins|templates|models|model-hub|model-overview|scenarios|workflows|mcp-setup|404)(?:\/|$)/.test(stripped)) {
+  if (/^\/(?:explore|settings|channels|assets|skills|plugins|templates|models|model-hub|model-overview|scenarios|workflows|mcp-setup|404)(?:\/|$)/.test(stripped)) {
     return 'platform';
   }
   return null;
@@ -354,7 +357,7 @@ function explicitDomainFromSurface(rawSurface?: string | null): ProductDomain | 
     return 'design';
   }
   if (surface === 'motion' || surface === 'editor') return 'motion';
-  if (surface === 'agent' || surface === 'super_agent') return 'agent';
+  if (surface === 'agent' || surface === 'super_agent' || surface === 'odi') return 'agent';
   if (surface === 'creative_studio' || surface === 'cinema' || surface === 'ads') return 'media';
   return null;
 }
@@ -388,7 +391,7 @@ function domainFromPage(rawPage?: string | null): ProductDomain | null {
   if (page === 'game' || page === 'game_studio') return 'game';
   if (page === 'design_scene' || page === 'design' || page === 'settings:brand-kit') return 'design';
   if (page === 'motion' || page === 'editor') return 'motion';
-  if (page === 'agent' || page === 'super_agent') return 'agent';
+  if (page === 'agent' || page === 'super_agent' || page === 'odi') return 'agent';
   if (page === 'creative_studio' || page === 'cinema') return 'media';
   return 'platform';
 }

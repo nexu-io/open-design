@@ -20,7 +20,7 @@ export function isWorkspaceSettingsPage(search: string, hash = '', capabilities?
   // Every model hub URL resolves to a hub or to Explore (see readWorkspacePage), never to a project.
   if (page === 'model-hub') return true;
   if (page === 'create') return Boolean(findLandingScene(query.get('scene'), capabilities));
-  return page === '404' || page === 'settings' || page === 'mcp' || page === 'short-drama' || page === 'plugins' || page === 'assets' || page === 'skills' || page === 'brand-kit' || page === 'explore' || page === 'motion' || page === 'audio' || page === 'agent' || page === 'scenario' || page === 'scenarios' || page === 'apps' || Boolean(findMediaStudio(page) || findTechniqueStudio(page));
+  return page === '404' || page === 'settings' || page === 'mcp' || page === 'short-drama' || page === 'plugins' || page === 'assets' || page === 'skills' || page === 'brand-kit' || page === 'explore' || page === 'motion' || page === 'audio' || page === 'agent' || page === 'odi' || page === 'apps' || page === 'scenario' || page === 'scenarios' || Boolean(findMediaStudio(page) || findTechniqueStudio(page));
 }
 export function workspacePresentation(search: string): WorkspacePresentation {
   const query = new URLSearchParams(search), embedded = query.get('embed') === '1';

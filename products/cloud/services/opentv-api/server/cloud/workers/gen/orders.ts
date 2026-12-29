@@ -42,6 +42,7 @@ interface Order extends Attribution {
   uncertain_ms?: number | null;
   run_age_ms?: number | null;
   prior_error_code?: string | null;
+  receiptSubmittedAt?: number;
   pendingReconciliation?: boolean;
   slotModality?: StepModality;
 }
@@ -274,6 +275,9 @@ function normalizeFailure(failure?: JobFailure) {
 }
 
 const RECEIPT_REF_TTL_SEC = 86_400;
+const UNCERTAIN_OUTCOME_TIMEOUT_MS = 15 * 60_000;
+const VIDEO_RECEIPT_GRACE_MS = 90_000;
+const VIDEO_RECEIPT_MISS = 'VIDEO_RECEIPT_MISS';
 const receiptRefKey = (ws: string, idempotencyKey: string) => `tv:gen:receipt:${ws}:${idempotencyKey}`;
 
 async function saveReceiptRef(
@@ -281,13 +285,14 @@ async function saveReceiptRef(
   order: Order,
   key: string,
   body: string,
+  submittedAt?: number,
 ): Promise<void> {
   const sha = digest(body);
-  if (key === order.idempotency_key && sha === order.request_body_sha256) return;
+  if (submittedAt === undefined && key === order.idempotency_key && sha === order.request_body_sha256) return;
   const redisClient = services?.bus?.client as { set?: (...args: unknown[]) => Promise<unknown> } | undefined;
   if (typeof redisClient?.set !== 'function') return;
   try {
-    await redisClient.set(receiptRefKey(order.workspaceId, order.idempotency_key), JSON.stringify({ key, sha }), 'EX', RECEIPT_REF_TTL_SEC);
+    await redisClient.set(receiptRefKey(order.workspaceId, order.idempotency_key), JSON.stringify({ key, sha, submittedAt }), 'EX', RECEIPT_REF_TTL_SEC);
   } catch {
     // Best-effort cache; falls back to stored order.request_body_sha256 if Redis is unavailable.
   }
@@ -303,11 +308,15 @@ async function loadReceiptRef(
   try {
     const raw = await redisClient.get(receiptRefKey(order.workspaceId, order.idempotency_key));
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as { key?: unknown; sha?: unknown };
+    const parsed = JSON.parse(raw) as { key?: unknown; sha?: unknown; submittedAt?: unknown };
     if (
       typeof parsed?.key === 'string' && parsed.key.trim()
       && typeof parsed?.sha === 'string' && /^[a-f0-9]{64}$/.test(parsed.sha)
     ) {
+      if ((parsed.key === order.idempotency_key || parsed.key === `${order.idempotency_key}:video-adapt`)
+        && typeof parsed.submittedAt === 'number' && Number.isFinite(parsed.submittedAt) && parsed.submittedAt > 0) {
+        order.receiptSubmittedAt = parsed.submittedAt;
+      }
       return { key: parsed.key, sha: parsed.sha };
     }
   } catch {
@@ -331,6 +340,14 @@ function responseTaskId(parsed: Record<string, unknown> | null): string | null {
   if (typeof rawTaskId !== 'string') return null;
   const trimmed = rawTaskId.trim();
   return trimmed && trimmed !== '.' && trimmed !== '..' ? trimmed : null;
+}
+
+function hasConflictingReceiptEvidence(payload: Record<string, unknown>): boolean {
+  const nested = payload.error && typeof payload.error === 'object' ? payload.error as Record<string, unknown> : null;
+  return [payload, nested].some(value => value && (
+    isUpstreamSettledPayload(value)
+    || (typeof value.phase === 'string' && value.phase.trim().toLowerCase() === 'needs_reconciliation')
+  ));
 }
 
 async function extractAmrError(response: Response): Promise<JobFailure> {
@@ -1054,7 +1071,10 @@ async function recordUncertainOutcome(
   terminalFailure = failure,
 ) {
   // Only abandon an unacknowledged submission. A known paid task can still be recovered after an outage.
-  const expired = !order.task_id && (order.uncertain_ms ?? 0) >= 15 * 60_000;
+  // The order clock may include pre-submit delays. A recent POST still needs its entire grace period.
+  const inPostGrace = modality === 'video' && order.receiptSubmittedAt !== undefined
+    && Date.now() - order.receiptSubmittedAt < VIDEO_RECEIPT_GRACE_MS;
+  const expired = !order.task_id && !inPostGrace && (order.uncertain_ms ?? 0) >= UNCERTAIN_OUTCOME_TIMEOUT_MS;
   if (modality === 'text' || order.task_id === `sync-${order.job_id}` || expired) {
     await finish(db, order, 'failed', order.task_id, services, { modality }, terminalFailure);
     return;
@@ -1065,14 +1085,19 @@ async function recordUncertainOutcome(
     await cx.query(`UPDATE tv_jobs SET error_code=$3, error_message=$4
       WHERE workspace_id=$1 AND job_id=$2 AND status IN ('submitting','running','cancelling')`,
       [order.workspaceId, order.job_id, code, message]);
-    await cx.query(
-      phase === 'submit'
-        ? `UPDATE tv_video_orders SET uncertain_since=COALESCE(uncertain_since,now()), inspect_at=now()+interval '10 seconds'
-           WHERE idempotency_key=$1 AND status IN ('submitting','queued','running','cancelling')`
-        : `UPDATE tv_video_orders SET uncertain_since=COALESCE(uncertain_since,now())
-           WHERE idempotency_key=$1 AND status IN ('submitting','queued','running','cancelling')`,
-      [order.idempotency_key],
-    );
+    if (phase === 'submit') {
+      // Leave at least one grace period on the durable clock even if the Redis receipt is lost.
+      const maxPriorMs = modality === 'video' ? UNCERTAIN_OUTCOME_TIMEOUT_MS - VIDEO_RECEIPT_GRACE_MS : null;
+      await cx.query(`UPDATE tv_video_orders
+        SET uncertain_since=GREATEST(COALESCE(uncertain_since,now()), now()-$2*interval '1 ms'),
+            inspect_at=now()+interval '10 seconds'
+        WHERE idempotency_key=$1 AND status IN ('submitting','queued','running','cancelling')`,
+        [order.idempotency_key, maxPriorMs]);
+    } else {
+      await cx.query(`UPDATE tv_video_orders SET uncertain_since=COALESCE(uncertain_since,now())
+        WHERE idempotency_key=$1 AND status IN ('submitting','queued','running','cancelling')`,
+        [order.idempotency_key]);
+    }
   });
 }
 
@@ -1155,13 +1180,30 @@ async function persist(
       && Boolean(order.task_id)
       && response.status >= 400 && response.status < 500
       && ![401, 403, 408, 429].includes(response.status);
-    // A receipt 404 can mean a fingerprint mismatch. It never authorizes a fresh submission.
     const unconfirmed = { code: 'GENERATION_RESULT_UNCONFIRMED', message: failure.message };
+    // A fallback fingerprint can miss a paid request with runtime media. Count only explicit
+    // misses for the actual POST. The persisted poll marker survives worker handoffs and is
+    // overwritten by any other outcome. Never replay the POST or rotate the key here.
+    if (phase === 'poll' && modality === 'video' && !order.task_id && order.receiptSubmittedAt !== undefined
+      && response.status === 404 && rawCode === 'video_submission_not_found' && payload
+      && !responseTaskId(payload) && !hasConflictingReceiptEvidence(payload)) {
+      if (order.prior_error_code === VIDEO_RECEIPT_MISS && (order.uncertain_ms ?? 0) >= VIDEO_RECEIPT_GRACE_MS
+        && Date.now() - order.receiptSubmittedAt >= VIDEO_RECEIPT_GRACE_MS) {
+        return finish(db, order, 'failed', null, services, { modality }, {
+          code: rawCode, message: 'Video submission not found. Check the original request before a manual retry.',
+        }, phase);
+      }
+      return recordUncertainOutcome(db, order, services, modality, {
+        code: VIDEO_RECEIPT_MISS, message: 'Waiting for the original video submission receipt.',
+      }, phase, unconfirmed);
+    }
     if (terminalSubmit4xx || terminalPoll4xx) {
       await finish(db, order, 'failed', order.task_id, services, { modality }, terminalSubmit4xx ? failure : unconfirmed, phase);
       return;
     }
-    await recordUncertainOutcome(db, order, services, modality, failure, phase, unconfirmed);
+    // Reserve the streak marker for a validated receipt poll, even if upstream echoes it.
+    const pending = failure.code.trim() === VIDEO_RECEIPT_MISS ? unconfirmed : failure;
+    await recordUncertainOutcome(db, order, services, modality, pending, phase, unconfirmed);
     return;
   }
   const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
@@ -1278,7 +1320,7 @@ async function persist(
   if (!id || id === '.' || id === '..') {
     await recordUncertainOutcome(db, order, services, modality, {
       code: 'INVALID_UPSTREAM_TASK', message: 'Generation returned a missing or mismatched task ID.',
-    });
+    }, modality === 'video' ? phase : 'poll');
     return;
   }
   if (['succeeded', 'failed', 'cancelled'].includes(state)) {
@@ -1440,6 +1482,12 @@ async function send(
   quoteCapabilities?: Step['quoteCapabilities'],
 ): Promise<number | SubmitOutcome | undefined> {
   await saveReceiptRef(services, order, order.idempotency_key, body);
+  // Tag only an ambiguous POST, after any pre-billing adaptation. The order clock may
+  // include time spent waiting for capacity or uploading assets before this attempt.
+  let submitted = { key: order.idempotency_key, body, at: Date.now() };
+  const rememberVideoPost = async () => {
+    if (modality === 'video') await saveReceiptRef(services, order, submitted.key, submitted.body, submitted.at);
+  };
   let response: Response;
   try {
     response = await api.submit(order, order.idempotency_key, body, modality, {
@@ -1448,6 +1496,7 @@ async function send(
       defer429Log: Boolean(services),
     });
   } catch (error) {
+    await rememberVideoPost();
     await recordUncertainOutcome(db, order, services, modality, requestFailure(error), 'submit');
     if (!services) throw error;
     return;
@@ -1483,6 +1532,7 @@ async function send(
       const suffix = modality === 'image' ? 'profile-adapt' : modality === 'video' ? 'video-adapt' : 'text-fallback';
       const adaptedKey = `${order.idempotency_key}:${suffix}`;
       await saveReceiptRef(services, order, adaptedKey, adaptedBody);
+      submitted = { key: adaptedKey, body: adaptedBody, at: Date.now() };
       try {
         response = await api.submit(order, adaptedKey, adaptedBody, modality, {
           jobId: order.job_id,
@@ -1490,6 +1540,7 @@ async function send(
           defer429Log: Boolean(services),
         });
       } catch (error) {
+        await rememberVideoPost();
         await recordUncertainOutcome(db, order, services, modality, requestFailure(error), 'submit');
         if (!services) throw error;
         return;
@@ -1600,6 +1651,7 @@ async function send(
     return { jobId: order.job_id, submitted: false, retryAfterSec };
   }
   await persistResponse(db, order, response, services, modality, 'submit');
+  if (order.pendingReconciliation) await rememberVideoPost();
   if (services) return;
   if (order.status === 'failed') return { jobId: order.job_id, submitted: false, rejected: 'upstream_rejected' };
   if (order.pendingReconciliation) throw new Error('Upstream media submission could not be confirmed');

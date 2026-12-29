@@ -3,7 +3,7 @@ import { toastErrorMessage } from "./ui/toastErrorMessage";
 import { useI18n } from "../i18n/I18n";
 import { systemMessage } from "../i18n/systemMessages";
 import type { AppToast } from '../utils/studioHelpers';
-import { RiArrowGoBackLine, RiCheckboxCircleFill, RiCloseLine, RiErrorWarningLine } from "open-design-ui/icons";
+import { RiArrowGoBackLine, RiCheckLine, RiCloseLine, RiErrorWarningLine } from "open-design-ui/icons";
 interface StudioToastProps {
   action?: AppToast['action'];
   pending?: boolean;
@@ -25,7 +25,13 @@ export function StudioToast({ message, tone, presentation, leaving, onDismiss, s
     {onDismiss && <Button variant="plain" type="button" className="hf-toast-action" disabled={pending || leaving} aria-label={t('Dismiss notification')} onClick={onDismiss}><RiCloseLine size={14} /></Button>}
   </>;
   const icon = (
-    (isError ? <RiErrorWarningLine size={15} className="hf-toast-icon" aria-hidden="true" /> : <RiCheckboxCircleFill size={15} className="hf-toast-icon" aria-hidden="true" />)
+    <span className="hf-toast-badge" aria-hidden="true">
+      {isError ? (
+        <RiErrorWarningLine size={12} className="hf-toast-icon" aria-hidden="true" />
+      ) : (
+        <RiCheckLine size={12} className="hf-toast-icon" aria-hidden="true" />
+      )}
+    </span>
   );
   return (
     <div

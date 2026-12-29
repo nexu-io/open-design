@@ -24,6 +24,53 @@ import { QUEUE_NAMES, type QueueName } from '../contracts/jobs.ts';
 import { createBullMqJobWaitHistogram, observeBullMqJobWait, type BullMqClaimedJobTiming } from './bullmq-job-wait.ts';
 import { collectBullMqQueueDepth, type BullMqQueueCollectorTarget } from './bullmq-queue-depth.ts';
 export type { BullMqQueueCollectorTarget } from './bullmq-queue-depth.ts';
+import { createChannelsMetricsSuite } from './channels-metrics.ts';
+export {
+  CHANNEL_BOT_TEST_OUTCOMES,
+  CHANNEL_BOT_TEST_REASONS,
+  CHANNEL_CALLBACK_OUTCOMES,
+  CHANNEL_CALLBACK_REASONS,
+  CHANNEL_CRYPTO_ERROR_REASONS,
+  CHANNEL_CRYPTO_OPERATIONS,
+  CHANNEL_GATEWAY_EVENTS,
+  CHANNEL_INBOUND_OUTCOMES,
+  CHANNEL_INBOUND_REASONS,
+  CHANNEL_METRIC_PLATFORMS,
+  CHANNEL_PAIRING_OUTCOMES,
+  CHANNEL_TURNJOB_DURATION_BUCKETS_SECONDS,
+  CHANNEL_TURNJOB_FAILURE_CODES,
+  CHANNEL_TURNJOB_OUTCOMES,
+  CHANNEL_TURNJOB_QUEUE_STATES,
+  normalizeChannelBotTestOutcome,
+  normalizeChannelBotTestReason,
+  normalizeChannelCallbackOutcome,
+  normalizeChannelCallbackReason,
+  normalizeChannelCryptoErrorReason,
+  normalizeChannelCryptoOperation,
+  normalizeChannelGatewayEvent,
+  normalizeChannelInboundOutcome,
+  normalizeChannelInboundReason,
+  normalizeChannelMetricPlatform,
+  normalizeChannelPairingOutcome,
+  normalizeChannelTurnJobFailureCode,
+  normalizeChannelTurnJobOutcome,
+  type ChannelBotTestOutcome,
+  type ChannelBotTestReason,
+  type ChannelCallbackOutcome,
+  type ChannelCallbackReason,
+  type ChannelCryptoErrorReason,
+  type ChannelCryptoOperation,
+  type ChannelGatewayEvent,
+  type ChannelInboundOutcome,
+  type ChannelInboundReason,
+  type ChannelMetricPlatform,
+  type ChannelPairingOutcome,
+  type ChannelsMetricsCollectorTarget,
+  type ChannelsTurnJobMetricsSnapshot,
+  type ChannelTurnJobFailureCode,
+  type ChannelTurnJobOutcome,
+  type ChannelTurnJobQueueState,
+} from './channels-metrics.ts';
 
 export const metricsRegistry = new Registry();
 export const METRICS_CONTENT_TYPE = metricsRegistry.contentType;
@@ -1516,9 +1563,43 @@ export function isMetricsScrapeAuthorized(options: {
   return isInternalMetricsHost(host);
 }
 
+const channelsMetricsSuite = createChannelsMetricsSuite(metricsRegistry, METRIC_NAME_PREFIX);
+export const {
+  channelGatewayEventsTotal,
+  channelInboundTotal,
+  channelBotTestTotal,
+  channelPairingTotal,
+  channelTurnJobTerminalTotal,
+  channelCallbackDeliveriesTotal,
+  channelCryptoErrorsTotal,
+  channelTurnJobDurationSeconds,
+  odiTurnDurationSeconds,
+  odiBrainLlmDurationSeconds,
+  odiToolCallDurationSeconds,
+  channelGatewayConnected,
+  channelTurnJobQueueDepth,
+  channelTurnJobOldestQueuedSeconds,
+  channelTurnJobOldestRunningSeconds,
+  channelTurnJobHeartbeatStaleCount,
+  channelCallbackOldestDueSeconds,
+  registerChannelsMetricsCollector,
+  collectChannelsMetrics,
+  recordChannelGatewayEvent,
+  recordChannelInbound,
+  recordChannelBotTest,
+  recordChannelPairing,
+  recordChannelTurnJobTerminal,
+  recordChannelCallbackDelivery,
+  recordChannelCryptoError,
+  recordOdiTurnDuration,
+  recordOdiBrainLlmDuration,
+  recordOdiToolCallDuration,
+} = channelsMetricsSuite;
+
 export function resetMetricsForTests(): void {
   metricsRegistry.resetMetrics();
   initializeTurnCounters();
   initializeMcpRecoveryFailureCounters();
   initializeCloudProductMonitoringCounters();
+  channelsMetricsSuite.initializeChannelMetricsCounters();
 }

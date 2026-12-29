@@ -4,6 +4,7 @@ import {
   AUTH_POPUP_MESSAGE_TYPE,
   AUTH_POPUP_STORAGE_KEY,
   sanitizeAuthPopupAttemptId,
+  type AuthPopupResultMessage,
   type AuthPopupStatus,
 } from '../../shared/auth-popup.ts';
 import { assertSafeReturnTo, randomBase64Url, sha256Hex } from './store.ts';
@@ -47,7 +48,7 @@ export function studioLoginScript(state: string, scope?: string): string {
 // A 302 never runs browser code. Publish in the same-origin document before leaving it.
 export function redirectWithAccountSwitch(
   headers: Headers, destination: string, script: string,
-  hosted?: { apiOrigin: string; errorPath: string },
+  hosted?: { apiOrigin: string; errorPath: string; targetOrigin: string; attemptId?: string },
 ): Response {
   const nonce = randomBase64Url(18);
   headers.set('Content-Type', 'text/html; charset=utf-8');
@@ -65,7 +66,13 @@ window.location.replace(${serializeScriptJson(destination)});`;
       const response = await fetch(${serializeScriptJson(amrAccountResolveUrl(hosted.apiOrigin))}, {
         credentials: 'include', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000)
       });
-      if (!response.ok || !(await response.json()).current?.appUserId) throw new Error();
+      if (!response.ok) throw new Error();
+      const account = await response.json();
+      if (account.current === null && account.signInHint === 'github_email_unverified') {
+        ${popupResultScript({ ...hosted, status: 'provider-error', signInHint: 'github_email_unverified' })}
+        return;
+      }
+      if (!account.current?.appUserId) throw new Error();
     } catch {
       window.location.replace(${serializeScriptJson(hosted.errorPath)});
       return;
@@ -77,35 +84,28 @@ window.location.replace(${serializeScriptJson(destination)});`;
 <noscript><meta http-equiv="refresh" content="0;url=${escapeHtmlAttr(destination)}"></noscript>`, { headers });
 }
 
-export function renderAuthPopupCallbackResponse(options: {
+interface PopupResult {
   readonly status: AuthPopupStatus;
+  readonly signInHint?: AuthPopupResultMessage['signInHint'];
   readonly attemptId?: string;
   readonly targetOrigin: string;
-  readonly returnTo: string;
   readonly switchScript?: string;
-  readonly httpStatus?: number;
-  readonly headers?: Headers;
-}): Response {
-  const safeReturnTo = assertSafeReturnTo(options.returnTo);
-  const safeAttemptId = sanitizeAuthPopupAttemptId(options.attemptId);
-  const nonce = randomBase64Url(18);
-  const title =
-    options.status === 'success'
-      ? 'Sign-in complete'
-      : options.status === 'cancelled'
-        ? 'Sign-in cancelled'
-        : 'Sign-in failed';
-  const copy =
-    options.status === 'success'
-      ? 'You are signed in. This window will close automatically.'
-      : options.status === 'cancelled'
-        ? 'Sign-in was cancelled. You can close this window.'
-        : 'We could not complete sign-in. You can close this window and try again.';
+}
 
+function popupResultScript(options: PopupResult) {
+  const safeAttemptId = sanitizeAuthPopupAttemptId(options.attemptId);
   const attemptField = safeAttemptId ? `, attemptId: ${serializeScriptJson(safeAttemptId)}` : '';
-  const scriptBody = `(() => {
+  const hintField = options.signInHint ? `, signInHint: ${serializeScriptJson(options.signInHint)}` : '';
+  // Before OIDC starts, deliver the hint in memory only. Do not write a
+  // provider rejection to persistent browser storage.
+  const storageSignal = options.status === 'provider-error' && options.signInHint ? '' : `
+  try {
+    window.localStorage.setItem(${serializeScriptJson(AUTH_POPUP_STORAGE_KEY)}, JSON.stringify(payload));
+    window.localStorage.removeItem(${serializeScriptJson(AUTH_POPUP_STORAGE_KEY)});
+  } catch {}`;
+  return `(() => {
   ${options.switchScript ?? ''}
-  const payload = { type: ${serializeScriptJson(AUTH_POPUP_MESSAGE_TYPE)}, status: ${serializeScriptJson(options.status)}${attemptField}, ts: Date.now() };
+  const payload = { type: ${serializeScriptJson(AUTH_POPUP_MESSAGE_TYPE)}, status: ${serializeScriptJson(options.status)}${attemptField}${hintField}, ts: Date.now() };
   const targetOrigin = ${serializeScriptJson(options.targetOrigin)};
   let deliveredToOpener = false;
   try {
@@ -121,10 +121,7 @@ export function renderAuthPopupCallbackResponse(options: {
       channel.close();
     }
   } catch {}
-  try {
-    window.localStorage.setItem(${serializeScriptJson(AUTH_POPUP_STORAGE_KEY)}, JSON.stringify(payload));
-    window.localStorage.removeItem(${serializeScriptJson(AUTH_POPUP_STORAGE_KEY)});
-  } catch {}
+${storageSignal}
   try { window.close(); } catch {}
   if (!deliveredToOpener && ${serializeScriptJson(options.status === 'success')}) {
     window.setTimeout(() => {
@@ -135,7 +132,29 @@ export function renderAuthPopupCallbackResponse(options: {
     }, 350);
   }
 })();`;
+}
 
+export function renderAuthPopupCallbackResponse(options: PopupResult & {
+  readonly returnTo: string;
+  readonly httpStatus?: number;
+  readonly headers?: Headers;
+}): Response {
+  const safeReturnTo = assertSafeReturnTo(options.returnTo);
+  const nonce = randomBase64Url(18);
+  const title =
+    options.status === 'success'
+      ? 'Sign-in complete'
+      : options.status === 'cancelled'
+        ? 'Sign-in cancelled'
+        : 'Sign-in failed';
+  const copy =
+    options.status === 'success'
+      ? 'You are signed in. This window will close automatically.'
+      : options.status === 'cancelled'
+        ? 'Sign-in was cancelled. You can close this window.'
+        : 'We could not complete sign-in. You can close this window and try again.';
+
+  const scriptBody = popupResultScript(options);
   const html = `<!doctype html>
 <html lang="en">
 <head>

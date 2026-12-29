@@ -37,7 +37,7 @@ function makeConfig(overrides: Record<string, string | undefined> = {}): AppConf
   });
 }
 
-async function createOidcHarness(options: { gateway?: Record<string, string>; motionLane?: boolean; failTokenExchange?: boolean; configOverrides?: Record<string, string | undefined> } = {}) {
+async function createOidcHarness(options: { gateway?: Record<string, string>; motionLane?: boolean; failTokenExchange?: boolean; rejection?: () => Response | undefined; configOverrides?: Record<string, string | undefined> } = {}) {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const publicJwk = await exportJWK(publicKey);
   const kid = 'popup-test-kid-1';
@@ -70,6 +70,8 @@ async function createOidcHarness(options: { gateway?: Record<string, string>; mo
       },
       jwks,
       fetcher: async () => {
+        const rejection = options.rejection?.();
+        if (rejection) return rejection;
         if (options.failTokenExchange) {
           return new Response(JSON.stringify({ error: 'temporarily_unavailable' }), { status: 500 });
         }
@@ -881,6 +883,116 @@ describe('Hosted OIDC retries keep a tracking opt-out across hops and unconfirme
       assert.equal(new URL(href, APP_ORIGIN).searchParams.get('tracking'), 'off');
       const next = await app.request(href, { headers: { Cookie: STALE_DEVICE } });
       assertUntracked(new URL(next.headers.get('location')!));
+    }
+  });
+});
+
+describe('GitHub email verification recovery', () => {
+  const hint = { error: 'invalid_grant', signInHint: 'github_email_unverified' };
+  const english = "Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.";
+  const chinese = '你的 GitHub 邮箱还没验证。请先在 GitHub 验证邮箱，再重新登录；也可以改用这个邮箱收验证码登录。';
+
+  it('shows localized recovery only for an authenticated invalid_grant hint and preserves the retry destination', async () => {
+    const { app, startLogin, store } = await createOidcHarness({ rejection: () => Response.json(hint, { status: 400 }) });
+    for (const [language, copy] of [['en', english], ['fr;q=0.2,zh;q=0.8', chinese]]) {
+      const { state, txCookie } = await startLogin('/auth/login?returnTo=%2Fstudio');
+      const res = await app.request('/auth/callback?code=rejected&state=' + state, {
+        headers: { Accept: 'text/html', 'Accept-Language': language, Cookie: 'om_oidc_tx=' + txCookie },
+      });
+      assert.equal(res.status, 401);
+      const html = await res.text();
+      assert.ok(html.replaceAll('&#39;', "'").includes(copy));
+      assert.match(html, /prompt=login&amp;returnTo=%2Fstudio/);
+      assert.equal(store.sessions.size, 0);
+    }
+  });
+
+  it('keeps generic errors for legacy, malformed, unrelated and query-supplied hints', async () => {
+    let response: Response;
+    const { app, startLogin } = await createOidcHarness({ rejection: () => response });
+    for (response of [
+      Response.json({ error: 'invalid_grant', error_description: 'Email verification is required.' }, { status: 400 }),
+      Response.json({ ...hint, error: 'invalid_client' }, { status: 400 }),
+      new Response('not JSON', { status: 400 }),
+      Response.json(hint, { status: 503 }),
+    ]) {
+      const { state, txCookie } = await startLogin('/auth/login');
+      const res = await app.request('/auth/callback?code=bad&signInHint=github_email_unverified&state=' + state, {
+        headers: { Accept: 'text/html', Cookie: 'om_oidc_tx=' + txCookie },
+      });
+      const html = await res.text();
+      assert.match(html, response.status === 503 ? /Please try again in a moment/ : /We could not sign you in/);
+      assert.doesNotMatch(html, /GitHub|github_email_unverified/);
+    }
+  });
+
+  it('carries only the recovery hint through a bound popup error', async () => {
+    const { app, startLogin } = await createOidcHarness({
+      rejection: () => Response.json({ ...hint, email: 'private@example.test' }, { status: 400 }),
+    });
+    const { state, txCookie } = await startLogin('/auth/login?popup=1&popup_id=popup_example');
+    const res = await app.request('/auth/callback?code=bad&state=' + state, { headers: { Cookie: 'om_oidc_tx=' + txCookie } });
+    const html = await res.text();
+    assert.match(html, /status: "error", attemptId: "popup_example", signInHint: "github_email_unverified"/);
+    assert.doesNotMatch(html, /private@example/);
+  });
+
+  it('cancels only the matching hosted transaction once and never clears another login', async () => {
+    const site = 'https://studio.example.test';
+    const gateway = { host: 'gateway.example.test', 'x-od-public-origin': site };
+    const { app, config, store } = await createOidcHarness({ gateway, configOverrides: {
+      APP_MERGED_SITE_ORIGIN: site, APP_MERGED_SITE_GATEWAY_HOST: gateway.host, APP_MERGED_SITE_PASSTHROUGH: 'true',
+      STUDIO_CSP_ENFORCE_ORIGIN: site, STUDIO_HOSTED_POPUP_ORIGIN: site, TRUST_PROXY_HOPS: '1',
+      PREVIEW_PUBLIC_ORIGIN: 'https://preview.example.test', OPENDESIGN_API_URL: 'https://idp.example.test',
+    } });
+    const start = async (id: string) => {
+      const res = await app.request('/auth/login?popup=1&prompt=none&popup_id=' + id, { headers: gateway });
+      const tx = extractCookieValue(res.headers.getSetCookie(), 'om_oidc_tx');
+      assert.ok(tx);
+      return 'om_oidc_tx=' + tx;
+    };
+    const cancel = (id: string, cookie: string, origin = config.APP_PUBLIC_ORIGIN) =>
+      app.request('/auth/popup-cancel', {
+        method: 'POST', headers: { ...gateway, cookie, origin, 'x-studio-popup-id': id },
+      });
+    const first = await start('studio_first');
+    const next = await start('studio_next');
+    assert.equal((await cancel('studio_next', next, 'https://other.example.test')).status, 403);
+    assert.equal((await cancel('studio_first', next)).headers.has('set-cookie'), false);
+    assert.equal((await cancel('studio_next', first)).headers.has('set-cookie'), false);
+    const result = await cancel('studio_next', next);
+    assert.equal(result.status, 204);
+    assert.equal(extractCookieValue(result.headers.getSetCookie(), 'om_oidc_tx'), '');
+    assert.equal(extractCookieValue(result.headers.getSetCookie(), SESSION_COOKIE_NAME), null);
+    assert.equal((await cancel('studio_next', next)).headers.has('set-cookie'), false);
+    assert.equal(store.sessions.size, 0);
+  });
+
+  it('reports a confirmed hosted rejection before OIDC and keeps missing accounts generic', async () => {
+    const site = 'https://studio.example.test';
+    const gateway = { host: 'gateway.example.test', 'x-od-public-origin': site };
+    const { app, store } = await createOidcHarness({ gateway, configOverrides: {
+      APP_MERGED_SITE_ORIGIN: site, APP_MERGED_SITE_GATEWAY_HOST: gateway.host, APP_MERGED_SITE_PASSTHROUGH: 'true',
+      STUDIO_CSP_ENFORCE_ORIGIN: site, STUDIO_HOSTED_POPUP_ORIGIN: site, TRUST_PROXY_HOPS: '1',
+      PREVIEW_PUBLIC_ORIGIN: 'https://preview.example.test', OPENDESIGN_API_URL: 'https://idp.example.test',
+    } });
+    const res = await app.request('/auth/login?popup=1&prompt=none&popup_id=studio_example', { headers: gateway });
+    const script = /<script nonce="[^"]+">([\s\S]*?)<\/script>/.exec(await res.text())![1];
+    for (const signInHint of [hint.signInHint, undefined]) {
+      const events: string[] = [];
+      await runInNewContext(script, {
+        AbortSignal,
+        fetch: async () => Response.json({ current: null, signInHint }),
+        window: {
+          location: { replace(url: string) { events.push(url); } },
+          opener: { postMessage(msg: { signInHint: string; attemptId: string }, origin: string) {
+            events.push(origin, msg.attemptId, msg.signInHint);
+          } },
+        },
+      });
+      if (signInHint) assert.deepEqual(events, [site, 'studio_example', signInHint]);
+      else assert.match(events[0], /auth\/popup-error\/studio_example$/);
+      assert.equal(store.sessions.size, 0);
     }
   });
 });

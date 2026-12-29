@@ -73,6 +73,12 @@ export function hostedPopupClient(signal: AbortSignal, fetcher: typeof fetch = f
       if (url.origin !== providerOrigins[provider] || url.username || url.password) throw new Error('Invalid provider');
       return url.href;
     },
+    async cancel(id: string) {
+      await runWithRequestTimeout(requestSignal => fetcher(publicUrl('/auth/popup-cancel'), {
+        method: 'POST', headers: { 'x-studio-popup-id': id }, credentials: 'same-origin',
+        cache: 'no-store', redirect: 'error', signal: requestSignal,
+      }), 3000, signal);
+    },
     async ready(id: string) {
       return runWithRequestTimeout(async requestSignal => {
         const response = await fetcher(publicUrl('/auth/session'), {

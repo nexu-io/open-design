@@ -2,6 +2,7 @@ import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import {
   LANDING_LOCALE_QUERY_PARAM,
   LANDING_LOCALE_STORAGE_KEY,
+  LEGACY_LOCALE_QUERY_PARAM,
   LOCALE_STORAGE_KEY,
   landingLocaleToStudioLocale,
   readInitialLocaleChoice,
@@ -33,8 +34,9 @@ export function syncStartupLocalePreference(): void {
     try {
       if (typeof location !== 'undefined' && typeof history !== 'undefined' && typeof history.replaceState === 'function') {
         const params = new URLSearchParams(location.search);
-        if (params.has(LANDING_LOCALE_QUERY_PARAM)) {
+        if (params.has(LANDING_LOCALE_QUERY_PARAM) || params.has(LEGACY_LOCALE_QUERY_PARAM)) {
           params.delete(LANDING_LOCALE_QUERY_PARAM);
+          params.delete(LEGACY_LOCALE_QUERY_PARAM);
           const nextSearch = params.toString();
           const nextUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ''}${location.hash}`;
           history.replaceState(history.state, '', nextUrl);

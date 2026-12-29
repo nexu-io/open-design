@@ -1,6 +1,11 @@
 // Keep this module independent of the catalog: the browser installs URL translation before loading Studio.
 export const specialtyStudios = ['game', 'tv', 'shorts', 'marketing', 'ads', 'explainer', '3d'] as const;
-const studios = new Set<string>([...specialtyStudios, 'motion', 'cinema', 'design', 'sound', 'audio']);
+/**
+ * Studios whose home route lives canonically at `/studios/<id>` while preserving
+ * non-home subpaths (such as `/design/projects/:projectId`) unchanged.
+ */
+const canonicalStudioHomes = new Set<string>(['motion', 'design']);
+const studios = new Set<string>([...specialtyStudios, ...canonicalStudioHomes, 'cinema', 'sound', 'audio']);
 
 export function isStudioHome(path: string): boolean {
   return /^\/[^/]+\/?$/.test(path) && studios.has(path.split('/')[1]);
@@ -21,6 +26,9 @@ export function internalStudioPath(input: string): string {
   if (/^\/mcp\/(?=[?#]|$)/.test(input)) return '/mcp-setup' + input.slice(5);
   const segment = input.split(/[/?#]/, 2)[1];
   if (specialtyStudios.some(id => id === segment)) {
+    return '/studios' + input.replace(/^\/([^/?#]+)\/(?=[?#]|$)/, '/$1');
+  }
+  if (canonicalStudioHomes.has(segment) && /^\/[^/?#]+\/?(?=[?#]|$)/.test(input)) {
     return '/studios' + input.replace(/^\/([^/?#]+)\/(?=[?#]|$)/, '/$1');
   }
   return input;

@@ -1603,16 +1603,12 @@ export async function dispatchPilotTvTool(
         const explicitStitchIntent = !isRetakeAction && (subAction === 'stitch' || stage === 'stitch' || stitchOnly);
         const effectiveStageForDryRun: TvInternalQuotePreviewRequest['stage'] | undefined =
           explicitStitchIntent ? 'stitch' : stage;
-        const batchId =
+        const requestedBatchId =
           typeof rawBatchId === 'string' && rawBatchId.trim()
             ? rawBatchId.trim()
             : typeof rawBatchId === 'number' && Number.isFinite(rawBatchId)
               ? String(rawBatchId)
-              : effectiveStageForDryRun
-                ? `stage-${effectiveStageForDryRun}`
-                : stage
-                  ? `stage-${stage}`
-                  : 'stage-default';
+              : effectiveStageForDryRun ? `stage-${effectiveStageForDryRun}` : undefined;
         const rawNodeIdInput = params.nodeId;
         if (rawNodeIdInput !== undefined && (typeof rawNodeIdInput !== 'string' || !rawNodeIdInput.trim())) {
           throw new ToolInputError(
@@ -1823,7 +1819,7 @@ export async function dispatchPilotTvTool(
             projectId,
             canvasId,
             expectedRevision,
-            batchId,
+            batchId: requestedBatchId ?? 'stage-default',
             ...(effectiveStageForDryRun ? { stage: effectiveStageForDryRun } : {}),
             ...(nodeId ? { nodeId } : {}),
             ...(nodeIds ? { nodeIds } : {}),
@@ -2069,18 +2065,6 @@ export async function dispatchPilotTvTool(
           port.getQuoteStatus(actor, { projectId, quoteId }),
         ]);
 
-        if (liveCanvas.revision !== expectedRevision) {
-          throw new CloudError(
-            'VERSION_CONFLICT',
-            `REVISION_CONFLICT: Canvas revision changed (expected ${expectedRevision}, actual ${liveCanvas.revision}). Re-quote before running paid production.`,
-            {
-              status: 409,
-              applied: false,
-              details: { legacyCode: 'REVISION_CONFLICT', expectedRevision, currentRevision: liveCanvas.revision, queuedJobs: 0 },
-            },
-          );
-        }
-
         if (!liveQuote || liveQuote.confirmed !== true) {
           throw new CloudError(
             'FORBIDDEN',
@@ -2146,15 +2130,21 @@ export async function dispatchPilotTvTool(
                 return remaining.length > 0 ? remaining : nodeIds;
               })()
             : undefined;
-        // For retakes against a confirmed batch or subset quote, bind the fingerprint to the confirmed quote scope
-        // (supports both decoded `liveQuote.nodeIds` and legacy `"subset:..."` in `liveQuote.nodeId`).
+        // Only preview defaults to stage-default. Paid execution binds omitted selectors to the
+        // confirmed batch and scope, including legacy "subset:..." scopes. Retakes use the batch scope.
+        if (requestedBatchId === undefined && (rawBatchId !== undefined || params.stage !== undefined)) {
+          throw new ToolInputError('Supply a valid batchId or stage, or omit both to use the confirmed batch.', 'batchId', 'invalid_format');
+        }
+        const batchId = requestedBatchId ?? liveQuote.batchId;
         const confirmedQuoteScope =
           Array.isArray(liveQuote.nodeIds) && liveQuote.nodeIds.length > 0
             ? canonicalQuoteNodeScope(undefined, liveQuote.nodeIds, allPricedIds)
             : liveQuote.nodeId;
-        const quoteScope = isRetake
+        // On retakes nodeId can name the target, but explicit nodeIds still select the quoted batch.
+        const scopeNodeId = isRetake ? undefined : nodeId;
+        const quoteScope = scopeNodeId === undefined && nodeIds === undefined
           ? confirmedQuoteScope
-          : canonicalQuoteNodeScope(nodeId, filteredExecutionNodeIds, allPricedIds);
+          : canonicalQuoteNodeScope(scopeNodeId, isRetake ? nodeIds : filteredExecutionNodeIds, allPricedIds);
         const expectedFingerprint = computeTvQuoteFingerprint({
           projectId,
           canvasId,
@@ -2165,20 +2155,29 @@ export async function dispatchPilotTvTool(
           ...(typeof liveCanvas.rawGraphText === 'string' ? { rawGraphText: liveCanvas.rawGraphText } : {}),
         });
 
-        if (
-          liveQuote.canvasId !== canvasId
-          || liveQuote.expectedRevision !== expectedRevision
-          || liveQuote.batchId !== batchId
-          || liveQuote.inputFingerprint !== expectedFingerprint
-        ) {
+        const mismatches: string[] = [];
+        if (liveQuote.canvasId !== canvasId) mismatches.push('canvasId');
+        if (liveQuote.expectedRevision !== expectedRevision || liveCanvas.revision !== expectedRevision) {
+          mismatches.push('expectedRevision');
+        }
+        if (liveQuote.batchId !== batchId) mismatches.push('batchId');
+        if (quoteScope !== confirmedQuoteScope) mismatches.push('nodeIds');
+        if (liveQuote.inputFingerprint !== expectedFingerprint && !mismatches.length) {
+          mismatches.push('canvas_inputs');
+        }
+        if (mismatches.length) {
           throw new CloudError(
             'VERSION_CONFLICT',
-            'QUOTE_FINGERPRINT_MISMATCH: Canvas inputs changed after confirmation; request a new quote before spending credits.',
+            `QUOTE_FINGERPRINT_MISMATCH: Confirmed quote differs on ${mismatches.join(', ')}. Check the confirmed parameters or request a new quote before spending credits.`,
             {
               status: 409,
               applied: false,
               details: {
                 legacyCode: 'QUOTE_FINGERPRINT_MISMATCH',
+                mismatches,
+                expectedRevision,
+                currentRevision: liveCanvas.revision,
+                confirmedRevision: liveQuote.expectedRevision,
                 quoteId,
                 expectedFingerprint,
                 confirmedFingerprint: liveQuote.inputFingerprint,

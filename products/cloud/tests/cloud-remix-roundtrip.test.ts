@@ -41,7 +41,10 @@ function remixQuery(entry: string) {
 async function listen(t: TestContext, handler: RequestListener) {
   const server = createServer(handler);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  t.after(() => new Promise<void>(resolve => {
+    server.close(() => resolve());
+    server.closeAllConnections?.();
+  }));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
@@ -116,7 +119,14 @@ async function shelfConfig(t: TestContext) {
 
 test('cloud routes play the selected publication, copy it to Shelf once and play workspace-owned edits', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'cloud-remix-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(async () => {
+    try {
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 25 });
+    } catch (err) {
+      // Do not abort subsequent t.after(server.close) hooks if an unawaited warmup task is still writing to root.
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOTEMPTY') throw err;
+    }
+  });
   const cache = path.join(root, 'prism');
   const config = await shelfConfig(t);
   const internal = 'https://prism-files.example.test';

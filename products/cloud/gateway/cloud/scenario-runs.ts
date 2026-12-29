@@ -296,6 +296,7 @@ export async function indexAndWriteBackPilotTurnOutputs(params: {
           const reconciled = reconcilePilotOutputArtifacts({
             chat: params.chat,
             listedFiles,
+            receipts,
             committedRevision: committed ?? listedRevision,
             outputsBeforeTurn,
             turnArtifactIds: params.turnArtifactIds,

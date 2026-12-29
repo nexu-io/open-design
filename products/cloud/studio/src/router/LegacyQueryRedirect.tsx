@@ -43,6 +43,8 @@ const MIGRATED_LEGACY_QUERY_PAGES = new Set([
   'explore',
   'motion',
   'settings',
+  'odi',
+  'channels',
   'editor',
   'api',
 ]);
@@ -72,7 +74,7 @@ export function resolveLegacyQueryRedirect(
   const gameTarget = gameBookmarkRedirect(normalizedPath, search, hash);
   if (gameTarget) return gameTarget;
   if (normalizedPath === '/design/prototype' || normalizedPath === '/design/prototype/') {
-    return `/design${search}${hash}`;
+    return `/studios/design${search}${hash}`;
   }
   if (normalizedPath !== '/') return null;
 

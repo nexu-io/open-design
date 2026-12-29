@@ -103,9 +103,14 @@ it('serves Studio, Motion, assets and OIDC on one prefix and keeps legacy respon
 
 it('signs the public billing destination and measures its full length', () => {
   const req = new Request('https://app.example.test/auth/upgrade-handoff', { headers });
-  for (const path of ['/motion', '/studios/game', '/studios/game/play/a', '/editor/b']) {
-    assert.equal(publicBillingReturn(config, req, '/studio' + path + '?task=t&token=x'),
-      MERGED_ORIGIN + '/studio' + path + '?task=t&billingReturn=1');
+  for (const [input, expected] of [
+    ['/motion', '/motion'],
+    ['/studios/game', '/game/'],
+    ['/studios/game/play/a', '/game/play/a'],
+    ['/editor/b', '/editor/b'],
+  ] as const) {
+    assert.equal(publicBillingReturn(config, req, '/studio' + input + '?task=t&token=x'),
+      MERGED_ORIGIN + '/studio' + expected + '?task=t&billingReturn=1');
   }
   const max = 512 - (MERGED_ORIGIN + '/studio/game/?billingReturn=1').length;
   assert.equal(publicBillingReturn(config, req, '/game/' + 'a'.repeat(max))?.length, 512);
@@ -137,6 +142,7 @@ it('requires a distinct gateway and a single exact public origin before translat
   const app = new Hono();
   installMergedSite(app, { ...config, TRUST_PROXY_HOPS: 3 });
   app.get('/motion', c => c.text('internal'));
+  app.get('/studios/motion', c => c.text('canonical-internal'));
   app.get('/studio/motion', c => c.text('untranslated'));
   for (const incoming of [
     { ...marker, host: legacy },
@@ -151,7 +157,7 @@ it('requires a distinct gateway and a single exact public origin before translat
     assert.equal(await (await app.request('/motion', { headers: incoming })).text(), 'internal');
   }
   for (const incoming of [headers, { ...marker, host: gateway.toUpperCase() + ':443' }]) {
-    assert.equal(await (await app.request('/studio/motion', { headers: incoming })).text(), 'internal');
+    assert.equal(await (await app.request('/studio/motion', { headers: incoming })).text(), 'canonical-internal');
   }
   for (const origin of [undefined, 'https://wrong.example.test', MERGED_ORIGIN + '/', MERGED_ORIGIN + ', ' + MERGED_ORIGIN]) {
     const incoming = new Headers({ host: gateway });

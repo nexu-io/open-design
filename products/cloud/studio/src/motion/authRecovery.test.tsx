@@ -487,7 +487,12 @@ describe('authRecovery (A01 / A03)', () => {
 
       // 4. Route template allowlist strips emails/dynamic segments and malformed snapshots never throw.
       expect(normalizeRoutePathForTelemetry('/studios/tv/projects/alice%40example.com/Abc-123_XYZ')).toBe('/studios/tv/*');
+      expect(normalizeRoutePathForTelemetry('/studios/design?scene=deck')).toBe('/studios/design');
+      expect(normalizeRoutePathForTelemetry('/studios/motion?template=promo')).toBe('/studios/motion');
+      expect(normalizeRoutePathForTelemetry('/studios/ads')).toBe('/studios/ads');
       expect(normalizeRoutePathForTelemetry('/unknown-private/secret@corp.com')).toBe('other');
+      expect(recordAuthReturnExpectation({ returnTo: '/studios/design?scene=deck' })?.entryType).toBe('design');
+      clearAuthReturnExpectation();
       safeSessionStorage()?.setItem(
         AUTH_PENDING_DRAFT_KEY,
         JSON.stringify({ idempotencyKey: 'k1', action: 'generic', returnTo: '/explore', homeDraftSnapshot: { bad: true }, savedAt: Date.now() }),

@@ -37,15 +37,9 @@ import type { DesignExportStore, DesignFileStore, DesignRecordsByOwner, DesignRe
 import type { CloudAssetIndexCall } from '../src/mcp/tool-dispatcher.ts';
 import type { PilotTurnClaims } from '../src/auth/pilot-turn-token.ts';
 import type { RateLimitConsumer } from '../src/infra/request-rate-limit.ts';
-import type {
-  CloudTrackingBridgeActor,
-  CloudTrackingBridgeHooks,
-} from '../shared/cloud-tracking-bridge.ts';
+import type { CloudTrackingBridgeActor, CloudTrackingBridgeHooks } from '../shared/cloud-tracking-bridge.ts';
 import {
-  getCloudTrackingBridge,
-  installCloudTrackingBridgeHooks,
-  rememberCloudTrackingActorForDir,
-  runWithCloudTrackingActor,
+  getCloudTrackingBridge, installCloudTrackingBridgeHooks, rememberCloudTrackingActorForDir, runWithCloudTrackingActor,
 } from './cloud-tracking-context.ts';
 import { canonicalV2TurnId } from '../tracking/v2/contract.ts';
 import { CloudError } from '../src/contracts/errors.ts';
@@ -53,11 +47,7 @@ import { remixStateCustomization } from '../shared/game-remix-inject.ts';
 import { createPilotAuthorization } from './cloud/pilot/authorization.ts';
 import { setPilotCatalog, type PilotCatalog } from './cloud/pilot/catalog.ts';
 import { checkPilotDelivery } from './cloud/pilot/delivery.ts';
-import {
-  setPilotMediaTaskObserver,
-  type ObservedRemoteMediaTask,
-  type PilotMediaTaskObserver,
-} from './cloud/pilot/media-observer.ts';
+import { setPilotMediaTaskObserver, type ObservedRemoteMediaTask, type PilotMediaTaskObserver } from './cloud/pilot/media-observer.ts';
 import { setLibraryAccess, type LibraryIndexInput, type LibraryVersionFile } from './cloud/shelf/library-index.ts';
 import { runWithMotionProjectScope, setMotionProjectLister, setMotionProjectLookup, type CloudMotionProjectScope, type CloudMotionProjectSummary } from './cloud/motion-projects.ts';
 import { setScenarioAccess, type ResolvedCloudScenarioAsset } from './cloud/scenario-runs.ts';
@@ -67,7 +57,10 @@ import { configuredRemixShelf } from './cloud/shelf-remix.ts';
 import { setMotionDeliverableLookup, type MotionMetaResolver } from './cloud/motion-deliverables.ts';
 import { cloudDataDir, cloudDataKey, isCloudDataOwner, listCloudDataOwners, type CloudDataOwner } from '../shared/cloud-data-dir.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
+import type { CloudChannelBridgePort } from '../src/channels/cloud-adapters.ts';
+import { createCloudChannelBridgeMethods, type ChannelSuperAgentConversationManagerPort } from '../src/channels/cloud-bridge-turn.ts';
 import type { WorkspaceStore } from '../workspace.ts';
+import { conversationDigest } from './conversation-digest.ts';
 
 type ServerModule = typeof import('../server.ts');
 type WorkspaceModule = typeof import('../workspace.ts');
@@ -204,7 +197,7 @@ export type CloudBridgeRequestOptions = {
   oauthRestricted?: boolean;
 };
 
-export type CloudBridge = {
+export type CloudBridge = Required<CloudChannelBridgePort> & {
   saveChatUpload: import('../src/contracts/cloud-bridge-request.ts').SaveChatUpload;
   createOwnedGame(
     owner: CloudDataOwner,
@@ -523,19 +516,16 @@ export async function createCloudBridge(
     if (options.turns) return options.turns.listDetached();
     const owners: CloudDataOwner[] = [];
     for (const owner of await listCloudDataOwners(dataDir)) {
-      const grants = await readdir(path.join(cloudDataDir(dataDir, owner), 'super-agent', 'pilot-grants')).catch(() => []);
+      const grants = await readdir(path.join(cloudDataDir(dataDir, owner), 'super-agent', 'pilot-grants')).catch(() => /* fail-open: missing dir */ []);
       if (grants.length) owners.push(owner);
     }
     return owners;
   };
-  const ensureOwnerTrackingActor = async (
-    owner: CloudDataOwner,
-    dir: string,
-  ): Promise<CloudTrackingBridgeActor | undefined> => {
+  const ensureOwnerTrackingActor = async (owner: CloudDataOwner, dir: string): Promise<CloudTrackingBridgeActor | undefined> => {
     const existing = getCloudTrackingBridge(dir);
     if (existing) return existing.actor;
     if (!options.resolveTrackingActor) return undefined;
-    const resolved = await options.resolveTrackingActor(owner).catch(() => null);
+    const resolved = await options.resolveTrackingActor(owner).catch(() => /* fail-open: best-effort recovery actor */ null);
     if (resolved) {
       rememberCloudTrackingActorForDir(dir, resolved);
       return resolved;
@@ -574,7 +564,7 @@ export async function createCloudBridge(
     const store = await storeFor(owner);
     const recoveredActor = await ensureOwnerTrackingActor(owner, store.directory);
     const storedGrant = options.turns
-      ? await options.turns.forOwner(owner).readGrant(chatId).catch(() => null)
+      ? await options.turns.forOwner(owner).readGrant(chatId).catch(() => /* fail-open: fallback to detached scan */ null)
       : null;
     if (storedGrant?.sessionKey) {
       await runWithCloudTrackingActor(recoveredActor, store.directory, () =>
@@ -592,7 +582,7 @@ export async function createCloudBridge(
   const [releaseSessionRevoked, releaseTurnDetached] = await Promise.all([
     options.cluster
       ? options.cluster.subscribeSessionRevoked(sessionKey => {
-          if (!closing) void stopLocalPilotSession(sessionKey).catch(() => {});
+          if (!closing) void stopLocalPilotSession(sessionKey).catch(() => { /* fail-open: best-effort local stop */ });
         })
       : Promise.resolve(undefined),
     options.cluster && pilotSession
@@ -866,9 +856,21 @@ export async function createCloudBridge(
         throw new CloudError('STORAGE_ERROR', 'Failed to read chat upload from storage.', { status: 503, applied: false });
       }
     },
+    ...createCloudChannelBridgeMethods({
+      isClosing: () => closing,
+      resolveOwnerSessionContext: async (owner, session) => {
+        const store = await storeFor(owner);
+        return {
+          directory: store.directory,
+          manager: superAgent.superAgentConversations(store) as unknown as ChannelSuperAgentConversationManagerPort,
+          createRuntime: () => server.superAgentRuntimeFor(store, context, publicOrigin.origin, pilotAuthorization?.access(session)),
+        };
+      },
+      ensureOwnerTrackingActor, runWithTrackingActor: runWithCloudTrackingActor, digestChat: conversationDigest,
+    }),
     async stopPilotSession(sessionKey) {
       await stopLocalPilotSession(sessionKey);
-      await options.cluster?.publishSessionRevoked(sessionKey).catch(() => {});
+      await options.cluster?.publishSessionRevoked(sessionKey).catch(() => { /* fail-open: best-effort cluster broadcast */ });
     },
     drain() {
       draining = true;

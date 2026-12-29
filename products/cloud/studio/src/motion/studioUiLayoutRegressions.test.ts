@@ -155,6 +155,21 @@ describe('Studio UI layout regressions', () => {
     expect(narrowDockBlock?.[1]).toContain('width: 100%;');
   });
 
+  it('keeps the Odi dock clear of the bottom-right floating Help button on desktop viewports (OPEND-8908)', () => {
+    const css = readStudioCss('./personal-agent/personalAgentCore.css');
+    const help = readStudioCss('./AppsCornerEntries.module.css');
+    const tokens = readStudioCss('../../../packages/design-system/tokens.css');
+    const inset = Number(help.match(/\.floatingHelpRoot\s*\{[^}]*right:\s*(\d+)px/)?.[1]);
+    const size = Number(help.match(/\.floatingHelpFab\s*\{[^}]*width:\s*(\d+)px/)?.[1]);
+    const rule = css.match(
+      /@media \(min-width: 768px\)\s*\{\s*\.om-application\[data-host-chrome="false"\] \.om-pa-canvas:not\(\[data-drawer-open="true"\]\) \.om-pa-dock\s*\{([^}]+)\}/,
+    )?.[1] ?? '';
+    const space = rule.match(/padding-inline: var\((--motion-space-\d+)\)/)?.[1];
+    expect(space).toBeDefined();
+    const clearance = Number(tokens.match(new RegExp(`${space}: (\\d+)px`))?.[1]);
+    expect(clearance).toBeGreaterThan(inset + size);
+  });
+
   it('places the Skills action below the faded card row (OPEND-9720)', () => {
     const css = readStudioCss('./sceneDiscovery.css');
     expect(css).toMatch(/\.om-explore-skills-preview \.om-explore-grid-teaser \+ \.om-explore-grid-action\s*\{[^}]*grid-row: 2;/);
@@ -207,6 +222,32 @@ describe('Studio UI layout regressions', () => {
       /\.om-app-stage-body \.om-creative-workspace:has\(> \.om-studio-bar:is\(\[data-video-bar\], \[data-image-dock-bar\]\):not\(\[data-empty\]\)\) \.om-assets-page:is\(\[data-create-video-layout\], \[data-image-dock="true"\]\) \.om-assets-library\s*\{([^}]*)\}/,
     );
     expect(innerResetRule?.[1]).toContain('padding-block-start: 0;');
+  });
+
+  it('reserves global topbar clearance for /odi and keeps Odi header in-flow above the clipped stream (OPEND-9154)', () => {
+    const sidebarCss = readStudioCss('./appSidebar.css');
+    const stageInsetRule = sidebarCss.match(
+      /\.om-app-stage-body \.om-channels-standalone-main,[\s\S]*?\{([^}]*)\}/,
+    );
+    expect(stageInsetRule?.[1]).toContain('box-sizing: border-box;');
+    expect(stageInsetRule?.[1]).toContain('padding-block-start: var(--stage-inset, 0px);');
+
+    const odiCss = readStudioCss('./personal-agent/personalAgentCore.css');
+    const topbarRule = odiCss.match(/^\.om-pa-topbar\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(topbarRule).toContain('position: relative;');
+    expect(topbarRule).toContain('flex-shrink: 0;');
+    expect(topbarRule).toContain('var(--motion-workspace)');
+    expect(topbarRule).not.toContain('position: absolute;');
+    expect(topbarRule).not.toContain('background: transparent;');
+
+    const compactRule = odiCss.match(/^\.om-pa-topbar\[data-compact='true'\]\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(compactRule).toContain('justify-content: flex-end;');
+
+    const streamRule = odiCss.match(/^\.om-pa-stream-scroll\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(streamRule).toContain('overflow-y: auto;');
+    expect(streamRule).not.toContain('padding: 112px');
+    expect(streamRule).not.toContain('transparent 0');
+    expect(odiCss).not.toMatch(/\.om-pa-topbar\s*\+\s*\.om-pa-error-bar\s*\{[^}]*margin-top:\s*112px/);
   });
 
   it('keeps Motion Studio PromptInput surface, 24px radius, 16px inner padding, and expanded dock aligned with ODUI 0.4.1', () => {

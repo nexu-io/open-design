@@ -5,13 +5,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { UnrecoverableError } from 'bullmq';
+import { Hono } from 'hono';
+import { phaseOneCallPath } from '../../gateway/account-paths.ts';
 import { CloudError, isCloudError } from '../../src/contracts/errors.ts';
+import { PAT_SCOPES, type AuthContext } from '../../src/contracts/auth.ts';
 import { registerUnreferencedWorkspaceBlobs, type BlobRefDelta } from '../../src/db/cas.ts';
 import { assets, assetVersions, uploadTickets, workspaceBlobs } from '../../src/db/schema/blobs-assets.ts';
 import { workspaces } from '../../src/db/schema/auth.ts';
 import { jobs } from '../../src/db/schema/jobs.ts';
+import { createPhase1CallHandler } from '../../src/entrypoints/api.ts';
+import { parseConfig } from '../../src/infra/config.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 import { uploadStagingKey, workspaceBlobKey } from '../../src/infra/storage.ts';
+import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
+import { createAssetRoutes } from '../../src/routes/assets.ts';
 import { AssetLibraryService } from '../../src/services/asset-library-service.ts';
 import {
   isShelfFileBytesLimit,
@@ -670,5 +677,135 @@ describe('OPEND-9284: S3 CAS fallback for library files exceeding Shelf per-file
       { sha256, sizeBytes: videoBytes.byteLength, mimeType: 'video/mp4', s3Key: workspaceBlobKey(WID_A, sha256) },
     ]);
     assert.equal((insertedBatches[0] as unknown[]).length, 1);
+  });
+
+  it('OPEND-9853: hard-deletes two trashed >100 MiB S3 CAS fallback video copies via DELETE /assets/:id?permanent=true while phase1/call keeps rejecting MCP action=delete', async () => {
+    const assetA = '88888888-8888-4888-8888-888888888881';
+    const assetB = '88888888-8888-4888-8888-888888888882';
+    const versionA = '99999999-9999-4999-8999-999999999991';
+    const versionB = '99999999-9999-4999-8999-999999999992';
+    const sharedSha = createHash('sha256').update('qa_9284_over100mb.mp4').digest('hex');
+    const auth: AuthContext = {
+      workspaceId: WID_A,
+      userId: USER_ID,
+      role: 'owner',
+      workspaceType: 'personal',
+      scopes: [...PAT_SCOPES],
+      authMode: 'dev',
+      authMethod: 'session_cookie',
+      entry: 'web',
+    };
+
+    // 1. Confirm MCP /phase1/call keeps rejecting openmotion_assets_use action=delete with HTTP 400.
+    const config = parseConfig({
+      APP_PRODUCT: 'openmotion',
+      DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:5432/openmotion',
+      REDIS_URL: 'redis://127.0.0.1:6379',
+      AUTH_MODE: 'dev',
+      MODEL_GATEWAY_MODE: 'mock',
+    });
+    const dispatcher = new McpToolDispatcher(config, {});
+    const phase1App = new Hono();
+    phase1App.post(
+      phaseOneCallPath,
+      createPhase1CallHandler({
+        getAuth: () => auth,
+        resolveActiveProjectId: async () => '',
+        dispatch: (name, args, ctx) => dispatcher.dispatch(name, args, ctx),
+      }) as never,
+    );
+    const phase1Res = await phase1App.request(phaseOneCallPath, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'openmotion_assets_use',
+        arguments: { action: 'delete', assetId: assetA },
+        channel: 'gui',
+      }),
+    });
+    assert.equal(phase1Res.status, 400);
+
+    // 2. Confirm REST DELETE /:assetId?permanent=true deletes both >100 MiB S3-backed copies cleanly.
+    let blobRefCount = 2;
+    let blobZeroRefStamped = false;
+    const ops: Array<{ op: string; table: unknown }> = [];
+    const library = new FakeLibraryFileStore();
+    let shelfRemoveCalls = 0;
+    const origRemove = library.remove.bind(library);
+    library.remove = async (...args) => {
+      shelfRemoveCalls += 1;
+      return origRemove(...args);
+    };
+
+    const selectQueue: unknown[][] = [
+      [{ id: assetA, workspaceId: WID_A, ownerUserId: USER_ID, visibility: 'private' }],
+      [{
+        id: versionA,
+        sha256: sharedSha,
+        sizeBytes: SHELF_MAX_FILE_BYTES + 4 * 1024 * 1024,
+        shelfProjectId: null,
+        shelfPath: null,
+        shelfRevision: null,
+        shelfEtag: null,
+      }],
+      [{ id: assetB, workspaceId: WID_A, ownerUserId: USER_ID, visibility: 'private' }],
+      [{
+        id: versionB,
+        sha256: sharedSha,
+        sizeBytes: SHELF_MAX_FILE_BYTES + 4 * 1024 * 1024,
+        shelfProjectId: null,
+        shelfPath: null,
+        shelfRevision: null,
+        shelfEtag: null,
+      }],
+    ];
+    const db = createFakeDb({
+      selectQueue,
+      onUpdate(table) {
+        ops.push({ op: 'update', table });
+        if (table === workspaceBlobs) {
+          if (blobRefCount < 1) return [];
+          blobRefCount -= 1;
+          if (blobRefCount === 0) blobZeroRefStamped = true;
+          return [{ sha256: sharedSha }];
+        }
+        return [];
+      },
+    });
+    const baseDelete = db.delete.bind(db);
+    (db as unknown as { delete: (table: unknown) => unknown }).delete = (table: unknown) => {
+      ops.push({ op: 'delete', table });
+      return baseDelete(table as never);
+    };
+
+    const assetService = new AssetLibraryService({
+      db,
+      storage: new InMemoryStorage(),
+      library,
+      queues: { enqueueMediaIngest: async () => ({}) as never },
+    });
+    const routes = createAssetRoutes({ assetService, getAuth: () => auth });
+
+    const resA = await routes.request(`/${assetA}?permanent=true`, { method: 'DELETE' });
+    assert.equal(resA.status, 200);
+    assert.deepEqual(await resA.json(), { assetId: assetA, deleted: true, decrementedBlobs: 1 });
+    assert.equal(blobRefCount, 1);
+    assert.equal(blobZeroRefStamped, false);
+
+    const resB = await routes.request(`/${assetB}?permanent=true`, { method: 'DELETE' });
+    assert.equal(resB.status, 200);
+    assert.deepEqual(await resB.json(), { assetId: assetB, deleted: true, decrementedBlobs: 1 });
+    assert.equal(blobRefCount, 0);
+    assert.equal(blobZeroRefStamped, true);
+    assert.equal(shelfRemoveCalls, 0, 'S3 CAS fallback assets have no Shelf file to remove');
+    assert.deepEqual(
+      ops.map((entry) => [entry.op, entry.table === assets ? 'assets' : entry.table === workspaceBlobs ? 'workspaceBlobs' : 'other']),
+      [
+        ['delete', 'assets'],
+        ['update', 'workspaceBlobs'],
+        ['delete', 'assets'],
+        ['update', 'workspaceBlobs'],
+      ],
+    );
   });
 });

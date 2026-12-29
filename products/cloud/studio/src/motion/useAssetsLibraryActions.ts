@@ -6,7 +6,7 @@ import type { GameCard } from '../../../shared/game-contract';
 import type { Locale, Translate } from '../i18n/I18n';
 import type { AssetDraft } from './AssetComposer';
 import type { AssetCardActions } from './AssetBrowserMenu';
-import { assetRequest, deleteLibraryAssetVersion, importLibraryAssetFromUrl, updateLibraryAssetVisibility } from './assetClient';
+import { assetRequest, deleteLibraryAsset, deleteLibraryAssetVersion, importLibraryAssetFromUrl, updateLibraryAssetVisibility } from './assetClient';
 import * as tracking from './pageTracking';
 import { trackV2ElementClicked } from './trackingV2';
 import type { TvProjectCard } from './tv/TvAssetsSection';
@@ -566,12 +566,16 @@ export function useAssetsLibraryActions({
     if (workspaceReadOnly || !deletingAsset || deletingBusy) return;
     setDeletingBusy(true);
     try {
-      await assetRequest({ action: 'delete', assetId: deletingAsset.id });
+      await deleteLibraryAsset(deletingAsset.id, { permanent: true });
       if (selectedAssetRef.current?.id === deletingAsset.id) closePreview();
       showToast(t('Asset deleted permanently'), 'info');
       setDeletingAsset(null);
       refresh();
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        setDeletingAsset(null);
+        return;
+      }
       onError((error as Error).message);
     } finally {
       setDeletingBusy(false);
@@ -629,12 +633,16 @@ export function useAssetsLibraryActions({
             touchedTrashProjects.add(parsedTrashProject.kind);
             deleted++;
           } else if (!parsedTrashProject) {
-            await assetRequest({ action: 'delete', assetId: selectionId });
+            await deleteLibraryAsset(selectionId, { permanent: true });
             touchedAssets = true;
             deleted++;
             if (selectedAssetRef.current?.id === selectionId) closePreview();
           }
-        } catch {
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') {
+            setBulkDeleteMode(null);
+            return;
+          }
           failed++;
         }
       }

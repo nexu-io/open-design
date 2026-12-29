@@ -349,6 +349,26 @@ export async function importLibraryAssetFromUrl({
   return payload;
 }
 
+export async function deleteLibraryAsset(
+  assetId: string,
+  options?: { permanent?: boolean },
+): Promise<void> {
+  const epoch = getPrivateCacheEpoch();
+  const query = options?.permanent ? '?permanent=true' : '';
+  try {
+    await gatewayRequest<void>(
+      `assets/${encodeURIComponent(assetId)}${query}`,
+      'DELETE',
+    );
+  } catch (error) {
+    if (epoch !== getPrivateCacheEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+    throw error;
+  }
+  if (epoch !== getPrivateCacheEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+  invalidateAssetListCache();
+  invalidateAssetHistoryCache();
+}
+
 export async function deleteLibraryAssetVersion(assetId: string, versionId: string): Promise<void> {
   await gatewayRequest<void>(
     `assets/${encodeURIComponent(assetId)}/versions/${encodeURIComponent(versionId)}`,

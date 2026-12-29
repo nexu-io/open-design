@@ -181,18 +181,18 @@ describe('merged-host sign-in routes', () => {
   it('preserves studio modes and rejects off-site sign-in destinations on both hosts', async () => {
     const api = createMergedSiteTestApp(runtimeRoot, { APP_MERGED_SITE_ORIGIN: MERGED_ORIGIN });
     for (const headers of [GATEWAY, undefined]) {
-      for (const [path, expected] of [
-        ['/agent?mode=motion', '/agent?mode=motion'],
-        ['/studios/game', '/studios/game'],
-        ['/agent?mode=design&scene=prototype', '/agent?mode=design&scene=prototype'],
-        ['//outside.test', '/'],
-        ['https://outside.test', '/'],
+      for (const [path, expected, mergedExpected] of [
+        ['/agent?mode=motion', '/agent?mode=motion', '/studio/agent?mode=motion'],
+        ['/studios/game', '/studios/game', '/studio/game/'],
+        ['/agent?mode=design&scene=prototype', '/agent?mode=design&scene=prototype', '/studio/agent?mode=design&scene=prototype'],
+        ['//outside.test', '/', '/studio/'],
+        ['https://outside.test', '/', '/studio/'],
       ] as const) {
         const login = await api.request('/auth/login?' + new URLSearchParams({ returnTo: path }), { headers });
         assert.equal(login.status, 302);
         const destination = new URL(login.headers.get('location')!).searchParams.get('return');
         assert.equal(destination, expected);
-        assert.equal(publicPageFor(config, headers ? merged() : plain)(destination), headers ? '/studio' + expected : expected);
+        assert.equal(publicPageFor(config, headers ? merged() : plain)(destination), headers ? mergedExpected : expected);
       }
     }
   });

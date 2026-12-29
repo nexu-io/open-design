@@ -158,6 +158,33 @@ describe('bidirectional locale preference sync (OPEND-8213)', () => {
     expect(localStorage.getItem(LANDING_LOCALE_STORAGE_KEY)).toBe('ko');
   });
 
+  it('honors legacy ?locale= query parameter, strips it from URL, and prefers ?od_locale= when both are present (OPEND-8731)', () => {
+    setCachedCloudDisklessMode(true);
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'zh-CN');
+    localStorage.setItem(LANDING_LOCALE_STORAGE_KEY, 'zh');
+    history.replaceState({ from: 'direct' }, '', '/odi?view=chat&locale=en#top');
+
+    expect(readInitialLocaleChoice(true)).toEqual({ locale: 'en', explicit: true });
+    act(() => root.render(<I18nProvider><LocaleProbe /></I18nProvider>));
+
+    expect(host.querySelector('[data-testid="locale"]')?.textContent).toBe('en');
+    expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('en');
+    expect(localStorage.getItem(LANDING_LOCALE_STORAGE_KEY)).toBe('en');
+    expect(location.pathname).toBe('/odi');
+    expect(location.search).toBe('?view=chat');
+    expect(location.hash).toBe('#top');
+    expect(history.state).toEqual({ from: 'direct' });
+
+    // ?od_locale= takes precedence over ?locale= when both are supplied, and both are stripped.
+    act(() => root.unmount());
+    root = createRoot(host);
+    history.replaceState(null, '', '/odi?od_locale=ja&locale=en');
+    expect(readInitialLocaleChoice(true)).toEqual({ locale: 'ja', explicit: true });
+    act(() => root.render(<I18nProvider><LocaleProbe /></I18nProvider>));
+    expect(host.querySelector('[data-testid="locale"]')?.textContent).toBe('ja');
+    expect(location.search).toBe('');
+  });
+
   it('updates live on cross-tab od.preferredLocale storage events without writing back into storage', () => {
     setCachedCloudDisklessMode(true);
     localStorage.setItem(LOCALE_STORAGE_KEY, 'en');

@@ -62,12 +62,16 @@ describe('createAppRouter semantic route handles', () => {
     ['/explore/product-films', 'explore', false, true],
     ['/create/text-to-image', 'studio', false, true],
     ['/motion', 'motion', false, true],
+    ['/studios/motion', 'agent', true, true],
     ['/short-drama', 'short-drama', false, true],
     ['/cinema', 'cinema', false, true],
     ['/cinema/text-to-video', 'studio', false, true],
     ['/design', 'design', false, true],
     ['/design/prototype', 'design', false, true],
     ['/design/projects/design-1', 'design', false, true],
+    ['/studios/design', 'design', false, true],
+    ['/studios/design/projects/design-1', 'design', false, true],
+    ['/studios/design/deck', 'design', false, true],
     ['/sound', 'studio', false, true],
     ['/sound/speech', 'studio', false, true],
     ['/audio', 'studio', false, true],
@@ -105,6 +109,9 @@ describe('createAppRouter semantic route handles', () => {
     ['/brand-kit/mine', 'brand-kit', false, true],
     ['/settings', 'settings', false, true],
     ['/settings/providers', 'settings', false, true],
+    ['/settings/channels', 'settings', false, true],
+    ['/channels', 'settings', false, true],
+    ['/odi', 'odi', false, true],
     ['/mcp-setup', 'mcp', false, true],
     ['/mcp-setup/claude', 'mcp', false, true],
     ['/pricing', 'explore', false, true],
@@ -876,10 +883,10 @@ describe('LegacyQueryRedirect', () => {
         '?page=scenario&scenario=black-friday&run=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee&step=sales-film&mode=agent',
       ),
     ).toBe('/scenarios/black-friday?run=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee&step=sales-film&mode=agent');
-    expect(resolveLegacyQueryRedirect('/', '?page=design')).toBe('/design');
-    expect(resolveLegacyQueryRedirect('/design/prototype', '')).toBe('/design');
-    expect(resolveLegacyQueryRedirect('/design/prototype', '?tab=1', '#h')).toBe('/design?tab=1#h');
-    expect(resolveLegacyQueryRedirect('/', '?page=design&scene=deck')).toBe('/design/deck');
+    expect(resolveLegacyQueryRedirect('/', '?page=design')).toBe('/studios/design');
+    expect(resolveLegacyQueryRedirect('/design/prototype', '')).toBe('/studios/design');
+    expect(resolveLegacyQueryRedirect('/design/prototype', '?tab=1', '#h')).toBe('/studios/design?tab=1#h');
+    expect(resolveLegacyQueryRedirect('/', '?page=design&scene=deck')).toBe('/studios/design?scene=deck');
     expect(resolveLegacyQueryRedirect('/', '?page=design&scene=projects&designProject=d-1')).toBe(
       '/design/projects/d-1',
     );
@@ -1103,6 +1110,43 @@ describe('Motion lane navigation', () => {
     ));
     expect(replace).toHaveBeenCalledWith('/motion?returnTo=%2Fassets#demo');
     expect(container.textContent).toBe('');
+  });
+
+  it('hands off /studios/motion to the standalone Motion lane without redirect loops', async () => {
+    const replace = vi.fn();
+    const href = 'https://game-ogsd.example.test/studios/motion?template=promo#top';
+    vi.stubGlobal('location', Object.assign(new URL(href), { replace }));
+    await act(async () => root.render(
+      <StudioRouterProvider memory initialEntries={['/studios/motion?template=promo#top']}>Workspace</StudioRouterProvider>,
+    ));
+    expect(replace).toHaveBeenCalledWith('/motion?template=promo&returnTo=%2Fexplore#top');
+    expect(container.textContent).toBe('');
+  });
+});
+
+describe('/open template loader', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('resolves /open?type=motion&slug=<slug> to /studios/motion?template=<slug>', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), location.origin);
+      if (url.pathname.endsWith('/templates/product-promo')) {
+        return Response.json({ id: 'product-promo' });
+      }
+      return new Response('Not found', { status: 404 });
+    }));
+    let observed = '';
+    function Probe() {
+      const loc = useLocation();
+      observed = `${loc.pathname}${loc.search}`;
+      return null;
+    }
+    await act(async () => root.render(
+      <StudioRouterProvider memory initialEntries={['/open?type=motion&slug=product-promo&embed=1']}>
+        <Probe />
+      </StudioRouterProvider>,
+    ));
+    await vi.waitFor(() => expect(observed).toBe('/studios/motion?template=product-promo&embed=1'));
   });
 });
 

@@ -406,7 +406,7 @@ export default function WorkspaceSearchResults({
       tone: 'image',
       searchAliases: ['Design Studio', 'Website', 'App', 'Deck', 'Prototype', '设计工作室', '网页', '原型', 'PPT'],
       icon: searchIcon('layout-line', 'image'),
-      open: () => onOpenDesignScene ? onOpenDesignScene('prototype') : onStudio(designStudio),
+      open: () => onStudio(designStudio),
     },
     {
       key: 'action:game-studio',
@@ -527,7 +527,6 @@ export default function WorkspaceSearchResults({
     t,
     openNewSuperAgentChat,
     chrome,
-    onOpenDesignScene,
     onStudio,
     designStudio,
     gameStudioEntry,

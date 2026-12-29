@@ -14,5 +14,7 @@ export * from './design-projects.ts';
 export * from './tracking-v2.ts';
 export * from './user-feedback.ts';
 export * from './scenario-runs.ts';
+export * from './channels.ts';
+export * from './personal-agent.ts';
 export * from './studio-products.ts';
 export * from './workflow-apps.ts';

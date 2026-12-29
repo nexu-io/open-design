@@ -1,0 +1,96 @@
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar-odi {
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-app-sidebar-odi-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.om-app-sidebar-odi-status {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  line-height: 1;
+}
+
+.om-app-sidebar-odi-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--motion-radius-full);
+  flex-shrink: 0;
+  background: var(--motion-success);
+}
+
+.om-app-sidebar-odi-status[data-status='ready'] .om-app-sidebar-odi-dot {
+  background: var(--motion-success);
+  opacity: 0.72;
+}
+
+.om-app-sidebar-odi-status[data-status='running'] .om-app-sidebar-odi-dot {
+  background: var(--motion-success);
+  animation: om-odi-status-pulse 1.8s var(--motion-ease-out) infinite;
+}
+
+.om-app-sidebar-odi-status[data-status='waiting'] .om-app-sidebar-odi-dot {
+  background: var(--motion-warning);
+}
+
+.om-app-sidebar-odi-pause {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--motion-radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--motion-muted);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+}
+
+.om-app-sidebar-odi-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--motion-space-5);
+  border-radius: var(--motion-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.om-app-sidebar-odi-status[data-status='waiting'] .om-app-sidebar-odi-count {
+  color: var(--motion-warning);
+  background: color-mix(in srgb, var(--motion-warning) 15%, transparent);
+}
+
+.om-app-sidebar-odi-status[data-status='running'] .om-app-sidebar-odi-count {
+  color: var(--motion-success);
+  background: color-mix(in srgb, var(--motion-success) 15%, transparent);
+}
+
+.om-app-sidebar-odi-status[data-status='updates'] .om-app-sidebar-odi-count {
+  color: var(--motion-accent);
+  background: color-mix(in srgb, var(--motion-accent) 14%, transparent);
+}
+
+@keyframes om-odi-status-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-app-sidebar-odi-status[data-status='running'] .om-app-sidebar-odi-dot {
+    animation: none;
+  }
+}

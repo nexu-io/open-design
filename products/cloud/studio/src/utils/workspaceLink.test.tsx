@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { SimpleMarkdown } from '../super-agent/SimpleMarkdown';
 import { gatewayRequest } from '../motion/gatewayClient';
+import { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
+import { isSpaRoutePath } from '../../../shared/spa-routes';
+import { registerStudioRoutes } from './publicBase';
 import { registerWorkspaceHistoryBridge } from './workspaceHistory';
 import { openWorkspaceLink, resolveWorkspaceLink } from './workspaceLink';
 
@@ -106,6 +109,69 @@ it('keeps tracking_context on in-chat workspace link navigation so subsequent ga
   } finally {
     vi.unstubAllGlobals();
     await act(async () => root.unmount());
+    window.history.replaceState(null, '', originalHref);
+  }
+});
+
+it('intercepts merged-site /studio/* studio routes via SPA navigation while leaving public-site and API URLs alone', async () => {
+  const origin = window.location.origin;
+  const mergedBase = createPublicBase({
+    origin,
+    pagePrefix: '/studio',
+    apiPrefix: '/studio',
+    authPrefix: '/studio',
+    assetPrefix: '/studio',
+  })!;
+  document.head.insertAdjacentHTML('beforeend', renderPublicBaseMeta(mergedBase));
+  resetPublicBaseCache();
+  registerStudioRoutes(isSpaRoutePath);
+
+  const mergedCurrent = `${origin}/studio/agent/chat-1`;
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const navigate = vi.fn();
+  const release = registerWorkspaceHistoryBridge({ navigate, getLocationState: () => null, getIndex: () => 2 });
+  const originalHref = window.location.href;
+  try {
+    expect(resolveWorkspaceLink('/studio/design/', mergedCurrent)?.pathname).toBe('/studio/design/');
+    expect(resolveWorkspaceLink('/studio/design/?scene=deck', mergedCurrent)?.href).toBe(`${origin}/studio/design/?scene=deck`);
+    expect(resolveWorkspaceLink('/studio/motion/', mergedCurrent)?.pathname).toBe('/studio/motion/');
+    expect(resolveWorkspaceLink('/studio/tv/projects/p1/canvas/c1?mode=edit', mergedCurrent)?.href)
+      .toBe(`${origin}/studio/tv/projects/p1/canvas/c1?mode=edit`);
+    expect(resolveWorkspaceLink('/studios/design?scene=deck', mergedCurrent)?.href)
+      .toBe(`${origin}/studio/design/?scene=deck`);
+    expect(resolveWorkspaceLink('/settings/providers?embed=1', mergedCurrent)?.href)
+      .toBe(`${origin}/studio/settings/providers`);
+
+    for (const ignored of [
+      '/pricing',
+      `${origin}/pricing`,
+      `${origin}/`,
+      '/studio/api/assets/a/versions/v/file',
+      '/studio/auth/login',
+      '/studio/unknown',
+    ]) {
+      expect(resolveWorkspaceLink(ignored, mergedCurrent), ignored).toBeNull();
+    }
+
+    window.history.replaceState(null, '', '/studio/agent/chat-1');
+    await act(async () => root.render(
+      <SimpleMarkdown content="[Open Design](/studio/design/?scene=deck)" />,
+    ));
+    const link = host.querySelector('a')!;
+    expect(link.target).toBe('');
+    expect(new URL(link.href).pathname).toBe('/studio/design/');
+    expect(new URL(link.href).search).toBe('?scene=deck');
+    await act(async () => link.click());
+    expect(navigate).toHaveBeenCalledWith('/studios/design?scene=deck', {
+      replace: false,
+      state: { openmotionHistorySource: { href: location.href, index: 2 }, openmotionSettingsSource: null },
+    });
+  } finally {
+    release();
+    await act(async () => root.unmount());
+    document.head.querySelectorAll('meta[name="od-public-base"]').forEach(node => node.remove());
+    resetPublicBaseCache();
     window.history.replaceState(null, '', originalHref);
   }
 });

@@ -27,12 +27,25 @@ test('routePreloadKeyForPath covers canonical and alias Explore, Design, and Gam
   assert.equal(routePreloadKeyForPath('/design/'), 'design');
   assert.equal(routePreloadKeyForPath('/design/prototype'), 'design');
   assert.equal(routePreloadKeyForPath('/design/mobile-app/'), 'design');
-  // Legacy alias
   assert.equal(routePreloadKeyForPath('/studios/design'), 'design');
+  assert.equal(routePreloadKeyForPath('/studios/design', new URLSearchParams('scene=deck')), 'design');
+  assert.equal(routePreloadKeyForPath('/studios/design', new URLSearchParams('scene=website')), 'design');
   assert.equal(routePreloadKeyForPath('/studios/design/deck'), 'design');
-  // Project editor routes must not preload the scene gallery chunk
+  // OpenDesign Cloud hosts Design Studio and project companion routes inside Super Agent
+  assert.equal(routePreloadKeyForPath('/studios/design', undefined, { opendesignCloud: true }), 'agent');
+  assert.equal(routePreloadKeyForPath('/studios/design', new URLSearchParams('scene=deck'), { opendesignCloud: true }), 'agent');
+  assert.equal(routePreloadKeyForPath('/design/projects/abc-123', undefined, { opendesignCloud: true }), 'agent');
+  assert.equal(routePreloadKeyForPath('/studios/design/projects/abc-123', undefined, { opendesignCloud: true }), 'agent');
+  assert.equal(routePreloadKeyForPath('/design/projects', undefined, { opendesignCloud: true }), null);
+  // Project editor routes must not preload the scene gallery chunk when OpenDesign Cloud is off
   assert.equal(routePreloadKeyForPath('/design/projects'), null);
   assert.equal(routePreloadKeyForPath('/design/projects/abc-123'), null);
+  assert.equal(routePreloadKeyForPath('/studios/design/projects/abc-123'), null);
+
+  // Canonical Motion Studio route preloads Super Agent (even with ?template= preview)
+  assert.equal(routePreloadKeyForPath('/studios/motion'), 'agent');
+  assert.equal(routePreloadKeyForPath('/studios/motion', new URLSearchParams('template=promo')), 'agent');
+  assert.equal(routePreloadKeyForPath('/studios/motion', new URLSearchParams('templates=1')), null);
 
   // Game Studio routes (canonical + legacy alias, excluding explore/editor/project aliases)
   assert.equal(routePreloadKeyForPath('/game'), 'game');
@@ -93,6 +106,25 @@ test('renderRoutePreloadHints emits locale namespace modulepreloads for non-Engl
   assert.match(zhAgentHtml, /href="\/editor-assets\/locale-zh-CN-settings-ddd444\.js"/);
   assert.doesNotMatch(zhAgentHtml, /locale-zh-CN-design-eee555\.js/);
 
+  // OpenDesign Cloud `/studios/design` preloads Super Agent chunks plus both agent and design locale bundles.
+  const zhDesignCloudHtml = renderRoutePreloadHints(
+    manifest,
+    routePreloadKeyForPath('/studios/design', new URLSearchParams('scene=deck'), { opendesignCloud: true }),
+    '',
+    {
+      acceptLanguage: 'zh-CN,zh;q=0.9,en;q=0.8',
+      pathname: '/studios/design',
+      query: new URLSearchParams('scene=deck'),
+      opendesignCloud: true,
+    },
+  );
+  assert.match(zhDesignCloudHtml, /href="\/editor-assets\/SuperAgentWorkspace-abc123\.js"/);
+  assert.match(zhDesignCloudHtml, /href="\/editor-assets\/locale-zh-CN-core-aaa111\.js"/);
+  assert.match(zhDesignCloudHtml, /href="\/editor-assets\/locale-zh-CN-super-agent-bbb222\.js"/);
+  assert.match(zhDesignCloudHtml, /href="\/editor-assets\/locale-zh-CN-game-ccc333\.js"/);
+  assert.match(zhDesignCloudHtml, /href="\/editor-assets\/locale-zh-CN-settings-ddd444\.js"/);
+  assert.match(zhDesignCloudHtml, /href="\/editor-assets\/locale-zh-CN-design-eee555\.js"/);
+
   // Non-route pages still preload `core` locale chunk so React mount is not blocked.
   const zhEditorHtml = renderRoutePreloadHints(manifest, null, '', {
     acceptLanguage: 'zh-CN,zh;q=0.9',
@@ -150,6 +182,12 @@ test('resolvePreloadLocaleNamespaces matches client resolveInitialI18nNamespaces
     ['/agent/chat-123', '', ['core', 'super-agent', 'game', 'settings']],
     ['/game', '', ['core', 'super-agent', 'game', 'settings']],
     ['/studios/game', '', ['core', 'super-agent', 'game', 'settings']],
+    ['/studios/motion', '', ['core', 'super-agent', 'game', 'settings']],
+    ['/studios/motion', 'template=promo', ['core', 'super-agent', 'game', 'settings']],
+    ['/studios/design', '', ['core', 'design']],
+    ['/studios/design', 'scene=deck', ['core', 'design']],
+    ['/studios/design', 'scene=website', ['core', 'design']],
+    ['/studios/design/projects/proj-1', '', ['core', 'design', 'super-agent']],
     ['/short-drama', '', ['core']],
     ['/game/projects', '', ['core']],
     ['/explore', '', ['core', 'skills', 'design']],
@@ -195,6 +233,11 @@ test('resolvePreloadLocaleNamespaces matches client resolveInitialI18nNamespaces
       `Namespace mismatch for ${pathname}${search ? `?${search}` : ''}`,
     );
   }
+
+  assert.deepEqual(
+    [...resolvePreloadLocaleNamespaces('/studios/design', new URLSearchParams('scene=deck'), { opendesignCloud: true })],
+    ['core', 'super-agent', 'game', 'settings', 'design'],
+  );
 
   const manifest: RoutePreloadManifest = {
     locales: {

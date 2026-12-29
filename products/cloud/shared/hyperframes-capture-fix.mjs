@@ -27,6 +27,50 @@ export function fixCaptureModule(url, source) {
         canvas.setAttribute("content", "drawable");
         root.setAttribute("drawable", "");
       }`);
+    // Fail readiness and post-capture warning collection on missing project-local scripts or owned script errors.
+    source = replace(
+      source,
+      'function recordSubTimelineWarning(session, timeoutMs) {\n  const outcome = session.subTimelineWaitOutcome;\n  if (outcome === "ready" || !outcome) return;',
+      `function collectOwnedScriptFailures(session) {
+  const localPrefix = session.serverUrl ? \`\${session.serverUrl}/\` : "";
+  const localScriptFailures = (session.scriptLoadFailures ?? []).filter(
+    (u) => typeof u === "string" && ((localPrefix && u.startsWith(localPrefix)) || u.startsWith("runtime-error:"))
+  );
+  return [...localScriptFailures, ...(session.pageErrors ?? [])];
+}
+function recordOwnedScriptFailureWarning(session, timeoutMs) {
+  if (session.isolatedCompositions?.length > 0) return false;
+  if (session.warnings.some((w) => w.code === "sub_timeline_script_failure")) return false;
+  const readyFailures = collectOwnedScriptFailures(session);
+  if (readyFailures.length === 0) return false;
+  recordCaptureWarnings(session, [
+    {
+      code: "sub_timeline_script_failure",
+      message: \`A composition script failed during render (\${readyFailures.join(", ")}).\`,
+      details: {
+        timeoutMs,
+        sources: readyFailures,
+        pendingCompositionIds: []
+      }
+    }
+  ]);
+  return true;
+}
+function recordSubTimelineWarning(session, timeoutMs) {
+  const outcome = session.subTimelineWaitOutcome;
+  if (outcome === "ready" || !outcome) {
+    if (recordOwnedScriptFailureWarning(session, timeoutMs)) {
+      const failed = session.warnings.filter((w) => w.code === "sub_timeline_script_failure");
+      session.options?.onSubTimelineScriptFailure?.(failed);
+    }
+    return;
+  }`,
+    );
+    source = replace(
+      source,
+      '    warnings: cloneCaptureWarnings(session.warnings),',
+      '    warnings: (recordOwnedScriptFailureWarning(session, 0), cloneCaptureWarnings(session.warnings)),',
+    );
     return replace(source, 'var TRANSIENT_BROWSER_ERROR_PATTERNS = [',
       'var TRANSIENT_BROWSER_ERROR_PATTERNS = [\n  /net::ERR_NO_BUFFER_SPACE\\b/i,');
   }

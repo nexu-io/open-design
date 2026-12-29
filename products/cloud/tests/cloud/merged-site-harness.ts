@@ -64,17 +64,17 @@ export function createMergedSiteTestApp(
   env: Record<string, string | undefined> = {},
   authStore?: AuthStore,
   authCache?: AuthKeyValueCache,
-  observability?: Pick<CreateApiAppDeps, 'lens' | 'logger'>,
+  overrides?: Pick<CreateApiAppDeps, 'lens' | 'logger' | 'oidc'>,
 ) {
   const eventBus = { publish: async () => {}, subscribe: () => () => {}, checkHealth: async () => true };
   return createApiApp({
-    ...observability,
     config: parseConfig({ ...MERGED_SITE_BASE_ENV, ...env }),
     db: {} as unknown as Database,
     storage: {} as unknown as StoragePort,
     queues: {} as unknown as ApiQueuesPort,
     eventBus: eventBus as unknown as ApiEventBusPort,
     oidc: fixedOidc,
+    ...overrides,
     authStore,
     authCache,
     // Pin the build identity the tracking config embeds, so the document does not depend on the checkout's commit.

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { internalStudioPath, mergedStudioPath } from '../../../shared/merged-studio-path';
 import { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
 import { installPublicBaseRouting, publicUrl, registerStudioRoutes, studioHref, studioPathname, studioRouterBasename } from './publicBase';
 import { isSpaRoutePath } from '../../../shared/spa-routes';
@@ -100,6 +101,28 @@ describe('with the public base element', () => {
     expect(publicUrl('/mcp-setup?client=cursor')).toBe('/studio/mcp/?client=cursor');
     expect(studioHref('/studio/mcp/?client=cursor')).toBe('/mcp-setup?client=cursor');
     expect(publicUrl('/mcp')).toBe('/studio/_api/site/mcp');
+
+    // Canonical Motion and Design Studio homes round-trip to /studios/* while preserving /design/projects/:id and legacy studios.
+    expect(mergedStudioPath('/studios/motion?template=promo')).toBe('/motion/?template=promo');
+    expect(internalStudioPath('/motion/?template=promo')).toBe('/studios/motion?template=promo');
+    expect(studioHref('/studio/motion/?template=promo')).toBe('/studios/motion?template=promo');
+    expect(publicUrl('/studios/design?scene=deck')).toBe('/studio/design/?scene=deck');
+    expect(internalStudioPath('/design/?scene=deck')).toBe('/studios/design?scene=deck');
+    expect(studioHref('/studio/design/?scene=deck')).toBe('/studios/design?scene=deck');
+    expect(publicUrl('/design/projects/proj-123')).toBe('/studio/design/projects/proj-123');
+    expect(internalStudioPath('/design/projects/proj-123')).toBe('/design/projects/proj-123');
+    expect(studioHref('/studio/design/projects/proj-123')).toBe('/design/projects/proj-123');
+    expect(mergedStudioPath('/studios/design/projects/proj-123')).toBe('/design/projects/proj-123');
+    for (const [merged, expected] of [
+      ['/3d/', '/studios/3d'],
+      ['/shorts/', '/studios/shorts'],
+      ['/marketing/', '/studios/marketing'],
+      ['/explainer/', '/studios/explainer'],
+      ['/cinema/', '/cinema/'],
+      ['/sound/', '/sound/'],
+    ] as const) {
+      expect(internalStudioPath(merged)).toBe(expected);
+    }
   });
 
   it('classifies internal URLs by destination', () => {

@@ -12,7 +12,7 @@ function mounted(path: string): boolean {
 
 function entry(url: URL): boolean {
   const page = url.pathname === '/' ? url.searchParams.get('page') : null;
-  return mounted(url.pathname) || page === 'motion' ||
+  return mounted(url.pathname) || /^\/studios\/motion\/?$/.test(url.pathname) || page === 'motion' ||
     ((/^\/agent\/?$/.test(url.pathname) || page === 'agent') &&
       url.searchParams.get('mode') === 'motion' && !url.searchParams.get('chat')?.trim());
 }

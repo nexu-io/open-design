@@ -1,0 +1,1258 @@
+/* Personal Agent — full Dot-style minimalist companion using verified --motion-* tokens only. */
+
+.om-pa-canvas {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: transparent;
+  container-type: inline-size;
+}
+
+.om-pa-stage {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* In-flow Odi header above the clipped stream so scrolled cards never bleed behind it */
+.om-pa-topbar {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--motion-space-12) var(--motion-space-20) var(--motion-space-10);
+  border-bottom: 0;
+  background: var(--motion-workspace);
+  z-index: 12;
+}
+
+.om-pa-topbar[data-compact='true'] {
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  padding: var(--motion-space-6) var(--motion-space-16);
+}
+
+.om-pa-topbar[data-compact='true'] .om-pa-topbar-actions {
+  position: static;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-topbar .om-pa-dot-orb {
+  width: 56px;
+  height: 52px;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-empty-identity .om-pa-dot-orb {
+  width: 64px;
+  height: 60px;
+}
+
+.om-pa-identity-stack,
+.om-pa-empty-identity {
+  display: flex;
+  width: fit-content;
+  max-width: min(260px, calc(100% - 160px));
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-2);
+  pointer-events: auto;
+}
+
+.om-pa-empty-identity {
+  max-width: 100%;
+  gap: var(--motion-space-4);
+  margin-bottom: var(--motion-space-4);
+}
+
+.om-pa-identity-info {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: center;
+  align-items: center;
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-2) var(--motion-space-10);
+  color: var(--motion-text);
+}
+
+.om-pa-drawer-orb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 52px;
+  background: transparent;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.om-pa-drawer-orb[data-expression='resting'] {
+  opacity: 0.72;
+}
+
+.om-pa-drawer-orb svg {
+  width: 56px;
+  height: 52px;
+  display: block;
+  overflow: visible;
+}
+
+.om-pa-identity-title-row,
+.om-pa-identity-meta {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.om-pa-identity-title-row > span,
+.om-pa-identity-meta > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-pa-identity-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-2);
+}
+
+.om-pa-identity-meta {
+  display: inline-flex;
+  flex-shrink: 0;
+  max-width: 70%;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.om-pa-topbar-actions {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  padding: var(--motion-space-4) var(--motion-space-4) var(--motion-space-4) var(--motion-space-6);
+  border-radius: var(--motion-radius-pill);
+  background: var(--motion-workspace);
+  pointer-events: auto;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-top-ch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  height: 30px;
+  min-height: 30px;
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-top-ch-btn:hover {
+  background: var(--motion-inset);
+  color: var(--motion-text);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-top-ch-btn:active {
+  background: color-mix(in srgb, var(--motion-text) 10%, var(--motion-inset));
+  color: var(--motion-text);
+}
+
+.om-pa-mini-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  flex-shrink: 0;
+}
+
+@container (max-width: 780px) {
+  .om-pa-topbar-actions {
+    right: var(--motion-space-8);
+    gap: 0;
+    padding: var(--motion-space-4);
+  }
+
+  :root[data-motion-ui][data-motion-studio] .om-pa-top-ch-btn {
+    width: var(--motion-control);
+    height: var(--motion-control);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .om-pa-top-ch-btn > span:last-child {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .om-pa-mini-icons > :not(:first-child) {
+    display: none;
+  }
+}
+
+@container (max-width: 480px) {
+  .om-pa-topbar:not([data-compact='true']) {
+    padding-top: calc(var(--motion-control) + var(--motion-space-12));
+  }
+
+  .om-pa-identity-stack {
+    max-width: calc(100% - 24px);
+  }
+}
+
+.om-pa-drawer-trigger-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.om-pa-alerts-trigger {
+  position: relative;
+}
+
+.om-pa-alerts-trigger[data-has-alert='true']::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-accent);
+  pointer-events: none;
+}
+
+.om-pa-corner-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-accent);
+  pointer-events: none;
+}
+
+/* Inline non-blocking error banner */
+.om-pa-error-bar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-12);
+  width: fit-content;
+  max-width: min(560px, calc(100% - 32px));
+  margin: var(--motion-space-6) auto var(--motion-space-8);
+  padding: var(--motion-space-8) var(--motion-space-10) var(--motion-space-8) var(--motion-space-14);
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: color-mix(in srgb, var(--motion-danger) 10%, var(--motion-inset));
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.om-pa-error-bar .om-pa-action-btn {
+  flex-shrink: 0;
+}
+
+.om-pa-error-bar + .om-pa-error-bar {
+  margin-top: 0;
+}
+
+.om-pa-error-bar + .om-pa-stream-scroll {
+  padding-top: var(--motion-space-8);
+  scroll-padding-top: 12px;
+}
+
+.om-pa-error-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+}
+
+.om-pa-error-copy svg {
+  flex-shrink: 0;
+}
+
+/* Clipped centered single-column reading stream strictly below the in-flow header */
+.om-pa-stream-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  --pa-dock-clearance: 124px;
+  padding: var(--motion-space-16) var(--motion-space-20) var(--pa-dock-clearance);
+  scroll-padding-top: var(--motion-space-16);
+  scroll-padding-bottom: var(--pa-dock-clearance);
+  scrollbar-width: none;
+  box-sizing: border-box;
+  mask-image: linear-gradient(
+    to bottom,
+    currentColor 0,
+    currentColor calc(100% - 22px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    currentColor 0,
+    currentColor calc(100% - 22px),
+    transparent 100%
+  );
+}
+
+.om-pa-stream-scroll[data-empty='true'] {
+  padding-top: var(--motion-space-12);
+  scroll-padding-top: 12px;
+}
+
+.om-pa-stream-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.om-pa-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-6);
+  width: 100%;
+  max-width: min(880px, 100%);
+  min-height: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.om-pa-time-divider {
+  margin: var(--motion-space-10) 0 var(--motion-space-4);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+  text-align: center;
+  user-select: none;
+}
+
+/* iMessage-style neutral message row with grouped tails, side hover rail & embedded tapbacks */
+.om-pa-msg-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-2);
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.om-pa-msg-row[data-grouped-next='true'] {
+  padding-bottom: var(--motion-space-8);
+}
+
+.om-pa-msg-row[data-role='user'] {
+  align-items: flex-end;
+}
+
+.om-pa-msg-row[data-role='assistant'],
+.om-pa-msg-row[data-role='event'] {
+  align-items: flex-start;
+}
+
+.om-pa-msg-stage {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--motion-space-8);
+  width: 100%;
+  min-width: 0;
+}
+
+.om-pa-msg-avatar-slot {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  margin-top: var(--motion-space-8);
+}
+
+.om-pa-msg-stage[data-role='user'] {
+  flex-direction: row-reverse;
+}
+
+.om-pa-msg-bubble-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: min(84%, 700px);
+}
+
+.om-pa-msg-bubble-wrap[data-role='user'] {
+  align-items: flex-end;
+  max-width: min(74%, 560px);
+}
+
+.om-pa-msg-bubble-wrap:is([data-role='assistant'], [data-role='event']) {
+  align-items: flex-start;
+}
+
+/* Neutral rounded iMessage bubbles (calm, quiet surfaces) */
+.om-pa-msg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-8);
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--motion-space-12) var(--motion-space-16);
+  border: 0;
+  border-radius: var(--motion-radius-step-18) var(--motion-radius-step-18) var(--motion-radius-step-18) var(--motion-radius-step-5);
+  background: light-dark(var(--motion-inset), var(--motion-panel));
+  color: var(--motion-text);
+  min-width: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-normal) var(--motion-ease-out);
+}
+
+.om-pa-msg:has(.om-sa-md-table-wrap, .om-pa-artifacts) {
+  width: 100%;
+}
+
+.om-pa-msg[data-role='assistant'] {
+  padding-inline-start: 0;
+}
+
+.om-pa-msg[data-role='assistant'][data-grouped-prev='true'],
+.om-pa-msg[data-role='event'][data-grouped-prev='true'] {
+  border-top-left-radius: var(--motion-radius-step-6);
+}
+
+.om-pa-msg[data-role='assistant'][data-grouped-next='true'],
+.om-pa-msg[data-role='event'][data-grouped-next='true'] {
+  border-bottom-left-radius: var(--motion-radius-step-6);
+}
+
+.om-pa-msg[data-role='user'] {
+  padding: var(--motion-space-10) var(--motion-space-16);
+  border-radius: var(--motion-radius-step-18) var(--motion-radius-step-18) var(--motion-radius-step-5) var(--motion-radius-step-18);
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, var(--motion-inset)), var(--motion-raised));
+}
+
+.om-pa-msg[data-role='user'][data-grouped-prev='true'] {
+  border-top-right-radius: var(--motion-radius-step-6);
+}
+
+.om-pa-msg[data-role='user'][data-grouped-next='true'] {
+  border-bottom-right-radius: var(--motion-radius-step-6);
+}
+
+.om-pa-msg[data-role='event'] {
+  background: light-dark(var(--motion-inset), var(--motion-panel));
+}
+
+.om-pa-msg-row[data-highlighted='true'] .om-pa-msg {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--motion-text) 20%, transparent);
+}
+
+/* Quoted reply block inside a bubble */
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-quote,
+.om-pa-msg-quote-static {
+  display: flex;
+  align-items: stretch;
+  gap: var(--motion-space-8);
+  width: 100%;
+  max-width: 100%;
+  padding: var(--motion-space-6) var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-step-10);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-pa-msg-quote-static {
+  cursor: default;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-quote:hover {
+  background: color-mix(in srgb, var(--motion-text) 12%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-quote:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--motion-focus);
+}
+
+.om-pa-msg-quote-bar {
+  width: 2.5px;
+  flex-shrink: 0;
+  border-radius: var(--motion-radius-pill);
+  background: var(--motion-muted);
+}
+
+.om-pa-msg-quote-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.om-pa-msg-quote-sender {
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-text);
+  line-height: 1.3;
+}
+
+.om-pa-msg-quote-text {
+  font-size: var(--motion-text-sm);
+  color: var(--motion-muted);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Embedded Tapback reaction pills anchored out-of-flow on the bubble corner (0px layout shift) */
+.om-pa-msg-reactions {
+  position: absolute;
+  bottom: -11px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--motion-space-4);
+  width: max-content;
+  max-width: min(320px, 75vw);
+}
+
+.om-pa-msg-reactions[data-role='user'] {
+  right: 8px;
+  justify-content: flex-end;
+}
+
+.om-pa-msg-reactions:is([data-role='assistant'], [data-role='event']) {
+  left: 10px;
+  justify-content: flex-start;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-reaction-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  height: 22px;
+  min-height: 22px;
+  padding: 0 var(--motion-space-8);
+  border: 1px solid var(--motion-border-subtle);
+  border-radius: var(--motion-radius-pill);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+  box-shadow: var(--motion-shadow-sm);
+  font-size: var(--motion-text-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: om-pa-reaction-pop var(--motion-duration-normal) var(--motion-ease-out);
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out),
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-reaction-pill:hover {
+  transform: scale(1.06);
+  background: var(--motion-inset);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-reaction-pill[data-selected='true'] {
+  background: color-mix(in srgb, var(--motion-text) 10%, var(--motion-panel));
+  border-color: color-mix(in srgb, var(--motion-text) 20%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-reaction-pill[data-selected='true']:hover {
+  background: color-mix(in srgb, var(--motion-text) 15%, var(--motion-panel));
+  border-color: var(--motion-border-strong);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-reaction-pill:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1.5px var(--motion-focus);
+}
+
+.om-pa-reaction-emoji {
+  font-size: var(--motion-text-md);
+  line-height: 1;
+}
+
+.om-pa-reaction-count {
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--motion-text);
+}
+
+/* Side-aligned IM hover action rail */
+.om-pa-msg-rail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-2);
+  flex-shrink: 0;
+  margin-bottom: var(--motion-space-4);
+  padding: var(--motion-space-2);
+  border-radius: var(--motion-radius-pill);
+  background: transparent;
+  opacity: 0;
+  transform: translateY(2px) scale(0.96);
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-pa-msg-row:hover .om-pa-msg-rail,
+.om-pa-msg-row:focus-within .om-pa-msg-rail,
+.om-pa-msg-row[data-rail-open='true'] .om-pa-msg-rail {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: transparent;
+  color: var(--motion-muted);
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-rail-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-rail-btn[data-active='true'],
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-rail-btn[data-popup-open] {
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+  color: var(--motion-text);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-msg-rail-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--motion-focus);
+}
+
+/* Floating Tapback emoji pill bar inside Base UI Popover */
+.om-pa-tapback-popover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-4);
+  padding: var(--motion-space-5) var(--motion-space-6);
+  border-radius: var(--motion-radius-step-20);
+}
+
+.om-pa-tapback-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-2);
+}
+
+.om-pa-tapback-row-extra {
+  padding-top: var(--motion-space-4);
+  border-top: 1px solid var(--motion-border-subtle);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-btn,
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: transparent;
+  color: var(--motion-text);
+  font-size: var(--motion-text-heading);
+  line-height: 1;
+  cursor: pointer;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out),
+    background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-more-btn {
+  color: var(--motion-muted);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-btn:hover {
+  transform: scale(1.18);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-more-btn:hover,
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-more-btn[data-active='true'] {
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-btn[data-selected='true'] {
+  background: color-mix(in srgb, var(--motion-text) 14%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-btn[data-selected='true']:hover {
+  background: color-mix(in srgb, var(--motion-text) 20%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-btn:focus-visible,
+:root[data-motion-ui][data-motion-studio] .om-pa-tapback-more-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--motion-focus);
+}
+
+/* Composer quote-reply preview bar */
+.om-pa-reply-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  width: 100%;
+  padding: var(--motion-space-6) var(--motion-space-8) var(--motion-space-6) var(--motion-space-10);
+  margin-bottom: var(--motion-space-4);
+  border: 0;
+  border-radius: var(--motion-radius-step-10);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  box-sizing: border-box;
+}
+
+.om-pa-reply-bar-accent {
+  width: 2.5px;
+  align-self: stretch;
+  flex-shrink: 0;
+  border-radius: var(--motion-radius-pill);
+  background: var(--motion-muted);
+}
+
+.om-pa-reply-bar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.om-pa-reply-bar-label {
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-text);
+  line-height: 1.3;
+}
+
+.om-pa-reply-bar-preview {
+  font-size: var(--motion-text-sm);
+  color: var(--motion-muted);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-reply-bar-close {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: transparent;
+  color: var(--motion-muted);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-reply-bar-close:hover {
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+  color: var(--motion-text);
+}
+
+/* Reserved zero-jitter hover timestamp line below each message group (clears absolute-anchored tapback pills) */
+.om-pa-msg-meta-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  height: 24px;
+  min-height: 24px;
+  padding: var(--motion-space-10) var(--motion-space-6) 0;
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-pa-msg-meta-bar:is([data-role='assistant'], [data-role='event']) {
+  padding-inline-start: var(--motion-space-40);
+}
+
+.om-pa-msg-meta-visible {
+  opacity: 1;
+}
+
+.om-pa-msg-row:hover .om-pa-msg-meta-bar,
+.om-pa-msg-row:focus-within .om-pa-msg-meta-bar,
+.om-pa-msg-row[data-rail-open='true'] .om-pa-msg-meta-bar {
+  opacity: 1;
+}
+
+.om-pa-msg-meta-visible .om-pa-msg-time,
+.om-pa-msg-row:hover .om-pa-msg-time,
+.om-pa-msg-row:focus-within .om-pa-msg-time,
+.om-pa-msg-row[data-rail-open='true'] .om-pa-msg-time {
+  pointer-events: auto;
+}
+
+.om-pa-msg-time {
+  font-size: var(--motion-text-xs);
+  line-height: 1;
+  color: var(--motion-muted);
+  user-select: none;
+  white-space: nowrap;
+  cursor: default;
+}
+
+@keyframes om-pa-reaction-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (hover: none) {
+  .om-pa-msg-meta-bar {
+    opacity: 0.78;
+  }
+
+  .om-pa-msg-meta-bar .om-pa-msg-time,
+  .om-pa-msg-rail {
+    pointer-events: auto;
+  }
+
+  .om-pa-msg-rail {
+    opacity: 0.78;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-pa-msg,
+  .om-pa-msg-quote,
+  .om-pa-msg-meta-bar,
+  .om-pa-msg-rail,
+  .om-pa-msg-rail-btn,
+  .om-pa-reaction-pill,
+  .om-pa-tapback-btn,
+  .om-pa-tapback-more-btn {
+    transition: none;
+    animation: none;
+  }
+}
+
+.om-pa-msg-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+}
+
+.om-pa-msg-title {
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-text);
+  line-height: 1.4;
+}
+
+.om-pa-msg-text {
+  margin: 0;
+  font-size: var(--motion-text-body);
+  line-height: 1.62;
+  color: var(--motion-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.om-pa-link-row,
+.om-pa-action-row {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-wrap: wrap;
+}
+
+.om-pa-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  height: 26px;
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-pa-link-chip:hover {
+  background: color-mix(in srgb, var(--motion-text) 12%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  height: 28px;
+  min-height: 28px;
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out),
+    opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-action-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--motion-text) 14%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-action-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-action-btn[data-tone='primary'] {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-action-btn[data-tone='primary']:hover:not(:disabled) {
+  background: var(--motion-action-hover);
+  color: var(--motion-on-action);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-action-btn[data-tone='danger'] {
+  background: color-mix(in srgb, var(--motion-danger) 14%, transparent);
+  color: var(--motion-danger);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-action-btn[data-tone='danger']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--motion-danger) 20%, transparent);
+  color: var(--motion-danger);
+}
+
+/* Calm empty state directly under floating Dot anchor */
+.om-pa-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-16);
+  flex: 0 0 auto;
+  margin: auto 0;
+  padding: var(--motion-space-16) var(--motion-space-12) var(--motion-space-12);
+  text-align: center;
+}
+
+.om-pa-empty-desc {
+  margin: 0;
+  max-width: 54ch;
+}
+
+.om-pa-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--motion-space-8);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  height: var(--motion-control);
+  min-height: var(--motion-control);
+  padding: 0 var(--motion-space-14);
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: var(--motion-inset);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-chip-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--motion-text) 10%, var(--motion-inset));
+}
+
+/* Bottom centered floating dock with transparent click-through flanks */
+.om-pa-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-6);
+  padding: 0 var(--motion-space-20) var(--motion-space-14);
+  background: transparent;
+  pointer-events: none;
+  box-sizing: border-box;
+  z-index: 12;
+}
+
+/* Keep the Odi dock clear of the bottom-right floating Help button on desktop viewports. */
+@media (min-width: 768px) {
+  .om-application[data-host-chrome="false"] .om-pa-canvas:not([data-drawer-open="true"]) .om-pa-dock {
+    padding-inline: var(--motion-space-64);
+  }
+}
+
+/* Dot-style dismissible floating channel onboarding banner */
+.om-pa-channel-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-12);
+  width: 100%;
+  max-width: min(880px, 100%);
+  padding: var(--motion-space-10) var(--motion-space-12) var(--motion-space-10) var(--motion-space-14);
+  border: 0;
+  border-radius: var(--motion-radius-step-18);
+  background:
+    radial-gradient(ellipse 35% 120% at 0% 50%, color-mix(in srgb, var(--motion-success) 10%, transparent), transparent 72%),
+    var(--motion-inset);
+  box-shadow: var(--motion-shadow-md);
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.om-pa-channel-banner-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-12);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.om-pa-channel-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-2);
+  min-width: 0;
+}
+
+.om-pa-channel-banner-title {
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-text);
+  line-height: 1.3;
+}
+
+.om-pa-channel-banner-sub {
+  font-size: var(--motion-text-sm);
+  color: var(--motion-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.om-pa-channel-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-shrink: 0;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  height: var(--motion-control);
+  min-height: var(--motion-control);
+  padding: 0 var(--motion-space-14);
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-banner-cta:hover:not(:disabled) {
+  background: var(--motion-action-hover);
+  color: var(--motion-on-action);
+}
+
+.om-pa-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  max-width: min(720px, 100%);
+  padding: var(--motion-space-4) var(--motion-space-6) var(--motion-space-4) var(--motion-space-12);
+  border: 1px solid var(--motion-border-subtle);
+  border-radius: var(--motion-radius-pill);
+  background: var(--motion-panel);
+  box-shadow: var(--motion-shadow-sm);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  pointer-events: auto;
+}
+
+.om-pa-status-pill-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.om-pa-status-pill-prefix {
+  color: var(--motion-muted);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.om-pa-status-pill-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 280px;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-status-pill-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  height: 22px;
+  min-height: 22px;
+  padding: 0 var(--motion-space-8);
+  border: 0;
+  border-radius: var(--motion-radius-pill);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-status-pill-open:hover {
+  background: color-mix(in srgb, var(--motion-text) 14%, transparent);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-status-pill-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  color: var(--motion-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-status-pill-close:hover {
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+}
+
+.om-pa-composer-anchor {
+  position: relative;
+  width: 100%;
+  max-width: min(880px, 100%);
+  margin: 0 auto;
+  pointer-events: auto;
+}

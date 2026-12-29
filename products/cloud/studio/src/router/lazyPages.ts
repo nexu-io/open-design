@@ -31,6 +31,7 @@ export const LAZY_PAGE_MODULE_PATHS = [
   'motion/ModelOverview.tsx',
   'motion/ModelHub.tsx',
   'motion/SettingsCenter.tsx',
+  'motion/ChannelSettings.tsx',
   'motion/McpConnectionPage.tsx',
   'motion/BrandKitPage.tsx',
   'motion/ConnectionDialog.tsx',
@@ -59,6 +60,7 @@ export const LAZY_PAGE_I18N_MANIFEST: Record<typeof LAZY_PAGE_MODULE_PATHS[numbe
   'motion/ModelOverview.tsx': ['model-hub'],
   'motion/ModelHub.tsx': ['model-hub', 'game'],
   'motion/SettingsCenter.tsx': ['settings', 'super-agent'],
+  'motion/ChannelSettings.tsx': ['settings', 'super-agent'],
   'motion/McpConnectionPage.tsx': ['mcp', 'settings'],
   'motion/BrandKitPage.tsx': ['settings'],
   'motion/NotFoundPage.tsx': [],
@@ -87,6 +89,7 @@ export type LazyPageKey =
   | 'modelOverview'
   | 'modelHub'
   | 'settings'
+  | 'channels'
   | 'mcp'
   | 'brandKit'
   | 'connectionDialog'
@@ -163,6 +166,7 @@ export function resolveInitialRoutePreloadKey(pathname: string, search: string, 
     case 'plugins': return 'plugins';
     case 'design': return page.designProject ? 'designEditor' : 'design';
     case 'brand-kit': return 'brandKit';
+    case 'odi': return 'channels';
     case 'settings': return 'settings';
     case 'mcp': return 'mcp';
     case 'motion': return 'motion';
@@ -214,16 +218,17 @@ export function preloadInitialRouteForLocation(pathname: string, search: string,
 /** Map a top-bar studio or navigation id to its lazy chunk(s) and warm them. */
 export function preloadStudioRoute(target: string): void {
   if (target === 'explore') { preloadWorkspacePage('explore'); return; }
-  if (target === 'design') { preloadWorkspacePage('design'); return; }
-  if (target === 'motion') { preloadWorkspacePage('motion'); return; }
+  if (target === 'design') { preloadWorkspacePage('design'); preloadWorkspacePage('agent'); return; }
   if (target === 'cinema') { preloadWorkspacePage('cinema'); return; }
-  if (target === 'agent' || target === 'game') { preloadWorkspacePage('agent'); return; }
+  if (target === 'agent' || target === 'game' || target === 'motion') { preloadWorkspacePage('agent'); return; }
+  if (target === 'tv') { preloadWorkspacePage('tv'); return; }
   if (target === 'workflows') { preloadWorkspacePage('scenarioHub'); preloadWorkspacePage('scenario'); return; }
   if (target === 'apps') { preloadWorkspacePage('workflowApps'); return; }
   if (target === 'mcp') { preloadWorkspacePage('mcp'); return; }
   if (target === 'assets') { preloadWorkspacePage('assets'); return; }
   if (target === 'brand-kit') { preloadWorkspacePage('brandKit'); return; }
   if (target === 'settings') { preloadWorkspacePage('settings'); return; }
+  if (target === 'odi' || target === 'channels') { preloadWorkspacePage('channels'); return; }
   if (target === 'skills') { preloadWorkspacePage('skills'); return; }
   if (target === 'plugins') { preloadWorkspacePage('plugins'); return; }
   preloadWorkspacePage('creative');
@@ -305,6 +310,10 @@ LAZY_PAGE_I18N_MANIFEST['motion/ModelHub.tsx']);
 export const LazySettingsCenter = lazyPage('settings', () =>
   import('../motion/SettingsCenter').then(module => ({ default: module.SettingsCenter })),
 LAZY_PAGE_I18N_MANIFEST['motion/SettingsCenter.tsx']);
+
+export const LazyChannelSettings = lazyPage('channels', () =>
+  import('../motion/ChannelSettings').then(module => ({ default: module.ChannelSettings })),
+LAZY_PAGE_I18N_MANIFEST['motion/ChannelSettings.tsx']);
 
 export const LazyMcpConnectionPage = lazyPage('mcp', () =>
   import('../motion/McpConnectionPage').then(module => ({ default: module.McpConnectionPage })),

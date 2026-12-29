@@ -921,6 +921,12 @@ describe('@openmotion/observability/browser', () => {
     expect(normalizeObservabilityRoute('/explore/community')).toBe('/explore/community');
     expect(normalizeObservabilityRoute('/explore/secret-user-search')).toBe('/explore/:id');
     expect(normalizeObservabilityRoute('/settings/mcp')).toBe('/settings/mcp');
+    expect(normalizeObservabilityRoute('/settings/channels')).toBe('/settings/channels');
+    expect(normalizeObservabilityRoute('/studio/settings/channels')).toBe('/studio/settings/channels');
+    expect(normalizeObservabilityRoute('/odi')).toBe('/odi');
+    expect(normalizeObservabilityRoute('/studio/odi')).toBe('/studio/odi');
+    expect(normalizeObservabilityRoute('/channels')).toBe('/channels');
+    expect(normalizeObservabilityRoute('/studio/channels')).toBe('/studio/channels');
     expect(normalizeObservabilityRoute('/settings/secret-tab')).toBe('/settings/:id');
     expect(normalizeObservabilityRoute('/plugins/my-private-plugin')).toBe('/plugins/:id');
     expect(normalizeObservabilityRoute('/studio/anything', { surface: 'not_found' })).toBe('/404');
@@ -932,6 +938,13 @@ describe('@openmotion/observability/browser', () => {
     expect(resolveProductDomain({ pathname: '/create/text-to-image' })).toBe('design');
     expect(resolveProductDomain({ page: 'settings:brand-kit' })).toBe('design');
     expect(resolveProductDomain({ pathname: '/studio/agent/00f65aa7-ef4d-4c62-aaa4-921fa3d117dc' })).toBe('agent');
+    expect(resolveProductDomain({ pathname: '/odi' })).toBe('agent');
+    expect(resolveProductDomain({ pathname: '/studio/odi' })).toBe('agent');
+    expect(resolveProductDomain({ page: 'odi' })).toBe('agent');
+    expect(resolveProductDomain({ surface: 'odi', pathname: '/explore' })).toBe('agent');
+    expect(resolveProductDomain({ pathname: '/channels' })).toBe('platform');
+    expect(resolveProductDomain({ pathname: '/studio/channels' })).toBe('platform');
+    expect(resolveProductDomain({ pathname: '/settings/channels' })).toBe('platform');
     expect(resolveProductDomain({ pathname: '/studio/create/text-to-video' })).toBe('media');
     expect(resolveProductDomain({ pathname: '/sound' })).toBe('media');
     expect(resolveProductDomain({ pathname: '/studio/motion' })).toBe('motion');
@@ -960,7 +973,10 @@ describe('@openmotion/observability/browser', () => {
     expect(domainFor('/design')).toBe('design');
     expect(domainFor('/brand-kit')).toBe('design');
     expect(domainFor('/settings')).toBe('platform');
+    expect(domainFor('/settings/channels')).toBe('platform');
+    expect(domainFor('/channels')).toBe('platform');
     expect(domainFor('/agent')).toBe('agent');
+    expect(domainFor('/odi')).toBe('agent');
     expect(domainFor('/motion')).toBe('motion');
     expect(domainFor('/editor/proj-1')).toBe('motion');
     expect(domainFor('/cinema')).toBe('media');
@@ -1039,6 +1055,18 @@ describe('@openmotion/observability/browser', () => {
         tags: { product_domain: 'game' },
       });
       expect((settingsTransition?.tags as Record<string, unknown>)?.product_domain).toBe('platform');
+      vi.stubGlobal('location', new URL('https://open-design.ai/odi'));
+      const odiTransition = beforeSend({
+        message: 'ChunkLoadError',
+        tags: { product_domain: 'game' },
+      });
+      expect((odiTransition?.tags as Record<string, unknown>)?.product_domain).toBe('agent');
+      vi.stubGlobal('location', new URL('https://open-design.ai/channels'));
+      const channelsTransition = beforeSend({
+        message: 'ChunkLoadError',
+        tags: { product_domain: 'game' },
+      });
+      expect((channelsTransition?.tags as Record<string, unknown>)?.product_domain).toBe('platform');
     } finally {
       vi.unstubAllGlobals();
     }

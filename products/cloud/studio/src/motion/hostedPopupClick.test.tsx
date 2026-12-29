@@ -128,3 +128,18 @@ it.each(['email', 'provider', 'cancel', 'change address', 'provider retry', 'sta
     }
   },
 );
+
+it('displays the GitHub verification instructions and clears them on a new attempt', async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<EmbeddedLoginModal open mode="guest" hookId="studio_generate" onClose={() => {}} />));
+    act(() => exchange.disconnect('github_email_unverified'));
+    expect(host.textContent).toContain("Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.");
+    act(() => exchange.disconnect(false));
+    expect(host.textContent).not.toContain('Your GitHub email');
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

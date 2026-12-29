@@ -72,6 +72,8 @@ function isAutoResumeDraftAction(pending: EntitlementPromoModalProps['pendingRed
 }
 
 function isResumableAuthAction(props: EntitlementPromoModalProps): boolean {
+  // Legacy game drafts are restore-only, even when opened from a generation hook.
+  if (props.pendingRedirectDraft?.action === 'create_game') return false;
   return isAutoResumeDraftAction(props.pendingRedirectDraft)
     || props.hookId === 'studio_generate'
     || props.hookId === 'template_use';
@@ -123,7 +125,7 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
   const [configuration, updateConfiguration] = useState<Begin | null>(null);
   // A configuration request may complete after a failed page-cache restore.
   const setConfiguration = (next: Begin | null) => updateConfiguration(recordingBlocked.current ? null : next);
-  const [providerFailed, setProviderFailed] = useState(false);
+  const [providerFailed, setProviderFailed] = useState<boolean | 'github_email_unverified'>(false);
   const [failed, setFailed] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [attemptVersion, setAttemptVersion] = useState(0);
@@ -232,7 +234,8 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
       const offer = latest.current.onOfferContinue;
       const attempt = beginStudioLogin({
         returnTo, hookId: props.hookId, entryId, studioId: props.attribution?.studioId, workType: props.attribution?.workType,
-        preserveAutoSubmit: isResumableAuthAction(latest.current),
+        // A reaction or favorite owns its own callback, never an earlier composer submission.
+        preserveAutoSubmit: isResumableAuthAction(latest.current) && !isGameInteraction(latest.current.pendingRedirectDraft),
         onEmailExpired: () => setEmailExpired(true),
         onExchanging: () => setRedirecting(true),
         beforeRedirect: () => { setRedirecting(true); saveForRedirect.current(); },
@@ -252,8 +255,6 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
             : owner === attempt.signal && result.ownerEpoch !== undefined
               && current.onAuthSuccess === originalInteraction && isCurrentPrivateStorageEpoch(result.ownerEpoch);
           // Home composers provide their draft only through the save callback.
-          // When mayResume is false (e.g. email switched/mismatched), disarm autoResume/autoSubmit.
-          if (!mayResume) cancelAuthPendingIntent();
           try {
             preserveDraft(
               current,
@@ -264,6 +265,8 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
           } catch {
             // fail-open: A draft storage error cannot undo a confirmed session or block the original action.
           }
+          // The save callback can write the original auto-send flag back after an email change.
+          if (!mayResume) cancelAuthPendingIntent();
           if (mayResume && offer && current.onOfferContinue === offer) {
             try { await offer(); } catch {
               // fail-open: Navigation failures must not undo a confirmed login.

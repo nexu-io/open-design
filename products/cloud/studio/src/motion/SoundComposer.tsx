@@ -32,7 +32,7 @@ import type { StudioCreation } from './CreativeWorkspace';
 import { GenerationModelPickers, CreationModelPicker } from './GenerationModelPickers';
 import { emptyParameters, requestParameters, type ParameterDraft } from './GenerationParameters';
 import { setPendingAttribution } from './entitlementAttribution';
-import { handleMonetizationGateError, openBalanceGate } from './monetization/monetizationGateBus';
+import { handleMonetizationGateError } from './monetization/monetizationGateBus';
 import { openModelPickerPricing } from './ModelPickerMenu';
 import * as tracking from './pageTracking';
 import { send } from './reporting';
@@ -177,7 +177,6 @@ export function SoundComposer({
   const hostedPlanUpgrade = cloudWeb && cloudProvider && !selected && !cloudMediaLocked && !hasFreeWalletMediaAccess(cloudProvider) && cloudProvider.mediaEntitlement !== 'included'
     ? upgradePlan(account)
     : undefined;
-  const cloudFreeUpgradeSubmit = Boolean(hostedPlanUpgrade && compatible.length > 0);
   const entitlementGate = hostedPlanUpgrade
     ? (
       <StudioFreeGateCard
@@ -258,7 +257,7 @@ export function SoundComposer({
   const promptTooLong = draft.prompt.length > promptMaxLength;
   const promptReady = Boolean(draft.prompt.trim()) || !promptRequired;
   const referencesReady = draft.references.length >= minReferences && (maxReferences === 0 || draft.references.length <= maxReferences);
-  const canSubmit = !busy && (cloudGuestSubmit || cloudFreeUpgradeSubmit || Boolean(selected && promptReady && referencesReady));
+  const canSubmit = !busy && (cloudGuestSubmit || Boolean(selected && !accountNotIncluded && promptReady && referencesReady));
 
   const cjkLocale = locale === 'zh-CN' || locale === 'ja';
   const tags = tabId === 'sfx' ? SOUND_SFX_TAGS : SOUND_MUSIC_TAGS;
@@ -331,7 +330,7 @@ export function SoundComposer({
   const soundDraftKey = studio.draftKey ?? `sound/${effectiveTab}`;
   useGuestStudioAutoSubmit({
     draftKey: soundDraftKey, snapshot: JSON.stringify([draft, effectiveTab, modelId]),
-    ready: Boolean(active && !cloudGuestSubmit && !cloudFreeUpgradeSubmit && canSubmit && selected),
+    ready: Boolean(active && !cloudGuestSubmit && canSubmit && selected),
     modelId: selected?.id,
     onTrack: (key, selectedId) => {
       trackV2ElementViewed({
@@ -346,11 +345,7 @@ export function SoundComposer({
   });
 
   const submitOrSignIn = async () => {
-    if (!cloudGuestSubmit) {
-      if (cloudFreeUpgradeSubmit) openBalanceGate({ reason: 'plan_not_included', pageName: 'creative_studio', studioId: studio.destination.studio.id, modality: 'audio', hookId: 'studio_free_gate' });
-      else await submit();
-      return;
-    }
+    if (!cloudGuestSubmit) return submit();
     if (signInInFlightRef.current || busy) return;
     savePersistedStudioDraft(soundDraftKey, draft);
     const hookId = 'studio_generate';

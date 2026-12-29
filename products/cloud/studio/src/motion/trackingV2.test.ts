@@ -47,7 +47,7 @@ import {
 } from './tracking';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
 import { resetMotionTrackingIdentity, syncMotionTrackingIdentity } from './trackingIdentity';
-import { resolveV2PageArrival, resolveWorkspaceRouteRedirect } from '../router/routeRegistry';
+import { resolveNavTrackingPage, resolveV2PageArrival, resolveWorkspaceRouteRedirect } from '../router/routeRegistry';
 import { V2RouteContext, useV2RouteContext, type V2RouteContextValue } from '../router/V2RouteContext';
 import { KeepAliveSlot } from '../router/KeepAliveOutlet';
 import { readWorkspacePage } from './workspacePageRouting';
@@ -1860,6 +1860,38 @@ describe('OpenDesign Tracking v2 — Frontend SDK, Cookies, Direct Replacement &
       page: 'explore',
       scene: 'overview',
       arrivalKey: 'explore:model-overview:video',
+    });
+
+    // Odi (/odi) maps to chat/odi with studio='odi' and Channels (/channels, /settings/channels) maps to settings/channels
+    const odiPage = readWorkspacePage('', '', '/odi');
+    expect(resolveNavTrackingPage(odiPage, baseCtx)).toBe('creative_studio');
+    expect(resolveV2PageArrival(odiPage, { ...baseCtx, pathname: '/odi' })).toEqual({
+      arrivalKey: 'chat:odi',
+      page: 'chat',
+      scene: 'odi',
+      studio: 'odi',
+      workType: 'none',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('', '', '/channels'), { ...baseCtx, pathname: '/channels' }),
+    ).toEqual({
+      arrivalKey: 'settings:channels',
+      page: 'settings',
+      scene: 'channels',
+      studio: 'none',
+      workType: 'none',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('', '', '/settings/channels'), {
+        ...baseCtx,
+        pathname: '/settings/channels',
+      }),
+    ).toEqual({
+      arrivalKey: 'settings:channels',
+      page: 'settings',
+      scene: 'channels',
+      studio: 'none',
+      workType: 'none',
     });
   });
 });

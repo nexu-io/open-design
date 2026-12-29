@@ -23,6 +23,7 @@ export type CloudApiError = Error & {
   status?: number;
   code?: string;
   errorCode?: string;
+  details?: Record<string, unknown>;
   applied?: boolean;
 };
 
@@ -117,6 +118,9 @@ export async function gatewayRequest<T>(
     error.status = response.status;
     if (code && /^[a-z0-9_.-]{1,64}$/i.test(code)) error.code = code;
     if (typeof data.errorCode === 'string') error.errorCode = data.errorCode;
+    if (data.details && typeof data.details === 'object' && !Array.isArray(data.details)) {
+      error.details = data.details as Record<string, unknown>;
+    }
     if (data.applied === false) error.applied = false;
     const authRecovery = classifyAuthHttpError(response.status, data, message);
     const isMutating = method.toUpperCase() !== 'GET' && method.toUpperCase() !== 'HEAD';

@@ -10,7 +10,7 @@ const STATIC_TOP_ROUTES = new Set([
   'explore', 'agent', 'motion', 'game', 'design', 'assets', 'settings', 'pricing', 'templates', 'projects',
 ]);
 const STUDIO_ROUTES = new Set([
-  'game', 'motion', 'design', 'cinema', 'image', 'sound', 'tv', 'video', 'audio',
+  'game', 'motion', 'design', 'ads', 'cinema', 'image', 'sound', 'tv', 'video', 'audio',
 ]);
 const CREATE_ROUTES = new Set([
   'image', 'video', 'audio', 'game', 'sound', 'music', 'speech',

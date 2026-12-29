@@ -36,6 +36,7 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
 
   it('tells the Agent to create a design project from the attached template and design system (OPEND-6489)', () => {
     const l2 = buildCloudHostEnvironment();
+    assert.match(l2, /opendesign_project_write\(action="create", studio="design", requestId=<unique ID>, title=<title>, scenario="prototype"\)/);
     assert.match(l2, /design project takes `title` and `scenario` instead of `prompt`/);
     assert.match(l2, /`templateId` of an attached `design-template`/);
     assert.match(l2, /`designSystemId` of an attached `design-system`/);

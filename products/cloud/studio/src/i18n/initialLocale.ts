@@ -12,6 +12,7 @@ import { isLocale, type Locale } from './manifest';
 export const LOCALE_STORAGE_KEY = 'motion.studio.locale';
 export const LANDING_LOCALE_STORAGE_KEY = 'od.preferredLocale';
 export const LANDING_LOCALE_QUERY_PARAM = 'od_locale';
+export const LEGACY_LOCALE_QUERY_PARAM = 'locale';
 
 export {
   isChineseLocale,
@@ -40,7 +41,11 @@ export function readQueryLocale(): Locale | undefined {
   const search = typeof location !== 'undefined' ? location.search : '';
   if (!search) return undefined;
   try {
-    return landingLocaleToStudioLocale(new URLSearchParams(search).get(LANDING_LOCALE_QUERY_PARAM));
+    const params = new URLSearchParams(search);
+    return (
+      landingLocaleToStudioLocale(params.get(LANDING_LOCALE_QUERY_PARAM))
+      ?? landingLocaleToStudioLocale(params.get(LEGACY_LOCALE_QUERY_PARAM))
+    );
   } catch {
     return undefined;
   }

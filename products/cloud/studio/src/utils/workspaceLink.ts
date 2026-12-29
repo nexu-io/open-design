@@ -1,11 +1,12 @@
 import { isSpaRoutePath } from '../../../shared/spa-routes';
+import { readPublicBase } from '../../../shared/public-base';
 import {
   initializeWorkspaceHistory,
   navigateWorkspaceHistory,
   workspaceHistoryIndex,
   workspaceSettingsSource,
 } from './workspaceHistory';
-import { studioHref } from './publicBase';
+import { publicUrl, studioHref, studioPathname } from './publicBase';
 
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 const presentationKeys = ['embed', 'sidebar', 'conversation', 'hostChrome'];
@@ -29,8 +30,21 @@ export function resolveWorkspaceLink(href: string, currentHref: string): URL | n
   if (!/^https?:$/.test(target.protocol) || target.username || target.password || href.startsWith('#')) return null;
   const sameLocalServer = loopbackHosts.has(target.hostname) && loopbackHosts.has(current.hostname)
     && target.port === current.port && target.protocol === current.protocol;
-  if ((target.origin !== current.origin && !sameLocalServer) || !isSpaRoutePath(target.pathname)) return null;
-  const result = new URL(target.pathname + target.search + target.hash, current.origin);
+  const base = readPublicBase();
+  const internalPathname = studioPathname(target.pathname, base);
+  if ((target.origin !== current.origin && !sameLocalServer) || !isSpaRoutePath(internalPathname)) return null;
+  if (base && !href.startsWith('/') && target.pathname === '/') return null;
+  const resolvedPath = base ? publicUrl(target.pathname + target.search + target.hash, base) : target.pathname + target.search + target.hash;
+  if (
+    base
+    && resolvedPath !== base.pagePrefix
+    && !resolvedPath.startsWith(`${base.pagePrefix}/`)
+    && !resolvedPath.startsWith(`${base.pagePrefix}?`)
+    && !resolvedPath.startsWith(`${base.pagePrefix}#`)
+  ) {
+    return null;
+  }
+  const result = new URL(resolvedPath, current.origin);
   // Agent handoff URLs may request an embedded view; navigation keeps the current app shell.
   for (const key of presentationKeys) {
     result.searchParams.delete(key);

@@ -241,3 +241,21 @@ it('keeps a configured email-only dialog and projects only public challenge fiel
   });
   expect(window.location.assign).not.toHaveBeenCalled();
 });
+
+it('keeps the dialog available for email sign-in after a confirmed GitHub verification failure', async () => {
+  const attempt = begin();
+  const popup = { closed: false, close: vi.fn(), focus: vi.fn(), location: { replace: vi.fn() } } as unknown as Window;
+  const open = vi.spyOn(window, 'open').mockReturnValue(popup);
+  read.mockResolvedValueOnce(Response.json({ url: 'https://github.com/' }));
+  const result = attempt.popup('github');
+  await vi.advanceTimersByTimeAsync(1);
+  const attemptId = open.mock.calls[0]![1]!.slice('om-auth-popup-'.length);
+  deliverBrowserEvent(window, new MessageEvent('message', {
+    origin: window.location.origin, source: popup,
+    data: { type: 'om:auth-popup-result', status: 'provider-error', signInHint: 'github_email_unverified', ts: Date.now(), attemptId },
+  }));
+  await result;
+  expect(options.disconnect).toHaveBeenCalledWith('github_email_unverified');
+  expect(window.location.assign).not.toHaveBeenCalled();
+  expect(odSilentSignInFrame.run).not.toHaveBeenCalled();
+});

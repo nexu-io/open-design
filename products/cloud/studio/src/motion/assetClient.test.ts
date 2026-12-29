@@ -1,10 +1,18 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { uploadLibraryAsset } from './assetClient';
+import {
+  deleteLibraryAsset,
+  listAssetsCached,
+  peekCachedAssetHistory,
+  peekCachedAssetList,
+  saveCachedAssetHistory,
+  uploadLibraryAsset,
+} from './assetClient';
 import { gatewayRequest } from './gatewayClient';
 import { MAX_ASSET_BYTES } from '../../../shared/asset-limits';
 import { MULTIPART_DEFAULT_PART_BYTES, MULTIPART_STORAGE_PREFIX, MULTIPART_THRESHOLD_BYTES, UPLOAD_COMMIT_MAX_WAIT_MS } from '../hooks/cloudDirectUpload';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { setClientCacheOverrideForTest } from '../utils/clientCacheMode';
 import { setPrivateSwrIdentity } from './swrCache';
 
 vi.mock('./gatewayClient', () => ({ gatewayRequest: vi.fn() }));
@@ -14,6 +22,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.mocked(gatewayRequest).mockReset();
   setCachedCloudDisklessMode(null);
+  setClientCacheOverrideForTest(null);
   setPrivateSwrIdentity(null);
   window.localStorage.clear();
 });
@@ -402,5 +411,45 @@ describe('cloud library upload', () => {
     } finally {
       setItemSpy.mockRestore();
     }
+  });
+});
+
+describe('deleteLibraryAsset', () => {
+  it('routes permanent deletion to DELETE /assets/:id?permanent=true and invalidates cached list and history', async () => {
+    setClientCacheOverrideForTest(true);
+    vi.mocked(gatewayRequest).mockResolvedValueOnce({ assets: [], total: 0, nextOffset: null });
+    await listAssetsCached({ trash: true });
+    saveCachedAssetHistory({ jobs: [], conversations: [] });
+    expect(peekCachedAssetList({ trash: true })).toBeDefined();
+    expect(peekCachedAssetHistory()).toBeDefined();
+
+    vi.mocked(gatewayRequest).mockResolvedValueOnce(undefined);
+    await deleteLibraryAsset('asset/1', { permanent: true });
+
+    expect(gatewayRequest).toHaveBeenLastCalledWith('assets/asset%2F1?permanent=true', 'DELETE');
+    expect(peekCachedAssetList({ trash: true })).toBeUndefined();
+    expect(peekCachedAssetHistory()).toBeUndefined();
+  });
+
+  it('throws AbortError without invalidating the new workspace cache when the active workspace changes in flight', async () => {
+    setClientCacheOverrideForTest(true);
+    setPrivateSwrIdentity({ userId: 'user-1', workspaceId: 'ws-1' });
+    vi.mocked(gatewayRequest).mockImplementation(async () => {
+      setPrivateSwrIdentity({ userId: 'user-2', workspaceId: 'ws-2' });
+      saveCachedAssetHistory({ jobs: [], conversations: [] });
+    });
+
+    await expect(deleteLibraryAsset('asset-1', { permanent: true })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(peekCachedAssetHistory()).toBeDefined();
+
+    vi.mocked(gatewayRequest).mockImplementationOnce(async () => {
+      setPrivateSwrIdentity({ userId: 'user-3', workspaceId: 'ws-3' });
+      throw new Error('Asset not found');
+    });
+    await expect(deleteLibraryAsset('asset-1', { permanent: true })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
   });
 });

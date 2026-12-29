@@ -1,0 +1,254 @@
+.om-pa-dot-orb {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  /* The face supplies hover feedback. Suppress Studio's button wash but keep the focus ring. */
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:root[data-motion-ui][data-motion-studio] #root .om-pa-dot-orb,
+:root[data-motion-ui][data-motion-studio] #root .om-pa-dot-orb:is(:hover, :active, :focus, :focus-visible, [data-highlighted]) {
+  background: transparent;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-dot-orb:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-dot-orb:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--motion-focus);
+}
+
+.om-pa-sprig {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Leave room for the dewdrop at the crest of the wave inside the clipped stage. */
+.om-pa-dot-orb .om-pa-sprig { translate: 0 6%; }
+
+.om-pa-float { transform-origin: 40px 67px; }
+.om-pa-pose, .om-pa-face { transform-origin: 40px 43px; }
+.om-pa-sprout, .om-pa-sprout > * { transform-origin: 40px 21px; }
+.om-pa-dew { transform-origin: 54px 11px; }
+.om-pa-oh, .om-pa-grin { transform-origin: 40px 49px; opacity: 0; transform: scale(.4); }
+[data-expression='listening'] > .om-pa-sprig .om-pa-oh,
+[data-expression='waiting'] > .om-pa-sprig .om-pa-oh,
+[data-expression='happy'] > .om-pa-sprig .om-pa-grin {
+  opacity: 1;
+  transform: none;
+}
+.om-pa-hand, .om-pa-wrist { transform-origin: 63px 46px; }
+.om-pa-cheek { transform-box: fill-box; transform-origin: center; }
+.om-pa-dot-orb:not([data-curious]) .om-pa-gaze { transform: none; }
+
+.om-pa-smile, .om-pa-brow, .om-pa-question, .om-pa-sleep, .om-pa-thinking {
+  opacity: 0;
+  transform: translateY(3px);
+}
+.om-pa-smile { transform: scaleY(0); }
+
+/* Each pose is also a complete still for reduced motion. */
+[data-expression='listening'] > .om-pa-sprig {
+  .om-pa-pose { transform: translateY(-2px) rotate(5deg); }
+  .om-pa-face { transform: translateY(5px) scale(1.12); }
+  .om-pa-hand { transform: translate(2px, -2px) rotate(-28deg); }
+  .om-pa-sprout { transform: rotate(-14deg); }
+}
+[data-expression='typing'] > .om-pa-sprig {
+  .om-pa-pose { transform: translateY(2px) scale(1.04, .94); }
+  .om-pa-face { transform: translateY(6px) scaleY(.84); }
+  .om-pa-hand { transform: translate(2px, 6px) rotate(14deg); }
+  .om-pa-sprout { transform: rotate(12deg); }
+}
+[data-expression='working'] > .om-pa-sprig {
+  .om-pa-face { transform: translate(4px, -4px); }
+  .om-pa-pose { transform: rotate(-5deg); }
+  .om-pa-right { transform: translate(2px, -2px) rotate(-30deg); }
+  .om-pa-thinking { opacity: 1; transform: none; }
+}
+[data-expression='waiting'] > .om-pa-sprig {
+  .om-pa-pose { transform: rotate(-13deg); }
+  .om-pa-face { transform: translateY(-1px) scale(1.1); }
+  .om-pa-left { transform: translate(2px, -5px) rotate(-56deg); }
+  .om-pa-question { opacity: 1; transform: none; }
+}
+[data-expression='happy'] > .om-pa-sprig {
+  .om-pa-pose { transform: translateY(-4px) rotate(-7deg) scale(1.02); }
+  .om-pa-right { transform: translate(3px, -6px) rotate(-72deg); }
+  .om-pa-left { transform: translate(1px, -2px) rotate(-24deg); }
+  .om-pa-cheek { transform: scale(1.26); }
+  .om-pa-sprout { transform: rotate(10deg); }
+}
+[data-expression='concerned'] > .om-pa-sprig {
+  .om-pa-pose { transform: translateY(3px) rotate(6deg) scaleY(.96); }
+  .om-pa-face { transform: translateY(4px); }
+  .om-pa-eye { transform: scaleY(.68); }
+  .om-pa-brow { opacity: 1; transform: none; }
+  .om-pa-sprout { transform: rotate(23deg); }
+  .om-pa-hand { transform: translate(-2px, 3px); }
+}
+[data-expression='resting'] > .om-pa-sprig {
+  .om-pa-pose { transform: translateY(6px) rotate(-6deg) scale(1.03, .86); }
+  .om-pa-sprout { transform: rotate(-17deg); }
+  .om-pa-sleep { opacity: 1; transform: none; }
+}
+:is([data-expression='happy'], [data-expression='resting']) > .om-pa-sprig {
+  .om-pa-eye { opacity: 0; transform: scaleY(.05); }
+  .om-pa-smile { opacity: 1; transform: none; }
+}
+[data-expression='resting'] > .om-pa-sprig .om-pa-smile { transform: scaleY(-.65); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep the breathing cycle independent of the pose. The eyes arrive first,
+     the body settles next, and the leaves and hands follow through. */
+  .om-pa-float {
+    animation: om-pa-breathe calc(16 * var(--motion-duration-slow)) var(--motion-ease-standard) infinite;
+  }
+  .om-pa-lid {
+    animation: om-pa-blink calc(29 * var(--motion-duration-slow)) var(--motion-ease-standard) infinite;
+  }
+  .om-pa-sprout > * {
+    animation: om-pa-sway calc(16 * var(--motion-duration-slow)) var(--motion-ease-standard) infinite;
+    animation-delay: var(--motion-duration-slow);
+  }
+  .om-pa-sprout > :first-child { animation-delay: var(--motion-duration-fast); }
+  .om-pa-sprout .om-pa-dew {
+    animation: om-pa-dew-sway calc(16 * var(--motion-duration-slow)) var(--motion-ease-standard) infinite;
+    animation-delay: calc(2 * var(--motion-duration-slow));
+    transition: scale calc(2 * var(--motion-duration-slow)) var(--motion-ease-standard);
+  }
+  [data-expression='happy'] > .om-pa-sprig .om-pa-dew { scale: 1.15; }
+  .om-pa-pose {
+    transition: transform calc(2 * var(--motion-duration-slow)) var(--motion-ease-standard);
+  }
+  .om-pa-hand, .om-pa-sprout {
+    transition: transform calc(2.5 * var(--motion-duration-slow)) var(--motion-ease-standard);
+  }
+  .om-pa-face, .om-pa-cheek, .om-pa-scan, .om-pa-wrist {
+    transition: transform calc(1.5 * var(--motion-duration-slow)) var(--motion-ease-standard);
+  }
+  .om-pa-gaze { transition: transform var(--motion-duration-slow) var(--motion-ease-out); }
+  .om-pa-eye, .om-pa-smile, .om-pa-brow, .om-pa-oh, .om-pa-grin, .om-pa-question, .om-pa-sleep, .om-pa-thinking {
+    transition:
+      opacity var(--motion-duration-normal) var(--motion-ease-standard),
+      transform var(--motion-duration-slow) var(--motion-ease-standard);
+  }
+
+  [data-expression='idle']:not(:has(.om-pa-gaze[transform]), :focus-visible) {
+    [data-pose='peek'] {
+      .om-pa-face { transform: translate(5px, -2px); }
+      .om-pa-pose { transform: translateX(2px) rotate(6deg); }
+      .om-pa-sprout { transform: rotate(-16deg); }
+    }
+    [data-pose='tilt'] {
+      .om-pa-face { transform: translate(-4px, 2px); }
+      .om-pa-pose { transform: translateX(-2px) rotate(-8deg); }
+      .om-pa-left { transform: translate(2px, -3px) rotate(-45deg); }
+      .om-pa-sprout { transform: rotate(13deg); }
+    }
+    [data-pose='stretch'] {
+      .om-pa-pose { transform: translateY(-3px) scale(.97, 1.06); }
+      .om-pa-hand { transform: translate(3px, -4px) rotate(-55deg); }
+      .om-pa-eye { transform: scaleY(.05); opacity: 0; }
+      .om-pa-smile { opacity: 1; transform: none; }
+    }
+  }
+
+  .om-pa-dot-orb[data-curious]:is(:has(.om-pa-gaze[transform]), :focus-visible) {
+    .om-pa-pose { transform: translateY(-3px) rotate(8deg); }
+    .om-pa-sprout { transform: rotate(-18deg); }
+    .om-pa-right { transform: translate(3px, -4px) rotate(-52deg); }
+    .om-pa-cheek { transform: scale(1.24); }
+  }
+  [data-expression='typing'] > .om-pa-sprig {
+    &[data-pose='read-left'] .om-pa-scan { transform: translateX(-3px); }
+    &[data-pose='read-right'] .om-pa-scan { transform: translateX(3px); }
+    &[data-pose='middle'] .om-pa-left .om-pa-wrist,
+    &:not([data-pose='middle']) .om-pa-right .om-pa-wrist {
+      transform: translateY(-4px) rotate(-20deg);
+    }
+  }
+  [data-expression='happy'] > .om-pa-sprig {
+    &[data-pose='wave'] .om-pa-right .om-pa-wrist { transform: rotate(-22deg) translateX(2px); }
+    &[data-pose='settle'] .om-pa-right .om-pa-wrist { transform: rotate(14deg); }
+  }
+  [data-expression='working'] > .om-pa-sprig .om-pa-thinking circle {
+    animation: om-pa-think calc(5 * var(--motion-duration-slow)) ease-in-out infinite;
+    &:nth-child(2) { animation-delay: var(--motion-duration-normal); }
+    &:last-child { animation-delay: calc(2 * var(--motion-duration-normal)); }
+  }
+  [data-expression='resting'] > .om-pa-sprig .om-pa-sleep {
+    animation: om-pa-doze calc(12 * var(--motion-duration-slow)) ease-in-out infinite;
+  }
+}
+
+:is(.om-pa-dot-orb, .om-pa-drawer-orb)[data-paused] .om-pa-sprig * {
+  animation-play-state: paused;
+  transition-property: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-pa-sprig, .om-pa-sprig * { transition-property: none; animation: none; }
+  .om-pa-gaze { transform: none; }
+}
+
+@keyframes om-pa-breathe {
+  50% { transform: translateY(-3px) scale(.985, 1.025); }
+}
+@keyframes om-pa-sway {
+  50% { transform: rotate(-9deg); }
+}
+@keyframes om-pa-dew-sway {
+  50% { transform: rotate(-14deg) scale(.96, 1.06); }
+}
+@keyframes om-pa-blink {
+  27%, 30%, 81%, 84% { transform: scaleY(1); }
+  28.5%, 82.5% { transform: scaleY(.07); }
+}
+@keyframes om-pa-think {
+  50% { transform: translateY(-3px); opacity: .3; }
+}
+@keyframes om-pa-doze {
+  50% { transform: translateY(-4px); opacity: .5; }
+}
+
+.om-pa-mini-icon {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-pa-mini-icon[data-paused='true'] {
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-pa-mini-icon[data-mood='working'] {
+    animation: om-pa-mini-working calc(6 * var(--motion-duration-slow)) var(--motion-ease-standard) infinite;
+    transform-origin: center 80%;
+  }
+}
+
+@keyframes om-pa-mini-working {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-4deg) translateY(-1.5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-pa-mini-icon {
+    transition: none;
+    animation: none;
+  }
+}

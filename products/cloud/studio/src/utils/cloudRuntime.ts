@@ -49,13 +49,15 @@ export function hasDocumentCloudAuthMeta(): boolean {
   return Boolean(document.head?.querySelector('meta[name="openmotion-auth"]'));
 }
 
-function readDocumentCloudAuthHint(): CloudAuthHint {
-  if (typeof document === "undefined") return "unknown";
-  const content = document.head
+function readDocumentCloudAuthContent(): string | null {
+  if (typeof document === "undefined") return null;
+  return document.head
     ?.querySelector('meta[name="openmotion-auth"]')
-    ?.getAttribute("content");
-  if (content === "guest") return "guest";
-  return "unknown";
+    ?.getAttribute("content") ?? null;
+}
+
+function readDocumentCloudAuthHint(): CloudAuthHint {
+  return readDocumentCloudAuthContent() === "guest" ? "guest" : "unknown";
 }
 
 /** Current cloud auth hint: runtime transition state if set, otherwise the server-injected HTML meta tag. */
@@ -84,6 +86,17 @@ export function isKnownCloudGuest(): boolean {
   return getCachedCloudDisklessMode() && getCloudAuthHint() === "guest";
 }
 
+/**
+ * True in cloud-diskless mode when the serving document declared OIDC auth
+ * (`guest` or `unknown`, not `session` or `dev`) and the runtime auth hint is
+ * currently `unknown` (still hydrating or re-checking after an account event).
+ */
+export function isCloudAuthHintHydrating(): boolean {
+  if (!getCachedCloudDisklessMode() || getCloudAuthHint() !== "unknown") return false;
+  const content = readDocumentCloudAuthContent();
+  return content === "unknown" || content === "guest";
+}
+
 /** React hook tracking whether the current cloud visitor is a known unauthenticated guest. */
 export function useIsKnownCloudGuest(): boolean {
   const [guest, setGuest] = useState<boolean>(() => isKnownCloudGuest());
@@ -98,6 +111,22 @@ export function useIsKnownCloudGuest(): boolean {
     };
   }, []);
   return guest;
+}
+
+/** React hook tracking whether cloud OIDC auth state is currently hydrating or re-checking. */
+export function useIsCloudAuthHydrating(): boolean {
+  const [hydrating, setHydrating] = useState<boolean>(() => isCloudAuthHintHydrating());
+  useEffect(() => {
+    const sync = () => setHydrating(isCloudAuthHintHydrating());
+    sync();
+    const unsubCloud = subscribeCloudDisklessMode(sync);
+    const unsubAuth = subscribeCloudAuthHint(sync);
+    return () => {
+      unsubCloud();
+      unsubAuth();
+    };
+  }, []);
+  return hydrating;
 }
 
 type StudioWindowEventName =

@@ -1,0 +1,627 @@
+{
+  "zh-CN": {
+    "feishu": {
+      "title": "飞书 / Lark 手动配置步骤",
+      "summary": "无需公网服务器，也无需创建商业/商店应用。直接打开 {{consoleUrl}} 创建「企业自建应用」即可完成配置。",
+      "pitfallCallout": "重要顺序：① 先在 {{consoleUrl}} 创建「企业自建应用」（切勿选商业/商店应用，无需填写客服邮箱/隐私政策/服务条款），开启「机器人」能力、批量导入 5 项必备权限并发布 1.0.0；② 再回本页填入 App ID / Secret 点击「测试连接 → 保存并连接」先建立长连接；③ 最后回飞书「事件与回调」选择长连接并务必添加 im.message.receive_v1 与 card.action.trigger（仅切长连接但列表为空会收不到任何消息）；④ 发布 1.0.1 给指定成员（多人测试需加入可用范围）。",
+      "modes": [
+        {
+          "id": "console",
+          "label": "网页后台（图文）",
+          "badge": "推荐",
+          "intro": "按以下 5 步在企业自建应用控制台（{{consoleUrl}}）创建应用、导入权限并开启长连接。",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "在企业自建应用控制台创建应用并复制密钥",
+              "description": "直接访问 {{consoleUrl}} 点击「创建企业自建应用」，进入「凭证与基础信息」复制 App ID 与 App Secret 填入下方表单。切勿选择商业应用/商店应用。",
+              "note": "仅需创建「企业自建应用」，无需填写客服邮箱、隐私政策或服务条款；请勿将 App Secret 发到群聊或提交到代码仓库，保存后会自动加密存储。",
+              "imageUrl": "https://r.open-design.ai/files/0bdf787f236410f4b0e6fb122f86f1e96632808797b44c9117726a35b11d1d67",
+              "imageAlt": "飞书开放平台凭证与基础信息页面截图",
+              "checklist": [
+                "从 {{consoleUrl}} 创建「企业自建应用」（非商店/商业应用）",
+                "已记录 App ID（cli_ 开头）与 App Secret"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "添加「机器人」应用能力",
+              "description": "进入「添加应用能力」，开启「机器人」能力。未启用时，测试连接或消息收发会报 app do not have bot。",
+              "imageUrl": "https://r.open-design.ai/files/fe36de0febd2c8a78422a72eba56f52b440ed491ae0ea82817c3f6ca10601a69",
+              "imageAlt": "飞书开放平台添加应用能力并启用机器人截图",
+              "checklist": [
+                "左侧菜单已出现「机器人」配置项"
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "批量导入消息与文件权限",
+              "description": "进入「权限管理」，点击上方「复制权限 JSON」，使用「批量导入」一次性开通所需权限。",
+              "note": "所需最小权限集合：im:message、im:message:send_as_bot、im:message.p2p_msg:readonly、im:message.group_at_msg:readonly、im:resource。",
+              "imageUrl": "https://r.open-design.ai/files/abea18c3650fba5d5f9b1af27cfbf8e723193ce36bfc43366d65991fe16f0299",
+              "imageAlt": "飞书开放平台权限管理批量导入截图",
+              "checklist": [
+                "im:message",
+                "im:message:send_as_bot",
+                "im:message.p2p_msg:readonly",
+                "im:message.group_at_msg:readonly",
+                "im:resource"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "发布首个版本，再回本页测试并连接",
+              "description": "进入「版本管理与发布」，创建并发布 1.0.0 版本（确认可用范围包含自己）。然后回本页填写 App ID 和 App Secret，点击「测试连接」并「保存并连接」。",
+              "note": "先保存并连接上线，飞书后台下一步才能保存「使用长连接接收事件」。",
+              "imageUrl": "https://r.open-design.ai/files/082d880cbd1a3aa7ce0de2e4909c57c73d11d12f68e48c3998319f51e4d7a5e7",
+              "imageAlt": "飞书开放平台版本管理与发布页面截图",
+              "checklist": [
+                "1.0.0 版本已发布生效",
+                "本页已完成「测试连接」并点击「保存并连接」"
+              ]
+            },
+            {
+              "stepNumber": 5,
+              "title": "开启长连接并添加事件/回调，发布后私聊发送配对码",
+              "description": "回到飞书「事件与回调」：事件订阅选「使用长连接接收事件」并添加 im.message.receive_v1；回调配置添加 card.action.trigger；发布 1.0.1 生效（多人测试请把测试成员加入版本可用范围）。最后把本页卡片上的配对码私聊发给此机器人，即可绑定。",
+              "note": "重要提醒：仅切换为「长连接」但事件列表为空时不会收到任何消息，必须显式添加 im.message.receive_v1 与 card.action.trigger 后重新发布版本。",
+              "imageUrl": "https://r.open-design.ai/files/ac541c132c96e2a9bda207d3a8345a93b08fa6f8a951f5c70fe2f39a085b8c89",
+              "imageAlt": "飞书开放平台事件与回调长连接配置截图",
+              "checklist": [
+                "事件订阅方式已选「使用长连接接收事件」",
+                "已显式添加事件 im.message.receive_v1 与回调 card.action.trigger（列表不可为空）",
+                "已发布 1.0.1（多人测试已加入可用范围）并将配对码私聊发给此机器人完成绑定"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cli",
+          "label": "lark-cli 命令行",
+          "badge": "CLI",
+          "intro": "适合开发者快速初始化飞书应用 profile 并核验本地凭证与长连接状态。",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "初始化 odi-bot 应用配置",
+              "description": "使用 lark-cli 创建一个新的飞书自建应用 profile，并按交互提示完成扫码授权。",
+              "commands": [
+                {
+                  "label": "初始化飞书应用 profile",
+                  "command": "lark-cli config init --new --brand feishu --name odi-bot"
+                }
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "查看凭证并执行健康检查",
+              "description": "读取 App ID / App Secret 填入下方表单，同时验证本地 CLI 身份与配置状态正常。",
+              "commands": [
+                {
+                  "label": "查看 profile 配置",
+                  "command": "lark-cli config show --profile odi-bot"
+                },
+                {
+                  "label": "检查连接与身份状态",
+                  "command": "lark-cli doctor --profile odi-bot && lark-cli whoami --profile odi-bot"
+                }
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "开通机器人能力、导入权限并发布 1.0.0",
+              "description": "在飞书开放平台启用「机器人」能力，点击本页「复制权限 JSON」批量导入权限，发布 1.0.0 后回到本页点击「测试连接 → 保存并连接」。",
+              "checklist": [
+                "已启用机器人能力（避免 app do not have bot）",
+                "已导入 5 项 IM 最小权限并发布 1.0.0",
+                "已在本页完成测试连接并保存并连接"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "启用长连接事件、发布 1.0.1 并检查状态",
+              "description": "在飞书「事件与回调」开启长连接并添加 im.message.receive_v1 与 card.action.trigger，发布 1.0.1 版本后运行状态检查。",
+              "note": "重要警告：切勿与 OpenDesign 云端服务同时运行 lark-cli event consume，否则会抢占同一应用的 WS 长连接导致消息丢包或分流！",
+              "commands": [
+                {
+                  "label": "检查事件订阅状态（只读）",
+                  "command": "lark-cli event status --profile odi-bot"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "slack": {
+      "title": "Slack 配置步骤",
+      "summary": "推荐直接点上方「一键创建 Slack 应用」自动带入配置，无需手动勾选权限。",
+      "pitfallCallout": "注意：需要同时填两个令牌——App Token（xapp- 开头，带 connections:write 权限）和 Bot Token（xoxb- 开头）；并确认 App Home → Messages Tab 已开启，否则无法私聊机器人。",
+      "modes": [
+        {
+          "id": "console",
+          "label": "网页后台（图文）",
+          "badge": "推荐",
+          "intro": "按以下 5 步创建应用、生成两个令牌并完成绑定。",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "一键创建 Slack 应用",
+              "description": "直接点击上方「一键创建 Slack 应用」按钮即可自动带入配置；也可手动打开 Slack 应用后台，点击「Create New App」选择「From a manifest」。",
+              "imageUrl": "https://r.open-design.ai/files/13dba9eba751923729aabfaabcb0ac42f62a3bb475fc8d5e5c49ca87ee3ae6e6",
+              "imageAlt": "Slack 创建应用并选择粘贴 Manifest 截图",
+              "checklist": [
+                "选择「From a manifest」创建方式"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "选择工作区并粘贴 App Manifest JSON",
+              "description": "选择目标 Slack 工作区，切换到 JSON 标签页，复制并粘贴下方 Manifest JSON 后点击创建。",
+              "note": "该 Manifest 已预配 socket_mode_enabled、interactivity、app_mention/message.im 事件、Messages Tab 私聊开关及全部最小 Bot Scopes。",
+              "imageUrl": "https://r.open-design.ai/files/b64c1e82dbd093524ba9903756d3bc3a4ca5eb7f10033d92678de29b050aabb6",
+              "imageAlt": "Slack 粘贴 App Manifest JSON 并选择工作区截图",
+              "commands": [
+                {
+                  "label": "Slack App Manifest JSON",
+                  "command": "{\n  \"display_information\": {\n    \"name\": \"Odi Bot\"\n  },\n  \"features\": {\n    \"app_home\": {\n      \"messages_tab_enabled\": true,\n      \"messages_tab_read_only_enabled\": false\n    },\n    \"bot_user\": {\n      \"display_name\": \"Odi Bot\",\n      \"always_online\": true\n    }\n  },\n  \"oauth_config\": {\n    \"scopes\": {\n      \"bot\": [\n        \"app_mentions:read\",\n        \"chat:write\",\n        \"im:history\",\n        \"im:read\",\n        \"im:write\",\n        \"files:write\",\n        \"reactions:write\"\n      ]\n    }\n  },\n  \"settings\": {\n    \"event_subscriptions\": {\n      \"bot_events\": [\n        \"app_mention\",\n        \"message.im\"\n      ]\n    },\n    \"interactivity\": {\n      \"is_enabled\": true\n    },\n    \"org_deploy_enabled\": false,\n    \"socket_mode_enabled\": true,\n    \"token_rotation_enabled\": false\n  }\n}"
+                }
+              ],
+              "checklist": [
+                "已选择目标工作区并确认 JSON 格式校验通过",
+                "已开启 socket_mode_enabled 与 interactivity.is_enabled"
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "生成 App-Level Token（xapp-）",
+              "description": "进入「Basic Information → App-Level Tokens」，点击「Generate Token and Scopes」，添加 connections:write 权限并生成令牌，复制 xapp- 开头的 App Token。",
+              "note": "App-Level Token 仅用于 Socket Mode 长连接握手；请勿泄露到群聊或提交到 Git。",
+              "imageUrl": "https://r.open-design.ai/files/8ddd5c835bef0ff9b300987ab734251e708476c0693dc5d0b4d1eeb90a349fc8",
+              "imageAlt": "Slack Basic Information 生成 xapp- App-Level Token 截图",
+              "checklist": [
+                "已添加 connections:write scope",
+                "已记录 xapp- 开头的 App Token"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "安装到工作区并复制 Bot Token（xoxb-）",
+              "description": "进入「OAuth & Permissions」，点击「Install to Workspace」完成授权，然后复制 xoxb- 开头的 Bot User OAuth Token。",
+              "imageUrl": "https://r.open-design.ai/files/ac716b66abb1a2d5a65a10b80b5eee0a744c6f5eb689ce2a21596e9ec226eddd",
+              "imageAlt": "Slack OAuth & Permissions 安装到工作区并复制 xoxb- Bot Token 截图",
+              "checklist": [
+                "应用已安装到目标工作区",
+                "已记录 xoxb- 开头的 Bot User OAuth Token",
+                "Scopes 包含 app_mentions:read、chat:write、im:history、im:read、im:write、files:write、reactions:write"
+              ]
+            },
+            {
+              "stepNumber": 5,
+              "title": "保存连接，并私聊此机器人发送配对码",
+              "description": "确认「Socket Mode」处于开启状态。回本页填入 Bot Token（xoxb-）与 App Token（xapp-），点「测试连接」并「保存并连接」，再将卡片上的配对码私聊发给此机器人即可绑定。",
+              "imageUrl": "https://r.open-design.ai/files/fabead037aaa291f3df3e03c3ca9938e40a55bdc7dd19c41438681e9681cd9ab",
+              "imageAlt": "Slack Socket Mode 确认开启及私聊配对截图",
+              "checklist": [
+                "Enable Socket Mode 为 ON",
+                "本页已完成「测试连接」并点击「保存并连接」",
+                "已将配对码私聊发给此机器人完成绑定"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "manifest",
+          "label": "App Manifest JSON",
+          "badge": "JSON",
+          "intro": "一键复制完整 Slack App Manifest JSON，在 Slack 控制台创建或更新应用配置时直接粘贴使用。",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "复制完整 App Manifest JSON",
+              "description": "使用下方 JSON 一次性配置 Socket Mode、交互回调、私聊 Messages Tab、bot_events 与 7 项 Bot Scopes。",
+              "commands": [
+                {
+                  "label": "Slack App Manifest JSON",
+                  "command": "{\n  \"display_information\": {\n    \"name\": \"Odi Bot\"\n  },\n  \"features\": {\n    \"app_home\": {\n      \"messages_tab_enabled\": true,\n      \"messages_tab_read_only_enabled\": false\n    },\n    \"bot_user\": {\n      \"display_name\": \"Odi Bot\",\n      \"always_online\": true\n    }\n  },\n  \"oauth_config\": {\n    \"scopes\": {\n      \"bot\": [\n        \"app_mentions:read\",\n        \"chat:write\",\n        \"im:history\",\n        \"im:read\",\n        \"im:write\",\n        \"files:write\",\n        \"reactions:write\"\n      ]\n    }\n  },\n  \"settings\": {\n    \"event_subscriptions\": {\n      \"bot_events\": [\n        \"app_mention\",\n        \"message.im\"\n      ]\n    },\n    \"interactivity\": {\n      \"is_enabled\": true\n    },\n    \"org_deploy_enabled\": false,\n    \"socket_mode_enabled\": true,\n    \"token_rotation_enabled\": false\n  }\n}"
+                }
+              ],
+              "checklist": [
+                "socket_mode_enabled: true",
+                "interactivity.is_enabled: true",
+                "bot_events: app_mention, message.im",
+                "messages_tab_enabled: true & messages_tab_read_only_enabled: false"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "核验所需令牌并完成连接",
+              "description": "创建应用并安装到工作区后，回到本页填入 xoxb- Bot Token 与 xapp- App Token（含 connections:write），测试连接并保存即可。",
+              "checklist": [
+                "Bot Token 以 xoxb- 开头",
+                "App-Level Token 以 xapp- 开头并含 connections:write",
+                "在私聊直接发送保存后卡片上的一次性配对码完成绑定"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "discord": {
+      "title": "Discord 配置步骤",
+      "summary": "创建应用并粘贴 Bot Token，测试或保存后点本页生成的「邀请入服」即可把机器人加入服务器。",
+      "pitfallCallout": "提示：默认开启「群聊需 @机器人 才回复」时，私聊与群内 @ 均无需任何特权开关。仅当关闭该选项以读取群内全部消息时，才需在 Bot 页面开启「Message Content Intent」（否则会返回 4014 错误）。另外，发起私聊前需与机器人至少同在一个服务器。",
+      "modes": [
+        {
+          "id": "console",
+          "label": "网页后台（图文）",
+          "badge": "推荐",
+          "intro": "按以下 4 步创建应用、复制 Bot Token 并邀请机器人入服。",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "创建 Discord 应用并确认基础信息",
+              "description": "打开 Discord Developer Portal，点击「New Application」创建应用。在 General Information 页面记录应用名称与 Application ID，以便后续核对。",
+              "note": "仅需创建应用即可，无需配置公网 Interactions Endpoint URL；云端将通过 Gateway 长连接接收消息。",
+              "imageUrl": "https://r.open-design.ai/files/f9b4e03f353a906a507e2c13eeae77d34557882948e88c97c0a8c536c4398666",
+              "imageAlt": "Discord Developer Portal 创建应用与 General Information 页面截图",
+              "checklist": [
+                "已创建 Discord Application",
+                "已确认 General Information 中的应用名称与 Application ID"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "（可选）如需读取群内未 @ 消息，开启 Message Content Intent",
+              "description": "默认 @Bot 模式下可跳过此步。如果你希望在高级设置中关闭「群聊需 @Bot」，请进入左侧「Bot」页面，开启「Message Content Intent」并点击「Save Changes」。",
+              "note": "仅在关闭「群聊需 @Bot」时必需；若关闭 @Bot 限制但未开启此项，Gateway 会返回 4014 Disallowed Intents。",
+              "imageUrl": "https://r.open-design.ai/files/94d9e9ed0032c931627938d77dec1ba263279378a71a11db152e1150602fb7cc",
+              "imageAlt": "Discord Bot 页面开启 Message Content Intent 并保存截图",
+              "checklist": [
+                "已开启 Message Content Intent",
+                "已点击 Save Changes 保存设置"
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "重置并复制 Bot Token，回本页测试并连接",
+              "description": "在「Bot」页面点击「Reset Token」复制新的 Bot Token。回到本页填入表单，点击「测试连接」并「保存并连接」。",
+              "note": "Bot Token 重置后仅显示一次；请勿发到群聊或提交到代码仓库，保存后会自动加密存储。",
+              "imageUrl": "https://r.open-design.ai/files/d97fa39050366f58a4bea415f84171877a55eb90b15dde8c974fa56efc9ce8f7",
+              "imageAlt": "Discord Bot 页面重置并复制 Bot Token 截图",
+              "checklist": [
+                "已通过 Reset Token 获取 Bot Token",
+                "已在本页完成「测试连接」并点击「保存并连接」"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "邀请机器人入服，并私聊此机器人发送配对码",
+              "description": "测试连接或保存后，点击本页生成的「邀请入服」即可把机器人加入你的服务器。入服后，把卡片上的配对码私聊发给此机器人即可完成绑定。",
+              "note": "Discord 要求你与机器人至少在同一个服务器里，才能给它发私聊。",
+              "imageUrl": "https://r.open-design.ai/files/8182770ade0f4043796902267f6fa4dd65bb50a03883ec94af1eb67f2148440f",
+              "imageAlt": "Discord OAuth2 URL Generator 勾选权限并邀请入服截图",
+              "checklist": [
+                "已点击「邀请入服」将机器人加入至少一个服务器",
+                "已将配对码私聊发给此机器人完成绑定"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "en-US": {
+    "feishu": {
+      "title": "Feishu / Lark Bot Setup Guide",
+      "summary": "Connect an Enterprise Self-Built App directly from {{consoleUrl}} via cloud WebSocket long connection—no public IP, webhook URL, or Marketplace/Store app review required.",
+      "pitfallCallout": "Critical order: (1) Create an Enterprise Self-Built App at {{consoleUrl}} (do NOT create a Store/Marketplace app—no support email, privacy policy, or terms of service are needed), enable Bot capability, import the 5 required scopes, and publish 1.0.0; (2) Return here and click Test connection -> Save so OpenDesign establishes the WebSocket first; (3) In Events & Callbacks, choose Long Connection and explicitly add im.message.receive_v1 and card.action.trigger (switching to Long Connection with an empty event list delivers zero messages); (4) Publish 1.0.1 and include any teammates in the availability scope.",
+      "modes": [
+        {
+          "id": "console",
+          "label": "Web Console (Visual)",
+          "badge": "Recommended",
+          "intro": "Follow these 5 steps in the Self-Built App console ({{consoleUrl}}) to create your app, import permissions, and complete the long-connection handshake.",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "Create an Enterprise Self-Built App and copy credentials",
+              "description": "Open {{consoleUrl}} and click Create Custom App (Enterprise Self-Built App). Open Credentials & Basic Info and copy App ID and App Secret into the form below. Do not create a Store/Marketplace app.",
+              "note": "An Enterprise Self-Built App does not require a support email, privacy policy URL, or terms of service. Never paste App Secret into group chats or commit it to Git; saved secrets are encrypted at rest.",
+              "imageUrl": "https://r.open-design.ai/files/0bdf787f236410f4b0e6fb122f86f1e96632808797b44c9117726a35b11d1d67",
+              "imageAlt": "Feishu developer console credentials and basic info screenshot",
+              "checklist": [
+                "Created an Enterprise Self-Built App at {{consoleUrl}} (not a Store/Marketplace app)",
+                "Copied App ID (starts with cli_) and App Secret"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "Add the Bot app capability",
+              "description": "Open Add Features and enable Bot capability. Skipping this causes \"app do not have bot\" errors during testing and delivery.",
+              "imageUrl": "https://r.open-design.ai/files/fe36de0febd2c8a78422a72eba56f52b440ed491ae0ea82817c3f6ca10601a69",
+              "imageAlt": "Feishu developer console add Bot capability screenshot",
+              "checklist": [
+                "Bot appears in the left sidebar navigation"
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "Grant IM message and resource permissions",
+              "description": "Open Permissions & Scopes, click Copy permissions JSON above, and use Batch Import to enable all required tenant scopes at once.",
+              "note": "Minimum scopes: im:message, im:message:send_as_bot, im:message.p2p_msg:readonly, im:message.group_at_msg:readonly, im:resource.",
+              "imageUrl": "https://r.open-design.ai/files/abea18c3650fba5d5f9b1af27cfbf8e723193ce36bfc43366d65991fe16f0299",
+              "imageAlt": "Feishu developer console permissions batch import screenshot",
+              "checklist": [
+                "im:message",
+                "im:message:send_as_bot",
+                "im:message.p2p_msg:readonly",
+                "im:message.group_at_msg:readonly",
+                "im:resource"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "Publish version 1.0.0, then Test & Save here",
+              "description": "Open Version Management & Release, create and publish version 1.0.0 with test users included in availability. Then return here, paste App ID & App Secret, and click Test connection -> Save so the OpenDesign cloud service connects over WebSocket first.",
+              "note": "Feishu validates that at least one long-connection client is online before letting you save Long Connection mode in the next step.",
+              "imageUrl": "https://r.open-design.ai/files/082d880cbd1a3aa7ce0de2e4909c57c73d11d12f68e48c3998319f51e4d7a5e7",
+              "imageAlt": "Feishu developer console version management and release screenshot",
+              "checklist": [
+                "Version 1.0.0 is published and available to test users",
+                "Test connection passed and channel is saved on this page"
+              ]
+            },
+            {
+              "stepNumber": 5,
+              "title": "Enable Long Connection events & callbacks, then paste your pairing code in DM",
+              "description": "Return to Events & Callbacks, switch to Long Connection mode, explicitly add event im.message.receive_v1 and callback card.action.trigger, publish version 1.0.1 (add all test teammates to the availability scope), then paste the one-time pairing code shown on your saved channel card in DM to bind.",
+              "note": "Switching to Long Connection with an empty event list delivers zero messages—make sure both im.message.receive_v1 and card.action.trigger are added before publishing 1.0.1.",
+              "imageUrl": "https://r.open-design.ai/files/ac541c132c96e2a9bda207d3a8345a93b08fa6f8a951f5c70fe2f39a085b8c89",
+              "imageAlt": "Feishu developer console events and callbacks long connection screenshot",
+              "checklist": [
+                "Subscription mode set to Long Connection",
+                "Explicitly added im.message.receive_v1 event and card.action.trigger callback (list is not empty)",
+                "Published version 1.0.1 with test users in availability scope and pasted the pairing code in DM"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cli",
+          "label": "lark-cli (CLI)",
+          "badge": "CLI",
+          "intro": "Use lark-cli to bootstrap a new self-built app profile and verify configuration status from your terminal.",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "Initialize the odi-bot app profile",
+              "description": "Create a new Feishu self-built app profile with lark-cli and complete the interactive authorization prompt.",
+              "commands": [
+                {
+                  "label": "Initialize Feishu app profile",
+                  "command": "lark-cli config init --new --brand feishu --name odi-bot"
+                }
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "Inspect credentials and run health checks",
+              "description": "Copy the App ID and App Secret into the form below, and verify that your local CLI profile is healthy.",
+              "commands": [
+                {
+                  "label": "Show profile configuration",
+                  "command": "lark-cli config show --profile odi-bot"
+                },
+                {
+                  "label": "Run diagnostics and check identity",
+                  "command": "lark-cli doctor --profile odi-bot && lark-cli whoami --profile odi-bot"
+                }
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "Enable Bot capability, import permissions, and publish 1.0.0",
+              "description": "Enable Bot capability in the developer console, paste the JSON from Copy permissions JSON into Batch Import, publish version 1.0.0, then return here and click Test connection -> Save.",
+              "checklist": [
+                "Bot capability enabled (prevents app do not have bot)",
+                "Imported 5 IM scopes and published version 1.0.0",
+                "Tested and saved the channel on this page"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "Enable Long Connection events, publish 1.0.1, and check status",
+              "description": "Turn on Long Connection under Events & Callbacks, subscribe to im.message.receive_v1 and card.action.trigger, publish version 1.0.1, then verify event status.",
+              "note": "Warning: Do NOT run lark-cli event consume concurrently with the OpenDesign cloud service, or both clients will compete for the same WebSocket connection and drop messages.",
+              "commands": [
+                {
+                  "label": "Check event status (read-only)",
+                  "command": "lark-cli event status --profile odi-bot"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "slack": {
+      "title": "Slack Bot Setup Guide",
+      "summary": "Connect your Slack app via cloud Socket Mode—no public IP or Events API webhook URL required. Use the 1-click Create Slack App link above to prefill the manifest automatically, or copy the JSON below.",
+      "pitfallCallout": "Critical token checklist: you need both tokens—an App-Level Token (xapp-) with the connections:write scope and a Bot User OAuth Token (xoxb-). Also make sure App Home -> Messages Tab is enabled with user messaging allowed, otherwise Slack blocks DMs to the bot.",
+      "modes": [
+        {
+          "id": "console",
+          "label": "Web Console (Visual)",
+          "badge": "Recommended",
+          "intro": "Follow these 5 steps to create your Slack app from a manifest, generate both tokens, and complete Socket Mode pairing.",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "Create a new app in one click",
+              "description": "Click Create Slack App above to prefill all permissions automatically, or open Slack App Dashboard and choose From a manifest.",
+              "imageUrl": "https://r.open-design.ai/files/13dba9eba751923729aabfaabcb0ac42f62a3bb475fc8d5e5c49ca87ee3ae6e6",
+              "imageAlt": "Slack create new app from manifest screenshot",
+              "checklist": [
+                "Selected From a manifest creation option"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "Select a workspace and paste Manifest JSON",
+              "description": "Pick your target Slack workspace, switch to the JSON tab, copy and paste the App Manifest JSON below, then create the app.",
+              "note": "This manifest enables socket_mode_enabled, interactivity, app_mention and message.im bot events, the Messages Tab for DMs, and all 7 required bot scopes.",
+              "imageUrl": "https://r.open-design.ai/files/b64c1e82dbd093524ba9903756d3bc3a4ca5eb7f10033d92678de29b050aabb6",
+              "imageAlt": "Slack paste App Manifest JSON and select workspace screenshot",
+              "commands": [
+                {
+                  "label": "Slack App Manifest JSON",
+                  "command": "{\n  \"display_information\": {\n    \"name\": \"Odi Bot\"\n  },\n  \"features\": {\n    \"app_home\": {\n      \"messages_tab_enabled\": true,\n      \"messages_tab_read_only_enabled\": false\n    },\n    \"bot_user\": {\n      \"display_name\": \"Odi Bot\",\n      \"always_online\": true\n    }\n  },\n  \"oauth_config\": {\n    \"scopes\": {\n      \"bot\": [\n        \"app_mentions:read\",\n        \"chat:write\",\n        \"im:history\",\n        \"im:read\",\n        \"im:write\",\n        \"files:write\",\n        \"reactions:write\"\n      ]\n    }\n  },\n  \"settings\": {\n    \"event_subscriptions\": {\n      \"bot_events\": [\n        \"app_mention\",\n        \"message.im\"\n      ]\n    },\n    \"interactivity\": {\n      \"is_enabled\": true\n    },\n    \"org_deploy_enabled\": false,\n    \"socket_mode_enabled\": true,\n    \"token_rotation_enabled\": false\n  }\n}"
+                }
+              ],
+              "checklist": [
+                "Selected workspace and passed JSON manifest validation",
+                "Confirmed socket_mode_enabled and interactivity.is_enabled"
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "Generate an App-Level Token (xapp-)",
+              "description": "Open Basic Information -> App-Level Tokens, click Generate Token and Scopes, add the connections:write scope, and copy the xapp- token.",
+              "note": "The App-Level Token authenticates the Socket Mode WebSocket; never paste it in chat or commit it to Git.",
+              "imageUrl": "https://r.open-design.ai/files/8ddd5c835bef0ff9b300987ab734251e708476c0693dc5d0b4d1eeb90a349fc8",
+              "imageAlt": "Slack Basic Information generate xapp- App-Level Token screenshot",
+              "checklist": [
+                "Added connections:write scope",
+                "Copied App-Level Token starting with xapp-"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "Install to Workspace and copy Bot Token (xoxb-)",
+              "description": "Open OAuth & Permissions, click Install to Workspace to authorize the app, then copy the Bot User OAuth Token starting with xoxb-.",
+              "imageUrl": "https://r.open-design.ai/files/ac716b66abb1a2d5a65a10b80b5eee0a744c6f5eb689ce2a21596e9ec226eddd",
+              "imageAlt": "Slack OAuth & Permissions install to workspace and copy xoxb- Bot Token screenshot",
+              "checklist": [
+                "Installed app to target workspace",
+                "Copied Bot User OAuth Token starting with xoxb-",
+                "Scopes include app_mentions:read, chat:write, im:history, im:read, im:write, files:write, reactions:write"
+              ]
+            },
+            {
+              "stepNumber": 5,
+              "title": "Confirm Socket Mode is ON and send your pairing code to this bot in DM",
+              "description": "Open Socket Mode and verify Enable Socket Mode is ON. Return here, paste both tokens, click Test connection -> Save & connect, then send the pairing code on your saved card to this bot in DM.",
+              "imageUrl": "https://r.open-design.ai/files/fabead037aaa291f3df3e03c3ca9938e40a55bdc7dd19c41438681e9681cd9ab",
+              "imageAlt": "Slack Socket Mode enabled confirmation and DM pairing screenshot",
+              "checklist": [
+                "Enable Socket Mode is ON",
+                "Tested connection and saved the channel on this page",
+                "Pasted the one-time pairing code directly in DM to bind"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "manifest",
+          "label": "App Manifest JSON",
+          "badge": "JSON",
+          "intro": "Copy the complete Slack App Manifest JSON directly into the Slack App Dashboard when creating or updating your app.",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "Copy the complete App Manifest JSON",
+              "description": "Use this manifest to enable Socket Mode, interactivity, DM Messages Tab, bot_events, and all 7 bot OAuth scopes in one step.",
+              "commands": [
+                {
+                  "label": "Slack App Manifest JSON",
+                  "command": "{\n  \"display_information\": {\n    \"name\": \"Odi Bot\"\n  },\n  \"features\": {\n    \"app_home\": {\n      \"messages_tab_enabled\": true,\n      \"messages_tab_read_only_enabled\": false\n    },\n    \"bot_user\": {\n      \"display_name\": \"Odi Bot\",\n      \"always_online\": true\n    }\n  },\n  \"oauth_config\": {\n    \"scopes\": {\n      \"bot\": [\n        \"app_mentions:read\",\n        \"chat:write\",\n        \"im:history\",\n        \"im:read\",\n        \"im:write\",\n        \"files:write\",\n        \"reactions:write\"\n      ]\n    }\n  },\n  \"settings\": {\n    \"event_subscriptions\": {\n      \"bot_events\": [\n        \"app_mention\",\n        \"message.im\"\n      ]\n    },\n    \"interactivity\": {\n      \"is_enabled\": true\n    },\n    \"org_deploy_enabled\": false,\n    \"socket_mode_enabled\": true,\n    \"token_rotation_enabled\": false\n  }\n}"
+                }
+              ],
+              "checklist": [
+                "socket_mode_enabled: true",
+                "interactivity.is_enabled: true",
+                "bot_events: app_mention, message.im",
+                "messages_tab_enabled: true & messages_tab_read_only_enabled: false"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "Verify required tokens and connect",
+              "description": "After creating and installing the app, paste your xoxb- Bot Token and xapp- App-Level Token (connections:write) below, test the connection, and save.",
+              "checklist": [
+                "Bot Token starts with xoxb-",
+                "App-Level Token starts with xapp- with connections:write",
+                "Paste the one-time pairing code from your saved channel card in DM to bind"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "discord": {
+      "title": "Discord Bot Setup Guide",
+      "summary": "Connect your Discord bot via cloud Discord Gateway—no public IP or webhook callback URL required. Create an app, paste the Bot Token, and use the auto-generated 1-click invite link to add the bot to your server.",
+      "pitfallCallout": "Good to know: with \"Require @Bot mention in groups\" enabled (the default), DMs and @mentions work without privileged intents. Only enable \"Message Content Intent\" under Bot -> Privileged Gateway Intents if you turn off group @mentions (otherwise Discord Gateway closes with 4014 Disallowed Intents). You must also share at least one server with the bot before sending it DMs.",
+      "modes": [
+        {
+          "id": "console",
+          "label": "Web Console (Visual)",
+          "badge": "Recommended",
+          "intro": "Follow these 4 steps in the Discord Developer Portal to create your application, enable intents, grab the Bot Token, and invite the bot to a server.",
+          "steps": [
+            {
+              "stepNumber": 1,
+              "title": "Create a Discord Application and review General Info",
+              "description": "Open the Discord Developer Portal and click New Application. On the General Information page, note your app name and Application ID for reference.",
+              "note": "No public Interactions Endpoint URL is needed—cloud delivery uses the Gateway WebSocket connection.",
+              "imageUrl": "https://r.open-design.ai/files/f9b4e03f353a906a507e2c13eeae77d34557882948e88c97c0a8c536c4398666",
+              "imageAlt": "Discord Developer Portal create application and General Information screenshot",
+              "checklist": [
+                "Created a new Discord Application",
+                "Confirmed app name and Application ID under General Information"
+              ]
+            },
+            {
+              "stepNumber": 2,
+              "title": "(Optional) Enable Message Content Intent only if disabling @mentions",
+              "description": "You can skip this step in default @Bot mode. Only if you turn OFF \"Require @Bot mention in groups\" in Advanced settings, open the Bot tab, toggle Message Content Intent ON, and click Save Changes.",
+              "note": "Only required when reading unmentioned guild messages; without it in that mode, Discord Gateway closes with 4014 Disallowed Intents.",
+              "imageUrl": "https://r.open-design.ai/files/94d9e9ed0032c931627938d77dec1ba263279378a71a11db152e1150602fb7cc",
+              "imageAlt": "Discord Bot page enable Message Content Intent and save screenshot",
+              "checklist": [
+                "Message Content Intent is toggled ON",
+                "Clicked Save Changes"
+              ]
+            },
+            {
+              "stepNumber": 3,
+              "title": "Reset & copy Bot Token, then Test & Save in OpenDesign",
+              "description": "On the Bot tab, click Reset Token and copy the new Bot Token. Return to this page, paste the token into the form, and click Test connection -> Save.",
+              "note": "Discord shows the Bot Token only once after resetting; never paste it in chat or commit it to Git—saved secrets are encrypted at rest.",
+              "imageUrl": "https://r.open-design.ai/files/d97fa39050366f58a4bea415f84171877a55eb90b15dde8c974fa56efc9ce8f7",
+              "imageAlt": "Discord Bot page reset and copy Bot Token screenshot",
+              "checklist": [
+                "Generated and copied the Bot Token via Reset Token",
+                "Ran Test connection and saved the channel on this page"
+              ]
+            },
+            {
+              "stepNumber": 4,
+              "title": "Invite via the 1-click link and paste your pairing code in DM",
+              "description": "After clicking Test connection or saving on this page, use the auto-generated 1-click Invite button to add the bot to your server (or configure OAuth2 -> URL Generator manually). Then DM the bot the one-time code shown on your saved channel card.",
+              "note": "Discord requires you to share at least one server with the bot before sending it direct messages.",
+              "imageUrl": "https://r.open-design.ai/files/8182770ade0f4043796902267f6fa4dd65bb50a03883ec94af1eb67f2148440f",
+              "imageAlt": "Discord OAuth2 URL Generator bot scope and permissions invite screenshot",
+              "checklist": [
+                "Selected the bot scope",
+                "Granted Send Messages, Attach Files, Embed Links, and Read Message History",
+                "Invited the bot to at least one server and pasted the one-time pairing code in DM"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

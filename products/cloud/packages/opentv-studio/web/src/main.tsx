@@ -1,5 +1,5 @@
 import { toPublic } from '../../../../shared/public-base.ts';
-import { tvPublicHref } from '../../../../shared/tv-route.ts';
+import { tvPublicHost, tvPublicHref } from '../../../../shared/tv-route.ts';
 import { cloudScope, cloudWorkspaceReady, isCloud, isCloudGuest, setCloudGuest, standaloneWorkspace, switchWorkspace } from './api/cloud';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -29,7 +29,7 @@ import { isStudioEmbed } from './utils/studioEmbed';
 import { queueHostFocusRequest } from './utils/remoteCanvasFocus';
 
 const currentPath = window.location.pathname + window.location.search;
-const destination = tvPublicHref(currentPath, toPublic('/opentv-app'), toPublic('/studios/tv'));
+const destination = tvPublicHref(currentPath, toPublic('/opentv-app'), tvPublicHost());
 if (window.self === window.top && destination !== currentPath) {
   window.location.replace(destination);
 } else {

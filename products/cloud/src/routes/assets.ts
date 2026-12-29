@@ -1,10 +1,12 @@
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AssetListInput } from '../../shared/asset-library.ts';
+import type { AuthEnv } from '../auth/middleware.ts';
 import { assertWorkspaceWritable, hasMinRole, hasScope, isWriteScope, type AuthContext, type PatScope } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { AssetModality, UploadTicketPurpose } from '../db/schema/blobs-assets.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
+import { readJsonBody as readRawJsonBody } from './workspace-route-helpers.ts';
 
 export interface AssetRoutesDeps {
   readonly assetService: AssetLibraryService;
@@ -86,34 +88,85 @@ function toReadableStream(body: AsyncIterable<Uint8Array>): ReadableStream<Uint8
 }
 
 async function readJsonBody(c: Context): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Request body must be a JSON object', { status: 400 });
-    }
-    return body as Record<string, unknown>;
-  } catch (error) {
-    if (isCloudError(error)) throw error;
-    throw new CloudError('INVALID_ARGUMENT', 'Invalid JSON request body', { status: 400 });
+  const body = await readRawJsonBody(c);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new CloudError('INVALID_ARGUMENT', 'Request body must be a JSON object', { status: 400 });
   }
+  return body as Record<string, unknown>;
+}
+
+function attachAssetErrorHandler(app: Hono): void {
+  app.onError((error, c) => {
+    if (isCloudError(error)) {
+      return c.json(error.toJSON(), error.status as ContentfulStatusCode);
+    }
+    return c.json({ code: 'INTERNAL_ERROR', error: 'Unexpected asset error' }, 500);
+  });
+}
+
+async function handleAssetVersionFile(c: Context, deps: AssetRoutesDeps): Promise<Response> {
+  const auth = resolveAuth(c, deps);
+  assertAuthorized(auth, 'assets:read');
+  const reference = { assetId: requireParam(c, 'assetId'), versionId: requireParam(c, 'versionId') };
+  const download = c.req.query('download') !== undefined && c.req.query('download') !== '0' && c.req.query('download') !== 'false';
+
+  if (c.req.method === 'HEAD') {
+    const meta = await deps.assetService.getAssetVersionMetadata(auth, reference, { allowTrash: true });
+    return new Response(null, {
+      status: 200,
+      headers: fileHeaders(meta.mimeType, meta.filename, meta.etag, download, {
+        'Content-Length': String(meta.sizeBytes),
+      }),
+    });
+  }
+
+  const opened = await deps.assetService.openAssetVersionFile(auth, reference, {
+    range: c.req.header('Range'),
+    ifNoneMatch: download ? undefined : c.req.header('If-None-Match'),
+    allowTrash: true,
+  });
+  if (opened.status === 304) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: opened.metadata.etag,
+        'Cache-Control': 'private, no-cache',
+        Vary: 'Cookie, Authorization',
+      },
+    });
+  }
+  return new Response(toReadableStream(opened.body), {
+    status: opened.status,
+    headers: fileHeaders(opened.metadata.mimeType, opened.metadata.filename, opened.metadata.etag, download, {
+      'Content-Length': String(opened.contentLength),
+      ...(opened.contentRange ? { 'Content-Range': opened.contentRange } : {}),
+    }),
+  });
+}
+
+export function createAssetReadAliasRoutes(deps: AssetRoutesDeps): Hono {
+  const app = new Hono();
+  attachAssetErrorHandler(app);
+  // Read-only compatibility alias for `/cloud-api/assets/:assetId/versions/:versionId/file`
+  // so persisted channel download links resolve with the same workspace auth as `/motion-api/assets`.
+  app.get('/:assetId/versions/:versionId/file', (c) => handleAssetVersionFile(c, deps));
+  return app;
+}
+
+export function mountAssetRoutes(
+  app: Hono<AuthEnv>,
+  deps: { auth: MiddlewareHandler<AuthEnv>; assetService: AssetLibraryService },
+): void {
+  app.use('/motion-api/assets/*', deps.auth);
+  app.route('/motion-api/assets', createAssetRoutes({ assetService: deps.assetService }));
+  app.use('/cloud-api/assets/:assetId/versions/:versionId/file', deps.auth);
+  app.route('/cloud-api/assets', createAssetReadAliasRoutes({ assetService: deps.assetService }));
 }
 
 export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
   const app = new Hono();
   const { assetService } = deps;
-
-  app.onError((error, c) => {
-    if (isCloudError(error)) {
-      return c.json(error.toJSON(), error.status as ContentfulStatusCode);
-    }
-    return c.json(
-      {
-        code: 'INTERNAL_ERROR',
-        error: error instanceof Error ? error.message : 'Unexpected asset error',
-      },
-      500,
-    );
-  });
+  attachAssetErrorHandler(app);
 
   // GET / — list workspace library assets
   app.get('/', async (c) => {
@@ -308,45 +361,7 @@ export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
   // NOTE: Hono dispatches HEAD through GET handlers (`c.req.method === 'HEAD'`).
   // The api sends the bytes itself after checking access on every request, so revoking a member's access takes
   // effect on their next request; no presigned URL is issued (OPEND-6234).
-  app.get('/:assetId/versions/:versionId/file', async (c) => {
-    const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'assets:read');
-    const reference = { assetId: requireParam(c, 'assetId'), versionId: requireParam(c, 'versionId') };
-    const download = c.req.query('download') !== undefined && c.req.query('download') !== '0' && c.req.query('download') !== 'false';
-
-    if (c.req.method === 'HEAD') {
-      const meta = await assetService.getAssetVersionMetadata(auth, reference, { allowTrash: true });
-      return new Response(null, {
-        status: 200,
-        headers: fileHeaders(meta.mimeType, meta.filename, meta.etag, download, {
-          'Content-Length': String(meta.sizeBytes),
-        }),
-      });
-    }
-
-    const opened = await assetService.openAssetVersionFile(auth, reference, {
-      range: c.req.header('Range'),
-      ifNoneMatch: download ? undefined : c.req.header('If-None-Match'),
-      allowTrash: true,
-    });
-    if (opened.status === 304) {
-      return new Response(null, {
-        status: 304,
-        headers: {
-          ETag: opened.metadata.etag,
-          'Cache-Control': 'private, no-cache',
-          Vary: 'Cookie, Authorization',
-        },
-      });
-    }
-    return new Response(toReadableStream(opened.body), {
-      status: opened.status,
-      headers: fileHeaders(opened.metadata.mimeType, opened.metadata.filename, opened.metadata.etag, download, {
-        'Content-Length': String(opened.contentLength),
-        ...(opened.contentRange ? { 'Content-Range': opened.contentRange } : {}),
-      }),
-    });
-  });
+  app.get('/:assetId/versions/:versionId/file', (c) => handleAssetVersionFile(c, deps));
 
   // GET & HEAD /:assetId/versions/:versionId/thumbnail — sent by the api after the same access check.
   app.get('/:assetId/versions/:versionId/thumbnail', async (c) => {

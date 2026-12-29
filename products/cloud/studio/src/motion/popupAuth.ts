@@ -13,6 +13,7 @@ export type AuthPopupOutcome =
   | { readonly kind: 'success'; readonly verifiedViaSession?: boolean }
   | { readonly kind: 'cancelled' }
   | { readonly kind: 'provider-error' }
+  | { readonly kind: 'github_email_unverified' }
   | { readonly kind: 'error' }
   | { readonly kind: 'closed' }
   | { readonly kind: 'blocked' }
@@ -212,7 +213,9 @@ export function openAuthPopup(
   const handleSignal = (raw: unknown) => {
     if (!isAuthPopupResultMessage(raw)) return;
     if (!matchesAttempt(raw)) return;
-    finish({ kind: raw.status }, true);
+    const githubEmailUnverified = (raw.status === 'provider-error' || raw.status === 'error')
+      && raw.signInHint === 'github_email_unverified';
+    finish({ kind: githubEmailUnverified ? 'github_email_unverified' : raw.status }, true);
   };
 
   const onMessage = (event: MessageEvent) => {

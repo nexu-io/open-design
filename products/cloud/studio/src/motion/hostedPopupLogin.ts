@@ -19,7 +19,7 @@ interface Options {
   onExchanging?: () => void;
   /** Keep an active explicit send/generate/remix auto-submit intent across this login attempt. */
   preserveAutoSubmit?: boolean;
-  disconnect: (providerFailed: boolean) => void;
+  disconnect: (providerFailed: boolean | 'github_email_unverified') => void;
   beforeRedirect: () => void;
   complete: (result: { method: 'provider' } | { method: 'email'; ownerEpoch?: number }) => void;
   cancel: () => void;
@@ -146,7 +146,7 @@ export function beginStudioLogin(options: Options) {
     callback.searchParams.set('prompt', 'none');
     const ready = async () => owns() && await providerClient.ready(id) && owns();
     let disconnected = false;
-    const unlock = (providerFailed = false) => {
+    const unlock = (providerFailed: boolean | 'github_email_unverified' = false) => {
       if (!owns()) return;
       waitingForProvider = false;
       options.disconnect(providerFailed);
@@ -159,6 +159,16 @@ export function beginStudioLogin(options: Options) {
         onPopupDisconnected: () => { disconnected = true; unlock(); },
       });
       if (!owns()) return;
+      if (outcome.kind === 'github_email_unverified') {
+        if (provider !== 'github') return unlock(true);
+        // Let the server retire this popup before an email retry starts silent sign-in.
+        try {
+          await providerClient.cancel(id);
+        } catch {
+          // fail-open: keep the confirmed guidance. A pending transaction still blocks silent sign-in.
+        }
+        return unlock(outcome.kind);
+      }
       if (outcome.kind === 'provider-error') return unlock(true);
       if (outcome.kind === 'cancelled' || outcome.kind === 'closed' || (outcome.kind === 'timeout' && disconnected)) {
         unlock();

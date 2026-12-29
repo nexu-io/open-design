@@ -1,6 +1,7 @@
 import { checkStarterSettings, checkSweepDismissal } from './motionNavigation.test-utils';
 import { mockDraftUpload, uploadDraftAttachment } from './workspaceDraftTestHelpers';
 import { registerWorkspaceHeaderCases } from './workspaceHeaderCases';
+import { registerStudioRoutingConvergenceCases } from './studioRoutingConvergenceCases';
 import { loadWorkspaceSearchResults, workspaceMenuImports } from './workspaceFeatureImports';
 // @vitest-environment happy-dom
 import { skillCategories } from './skillCategories';
@@ -223,7 +224,7 @@ it('redirects legacy Phase 4a, 4b, and 4c query bookmarks to canonical semantic 
     ['/?page=assets&asset=a1&version=v1&embed=1#project/' + first, '/assets/a1', 'version=v1'],
     ['/?page=scenarios&category=campaign&embed=1', '/scenarios', 'category=campaign'],
     ['/?page=scenario&scenario=black-friday&mode=agent&embed=1', '/scenarios/black-friday', 'mode=agent'],
-    ['/?page=design&scene=deck&embed=1', '/design/deck', 'embed=1'],
+    ['/?page=design&scene=deck&embed=1', '/studios/design', 'scene=deck'],
     ['/?page=cinema&scene=text-to-video&embed=1', '/cinema/text-to-video', 'embed=1'],
     ['/?page=sound&home=1&embed=1', '/sound', 'embed=1'],
     ['/?page=audio&scene=sfx&embed=1', '/audio/sfx', 'embed=1'],
@@ -1658,12 +1659,6 @@ it('keeps Agent Skills available while the 3D studio is pending and preserves th
   expect(restoredFeed.scrollTop).toBe(326);
 });
 
-/** Image and video pages use the home top bar, so their scene menus are reopened from the page with the app sidebar that led there. */
-const clickFromSidebar = async (label: string) => {
-  for (let step = 0; step < 5 && !button(label); step++) await traverse(-1);
-  await click(label);
-};
-
 const visitPath = (path: string) => act(async () => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')); });
 
 it('lists primary destinations in the browse top bar and switches to the Super Agent studio sidebar in studios', async () => {
@@ -2658,7 +2653,7 @@ it('surfaces Game Studio on home through the top bar, the deduplicated game shel
 
   await waitForMount(() => gameShelf()?.querySelector('.om-gallery-cover'), 'restored game cards');
   expect([...gameShelf().querySelectorAll<HTMLButtonElement>('.om-filter-pill')].find(node => node.getAttribute('aria-label') === pickedGenreLabel)?.getAttribute('aria-pressed')).toBe('true');
-  const allGames = [...gameShelf().querySelectorAll<HTMLButtonElement>('header button')].find(node => node.textContent?.includes('All templates'))!;
+  const allGames = [...gameShelf().querySelectorAll<HTMLButtonElement>('header button')].find(node => node.textContent === 'View all')!;
   await act(async () => allGames.click());
   expect(page().gameId).toBeUndefined(); expect(page().gameTemplates).toBe(true);
   expect(page().specialty?.id).toBe('game');
@@ -3042,7 +3037,7 @@ it('fills the video reproduction prompt on the creation home without switching m
 
 it('opens the Motion Studio starter with an empty draft', async () => {
   await openCreationStarter('motion');
-  expect(location.pathname + location.search).toBe('/agent?mode=motion');
+  expect(location.pathname + location.search).toBe('/studios/motion');
   expect(container.querySelector('.om-sa-stream[data-mode="motion"]')).not.toBeNull();
   expect(container.querySelector('.om-sa-composer-editor')?.textContent).toBe('');
 });
@@ -3071,7 +3066,7 @@ it('keeps the Motion composer and navigation history stable when switching scene
     expect(container.querySelector('.om-sa-motion-tab[aria-pressed="true"]')).toBe(tab);
     expect(container.querySelector('.om-sa-composer-editor')).toBe(editor);
   }
-  expect(location.pathname + location.search).toBe('/agent?mode=motion');
+  expect(location.pathname + location.search).toBe('/studios/motion');
   expect(workspaceHistoryIndex()).toBe(index);
   await openNewTaskFromSidebar();
   expect(workspaceHistoryIndex()).toBe(index + 1);
@@ -3459,3 +3454,5 @@ it('tracks visible workspace navigation and individual header and rail clicks', 
     expect.objectContaining({ area: 'workspace_rail', element: 'nav_media', nav_target: 'audio', position: 3 }),
   ]);
 });
+
+registerStudioRoutingConvergenceCases(() => ({ container, fetcher, page, button, mount, click, waitForMount, openNewTaskFromSidebar, chooseSidebarResult }));

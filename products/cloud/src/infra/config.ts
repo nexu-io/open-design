@@ -119,10 +119,16 @@ const rawConfigSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.enum(['development', 'test', 'production']).default('development'),
   ),
-  WORKER_ROLE: z.enum(['api', 'media', 'render']).default('api'),
+  WORKER_ROLE: z.enum(['api', 'media', 'render', 'channels']).default('api'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 
   // Use at least 32 random bytes for the credential secret. All API replicas share it.
+  CHANNEL_CREDENTIAL_ENCRYPTION_KEY: optionalNonEmptyString.pipe(z.string().min(32).optional()),
+  CHANNEL_CREDENTIAL_ENCRYPTION_KEYS: optionalNonEmptyString,
+  CHANNEL_CREDENTIAL_ACTIVE_KEY_VERSION: z.preprocess(
+    (value) => (value === undefined || value === null || (typeof value === 'string' && value.trim() === '') ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
   WECHAT_CREDENTIAL_ENCRYPTION_KEY: optionalNonEmptyString.pipe(z.string().min(32).optional()),
   // At least 32 random bytes; seals the Pilot grants of running cloud turns in PostgreSQL. All API replicas share it.
   PILOT_GRANT_ENCRYPTION_KEY: optionalNonEmptyString.pipe(z.string().min(32).optional()),
@@ -366,6 +372,10 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   const config = parsed.data;
+  const channelKeyring = parseChannelCredentialKeyring(config.CHANNEL_CREDENTIAL_ENCRYPTION_KEYS, config.CHANNEL_CREDENTIAL_ENCRYPTION_KEY);
+  if (config.WORKER_ROLE === 'channels' && channelKeyring.size === 0) {
+    throw new Error('INVALID_CONFIG: WORKER_ROLE=channels requires CHANNEL_CREDENTIAL_ENCRYPTION_KEY or CHANNEL_CREDENTIAL_ENCRYPTION_KEYS.');
+  }
   if (config.APP_TRACKING_PILOT_REPORT_TOKEN &&
     [config.OPENGAME_INTERNAL_API_TOKEN, config.OPENDESIGN_INTERNAL_API_TOKEN].includes(config.APP_TRACKING_PILOT_REPORT_TOKEN)) {
     throw new Error('INVALID_CONFIG: APP_TRACKING_PILOT_REPORT_TOKEN must be a dedicated credential.');
@@ -714,6 +724,24 @@ export function cloudDataRoot(config: Pick<AppConfig, 'APP_DATA_DIR'>): string {
 }
 
 let cachedConfig: AppConfig | null = null;
+
+function parseChannelCredentialKeyring(raw: string | undefined, legacy: string | undefined): Map<number, string> {
+  const entries = new Map<number, string>();
+  if (legacy) entries.set(1, legacy);
+  if (!raw) return entries;
+  try {
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    for (const [version, key] of Object.entries(value)) if (/^[0-9]+$/.test(version) && typeof key === 'string' && key.length >= 32) entries.set(Number(version), key);
+    return entries;
+  } catch {
+    // fail-open: accept compact v1:key,v2:key format when JSON parsing fails.
+  }
+  for (const item of raw.split(',')) {
+    const match = item.trim().match(/^(?:v)?(\d+):(.{32,})$/);
+    if (match) entries.set(Number(match[1]), match[2]);
+  }
+  return entries;
+}
 
 export function getConfig(): AppConfig {
   if (!cachedConfig) {
