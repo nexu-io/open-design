@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { requestDigest } from '../../gateway/request-uuid.ts';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
+import { hostedDiscoverySchema } from '../../src/mcp/hosted-discovery-schema.ts';
 import { Hono } from 'hono';
 import { makeFakeDesignClient } from './external-design.fixture.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
@@ -538,6 +540,23 @@ describe('Hosted Design asset imports', () => {
     }
   });
 
+  it('publishes the same pinned import and text write constraints to MCP clients', () => {
+    const schema = externalGameTools.find(tool => tool.name === name)!.inputSchema;
+    const validator = new AjvJsonSchemaValidator();
+    const original = validator.getValidator(JSON.parse(JSON.stringify(schema)));
+    const published = validator.getValidator(JSON.parse(JSON.stringify(hostedDiscoverySchema(schema))));
+    const text = { studio: 'design', expectedVersionId: '1', projectId: 'p', requestId: 'edit',
+      files: [{ path: 'index.html', content: 'body' }] };
+    for (const valid of [input, text, { ...text, studio: 'game', action: 'write' }]) {
+      assert.ok(original(valid).valid && published(valid).valid);
+      for (const invalid of [{ ...valid, requestId: ' ' }, { ...valid, extra: true }, { ...valid, studio: 'tv' },
+        { ...valid, files: [] }, { ...valid, assetId: 'bad' }, { ...valid, expectedVersionId: '' }]) {
+        assert.equal(original(invalid).valid, false);
+        assert.equal(published(invalid).valid, false);
+      }
+    }
+  });
+
   async function setupImport() {
     const { client, projects, revisions } = makeFakeDesignClient();
     const auth = makeAuth();
@@ -572,6 +591,19 @@ describe('Hosted Design asset imports', () => {
     const saved = await write({ ...input, expectedVersionId: '2' });
     assert.equal(saved.versionId, '3');
     assert.equal(revisions.get('page')!.get('3')!.get('pilot.txt')!.toString(), 'Pilot');
+  });
+
+  it('preserves a retryable busy receipt through Design HTTP and the hosted tool', async () => {
+    const client = new OpenDesignHttpClient({
+      baseUrl: 'https://design.example', serviceToken: 'fixture',
+      fetcher: async () => Response.json({ error: {
+        code: 'SERVICE_UNAVAILABLE', message: 'Project busy', applied: 'unknown', retryable: true,
+      } }, { status: 503 }),
+    });
+    const tool = createExternalDesignTool({ client, appOrigin: 'https://app.example' });
+    await assert.rejects(tool.call(makeAuth(), name, input), {
+      code: 'SERVICE_UNAVAILABLE', status: 503, applied: 'unknown', retryable: true, message: /same request_id/i,
+    });
   });
 
   it('reports a busy receipt lookup as unknown before reading the source again', async () => {

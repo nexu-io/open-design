@@ -233,7 +233,7 @@ function commentToDto(comment: DesignComment): InternalDesignCommentDto {
 
 type ErrorBody = {
   code?: string;
-  error?: string | { code?: string; message?: string };
+  error?: string | { code?: string; message?: string; retryable?: boolean };
   message?: string;
 };
 
@@ -275,7 +275,9 @@ function mapHttpError(status: number, body: ErrorBody | null): Error {
     err.status = status;
     return err;
   }
-  return new CloudError('SERVICE_UNAVAILABLE', message, { status: 503 });
+  return new CloudError('SERVICE_UNAVAILABLE', message, {
+    status: 503, retryable: typeof nested?.retryable === 'boolean' ? nested.retryable : undefined,
+  });
 }
 
 /**

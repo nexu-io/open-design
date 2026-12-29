@@ -264,7 +264,7 @@ function resolveProjectRevision(
 
 function unconfirmedWrite(cause?: unknown): CloudError {
   return new CloudError('SERVICE_UNAVAILABLE', 'Could not confirm the Design write. Read the live project files first or retry later with the same request_id and identical arguments.', {
-    status: 503, applied: 'unknown', cause,
+    status: 503, applied: 'unknown', retryable: cause instanceof CloudError ? cause.retryable : undefined, cause,
   });
 }
 
@@ -703,6 +703,9 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
           ? resolveProjectRevision(detail, rawExpected).revision
           : String(detail.versions.find(v => v.id === rawExpected)?.revision || rawExpected);
         const asset = importing ? await prepareDesignAsset(options.assets, auth, args).catch(async error => {
+          if (error instanceof CloudError && ['INVALID_ARGUMENT', 'INVALID_PATH', 'ASSET_TOO_LARGE'].includes(error.code)) {
+            throw error;
+          }
           // An earlier attempt may have committed in Shelf and lost the SQL transaction.
           // Shelf may also finish after the API transaction timed out. Scope the error to this attempt.
           const live = await client.snapshotExternalProjectFiles(auth, projectId).catch(() => null);

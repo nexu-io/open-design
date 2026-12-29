@@ -353,7 +353,7 @@ function lockUnavailable(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === '55P03';
 }
 
-async function readProject(db: TransactionalDb, workspaceId: string, projectId: string, checkReceipts: boolean) {
+async function readProject(db: TransactionalDb, workspaceId: string, projectId: string, checkReceipts: boolean, res: ServerResponse) {
   const sql = 'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2' +
     (checkReceipts ? ' FOR SHARE NOWAIT' : '');
   const backoff = [25, 50, 100, 200]; // 375 ms total, plus five queries at most.
@@ -366,6 +366,7 @@ async function readProject(db: TransactionalDb, workspaceId: string, projectId: 
       if (!checkReceipts || !lockUnavailable(error) || ms === undefined) throw error;
       // The standalone query has released its connection. A browser save may need it for its session recheck.
       await delay(ms);
+      if (res.destroyed) throw error;
     }
   }
 }
@@ -436,7 +437,7 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const projectId = typeof payload.projectId === 'string' ? payload.projectId.trim() : '';
           if (!projectId) throw new CloudError('INVALID_ARGUMENT', 'projectId is required');
 
-          const row = await readProject(deps.db, actor.workspaceId, projectId, Boolean(payload.commitRequestKeys?.length));
+          const row = await readProject(deps.db, actor.workspaceId, projectId, Boolean(payload.commitRequestKeys?.length), res);
           if (!row || !canReadProject(row, actor)) {
             const empty: InternalDesignGetResponse = {
               project: null,
@@ -760,7 +761,12 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
             const { rows: [locked] } = await tx.query<DesignProjectRecord>(
               'SELECT * FROM design_projects WHERE project_id = $1 AND workspace_id = $2 AND deleted_at IS NULL FOR UPDATE',
               [projectId, actor.workspaceId],
-            );
+            ).catch(error => {
+              if (legacyText && lockUnavailable(error)) {
+                throw new CloudError('SERVICE_UNAVAILABLE', 'Design project is busy. Retry the same request.');
+              }
+              throw error;
+            });
             if (!locked) throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
             if (!canEditProject(locked, actor)) {
               throw new CloudError('FORBIDDEN', 'Project is not editable by this member');

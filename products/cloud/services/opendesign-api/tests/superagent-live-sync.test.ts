@@ -579,6 +579,43 @@ test('legacy MCP aborts before committing if the pinned Pilot manifest is unavai
   assert.equal((await list({ projectId: shelfId })).revision, '2');
 });
 
+test('legacy MCP reports a retryable pre-write lock timeout without dispatching to Shelf', async t => {
+  const { callInternal, db, input, shelf } = await pilotAheadOfSql(t);
+  const transaction = db.withTransaction.bind(db);
+  db.withTransaction = fn => transaction(tx => {
+    const query = tx.query.bind(tx);
+    tx.query = async (sql, args) => {
+      if (sql.includes('FOR UPDATE')) throw Object.assign(new Error('busy'), { code: '55P03' });
+      return query(sql, args);
+    };
+    return fn(tx);
+  });
+  const commits = t.mock.method(shelf, 'commit');
+  const result = await callInternal('projects/commit', input);
+  assert.equal(result.status, 503);
+  assert.deepEqual(result.json.error, {
+    code: 'SERVICE_UNAVAILABLE', message: 'Design project is busy. Retry the same request.', applied: false, retryable: true,
+  });
+  assert.equal(commits.mock.callCount(), 0);
+});
+
+test('a disconnected receipt reader does not retry the busy project query', async t => {
+  const { callInternal, db, server } = await startFixture(t);
+  let attempts = 0;
+  server.once('request', (_req, res) => {
+    db.query = async () => {
+      attempts++;
+      setImmediate(() => res.destroy());
+      throw Object.assign(new Error('busy'), { code: '55P03' });
+    };
+  });
+  await assert.rejects(callInternal('projects/get', {
+    actor: ACTOR, projectId: randomUUID(), commitRequestKeys: ['od-mcp:edit'],
+  }), { code: 'ECONNRESET' });
+  await new Promise(resolve => setTimeout(resolve, 75));
+  assert.equal(attempts, 1);
+});
+
 test('legacy MCP shares one pre-write deadline across lock wait and the pinned Pilot read', async t => {
   const { callInternal, db, input, shelf, shelfId } = await pilotAheadOfSql(t);
   let elapsed = 0;
