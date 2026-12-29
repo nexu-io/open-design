@@ -1,4 +1,5 @@
 import './design.css';
+import '../components/studioTemplateReveal.css';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
 import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
@@ -249,6 +250,7 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
   }, []);
   const pageWidth = viewport?.width ?? VIRTUAL_WIDTH;
   const pageHeight = viewport?.height ?? VIRTUAL_HEIGHT;
+  const hasCrop = Boolean(crop);
   const shownWidth = crop?.width ?? pageWidth;
 
   const waitForReady = brandedFallback && src?.startsWith('/motion-api/design/catalog/templates/');
@@ -271,10 +273,12 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
     const el = hostRef.current;
     if (!el) return;
     const updateScale = () => {
-      const width = el.getBoundingClientRect().width;
+      // Read layout clientWidth (immune to CSS transform animations like scale(0.986) on mount)
+      // and over-bleed by 2px so subpixel rounding never exposes a right/bottom dark sliver.
+      const width = el.clientWidth || el.getBoundingClientRect().width;
       if (width > 0) {
-        const nextScale = width / shownWidth;
-        setScale(prev => (Math.abs(prev - nextScale) > 0.002 ? nextScale : prev));
+        const nextScale = hasCrop ? width / shownWidth : (width + 2) / shownWidth;
+        setScale(prev => (Math.abs(prev - nextScale) > 0.0005 ? nextScale : prev));
       }
     };
     updateScale();
@@ -332,7 +336,7 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       io.disconnect();
       ro?.disconnect();
     };
-  }, [active, pageVisible, instanceId, shownWidth]);
+  }, [active, pageVisible, instanceId, shownWidth, hasCrop]);
 
   const wantMount = Boolean(active && pageVisible && visible && thumbSrc);
 
@@ -461,7 +465,9 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       onMouseEnter={() => setPlaying(true)}
       onMouseLeave={() => setPlaying(false)}
     >
-      {!loaded && (brandedFallback ? <CoverPlaceholder fill /> : <Skeleton className="om-design-thumb-skeleton" />)}
+      <span className="om-design-thumb-skeleton-layer" data-hidden={loaded ? 'true' : undefined} aria-hidden="true">
+        {brandedFallback ? <CoverPlaceholder fill /> : <Skeleton className="om-design-thumb-skeleton" animated={false} />}
+      </span>
       {shouldMount && (
         <div className="om-design-thumb-art">
           <iframe
@@ -470,11 +476,14 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
             title={title}
             src={thumbSrc}
             sandbox="allow-scripts"
+            scrolling="no"
             tabIndex={-1}
             onLoad={handleIframeLoad}
             style={{
               width: pageWidth,
               height: pageHeight,
+              top: crop ? 0 : -1,
+              left: crop ? 0 : -1,
               transform: crop ? `scale(${scale}) translate(${-crop.x}px, ${-crop.y}px)` : `scale(${scale})`,
               transformOrigin: 'top left',
               opacity: loaded ? 1 : 0,

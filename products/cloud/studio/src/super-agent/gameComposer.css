@@ -1,19 +1,6 @@
 /* Align Game Studio landing with the latest Design Studio & Motion Studio framed composer visual system. */
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] {
-  --sa-composer-max-width: clamp(840px, 70cqi, 960px);
-  min-block-size: 0;
-  margin-block-start: 0;
-  gap: var(--motion-space-18);
-  padding-block-start: clamp(var(--od-space-40), 5vh, var(--od-space-56));
-}
-
 .om-sa-stream[data-mode='game']:has([data-game-layout='tabs']) {
   background-image: none;
-}
-
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero {
-  gap: var(--motion-space-6);
-  padding: var(--motion-space-16) var(--motion-space-24) var(--motion-space-16);
 }
 
 .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero-copy {

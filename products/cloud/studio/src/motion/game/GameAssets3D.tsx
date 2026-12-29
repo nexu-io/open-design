@@ -12,7 +12,7 @@ import { trackV2ElementClicked, trackV2SearchFinished } from '../trackingV2';
 import { isReportableGameSearchQuery } from './gameTracking';
 import './gameAssets3D.css';
 import { ChipRail } from './ChipRail';
-import { RiSearchLine } from 'open-design-ui/icons';
+import { RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
 
 /** Built-in 3D props from the model catalog (`opengame-kits:<category>/<name>`), with their category. */
 export interface GameAsset { id: string; title: string; thumbnailUrl: string; category: string }
@@ -67,6 +67,7 @@ export function GameAssets3D({ onUse, selectedIds, load = loadGameAssets }: Game
   const [attempt, setAttempt] = useState(0);
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     setFailed(false);
@@ -124,17 +125,6 @@ export function GameAssets3D({ onUse, selectedIds, load = loadGameAssets }: Game
   }
   return (
     <section className="om-game-assets" aria-label={t('Free assets')}>
-      <Input
-        size="default"
-        type="search"
-        data-panel-search-input="true"
-        className="om-search-field"
-        prefix={<RiSearchLine size={15} className="text-text-muted" />}
-        value={query}
-        onValueChange={setQuery}
-        aria-label={t('Search assets')}
-        placeholder={t('Search assets')}
-      />
       <div className="om-game-assets-bar">
         <ChipRail className="om-game-assets-chips" role="group" aria-label={t('Free asset categories')}>
           {['all', ...categories].map(id => (
@@ -154,7 +144,37 @@ export function GameAssets3D({ onUse, selectedIds, load = loadGameAssets }: Game
             }}>{id === 'all' ? t('All') : label(id)}</Button>
           ))}
         </ChipRail>
-        {assets && <span className="om-muted" role="status">{t('{count} 3D props', { count: matches.length })}</span>}
+        <div className="om-game-assets-tools">
+          <Input
+            ref={searchInputRef}
+            size="default"
+            type="search"
+            data-panel-search-input="true"
+            data-has-value={query ? 'true' : undefined}
+            className="om-game-assets-search"
+            prefix={<RiSearchLine size={14} className="text-text-muted" onClick={() => searchInputRef.current?.focus()} />}
+            suffix={query ? (
+              <Button
+                variant="plain"
+                type="button"
+                className="om-game-assets-search-clear"
+                aria-label={t('Clear')}
+                onMouseDown={event => event.preventDefault()}
+                onClick={event => {
+                  event.stopPropagation();
+                  setQuery('');
+                }}
+              >
+                <RiCloseLine size={12} />
+              </Button>
+            ) : undefined}
+            value={query}
+            onValueChange={setQuery}
+            aria-label={t('Search assets')}
+            placeholder={t('Search assets')}
+          />
+          {assets && <span className="sr-only" role="status">{t('{count} 3D props', { count: matches.length })}</span>}
+        </div>
       </div>
       {assets && !matches.length ? <p className="om-muted">{t(assets.length ? 'No assets found' : 'No free assets yet.')}</p> : (
         <ul className="om-game-assets-grid">

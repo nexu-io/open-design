@@ -49,6 +49,7 @@
 .om-app-sidebar-slot[data-collapsed='true'] {
   flex-basis: 0;
   width: 0;
+  border-right-width: 0;
   border-right-color: transparent;
 }
 
