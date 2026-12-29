@@ -6,7 +6,7 @@ import { prepareTemplateProject, TemplatePreparationBlockedError } from '../moti
 import { peekCachedGateway } from '../motion/gatewayClient';
 import { workspacePageHref, type WorkspacePage } from '../motion/workspacePageRouting';
 import { writeWorkspaceHistory } from '../utils/workspaceHistory';
-import { LazyConnectionDialog, LazySkillsPage } from './lazyPages';
+import { LazyTemplateLibraryDialog, LazySkillsPage } from './lazyPages';
 
 export type OverlayLayerProps = {
   page: WorkspacePage;
@@ -72,7 +72,7 @@ export function OverlayLayer({
     <SettingsSurfaceBoundary surface="overlay">
       <Suspense fallback={null}>
         {shouldRenderLibrary && (
-          <LazyConnectionDialog
+          <LazyTemplateLibraryDialog
             collection={page.templateCollection}
             industry={page.templateIndustry}
             onCollectionChange={templateCollection => navigatePage({ templateCollection, templateIndustry: undefined }, true)}
@@ -102,7 +102,6 @@ export function OverlayLayer({
             open
             projectId={projectId}
             returnFocus={libraryTrigger.current}
-            section="templates"
             creators={page.creators}
             creator={page.creator}
             onCreatorChange={creator => navigatePage({ templates: true, creators: true, creator, template: null })}

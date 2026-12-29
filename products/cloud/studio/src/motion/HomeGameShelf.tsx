@@ -505,7 +505,7 @@ export function HomeGameCard({
   locale,
   onOpen,
 }: {
-  game: GameCard;
+  game: Pick<GameCard, 'id' | 'source' | 'cover' | 'title' | 'i18n'>;
   locale: string;
   onOpen: () => void;
 }) {
@@ -583,6 +583,7 @@ export function HomeGameCard({
             src={coverUrl(game)!}
             alt=""
             loading="lazy"
+            decoding="async"
             className="om-home-game-cover"
             ref={markPortraitCover}
             onLoad={event => markPortraitCover(event.currentTarget)}
