@@ -190,7 +190,7 @@ export function PersonalAgentSchedulesView({
               onClick={() => setCreateOpen(!createOpen)}
             >
               <RemixIcon name={createOpen ? 'close-line' : 'add-line'} size={14} />
-              <span>{t('New follow-up')}</span>
+              <span className="truncate">{t('New follow-up')}</span>
             </Button>
           </Tooltip>
         </div>

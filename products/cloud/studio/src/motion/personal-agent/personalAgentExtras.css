@@ -62,6 +62,10 @@
     gap: var(--motion-space-4);
   }
 
+  .om-pa-view-head .om-pa-banner-cta {
+    max-width: 50%;
+  }
+
   :root[data-motion-ui][data-motion-studio] .om-pa-filter-pill,
   :root[data-motion-ui][data-motion-studio] .om-pa-view-head .om-pa-banner-cta {
     padding-inline: var(--motion-space-6);
