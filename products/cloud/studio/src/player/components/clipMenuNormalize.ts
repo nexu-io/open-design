@@ -4,6 +4,7 @@ import { authoredSrcPath, resolveMediaPreviewUrl } from "./thumbnailUtils";
 import type { TimelineElement } from "../store/timelineElement";
 import { parseAutomation, VOLUME_TARGET } from "@hyperframes/core/audio-automation";
 import type { TimelineEditOutcome } from "../../hooks/timelineEditPermission";
+import { mediaJobProgressUrl } from "../../components/studioMediaJobs";
 import { studioApiFetch } from "../../utils/studioApiFetch";
 
 export interface NormalizePlan {
@@ -65,17 +66,72 @@ export function normalizeToastText(plan: NormalizePlan): string {
   return `${result}; target not reached.`;
 }
 
-function isNormalizePlan(value: unknown): value is NormalizePlan {
+type ClipWindow = { mediaStart: number; duration: number | null; playbackRate: number; volume: number };
+
+function isNormalizePlan(value: unknown, expected?: ClipWindow): value is NormalizePlan {
   if (typeof value !== "object" || value === null) return false;
+  const measured = Reflect.get(value, "clip");
+  if (expected && !Object.entries(expected).every(([key, v]) => measured?.[key] === v)) return false;
   return ["targetLufs", "projectedLufs", "volume", "changeDb"].every(
     (key) => typeof Reflect.get(value, key) === "number" && Number.isFinite(Reflect.get(value, key)),
   ) && [null, "gain-ceiling", "true-peak"].includes(Reflect.get(value, "limitedBy"));
+}
+
+function waitForPlan(projectId: string, jobId: string, signal: AbortSignal, clip: ClipWindow, started: number): Promise<NormalizePlan> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const url = mediaJobProgressUrl(jobId, projectId);
+    function connect() {
+      const source = new EventSource(url);
+      source.onerror = () => { if (source.readyState === EventSource.CLOSED) finish(); };
+      source.addEventListener("progress", progress);
+      return source;
+    }
+    let events = connect();
+    const disconnect = () => {
+      events.onerror = null;
+      events.removeEventListener("progress", progress);
+      events.close();
+    };
+    // Re-read the persisted snapshot even if a missed terminal event leaves a healthy stream.
+    const reconnect = () => {
+      disconnect();
+      events = connect();
+    };
+    const refresh = setInterval(reconnect, 15_000);
+    const lastRead = setTimeout(reconnect, Math.max(0, 117_000 - (performance.now() - started)));
+    const finish = (plan?: NormalizePlan, reason?: unknown) => {
+      clearInterval(refresh);
+      clearTimeout(lastRead);
+      disconnect();
+      signal.removeEventListener("abort", abort);
+      if (plan) resolve(plan);
+      else {
+        // Never expose arbitrary worker output, which can include file paths or FFmpeg stderr.
+        const safeReasons = new Set(["FFmpeg did not report integrated loudness for this audio stream"]);
+        reject(new Error(typeof reason === "string" && safeReasons.has(reason) ? reason : "Could not measure this clip"));
+      }
+    };
+    const abort = () => finish();
+    signal.addEventListener("abort", abort, { once: true });
+    function progress(event: Event) {
+      try {
+        const { state, result, error } = JSON.parse((event as MessageEvent).data);
+        if (state === "completed") finish(isNormalizePlan(result, clip) ? result : undefined);
+        else if (state === "failed") finish(undefined, error);
+        else if (state === "cancelled") finish();
+      } catch {
+        finish();
+      }
+    }
+  });
 }
 
 export async function requestNormalizePlan(
   projectId: string,
   el: TimelineElement,
   fetchImpl: typeof studioApiFetch = studioApiFetch,
+  cloudSignal?: AbortSignal,
 ): Promise<NormalizePlan> {
   const origin = window.location.origin;
   const relative = resolvePreviewRelative(
@@ -84,14 +140,23 @@ export async function requestNormalizePlan(
     origin,
   );
   if (!relative) throw new Error("Only project media can be normalized");
+  const request = normalizeRequestBody(el, relative);
+  const { mediaStart, duration, playbackRate, volume } = request;
+  const clip = cloudSignal ? { mediaStart, duration: duration ?? null, playbackRate, volume } : undefined;
+  const started = performance.now();
   const res = await fetchImpl(buildProjectApiPath(projectId, "/loudness/normalize"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(normalizeRequestBody(el, relative)),
+    signal: cloudSignal,
+    body: JSON.stringify(clip ? { sourcePath: relative, clip } : request),
   });
   const body: unknown = await res.json().catch(() => null);
+  if (cloudSignal && clip && res.status === 202 && body && typeof body === "object") {
+    const jobId = Reflect.get(body, "jobId");
+    if (typeof jobId === "string" && jobId) return waitForPlan(projectId, jobId, cloudSignal, clip, started);
+  }
   const plan = typeof body === "object" && body !== null ? Reflect.get(body, "plan") : null;
-  if (res.ok && isNormalizePlan(plan)) return plan;
+  if (res.ok && isNormalizePlan(plan, clip)) return plan;
   const error = typeof body === "object" && body !== null ? Reflect.get(body, "error") : null;
   throw new Error(typeof error === "string" ? error : "Could not measure this clip");
 }
