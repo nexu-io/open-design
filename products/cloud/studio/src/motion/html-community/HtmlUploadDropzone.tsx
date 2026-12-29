@@ -7,7 +7,7 @@ import { copyTextToClipboard } from '../../utils/clipboard';
 import { useIntegrationInfo } from '../useIntegrationInfo';
 import { buildHtmlCommunityMcpSnippets, type HtmlMcpTabId } from './htmlCommunityMcp';
 import { extractDroppedFiles, type normalizePastedHtmlDocument } from './htmlDropIngestion';
-import { LiveCoverFrame } from './HtmlUploadMetadataForm';
+import { HtmlPastePreview } from './HtmlPastePreview';
 
 export type UploadSourceTab = 'files' | 'paste' | 'project' | 'mcp';
 
@@ -323,11 +323,10 @@ export function HtmlUploadDropzone({
                 ) : pastedAnalysis.kind === 'jsx_warning' ? (
                   <span className="text-xs text-text-muted">{t('Static HTML / SVG preview only')}</span>
                 ) : (
-                  <LiveCoverFrame
-                    srcDoc={pastedAnalysis.html}
+                  <HtmlPastePreview
+                    html={pastedAnalysis.html}
                     title={title.trim() || pastedAnalysis.title || t('Live preview')}
                     category={category}
-                    variant="desktop"
                   />
                 )}
               </div>

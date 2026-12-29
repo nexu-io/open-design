@@ -525,6 +525,15 @@
   background: var(--motion-bg);
 }
 
+.om-html-cover-iframe[data-variant="paste"] {
+  /* Fit the interactive sample in the split pane without shrinking it to thumbnail size. */
+  --paste-scale: 0.6;
+  width: calc(100% / var(--paste-scale));
+  height: calc(100% / var(--paste-scale));
+  transform: scale(var(--paste-scale));
+  pointer-events: auto;
+}
+
 .om-html-cover-iframe[data-variant="desktop"] {
   width: 250%;
   height: 250%;
