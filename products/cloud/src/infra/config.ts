@@ -241,6 +241,7 @@ const rawConfigSchema = z.object({
   APP_PILOT_ALLOW_EVAL_SKILL_OVERRIDE: booleanEnv.default(false),
   // Hand Game routes to the shell.
   APP_GAME_SHELL_ENABLED: booleanEnv.default(false),
+  APP_STUDIO_SHELL_DECLARATION: booleanEnv.default(false).describe('Declare eligible Studio documents to the gateway'),
   // OpenGame defaults to the Game shell setting unless the Motion mount is configured separately.
   APP_MOTION_LANE_ENABLED: booleanEnv.optional(),
   APP_GAME_ARCHIVE_IMPORT_ENABLED: booleanEnv.default(false),
