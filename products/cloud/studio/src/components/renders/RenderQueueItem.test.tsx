@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { browserUAs, electronUA } from '../../utils/exportDownloadFixtures';
 import { RenderQueueItem } from "./RenderQueueItem";
 import type { RenderJob } from "./useRenderQueue";
 
@@ -316,7 +317,8 @@ describe('export task recovery', () => {
 });
 
 describe('cloud export delivery', () => {
-  it('keeps the web preview check and direct download link', async () => {
+  it.each(browserUAs)('keeps the web preview check and direct download link in $client', async ({ ua }) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
     const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
     setCachedCloudDisklessMode(true);
     try {
@@ -333,10 +335,11 @@ describe('cloud export delivery', () => {
   });
 
   it.each([
+    { prefix: '', nativeJobId: 'native-1', electron: true },
     { prefix: '', nativeJobId: 'native-1' },
     { prefix: '/studio/_api/site', nativeJobId: 'native-1' },
     { prefix: '', nativeJobId: undefined },
-  ])('checks HEAD on desktop before downloading job $nativeJobId with prefix "$prefix"', async ({ prefix, nativeJobId }) => {
+  ])('checks HEAD on desktop (Electron UA=$electron) before downloading job $nativeJobId with prefix "$prefix"', async ({ prefix, nativeJobId, electron }) => {
     const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
     const { resetPublicBaseCache } = await import('../../../../shared/public-base');
     const meta = document.createElement('meta');
@@ -346,7 +349,8 @@ describe('cloud export delivery', () => {
     if (prefix) document.head.append(meta);
     resetPublicBaseCache();
     setCachedCloudDisklessMode(true);
-    vi.stubGlobal('__OPENMOTION_DESKTOP__', { getChromeState: vi.fn() });
+    if (electron) vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(electronUA);
+    else vi.stubGlobal('__OPENMOTION_DESKTOP__', { getChromeState: vi.fn() });
     try {
       const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
       const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

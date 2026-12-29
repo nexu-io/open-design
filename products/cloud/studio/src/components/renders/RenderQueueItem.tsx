@@ -19,7 +19,7 @@ import { newCampaignEntryId } from "../../motion/campaignAttribution";
 import { trackV2ElementClicked, trackV2ElementViewed } from "../../motion/trackingV2";
 import { copyTextToClipboard } from "../../utils/clipboard";
 import { normalizeHookId, sanitizeSnakeEnum, sanitizeV2EntityId } from "../../../../tracking/v2/contract.ts";
-import { isDesktopApp } from '../../utils/platformHost';
+import { shouldStreamCloudExport } from '../../utils/exportDownload';
 import { getCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { publicUrl } from '../../utils/publicBase';
 import { RiCloseLine, RiDeleteBinLine, RiDownload2Line, RiLoader4Line, RiQuestionLine } from "open-design-ui/icons";
@@ -201,7 +201,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
       { studio: 'motion', workType: 'motion' },
     );
     const finish = beginStudioIo('download_render');
-    const stream = !job.localBlobUrl && getCachedCloudDisklessMode() && isDesktopApp();
+    const stream = !job.localBlobUrl && getCachedCloudDisklessMode() && shouldStreamCloudExport();
     const href = stream ? publicUrl(`${downloadSrc}${downloadSrc.includes('?') ? '&' : '?'}delivery=stream`) : downloadSrc;
     const fileStatus = await checkFile(stream ? href : fileSrc);
     if (fileStatus !== 'available') {

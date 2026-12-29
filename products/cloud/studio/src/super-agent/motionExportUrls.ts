@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { isDesktopApp } from '../utils/platformHost';
+import { shouldStreamCloudExport } from '../utils/exportDownload';
 import { publicUrl } from '../utils/publicBase';
 import { downloadGameFile } from './gameDownload';
 import type { SuperAgentArtifact } from '../../../shared/super-agent';
@@ -51,7 +51,7 @@ export function resolveMotionExportDownloadUrl(
   const encodedJobId = extractExportJobSegment(raw)
     ?? (artifact.jobId?.trim() ? encodeURIComponent(artifact.jobId.trim()) : null);
   if (encodedJobId) {
-    const query = isDesktopApp() ? '?delivery=stream' : '';
+    const query = shouldStreamCloudExport() ? '?delivery=stream' : '';
     return gameResourceUrl(`/motion-api/exports/${encodedJobId}/download${query}`);
   }
   return raw ? gameResourceUrl(raw.replace(/^\/api\//, '/motion-api/')) : undefined;
@@ -60,7 +60,7 @@ export function resolveMotionExportDownloadUrl(
 export async function handleMotionExportDownload(
   event: MouseEvent<HTMLAnchorElement>, cloud: boolean, title: string, onError: () => void,
 ): Promise<void> {
-  if (!cloud || !isDesktopApp()) return;
+  if (!cloud || !shouldStreamCloudExport()) return;
   event.preventDefault();
   const link = event.currentTarget;
   if (link.getAttribute('aria-busy') === 'true') return;
