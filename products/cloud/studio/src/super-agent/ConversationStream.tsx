@@ -22,7 +22,7 @@ import { gameFetch } from '../gameHostBoundary/api';
 import { getGameRoot } from '../gameHostBoundary/chrome';
 import { captureStorageScope } from '../gameHostBoundary/storage';
 import { Button } from 'open-design-ui/button';
-import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiRobotLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
@@ -122,7 +122,7 @@ import { gatewayRequest } from '../motion/gatewayClient';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { inspectBridgeAgent, notifyRuntimesChanged } from '../motion/useAgentRuntimes';
 import { notifyAgentsChanged } from '../motion/useLocalAgents';
-import { AgentLaunchDialog } from '../motion/AgentSettings';
+import { findSuperAgentMode } from './creationModes';
 import { WorkspaceBack } from '../motion/WorkspaceBack';
 import { resolvePickerStudioId } from './chatStudioId';
 import { AgentModelPicker } from './AgentModelPicker';
@@ -135,10 +135,17 @@ import { hostAppLabel } from '../../../shared/host-default-agent';
 import { compactDirLabel, isInternalManagedStorageDir } from './changedFilePaths';
 import type { AccountHandoffResume } from './useAccountHandoff';
 import type { SuperAgentTurnFeedbackSubmit } from './ExecutionTimeline';
-import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
+import { lazyWithChunkReload, preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { loadApprovalCardComponent, loadExecutionTimelineComponent } from './executionTimelinePreload';
 import { buildOptimisticDisplayChat, type SuperAgentPendingSubmission } from './optimisticHandoff';
 
+const AgentLaunchDialog = lazyWithChunkReload(() =>
+  import('../motion/AgentSettings').then(module => ({ default: module.AgentLaunchDialog })),
+);
+const ModeResourceShowcase = preloadableLazyWithChunkReload(() =>
+  import('./ModeResourceShowcase').then(module => ({ default: module.ModeResourceShowcase })),
+);
+export const preloadModeResourceShowcase = ModeResourceShowcase.preload;
 const LazyExecutionTimeline = preloadableLazyWithChunkReload(loadExecutionTimelineComponent);
 const LazyApprovalCard = preloadableLazyWithChunkReload(loadApprovalCardComponent);
 
@@ -150,8 +157,6 @@ import {
   type ResourceCategoryTab,
 } from './ResourcePickerDialog';
 import {
-  findSuperAgentMode,
-  ModeResourceShowcase,
   type PickPromptMeta,
   type SuperAgentCreationModeId,
 } from './ModeResourceShowcase';
@@ -3526,6 +3531,7 @@ export function ConversationStream({
                   )}
                 </div>
               ) : activeMode ? (
+            <Suspense fallback={landingComposer}>
             <ModeResourceShowcase
               active={active}
               browseGameTemplates={browseGameTemplates}
@@ -3599,6 +3605,7 @@ export function ConversationStream({
               onOpenMotionEditor={onOpenMotionEditor}
               motionEditorDisabled={motionEditorDisabled}
             />
+            </Suspense>
           ) : (
             <CreationHome
               active={active}
@@ -3778,18 +3785,20 @@ export function ConversationStream({
             );
           })()}
           {signInDialogAgent && (
-            <AgentLaunchDialog
-              choice={{ agent: signInDialogAgent.id, model: 'default' }}
-              agent={signInDialogAgent}
-              action="login"
-              onClose={() => {
-                const agentId = signInDialogAgent.id;
-                setSignInAgentId(null);
-                void gatewayRequest(`settings/agents/${agentId}/inspect`, 'POST', {})
-                  .catch(() => undefined)
-                  .finally(() => notifyAgentsChanged());
-              }}
-            />
+            <Suspense fallback={null}>
+              <AgentLaunchDialog
+                choice={{ agent: signInDialogAgent.id, model: 'default' }}
+                agent={signInDialogAgent}
+                action="login"
+                onClose={() => {
+                  const agentId = signInDialogAgent.id;
+                  setSignInAgentId(null);
+                  void gatewayRequest(`settings/agents/${agentId}/inspect`, 'POST', {})
+                    .catch(() => undefined)
+                    .finally(() => notifyAgentsChanged());
+                }}
+              />
+            </Suspense>
           )}
           </>
             )}

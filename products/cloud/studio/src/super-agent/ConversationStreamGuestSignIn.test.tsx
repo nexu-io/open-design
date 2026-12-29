@@ -13,7 +13,7 @@ import { PILOT_AGENT_ID, PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes
 import type { GameCard } from '../../../shared/game-contract';
 import { captureGuestComposerEvents } from '../motion/guestComposerTrackingTestUtils';
 import { EntitlementModalHost, preloadEntitlementPromoModal } from '../motion/EntitlementModalHost';
-import { ConversationStream, type AgentSelection } from './ConversationStream';
+import { preloadModeResourceShowcase, ConversationStream, type AgentSelection } from './ConversationStream';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
@@ -41,6 +41,8 @@ let seedId = 1;
 const flush = async () => {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
+
+await preloadModeResourceShowcase();
 
 beforeEach(() => {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;

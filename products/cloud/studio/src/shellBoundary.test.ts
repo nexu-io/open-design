@@ -160,6 +160,9 @@ describe("Studio entry shell dependency boundary", () => {
     expect(hyperframesImports, `main.tsx must not statically import @hyperframes/* runtime packages`).toEqual([]);
 
     const forbiddenEditorModules = [
+      "motion/AccountSettingsPanel.tsx",
+      "motion/AgentSettings.tsx",
+      "../../shared/provider-presets.json",
       "motion/MotionStudioHost.tsx",
       "motion/WorkspaceSearchResults.tsx",
       "motion/ImageMegaMenu.tsx",
@@ -268,6 +271,10 @@ describe("Studio entry shell dependency boundary", () => {
     const entry = path.resolve(studioSrcDir, "super-agent/SuperAgentWorkspace.tsx");
     const graph = collectStaticImportGraph(entry);
     for (const rel of [
+      "motion/AccountSettingsPanel.tsx",
+      "motion/AgentSettings.tsx",
+      "../../shared/provider-presets.json",
+      "super-agent/ModeResourceShowcase.tsx",
       "super-agent/ExecutionTimeline.tsx",
       "super-agent/SupportingAssetsSection.tsx",
       "super-agent/ChangedFilesTree.tsx",

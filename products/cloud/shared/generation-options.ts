@@ -1,6 +1,6 @@
 import type { Model, Modality } from './gateway.ts';
 import { isSfxModel, isSpeechModel } from './audio-kind.ts';
-import { isGatewayProvider } from './provider-registry.ts';
+import { isGatewayProvider } from './builtin-providers.ts';
 import {
   AMR_VERIFIED_SPEECH_VOICES,
   FLARE_TOOL_QUALITIES,

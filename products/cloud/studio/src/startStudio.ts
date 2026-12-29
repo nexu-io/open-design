@@ -9,6 +9,7 @@ import { studioPathname } from './utils/publicBase';
 import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub';
 import { parseLocalizedHtmlCommunityPath } from '../../shared/localized-html-community';
 import { readInitialLocaleChoice } from './i18n/initialLocale';
+import { ensureMessageIndex } from './i18n/messageIndex';
 import { importLocaleChunk } from './i18n/importLocaleChunk';
 import { afterLegacyHandoff, attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError, warmModule } from './utils/chunkLoadRecovery';
 import { showStartupFailure } from './utils/startupFailure';
@@ -35,6 +36,8 @@ const locale = parseLocalizedModelHubPath(studioPathname())?.locale
   ?? (initialHtmlRoute?.explicitLocalePrefix ? initialHtmlRoute.locale : undefined)
   ?? readInitialLocaleChoice(cloudShell).locale;
 const initialShell = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('#root > .motion-loading');
+// Start the selected lookup data alongside the shell and locale dictionary.
+void warmModule(() => ensureMessageIndex(locale));
 void import('./main').catch(error => {
   // Vite attempts a bounded reload for vite:preloadError, and a speculative
   // warm import defers that decision to the next task. Let it run first; if
