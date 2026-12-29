@@ -401,6 +401,19 @@ describe('OpenDesign Tracking v2 — Frontend SDK, Cookies, Direct Replacement &
     expect(trackingV2PendingCount()).toBe(0);
   });
 
+  it('counts HTML hub, slug, next work and return arrivals once each across filter changes', () => {
+    const paths = ['/html-explore', '/html-explore/tag/space', '/html-explore/solar-orbit',
+      '/zh/html-explore/solar-orbit', '/html-explore/second-work', '/html-explore'];
+    const arrivals = paths.map(pathname => resolveV2PageArrival(readWorkspacePage('', '', pathname), {
+      pathname, templatesPage: false, standaloneMcp: false,
+    }));
+    expect(arrivals[2]).toMatchObject({ page: 'work_detail', scene: 'live_artifact', workId: 'solar-orbit' });
+    expect(arrivals.map(a => a?.arrivalKey)).toEqual([
+      'explore:html', 'explore:html', 'work_detail:html:solar-orbit', 'work_detail:html:solar-orbit',
+      'work_detail:html:second-work', 'explore:html',
+    ]);
+  });
+
   it('enforces Section 7.1 anti-duplication: stable arrivalKey across in-page filters/tabs & single outer-host modal exposure', async () => {
     // Rule 2: Explore filter changes keep arrivalKey identical; settings sub-tab changes keep arrivalKey identical
     const exploreAll = resolveV2PageArrival(readWorkspacePage('?explore=1', '', '/explore'), {
