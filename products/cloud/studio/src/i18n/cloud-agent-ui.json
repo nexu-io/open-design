@@ -2,6 +2,7 @@
   "zh-CN": {
     "Cloud models": "云端模型",
     "Loading cloud models…": "正在加载云端模型…",
+    "No cloud models on your current plan.": "当前套餐暂无可用云端模型",
     "Cloud models are temporarily unavailable.": "云端模型暂时不可用。",
     "Cloud models are temporarily unavailable. Try again in a moment.": "云端模型暂时不可用，请稍后重试。",
     "The cloud Agent could not finish this message.": "云端 Agent 没能完成这条消息。",
@@ -34,6 +35,7 @@
   "ja": {
     "Cloud models": "クラウドモデル",
     "Loading cloud models…": "クラウドモデルを読み込み中…",
+    "No cloud models on your current plan.": "現在のプランで利用できるクラウドモデルはありません。",
     "Cloud models are temporarily unavailable.": "クラウドモデルは一時的に利用できません。",
     "Cloud models are temporarily unavailable. Try again in a moment.": "クラウドモデルは一時的に利用できません。しばらくしてからもう一度お試しください。",
     "The cloud Agent could not finish this message.": "クラウド Agent はこのメッセージを完了できませんでした。",
@@ -66,6 +68,7 @@
   "ko": {
     "Cloud models": "클라우드 모델",
     "Loading cloud models…": "클라우드 모델 불러오는 중…",
+    "No cloud models on your current plan.": "현재 요금제에서 사용할 수 있는 클라우드 모델이 없습니다.",
     "Cloud models are temporarily unavailable.": "클라우드 모델을 일시적으로 사용할 수 없습니다.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "클라우드 모델을 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
     "The cloud Agent could not finish this message.": "클라우드 Agent가 이 메시지를 완료하지 못했습니다.",
@@ -98,6 +101,7 @@
   "de": {
     "Cloud models": "Cloud-Modelle",
     "Loading cloud models…": "Cloud-Modelle werden geladen…",
+    "No cloud models on your current plan.": "Für deinen Tarif sind keine Cloud-Modelle verfügbar.",
     "Cloud models are temporarily unavailable.": "Cloud-Modelle sind vorübergehend nicht verfügbar.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "Cloud-Modelle sind vorübergehend nicht verfügbar. Versuche es gleich noch einmal.",
     "The cloud Agent could not finish this message.": "Der Cloud-Agent konnte diese Nachricht nicht abschließen.",
@@ -130,6 +134,7 @@
   "fr": {
     "Cloud models": "Modèles cloud",
     "Loading cloud models…": "Chargement des modèles cloud…",
+    "No cloud models on your current plan.": "Aucun modèle cloud disponible avec votre forfait actuel.",
     "Cloud models are temporarily unavailable.": "Les modèles cloud sont temporairement indisponibles.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "Les modèles cloud sont temporairement indisponibles. Réessayez dans un instant.",
     "The cloud Agent could not finish this message.": "L'Agent cloud n'a pas pu terminer ce message.",
@@ -162,6 +167,7 @@
   "ru": {
     "Cloud models": "Облачные модели",
     "Loading cloud models…": "Загрузка облачных моделей…",
+    "No cloud models on your current plan.": "На вашем тарифе нет доступных облачных моделей.",
     "Cloud models are temporarily unavailable.": "Облачные модели временно недоступны.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "Облачные модели временно недоступны. Повторите попытку через некоторое время.",
     "The cloud Agent could not finish this message.": "Облачный Agent не смог завершить это сообщение.",
@@ -194,6 +200,7 @@
   "es": {
     "Cloud models": "Modelos en la nube",
     "Loading cloud models…": "Cargando modelos en la nube…",
+    "No cloud models on your current plan.": "No hay modelos en la nube disponibles en tu plan actual.",
     "Cloud models are temporarily unavailable.": "Los modelos en la nube no están disponibles temporalmente.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "Los modelos en la nube no están disponibles temporalmente. Inténtalo de nuevo en un momento.",
     "The cloud Agent could not finish this message.": "El Agent en la nube no pudo terminar este mensaje.",
@@ -226,6 +233,7 @@
   "pt-BR": {
     "Cloud models": "Modelos na nuvem",
     "Loading cloud models…": "Carregando modelos na nuvem…",
+    "No cloud models on your current plan.": "Não há modelos na nuvem disponíveis no seu plano atual.",
     "Cloud models are temporarily unavailable.": "Os modelos na nuvem estão temporariamente indisponíveis.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "Os modelos na nuvem estão temporariamente indisponíveis. Tente novamente em instantes.",
     "The cloud Agent could not finish this message.": "O Agent na nuvem não conseguiu concluir esta mensagem.",
@@ -258,6 +266,7 @@
   "it": {
     "Cloud models": "Modelli cloud",
     "Loading cloud models…": "Caricamento dei modelli cloud…",
+    "No cloud models on your current plan.": "Nessun modello cloud disponibile per il tuo piano attuale.",
     "Cloud models are temporarily unavailable.": "I modelli cloud sono temporaneamente non disponibili.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "I modelli cloud sono temporaneamente non disponibili. Riprova tra poco.",
     "The cloud Agent could not finish this message.": "L'Agent cloud non è riuscito a completare questo messaggio.",
@@ -290,6 +299,7 @@
   "tr": {
     "Cloud models": "Bulut modelleri",
     "Loading cloud models…": "Bulut modelleri yükleniyor…",
+    "No cloud models on your current plan.": "Mevcut planınızda kullanılabilir bulut modeli yok.",
     "Cloud models are temporarily unavailable.": "Bulut modelleri geçici olarak kullanılamıyor.",
     "Cloud models are temporarily unavailable. Try again in a moment.": "Bulut modelleri geçici olarak kullanılamıyor. Birazdan yeniden deneyin.",
     "The cloud Agent could not finish this message.": "Bulut Agent bu mesajı tamamlayamadı.",

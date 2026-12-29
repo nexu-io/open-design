@@ -1,0 +1,110 @@
+# syntax=docker/dockerfile:1.10
+# Independent container build for Workflow Apps (`workflow-apps-api` + self-hosted `workflow-apps-web` SPA).
+# Physically isolated from `src/`, `gateway/`, `studio/`, and OpenGame/OpenTV assets.
+# Single image supports:
+#   - API + self-hosted UI: `node services/workflow-apps-api/dist/services/workflow-apps-api/src/server.js`
+#   - Dedicated worker:     `node services/workflow-apps-api/dist/services/workflow-apps-api/src/worker.js`
+#   - Idempotent migrate:   `node services/workflow-apps-api/dist/services/workflow-apps-api/src/db/migrate.js`
+
+ARG NODE_VERSION=24
+
+# -----------------------------------------------------------------------------
+# Stage 1: web-build — compile standalone `/workflow-apps-ui/*` Vite SPA
+# -----------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS web-build
+WORKDIR /workspace
+
+COPY packages/workflow-apps-contracts/ ./packages/workflow-apps-contracts/
+COPY packages/workflow-apps-web/package.json packages/workflow-apps-web/package-lock.json ./packages/workflow-apps-web/
+
+WORKDIR /workspace/packages/workflow-apps-web
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit-lockfile-registry-resolved --no-audit --no-fund --ignore-scripts
+
+WORKDIR /workspace
+COPY packages/workflow-apps-web/ ./packages/workflow-apps-web/
+
+WORKDIR /workspace/packages/workflow-apps-web
+RUN npm run typecheck && npm run build
+
+# -----------------------------------------------------------------------------
+# Stage 2: api-build — compile standalone `services/workflow-apps-api`
+# -----------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS api-build
+WORKDIR /workspace
+
+COPY packages/workflow-apps-contracts/ ./packages/workflow-apps-contracts/
+COPY packages/cloud-amr-kit/ ./packages/cloud-amr-kit/
+COPY services/workflow-apps-api/package.json services/workflow-apps-api/package-lock.json ./services/workflow-apps-api/
+
+WORKDIR /workspace/services/workflow-apps-api
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit-lockfile-registry-resolved --no-audit --no-fund --ignore-scripts
+
+WORKDIR /workspace
+COPY services/workflow-apps-api/tsconfig.json ./services/workflow-apps-api/
+COPY services/workflow-apps-api/migrations/ ./services/workflow-apps-api/migrations/
+COPY services/workflow-apps-api/src/ ./services/workflow-apps-api/src/
+
+WORKDIR /workspace/services/workflow-apps-api
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund --ignore-scripts
+
+# -----------------------------------------------------------------------------
+# Stage 3: runtime — lean production Node + FFmpeg + fontconfig + Noto CJK
+# -----------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    tini \
+    ffmpeg \
+    fontconfig \
+    fonts-noto-core \
+    fonts-noto-cjk \
+    fonts-noto-color-emoji \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /app/fonts/noto \
+  && for dir in /usr/share/fonts/truetype/noto /usr/share/fonts/opentype/noto; do \
+       if [ -d "$dir" ]; then \
+         find "$dir" -type f \( -name '*.ttf' -o -name '*.otf' -o -name '*.ttc' \) -exec cp -p {} /app/fonts/noto/ \; ; \
+       fi; \
+     done \
+  && printf '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig>\n  <dir>/app/fonts</dir>\n</fontconfig>\n' \
+       > /etc/fonts/conf.d/99-workflow-apps-fonts.conf \
+  && fc-cache -f
+
+WORKDIR /workspace
+
+COPY --from=api-build --chown=node:node /workspace/packages/workflow-apps-contracts ./packages/workflow-apps-contracts
+COPY --from=api-build --chown=node:node /workspace/packages/cloud-amr-kit ./packages/cloud-amr-kit
+COPY --from=api-build --chown=node:node /workspace/services/workflow-apps-api/package.json ./services/workflow-apps-api/package.json
+COPY --from=api-build --chown=node:node /workspace/services/workflow-apps-api/node_modules ./services/workflow-apps-api/node_modules
+COPY --from=api-build --chown=node:node /workspace/services/workflow-apps-api/dist ./services/workflow-apps-api/dist
+COPY --from=api-build --chown=node:node /workspace/services/workflow-apps-api/migrations ./services/workflow-apps-api/migrations
+COPY --from=web-build --chown=node:node /workspace/packages/workflow-apps-web/dist ./packages/workflow-apps-web/dist
+
+ENV NODE_ENV=production \
+    BIND_HOST=0.0.0.0 \
+    PORT=4173 \
+    METRICS_HOST=0.0.0.0 \
+    METRICS_PORT=9090 \
+    WORKFLOW_APPS_WEB_DIST_DIR=/workspace/packages/workflow-apps-web/dist \
+    HOME=/tmp \
+    TMPDIR=/tmp \
+    XDG_CACHE_HOME=/tmp/.cache \
+    XDG_CONFIG_HOME=/tmp/.config
+
+USER 1000:1000
+
+RUN fc-list :lang=zh family | head -n 5 \
+  && test -f /workspace/packages/workflow-apps-web/dist/index.html \
+  && node --input-type=module -e " \
+    await import('./services/workflow-apps-api/dist/services/workflow-apps-api/src/server.js'); \
+    await import('./services/workflow-apps-api/dist/services/workflow-apps-api/src/worker.js'); \
+    await import('./services/workflow-apps-api/dist/services/workflow-apps-api/src/db/migrate.js');"
+
+EXPOSE 4173 9090
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'4173')+'/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "services/workflow-apps-api/dist/services/workflow-apps-api/src/server.js"]

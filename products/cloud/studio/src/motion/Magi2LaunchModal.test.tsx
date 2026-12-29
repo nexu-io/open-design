@@ -265,6 +265,8 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
   });
 
   it('suppresses for the rest of today after close, reports dual dismiss events, ignores legacy cookies, and reopens next day', () => {
+    // Dismissal follows the visitor's local calendar day, so set local times that hold in any time zone.
+    vi.setSystemTime(new Date('2026-12-15T12:00:00'));
     document.cookie = 'od_bf_magi2_modal_seen=1; path=/';
     window.sessionStorage.setItem('od_bf_magi2_modal_seen', localDayKey());
 
@@ -304,7 +306,7 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
     expect(document.querySelector('[data-testid="magi2-launch-modal"]')).toBeNull();
 
     // Next local calendar day allows the modal to reopen.
-    vi.setSystemTime(new Date('2026-12-16T09:00:00+08:00'));
+    vi.setSystemTime(new Date('2026-12-16T09:00:00'));
     act(() => root.unmount());
     root = createRoot(host);
     renderWithI18n(<Magi2LaunchModal trackingPage="explore" />);

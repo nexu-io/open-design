@@ -146,7 +146,7 @@ jobs:
           npm run storage:check -- --final-tree
           node --test tests/repository-storage.test.ts tests/media-transfer.test.ts
           node --test tests/repository-publication.test.ts
-          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/daily-policy.test.mjs
+          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/workflow-apps-architecture-boundary.test.ts tests/daily-policy.test.mjs
       - name: Install scanner
         run: &install-scanner node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
       - name: Scan tracked source without publication credentials
@@ -379,6 +379,17 @@ jobs:
             wait "$pid" || status=1
           done
           exit "$status"
+      - name: Check standalone Workflow Apps service and web SPA
+        if: needs.policy.outputs.full == 'true'
+        run: |
+          npm --prefix services/workflow-apps-api ci --no-fund --no-audit --ignore-scripts
+          npm --prefix services/workflow-apps-api run typecheck
+          npm --prefix services/workflow-apps-api run build
+          npm --prefix services/workflow-apps-api test
+          npm --prefix packages/workflow-apps-web ci --no-fund --no-audit --ignore-scripts
+          npm --prefix packages/workflow-apps-web run typecheck
+          npm --prefix packages/workflow-apps-web run build
+          npm --prefix packages/workflow-apps-web test
       - name: Check cloud read ownership and TV kernel (fast integration path)
         if: github.event_name == 'pull_request' && needs.policy.outputs.cloud_api_checks == 'true' && needs.policy.outputs.opengame_runtime == 'false'
         env:
@@ -753,7 +764,7 @@ jobs:
             tests/performance-lifecycle.test.ts tests/triggers.test.ts tests/mcp-registry.test.ts tests/public-names.test.ts tests/mcp-runtime.test.ts \
             tests/mcp-upgrade.test.ts tests/preview.test.ts tests/editor-urls.test.ts tests/workspace-studio.test.ts tests/preview-fonts.test.ts \
             tests/studio-render-attempts.test.ts tests/sync.test.ts tests/phase1.test.ts tests/project-archive.test.ts tests/project-management.test.ts \
-            tests/design-import-asset.test.ts tests/distribution-reachability.test.ts \
+            tests/design-import-asset.test.ts tests/design-export-range.test.ts tests/distribution-reachability.test.ts \
             tests/webmcp.test.ts tests/preview-handoff.test.ts tests/adapters.test.ts tests/template-delivery.test.ts tests/library-install.test.mjs \
             tests/recreate-measure.test.ts tests/workflow.test.ts tests/catalog.test.ts \
             tests/inline-video.test.ts tests/extension-boundary.test.ts tests/connections.test.ts tests/readme-resources.test.ts \

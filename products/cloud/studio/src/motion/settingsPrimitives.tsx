@@ -1,5 +1,5 @@
 import { Modal } from "open-design-ui/modal";
-import { Button } from "open-design-ui/button";
+import { EmptyState } from "../components/ui/EmptyState";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useEffect, useState, type ReactNode } from 'react';
 import { designSystemAsset, providerIcons, modelBrandId } from '../../../packages/design-system/index.js';
@@ -7,7 +7,6 @@ import type { ProviderConnection } from '../../../shared/provider-directory';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useI18n } from '../i18n/I18n';
 import { Skeleton } from '../components/ui/Skeleton';
-import { RiErrorWarningLine } from "open-design-ui/icons";
 
 // Version media-model artwork with the Studio bundle, including on already-running editor servers.
 const modelArtwork = import.meta.glob<string>([
@@ -23,7 +22,16 @@ export function SettingsLoading() {
 }
 export function SettingsError({ retry }: { retry: () => void }) {
   const { t } = useI18n();
-  return <div className="om-empty" role="alert"><RiErrorWarningLine size={28} /><h2 className="om-subtitle">{t('Could not load settings')}</h2><p className="om-muted">{t('Check your connection and try again.')}</p><Button size="sm" variant="ghost" className="om-button h-auto" onClick={retry}>{t('Retry')}</Button></div>;
+  return (
+    <EmptyState
+      icon="error-warning-line"
+      tone="error"
+      titleAs="h2"
+      title={t('Could not load settings')}
+      description={t('Check your connection and try again.')}
+      actions={[{ label: t('Retry'), icon: 'refresh-line', onClick: retry }]}
+    />
+  );
 }
 export function SettingsDialog({ title, headerContent, onClose, children, returnFocus, className = '' }: { title: string; headerContent?: ReactNode; onClose: () => void; children: ReactNode; returnFocus?: HTMLElement | null; className?: string }) {
   const { t } = useI18n();
