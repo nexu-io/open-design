@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { it } from 'node:test';
-import type { Worker } from 'bullmq';
+import { UnrecoverableError, type Worker } from 'bullmq';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { QUEUE_NAMES, type MediaIngestPayloadMap } from '../../src/contracts/jobs.ts';
 import type { Database } from '../../src/db/client.ts';
@@ -65,18 +65,20 @@ export function registerStudioSaveCases(createEnv: typeof createStudioTestEnv) {
       db, storage: env.storage, eventBus: env.eventBus, logger, workerId: 'test',
       runFfmpegCommand: async () => ({ code, stdout: '', stderr }),
     }, data);
-    const failAttempt = async (stderr: string, code: number, finishedOn?: number) => {
+    const failAttempt = async (stderr: string, code: number) => {
       const [result] = await Promise.allSettled([run(stderr, code)]);
       assert.equal(result.status, 'rejected');
-      await fail(result.reason, finishedOn);
+      await fail(result.reason, result.reason instanceof UnrecoverableError ? Date.now() : undefined);
+      return result.reason;
     };
     const events = () => env.published.filter(e => e.channel === jobChannel(data.jobId)).map(e => e.payload);
-    return { row, fail, run, failAttempt, events };
+    return { row, fail, run, failAttempt, events, storage: env.storage };
   }
 
   it('publishes a safe terminal failure for a silent loudness window exactly once', async () => {
     const { row, fail, failAttempt, events } = await loudnessJob();
-    await failAttempt('Summary: I: -70.0 LUFS Peak: -90 dBFS', 0, Date.now());
+    const error = await failAttempt('Summary: I: -70.0 LUFS Peak: -90 dBFS', 0);
+    assert.ok(error instanceof UnrecoverableError);
     await fail(new Error('duplicate'), Date.now());
     assert.equal(row.state, 'failed');
     assert.ok(row.terminal_at);
@@ -91,7 +93,8 @@ export function registerStudioSaveCases(createEnv: typeof createStudioTestEnv) {
       [1, 'Could not measure this clip'],
     ] as const) {
       const { row, failAttempt, events } = await loudnessJob();
-      await failAttempt('private FFmpeg output at /private/file.wav', code, Date.now());
+      const error = await failAttempt('private FFmpeg output at /private/file.wav', code);
+      assert.ok(error instanceof UnrecoverableError);
       assert.equal(row.error_message, expected);
       assert.partialDeepStrictEqual(events()[0], { state: 'failed', errorMessage: expected });
     }
@@ -99,7 +102,8 @@ export function registerStudioSaveCases(createEnv: typeof createStudioTestEnv) {
 
   it('keeps retryable loudness jobs open and ignores late failures after success', async () => {
     const { row, fail, run, failAttempt, events } = await loudnessJob();
-    await failAttempt('transient failure', 1);
+    const error = await failAttempt('Input/output error', 1);
+    assert.equal(error instanceof UnrecoverableError, false);
     assert.equal(row.state, 'queued');
     assert.deepEqual(events(), []);
     await run('Summary: I: -16 LUFS Peak: -4 dBFS');
@@ -107,6 +111,15 @@ export function registerStudioSaveCases(createEnv: typeof createStudioTestEnv) {
     assert.equal(row.state, 'completed');
     assert.equal(events().length, 1);
     assert.partialDeepStrictEqual(events()[0], { state: 'completed' });
+  });
+
+  it('keeps a failed loudness download retryable without publishing a terminal event', async t => {
+    const { row, failAttempt, events, storage } = await loudnessJob();
+    const unavailable = new Error('S3 unavailable');
+    t.mock.method(storage, 'getObjectStream', async () => { throw unavailable; });
+    assert.equal(await failAttempt('', 0), unavailable);
+    assert.equal(row.state, 'queued');
+    assert.deepEqual(events(), []);
   });
 
   it('preserves cancelled loudness jobs', async () => {

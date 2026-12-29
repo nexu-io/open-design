@@ -4,10 +4,11 @@ import {
   loudnessMeasureArgs,
   parseEbur128Summary,
 } from '@hyperframes/studio-server/loudness';
-import { CloudError } from '../contracts/errors.ts';
 import type { MediaIngestPayloadMap } from '../contracts/jobs.ts';
 import { derivedAssetKey } from '../infra/storage.ts';
+import { runMediaDecoder } from './media-decoder.ts';
 import type { MediaIngestDeps } from './media-ingest.ts';
+import { rejectInvalidMedia, TerminalMediaJobError } from './media-job-failure.ts';
 
 export async function measureLoudnessPlan(
   payload: MediaIngestPayloadMap['loudness_normalize'],
@@ -22,24 +23,18 @@ export async function measureLoudnessPlan(
     duration: clip?.duration ?? null,
     playbackRate: clip?.playbackRate ?? 1,
   }, 0);
-  const result = await runCmd('ffmpeg', args, workDir, 60_000);
-  if (result.code !== 0) {
-    throw new CloudError('INVALID_ARGUMENT', `FFmpeg loudness measurement failed: ${result.stderr.slice(-500)}`, {
-      status: 400,
-    });
+  const result = await runMediaDecoder(runCmd, 'ffmpeg', args, workDir).catch(rejectInvalidMedia);
+  let measured, plan;
+  try {
+    measured = parseEbur128Summary(result.stderr);
+    plan = absoluteLoudnessPlan(
+      { id: payload.targetPath, volume: clip?.volume ?? 1, ...measured },
+      payload.targetLufs ?? DEFAULT_TARGET_LUFS,
+    );
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    throw new TerminalMediaJobError(error.message, error, true, 'INVALID_ARGUMENT');
   }
-
-  const measured = parseEbur128Summary(result.stderr);
-  const targetLufs = payload.targetLufs ?? DEFAULT_TARGET_LUFS;
-  const plan = absoluteLoudnessPlan(
-    {
-      id: payload.targetPath,
-      volume: payload.clip?.volume ?? 1,
-      integratedLufs: measured.integratedLufs,
-      truePeakDbfs: measured.truePeakDbfs,
-    },
-    targetLufs,
-  );
 
   const summary = {
     targetPath: payload.targetPath,

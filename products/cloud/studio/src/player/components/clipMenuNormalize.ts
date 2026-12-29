@@ -81,28 +81,29 @@ function waitForPlan(projectId: string, jobId: string, signal: AbortSignal, clip
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const url = mediaJobProgressUrl(jobId, projectId);
-    function connect() {
-      const source = new EventSource(url);
-      source.onerror = () => { if (source.readyState === EventSource.CLOSED) finish(); };
-      source.addEventListener("progress", progress);
-      return source;
-    }
-    let events = connect();
+    let events: EventSource | undefined;
+    let refresh: ReturnType<typeof setTimeout> | undefined;
     const disconnect = () => {
+      clearTimeout(refresh);
+      if (!events) return;
       events.onerror = null;
       events.removeEventListener("progress", progress);
       events.close();
+      events = undefined;
     };
     // Re-read the persisted snapshot even if a missed terminal event leaves a healthy stream.
     const reconnect = () => {
       disconnect();
-      events = connect();
+      if (document.hidden) return;
+      events = new EventSource(url);
+      events.onerror = () => { if (events?.readyState === EventSource.CLOSED) finish(); };
+      events.addEventListener("progress", progress);
+      // Leave three seconds for the final snapshot before the dialog's 120s timeout.
+      const remaining = Math.ceil(117_000 - (performance.now() - started));
+      if (remaining > 0) refresh = setTimeout(reconnect, Math.min(15_000, remaining));
     };
-    const refresh = setInterval(reconnect, 15_000);
-    const lastRead = setTimeout(reconnect, Math.max(0, 117_000 - (performance.now() - started)));
     const finish = (plan?: NormalizePlan, reason?: unknown) => {
-      clearInterval(refresh);
-      clearTimeout(lastRead);
+      document.removeEventListener("visibilitychange", reconnect);
       disconnect();
       signal.removeEventListener("abort", abort);
       if (plan) resolve(plan);
@@ -113,6 +114,8 @@ function waitForPlan(projectId: string, jobId: string, signal: AbortSignal, clip
       }
     };
     const abort = () => finish();
+    reconnect();
+    document.addEventListener("visibilitychange", reconnect);
     signal.addEventListener("abort", abort, { once: true });
     function progress(event: Event) {
       try {
