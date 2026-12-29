@@ -604,6 +604,25 @@ describe('project conversation drafts', () => {
     expect(getComposerEditor().textContent).toBe('Second revision');
   });
 
+  it('does not restore an unsaved queued message edit as a draft after switching conversations', async () => {
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== SUPER_AGENT_API + '/chats/' + CHAT_ID) return fallback(input, init);
+      return Response.json({ conversation: {
+        ...sampleChat, id: CHAT_ID, state: 'running', approvals: [], artifacts: [], activeArtifactId: undefined,
+        queuedMessages: [{ id: 'q-1', text: 'Original follow-up', createdAt: 1000, updatedAt: 1000 }],
+      } });
+    };
+    await visit(CHAT_ID);
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-queue-row button[aria-label="Edit"]')!.click());
+    expect(getComposerEditor().textContent).toBe('Original follow-up');
+    await typeInComposer(getComposerEditor(), 'Unsaved edit', { clear: true });
+    await visit(secondId);
+    await visit(CHAT_ID);
+    expect(container.querySelector('.om-sa-queue-text')?.textContent).toBe('Original follow-up');
+    expect(getComposerEditor().textContent).toBe('');
+  });
+
   it.each([null, { ...owner, userId: 'bob' }, { ...owner, workspaceId: 'two' }])(
     'discards parked text when leaving the owner for %j', async next => {
       await visit(CHAT_ID);

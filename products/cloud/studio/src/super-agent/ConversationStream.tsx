@@ -1261,7 +1261,7 @@ export function ConversationStream({
       drafts.clear();
     } else if (previous.draftKey === draftKey) {
       return;
-    } else if (previous.draftKey) {
+    } else if (previous.draftKey && !editingQueuedId) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
       const snapshot = captureComposerDraft(content, previous.attachments);
       if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
