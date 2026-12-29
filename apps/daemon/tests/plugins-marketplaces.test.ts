@@ -19,6 +19,7 @@ import {
   marketplaceManifestUrlForRegistry,
   refreshMarketplace,
   removeMarketplace,
+  resolveLockedPluginInMarketplaces,
   resolvePluginInMarketplaces,
   resolveMarketplaceFetchUrl,
   setMarketplaceTrust,
@@ -113,6 +114,39 @@ describe('marketplaces', () => {
     });
     expect(resolvePluginInMarketplaces(db, 'vendor/ranged@^1.0.0')?.pluginVersion).toBe('1.2.0');
     expect(resolvePluginInMarketplaces(db, 'vendor/ranged@beta')).toBeNull();
+  });
+
+  it('reinstalls the locked version, or the current one once the locked version is no longer published', () => {
+    const seed = (version: string, versions?: Array<{ version: string; source: string }>) => {
+      const seeded = ensureMarketplaceManifest(db, {
+        id: 'locked',
+        url: 'https://example.com/locked.json',
+        trust: 'trusted',
+        manifestText: JSON.stringify({
+          specVersion: '1.0.0',
+          name: 'locked',
+          version: '1.0.0',
+          plugins: [{ name: 'vendor/locked', source: `github:vendor/locked@v${version}`, version, versions }],
+        }),
+      });
+      if (!seeded.ok) throw new Error('seed failed');
+    };
+
+    seed('1.1.0', [
+      { version: '1.0.0', source: 'github:vendor/locked@v1.0.0' },
+      { version: '1.1.0', source: 'github:vendor/locked@v1.1.0' },
+    ]);
+    expect(resolveLockedPluginInMarketplaces(db, 'vendor/locked', '1.0.0')).toMatchObject({
+      pluginVersion: '1.0.0',
+      source: 'github:vendor/locked@v1.0.0',
+    });
+
+    seed('1.1.0');
+    expect(resolveLockedPluginInMarketplaces(db, 'vendor/locked', '1.0.0')).toMatchObject({
+      pluginVersion: '1.1.0',
+      source: 'github:vendor/locked@v1.1.0',
+    });
+    expect(resolvePluginInMarketplaces(db, 'vendor/locked@1.0.0')).toBeNull();
   });
 
   it('addMarketplace rejects non-https urls', async () => {
