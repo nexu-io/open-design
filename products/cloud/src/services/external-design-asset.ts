@@ -46,7 +46,8 @@ export async function prepareDesignAsset(
   const mime = asset.mimeType.split(';', 1)[0].trim().toLowerCase();
   const expected = ext === '.ogg' ? 'audio/ogg' : designMimeFor(asset.filename);
   const detected = detectRasterImageMime(asset.bytes);
-  if (mime !== expected || (detected && detected !== expected)) {
+  const raster = expected === 'image/png' || expected === 'image/jpeg' || expected === 'image/webp';
+  if (mime !== expected || ((raster || detected) && detected !== expected)) {
     throw new CloudError('INVALID_ARGUMENT', 'The asset MIME type must match its filename extension.', { applied: false });
   }
   const target = args.path ?? `assets/${slugifyAssetName(asset.filename)}-${versionId.slice(0, 8)}${ext}`;

@@ -50,6 +50,8 @@ export interface ExternalDesignClientPort {
       projectId: string;
       basis: string;
       requestKey: string;
+      inputHash?: string;
+      importPath?: string;
       puts: Array<{ path: string; contentBase64: string }>;
       deletes?: string[];
       entry?: string;
@@ -274,18 +276,28 @@ function textSummary(count: number): string {
   return `External MCP write (${count} file${count === 1 ? '' : 's'})`;
 }
 
-// Pre-claim writes recorded a full manifest, the batch size and the Shelf revision, but no input hash.
+type WriteManifest = Array<{ path: string; sha256: string; size: number }>;
+
+function validRevision(value: unknown): value is string {
+  return typeof value === 'string' && /^[1-9]\d*$/.test(value);
+}
+
+function validManifest(files: WriteManifest): boolean {
+  return Array.isArray(files) && files.every(file => typeof file?.path === 'string' && file.path &&
+    typeof file.sha256 === 'string' && /^[a-f0-9]{64}$/.test(file.sha256) &&
+    Number.isSafeInteger(file.size) && file.size >= 0) && new Set(files.map(file => file.path)).size === files.length;
+}
+
+// Legacy text commits prove only a base revision and the resulting files. Studio can edit the summary.
 function verifyLegacyWrite(
   versions: InternalDesignGetResponse['versions'],
-  saved: InternalDesignGetResponse['versions'][number],
+  saved: { revision: string; files: WriteManifest },
   expected: string,
   files: Array<{ path: string; body: string }>,
 ): void {
   const basis = versions.find(v => v.id === expected || v.revision === expected);
-  if (!basis?.revision || !saved.revision) throw unconfirmedWrite();
-  if (BigInt(basis.revision) + 1n !== BigInt(saved.revision) || saved.summary !== textSummary(files.length)) {
-    throw conflictingWrite();
-  }
+  if (!basis || !validRevision(basis.revision) || !validManifest(basis.files)) throw unconfirmedWrite();
+  if (BigInt(basis.revision) + 1n !== BigInt(saved.revision)) throw conflictingWrite();
   const manifest = new Map(basis.files.map(file => [file.path, file.sha256]));
   for (const file of files) manifest.set(file.path, createHash('sha256').update(file.body).digest('hex'));
   if (manifest.size !== saved.files.length || saved.files.some(file => manifest.get(file.path) !== file.sha256)) {
@@ -630,75 +642,73 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
         }
         const rawExpected = requireVersion(args.expectedVersionId);
         const rawRequestId = requireRequestId(args.requestId);
-        const textKey = 'od-mcp:' + requestDigest([projectId, rawRequestId]);
-        const requestKey = importing
-          ? 'od-mcp-import:' + requestDigest([cloudDataKey(auth), projectId, rawRequestId])
-          : textKey;
-        const detail = await client.getExternalProjectDetail(auth, projectId, importing ? [textKey, requestKey] : [textKey]);
-        const project = detail.project;
-        if (!project || project.trashedAt) {
+        // Share the legacy project key across actions so concurrent imports and text writes serialize.
+        const requestKey = 'od-mcp:' + requestDigest([projectId, rawRequestId]);
+        const previousImportKey = 'od-mcp-import:' + requestDigest([cloudDataKey(auth), projectId, rawRequestId]);
+        const detail = await client.getExternalProjectDetail(auth, projectId, [requestKey, previousImportKey]);
+        const project = detail?.project;
+        if (project === null || project?.trashedAt) {
           throw new CloudError('PROJECT_NOT_FOUND', 'Design project not found.', { status: 404, applied: false });
         }
-        if (project.writable === false) {
+        if (project?.id !== projectId || typeof project.writable !== 'boolean') throw unconfirmedWrite();
+        if (!project.writable) {
           throw new CloudError('FORBIDDEN', 'This Design project is read-only.', { status: 403, applied: false });
+        }
+        const receipt = detail.commitReceipts?.[requestKey];
+        if (receipt === undefined || detail.commitReceipts?.[previousImportKey] !== null ||
+            !Array.isArray(detail.versions) || !validRevision(project.headRevision) ||
+            !detail.versions.every(v => typeof v?.id === 'string' && v.id && validRevision(v.revision) && Array.isArray(v.files))) {
+          throw unconfirmedWrite();
         }
         const inputHash = sha256Json([projectId, rawExpected, importing
           ? ['import_asset', args.assetId, args.versionId, args.path ?? null]
           : ['write', files]]);
-        const receiptKey = 'od-mcp-file:' + requestDigest([cloudDataKey(auth), rawRequestId]);
-        const readClaim = async () => {
-          const claim = await client.readExternalReceipt(auth, receiptKey).catch(error => { throw unconfirmedWrite(error); });
-          if (claim && claim.inputHash !== inputHash) throw conflictingWrite();
-          return claim;
-        };
-        const result = (versionId: string, path?: string) => ({
-          studio: 'design', projectId, versionId,
-          files: path ? [path] : files.map(file => file.path),
-          ...(path ? { path } : {}),
-          studioUrl: designStudioUrl(appOrigin, projectId, clientName),
-        });
-
-        const claim = await readClaim();
-        const ids = detail.commitVersionIds;
-        if (ids?.[textKey] === undefined || ids[requestKey] === undefined) throw unconfirmedWrite();
-        if (importing && ids[textKey]) throw conflictingWrite();
-        const committed = ids[requestKey];
-        if (committed !== null) {
-          const saved = detail.versions.find(v => v.id === committed);
-          if (!saved?.revision) throw unconfirmedWrite();
-          if (!importing) {
-            if (!claim) verifyLegacyWrite(detail.versions, saved, rawExpected, files);
-            return result(saved.revision);
+        const confirm = (saved: Omit<InternalDesignCommitResponse, 'files'> & { files: WriteManifest }) => {
+          const { versionId, revision, inputHash: actual, importPath, files: manifest } = saved;
+          if (typeof versionId !== 'string' || !versionId.trim() || !validRevision(revision) || !validManifest(manifest) ||
+              (actual !== null && (typeof actual !== 'string' || !/^[a-f0-9]{64}$/.test(actual))) ||
+              (importPath !== null && (typeof importPath !== 'string' || !visibleDesignPath(importPath)))) {
+            throw unconfirmedWrite();
           }
-          // A claim alone does not prove the commit succeeded. Older claims only stored the input hash.
-          const path = (claim?.result as { path?: string } | null)?.path ?? saved.summary?.match(/^Imported (.+)$/)?.[1];
-          if (!claim || !path || !saved.files.some(file => file.path === path)) throw unconfirmedWrite();
-          return result(saved.revision, path);
+          if (actual === null) {
+            if (importPath !== null) throw unconfirmedWrite();
+            if (importing) throw conflictingWrite();
+            verifyLegacyWrite(detail.versions, { revision, files: manifest }, rawExpected, files);
+          } else if (actual !== inputHash) {
+            throw conflictingWrite();
+          }
+          if (importing !== Boolean(importPath) || (importPath && args.path !== undefined && args.path !== importPath)) {
+            throw unconfirmedWrite();
+          }
+          const paths = importPath ? [importPath] : files.map(file => file.path);
+          const present = new Set(manifest.map(file => file.path));
+          if (paths.some(path => !present.has(path))) throw unconfirmedWrite();
+          return {
+            studio: 'design', projectId, versionId: revision, files: paths,
+            ...(importPath ? { path: importPath } : {}),
+            studioUrl: designStudioUrl(appOrigin, projectId, clientName),
+          };
+        };
+        if (receipt !== null) {
+          const saved = detail.versions.find(v => v.id === receipt.versionId);
+          if (!saved?.revision) throw unconfirmedWrite();
+          return confirm({ ...receipt, revision: saved.revision, files: saved.files });
         }
 
         const basis = importing
           ? resolveProjectRevision(detail, rawExpected).revision
           : String(detail.versions.find(v => v.id === rawExpected)?.revision || rawExpected);
-        const asset = importing ? await prepareDesignAsset(options.assets, auth, args).catch(error => {
-          if (claim) throw unconfirmedWrite(error);
-          throw error;
-        }) : undefined;
-        // Insert-only claims bind concurrent writers to one input before the key-only commit replay.
-        if (!claim) {
-          await client.writeExternalReceipt(auth, receiptKey, { inputHash, result: asset ? { path: asset.path } : null });
-          if (!await readClaim()) throw unconfirmedWrite();
-        }
+        const asset = importing ? await prepareDesignAsset(options.assets, auth, args) : undefined;
         const puts = asset ? [asset] : files.map(file => ({
           path: file.path,
           contentBase64: Buffer.from(file.body, 'utf8').toString('base64'),
         }));
-        const saved = await client.commitExternalProjectFiles(auth, {
-          projectId, basis, requestKey, puts,
-          ...(asset ? { summary: `Imported ${asset.path}` } : {
+        return confirm(await client.commitExternalProjectFiles(auth, {
+          projectId, basis, requestKey, inputHash, puts,
+          ...(asset ? { importPath: asset.path, summary: `Imported ${asset.path}` } : {
             entry: project.entry, title: project.title, summary: textSummary(puts.length),
           }),
-        });
-        return result(String(saved.revision), asset?.path);
+        }));
       }
 
       if (name === 'opendesign_present') {

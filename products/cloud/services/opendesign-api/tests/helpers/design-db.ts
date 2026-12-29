@@ -66,7 +66,7 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
   );
   for (const migration of [
     '20261201000005_design_project_moves.sql', '20261201000009_design_mcp_requests.sql', '20261201000012_design_platform_sessions.sql',
-    '20261201000013_design_platform_member_removals.sql',
+    '20261201000013_design_platform_member_removals.sql', '20261229093100_design_commit_inputs.sql',
   ]) {
     sql.exec(readFileSync(new URL('../../migrations/' + migration, import.meta.url), 'utf8')
       .replaceAll('TIMESTAMPTZ', 'TEXT')

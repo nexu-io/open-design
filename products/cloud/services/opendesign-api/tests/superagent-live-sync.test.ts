@@ -337,7 +337,9 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   assert.equal(midTurnCommit.json.revision, '6');
   const commitRequestKeys = ['apply-system-after-pilot', 'missing'];
   const lookup = await callInternal('projects/get', { actor: ACTOR, projectId, commitRequestKeys });
-  assert.deepEqual(lookup.json.commitVersionIds, { 'apply-system-after-pilot': midTurnCommit.json.versionId, missing: null });
+  assert.deepEqual(lookup.json.commitReceipts, {
+    'apply-system-after-pilot': { versionId: midTurnCommit.json.versionId, inputHash: null, importPath: null }, missing: null,
+  });
 
   // Out-of-order addVersion for an older revision must never regress current_version_id.
   const afterRev6 = await req('GET', `/api/design/projects/${projectId}?workspaceId=${ACTOR.workspaceId}`);
@@ -398,7 +400,7 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   };
 
   const teammateGet = await callInternal('projects/get', { actor: TEAMMATE, projectId, commitRequestKeys });
-  assert.equal(teammateGet.json.commitVersionIds, undefined);
+  assert.equal(teammateGet.json.commitReceipts, undefined);
   assert.equal(teammateGet.status, 200);
   assert.equal((teammateGet.json.project as { id: string; shelfProjectId: string; writable?: boolean } | null)?.id, projectId);
   assert.equal((teammateGet.json.project as { shelfProjectId: string } | null)?.shelfProjectId, shelfProjectId);
@@ -489,4 +491,46 @@ test('a 16 MiB Design import fits the internal commit body after Base64 encoding
   });
   assert.equal(saved.status, 200);
   assert.equal(saved.json.revision, '2');
+});
+
+test('the locked version owns the input digest and import path, including on a racing replay', async t => {
+  const { callInternal } = await startFixture(t);
+  const projectId = randomUUID();
+  const actor = ACTOR;
+  const requestKey = 'od-mcp:race';
+  const files = [{ path: 'index.html', contentBase64: 'YQ==' }];
+  assert.equal((await callInternal('projects/create', { actor, project: { id: projectId }, files })).status, 200);
+  const importPath = 'assets/hero.png';
+  const inputHash = 'a'.repeat(64);
+  const payload = { actor, projectId, requestKey, basis: '1', inputHash, importPath, puts: [{ path: importPath, contentBase64: 'Yg==' }] };
+  const first = await callInternal('projects/commit', payload);
+  assert.equal(first.status, 200);
+  const receipt = { versionId: first.json.versionId, inputHash, importPath };
+  assert.deepEqual({ versionId: first.json.versionId, inputHash: first.json.inputHash, importPath: first.json.importPath }, receipt);
+  const replay = await callInternal('projects/commit', { ...payload, inputHash: 'b'.repeat(64), puts: [{ path: importPath, contentBase64: 'Yw==' }] });
+  assert.deepEqual(replay.json, first.json);
+  const legacy = await callInternal('projects/commit', { actor, projectId, requestKey, basis: '1', puts: files });
+  assert.equal(legacy.status, 409);
+  const lookup = await callInternal('projects/get', { actor, projectId, commitRequestKeys: [requestKey] });
+  assert.deepEqual(lookup.json.commitReceipts, { [requestKey]: receipt });
+});
+
+test('a failed version insert cannot rebind a Shelf write to different input', async t => {
+  const { callInternal, db } = await startFixture(t);
+  const projectId = randomUUID();
+  const actor = ACTOR;
+  const files = [{ path: 'index.html', contentBase64: 'YQ==' }];
+  assert.equal((await callInternal('projects/create', { actor, project: { id: projectId }, files })).status, 200);
+  const input = { actor, projectId, requestKey: 'od-mcp:rollback', basis: '1', inputHash: 'a'.repeat(64), puts: files };
+  await db.query("CREATE TRIGGER fail_insert BEFORE INSERT ON design_commit_inputs BEGIN SELECT RAISE(ABORT, 'rollback'); END");
+  assert.ok((await callInternal('projects/commit', input)).status >= 500);
+  await db.query('DROP TRIGGER fail_insert');
+  const other = await callInternal('projects/commit', {
+    ...input, inputHash: 'b'.repeat(64), puts: [{ path: 'index.html', contentBase64: 'Yg==' }],
+  });
+  assert.equal(other.status, 409);
+  const retry = await callInternal('projects/commit', input);
+  assert.equal(retry.status, 200);
+  assert.equal(retry.json.revision, '2');
+  assert.equal(retry.json.inputHash, input.inputHash);
 });

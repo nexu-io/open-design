@@ -15,7 +15,7 @@ export function makeFakeDesignClient() {
   const projects = new Map<string, InternalDesignProjectDto>();
   const revisions = new Map<string, Map<string, Map<string, Buffer>>>();
   const versions = new Map<string, Array<{ id: string; revision: string; summary?: string; files: Array<{ path: string; sha256: string; size: number }> }>>();
-  const commitKeys = new Map<string, { revision: string; files: Array<{ path: string; size: number }> }>();
+  const commitKeys = new Map<string, InternalDesignCommitResponse>();
   const receipts = new Map<string, DesignReceipt>();
 
   const client: ExternalDesignClientPort = {
@@ -31,9 +31,9 @@ export function makeFakeDesignClient() {
       return {
         project,
         currentVersionId: project.currentVersionId ?? null,
-        commitVersionIds: commitRequestKeys && Object.fromEntries(commitRequestKeys.map(key => {
+        commitReceipts: commitRequestKeys && Object.fromEntries(commitRequestKeys.map(key => {
           const match = commitKeys.get(`${projectId}:${key}`);
-          return [key, match ? `ver-${match.revision}` : null];
+          return [key, match ? { versionId: match.versionId!, inputHash: match.inputHash ?? null, importPath: match.importPath ?? null } : null];
         })),
         versions: verList.map((v, idx) => ({
           id: v.id,
@@ -100,13 +100,7 @@ export function makeFakeDesignClient() {
       const project = projects.get(input.projectId);
       if (!project) throw new CloudError('PROJECT_NOT_FOUND', 'Project not found', { status: 404 });
       const replay = commitKeys.get(`${input.projectId}:${input.requestKey}`);
-      if (replay) {
-        return {
-          revision: replay.revision,
-          files: replay.files.map(f => ({ path: f.path, sha256: 'sha-' + f.path, size: f.size, mime: 'text/plain' })),
-          versionId: `ver-${replay.revision}`,
-        };
-      }
+      if (replay) return replay;
       const head = String(project.headRevision ?? '1');
       if (input.basis !== head) {
         const err = new Error('Project revision changed') as Error & { code: string; status: number };
@@ -129,11 +123,12 @@ export function makeFakeDesignClient() {
         currentVersionId: `ver-${nextRev}`,
         updatedAt: Date.now(),
       });
-      commitKeys.set(`${input.projectId}:${input.requestKey}`, {
-        revision: nextRev,
-        files: manifest.map(f => ({ path: f.path, size: f.size })),
-      });
-      return { revision: nextRev, files: manifest, versionId: `ver-${nextRev}` };
+      const saved = {
+        revision: nextRev, files: manifest, versionId: `ver-${nextRev}`,
+        inputHash: input.inputHash ?? null, importPath: input.importPath ?? null,
+      };
+      commitKeys.set(`${input.projectId}:${input.requestKey}`, saved);
+      return saved;
     },
     async readExternalReceipt(_owner, key) {
       return receipts.get(key) ?? null;

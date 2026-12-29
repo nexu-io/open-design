@@ -334,7 +334,10 @@ export class OpenDesignHttpClient {
       }
       throw mapHttpError(response.status, parsed);
     }
-    return (parsed ?? {}) as TRes;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Invalid Design service response.', { status: 503 });
+    }
+    return parsed;
   }
 
   async resolveActor(owner: DesignOwner): Promise<SuperAgentDesignActor> {
@@ -767,6 +770,8 @@ export class OpenDesignHttpClient {
       projectId: string;
       basis: string;
       requestKey: string;
+      inputHash?: string;
+      importPath?: string;
       puts: Array<{ path: string; contentBase64: string }>;
       deletes?: string[];
       entry?: string;
@@ -782,6 +787,8 @@ export class OpenDesignHttpClient {
       puts: input.puts,
       deletes: input.deletes ?? [],
       requestKey: input.requestKey,
+      inputHash: input.inputHash,
+      importPath: input.importPath,
       ...(input.entry ? { entry: input.entry } : {}),
       ...(input.title ? { title: input.title } : {}),
       ...(input.summary ? { summary: input.summary } : {}),

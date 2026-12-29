@@ -551,7 +551,7 @@ describe('Hosted Design asset imports', () => {
         source.reads++;
         if (source.removed) throw new CloudError('ASSET_NOT_FOUND', 'Removed', { applied: false });
         return { assetId, versionId, filename: 'Banner.png', mimeType: source.mimeType,
-          bytes: Buffer.from('image'), sizeBytes: 5, sha256: 'hash' };
+          bytes: Buffer.from('89504e470d0a1a0a', 'hex'), sizeBytes: 8, sha256: 'hash' };
       },
     } });
     const write = (args: Record<string, unknown>) => design.call(auth, name, args);
@@ -638,7 +638,7 @@ describe('Hosted Design asset imports', () => {
         assert.equal(actor.workspaceId, auth.workspaceId);
         assert.equal(limits?.maxBytes, 16 * 1024 * 1024);
         return { assetId: ref.assetId, versionId: ref.versionId!, filename: 'banner.png',
-          mimeType: 'image/png', bytes: Buffer.from('image'), sizeBytes: 5, sha256: 'hash' };
+          mimeType: 'image/png', bytes: Buffer.from('89504e470d0a1a0a', 'hex'), sizeBytes: 8, sha256: 'hash' };
       },
     } });
     const call = createExternalGameTool({ appOrigin, design });
@@ -668,4 +668,106 @@ describe('Hosted Design asset imports', () => {
     }
     assert.equal(revisions.get('page')!.size, 2);
   });
+});
+
+describe('Design write receipts during rolling upgrades', () => {
+  const auth = makeAuth();
+  const name = 'opendesign_file_write';
+  const input = { studio: 'design', action: 'write', projectId: 'page', requestId: 'edit', expectedVersionId: '1',
+    files: [{ path: 'index.html', content: 'A' }] };
+  const changed = { ...input, files: [{ path: 'index.html', content: 'B' }] };
+
+  async function fixture() {
+    const { client, revisions } = makeFakeDesignClient();
+    for (const id of ['page', 'other']) {
+      await client.createExternalProject(auth, {
+        project: { id, title: 'Page', entry: 'index.html', scenario: 'prototype', createdAt: 1, updatedAt: 1 },
+        files: [],
+      });
+    }
+    const commit = client.commitExternalProjectFiles;
+    const legacy = (summary = 'External MCP write (1 file)') => commit(auth, {
+      projectId: 'page', requestKey: 'od-mcp:' + requestDigest(['page', 'edit']), basis: '1', summary,
+      puts: [{ path: 'index.html', contentBase64: Buffer.from('A').toString('base64') }],
+    });
+    const tool = createExternalDesignTool({ client, appOrigin: 'https://app.example' });
+    return { client, revisions, legacy, write: (args = input) => tool.call(auth, name, args) };
+  }
+
+  it('verifies the winning legacy commit on the first response and every retry', async () => {
+    const { client, legacy, write, revisions } = await fixture();
+    const commit = client.commitExternalProjectFiles;
+    client.commitExternalProjectFiles = async (...args) => {
+      await legacy();
+      return commit(...args);
+    };
+    await assert.rejects(write(changed), { code: 'REQUEST_ID_CONFLICT' });
+    await assert.rejects(write(changed), { code: 'REQUEST_ID_CONFLICT' });
+    assert.equal((await write()).versionId, '2');
+    assert.equal(revisions.get('page')!.get('2')!.get('index.html')!.toString(), 'A');
+  });
+
+  it('does not reserve a failed request across rollback', async () => {
+    const { legacy, write } = await fixture();
+    const stale = { ...changed, expectedVersionId: '0' };
+    await assert.rejects(write(stale), { code: 'VERSION_CONFLICT' });
+    await legacy();
+    await assert.rejects(write(stale), { applied: 'unknown' });
+    assert.equal((await write()).versionId, '2');
+  });
+
+  it('keeps legacy request IDs project-local', async () => {
+    const { legacy, write } = await fixture();
+    await legacy();
+    await write({ ...changed, projectId: 'other' });
+    assert.equal((await write()).versionId, '2');
+  });
+
+  it('ignores the editable summary on a legacy version', async () => {
+    const { legacy, write } = await fixture();
+    await legacy('Renamed by Studio');
+    assert.equal((await write()).versionId, '2');
+  });
+
+  it('requires a complete receipt before comparing inputs, even after the version was saved', async () => {
+    const { client, write } = await fixture();
+    await write();
+    const get = client.getExternalProjectDetail;
+    client.getExternalProjectDetail = async (...args) => {
+      const detail = await get(...args);
+      const receipt = Object.values(detail.commitReceipts!).find(Boolean)!;
+      Reflect.deleteProperty(receipt, 'inputHash');
+      return detail;
+    };
+    await assert.rejects(write(), { applied: 'unknown' });
+    await assert.rejects(write(changed), { applied: 'unknown' });
+  });
+
+  it('distinguishes an explicit null project from missing response fields', async () => {
+    const { write } = await fixture();
+    await assert.rejects(write({ ...input, projectId: 'missing' }), { code: 'PROJECT_NOT_FOUND', applied: false });
+  });
+
+  for (const [route, field] of [['get', 'truncate'], ['get', 'project'], ['get', 'versions'], ['get', 'commitReceipts'],
+    ['commit', 'truncate'], ['commit', 'revision'], ['commit', 'versionId'], ['commit', 'files'], ['commit', 'inputHash']]) {
+    it('reports an unknown outcome on HTTP 200 with damaged ' + route + ' response (' + field + ')', async () => {
+      const { client } = await fixture();
+      const http = new OpenDesignHttpClient({
+        baseUrl: 'https://design.example', serviceToken: 'fixture',
+        fetcher: async (url, init) => {
+          const payload = JSON.parse(String(init!.body));
+          const response = String(url).endsWith('projects/get')
+            ? await client.getExternalProjectDetail(auth, payload.projectId, payload.commitRequestKeys)
+            : await client.commitExternalProjectFiles(auth, payload);
+          if (String(url).endsWith('projects/' + route)) {
+            if (field === 'truncate') return new Response('{');
+            Reflect.deleteProperty(response, field);
+          }
+          return Response.json(response);
+        },
+      });
+      const tool = createExternalDesignTool({ client: http, appOrigin: 'https://app.example' });
+      await assert.rejects(tool.call(auth, name, input), { code: 'SERVICE_UNAVAILABLE', applied: 'unknown' });
+    });
+  }
 });
