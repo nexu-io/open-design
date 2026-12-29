@@ -23,6 +23,9 @@ const EXEMPT_PREFIXES: Record<string, string> = {
   'services/opentv-api/': 'Independent OpenTV backend service with its own runtime environment contract.',
   'packages/opentv-studio/': 'Independent OpenTV frontend package with its own Vite environment contract.',
   'packages/opentv-shared/': 'Pure shared OpenTV domain package with its own environment definitions.',
+  'services/workflow-apps-api/': 'Independent Workflow Apps backend service runs in its own container with its own runtime environment contract.',
+  'packages/workflow-apps-web/': 'Independent Workflow Apps frontend package with its own Vite environment contract.',
+  'packages/cloud-amr-kit/': 'Shared cloud auth and AMR kit consumed by standalone services outside the host runtime.',
 };
 
 /** Files that still access a registered variable directly, with the reason. Only shrink this list. */
