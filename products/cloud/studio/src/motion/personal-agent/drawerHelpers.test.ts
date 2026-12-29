@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { apiUrl } from '../../../../shared/api-paths';
+import { LEGACY_API_PREFIX, apiUrl } from '../../../../shared/api-paths';
 import { assetMediaUrl } from '../../../../shared/asset-library';
 import type { PersonalAgentMessage, PersonalAgentStateSnapshot } from '../../../../shared/personal-agent';
 import {
@@ -18,7 +18,8 @@ const APP_ORIGIN = 'https://apps.open-design.ai';
 const ASSET_FILE_PATH = assetMediaUrl('asset-hero-1', 'ver-hero-1');
 const FILE_CONTENT_PATH =
   `${SUPER_AGENT_API}/file-content?chatId=chat-1&rootKey=workspace%3Achat-1&path=assets%2Fhero.png&raw=1`;
-const FILE_CONTENT_DEDUP_PATH = `${SUPER_AGENT_API}/file-content`;
+const FILE_CONTENT_DEDUP_PATH =
+  'super-agent-file:chatId=chat-1&rootKey=workspace%3Achat-1&path=assets%2Fhero.png';
 const DESIGN_RAW_PATH = apiUrl('design/raw/d1');
 const DESIGN_RAW_PROJECT_PATH = apiUrl('design/raw/proj-design-1');
 
@@ -188,6 +189,56 @@ describe('normalizeFileDedupKey', () => {
     );
   });
 
+  it('keeps distinct super-agent file-content identity keys and ignores presentation params', () => {
+    const expectedA = 'super-agent-file:chatId=chat-1&rootKey=workspace%3Achat-1&path=a.png';
+    expect(
+      normalizeFileDedupKey(
+        `${SUPER_AGENT_API}/file-content?chatId=chat-1&rootKey=workspace%3Achat-1&path=a.png`,
+        PASSTHROUGH_BASE,
+      ),
+    ).toBe(expectedA);
+    expect(
+      normalizeFileDedupKey(
+        `${LEGACY_API_PREFIX}/super-agent/file-content?path=a.png&rootKey=workspace%3Achat-1&chatId=chat-1&raw=1&download=1`,
+        PASSTHROUGH_BASE,
+      ),
+    ).toBe(expectedA);
+    expect(
+      normalizeFileDedupKey(
+        `${MERGED_ORIGIN}/studio${SUPER_AGENT_API}/file-content?path=a.png&rootKey=workspace%3Achat-1&chatId=chat-1&raw=1&download=1`,
+        PASSTHROUGH_BASE,
+      ),
+    ).toBe(expectedA);
+
+    const expectedB = 'super-agent-file:chatId=chat-1&rootKey=workspace%3Achat-1&path=b.png';
+    expect(
+      normalizeFileDedupKey(
+        `${SUPER_AGENT_API}/file-content?chatId=chat-1&rootKey=workspace%3Achat-1&path=b.png`,
+        PASSTHROUGH_BASE,
+      ),
+    ).toBe(expectedB);
+    expect(expectedA).not.toBe(expectedB);
+
+    expect(
+      normalizeFileDedupKey(
+        `${SUPER_AGENT_API}/file-content?path=a.png&chatId=chat-2&rootKey=workspace%3Achat-1`,
+        PASSTHROUGH_BASE,
+      ),
+    ).not.toBe(expectedA);
+    expect(
+      normalizeFileDedupKey(
+        `${SUPER_AGENT_API}/file-content?path=a.png&chatId=chat-1&rootKey=workspace%3Achat-1&rootId=root-2`,
+        PASSTHROUGH_BASE,
+      ),
+    ).not.toBe(expectedA);
+    expect(
+      normalizeFileDedupKey(
+        `${SUPER_AGENT_API}/file-content?path=a.png&chatId=chat-1&rootKey=workspace%3Achat-2`,
+        PASSTHROUGH_BASE,
+      ),
+    ).not.toBe(expectedA);
+  });
+
   it('never strips merged-site prefixes from third-party origins', () => {
     expect(normalizeFileDedupKey('https://example.com/studio/foo', PASSTHROUGH_BASE)).toBe('/studio/foo');
     expect(normalizeFileDedupKey('https://example.com/studio/foo', SPLIT_PREFIX_BASE)).toBe('/studio/foo');
@@ -325,6 +376,40 @@ describe('collectDrawerFiles merged-site deduplication', () => {
       'Hero Poster.png',
       'Motion Cut',
     ]);
+  });
+
+  it('keeps different super-agent file-content paths and deduplicates the same file across merged-site links', () => {
+    mountPublicBaseMeta(PASSTHROUGH_BASE);
+    const state = makeState([
+      makeMessage({
+        id: 'msg-file-content',
+        artifacts: [
+          {
+            id: 'art-a',
+            kind: 'asset-image',
+            title: 'a.png',
+            url: `${SUPER_AGENT_API}/file-content?chatId=c1&rootKey=workspace%3Ac1&path=a.png`,
+            previewUrl: `${SUPER_AGENT_API}/file-content?chatId=c1&rootKey=workspace%3Ac1&path=a.png`,
+          },
+          {
+            id: 'art-b',
+            kind: 'asset-image',
+            title: 'b.png',
+            url: `${SUPER_AGENT_API}/file-content?chatId=c1&rootKey=workspace%3Ac1&path=b.png`,
+            previewUrl: `${SUPER_AGENT_API}/file-content?chatId=c1&rootKey=workspace%3Ac1&path=b.png`,
+          },
+        ],
+        links: [
+          {
+            label: 'Download a.png',
+            url: `${MERGED_ORIGIN}/studio${SUPER_AGENT_API}/file-content?path=a.png&rootKey=workspace%3Ac1&chatId=c1&raw=1&download=1`,
+          },
+        ],
+      }),
+    ]);
+
+    const files = collectDrawerFiles(state, identityT);
+    expect(files.map((item) => item.title)).toEqual(['a.png', 'b.png']);
   });
 
   it('preserves standalone dedup and keeps third-party /studio URLs distinct', () => {

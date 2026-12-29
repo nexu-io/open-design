@@ -190,6 +190,24 @@ function stripMergedSitePrefix(
   return { relative: candidate, strippedToRoot: false };
 }
 
+const SUPER_AGENT_FILE_CONTENT_PATH_RE = /^\/(?:motion-api|cloud-api|api)\/super-agent\/file-content$/i;
+const SUPER_AGENT_FILE_IDENTITY_PARAMS = ['chatId', 'rootId', 'rootKey', 'path'] as const;
+
+function superAgentFileDedupKey(withoutOrigin: string): string | null {
+  const hashIdx = withoutOrigin.indexOf('#');
+  const withoutHash = hashIdx >= 0 ? withoutOrigin.slice(0, hashIdx) : withoutOrigin;
+  const queryIdx = withoutHash.indexOf('?');
+  if (queryIdx < 0) return null;
+  const params = new URLSearchParams(withoutHash.slice(queryIdx + 1));
+  const canonical = new URLSearchParams();
+  for (const key of SUPER_AGENT_FILE_IDENTITY_PARAMS) {
+    const value = params.get(key);
+    if (value) canonical.set(key, value);
+  }
+  const serialized = canonical.toString();
+  return serialized ? `super-agent-file:${serialized}` : null;
+}
+
 export function normalizeFileDedupKey(
   rawUrl: string,
   base: PublicBase | null = readPublicBase(),
@@ -200,6 +218,10 @@ export function normalizeFileDedupKey(
   const gameMatch = /^\/studios\/game\?(?:.*&)?game=([^&#]+)/i.exec(withoutOrigin);
   if (gameMatch) return `game-project:${decodeURIComponent(gameMatch[1]!)}`;
   const pathOnly = withoutOrigin.split(/[?#]/, 1)[0]!.replace(/\/+$/, '');
+  if (SUPER_AGENT_FILE_CONTENT_PATH_RE.test(pathOnly)) {
+    const fileKey = superAgentFileDedupKey(withoutOrigin);
+    if (fileKey) return fileKey;
+  }
   const designRawMatch = /^\/motion-api\/design\/raw\/([^/]+)/i.exec(pathOnly);
   if (designRawMatch) return `design-project:${decodeURIComponent(designRawMatch[1]!)}`;
   const designProjMatch = /^\/design\/projects\/([^/]+)/i.exec(pathOnly);
