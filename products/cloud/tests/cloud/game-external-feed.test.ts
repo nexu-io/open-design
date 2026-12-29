@@ -417,7 +417,13 @@ describe('Cloud guest public external playable routes, HTML auth hints, and auth
         APP_PRODUCT: product, APP_PUBLIC_ORIGIN: `https://${host}`, APP_GAME_SHELL_ENABLED: flag,
         APP_MOTION_LANE_ENABLED: lane,
       });
-      const html = await (await app.request('/motion')).text();
+      const motion = await app.request('/motion');
+      // Without its own Motion lane, the host sends the legacy path to the canonical Studio page.
+      assert.equal(motion.status, mounted ? 200 : 302);
+      assert.equal(motion.headers.get('location'), mounted ? null : '/studios/motion');
+      const page = mounted ? motion : await app.request('/studios/motion');
+      assert.equal(page.status, 200);
+      const html = await page.text();
       const runtime = html.match(/<meta name="openmotion-runtime" [^>]*>/)?.[0];
       assert.ok(runtime);
       assert.equal(runtime.includes('data-motion-lane="1"'), mounted);
