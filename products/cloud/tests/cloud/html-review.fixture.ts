@@ -119,7 +119,7 @@ export async function pgReview(t: TestContext, autoApproveEnabled = false,
     await Promise.allSettled(background);
     try { await pool.query('DROP SCHEMA ' + schema + ' CASCADE'); } finally { await close(); }
   });
-  const migrations = ['0040_html_community', '0041_html_community_deployments', '0043_html_community_seo_enrichment'];
+  const migrations = ['0041_html_community', '0042_html_community_deployments', '0043_html_community_seo_enrichment'];
   if (options.schemaVersion !== 43) migrations.push('0044_html_review_cards');
   for (const name of migrations) {
     await pool.query(await readFile(new URL('../../src/db/migrations/' + name + '.sql', import.meta.url), 'utf8'));
