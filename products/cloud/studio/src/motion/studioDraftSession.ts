@@ -7,7 +7,6 @@ import {
 import { clearAdsHeroGuestDraft, clearAdsStudioSeed, RUN_VISUAL_PREFIX } from '../scenario/adsStudioSeed';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
-import { consumeSuperAgentHandoffEntry } from './superAgentHandoff';
 import { checkMissedLogout, getPrivateSwrIdentity, subscribePrivateStorageInvalidation } from './swrCache';
 
 export const STUDIO_DRAFTS_STORAGE_KEY = CARRY_STUDIO_DRAFTS_KEY;
@@ -15,6 +14,11 @@ export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
 export const GUEST_STUDIO_AUTOSUBMIT_KEY = 'om:guest-studio-autosubmit';
 export const PENDING_DRAFT_TTL_MS = 30 * 60_000;
 const listeners = new Set<() => void>();
+
+/** For stores that outlive React. They register themselves, so this module does not load them. */
+export function onStudioDraftsRetired(listener: () => void) {
+  listeners.add(listener);
+}
 
 export function subscribeStudioDraftReset(listener: () => void, onDeparture: () => void) {
   getPrivateSwrIdentity();
@@ -97,7 +101,6 @@ export function bindStudioStorage(storage: Storage, shared: Storage | null, scop
 
 export function retireStudioDrafts() {
   try {
-    consumeSuperAgentHandoffEntry();
     clearAdsHeroGuestDraft();
     clearAdsStudioSeed();
     const storage = safeSessionStorage();
