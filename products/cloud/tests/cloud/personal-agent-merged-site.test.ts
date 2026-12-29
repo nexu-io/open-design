@@ -34,6 +34,7 @@ import {
   OPENDESIGN_BRAND,
 } from '../../src/channels/brand.ts';
 import { createTurnJobConsumerHandler } from '../../src/channels/cloud-turn-job-bridge.ts';
+import { createChannelInteraction } from '../../src/channels/interaction.ts';
 import { rewriteOutboundChannelMessageForMergedSite } from '../../src/channels/merged-site-urls.ts';
 import {
   buildPersonalAgentOutboundMessage,
@@ -1007,4 +1008,289 @@ test('resolveChannelsWorkerMergedSiteBase parses APP_MERGED_SITE_* env and fails
     authPrefix: '/studio/_api/game',
     assetPrefix: '/studio-assets/game/abcdef0',
   });
+});
+
+test('inline URL scanner preserves CJK text, adjacent Markdown links, bold bare origins, balanced parens, and Turkish index parity', () => {
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    [
+      `点击[查看任务](${APP_ORIGIN}/agent/c1)即可查看详情`,
+      `点击[查看任务](${MERGED_ORIGIN}/studio/agent/c1)即可查看详情`,
+    ],
+    [
+      `点击${APP_ORIGIN}/agent/chat-1查看详情`,
+      `点击${MERGED_ORIGIN}/studio/agent/chat-1查看详情`,
+    ],
+    [
+      `[任务1](${APP_ORIGIN}/agent/c1)和[任务2](${APP_ORIGIN}/agent/c2)`,
+      `[任务1](${MERGED_ORIGIN}/studio/agent/c1)和[任务2](${MERGED_ORIGIN}/studio/agent/c2)`,
+    ],
+    [
+      `[A](${APP_ORIGIN}/agent/1)/[B](${APP_ORIGIN}/agent/2)`,
+      `[A](${MERGED_ORIGIN}/studio/agent/1)/[B](${MERGED_ORIGIN}/studio/agent/2)`,
+    ],
+    [
+      `**${APP_ORIGIN}**`,
+      `**${MERGED_ORIGIN}/studio/**`,
+    ],
+    [
+      `[Asset](${APP_ORIGIN}/cloud-api/super-agent/file-content?path=hero(1).png&raw=1)查看`,
+      `[Asset](${MERGED_ORIGIN}/studio/cloud-api/super-agent/file-content?path=hero(1).png&raw=1)查看`,
+    ],
+    [
+      `İstanbul: ${APP_ORIGIN}/agent/tr-1 and ~~${APP_ORIGIN}/editor/p1~~`,
+      `İstanbul: ${MERGED_ORIGIN}/studio/agent/tr-1 and ~~${MERGED_ORIGIN}/studio/editor/p1~~`,
+    ],
+    [
+      `Spoofed ${APP_ORIGIN}.evil.com/agent/1 and ${APP_ORIGIN}:8443/agent/2 and ${APP_ORIGIN}@evil.com/agent/3`,
+      `Spoofed ${APP_ORIGIN}.evil.com/agent/1 and ${APP_ORIGIN}:8443/agent/2 and ${APP_ORIGIN}@evil.com/agent/3`,
+    ],
+  ];
+
+  for (const [input, expected] of cases) {
+    assert.equal(
+      rewriteAppOriginUrlsInTextForMergedSite(input, PASSTHROUGH_BASE, APP_ORIGIN),
+      expected,
+      input,
+    );
+  }
+});
+
+test('Personal Agent routes and payload rewriter cover GET /memories, GET /compactions, profile.compactedDigest, briefs, and summary', async () => {
+  const store = createMemoryPersonalAgentStore();
+  await store.upsertMemory(OWNER, {
+    scope: 'working_memory',
+    key: 'hero_link',
+    content: `Latest asset: ${APP_ORIGIN}${FILE_CONTENT_PATH}`,
+    origin: 'manual',
+  });
+  await store.updateProfile(OWNER, {
+    compactedDigest: `Earlier task at ${APP_ORIGIN}/agent/chat-old-1`,
+  });
+  await store.appendCompaction(OWNER, {
+    summary: `Compacted chapter referencing ${APP_ORIGIN}/editor/proj-1`,
+    coveredCount: 4,
+    fromMessageId: 'msg-1',
+    toMessageId: 'msg-4',
+    fromCreatedAt: '2026-12-19T10:00:00.000Z',
+    toCreatedAt: '2026-12-19T10:05:00.000Z',
+    mode: 'extractive',
+    trigger: 'manual',
+  });
+
+  const runtime = createPersonalAgentRuntime({
+    store,
+    sessions: createFixtureSessions(),
+    publicOrigin: APP_ORIGIN,
+    cloudMode: true,
+    schedulerSupported: false,
+  });
+  const app = new Hono<AuthEnv>();
+  app.use('*', makeMergedSiteHeaderMiddleware({ passthrough: PASSTHROUGH_BASE }));
+  app.route(PA_BASE, createPersonalAgentRoutes({
+    runtime,
+    auth: makeAuthMiddleware(),
+    appOrigin: APP_ORIGIN,
+  }));
+
+  const memRes = await app.request(`${PA_BASE}/memories`, {
+    headers: { 'x-test-merged-mode': 'passthrough' },
+  });
+  assert.equal(memRes.status, 200);
+  const memBody = await memRes.json() as { memories: Array<{ content: string }> };
+  assert.equal(memBody.memories[0]?.content, `Latest asset: ${MERGED_ORIGIN}/studio${FILE_CONTENT_PATH}`);
+
+  const compRes = await app.request(`${PA_BASE}/compactions`, {
+    headers: { 'x-test-merged-mode': 'passthrough' },
+  });
+  assert.equal(compRes.status, 200);
+  const compBody = await compRes.json() as {
+    compactedDigest: string | null;
+    compactions: Array<{ summary: string }>;
+    contextStatus: { latestCompaction?: { summary: string } | null };
+  };
+  assert.equal(compBody.compactedDigest, `Earlier task at ${MERGED_ORIGIN}/studio/agent/chat-old-1`);
+  assert.equal(compBody.compactions[0]?.summary, `Compacted chapter referencing ${MERGED_ORIGIN}/studio/editor/proj-1`);
+  assert.equal(
+    compBody.contextStatus.latestCompaction?.summary,
+    `Compacted chapter referencing ${MERGED_ORIGIN}/studio/editor/proj-1`,
+  );
+
+  // Direct payload helper check for profile.compactedDigest, memoryDigest, briefs[].body, and top-level summary (copy-on-write).
+  const snapshot = {
+    profile: { compactedDigest: `Digest ${APP_ORIGIN}/agent/c1` },
+    memories: [{ id: 'm1', scope: 'working_memory', key: 'k', content: `Ref ${APP_ORIGIN}/odi`, updatedAt: '2026-12-20T00:00:00.000Z' }],
+    memoryDigest: `Memo ${APP_ORIGIN}/editor/p1`,
+    briefs: [{ id: 'b1', kind: 'creative_spark', title: 'Idea', body: `Open ${APP_ORIGIN}/studios/game?game=g1` }],
+    summary: `Summary ${APP_ORIGIN}${ASSET_DOWNLOAD_PATH}`,
+  };
+  const rewritten = rewritePersonalAgentPayloadForMergedSite(snapshot, PASSTHROUGH_BASE, APP_ORIGIN);
+  assert.notEqual(rewritten, snapshot);
+  assert.equal(snapshot.profile.compactedDigest, `Digest ${APP_ORIGIN}/agent/c1`, 'Original snapshot must not be mutated');
+  assert.equal(rewritten.profile.compactedDigest, `Digest ${MERGED_ORIGIN}/studio/agent/c1`);
+  assert.equal(rewritten.memories[0]?.content, `Ref ${MERGED_ORIGIN}/studio/odi`);
+  assert.equal(rewritten.memoryDigest, `Memo ${MERGED_ORIGIN}/studio/editor/p1`);
+  assert.equal(rewritten.briefs[0]?.body, `Open ${MERGED_ORIGIN}/studio/game/?game=g1`);
+  assert.equal(rewritten.summary, `Summary ${MERGED_ORIGIN}/studio${ASSET_DOWNLOAD_PATH}`);
+});
+
+test('createChannelInteraction rewrites progress/handoff cards and deliverChannelCallback rewrites webhook payloads without mutation', async () => {
+  const channel: DecryptedChannel = {
+    id: 'ch-int-1',
+    workspaceId: OWNER.workspaceId,
+    ownerId: OWNER.ownerId,
+    platform: 'feishu',
+    name: 'Feishu Bot',
+    enabled: true,
+    transport: 'feishu_ws',
+    config: {
+      accessPolicy: 'pairing',
+      allowedSenders: ['ou_sender_1'],
+      collaboratorSenders: [],
+      routingMode: 'personal_agent',
+      groupRequireMention: true,
+      paidGenerationPolicy: 'auto',
+      allowWebDeploy: true,
+      requireDeployApproval: true,
+    },
+    credentialsKeyVersion: 1,
+    credentialsEncrypted: '',
+    webhookSecretHash: null,
+    botIdentity: null,
+    status: 'connected',
+    lastError: null,
+    lastConnectedAt: null,
+    lastEventAt: null,
+    createdAt: '2026-12-20T00:00:00.000Z',
+    updatedAt: '2026-12-20T00:00:00.000Z',
+    credentials: {},
+  };
+  const event: InboundChannelEvent = {
+    channelId: channel.id,
+    platform: 'feishu',
+    eventId: 'ev-int-1',
+    chatId: 'oc_chat_1',
+    threadKey: 'oc_chat_1',
+    senderId: 'ou_sender_1',
+    chatType: 'dm',
+    isMentioned: true,
+    text: '生成一张海报',
+  };
+
+  // 1. Editable adapter (sendMessage + updateMessage on handOffBackground)
+  const sent: OutboundChannelMessage[] = [];
+  const updated: OutboundChannelMessage[] = [];
+  const editableInteraction = createChannelInteraction({
+    channel,
+    event,
+    adapter: {
+      platform: 'feishu',
+      testConnection: async () => ({ ok: true }),
+      sendMessage: async (_ch, msg) => {
+        sent.push(msg);
+        return { messageId: 'om_prog_1' };
+      },
+      updateMessage: async (_ch, _id, msg) => {
+        updated.push(msg);
+      },
+    },
+    fetchImpl: fetch,
+    dryRun: false,
+    ackDelayMs: 0,
+    transformOutbound: (msg) => rewriteOutboundChannelMessageForMergedSite(msg, PASSTHROUGH_BASE, APP_ORIGIN),
+  });
+  await editableInteraction.start();
+  await editableInteraction.handOffBackground({
+    chatId: event.chatId,
+    text: `后台处理中：${APP_ORIGIN}/agent/chat-bg-1`,
+    links: [
+      { label: 'View task', url: `${APP_ORIGIN}/agent/chat-bg-1` },
+      { label: '打开 Odi', url: `${APP_ORIGIN}/odi` },
+    ],
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(updated.length, 1);
+  assert.ok(updated[0]!.text.includes(`${MERGED_ORIGIN}/studio/agent/chat-bg-1`));
+  assert.deepEqual(
+    updated[0]!.links?.map((l) => l.url),
+    [`${MERGED_ORIGIN}/studio/agent/chat-bg-1`, `${MERGED_ORIGIN}/studio/odi`],
+  );
+
+  // 2. Non-editable adapter handOffBackground fallback
+  const fallbackSent: OutboundChannelMessage[] = [];
+  const nonEditableInteraction = createChannelInteraction({
+    channel,
+    event,
+    adapter: {
+      platform: 'feishu',
+      testConnection: async () => ({ ok: true }),
+      sendMessage: async (_ch, msg) => {
+        fallbackSent.push(msg);
+        return { messageId: 'om_fb_1' };
+      },
+    },
+    fetchImpl: fetch,
+    dryRun: false,
+    transformOutbound: (msg) => rewriteOutboundChannelMessageForMergedSite(msg, PASSTHROUGH_BASE, APP_ORIGIN),
+  });
+  await nonEditableInteraction.handOffBackground({
+    chatId: event.chatId,
+    text: `后台任务：${APP_ORIGIN}/agent/chat-bg-2`,
+    links: [{ label: 'View task', url: `${APP_ORIGIN}/agent/chat-bg-2` }],
+  });
+  assert.equal(fallbackSent.length, 1);
+  assert.equal(fallbackSent[0]!.links?.[0]?.url, `${MERGED_ORIGIN}/studio/agent/chat-bg-2`);
+  assert.ok(fallbackSent[0]!.text.includes(`${MERGED_ORIGIN}/studio/agent/chat-bg-2`));
+
+  // 3. deliverChannelCallback webhook branch rewrites payload without mutating caller object
+  const webhookBodies: Array<{ payload: OutboundChannelMessage }> = [];
+  const originalWebhookPayload: OutboundChannelMessage = {
+    chatId: 'oc_chat_1',
+    text: `点击[查看任务](${APP_ORIGIN}/agent/chat-wh-1)即可查看`,
+    links: [
+      { label: '查看 OpenDesign 任务', url: `${APP_ORIGIN}/agent/chat-wh-1` },
+      { label: '打开 Odi', url: `${APP_ORIGIN}/odi` },
+    ],
+    brandPortals: [
+      { label: 'GitHub', url: OPENDESIGN_BRAND.githubOpenDesignUrl },
+    ],
+  };
+  const status = await deliverChannelCallback(
+    {
+      deliveryId: 'cb-wh-1',
+      jobId: 'job-wh-1',
+      channelId: channel.id,
+      platform: 'feishu',
+      status: 'pending',
+      attempts: 1,
+      updatedAt: new Date().toISOString(),
+      payload: originalWebhookPayload,
+    },
+    {
+      turnJobs: { markCallbackDelivered: async () => ({}) as never },
+      store: { getByIdPublic: async () => channel },
+      workerId: 'worker-wh-1',
+      callbackWebhookUrl: 'https://hooks.example.test/callback',
+      mergedSiteBase: PASSTHROUGH_BASE,
+      appOrigin: APP_ORIGIN,
+      fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        webhookBodies.push(JSON.parse(String(init?.body ?? '{}')) as { payload: OutboundChannelMessage });
+        return new Response('ok', { status: 200 });
+      }) as typeof fetch,
+    },
+  );
+  assert.equal(status, 'delivered');
+  assert.equal(webhookBodies.length, 1);
+  assert.equal(
+    webhookBodies[0]!.payload.text,
+    `点击[查看任务](${MERGED_ORIGIN}/studio/agent/chat-wh-1)即可查看`,
+  );
+  assert.deepEqual(
+    webhookBodies[0]!.payload.links?.map((l) => l.url),
+    [`${MERGED_ORIGIN}/studio/agent/chat-wh-1`, `${MERGED_ORIGIN}/studio/odi`],
+  );
+  assert.equal(
+    originalWebhookPayload.links?.[0]?.url,
+    `${APP_ORIGIN}/agent/chat-wh-1`,
+    'Webhook callback delivery must not mutate the original payload object',
+  );
 });

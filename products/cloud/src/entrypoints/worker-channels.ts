@@ -419,6 +419,13 @@ export async function deliverChannelCallback(
       : deps.callbackWebhookUrl;
     if (targetUrl) {
       usedWebhookTarget = true;
+      const webhookPayload = cb.payload && typeof cb.payload === 'object' && !Array.isArray(cb.payload)
+        ? rewriteOutboundChannelMessageForMergedSite(
+            cb.payload as OutboundChannelMessage,
+            deps.mergedSiteBase,
+            deps.appOrigin,
+          )
+        : cb.payload;
       const res = await fetchImpl(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -427,7 +434,7 @@ export async function deliverChannelCallback(
           jobId: cb.jobId,
           channelId: cb.channelId,
           workerId: deps.workerId,
-          payload: cb.payload,
+          payload: webhookPayload,
         }),
       });
       if (!res.ok) {

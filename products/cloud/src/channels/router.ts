@@ -570,6 +570,8 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         fetchImpl,
         dryRun: false,
         assistantName,
+        transformOutbound: (msg) =>
+          rewriteOutboundChannelMessageForMergedSite(msg, deps.mergedSiteBase, deps.publicOrigin),
         onOutboundRecorded: (msg, status, error) => recordOutbound(msg, status, error, trackedChatId),
       });
       await interaction.start();
@@ -752,6 +754,8 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       fetchImpl,
       dryRun: false,
       assistantName: DEFAULT_PERSONAL_AGENT_NAME,
+      transformOutbound: (msg) =>
+        rewriteOutboundChannelMessageForMergedSite(msg, deps.mergedSiteBase, deps.publicOrigin),
       onOutboundRecorded: async (msg, status, error) => {
         await store.recordMessage({
           channelId: channel.id,

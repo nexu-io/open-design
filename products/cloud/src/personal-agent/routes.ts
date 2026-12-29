@@ -408,7 +408,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
 
   app.get('/memories', async (c) => {
     const owner = requireRead(c);
-    return c.json(await deps.runtime.listMemories(owner));
+    return c.json(rewriteForRequest(c, await deps.runtime.listMemories(owner)));
   });
 
   app.put('/memories', async (c) => {
@@ -519,7 +519,7 @@ export function createPersonalAgentRoutes(deps: PersonalAgentRoutesDeps): Hono<A
 
   app.get('/compactions', async (c) => {
     const owner = requireRead(c);
-    return c.json(await deps.runtime.listCompactions(owner));
+    return c.json(rewriteForRequest(c, await deps.runtime.listCompactions(owner)));
   });
 
   app.post('/compact', async (c) => {

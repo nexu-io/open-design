@@ -16,6 +16,8 @@
 import type { PublicBase } from '../../shared/public-base.ts';
 import { publicLocation } from '../infra/merged-site.ts';
 
+const TRAILING_URL_PUNCTUATION = new Set(['.', ',', ';', ':', '!', '?', '*', '_', '~']);
+
 function normalizeAppOrigin(appOrigin: string | null | undefined): string | null {
   const trimmed = appOrigin?.trim();
   if (!trimmed) return null;
@@ -29,33 +31,78 @@ function normalizeAppOrigin(appOrigin: string | null | undefined): string | null
   }
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * Lowercases ASCII uppercase letters (`A-Z`) only, guaranteeing 1:1 UTF-16 code-unit
+ * index parity with `input` even when non-ASCII letters (such as Turkish `İ`) appear.
+ */
+function toAsciiLowerIndexPreserving(input: string): string {
+  return input.replace(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32));
 }
 
-function splitTrailingUrlPunctuation(token: string): readonly [string, string] {
-  let end = token.length;
-  while (end > 0) {
-    const ch = token[end - 1]!;
-    if (ch === '.' || ch === ',' || ch === ';' || ch === ':' || ch === '!' || ch === '?') {
-      end -= 1;
-      continue;
+function isAsciiAlnum(code: number): boolean {
+  return (code >= 0x30 && code <= 0x39)
+    || (code >= 0x41 && code <= 0x5a)
+    || (code >= 0x61 && code <= 0x7a);
+}
+
+function isPrintableAsciiUrlChar(code: number): boolean {
+  if (code < 0x21 || code > 0x7e) return false;
+  // Stop on angle brackets, quotes, and backticks.
+  return code !== 0x3c && code !== 0x3e && code !== 0x22 && code !== 0x27 && code !== 0x60;
+}
+
+function hasValidOriginBoundary(text: string, originEnd: number): boolean {
+  if (originEnd >= text.length) return true;
+  const code = text.charCodeAt(originEnd);
+  if (code <= 0x20 || code > 0x7e) return true;
+  const ch = text[originEnd]!;
+  return ch === '/'
+    || ch === '?'
+    || ch === '#'
+    || ch === ')'
+    || ch === ']'
+    || ch === '}'
+    || ch === '<'
+    || ch === '>'
+    || ch === '"'
+    || ch === "'"
+    || ch === '`'
+    || TRAILING_URL_PUNCTUATION.has(ch);
+}
+
+/**
+ * Linear O(N) scan of a candidate URL token starting at `start`:
+ * - consumes printable ASCII URL characters only (stops immediately on whitespace or any non-ASCII char, e.g. CJK)
+ * - tracks nested `()`, `[]`, `{}` depths and stops BEFORE an unmatched closing delimiter
+ */
+function scanUrlTokenEnd(text: string, start: number): number {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+  let i = start;
+  while (i < text.length) {
+    const code = text.charCodeAt(i);
+    if (!isPrintableAsciiUrlChar(code)) break;
+    const ch = text[i]!;
+    if (ch === '(') {
+      parenDepth += 1;
+    } else if (ch === ')') {
+      if (parenDepth === 0) break;
+      parenDepth -= 1;
+    } else if (ch === '[') {
+      bracketDepth += 1;
+    } else if (ch === ']') {
+      if (bracketDepth === 0) break;
+      bracketDepth -= 1;
+    } else if (ch === '{') {
+      braceDepth += 1;
+    } else if (ch === '}') {
+      if (braceDepth === 0) break;
+      braceDepth -= 1;
     }
-    if (ch === ')' || ch === ']' || ch === '}') {
-      const open = ch === ')' ? '(' : ch === ']' ? '[' : '{';
-      let balance = 0;
-      for (let i = 0; i < end; i += 1) {
-        if (token[i] === open) balance += 1;
-        else if (token[i] === ch) balance -= 1;
-      }
-      if (balance < 0) {
-        end -= 1;
-        continue;
-      }
-    }
-    break;
+    i += 1;
   }
-  return [token.slice(0, end), token.slice(end)];
+  return i;
 }
 
 function rewriteAppOriginUrl(rawUrl: string, base: PublicBase, normalizedAppOrigin: string): string {
@@ -72,17 +119,43 @@ function rewriteAppOriginUrl(rawUrl: string, base: PublicBase, normalizedAppOrig
 }
 
 function rewriteAppOriginUrlsInText(text: string, base: PublicBase, normalizedAppOrigin: string): string {
-  if (!text || !text.toLowerCase().includes(normalizedAppOrigin)) return text;
-  const pattern = new RegExp(
-    `${escapeRegExp(normalizedAppOrigin)}[^\\s<>"'\`\\u3000-\\u303F\\uFF00-\\uFFEF\\u2018-\\u201F]*`,
-    'gi',
-  );
-  return text.replace(pattern, (match) => {
-    const [candidate, trailing] = splitTrailingUrlPunctuation(match);
-    if (!candidate) return match;
+  if (!text) return text;
+  const asciiLower = toAsciiLowerIndexPreserving(text);
+  const originLen = normalizedAppOrigin.length;
+  let matchStart = asciiLower.indexOf(normalizedAppOrigin);
+  if (matchStart < 0) return text;
+
+  let out = '';
+  let emittedCursor = 0;
+  let changed = false;
+
+  while (matchStart >= 0) {
+    const originEnd = matchStart + originLen;
+    const precededByAlnum = matchStart > 0 && isAsciiAlnum(text.charCodeAt(matchStart - 1));
+    if (precededByAlnum || !hasValidOriginBoundary(text, originEnd)) {
+      matchStart = asciiLower.indexOf(normalizedAppOrigin, originEnd);
+      continue;
+    }
+
+    const rawEnd = scanUrlTokenEnd(text, matchStart);
+    let candidateEnd = rawEnd;
+    while (candidateEnd > originEnd && TRAILING_URL_PUNCTUATION.has(text[candidateEnd - 1]!)) {
+      candidateEnd -= 1;
+    }
+
+    const candidate = text.slice(matchStart, candidateEnd);
     const rewritten = rewriteAppOriginUrl(candidate, base, normalizedAppOrigin);
-    return rewritten === candidate ? match : `${rewritten}${trailing}`;
-  });
+    if (rewritten !== candidate) {
+      out += text.slice(emittedCursor, matchStart) + rewritten;
+      emittedCursor = candidateEnd;
+      changed = true;
+      matchStart = asciiLower.indexOf(normalizedAppOrigin, candidateEnd);
+    } else {
+      matchStart = asciiLower.indexOf(normalizedAppOrigin, Math.max(rawEnd, originEnd));
+    }
+  }
+
+  return changed ? out + text.slice(emittedCursor) : text;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -187,6 +260,12 @@ function rewriteTextField(item: unknown, field: string, base: PublicBase, normal
   return rewritten === raw ? item : { ...item, [field]: rewritten };
 }
 
+function rewriteContextStatus(item: unknown, base: PublicBase, normalizedAppOrigin: string): unknown {
+  if (!isRecord(item) || !isRecord(item.latestCompaction)) return item;
+  const nextLatest = rewriteTextField(item.latestCompaction, 'summary', base, normalizedAppOrigin);
+  return nextLatest === item.latestCompaction ? item : { ...item, latestCompaction: nextLatest };
+}
+
 function rewritePayloadRecord(
   record: Record<string, unknown>,
   base: PublicBase,
@@ -198,6 +277,37 @@ function rewritePayloadRecord(
 
   let next: Record<string, unknown> | null = null;
 
+  for (const field of ['memoryDigest', 'summary', 'compactedDigest'] as const) {
+    const raw = record[field];
+    if (typeof raw !== 'string') continue;
+    const rewritten = rewriteAppOriginUrlsInText(raw, base, normalizedAppOrigin);
+    if (rewritten !== raw) {
+      next ??= { ...record };
+      next[field] = rewritten;
+    }
+  }
+
+  if (isRecord(record.profile)) {
+    const mapped = rewriteTextField(record.profile, 'compactedDigest', base, normalizedAppOrigin);
+    if (mapped !== record.profile) {
+      next ??= { ...record };
+      next.profile = mapped;
+    }
+  }
+  if (isRecord(record.chapter)) {
+    const mapped = rewriteTextField(record.chapter, 'summary', base, normalizedAppOrigin);
+    if (mapped !== record.chapter) {
+      next ??= { ...record };
+      next.chapter = mapped;
+    }
+  }
+  if (isRecord(record.contextStatus)) {
+    const mapped = rewriteContextStatus(record.contextStatus, base, normalizedAppOrigin);
+    if (mapped !== record.contextStatus) {
+      next ??= { ...record };
+      next.contextStatus = mapped;
+    }
+  }
   if (isRecord(record.userMessage)) {
     const mapped = rewriteMessage(record.userMessage, base, normalizedAppOrigin);
     if (mapped !== record.userMessage) {
@@ -224,6 +334,29 @@ function rewritePayloadRecord(
     if (mapped !== record.messages) {
       next ??= { ...record };
       next.messages = mapped;
+    }
+  }
+  if (Array.isArray(record.memories)) {
+    const mapped = mapArrayIfChanged(record.memories, (mem) => rewriteTextField(mem, 'content', base, normalizedAppOrigin));
+    if (mapped !== record.memories) {
+      next ??= { ...record };
+      next.memories = mapped;
+    }
+  }
+  if (Array.isArray(record.briefs)) {
+    const mapped = mapArrayIfChanged(record.briefs, (brief) => rewriteTextField(brief, 'body', base, normalizedAppOrigin));
+    if (mapped !== record.briefs) {
+      next ??= { ...record };
+      next.briefs = mapped;
+    }
+  }
+  if (Array.isArray(record.compactions)) {
+    const mapped = mapArrayIfChanged(record.compactions, (chapter) =>
+      rewriteTextField(chapter, 'summary', base, normalizedAppOrigin),
+    );
+    if (mapped !== record.compactions) {
+      next ??= { ...record };
+      next.compactions = mapped;
     }
   }
   if (Array.isArray(record.hits)) {
@@ -278,7 +411,7 @@ export function rewriteAppOriginUrlForMergedSite(
   return rewriteAppOriginUrl(rawUrl, base, normalizedAppOrigin);
 }
 
-/** Rewrites inline absolute `appOrigin` URLs in text while preserving surrounding Markdown and punctuation. */
+/** Rewrites inline absolute `appOrigin` URLs in text while preserving surrounding Markdown, CJK text, and punctuation. */
 export function rewriteAppOriginUrlsInTextForMergedSite(
   text: string,
   base: PublicBase | null | undefined,
