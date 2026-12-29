@@ -223,8 +223,12 @@ function extractStringValues(raw: unknown): string[] {
 function extractProfileRatios(profiles: unknown): string[] {
   if (!profiles || typeof profiles !== 'object') return [];
   const p = profiles as Record<string, unknown>;
-  const group = p.generations ?? p.edits;
-  if (!Array.isArray(group)) return [];
+  const rawGroup = p.generations ?? p.edits;
+  const group = Array.isArray(rawGroup)
+    ? rawGroup
+    : rawGroup && typeof rawGroup === 'object' && Array.isArray((rawGroup as Record<string, unknown>).profiles)
+      ? ((rawGroup as Record<string, unknown>).profiles as unknown[])
+      : [];
   const ratios: string[] = [];
   for (const entry of group) {
     if (!entry || typeof entry !== 'object') continue;
@@ -305,18 +309,16 @@ function normalizeCatalogModel(raw: unknown): AmrCatalogModel | null {
         ? item.max_input_images
         : undefined;
 
-  const audioCap = caps.audio && typeof caps.audio === 'object' ? (caps.audio as Record<string, unknown>) : undefined;
-  const audioExplicitlyLocked =
-    caps.generate_audio === false ||
-    audioCap?.mode === 'always_on' ||
-    audioCap?.locked === true ||
-    audioCap?.toggleable === false;
-  const supportsAudioToggle =
-    !audioExplicitlyLocked &&
-    (Boolean(caps.generate_audio) ||
-      audioCap?.toggleable === true ||
-      Boolean(item.supports_audio_toggle) ||
-      /seedance-2-[56]/i.test(modelId));
+  const supportsAudioToggle = (() => {
+    if (caps.audio === false || caps.generate_audio === false) return false;
+    if (caps.audio === true || caps.generate_audio === true) return true;
+    const audioValues = extractStringValues(caps.audio).map((v) => v.toLowerCase());
+    if (audioValues.length > 0) {
+      return audioValues.includes('on') && audioValues.includes('off');
+    }
+    if (typeof item.supports_audio_toggle === 'boolean') return item.supports_audio_toggle;
+    return /seedance-2-[56]/i.test(modelId);
+  })();
 
   const label =
     (typeof item.display_name === 'string' && item.display_name.trim()) ||

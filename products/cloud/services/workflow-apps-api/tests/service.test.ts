@@ -768,7 +768,15 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
                 capabilities: {
                   edits: true,
                   max_input_images: 10,
-                  profiles: { generations: [{ aspect_ratio: '3:2', resolution: '2K' }] },
+                  profiles: {
+                    generations: {
+                      profiles: [
+                        { aspect_ratio: '3:2', resolution: '2K' },
+                        { aspect_ratio: '9:16', resolution: '2K' },
+                      ],
+                      default: { aspect_ratio: '3:2', resolution: '2K' },
+                    },
+                  },
                 },
               },
               {
@@ -780,7 +788,19 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
                   max_input_images: 4,
                   durations: { values: [5, 8], default: 5 },
                   ratios: { values: ['9:16', '16:9'], default: '9:16' },
-                  audio: { toggleable: true },
+                  audio: { values: ['on', 'off'], default: 'on' },
+                },
+              },
+              {
+                model: 'doubao-seedance-2-6-silent',
+                kind: 'video',
+                display_name: 'Seedance Silent',
+                enabled: true,
+                capabilities: {
+                  max_input_images: 2,
+                  durations: { values: [5], default: 5 },
+                  ratios: { values: ['9:16'], default: '9:16' },
+                  audio: false,
                 },
               },
               {
@@ -893,7 +913,10 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
         supportsAudioToggle?: boolean;
       }>;
     };
-    assert.equal(models.length, 2);
+    assert.equal(models.length, 3);
+    const liveImage = models.find((m) => m.modelId === 'seedream-5.0-flash');
+    assert.ok(liveImage);
+    assert.deepEqual(liveImage.supportedRatios, ['3:2', '9:16']);
     const liveVideo = models.find((m) => m.modelId === 'magi-2-live');
     assert.ok(liveVideo);
     assert.equal(liveVideo.label, 'Magi 2 Live Flagship');
@@ -903,6 +926,9 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
     assert.deepEqual(liveVideo.supportedRatios, ['9:16', '16:9']);
     assert.equal(liveVideo.maxInputImages, 4);
     assert.equal(liveVideo.supportsAudioToggle, true);
+    const silentVideo = models.find((m) => m.modelId === 'doubao-seedance-2-6-silent');
+    assert.ok(silentVideo);
+    assert.equal(silentVideo.supportsAudioToggle, false, 'Explicit capabilities.audio=false must override regex fallback');
 
     // 2. Worker snaps beat duration (7s -> 8s from advertised [5, 8]), uses reference role, and sends generate_audio
     const submitRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
