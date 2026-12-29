@@ -87,6 +87,22 @@ describe('inlineRelativeAssets (FS-backed)', () => {
     expect(out).not.toContain('app.js');
   });
 
+  it('recognizes every spelling of a classic script type when keeping `defer`', async () => {
+    write('app.js', 'window.OD_OK = 1;');
+    for (const type of [
+      'type=""',
+      'type=text/javascript',
+      'type="text/javascript; charset=utf-8"',
+      'type="Application/JavaScript"',
+      'type="text/jscript"',
+      "type='text/javascript1.5'",
+    ]) {
+      const html = `<html><head><script ${type} defer src="app.js"></script></head></html>`;
+      const out = await inlineRelativeAssets(html, 'index.html', fsReader());
+      expect(out, type).toContain('<script src="data:text/javascript;');
+    }
+  });
+
   it('inlines the body when `defer` has no effect on the script (module, async, non-JS types)', async () => {
     write('app.js', 'window.OD_OK = 1;');
     for (const attrs of ['type="module" defer', 'type=module defer', 'async defer', 'type="text/babel" defer']) {

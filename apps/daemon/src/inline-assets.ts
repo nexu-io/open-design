@@ -33,6 +33,8 @@
 // callers later, you'll want a bounded-concurrency reader and an
 // output-size limit.
 
+import { classifyScriptType } from './script-type.js';
+
 /**
  * A handle to a project-relative asset. Decoupled into `size` (cheap;
  * sourced from `stat` or equivalent) and `read()` (full materialization)
@@ -350,13 +352,10 @@ function buildInlineStyleBlock(tag: string, href: string, css: string): string {
   );
 }
 
-const JAVASCRIPT_MIME_RE = /^(?:text|application)\/(?:x-)?(?:java|ecma)script$/i;
-
 function isDeferredClassicScript(openTag: string): boolean {
   if (!hasBooleanHtmlAttr(openTag, 'defer') || hasBooleanHtmlAttr(openTag, 'async')) return false;
-  if (!hasBooleanHtmlAttr(openTag, 'type')) return true;
-  const type = readHtmlAttr(openTag, 'type')?.trim();
-  return type === '' || (type !== undefined && JAVASCRIPT_MIME_RE.test(type));
+  const type = readHtmlAttr(openTag, 'type') ?? /\stype\s*=\s*([^\s"'>]+)/i.exec(openTag)?.[1] ?? '';
+  return classifyScriptType(type.trim().toLowerCase()) === 'classic';
 }
 
 function buildInlineScriptBlock(tag: string, js: string): string {
