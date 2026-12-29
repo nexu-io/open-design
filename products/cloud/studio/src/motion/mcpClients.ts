@@ -1,4 +1,5 @@
-import { supportsChatgptCloud, type IntegrationHost, type IntegrationInfo } from '../../../shared/integration';
+import { supportsChatgptCloud } from '../../../shared/integration-info';
+import type { IntegrationHost, IntegrationInfo } from '../../../shared/integration';
 
 export const mcpClients = [
   { id: 'codex', name: 'Codex', brand: 'codex', host: 'codex' },
