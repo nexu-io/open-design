@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { thumbnailKey } from '../../src/infra/storage.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { generationThumbnails } from '../../src/workers/generation-thumbnails.ts';
 import { processMediaGenerateJob, type PlatformModelGateway } from '../../src/workers/media-generate.ts';
 import { assets, assetVersions } from '../../src/db/schema/blobs-assets.ts';
 import { FakeLibraryFileStore } from './fake-library-store.ts';
@@ -50,11 +53,12 @@ function gatewayFor(bytes: Buffer, submit: () => void): PlatformModelGateway {
   };
 }
 
-function quotaDeps(db: ReturnType<typeof createFakeDb>, tmpBaseDir: string, gateway: PlatformModelGateway) {
+function quotaDeps(db: ReturnType<typeof createFakeDb>, tmpBaseDir: string, gateway: PlatformModelGateway, library = new FakeLibraryFileStore(), storage = new InMemoryStorage()) {
   return {
-    db, storage: new InMemoryStorage(), eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+    db, storage, eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
     logger: { info() {}, warn() {}, error() {} }, workerId: 'quota-worker', tmpBaseDir, gateway,
-    library: new FakeLibraryFileStore(), libraryQuotaHardBlockEnabled: true, libraryQuotaLimitBytes: 10,
+    probeMedia: async () => ({ modality: 'image', extension: 'jpg', mimeType: 'image/jpeg' }), generateThumbnailBuffer: async () => Buffer.from('new thumbnail'),
+    library, libraryQuotaHardBlockEnabled: true, libraryQuotaLimitBytes: 10,
     libraryQuotaReservationTtlSec: 1800, libraryQuotaFailOpen: false,
     libraryQuota: { settings: { generationEstimateBytes: { image: 1, video: 1, audio: 1 } } },
   } as never;
@@ -80,17 +84,26 @@ test('media-generate claim rejects a full generation hold before submit and rele
 });
 
 test('media-generate rejects oversized actual output before asset_versions and releases its hold', async () => {
-  const responses = [[], { rows: [{ state: 'active', quota_limit_bytes: 10 }] }, { rows: [{ id: 'hold' }] }, [], { rows: [{ state: 'active', quota_limit_bytes: 10 }] }, { rows: [] }, { rows: [] }, { rows: [] }];
+  const responses = [[], [], { rows: [{ state: 'active', quota_limit_bytes: 10 }] }, { rows: [{ id: 'hold' }] }, [], { rows: [{ state: 'active', quota_limit_bytes: 10 }] }, { rows: [] }, { rows: [] }, { rows: [] }];
   const inserted: unknown[] = [];
   const db = quotaDb(responses, inserted);
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'om-generation-quota-'));
   try {
+    const library = new FakeLibraryFileStore();
+    const storage = new InMemoryStorage();
+    const sha = createHash('sha256').update(Buffer.alloc(20)).digest('hex');
+    const shared = thumbnailKey(WID_A, sha, 'w320');
+    await storage.putObject(shared, 'shared', 'image/jpeg');
     await assert.rejects(
-      () => processMediaGenerateJob(quotaDeps(db, tmp, gatewayFor(Buffer.alloc(20), () => {})), 'generate_media', { jobId, workspaceId: WID_A }),
+      () => processMediaGenerateJob(quotaDeps(db, tmp, gatewayFor(Buffer.alloc(20), () => {}), library, storage), 'generate_media', { jobId, workspaceId: WID_A }),
       (error: unknown) => (error as { code?: string; status?: number }).code === 'LIBRARY_QUOTA_EXCEEDED' && (error as { status?: number }).status === 413,
     );
     assert.equal(inserted.some((entry) => (entry as { table?: unknown }).table === assetVersions), false);
     assert.equal(inserted.some((entry) => (entry as { table?: unknown }).table === assets), false);
+    assert.ok(library.trace.some((entry) => entry.startsWith('put:')));
+    assert.equal(library.files.size, 0);
+    assert.deepEqual([...storage.objects.keys()], [shared]);
+    assert.equal(storage.objects.get(shared)?.bytes.toString(), 'shared');
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
@@ -149,4 +162,15 @@ test('media-generate skips a live claim without releasing its generation hold', 
   } as never, 'generate_media', { jobId, workspaceId: WID_A });
   assert.equal(result.skipped, true);
   assert.equal(executes, 1, 'claim locking SQL ran, but no reservation release SQL was issued');
+});
+
+test('observe-only thumbnail rendering failures remain silent', async () => {
+  const warnings: string[] = [];
+  const thumbnails = generationThumbnails({
+    libraryQuotaHardBlockEnabled: false,
+    logger: { warn: (message: string) => warnings.push(message) },
+  } as never, WID_A);
+  await thumbnails.prepare('test.png', 'a'.repeat(64), { modality: 'image', mimeType: 'image/png' } as never,
+    async () => { throw new Error('Render failed'); });
+  assert.deepEqual(warnings, []);
 });

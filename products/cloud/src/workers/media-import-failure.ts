@@ -63,6 +63,7 @@ export async function failMediaImport(
   payload: MediaIngestPayloadMap['upload_commit' | 'url_fetch'],
   error: unknown,
   downloading = false,
+  quotaClaimToken?: string,
 ): Promise<never> {
   const kind = classifyImportFailure(error, downloading);
   const now = new Date();
@@ -78,28 +79,36 @@ export async function failMediaImport(
   const upload = 'uploadId' in payload;
   const message = error instanceof Error ? error.message : upload ? 'Upload commit failed' : 'URL import failed';
   const errorCode = isCloudError(error) ? error.code : upload ? 'UPLOAD_COMMIT_FAILED' : 'URL_FETCH_FAILED';
-  await Promise.all([
-    ...(upload ? [
-      deps.db
-        .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now }))
-        .where(and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId))),
-    ] : []),
-    deps.db
-      .update(jobs)
-      .set(
-        asUpdate(jobs, {
-          state: 'failed',
-          stage: 'failed',
-          failureStage: upload ? 'upload_commit' : 'url_fetch',
-          errorCode,
-          errorMessage: message,
-          terminalAt: now,
-          updatedAt: now,
-        }),
-      )
-      .where(jobScope),
-  ]);
+  const ticketScope = upload
+    ? and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId))
+    : undefined;
+  const ticketFailure = asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now });
+  const jobFailure = asUpdate(jobs, {
+    state: 'failed',
+    stage: 'failed',
+    failureStage: upload ? 'upload_commit' : 'url_fetch',
+    errorCode,
+    errorMessage: message,
+    terminalAt: now,
+    updatedAt: now,
+  });
+  if (upload && quotaClaimToken && errorCode === 'LIBRARY_QUOTA_EXCEEDED') {
+    // A replacement worker may own or have completed this upload. Match the commit's
+    // ticket -> job lock order and roll back both writes if this claim is stale.
+    await deps.db.transaction(async (tx) => {
+      const [ticket] = await tx.update(uploadTickets).set(ticketFailure)
+        .where(and(ticketScope, eq(uploadTickets.state, 'processing'))).returning({ id: uploadTickets.id });
+      if (!ticket) throw new TerminalMediaJobError(message, error, true);
+      const [job] = await tx.update(jobs).set(jobFailure)
+        .where(and(jobScope, eq(jobs.claimToken, quotaClaimToken), eq(jobs.state, 'running'))).returning({ id: jobs.id });
+      if (!job) throw new TerminalMediaJobError(message, error, true);
+    });
+  } else {
+    await Promise.all([
+      ...(upload ? [deps.db.update(uploadTickets).set(ticketFailure).where(ticketScope)] : []),
+      deps.db.update(jobs).set(jobFailure).where(jobScope),
+    ]);
+  }
   // A notification outage must not retry a job whose terminal state is already committed.
   await Promise.allSettled([
     deps.eventBus.publish(jobChannel(payload.jobId), {
