@@ -75,7 +75,10 @@ const template = (id: string, title: string): GameCard => ({
 function render(
   promptText?: string,
   gameTemplate?: GameCard,
-  overrides?: { attachments?: SuperAgentResourceAttachment[]; runtimes?: AgentRuntimeInfo[]; selection?: AgentSelection; key?: number; mode?: 'game' | 'image' | 'motion' | null },
+  overrides?: {
+    attachments?: SuperAgentResourceAttachment[];
+    landing?: import('./optimisticHandoff').SuperAgentDraftSeed['landing'];
+    runtimes?: AgentRuntimeInfo[]; selection?: AgentSelection; key?: number; mode?: 'game' | 'image' | 'motion' | null },
 ) {
   const id = seedId++;
   const onSend = vi.fn(async () => true);
@@ -96,7 +99,7 @@ function render(
           viewerOpen={false}
           counts={null}
           attachments={overrides?.attachments ?? []}
-          {...(promptText !== undefined ? { draftSeed: { id, text: promptText } } : {})}
+          {...(promptText !== undefined ? { draftSeed: { id, text: promptText, landing: overrides?.landing } } : {})}
           {...(gameTemplate ? { gameTemplateSeed: { id, game: gameTemplate } } : {})}
           agents={[]}
           {...(overrides?.runtimes ? { runtimes: overrides.runtimes } : {})}
@@ -839,4 +842,18 @@ it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s whil
   } finally {
     unsubscribe();
   }
+});
+
+it.each(['typing', 'empty', 'ordinary'])('checks the live composer at landing commit for %s', async scenario => {
+  cloudState.guest = false;
+  const accept = vi.fn((occupied: boolean) => !occupied);
+  const shared = { key: 88, mode: null };
+  render(scenario === 'typing' || scenario === 'ordinary' ? 'Existing' : undefined, undefined, shared);
+  await flush();
+  const editor = container!.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  render('Incoming', undefined, { ...shared, landing: scenario === 'ordinary' ? undefined : { accept, attachments: [] } });
+  await flush();
+  if (scenario === 'ordinary') expect(accept).not.toHaveBeenCalled();
+  else expect(accept).toHaveBeenCalledExactlyOnceWith(scenario !== 'empty');
+  expect(editor.textContent).toBe(scenario === 'typing' ? 'Existing' : 'Incoming');
 });

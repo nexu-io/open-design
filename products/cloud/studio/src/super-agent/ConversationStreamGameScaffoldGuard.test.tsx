@@ -4,58 +4,23 @@
 // - Explicit template remixes still pre-scaffold (built-in Game templates even when signed out;
 //   external Game, Design, and Motion templates gated on engineReadyForScaffold).
 // - Failed external Game template sends clean up the draft and suppress game_create_result.
+import { trackedEvents, container, root, flush, renderForSubmit, clickSend, pickHomeCard } from './conversationSubmit.testHarness';
 import { isTemplateCatalogRequest, typeInComposer } from './motionComposer.test-utils';
 import { registerMotionMediaTests } from './motionMedia.test-utils';
 import { act, useState } from 'react';
 import { $getRoot, getNearestEditorFromDOMNode, UNDO_COMMAND } from 'lexical';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
 import type { LocalAgent } from '../../../shared/local-agents';
-import type { SuperAgentChat, SuperAgentDesignModuleId, SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { designClient } from '../design/designClient';
-import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
 import { I18nProvider } from '../i18n/I18n';
 import * as gameCatalog from '../motion/game/gameCatalog';
 import * as gameCatalogRuntime from '../motion/game/gameCatalogRuntime';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { canPreScaffoldForEngine, ConversationStream, isExplicitNoCreateAdvisoryPrompt } from './ConversationStream';
-import type { SuperAgentCreationModeId } from './ModeComposerControls';
 import { getStudioRandomInspirations } from './studioPromptStarters';
 
-const trackedEvents: { event: string; properties: Record<string, unknown> }[] = [];
-vi.mock('../motion/tracking', () => ({
-  trackMotion: vi.fn(async (event: string, properties: Record<string, unknown>) => {
-    trackedEvents.push({ event, properties });
-    return 'queued';
-  }),
-}));
-
-const { loadReportingTransport } = await import('../motion/reporting');
-await loadReportingTransport();
-
-let container: HTMLDivElement | null = null;
-let root: Root | null = null;
-
-const flush = async () => {
-  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-};
-
-beforeEach(() => {
-  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-  trackedEvents.length = 0;
-  vi.stubGlobal('IntersectionObserver', NearScreenIntersectionObserver);
-  container = document.body.appendChild(document.createElement('div'));
-  root = createRoot(container);
-});
-
-afterEach(() => {
-  if (root) act(() => { root!.unmount(); });
-  root = null;
-  container?.remove();
-  container = null;
-  vi.unstubAllGlobals();
-});
 
 it('canPreScaffoldForEngine allows ready/unknown engines and blocks offline, uninstalled, or signed-out engines', () => {
   const readyCodex = { id: 'codex', installed: true, auth: 'signed-in' as const };
@@ -71,106 +36,6 @@ it('canPreScaffoldForEngine allows ready/unknown engines and blocks offline, uni
   expect(canPreScaffoldForEngine({ runtimeOnline: true, agents: [readyCodex], engine: 'codex' })).toBe(true);
   expect(canPreScaffoldForEngine({ runtimeOnline: true, agents: [unknownClaude], engine: 'claude' })).toBe(true);
 });
-
-let nextDraftSeedId = 1;
-
-// Reflect the workspace's attachment updates while Send is in flight, including draft restoration.
-function WithAttachments(props: React.ComponentProps<typeof ConversationStream>) {
-  const [attachments, setAttachments] = useState(props.attachments);
-  return <ConversationStream {...props} attachments={attachments} onAttachmentsChange={next => {
-    setAttachments(next);
-    props.onAttachmentsChange(next);
-  }} />;
-}
-
-function renderForSubmit(options: {
-  agents: LocalAgent[];
-  engine: string;
-  onSendResult: boolean;
-  chat?: SuperAgentChat;
-  requestedMode?: SuperAgentCreationModeId | null;
-  requestedModeExplicit?: boolean;
-  onUpdateQueued?: React.ComponentProps<typeof ConversationStream>['onUpdateQueued'];
-  requestedDesignModule?: SuperAgentDesignModuleId;
-  attachments?: SuperAgentResourceAttachment[];
-  promptText?: string;
-  draftSeed?: {
-    text: string;
-    mode?: SuperAgentCreationModeId;
-    hiddenInstructions?: string;
-    motionOptions?: { aspect?: '16:9' | '9:16' | '1:1' | '4:5'; duration?: '5s' | '10s' | '15s' | '20s' | '30s' };
-  };
-  gameTemplateSeed?: { id: number; game: GameCard };
-}) {
-  const sends: { text: string; meta?: Record<string, unknown> }[] = [];
-  const errors: string[] = [];
-  const draftSeedId = nextDraftSeedId++;
-  const resolvedDraftSeed = options.draftSeed
-    ? { id: draftSeedId, ...options.draftSeed }
-    : options.promptText !== undefined
-      ? { id: draftSeedId, text: options.promptText }
-      : undefined;
-  const onError = vi.fn((msg: string) => { errors.push(msg); });
-  const onAttachmentsChange = vi.fn();
-  act(() => {
-    root!.render(
-      <I18nProvider initialLocale="en">
-        <WithAttachments
-          key={draftSeedId}
-          active
-          chat={options.chat ?? null}
-          requestedMode={options.requestedMode === undefined ? 'game' : options.requestedMode}
-          requestedDesignModule={options.requestedDesignModule ?? null}
-          requestedModeExplicit={options.requestedModeExplicit}
-          onUpdateQueued={options.onUpdateQueued}
-          loading={false}
-          loadFailed={false}
-          sending={false}
-          sidebarOpen={false}
-          viewerOpen={false}
-          counts={null}
-          attachments={options.attachments ?? []}
-          {...(resolvedDraftSeed ? { draftSeed: resolvedDraftSeed } : {})}
-          {...(options.gameTemplateSeed ? { gameTemplateSeed: options.gameTemplateSeed } : {})}
-          agents={options.agents}
-          selection={{ engine: options.engine, model: 'default', reasoning: 'default' }}
-          permissionMode="auto"
-          onRetryLoad={vi.fn()}
-          onOpenSidebar={vi.fn()}
-          onToggleViewer={vi.fn()}
-          onRenameChat={vi.fn()}
-          onChangeSelection={vi.fn()}
-          onChangePermissionMode={vi.fn()}
-          onSend={async (text, meta) => {
-            sends.push({ text, meta: meta as Record<string, unknown> });
-            return options.onSendResult;
-          }}
-          onStop={vi.fn()}
-          onApprove={vi.fn()}
-          onAttachmentsChange={onAttachmentsChange}
-          onOpenArtifactId={vi.fn()}
-          onOpenFilePath={vi.fn()}
-          onOpenWebUrl={vi.fn()}
-          onCopyText={vi.fn()}
-          onOpenAgentSettings={vi.fn()}
-          onOpenMcp={vi.fn()}
-          onError={onError}
-        />
-      </I18nProvider>,
-    );
-  });
-  return { sends, errors, onError, onAttachmentsChange };
-}
-
-async function clickSend() {
-  await flush();
-  const sendBtn = container!.querySelector<HTMLButtonElement>('.om-sa-send-btn');
-  expect(sendBtn).toBeTruthy();
-  expect(sendBtn!.disabled).toBe(false);
-  await act(async () => { sendBtn!.click(); });
-  await flush();
-  await flush();
-}
 
 it('replaces a Design template at the attachment limit without dropping any files', async () => {
   const replacement = { kind: 'design-template', id: 'new', title: 'New design', scenario: 'prototype' } as const;
@@ -240,17 +105,6 @@ it.each(['untouched', 'edited', 'undone'] as const)('shuffles only the untouched
   }
   expect(sends).toHaveLength(0);
 });
-
-async function pickHomeCard(label: string) {
-  const cards = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')];
-  const card = cards.find(item => item.textContent?.includes(label));
-  expect(card).toBeTruthy();
-  await act(async () => { card!.click(); });
-  await flush();
-  expect(container!.querySelector('.om-sa-home')).toBeTruthy();
-  expect(container!.querySelectorAll('.om-sa-prompt-starter-card')).toHaveLength(4);
-  expect(container!.querySelector('.om-sa-composer-top-bar, .om-sa-active-mode-pill')).toBeNull();
-}
 
 it('preserves manual text and files, clearing the home remix when another example is picked', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));

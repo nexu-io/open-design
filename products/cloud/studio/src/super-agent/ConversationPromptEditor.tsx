@@ -39,6 +39,7 @@ export type ConversationPromptEditorHandle = {
   clear: () => void;
   clearTrigger: () => void;
   getSnapshot: () => ComposerSnapshot;
+  hasLiveInput: () => boolean;
   setPlainText: (text: string) => void;
   appendPrompt: (prompt: string) => void;
   setStructuredContent: (
@@ -311,6 +312,14 @@ export const ConversationPromptEditor = forwardRef<
           anchorNode.setTextContent(nextText);
           anchorNode.select(tokenStart, tokenStart);
         });
+      },
+      hasLiveInput() {
+        const editor = editorRef.current;
+        if (!editor) return false;
+        // The DOM may already contain a trusted paste or IME composition before Lexical commits it.
+        if (editor.isComposing() || editor.getRootElement()?.textContent) return true;
+        const snapshot = serializeLexicalEditorState(editor.getEditorState());
+        return Boolean(snapshot.text || snapshot.mentions.length);
       },
       getSnapshot() {
         const editor = editorRef.current;

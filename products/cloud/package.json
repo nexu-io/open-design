@@ -30,7 +30,7 @@
     "package:test": "node scripts/test-package.mjs",
     "package:npm": "npm run build:studio && node scripts/package-npm.mjs",
     "prepare:account": "node --experimental-strip-types scripts/prepare-account.ts",
-    "build:studio": "node packages/game/src/locales/plugin.ts && npm run build:inline && npm run build:template-cards && vite build --config studio/vite.config.ts && node scripts/build-browser-export.mjs && node scripts/build-template-guide.mjs && node scripts/build-local-edit.mjs",
+    "build:studio": "node packages/game/src/locales/plugin.ts && npm run build:inline && npm run build:template-cards && vite build --config studio/vite.config.ts && node scripts/build-browser-export.mjs && node scripts/build-template-guide.mjs && node scripts/build-local-edit.mjs && node scripts/build-flow-capabilities.ts",
     "build:tracking": "tsc -p tracking/tsconfig.json",
     "typecheck:studio": "tsc -p studio/tsconfig.json",
     "design:tokens": "node --experimental-strip-types scripts/design-tokens.ts",

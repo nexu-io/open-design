@@ -340,3 +340,11 @@ it('falls back to the loaded catalog if account plan refresh stalls (OPEND-6700)
     vi.useRealTimers();
   }
 });
+
+it('can start Studio when the browser denies access to session storage', () => {
+  const read = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => { throw new Error('disabled'); });
+  try {
+    invalidateGatewayCache();
+    expect(peekCachedGateway()).toBeUndefined();
+  } finally { read.mockRestore(); }
+});
