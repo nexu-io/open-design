@@ -5,7 +5,7 @@ export default [
     exports: ["YEAR_END_CAMPAIGN", "campaignPlansAttribution", "campaignPricingHref", "campaignPricingUrl",
       "campaignRechargeUrl", "newCampaignEntryId", "pricingLinkTargetProps", "productCampaignSource", "publishUnlistedSource", "useBlackFridayActive"] },
   { from: "studio/src/motion/entitlementModalBus.ts", to: "./upgrade.ts",
-    exports: ["hasEntitlementModalListeners", "openEntitlementModal", "markExternalCheckoutPending", "isCloudWebMode", "useCloudWebMode"] },
+    exports: ["hasEntitlementModalListeners", "usesEmbeddedGuestSignIn", "openEntitlementModal", "markExternalCheckoutPending", "isCloudWebMode", "useCloudWebMode"] },
   { from: "studio/src/motion/entitlementAttribution.ts", to: "./attribution.ts",
     exports: ["readAccountPlan", "useCheckoutReturnRefresh", "rememberActiveTemplateAttribution", "clearActiveTemplateAttribution", "syncTemplateAttributionForProject", "resolveTemplateAttribution", "templateTrackingIds"] },
   { from: "studio/src/motion/upgradeRouting.ts", to: "./upgrade.ts", exports: ["openPlansDialogWith", "routeUpgradeClick"] },
