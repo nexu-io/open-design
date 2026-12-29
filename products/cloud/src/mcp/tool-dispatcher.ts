@@ -1,15 +1,13 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
 import { requireToolScopes } from './tool-scopes.ts';
+import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
+import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
 import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob } from './media-balance-result.ts';
 import { pilotGameToolError } from './tool-errors.ts';
 import { clearMediaBalanceCircuit, type MediaBalanceCircuitRedis } from '../services/media-balance-circuit.ts';
 import type { McpRecoveryReporter } from '../services/mcp-recovery-reporter.ts';
-import {
-  classifyMcpToolError,
-  resolveMcpToolTimeoutMs,
-  runWithMcpToolTimeout,
-} from './tool-timeout.ts';
+import { classifyMcpToolError, resolveMcpToolTimeoutMs, runWithMcpToolTimeout } from './tool-timeout.ts';
 import { activeSignupGrant, SIGNUP_GRANT_LOW_BALANCE_USD, signupGrantImageModel, signupGrantUpgradeUrl } from '../../shared/signup-grant.ts';
 import type { GenerationJob } from '../../shared/gateway.ts';
 import { publishApprovalMcpResult } from '../../shared/mcp-publish-approval.ts';
@@ -154,12 +152,12 @@ export interface McpDomainPorts {
     exportRequest(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     exportCancel(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
   };
-  catalog?: {
+  catalog?: ({
     listTemplates(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     getTemplate(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     listSkills(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     getSkill(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
-  };
+  } & SocialCatalogMcpPort);
   assets?: {
     handleAssetsUse(
       auth: AuthContext,
@@ -431,7 +429,7 @@ export class McpToolDispatcher {
     let accepted = false;
     const externalTool = ctx.externalGame?.definition;
     const definition = pilotTurn ? pilotTurnToolsByName.get(name)
-      : externalTool?.name === name ? externalTool : this.phase1ByName.get(name);
+      : externalTool?.name === name ? externalTool : name === externalSocialCatalogTool.name ? externalSocialCatalogTool : this.phase1ByName.get(name);
     // Studio's manual phase-one bridge checks project locks against the original arguments.
     const agentCall = pilotTurn || ctx.auth.entry === 'mcp' || ctx.externalGame;
     const argumentCategory = !agentCall && ctx.auth.entry === 'web' ? 'user' : 'product';
@@ -924,10 +922,12 @@ export class McpToolDispatcher {
           traceId: callTraceId(),
           ...(expectedRevision ? { expectedRevision } : {}),
         });
-        emitToolFinished('success', {
-          replayed: result.replayed === true,
-          workId: typeof result.projectId === 'string' ? result.projectId : undefined,
-        });
+        emitToolFinished('success', { replayed: result.replayed === true, workId: typeof result.projectId === 'string' ? result.projectId : undefined });
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      }
+      if (name === externalSocialCatalogTool.name) {
+        const result = publicToolResult(await dispatchExternalSocialCatalogTool(ctx.auth, this.ports.catalog, argsObj, () => { accepted = true; })) as Record<string, unknown>;
+        emitToolFinished('success');
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       }
 

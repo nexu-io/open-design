@@ -101,8 +101,8 @@ export async function motionApi<T>(path: string, init?: MotionApiRequestInit, pr
   const method = (fetchInit.method ?? 'GET').toUpperCase();
   const isMutating = method !== 'GET' && method !== 'HEAD';
 
-  // The public catalog can finish while the initial account identity is binding.
-  const publicCatalog = method === 'GET' && !projectId && /^\/template-catalog(?:\?|$)/.test(path);
+  // Public template catalogs can finish while the initial account identity is binding.
+  const publicCatalog = method === 'GET' && !projectId && /^\/(?:template-catalog|social-templates(?:\/[^/?#]+)?)(?:\?|$)/.test(path);
   let response = await diagnosticFetch(url, fetchInit);
   let body = await readJsonObject(response);
   if (

@@ -705,10 +705,8 @@ export function usePersonalAgentActions({
 
   const handleDeleteMemory = async (id: string) => {
     try {
-      const next = await odiRequest<PersonalAgentStateSnapshot>(
-        `personal-agent/memories/${encodeURIComponent(id)}`,
-        'DELETE',
-      );
+      const path = `personal-agent/memories/${encodeURIComponent(id)}`;
+      const next = await odiRequest<PersonalAgentStateSnapshot>(path, 'DELETE');
       setState(normalizeSnapshot(next, t));
       showToast(t('Memory removed'), 'info');
       return true;
@@ -723,8 +721,10 @@ export function usePersonalAgentActions({
       const next = await odiRequest<PersonalAgentStateSnapshot>('personal-agent/schedules', 'POST', input);
       applySnapshot(next);
       showToast(t('Follow-up created'), 'info');
+      return true;
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('Could not save follow-up.'), 'error');
+      return false;
     }
   };
 

@@ -36,8 +36,11 @@ import { trackV2ElementClicked, trackV2ElementViewed, trackV2SearchFinished } fr
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { loadDesignTemplateSummaries } from './composerCatalog';
+import { HomeSocialGrid } from './HomeSocialCard';
 import { HOME_FEATURED_HAPPYWAN_VIDEOS, HOME_FEATURED_IMAGES } from './homeFeaturedMedia';
 import { buildCinemaCardsByCategory, buildImageCardsByCategory } from './ModeResourceShowcase';
+import { useCardHoverVideo } from './useCardHoverVideo';
+import { useSocialTemplates } from './useSocialTemplates';
 import eclipsePoster from './art/home-hw-v097.webp';
 import dragonPoster from './art/home-hw-v107.webp';
 import '../motion/sceneDiscovery.css';
@@ -52,6 +55,7 @@ const categories = [
   { id: 'mobile-app', label: 'App prototype' },
   { id: 'prototype', label: 'Web page' },
   { id: 'deck', label: 'Slides' },
+  { id: 'social', label: 'Viral on Social' },
   { id: 'document', label: 'Document' },
   { id: 'webgl', label: 'WebGL' },
 ] as const;
@@ -197,12 +201,11 @@ type GalleryProps = {
   onTryPrompt?: (prompt: string) => void;
 };
 
-const HOVER_INTENT_MS = 150;
 const SEARCH_TRACK_DEBOUNCE_MS = 400;
 
 function mapCategoryToStudio(category: Category): NonNullable<Parameters<typeof trackV2ElementClicked>[1]>['studio'] {
   if (category === 'game') return 'game';
-  if (category === 'motion' || category === 'video') return 'motion';
+  if (category === 'motion' || category === 'video' || category === 'social') return 'motion';
   return 'design';
 }
 
@@ -211,6 +214,7 @@ function mapFilterToV2Category(filter: Filter): Parameters<typeof trackV2SearchF
     case 'recommended': return 'all';
     case 'game': return 'game';
     case 'motion': return 'motion';
+    case 'social':
     case 'video': return 'video';
     case 'prototype':
     case 'mobile-app': return 'prototype';
@@ -240,15 +244,7 @@ function PromptCard({ active, item, kind, position, onNavigate, withPrompt }: {
 }) {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const [card, setCard] = useState<HTMLButtonElement | null>(null);
-  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [reducedMotion, setReducedMotion] = useState(() =>
-    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
-  );
-  const [pageVisible, setPageVisible] = useState(() =>
-    typeof document === 'undefined' || document.visibilityState !== 'hidden',
-  );
   const title = t(item.title);
   const remix = t('Remix');
   // Curated templates list the model first, or the scene for model-independent prompts.
@@ -258,44 +254,7 @@ function PromptCard({ active, item, kind, position, onNavigate, withPrompt }: {
   const video = cinema?.video ?? community?.video;
   const poster = featuredPosters.get(item.id) ?? item.poster;
   const preview = featuredVideoPreviews.get(cinema?.id ?? item.id);
-  const near = useNearViewport(card, active && Boolean(video) && playing, {
-    rootSelector: '.om-sa-messages',
-    rootMargin: '0px',
-  });
-
-  const cancelHover = useCallback(() => {
-    if (hoverTimerRef.current !== null) {
-      clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
-    }
-  }, []);
-
-  const stopPlayback = useCallback(() => {
-    cancelHover();
-    setPlaying(false);
-  }, [cancelHover]);
-
-  useEffect(() => {
-    if (!active) stopPlayback();
-    return () => cancelHover();
-  }, [active, cancelHover, stopPlayback]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setReducedMotion(Boolean(query.matches));
-    sync();
-    query.addEventListener?.('change', sync);
-    return () => query.removeEventListener?.('change', sync);
-  }, []);
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const sync = () => setPageVisible(document.visibilityState !== 'hidden');
-    sync();
-    document.addEventListener('visibilitychange', sync);
-    return () => document.removeEventListener('visibilitychange', sync);
-  }, []);
+  const { showVideo, stopPlayback, interactionProps } = useCardHoverVideo(active, video, card);
 
   const applyPrompt = () => {
     stopPlayback();
@@ -315,27 +274,12 @@ function PromptCard({ active, item, kind, position, onNavigate, withPrompt }: {
       guideExample: { title, prompt, poster: item.referenceImage?.url ?? item.poster, posterAspect: community?.aspectRatio, clip: video },
     }));
   };
-  const showVideo = Boolean(active && playing && video && !reducedMotion && pageVisible && near);
   return (
     <Button
       ref={setCard}
       variant="plain" type="button" className="om-home-template-card om-hub-showcase-card"
       aria-label={`${remix} · ${title}`}
-      onPointerEnter={event => {
-        if (event.pointerType !== 'mouse' || !video || !active) return;
-        cancelHover();
-        hoverTimerRef.current = setTimeout(() => {
-          hoverTimerRef.current = null;
-          setPlaying(true);
-        }, HOVER_INTENT_MS);
-      }}
-      onPointerLeave={stopPlayback}
-      onFocus={() => {
-        if (!video || !active) return;
-        cancelHover();
-        setPlaying(true);
-      }}
-      onBlur={stopPlayback}
+      {...interactionProps}
       onClick={applyPrompt}
     >
       <span className="om-hub-showcase-media" aria-hidden="true">
@@ -428,6 +372,10 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
     showFirstPage: true, covered: false, firstPageSize: batch,
     firstPageOnly: filter !== 'motion' && !(filter === 'recommended' && query),
   });
+  const social = useSocialTemplates(locale, enabled, {
+    showFirstPage: true, firstPageSize: batch,
+    firstPageOnly: filter !== 'social' && !(filter === 'recommended' && query),
+  });
   const [designs, setDesigns] = useState<DesignTemplateSummary[] | null>(null);
   const [designError, setDesignError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -496,8 +444,11 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
     };
   }, [locale]);
 
+  const socialTemplates = social.catalog ?? social.firstPage?.items ?? null;
+  const socialVisible = Boolean((socialTemplates && socialTemplates.length > 0) || filter === 'social');
   const available = categories.filter(({ id }) => id === 'game' ? gamesEnabled
-    : id === 'motion' || id === 'image' || id === 'video' || designEnabled);
+    : id === 'social' ? socialVisible
+      : id === 'motion' || id === 'image' || id === 'video' || designEnabled);
   const needle = query.toLocaleLowerCase();
   const matches = (...fields: (string | undefined)[]) => !needle || fields.some(field => field?.toLocaleLowerCase().includes(needle));
   const size = filter === 'recommended' ? 8 : limit;
@@ -537,6 +488,24 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
         </div>,
       };
     }
+    if (id === 'social') {
+      const list = (socialTemplates ?? []).filter(item =>
+        matches(item.id, item.title, item.tagline, item.summary, item.badge, item.useWhen, ...item.tags),
+      );
+      return {
+        count: list.length,
+        pending: !socialTemplates && !social.failed,
+        retry: social.failed ? social.retry : undefined,
+        grid: (
+          <HomeSocialGrid
+            active={active}
+            items={list.slice(0, size)}
+            locale={locale}
+            onTrackClick={(templateId, position) => trackGalleryTemplateClick('social', templateId, position)}
+          />
+        ),
+      };
+    }
     if (id === 'motion') {
       const templates = motion.catalog ?? motion.firstPage?.items;
       const list = (templates ?? []).filter(item => matches(item.title, item.authorName, item.author, item.brand));
@@ -565,11 +534,23 @@ export function HomeTemplateGallery(props: GalleryProps) {
   const { t } = useI18n();
   const titleId = useId();
   const [section, setSection] = useState<HTMLElement | null>(null);
-  const [filter, setFilter] = useState<Filter>('recommended');
+  const [directSocialPreview] = useState(() =>
+    typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).get('preview') === 'social',
+  );
+  const [filter, setFilter] = useState<Filter>(directSocialPreview ? 'social' : 'recommended');
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(batch);
   const near = useNearViewport(section, active, { rootMargin: '360px' });
-  const [started, setStarted] = useState(false);
+  const [started, setStarted] = useState(directSocialPreview);
+  useEffect(() => {
+    if (!directSocialPreview || !section) return;
+    const frame = requestAnimationFrame(() => {
+      section.scrollIntoView?.({ block: 'start' });
+      section.querySelector<HTMLElement>('[data-tab-id="social"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [directSocialPreview, section]);
   useEffect(() => { if (near && section) setStarted(true); }, [near, section]);
   useEffect(() => {
     if (!active || !started) return;

@@ -13,13 +13,19 @@ import { CloudError } from '../contracts/errors.ts';
 import type { DbExecutor } from '../db/client.ts';
 import { projects } from '../db/schema/projects.ts';
 import type { CatalogPort } from './catalog-service.ts';
+import type { PrismSocialCatalog } from './prism-social-catalog.ts';
 import { loadProjectOrThrow } from './project-files-service.ts';
 
-export type MotionAttachmentCatalogSource = { catalog: Pick<CatalogPort, 'getTemplate'>; runtimeRoot: string };
+export type MotionAttachmentCatalogSource = {
+  catalog: Pick<CatalogPort, 'getTemplate'>;
+  socialCatalog?: Pick<PrismSocialCatalog, 'getRecipeTemplate'>;
+  runtimeRoot: string;
+};
 
 export type MotionAttachmentCatalog = {
   skill(id: string): Promise<{ title: string; technique?: string; repository?: string } | null>;
   template(id: string): Promise<{ title: string } | null>;
+  socialTemplate(id: string): Promise<{ title: string } | null>;
 };
 
 export function motionAttachmentCatalog(source: () => MotionAttachmentCatalogSource | undefined): MotionAttachmentCatalog {
@@ -44,6 +50,17 @@ export function motionAttachmentCatalog(source: () => MotionAttachmentCatalogSou
         return { title: (await catalog.getTemplate(id)).title };
       } catch (error) {
         // An unknown or malformed template ID is not there; any other failure is the catalog's.
+        if (error instanceof CloudError && (error.status === 404 || error.status === 400)) return null;
+        throw error;
+      }
+    },
+    async socialTemplate(id) {
+      const { socialCatalog } = bound();
+      if (!socialCatalog) return null;
+      try {
+        const record = await socialCatalog.getRecipeTemplate(id);
+        return record ? { title: record.card.title } : null;
+      } catch (error) {
         if (error instanceof CloudError && (error.status === 404 || error.status === 400)) return null;
         throw error;
       }

@@ -1,4 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { DrawerIntent, GuestSettings, GuestView } from './useOdiGuestLogin';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import {
@@ -41,6 +42,10 @@ export type PersonalAgentDrawerProps = {
   isPaused: boolean;
   proactivePushEnabled: boolean;
   showProactiveUpdates: boolean;
+  drawerDraft?: DrawerIntent | null;
+  onGuestView?: (tab: GuestView) => void;
+  savingSettings?: boolean;
+  onSaveSettings?: (patch: GuestSettings) => void;
   drawerTab: DrawerTab;
   onChangeTab: (tab: DrawerTab) => void;
   onClose: () => void;
@@ -71,7 +76,7 @@ export type PersonalAgentDrawerProps = {
   schedules: PersonalAgentScheduledTask[];
   scheduleComposerOpen: boolean;
   onToggleScheduleComposer: (open: boolean) => void;
-  onCreateSchedule: (input: PersonalAgentScheduleCreateInput) => Promise<void>;
+  onCreateSchedule: (input: PersonalAgentScheduleCreateInput) => Promise<boolean | void>;
   onUpdateSchedule: (id: string, patch: PersonalAgentSchedulePatchInput) => Promise<void>;
   onRunScheduleNow: (id: string) => Promise<void>;
   onDeleteSchedule: (id: string) => Promise<void>;
@@ -82,6 +87,10 @@ export function PersonalAgentDrawer({
   isPaused,
   proactivePushEnabled,
   showProactiveUpdates,
+  drawerDraft,
+  onGuestView,
+  savingSettings,
+  onSaveSettings,
   drawerTab,
   onChangeTab,
   onClose,
@@ -118,13 +127,35 @@ export function PersonalAgentDrawer({
   onDeleteSchedule,
 }: PersonalAgentDrawerProps) {
   const { t } = useI18n();
-  const [editingPersona, setEditingPersona] = useState(false);
+  const guestEmpty = onGuestView && drawerTab !== 'customize' ? (
+    <div className="om-pa-drawer-empty">
+      <p className="om-pa-muted-empty">
+        {{
+          activity: t('Sign in to track each task and pick up where you left off.'),
+          files: t('Sign in to find and download the files Odi created for you.'),
+          memory: t('Sign in so Odi can remember your preferences across conversations.'),
+          schedules: t('Sign in to manage your follow-ups and review past results.'),
+        }[drawerTab]}
+      </p>
+      <Button variant="plain" type="button" className="om-pa-save-btn" onClick={() => onGuestView(drawerTab)}>
+        {t('Sign in')}
+      </Button>
+    </div>
+  ) : null;
+  const settingsDraft = drawerDraft?.tab === 'customize' ? drawerDraft.input : undefined;
+  const [draftName, setDraftName] = useState(settingsDraft?.name ?? nameDraft);
+  const [draftPush, setDraftPush] = useState(settingsDraft?.proactivePushEnabled ?? proactivePushEnabled);
+  const [editingPersona, setEditingPersona] = useState(Boolean(settingsDraft?.persona));
   const rawPersona = state?.profile.persona || DEFAULT_PERSONAL_AGENT_PERSONA;
   const isStockPersona = isStockPersonalAgentPersona(rawPersona, displayName);
   const personaText = isStockPersona
     ? t(DEFAULT_STOCK_PERSONA_TEMPLATE, { name: displayName })
     : rawPersona;
-  const [personaDraft, setPersonaDraft] = useState(personaText);
+  const [personaDraft, setPersonaDraft] = useState(settingsDraft?.persona ?? personaText);
+  const changes: GuestSettings = {};
+  if (draftName.trim() !== nameDraft) changes.name = draftName.trim();
+  if (editingPersona && personaDraft.trim() !== personaText.trim()) changes.persona = personaDraft.trim();
+  if (showProactiveUpdates && draftPush !== proactivePushEnabled) changes.proactivePushEnabled = draftPush;
   const [personaBusy, setPersonaBusy] = useState(false);
 
   const tabsId = useId();
@@ -367,7 +398,11 @@ export function PersonalAgentDrawer({
         </span>
       </div>
 
-      {drawerTab === 'activity' && (
+      {onGuestView && (drawerTab === 'activity' || drawerTab === 'files' || drawerTab === 'memory') && (
+        <div className="om-pa-drawer-body">{guestEmpty}</div>
+      )}
+
+      {!onGuestView && drawerTab === 'activity' && (
         <PersonalAgentDrawerActivityTab
           state={state}
           busySessionId={busySessionId}
@@ -380,7 +415,7 @@ export function PersonalAgentDrawer({
         />
       )}
 
-      {drawerTab === 'files' && (
+      {!onGuestView && drawerTab === 'files' && (
         <PersonalAgentDrawerFilesTab
           filesList={filesList}
           onOpenFile={openFile}
@@ -391,7 +426,7 @@ export function PersonalAgentDrawer({
         />
       )}
 
-      {drawerTab === 'memory' && (
+      {!onGuestView && drawerTab === 'memory' && (
         <PersonalAgentDrawerMemoryTab
           state={state}
           compacting={compacting}
@@ -407,6 +442,7 @@ export function PersonalAgentDrawer({
 
       {drawerTab === 'schedules' && (
         <PersonalAgentSchedulesView
+          guestEmpty={guestEmpty}
           schedules={schedules}
           composerOpen={scheduleComposerOpen}
           onToggleComposer={onToggleScheduleComposer}
@@ -463,7 +499,7 @@ export function PersonalAgentDrawer({
                   aria-label={t('Persona')}
                   onChange={(e) => setPersonaDraft(e.target.value)}
                 />
-                <div className="om-pa-persona-editor-foot">
+                {!onSaveSettings && <div className="om-pa-persona-editor-foot">
                   <Button
                     variant="plain"
                     type="button"
@@ -473,7 +509,7 @@ export function PersonalAgentDrawer({
                   >
                     {t('Save')}
                   </Button>
-                </div>
+                </div>}
               </div>
             ) : (
               <p className="om-pa-persona-prose">{personaText}</p>
@@ -496,10 +532,10 @@ export function PersonalAgentDrawer({
             <input
               type="text"
               className="om-pa-field-input"
-              value={nameDraft}
+              value={onSaveSettings ? draftName : nameDraft}
               aria-label={t('Edit assistant name')}
-              onChange={(e) => onNameDraftChange(e.target.value)}
-              onBlur={onRenameCommit}
+              onChange={(e) => (onSaveSettings ? setDraftName : onNameDraftChange)(e.target.value)}
+              onBlur={onSaveSettings ? undefined : onRenameCommit}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
@@ -512,10 +548,24 @@ export function PersonalAgentDrawer({
                 <span className="om-pa-setting-label">{t('Proactive updates')}</span>
                 <Toggle
                   label={t('Proactive updates')}
-                  checked={proactivePushEnabled}
-                  onChange={onToggleProactivePush}
+                  checked={onSaveSettings ? draftPush : proactivePushEnabled}
+                  onChange={onSaveSettings ? setDraftPush : onToggleProactivePush}
                 />
               </div>
+            </div>
+          )}
+
+          {onSaveSettings && (
+            <div className="om-pa-persona-editor-foot">
+              <Button
+                variant="plain"
+                type="button"
+                className="om-pa-save-btn"
+                disabled={savingSettings || !draftName.trim() || (editingPersona && !personaDraft.trim()) || !Object.keys(changes).length}
+                onClick={() => onSaveSettings(changes)}
+              >
+                {t('Save')}
+              </Button>
             </div>
           )}
 

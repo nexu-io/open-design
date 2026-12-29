@@ -2759,7 +2759,7 @@ describe('Cloud API Entrypoint — Health Probes', () => {
 describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstrap', () => {
   it('offers workspace media and owned games to external OpenGame clients independently of Pilot', async (t) => {
     const { app, authStore, config, db, gateway, eventBus, storage, library } = createApiFixture({ config: { APP_PRODUCT: 'opengame', AUTH_MODE: 'oidc' } });
-    const names = ['openmotion_media_use', 'openmotion_assets_use', 'opendesign_project_read', 'opendesign_project_write', 'opendesign_file_read', 'opendesign_file_write', 'opendesign_studio_action', 'opendesign_verify', 'opendesign_present'];
+    const names = ['openmotion_media_use', 'openmotion_assets_use', 'opendesign_project_read', 'opendesign_project_write', 'opendesign_file_read', 'opendesign_file_write', 'opendesign_studio_action', 'opendesign_verify', 'opendesign_present', 'opendesign_catalog'];
     for (const path of ['/api/health', '/motion-api/health']) {
       const health = await (await app.request(path)).json();
       assert.equal(health.mcp.protocol, 1);

@@ -9,6 +9,7 @@ import { agentGuide, buildCloudIntegrationInfo } from '../../shared/integration.
 import { providerSettingsPreview } from '../../shared/workspace-url.ts';
 import { assetLibraryTool } from '../../shared/cloud-asset-tools.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
+import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts';
 import { renderCloudInstallGuide } from '../../src/services/cloud-onboarding.ts';
 import { externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { cloudMcpCapabilities, cloudMcpClientComparison, cloudMcpFaq } from '../../studio/src/motion/mcpCloudGuide.ts';
@@ -29,7 +30,7 @@ test('hosted OpenGame handbook matches discovery and demonstrates a guarded save
   const reference = readFileSync(new URL('../../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
   const hosted = reference.split('### Hosted OpenGame\n')[1].split('\n## ')[0];
   const documentedNames = [...hosted.matchAll(/^\| `([\w]+)` \|/gm)].map(match => match[1]);
-  assert.deepEqual(documentedNames.sort(), [...externalGameTools, ...externalMediaTools].map(tool => tool.name).sort());
+  assert.deepEqual(documentedNames.sort(), [...externalGameTools, ...externalMediaTools, ...externalCatalogTools].map(tool => tool.name).sort());
   const calls = [...hosted.matchAll(/^(opendesign_\w+)\((.+)\)$/gm)].map(([, name, json]) => {
     const args = JSON.parse(json);
     const tool = externalGameTools.find(tool => tool.name === name)!;
@@ -56,7 +57,7 @@ test('hosted OpenGame handbook matches discovery and demonstrates a guarded save
 
   const locales = JSON.parse(readFileSync(new URL('../../studio/src/i18n/mcp-migration-ui.json', import.meta.url), 'utf8'));
   for (const locale of NON_ENGLISH_LOCALES) {
-    for (const tool of externalGameTools) assert.ok(locales[locale][tool.description]?.trim(), `${locale}: ${tool.name}`);
+    for (const tool of [...externalGameTools, ...externalCatalogTools]) assert.ok(locales[locale][tool.description]?.trim(), `${locale}: ${tool.name}`);
   }
 });
 

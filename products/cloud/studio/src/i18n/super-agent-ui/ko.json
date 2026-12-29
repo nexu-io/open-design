@@ -1994,5 +1994,10 @@
   "Interactive 3D WebGL Hero Canvas": "인터랙티브 3D WebGL 히어로 캔버스",
   "Loading interactive 3D WebGL hero template…": "3D WebGL 히어로 템플릿을 불러오는 중…",
   "Your **Interactive 3D WebGL Canvas** is live on the right—move your pointer across the stage to test the real-time shader response, then tune colors and motion for your brand.": "오른쪽에 **인터랙티브 3D WebGL 캔버스**가 실행 중입니다. 포인터를 움직여 실시간 셰이더 반응을 확인하고 브랜드에 맞게 색상과 모션을 조정해 보세요.",
-  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "이 인터랙티브 3D WebGL 장면을 내 브랜드 컬러, 헤드라인, 모션 감각에 맞게 커스터마이즈해 주세요."
+  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "이 인터랙티브 3D WebGL 장면을 내 브랜드 컬러, 헤드라인, 모션 감각에 맞게 커스터마이즈해 주세요.",
+  "Viral on Social": "SNS 인기",
+  "Social template": "SNS 템플릿",
+  "Creative notes (optional)": "크리에이티브 메모 (선택)",
+  "Leave blank to follow the template, or describe your twist": "비워 두면 템플릿 그대로 제작되며, 원하는 변형을 적을 수도 있습니다",
+  "Create a video using the “{title}” template.": "“{title}” 템플릿으로 영상을 만들어 주세요."
 }

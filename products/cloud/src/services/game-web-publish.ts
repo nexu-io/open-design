@@ -28,13 +28,18 @@ export function publicationRecord(
   origin: string,
   projectId = row.gameId,
   entryPath = 'index.html',
+  shellBaseUrl?: string,
 ): WebPublicationRecord {
   const encodedEntry = entryPath.split('/').map(encodeURIComponent).join('/');
+  const publicShareUrl =
+    kind === 'game' && shellBaseUrl
+      ? `${shellBaseUrl.replace(/\/$/, '')}/${encodeURIComponent(row.slug)}`
+      : `${origin}/share/${kind}/${row.slug}/${encodedEntry}`;
   return {
     schemaVersion: 1, targetKind: kind, targetId: projectId, projectId, cloudProjectId: row.id,
     name: row.title, filePath: entryPath, entryPath, workspaceId: row.workspaceId,
     ownerMemberId: row.ownerId, resourceId: row.id, sourceFileId: projectId, sourceKey: projectId,
-    slug: row.slug, status: row.status, url: row.status === 'published' ? `${origin}/share/${kind}/${row.slug}/${encodedEntry}` : null,
+    slug: row.slug, status: row.status, url: row.status === 'published' ? publicShareUrl : null,
     sourceRevision: row.frozenRevision, version: row.version, versionId: row.frozenRevision,
     publishedAt: row.publishedAt.getTime(), updatedAt: row.updatedAt.getTime(), fileCount: row.fileCount, totalBytes: row.totalBytes,
   };
@@ -48,6 +53,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
   readonly kind = 'share' as const;
   readonly files: GameBundleFiles;
   readonly origin: string;
+  private readonly shareShellBaseUrl?: string;
   private readonly projects: GameProjectReadPort;
   private readonly store: GamePublicationStore;
   private readonly retire?: (projectId: string) => Promise<void>;
@@ -58,7 +64,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
   private readonly inFlightAssetReads = new Map<string, Promise<{ data: Buffer; etag: string }>>();
   constructor(options: {
     files: GameBundleFiles; projects: GameProjectReadPort; store: GamePublicationStore;
-    origin: string; retire?: (projectId: string) => Promise<void>;
+    origin: string; shareShellBaseUrl?: string; retire?: (projectId: string) => Promise<void>;
     cloudTracking?: CloudTrackingHandle;
     analytics?: WebFallbackAnalyticsOptions;
   }) {
@@ -66,6 +72,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
     this.projects = options.projects;
     this.store = options.store;
     this.origin = new URL(options.origin).origin;
+    this.shareShellBaseUrl = options.shareShellBaseUrl?.replace(/\/$/, '');
     this.retire = options.retire;
     this.cloudTracking = options.cloudTracking;
     this.analytics = options.analytics;
@@ -90,7 +97,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
     return project;
   }
 
-  async status(auth: AuthContext, id: string, revision?: string): Promise<WebPublishStatusResponse> {
+  async status(auth: AuthContext, id: string, revision?: string, shellBaseUrl?: string): Promise<WebPublishStatusResponse> {
     const game = await this.project(auth, id);
     const owner = { workspaceId: game.workspaceId, ownerId: game.ownerUserId };
     const row = await this.store.byGame(id, owner);
@@ -99,7 +106,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
       ownerUserId: row.ownerId,
       visibility: game.visibility,
     })) throw forbidden();
-    const active = row ? publicationRecord(row, 'game', this.origin) : null;
+    const active = row ? publicationRecord(row, 'game', this.origin, row.gameId, 'index.html', shellBaseUrl ?? this.shareShellBaseUrl) : null;
     const list = active ? [active] : [];
     const latest = row ? await this.files.inspect(game, false, 'web', undefined, revision) : null;
     const current = row && latest && row.frozenRevision === latest.revision
@@ -142,6 +149,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
     id: string,
     mode: 'publish' | 'new_link' | 'resume' | 'stop',
     pinnedRevision?: string,
+    shellBaseUrl?: string,
   ) {
     const game = await this.project(auth, id, true);
     const owner = { workspaceId: game.workspaceId, ownerId: game.ownerUserId };
@@ -154,7 +162,13 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
     const revision = mode === 'publish' || mode === 'new_link'
       ? (await this.files.inspect(game, false, 'web', undefined, pinnedRevision)).revision
       : undefined;
-    return { digest: cloudPublicationDigest(row), revision, publication: row ? publicationRecord({ ...row, status: 'published' }, 'game', this.origin).url ?? undefined : undefined };
+    return {
+      digest: cloudPublicationDigest(row),
+      revision,
+      publication: row
+        ? publicationRecord({ ...row, status: 'published' }, 'game', this.origin, row.gameId, 'index.html', shellBaseUrl ?? this.shareShellBaseUrl).url ?? undefined
+        : undefined,
+    };
   }
 
   async change(
@@ -163,7 +177,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
     mode: 'publish' | 'new_link' | 'resume' | 'stop',
     expectedRevision?: string,
     expectedPublication?: string,
-    options?: { pinRevision?: boolean },
+    options?: { pinRevision?: boolean; shellBaseUrl?: string },
   ) {
     const game = await this.project(auth, id, true);
     const owner = { workspaceId: game.workspaceId, ownerId: game.ownerUserId };
@@ -203,7 +217,7 @@ export class GameWebPublishService implements GameShareSnapshotPort, GamePlayCon
         version: (previous?.version ?? 0) + 1, fileCount: snapshot.fileCount, totalBytes: snapshot.totalBytes,
       };
     }, owner);
-    const publication = publicationRecord(next, 'game', this.origin);
+    const publication = publicationRecord(next, 'game', this.origin, next.gameId, 'index.html', options?.shellBaseUrl ?? this.shareShellBaseUrl);
     if ((mode === 'publish' && !updated) || mode === 'new_link') {
       const caller: V2Caller =
         auth.authMethod === 'pilot_turn'

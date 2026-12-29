@@ -26,7 +26,6 @@ type PersonalAgentDockProps = {
   composerRef: RefObject<HTMLTextAreaElement | null>;
   authRequired?: boolean;
   authPending?: boolean;
-  onSignIn?: () => void;
   isEmpty?: boolean;
   composerFocused?: boolean;
   showChannelBanner: boolean;
@@ -60,7 +59,6 @@ export function PersonalAgentDock({
   composerRef,
   authRequired = false,
   authPending = false,
-  onSignIn,
   isEmpty = false,
   composerFocused = false,
   showChannelBanner,
@@ -91,7 +89,7 @@ export function PersonalAgentDock({
 }: PersonalAgentDockProps) {
   const { t } = useI18n();
   const [promptIndex, setPromptIndex] = useState(0);
-  const composerLocked = authRequired || authPending;
+  const composerLocked = authPending;
   const taskStudio = resolveActiveStudioContext({ activeChatIntent: activeSession?.intent })
     ?? activeSession?.projectKind
     ?? activeSession?.latestProjectKind;
@@ -114,7 +112,7 @@ export function PersonalAgentDock({
 
   const activeExamplePrompt = t(ROTATING_PROMPT_PLACEHOLDERS[promptIndex] ?? ROTATING_PROMPT_PLACEHOLDERS[0]);
   const composerPlaceholder = isEmpty
-    ? t('Try: {prompt} (Enter to fill)', { prompt: activeExamplePrompt })
+    ? t('Try: {prompt} (Tab to fill)', { prompt: activeExamplePrompt })
     : t('Tell me what to create in plain language, or type / for commands…');
 
   return (
@@ -284,13 +282,7 @@ export function PersonalAgentDock({
             rows={1}
             value={composerText}
             disabled={composerLocked}
-            placeholder={
-              authRequired
-                ? t('Sign in to use your Personal Agent.')
-                : authPending
-                  ? t('Loading…')
-                  : composerPlaceholder
-            }
+            placeholder={authPending ? t('Loading…') : composerPlaceholder}
             onFocus={onComposerFocus}
             onBlur={onComposerBlur}
             onClick={(e) => onComposerCursor(e.currentTarget.selectionStart ?? e.currentTarget.value.length)}
@@ -332,13 +324,17 @@ export function PersonalAgentDock({
                 onClearReply();
                 return;
               }
+              if (
+                e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey
+                && isEmpty && !composerLocked && composerText.length === 0
+              ) {
+                e.preventDefault();
+                onComposerChange(activeExamplePrompt, activeExamplePrompt.length);
+                return;
+              }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                if (isEmpty && !composerText.trim()) {
-                  onComposerChange(activeExamplePrompt, activeExamplePrompt.length);
-                  return;
-                }
-                onSend();
+                if (composerText.trim()) onSend();
               }
             }}
           />
@@ -350,7 +346,7 @@ export function PersonalAgentDock({
                   type="button"
                   className="om-pa-trigger-key"
                   aria-label={t('Insert / command')}
-                  disabled={composerLocked}
+                  disabled={composerLocked || authRequired}
                   onClick={() => onOpenTriggerButton('/')}
                 >
                   /
@@ -362,7 +358,7 @@ export function PersonalAgentDock({
                   type="button"
                   className="om-pa-trigger-key"
                   aria-label={t('Mention @ target')}
-                  disabled={composerLocked}
+                  disabled={composerLocked || authRequired}
                   onClick={() => onOpenTriggerButton('@')}
                 >
                   @
@@ -370,16 +366,16 @@ export function PersonalAgentDock({
               </Tooltip>
             </div>
 
-            <Tooltip label={authRequired ? t('Sign in') : t('Send')} side="top">
+            <Tooltip label={t('Send')} side="top">
               <Button
                 variant="plain"
                 type="button"
                 className="om-pa-send-circle"
-                aria-label={authRequired ? t('Sign in') : t('Send')}
-                disabled={authPending || (!authRequired && (sending || !composerText.trim()))}
-                onClick={authPending ? undefined : authRequired ? (onSignIn ?? onSend) : onSend}
+                aria-label={t('Send')}
+                disabled={authPending || sending || !composerText.trim()}
+                onClick={onSend}
               >
-                <RemixIcon name={authRequired ? 'lock-line' : 'arrow-up-line'} size={16} />
+                <RemixIcon name="arrow-up-line" size={16} />
               </Button>
             </Tooltip>
           </div>

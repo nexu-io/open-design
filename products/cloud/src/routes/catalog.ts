@@ -1,5 +1,11 @@
-import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
+import {
+  buildPublicJsonResponse,
+  CATALOG_PUBLIC_VARY,
+  matchesIfNoneMatch,
+  normalizeBasePath,
+  parseOptionalInt,
+} from './catalog-http.ts';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { assertWorkspaceWritable, hasMinRole, hasScope, resolveAuthClientAppRaw, type AuthContext } from '../contracts/auth.ts';
@@ -53,25 +59,6 @@ const cloneBodySchema = z
     refShareId: z.string().max(128).optional(),
   })
   .strict();
-
-function normalizeBasePath(raw?: string): string {
-  if (!raw || raw === '/') return '';
-  const trimmed = raw.trim().replace(/\/+$/, '');
-  if (!trimmed) return '';
-  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-}
-
-function parseOptionalInt(value: string | undefined, fallback: number, name: string): number {
-  if (value === undefined || value === '') return fallback;
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed)) {
-    throw new CloudError('INVALID_ARGUMENT', `Query parameter '${name}' must be an integer`, {
-      status: 400,
-      applied: false,
-    });
-  }
-  return parsed;
-}
 
 function parseOptionalKind(value: string | undefined): CatalogTemplateKind | undefined {
   if (!value || value === 'all') return undefined;
@@ -162,43 +149,6 @@ function extractWildcardAssetPath(
 }
 
 const CATALOG_PUBLIC_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
-const CATALOG_LIST_CACHE_CONTROL = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
-const CATALOG_PUBLIC_VARY = 'Origin';
-
-function matchesIfNoneMatch(headerValue: string | null | undefined, etag: string): boolean {
-  if (!headerValue) return false;
-  const trimmed = headerValue.trim();
-  if (trimmed === '*') return true;
-  const normalizedTarget = etag.replace(/^W\//i, '');
-  return trimmed.split(',').some((candidate) => {
-    const token = candidate.trim();
-    return token === etag || token.replace(/^W\//i, '') === normalizedTarget;
-  });
-}
-
-function buildPublicJsonResponse(payload: unknown, ifNoneMatch?: string | null): Response {
-  const body = JSON.stringify(payload);
-  const etag = `"sha256:${createHash('sha256').update(body, 'utf8').digest('hex')}"`;
-  if (matchesIfNoneMatch(ifNoneMatch, etag)) {
-    return new Response(null, {
-      status: 304,
-      headers: {
-        ETag: etag,
-        'Cache-Control': CATALOG_LIST_CACHE_CONTROL,
-        Vary: CATALOG_PUBLIC_VARY,
-      },
-    });
-  }
-  return new Response(body, {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      ETag: etag,
-      'Cache-Control': CATALOG_LIST_CACHE_CONTROL,
-      Vary: CATALOG_PUBLIC_VARY,
-    },
-  });
-}
 
 function buildCatalogListResponse(page: CatalogListResult & { templates?: CatalogListResult['items'] }, ifNoneMatch?: string): Response {
   if (page.catalogReady === false) {

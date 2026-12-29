@@ -1999,5 +1999,10 @@
   "Interactive 3D WebGL Hero Canvas": "Интерактивный 3D WebGL hero-холст",
   "Loading interactive 3D WebGL hero template…": "Загрузка интерактивного 3D WebGL hero-шаблона…",
   "Your **Interactive 3D WebGL Canvas** is live on the right—move your pointer across the stage to test the real-time shader response, then tune colors and motion for your brand.": "Справа запущен **интерактивный 3D WebGL-холст** — проведите курсором по сцене, чтобы проверить реакцию шейдера, и настройте цвета и движение под бренд.",
-  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "Адаптируй эту интерактивную 3D WebGL-сцену под цвета моего бренда, заголовок и характер анимации."
+  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "Адаптируй эту интерактивную 3D WebGL-сцену под цвета моего бренда, заголовок и характер анимации.",
+  "Viral on Social": "Вирусные ролики",
+  "Social template": "Соцшаблон",
+  "Creative notes (optional)": "Творческие заметки (необязательно)",
+  "Leave blank to follow the template, or describe your twist": "Оставьте пустым для точного повтора или опишите свою идею",
+  "Create a video using the “{title}” template.": "Создайте видео по шаблону «{title}»."
 }

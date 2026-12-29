@@ -92,7 +92,7 @@ export function workspaceSwitchExitHref(href: string): string | null {
     if (/^\/(?:studios\/)?design\/projects\/.+/.test(path)) return '/studios/design';
     if (/^\/editor\/.+/.test(path)) return '/studios/motion';
     if (/^\/assets\/.+/.test(path)) return '/assets';
-    if (/^\/scenarios\/[^/]+\/.+/.test(path)) return '/scenarios';
+    if (/^\/scenarios\/[^/]+\/.+/.test(path)) return '/studios/ads';
     if (/^\/studios\/tv\/.+/.test(path)) return '/studios/tv';
     if (path === '/studios/game' && (url.searchParams.has('game') || url.searchParams.has('project'))) {
       return '/studios/game';

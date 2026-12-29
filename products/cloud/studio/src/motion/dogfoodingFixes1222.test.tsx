@@ -220,7 +220,7 @@ describe('12/22 site-merge dogfooding Studio frontend fixes', () => {
     expect(useOption?.textContent).toBe(translatedUse);
   });
 
-  it('resolves Marketing Studio label collisions to primary ads studio regardless of catalog order and falls back when openAds is disabled', () => {
+  it('resolves Marketing Studio label collisions to primary ads studio regardless of catalog order and excludes retired marketing when openAds is disabled', () => {
     const zh = (key: string) => translate('zh-CN', key);
     const marketing = creativeStudios.find(s => s.id === 'marketing')!;
     const ads = creativeStudios.find(s => s.id === 'ads')!;
@@ -232,6 +232,6 @@ describe('12/22 site-merge dogfooding Studio frontend fixes', () => {
     }
 
     const disabledCatalog = prepareStudioSearchCatalog(zh, { openAdsEnabled: false, studios: [marketing, ads] });
-    expect(disabledCatalog.items.map(s => s.id)).toEqual(['marketing']);
+    expect(disabledCatalog.items.map(s => s.id)).toEqual([]);
   });
 });
