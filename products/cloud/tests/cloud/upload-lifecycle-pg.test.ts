@@ -6,9 +6,10 @@ import { createDbHandle } from '../../src/db/client.ts';
 import { runMigrations } from '../../src/db/migrate.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 import { uploadStagingKey } from '../../src/infra/storage.ts';
+import { AssetLibraryService } from '../../src/services/asset-library-service.ts';
 import { sweepExpiredUploads } from '../../src/workers/blob-gc.ts';
 import { failMediaImport } from '../../src/workers/media-import-failure.ts';
-import { InMemoryStorage, WID_A } from './worker-media-fixtures.ts';
+import { InMemoryStorage, UID_A, WID_A } from './worker-media-fixtures.ts';
 
 const connectionString = process.env.OPENMOTION_TEST_DATABASE_URL;
 
@@ -153,3 +154,73 @@ test('project upload sweep recovers the original job even without a ticket jobId
   assert.ok(!storage.objects.has(key));
   assert.deepEqual(result, { source: 'mcp_upload', jobId: job });
 });
+
+for (const scenario of ['retry', 'interrupted reset', 'legacy failure', 'replacement'] as const) {
+  test('upload enqueue failure: ' + scenario, { skip: !connectionString }, async t => {
+    await runMigrations({ connectionString });
+    const { db, pool, close } = createDbHandle({ connectionString: connectionString!, max: 1 });
+    t.after(close);
+    await pool.query('CREATE TEMP TABLE upload_tickets (LIKE public.upload_tickets INCLUDING DEFAULTS)');
+    await pool.query('CREATE TEMP TABLE jobs (LIKE public.jobs INCLUDING DEFAULTS)');
+    const id = randomUUID(), key = uploadStagingKey(WID_A, id);
+    const storage = new InMemoryStorage();
+    await storage.putObject(key, Buffer.from('image'), 'image/png');
+    const ready = { mcpImage: true, phase: 'ready' };
+    await pool.query(`INSERT INTO upload_tickets
+      (id, workspace_id, user_id, purpose, filename, expected_mime_type, max_bytes, s3_staging_key, state, expires_at, result_payload)
+      VALUES ($1, $2, $3, 'library_asset', 'cover.png', 'image/png', 5, $4, 'issued', now() + interval '1 hour', $5)`,
+      [id, WID_A, UID_A, key, ready]);
+    const replacement = randomUUID();
+    const service = new AssetLibraryService({ db, storage, queues: {
+      async enqueueMediaIngest() {
+        if (scenario === 'interrupted reset') {
+          await pool.query("ALTER TABLE upload_tickets ADD CHECK (state <> 'issued')");
+        } else if (scenario === 'replacement') {
+          await pool.query(`INSERT INTO jobs (id, workspace_id, kind, state, input_payload)
+            VALUES ($1, $2, 'media_ingest', 'queued', $3)`, [replacement, WID_A, { operation: 'upload_commit', uploadId: id }]);
+          await pool.query('UPDATE upload_tickets SET result_payload = $1', [{ ...ready, jobId: replacement }]);
+        }
+        throw new Error('Dispatch interrupted');
+      },
+    } });
+    const confirm = () => service.confirmUploadTicket({
+      workspaceId: WID_A, userId: UID_A, role: 'owner', authMode: 'oidc', authMethod: 'oauth_bearer', scopes: ['assets:write'],
+    }, id, { mcpImage: true });
+    await assert.rejects(confirm(), scenario === 'interrupted reset' ? /update "upload_tickets"|check constraint/i : /Dispatch interrupted/);
+    const ticket = async () => (await pool.query('SELECT state, result_payload FROM upload_tickets')).rows[0];
+    const job = (await pool.query('SELECT id, state FROM jobs WHERE id <> $1', [replacement])).rows[0];
+    if (scenario === 'retry') {
+      assert.equal(job.state, 'failed');
+      assert.deepEqual(await ticket(), { state: 'issued', result_payload: ready });
+      assert.ok(storage.objects.has(key));
+      return;
+    }
+    if (scenario === 'interrupted reset') {
+      assert.equal(job.state, 'queued', 'a rejected reset rolls back the failed job update');
+      assert.equal((await ticket()).state, 'uploaded');
+    } else {
+      // Recreate the old split transaction, with or without a newer delivery.
+      await pool.query("UPDATE jobs SET state = 'failed', error_code = 'QUEUE_ENQUEUE_FAILED' WHERE id = $1", [job.id]);
+      if (scenario === 'legacy failure') {
+        await pool.query("UPDATE upload_tickets SET state = 'uploaded', result_payload = $1", [{ ...ready, jobId: job.id }]);
+      }
+    }
+    await pool.query("UPDATE jobs SET updated_at = now() - interval '1 hour'");
+    await pool.query("UPDATE upload_tickets SET updated_at = now() - interval '1 hour'");
+    const sweep = () => sweepExpiredUploads({
+      db, storage, logger: createLogger({ sink() {} }), eventBus: { async publish() { return 1; } },
+      queues: { async uploadDeliveryState(jobId) { return jobId === replacement ? 'pending' : 'missing'; } },
+    }, { batchSize: 10 });
+    await sweep();
+    await sweep();
+    if (scenario === 'replacement') {
+      assert.deepEqual(await ticket(), { state: 'uploaded', result_payload: { ...ready, jobId: replacement } });
+      assert.equal((await confirm()).jobId, replacement);
+      assert.ok(storage.objects.has(key));
+    } else {
+      assert.equal((await ticket()).state, 'failed');
+      assert.equal((await ticket()).result_payload.stagingCleanup, 'done');
+      assert.ok(!storage.objects.has(key));
+    }
+  });
+}

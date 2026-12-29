@@ -177,25 +177,35 @@ export async function sweepExpiredUploads(
   payload: BlobGcPayloadMap['sweep_expired_uploads'],
 ): Promise<SweepExpiredUploadsResult> {
   const now = new Date();
+  const cutoff = new Date(now.getTime() - 10 * 60_000);
   // Confirm takes the same row lock. Commit the claim before any object-store I/O.
   // A missed delete (including a crashed sweeper) becomes eligible again after ten minutes.
   const claimed = await deps.db.transaction(async tx => {
     const rows = await tx.select().from(uploadTickets)
       .where(or(
         and(eq(uploadTickets.state, 'issued'), lte(uploadTickets.expiresAt, now)),
+        // Older producers could stop after failing the job but before resetting the ticket.
+        and(eq(uploadTickets.state, 'uploaded'), sql`EXISTS (
+          SELECT 1 FROM jobs j
+          WHERE j.id = (${uploadTickets.resultPayload}->>'jobId')::uuid
+            AND j.workspace_id = ${uploadTickets.workspaceId} AND j.kind = 'media_ingest'
+            AND j.state = 'failed' AND j.updated_at <= ${cutoff}
+            AND j.input_payload->>'operation' = 'upload_commit'
+            AND j.input_payload->>'uploadId' = ${uploadTickets.id}::text
+        )`),
         and(inArray(uploadTickets.state, ['expired', 'failed']),
           sql`(${uploadTickets.resultPayload}->>'stagingCleanup') IS DISTINCT FROM 'done'`,
           or(sql`(${uploadTickets.resultPayload}->>'stagingCleanup') IS DISTINCT FROM 'claimed'`,
-            lte(uploadTickets.updatedAt, new Date(now.getTime() - 10 * 60_000)))),
+            lte(uploadTickets.updatedAt, cutoff))),
       ))
       .orderBy(uploadTickets.updatedAt)
       .limit(payload.batchSize)
       .for('update', { skipLocked: true });
-    for (const state of ['issued', 'failed', 'expired'] as const) {
+    for (const state of ['issued', 'uploaded', 'failed', 'expired'] as const) {
       const ids = rows.filter(row => row.state === state).map(row => row.id);
       if (!ids.length) continue;
       await tx.update(uploadTickets).set(asUpdate(uploadTickets, {
-        state: state === 'issued' ? 'expired' : state,
+        state: state === 'issued' ? 'expired' : state === 'uploaded' ? 'failed' : state,
         updatedAt: now,
         resultPayload: sql`coalesce(${uploadTickets.resultPayload}, '{}'::jsonb) || '{"stagingCleanup":"claimed"}'::jsonb`,
       })).where(inArray(uploadTickets.id, ids));

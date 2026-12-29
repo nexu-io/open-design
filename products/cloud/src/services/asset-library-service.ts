@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
-import { and, asc, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
 import { brandWebsite, publicBrandAddress } from '../../gateway/brand-network.ts';
 import { MAX_ASSET_BYTES } from '../../shared/asset-limits.ts';
 import type { AssetListInput, AssetReference, AssetVersion, LibraryAsset } from '../../shared/asset-library.ts';
@@ -1661,24 +1661,30 @@ export class AssetLibraryService {
         ...(effectiveExpectedSha256 ? { expectedSha256: effectiveExpectedSha256 } : {}),
       });
     } catch (error) {
-      // Revert ticket back to issued and mark job failed if queue dispatch fails.
-      await this.db
-        .update(jobs)
-        .set(
-          asUpdate(jobs, {
-            state: 'failed',
-            stage: 'failed',
-            errorCode: 'QUEUE_ENQUEUE_FAILED',
-            errorMessage: error instanceof Error ? error.message : 'Failed to enqueue upload_commit job',
-            terminalAt: new Date(),
-            updatedAt: new Date(),
-          }),
-        )
-        .where(and(eq(jobs.id, txOutcome.jobId), eq(jobs.workspaceId, ctx.workspaceId)));
-      await this.db
-        .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'issued', resultPayload: input.mcpImage ? ticket.resultPayload : null, updatedAt: new Date() }))
-        .where(and(eq(uploadTickets.id, uploadId), eq(uploadTickets.workspaceId, ctx.workspaceId)));
+      // A lost enqueue response can race a worker or a replacement confirmation.
+      // Only undo this dispatch while it still owns an unclaimed upload.
+      const jobId = txOutcome.jobId;
+      await this.db.transaction(async tx => {
+        const now = new Date();
+        const failed = await tx.update(jobs).set(asUpdate(jobs, {
+          state: 'failed',
+          stage: 'failed',
+          errorCode: 'QUEUE_ENQUEUE_FAILED',
+          errorMessage: error instanceof Error ? error.message : 'Failed to enqueue upload_commit job',
+          terminalAt: now,
+          updatedAt: now,
+        })).where(and(
+          eq(jobs.id, jobId), eq(jobs.workspaceId, ctx.workspaceId),
+          eq(jobs.state, 'queued'), isNull(jobs.claimToken),
+        ));
+        if (!failed.rowCount) return;
+        await tx.update(uploadTickets).set(asUpdate(uploadTickets, {
+          state: 'issued', resultPayload: txOutcome.ticket.resultPayload, updatedAt: now,
+        })).where(and(
+          eq(uploadTickets.id, uploadId), eq(uploadTickets.workspaceId, ctx.workspaceId),
+          eq(uploadTickets.state, 'uploaded'), sql`${uploadTickets.resultPayload}->>'jobId' = ${jobId}`,
+        ));
+      });
       throw error;
     }
 
