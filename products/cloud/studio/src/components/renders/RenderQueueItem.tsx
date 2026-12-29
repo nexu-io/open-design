@@ -180,6 +180,11 @@ export const RenderQueueItem = memo(function RenderQueueItem({
     }
   };
 
+  const streamDownloadUrl = () => {
+    if (job.localBlobUrl || !getCachedCloudDisklessMode() || !shouldStreamCloudExport()) return undefined;
+    return publicUrl(`${downloadSrc}${downloadSrc.includes('?') ? '&' : '?'}delivery=stream`);
+  };
+
   const handleDownload = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (fileRequest.current) return;
@@ -201,12 +206,12 @@ export const RenderQueueItem = memo(function RenderQueueItem({
       { studio: 'motion', workType: 'motion' },
     );
     const finish = beginStudioIo('download_render');
-    const stream = !job.localBlobUrl && getCachedCloudDisklessMode() && shouldStreamCloudExport();
-    const href = stream ? publicUrl(`${downloadSrc}${downloadSrc.includes('?') ? '&' : '?'}delivery=stream`) : downloadSrc;
-    const fileStatus = await checkFile(stream ? href : fileSrc);
+    const stream = streamDownloadUrl();
+    const href = stream || downloadSrc;
+    const fileStatus = await checkFile(stream);
     if (fileStatus !== 'available') {
       finish({ outcome: fileCheckOutcome(fileStatus), file_status: fileStatus });
-      if (stream) toast.showToast('Download failed. Please try again.', 'error', 'feedback');
+      if (stream) toast.showToast(t('Download failed. Please try again.'), 'error', 'feedback');
       return;
     }
     try {
@@ -218,14 +223,14 @@ export const RenderQueueItem = memo(function RenderQueueItem({
       finish({ outcome: 'unknown', file_status: 'available', delivery_status: 'browser_save_requested' });
     } catch {
       finish({ outcome: 'failure', file_status: 'available' });
-      toast.showToast('Download failed. Please try again.', 'error', 'feedback');
+      toast.showToast(t('Download failed. Please try again.'), 'error', 'feedback');
     }
   };
 
   const handleRecheckFile = async () => {
     if (fileRequest.current) return;
     const finish = beginStudioIo('recheck_file');
-    const fileStatus = await checkFile();
+    const fileStatus = await checkFile(streamDownloadUrl());
     finish({ outcome: fileCheckOutcome(fileStatus), file_status: fileStatus });
   };
 

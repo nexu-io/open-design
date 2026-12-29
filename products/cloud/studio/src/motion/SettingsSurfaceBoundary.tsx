@@ -1,3 +1,4 @@
+import { resetFailedImport } from '../utils/chunkReload';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import {
   captureStudioRenderCrash,
@@ -18,6 +19,7 @@ export class SettingsSurfaceBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch(error: unknown, info: ErrorInfo) {
+    resetFailedImport(error);
     const site = captureStudioRenderCrash(error, 'SettingsSurfaceBoundary', {
       surface: this.props.surface,
       domain: this.props.domain,
