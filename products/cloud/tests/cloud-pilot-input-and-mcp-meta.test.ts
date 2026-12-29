@@ -6,6 +6,7 @@ import {
   CAPABILITY_RUN_SCHEMA_RULE,
   DESIGN_RUNTIME_GUIDANCE_TAG,
   EXTERNAL_URL_FETCH_RULE,
+  EXTERNAL_URL_WEB_RESEARCH_RULE,
   formatTurnContext,
   formatTvCanvasTurnContext,
   HISTORY_TAG,
@@ -111,6 +112,13 @@ describe('Pilot L4 prompt rules (OPEND-9191 Items #1 & #5)', () => {
       const guidance = pilotDesignRuntimeGuidance(baseGuidanceParams({ entryMode }));
       assert.ok(guidance, `expected guidance for entryMode=${entryMode}`);
       assert.ok(guidance.includes(EXTERNAL_URL_FETCH_RULE), `entryMode=${entryMode} must include EXTERNAL_URL_FETCH_RULE`);
+      assert.ok(!guidance.includes('opendesign_web_research'), `entryMode=${entryMode} must omit opendesign_web_research when disabled`);
+
+      const withWebResearch = pilotDesignRuntimeGuidance(baseGuidanceParams({ entryMode, webResearchEnabled: true }));
+      assert.ok(withWebResearch, `expected guidance for entryMode=${entryMode} with webResearchEnabled`);
+      assert.ok(withWebResearch.includes(EXTERNAL_URL_WEB_RESEARCH_RULE), `entryMode=${entryMode} must include EXTERNAL_URL_WEB_RESEARCH_RULE when enabled`);
+      assert.match(withWebResearch, /opendesign_web_research\(action="scrape"/);
+      assert.match(withWebResearch, /opendesign_web_research\(action="search"/);
     }
   });
 

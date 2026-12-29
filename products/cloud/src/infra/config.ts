@@ -25,6 +25,7 @@ import { cloudTrackingLockReason } from '../cloud-tracking.ts';
 import { normalizeTemplateFrameAncestors } from './game-play-csp.ts';
 import { normalizeStrictHttpsCspOrigin, studioCspEnforced } from './studio-csp.ts';
 import { mergedSiteEnvSchema, mergedSiteOrigins, validateMergedSiteConfig } from './merged-site.ts';
+import { firecrawlEnvSchema } from './firecrawl-config.ts';
 import { MAX_MEDIA_SAVE_PENDING_RETRIES } from '../contracts/jobs.ts';
 
 const booleanEnv = z.preprocess((value) => {
@@ -251,7 +252,7 @@ const rawConfigSchema = z.object({
   APP_MOTION_LANE_ENABLED: booleanEnv.optional(),
   APP_GAME_ARCHIVE_IMPORT_ENABLED: booleanEnv.default(false),
   // Serving under another host's path prefix; every switch stays off while APP_MERGED_SITE_ORIGIN is unset.
-  ...mergedSiteEnvSchema,
+  ...mergedSiteEnvSchema, ...firecrawlEnvSchema,
   APP_MERGED_SITE_PASSTHROUGH: booleanEnv.default(false),
   ALLOW_DOH_FAKEIP_FALLBACK: booleanEnv.default(false),
 
