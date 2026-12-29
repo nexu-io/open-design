@@ -23,13 +23,14 @@ function watching(job: RenderJob) {
 }
 
 function mergeProgress(old: RenderJob, data: Snapshot): RenderJob {
-  const status = readRenderStatus(data.status);
+  const status = readRenderStatus(data.status, data.errorCode);
   return {
     ...old,
     filename: typeof data.filename === "string" && data.filename ? data.filename : old.filename,
     status: old.status === "cancelling" && status === "rendering" ? "cancelling" : status ?? old.status,
     progress: typeof data.progress === "number" ? data.progress : old.progress,
     stage: data.stage ?? data.message ?? old.stage,
+    errorCode: data.errorCode,
     error: data.error,
     lastCheckedAt: Date.now(),
     durationMs: status === "complete" ? data.durationMs ?? Date.now() - old.createdAt : old.durationMs,
@@ -54,11 +55,11 @@ async function checkProgress(projectId: string, nativeId: string, signal: AbortS
 
   const job = data.job;
   if (job?.id !== nativeId) return;
-  const status = readRenderStatus(job.state === "completed" ? "complete" : job.state);
+  const status = readRenderStatus(job.state === "completed" ? "complete" : job.state, job.errorCode);
   if (!status || isPendingRender({ status })) return;
   return {
     status, filename: job.outputName, progress: job.progress, stage: job.stage,
-    durationMs: job.durationMs, error: job.errorMessage ?? undefined, workerActive: false,
+    durationMs: job.durationMs, errorCode: job.errorCode, error: job.errorMessage ?? undefined, workerActive: false,
     fileAvailable: status === "complete" && Boolean(job.s3Key), archive: job.archive ?? null,
   };
 }
@@ -92,7 +93,7 @@ function watchProgress(projectId: string, id: string, nativeId: string, updateJo
   }
 
   function apply(data: Snapshot) {
-    const status = readRenderStatus(data.status);
+    const status = readRenderStatus(data.status, data.errorCode);
     if (status && status !== "rendering" && status !== "cancelling") stop();
     update(job => mergeProgress(job, data));
   }

@@ -340,7 +340,7 @@ export function parseRenderDiagnostic(stdout: string): RenderFailureDiagnostic |
 /**
  * Maps a failed export to the v2 `export_finished` failure dimensions.
  *
- * Every non-zero hyperframes exit is stored as the generic `EXPORT_RENDER_FAILED` code, so the
+ * Every non-zero hyperframes exit starts with the generic `EXPORT_RENDER_FAILED` code, so the
  * worker code alone cannot tell a broken worker from a composition the renderer refused. For that
  * code the hyperframes failure diagnostic decides: content the renderer reports as the author's
  * problem is `product`, a host file the composition tried to copy in is `policy`, and everything
@@ -1310,9 +1310,7 @@ export async function processExportRenderJob(
     terminalAt: Date;
     durationMs: number;
     technicalCheck: 'passed' | 'failed' | 'unknown';
-    failureStage?: string;
-    errorCode?: string;
-    renderFailure?: { diagnostic?: RenderFailureDiagnostic; message: string; rootDirs: string[] };
+    failure?: ReturnType<typeof classifyExportFailure>;
   }): Promise<void> => {
     if (telemetryEmitted || !deps.cloudTracking?.isEnabled()) return;
     telemetryEmitted = true;
@@ -1372,10 +1370,7 @@ export async function processExportRenderJob(
         : params.jobState === 'cancelled'
           ? 'cancelled'
           : 'failure';
-    const failInfo =
-      outcome === 'failure'
-        ? classifyExportFailure(params.failureStage, params.errorCode, params.renderFailure)
-        : undefined;
+    const failInfo = params.failure;
 
     const actor = {
       accountId: actorUserId,
@@ -1967,6 +1962,9 @@ export async function processExportRenderJob(
           technicalCheck: 'unknown',
         });
       } else {
+        // Persist the same terminal diagnosis Studio needs even when tracking is disabled.
+        const failure = classifyExportFailure(failureStage, failureCode, renderFailure);
+        if (failure.failureCode === 'invalid_project') failureCode = 'INVALID_PROJECT';
         const errorMessage = error instanceof Error ? error.message : 'Export render failed';
         let finalizedFail = false;
         let finalizedCancelOnFailure = false;
@@ -2048,9 +2046,7 @@ export async function processExportRenderJob(
             terminalAt: failNow,
             durationMs: Math.max(0, Date.now() - startedMs),
             technicalCheck: failureStage === 'verification' ? 'failed' : 'unknown',
-            failureStage,
-            errorCode: failureCode,
-            renderFailure,
+            failure,
           });
         }
       }

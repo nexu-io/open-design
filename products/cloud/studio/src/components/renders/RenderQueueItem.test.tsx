@@ -304,6 +304,14 @@ describe('export task recovery', () => {
     expect(document.querySelector('.motion-feedback-layer [role=alert]')?.textContent).toContain('Allow pop-ups');
   });
 
+  it('explains how to recover from an invalid project and keeps the diagnostic in details', () => {
+    render({ status: 'failed', errorCode: 'INVALID_PROJECT', error: 'Composition script failed' });
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('Fix the composition before exporting again.');
+    expect(host.textContent).not.toContain('Composition script failed');
+    act(() => button('Error details').click());
+    expect(host.querySelector('pre')?.textContent).toContain('Composition script failed');
+  });
+
   it('adds existing task context to failed export details while preserving the actual service reason', async () => {
     const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     render({ status: 'failed', stage: 'Inspecting source', error: 'Worker exited with code 7. token=private-token-value' });

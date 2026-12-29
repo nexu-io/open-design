@@ -8,6 +8,8 @@ import { RenderArchiveStatus } from "./RenderArchiveStatus";
 import { Button } from "open-design-ui/button";
 import { Tooltip } from "../ui/Tooltip";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { INVALID_PROJECT_MESSAGE } from "../../../../shared/render-failure.ts";
+import { isInvalidProject } from "./renderQueueState";
 import type { RenderJob } from "./useRenderQueue";
 import { studioApiFetch, studioProjectUrl } from "../../utils/studioApiFetch";
 import { redactDiagnostic } from "../../../../scripts/diagnostic-redaction.mjs";
@@ -92,6 +94,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
   const diagnosticId = useId();
   const toast = useToast();
   const diagnostic = exportDiagnostic(job, projectId);
+  const failureMessage = isInvalidProject(job.errorCode) ? INVALID_PROJECT_MESSAGE : job.error;
 
   // Managed attempts retain task-bound URLs after refresh or restart. A name
   // alone could resolve to another export after its original record is deleted.
@@ -559,7 +562,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
           }}><RiCloseLine size={14} /></Button>
         </div>
       )}
-      {job.status === "failed" && job.error && <div className="mt-2"><ErrorNotice key={job.error} message={job.error} diagnostic={diagnostic} context="export" compact /></div>}
+      {job.status === "failed" && failureMessage && <div className="mt-2"><ErrorNotice key={failureMessage} message={failureMessage} diagnostic={diagnostic} context="export" compact /></div>}
       <StudioToastViewport {...toast} />
     </div>
   );

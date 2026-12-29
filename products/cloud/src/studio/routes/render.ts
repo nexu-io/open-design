@@ -18,6 +18,7 @@ import { jobs } from '../../db/schema/jobs.ts';
 import { cancelChannel, jobChannel } from '../../infra/redis.ts';
 import { assertTenantScopedKey } from '../../infra/storage.ts';
 import { isUuid } from '../../../shared/project-validation.ts';
+import { INVALID_PROJECT_MESSAGE } from '../../../shared/render-failure.ts';
 import { renderFilenameStem } from '../../../shared/render-name.ts';
 import {
   getAuthContext,
@@ -30,7 +31,7 @@ import {
   formatVersionFromSha256,
   getMimeType,
 } from '../etag.ts';
-import { assertValidUuid, loadProjectOrThrow } from '../../services/project-files-service.ts';
+import { assertValidUuid, canonicalInputHash, loadProjectOrThrow } from '../../services/project-files-service.ts';
 import { loadExportArchives, type ExportArchiveStatus } from '../../services/export-archive.ts';
 import {
   isJobInputSynthetic,
@@ -150,6 +151,7 @@ function formatRenderAttempt(
     createdAt: row.createdAt.getTime(),
     ...(durationMs !== undefined ? { durationMs } : {}),
     fileAvailable: row.state === 'completed' && typeof result.s3Key === 'string' && result.s3Key.length > 0,
+    ...(row.errorCode ? { errorCode: row.errorCode } : {}),
     ...(row.errorMessage ? { error: row.errorMessage } : {}),
     ...(input.settings ? { settings: input.settings } : {}),
     ...(sizeBytes !== undefined ? { bytes: sizeBytes, sizeBytes } : {}),
@@ -367,6 +369,27 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       ...(variables ? { variables } : {}),
     };
 
+    // A fresh click gets a fresh requestId, even for a GIF the renderer already
+    // rejected. Only suppress the same user's unchanged snapshot and settings.
+    const requestHash = format === 'gif'
+      ? canonicalInputHash({ actorUserId, compositionPath: compositionPath ?? 'index.html', settings })
+      : null;
+    if (requestHash) {
+      const [invalid] = await deps.db.select({ id: jobs.id }).from(jobs).where(and(
+        eq(jobs.workspaceId, auth.workspaceId),
+        eq(jobs.projectId, project.id),
+        eq(jobs.kind, 'export_render'),
+        eq(jobs.versionId, project.currentVersionId),
+        eq(jobs.requestHash, requestHash),
+        eq(jobs.state, 'failed'),
+        eq(jobs.errorCode, 'INVALID_PROJECT'),
+        isNull(jobs.deletedAt),
+      )).limit(1);
+      if (invalid) {
+        return c.json({ code: 'INVALID_PROJECT', error: INVALID_PROJECT_MESSAGE, applied: false, retryable: false }, 422);
+      }
+    }
+
     let priorExports: Array<{ id: string }> = [];
     try {
       priorExports = await deps.db
@@ -405,6 +428,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           workId,
           requestId: requestId ?? null,
           idempotencyKey: requestId ?? null,
+          requestHash,
           inputPayload: {
             outputName: filename,
             format,
@@ -643,6 +667,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           workerActive: evt.state ? !isTerminalState(evt.state) : true,
           progress: typeof evt.progress === 'number' ? evt.progress : 0,
           stage: evt.stage,
+          errorCode: evt.errorCode,
           error: evt.errorMessage,
           fileAvailable: evt.state === 'completed',
           ...(sizeBytes !== undefined ? { bytes: sizeBytes, sizeBytes } : {}),

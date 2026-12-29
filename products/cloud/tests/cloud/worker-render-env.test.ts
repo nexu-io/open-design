@@ -1595,6 +1595,49 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
     }
   });
 
+  it('records one invalid_project failure for a GIF even if the failed job is delivered again', async () => {
+    const storage = new MemoryStorage();
+    const eventBus = new MemoryEventBus();
+    const html = '<div data-composition-id="root" data-duration="0"></div>';
+    const sha = sha256(html);
+    await storage.putObject(workspaceBlobKey(WID_A, sha), html, 'text/html');
+    const failures: Record<string, unknown>[] = [];
+    const db = createFakeRenderDb([
+      { path: 'index.html', blobScope: 'workspace', sha256: sha, sizeBytes: html.length, mimeType: 'text/html' },
+    ], values => {
+      if (values.state === 'running' && failures.length) return [];
+      if (values.state === 'failed') failures.push(values);
+      return [{ id: JID_FAIL }];
+    });
+    const events: Record<string, unknown>[] = [];
+    let renders = 0;
+    const run = () => processExportRenderJob({
+      db, storage, eventBus, logger: SILENT_LOGGER, workerId: 'render-test-gif',
+      cloudTracking: {
+        isEnabled: () => true,
+        trackExportFinished: (_actor: unknown, props: Record<string, unknown>) => events.push(props),
+      } as never,
+      runRenderCommand: async () => {
+        renders++;
+        return {
+          code: 1, stderr: 'Render failed',
+          stdout: '@hf-diagnostic {"version":1,"operation":"render","code":"COMPOSITION_ZERO_DURATION"}',
+        };
+      },
+    }, {
+      jobId: JID_FAIL, workspaceId: WID_A, projectId: PID_A, versionId: VID_A, revision: REV_1,
+      outputName: 'broken.gif', format: 'gif', phase1: true, userId: 'render-user', exportRoute: 'studio',
+    });
+
+    await assert.rejects(run, /Hyperframes render exited with code 1/);
+    assert.equal((await run()).skipped, true);
+    assert.equal(renders, 1);
+    assert.deepEqual(failures.map(row => row.errorCode), ['INVALID_PROJECT']);
+    assert.deepEqual(eventBus.published.filter(e => e.channel === jobChannel(JID_FAIL))
+      .map(e => e.payload as { errorCode?: string }).filter(e => e.errorCode).map(e => e.errorCode), ['INVALID_PROJECT']);
+    assert.deepEqual(events.map(e => [e.format, e.outcome, e.failure_code]), [['gif', 'failure', 'invalid_project']]);
+  });
+
   it('emits v2 export_finished and work_usable_reached server business facts on success and failure regardless of browser telemetryOptOut (Section 7.3)', async () => {
     const tmpBase = await mkdtemp(path.join(os.tmpdir(), 'om-test-render-telemetry-v2-'));
     try {

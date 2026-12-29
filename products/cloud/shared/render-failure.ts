@@ -1,5 +1,7 @@
 import type { ExportFailure } from '../tracking/tool-fields.ts';
 
+export const INVALID_PROJECT_MESSAGE = 'Export stopped because the project is invalid. Fix the composition before exporting again.';
+
 type RenderFailureReason = NonNullable<ExportFailure['renderReason']>;
 
 // Hyperframes 0.9.7 emits a terminal @hf-diagnostic on stdout. Only transmit known reason names.

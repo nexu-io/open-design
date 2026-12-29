@@ -25,7 +25,12 @@ export function blocksNewExport(
   return blocksProjectWork(job) && (!parallelServerExports || job.browserLocal === true);
 }
 
-export function readRenderStatus(value: unknown): RenderJob["status"] | undefined {
+export function isInvalidProject(code: unknown): boolean {
+  return code === "INVALID_PROJECT" || code === "invalid_project";
+}
+
+export function readRenderStatus(value: unknown, errorCode?: unknown): RenderJob["status"] | undefined {
+  if (isInvalidProject(errorCode)) return "failed";
   return ["rendering", "cancelling", "unknown", "complete", "failed", "cancelled"].includes(String(value))
     ? value as RenderJob["status"] : undefined;
 }
@@ -58,7 +63,7 @@ export function serverRenderJobs(value: unknown): RenderJob[] {
   return value.flatMap(record => {
     if (!record || typeof record.id !== "string" || typeof record.filename !== "string") return [];
     // Old hosts only list finished files. New hosts provide their actual state.
-    const status = record.status === undefined ? "complete" : readRenderStatus(record.status) ?? "unknown";
+    const status = readRenderStatus(record.status === undefined ? "complete" : record.status, record.errorCode) ?? "unknown";
     return [{
       id: record.id,
       nativeJobId: typeof record.nativeJobId === "string" ? record.nativeJobId : undefined,
@@ -69,6 +74,7 @@ export function serverRenderJobs(value: unknown): RenderJob[] {
       status,
       progress: typeof record.progress === "number" ? record.progress : status === "complete" ? 100 : 0,
       stage: typeof record.stage === "string" ? record.stage : undefined,
+      errorCode: typeof record.errorCode === "string" ? record.errorCode : undefined,
       error: typeof record.error === "string" ? record.error : undefined,
       durationMs: typeof record.durationMs === "number" ? record.durationMs : undefined,
       lastCheckedAt: typeof record.lastCheckedAt === "number" ? record.lastCheckedAt : undefined,
