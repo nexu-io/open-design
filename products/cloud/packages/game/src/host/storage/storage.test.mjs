@@ -21,7 +21,9 @@ function fixture(t) {
   const calls = [];
   const listeners = new Set();
   let owner = '["a","team"]';
+  let state = "signed-in";
   const account = {
+    read: () => ({ state }),
     owner: () => owner, diskless: () => true,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
@@ -45,7 +47,7 @@ function fixture(t) {
   } };
   return {
     data, calls, sdk, listeners, events,
-    switchTo(next) { owner = next; for (const fn of listeners) fn(); },
+    switchTo(next, status) { state = status ?? (next ? "signed-in" : "signed-out"); owner = next; for (const fn of listeners) fn(); },
     async mount() {
       const controller = new AbortController();
       const { signal } = controller;
@@ -465,4 +467,77 @@ test("unmount retries a quota failure that settles during the flush exactly once
   assert.equal(attempts, 2);
   assert.equal(f.data.get("local:feed.audio.v1"), "off");
   assert.equal(storage.hasChanges(), false);
+});
+
+const retry = "om:sa-workspace-retry";
+const retryTarget = "session:agent.workspace-retry";
+const retryRecord = JSON.stringify({ user: "a", workspace: "next", route: "/", expires: Date.now() + 60000, text: "private brief" });
+
+for (const next of [null, '["b","next"]']) {
+  test("workspace retry is retired after a delayed write when switching to " + next, async t => {
+    const f = fixture(t);
+    const { storage } = await f.mount();
+    const started = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const set = f.sdk.storage.set;
+    f.sdk.storage.set = async input => {
+      if (input.key === "agent.workspace-retry") {
+        started.resolve();
+        await release.promise;
+      }
+      return set(input);
+    };
+    storage.write("session", retry, retryRecord);
+    await started.promise;
+    f.switchTo(next);
+    f.switchTo('["c","third"]');
+    release.resolve();
+    await storage.flush();
+    assert.equal(f.data.has(retryTarget), false);
+    assert.equal(storage.read("session", retry), null);
+  });
+
+  test("a cold mount never exposes a previous retry to " + next, async t => {
+    const f = fixture(t);
+    f.data.set(retryTarget, retryRecord);
+    f.switchTo(next);
+    const { storage } = await f.mount();
+    await storage.flush();
+    assert.equal(storage.read("session", retry), null);
+    assert.equal(f.data.has(retryTarget), false);
+  });
+}
+
+test("a workspace switch keeps a queued retry for the same user until it is consumed once", async t => {
+  const f = fixture(t);
+  const { storage, close } = await f.mount();
+  storage.write("session", retry, retryRecord);
+  f.switchTo('["a","next"]');
+  await storage.flush();
+  close();
+  const next = await f.mount();
+  assert.equal(next.storage.read("session", retry), retryRecord);
+  next.storage.write("session", retry, null);
+  await next.storage.flush();
+  assert.equal(f.data.has(retryTarget), false);
+});
+
+test("an unavailable account defers workspace retry hydration until identity is confirmed", async t => {
+  const f = fixture(t);
+  f.data.set(retryTarget, retryRecord);
+  f.switchTo(null, "unavailable");
+  const { storage } = await f.mount();
+  assert.equal(storage.read("session", retry), null);
+  assert.equal(f.data.get(retryTarget), retryRecord);
+  f.switchTo('["a","next"]');
+  await setImmediate();
+  assert.equal(storage.read("session", retry), retryRecord);
+});
+
+test("another workspace does not load the retry or discard it before the intended workspace opens", async t => {
+  const f = fixture(t);
+  f.data.set(retryTarget, retryRecord);
+  const { storage } = await f.mount();
+  assert.equal(storage.read("session", retry), null);
+  assert.equal(f.data.get(retryTarget), retryRecord);
 });

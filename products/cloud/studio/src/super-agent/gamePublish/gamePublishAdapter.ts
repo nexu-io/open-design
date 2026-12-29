@@ -12,6 +12,7 @@
  *    (miniprogram-ci `ci.upload`, `cli upload`, tt-minigame-ide-cli `tmg upload`);
  *  - itch.io `butler push`, Telegram bot creation, review-status callbacks.
  */
+import type { GamePublishPackageState } from './gamePublishStore';
 import { hasUnsavedRemixChanges, remixEditRevision, resolveRemixOutputRevision } from '../../motion/game/remixSaveQueue';
 import { webPublishClient, webPublishErrorKind } from '../../components/webPublishClient';
 
@@ -52,4 +53,8 @@ export async function publishGameLink(
 export function describeLinkError(error: unknown): GamePublishLinkError {
   const authRequired = webPublishErrorKind(error) === 'auth_required';
   return { message: error instanceof Error ? error.message : String(error), authRequired };
+}
+
+export function isCleanPackage(pkg?: GamePublishPackageState) {
+  return pkg?.state === 'ready' && !pkg.result?.checks.some(check => check.tone === 'fail');
 }

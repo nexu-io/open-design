@@ -1,3 +1,4 @@
+import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from "../motion/swrCache";
 import { MAX_ASSET_BYTES } from "../../../shared/asset-limits";
 import { computeFileSha256 } from "../utils/streamingSha256";
@@ -86,6 +87,7 @@ async function waitForMediaCommitJob(
   fileName: string,
   onProgress?: (update: CloudFileUploadProgress) => void,
   signal?: AbortSignal,
+  ownerHeaders?: Record<string, string>,
 ): Promise<{ state: "completed" | "failed" | "timeout"; projectPath?: string; sha256?: string; error?: string }> {
   if (signal?.aborted) {
     return { state: "failed", error: "Upload cancelled" };
@@ -166,6 +168,7 @@ async function waitForMediaCommitJob(
   }
 
   const poll = await pollUploadConfirmation({
+    ownerHeaders,
     uploadId,
     body: { name: fileName, requestId },
     deadline,
@@ -203,6 +206,7 @@ async function waitForMediaCommitJob(
  * Never falls back to `/api/projects/:id/upload` (K8s Ingress caps body size at 16m).
  */
 export async function uploadCloudProjectFile(params: {
+  submission?: ChatSubmission;
   projectId: string;
   file: File;
   targetPath: string;
@@ -210,6 +214,7 @@ export async function uploadCloudProjectFile(params: {
   onProgress?: (update: CloudFileUploadProgress) => void;
   signal?: AbortSignal;
 }): Promise<CloudFileUploadResult> {
+  const ownerHeaders = await chatHeaders(params.submission);
   const {
     projectId,
     file,
@@ -266,7 +271,7 @@ export async function uploadCloudProjectFile(params: {
   if (shouldUseMultipart) {
     const saved = currentStorageOwner() ? readSavedMultipartSession(storageKey) : null;
     if (saved && saved.targetPath) {
-      const probe = await probeMultipartResumeSession(saved.uploadId, signal);
+      const probe = await probeMultipartResumeSession(saved.uploadId, signal, ownerHeaders);
       if (probe.status === "aborted") {
         return { status: "failed", reason: "Upload cancelled.", diagnostic: "Aborted during multipart resume" };
       }
@@ -300,7 +305,7 @@ export async function uploadCloudProjectFile(params: {
           ...(shouldUseMultipart ? { multipart: true, partSize: MULTIPART_DEFAULT_PART_BYTES } : {}),
           requestId,
         },
-        signal,
+        signal, ownerHeaders,
       );
     } catch (error) {
       return {
@@ -368,6 +373,7 @@ export async function uploadCloudProjectFile(params: {
   if (isMultipartMode && uploadId) {
     onProgress?.({ phase: "uploading", progress: 0, stage: "uploading_parts" });
     const mpOutcome = await uploadMultipartPartsResumable({
+      ownerHeaders,
       uploadId,
       file,
       partSize: multipartPartSize,
@@ -416,7 +422,7 @@ export async function uploadCloudProjectFile(params: {
         requestId,
         ...(expectedSha256 ? { expectedSha256 } : {}),
       },
-      signal,
+      signal, ownerHeaders,
     );
   } catch (error) {
     return {
@@ -460,7 +466,7 @@ export async function uploadCloudProjectFile(params: {
     requestId,
     file.name,
     onProgress,
-    signal,
+    signal, ownerHeaders,
   );
   if (outcome.state === "completed") {
     return {

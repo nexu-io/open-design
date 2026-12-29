@@ -100,6 +100,7 @@ function HomeComposer({ load, show, version }: Pick<Props, "load"> & {
   const submit = () => {
     const text = draft.current;
     if (sessionRetry || composing || loading || !text.trim()) return;
+    handoff.submission = gameAccount().captureChatSubmission();
     handoff.submit = text;
     setLoading(true);
   };
@@ -119,7 +120,7 @@ function HomeComposer({ load, show, version }: Pick<Props, "load"> & {
               }}
               onTriggerChange={trigger => { if (trigger?.active) setLoading(true); }}
               onRestoreMentions={() => setLoading(true)}
-              onPasteFiles={files => { handoff.files.push(...files); setLoading(true); }}
+              onPasteFiles={files => { handoff.submission ??= gameAccount().captureChatSubmission(); handoff.files.push(...files); setLoading(true); }}
               onSubmit={submit} />
           </ComposerHandoff.Provider>
           <div className="game-home-actions">

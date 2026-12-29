@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { bindChatAccount } from '../motion/chatOwner';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,11 +26,7 @@ function setPreviewOriginMeta(origin: string | null) {
 }
 
 async function flush(ticks = 4) {
-  for (let i = 0; i < ticks; i += 1) {
-    await act(async () => {
-      await Promise.resolve();
-    });
-  }
+  for (let i = 0; i < ticks; i += 1) await act(async () => { await Promise.resolve(); });
 }
 
 beforeEach(() => {
@@ -37,6 +34,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   clearGamePreviewOriginCache();
+  bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' } } as Parameters<typeof bindChatAccount>[0]);
   setCachedCloudDisklessMode(true);
   setPreviewOriginMeta(PREVIEW_ORIGIN);
   container = document.createElement('div');
@@ -45,11 +43,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  act(() => root.unmount());
   container.remove();
   setPreviewOriginMeta(null);
+  bindChatAccount(null);
   setCachedCloudDisklessMode(null);
   clearGamePreviewOriginCache();
   vi.restoreAllMocks();
@@ -61,7 +58,7 @@ function renderPane(props: {
   chatId?: string;
   artifacts: SuperAgentArtifact[];
   activeTabId: string;
-  onAttachBrowserAnnotation?: (attachment: SuperAgentResourceAttachment, sendImmediately?: boolean, sourceChatId?: string | null) => void;
+  onAttachBrowserAnnotation?: React.ComponentProps<typeof ArtifactBrowserPane>['onAttachBrowserAnnotation'];
 }) {
   const noop = vi.fn();
   return act(async () => {
@@ -483,6 +480,7 @@ describe('SC-4 ArtifactBrowserPane cross-origin preview bridge hardening', () =>
       expect(attachBtn.textContent).toBe('Sending…');
       expect(annotationUploadSignal?.aborted).toBe(false);
       expect(onAttach).not.toHaveBeenCalled();
+      bindChatAccount({ state: 'signed-in', userId: 'second', activeWorkspace: { id: 'other' } } as Parameters<typeof bindChatAccount>[0]);
       await act(async () => vi.advanceTimersByTimeAsync(9_000));
       expect(annotationUploadSignal?.aborted).toBe(true);
       vi.useRealTimers();
@@ -490,6 +488,7 @@ describe('SC-4 ArtifactBrowserPane cross-origin preview bridge hardening', () =>
 
     expect(onAttach).toHaveBeenCalledTimes(1);
     expect(onAttach.mock.calls[0]![1]).toBe(sendImmediately);
+    expect(onAttach.mock.calls[0]![3].binding.owner).toEqual({ user: 'first', workspace: 'shared' });
     const pickAttachment = onAttach.mock.calls[0]![0] as SuperAgentResourceAttachment;
     expect(pickAttachment.annotation).toMatchObject({
       mode: 'select',

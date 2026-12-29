@@ -2,6 +2,7 @@
 import { inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { zipStore } from './gamePackage';
+import { bindChatAccount } from '../../motion/chatOwner';
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { validProperties } from '../../../../tracking/core.ts';
 import { studioEvents } from '../../../../tracking/events.ts';
@@ -658,20 +659,37 @@ describe('gamePublishStore', () => {
     expect(session.package?.result?.checks.some(c => c.tone === 'fail')).toBe(false);
   });
 
+  it('keeps the game and shows the new account when background porting is rejected', async () => {
+    gamePublishActions.open(input);
+    gamePublishActions.setLinkToo(input.artifactId, false);
+    gamePublishActions.choose(input.artifactId, 'wechat');
+    await settle();
+    const submission = { binding: { owner: { user: 'first', workspace: 'shared' } } };
+    startBgTask.mockRejectedValueOnce({
+      status: 409, code: 'DRAFT_OWNER_MISMATCH', current: { user: 'second', workspace: 'shared', label: 'Second' },
+    });
+    expect(await gamePublishActions.portWechatGame(input.artifactId, submission)).toBe(false);
+    expect(startBgTask).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ submission }));
+    expect(gamePublishSessionFor(input.artifactId)).toMatchObject({
+      gameId: input.gameId, wechat: { actionError: expect.stringContaining('Switch back to the original account'), busyAction: undefined },
+    });
+  });
+
   it('starts a bound hosted repair without an installed local Agent or client instructions', async () => {
     setCachedCloudDisklessMode(true);
     try {
       const { startBackgroundSuperAgentTask } = await vi.importActual<typeof import('../backgroundSuperAgentTask')>('../backgroundSuperAgentTask');
       createHostedChat.mockResolvedValue({ conversation: { id: 'hosted-repair', state: 'running' } });
       const attachment = { kind: 'game-project', id: input.gameId, title: input.gameTitle, versionId: '17', publishTarget: 'playgama', publishAction: 'fix' } as const;
-      const result = await startBackgroundSuperAgentTask({ title: 'repair', prompt: 'Fix the package', mode: 'game', attachments: [attachment], hiddenInstructions: 'client-only' });
+      const submission = { binding: { owner: { user: 'first', workspace: 'shared' } } };
+      const result = await startBackgroundSuperAgentTask({ submission, title: 'repair', prompt: 'Fix the package', mode: 'game', attachments: [attachment], hiddenInstructions: 'client-only' });
       expect(result.ok).toBe(true);
       // The conversation and its first message go in one request (OPEND-6641).
       expect(createHostedChat).toHaveBeenCalledWith({
         title: 'repair',
         intent: 'game',
         turn: { requestId: expect.any(String), text: 'Fix the package', mode: 'game', attachments: [attachment] },
-      });
+      }, submission);
       expect(startHostedTurn).not.toHaveBeenCalled();
     } finally {
       setCachedCloudDisklessMode(null);
@@ -804,9 +822,15 @@ describe('gamePublishStore', () => {
       } } } });
       gamePublishActions.open({ ...input, revision: '17' });
       gamePublishActions.setLinkToo(input.artifactId, false);
+      const bind = (userId: string) => bindChatAccount({
+        state: 'signed-in', userId, activeWorkspace: { id: 'shared' },
+      } as Parameters<typeof bindChatAccount>[0]);
+      bind('first');
       gamePublishActions.choose(input.artifactId, 'crazygames');
+      bind('second');
       await settle();
       const repair = startBgTask.mock.calls[0]?.[0];
+      expect(repair?.submission?.binding.owner.user).toBe('first');
       const common = { kind: 'game-project', publishTarget: 'crazygames', versionId: '17', id: input.gameId };
       expect(repair?.attachments, JSON.stringify(gamePublishSessionFor(input.artifactId)?.package)).toEqual([expect.objectContaining({ ...common, publishAction: 'fix', publishChecks: expect.arrayContaining(['Relative paths']) })]);
       expect(repair.hiddenInstructions).toBeUndefined();
@@ -817,6 +841,7 @@ describe('gamePublishStore', () => {
         expect(handoff.mock.calls.at(-1)?.[0].attachments).toEqual([expect.objectContaining({ ...common, publishAction: action })]);
       }
     } finally {
+      bindChatAccount(null);
       setCachedCloudDisklessMode(null);
     }
   });

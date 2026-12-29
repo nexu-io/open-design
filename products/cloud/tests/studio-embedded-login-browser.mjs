@@ -140,7 +140,7 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
           if (pathname === '/auth/session') return json({ authenticated: signedIn });
           if (pathname.includes('/template-catalog')) return json({ items: [], total: 0, next: null, catalogVersion: 'fixture' });
           if (req.method === 'POST' && /\/(?:games|super-agent\/chats)(?:\/.*)?$/.test(pathname)) {
-            writes.push(pathname);
+            writes.push([req.headers['x-studio-draft-state'], req.headers['x-studio-draft-user-id'], req.headers['x-studio-draft-workspace-id']]);
             return json({ error: 'Unexpected generation request' }, 409);
           }
           if (pathname.endsWith('/games') || pathname.includes('/games/')) return json({ games: [], items: [], counts: {}, total: 0, nextOffset: null });
@@ -508,6 +508,7 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
         assert.equal(page.url(), origin + returnTo);
         assert.equal(context.pages().length, 1);
         assert.equal(writes.length, 1, `${method}: explicit Sign in to send auto-submits once after sign-in`);
+        assert.deepEqual(writes[0], ['owned', 'fixture-user', 'fixture-workspace']);
         assert.deepEqual(await page.evaluate(() => window.__cspViolations), [], 'main fixture document has no CSP violation');
       } finally {
         await context.close();

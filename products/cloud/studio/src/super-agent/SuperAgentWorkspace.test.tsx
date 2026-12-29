@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { apiUrl } from '../../../shared/api-paths';
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
-import { act, useState } from 'react';
+import { act, StrictMode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
@@ -26,6 +27,8 @@ import {
   getModeComposerPlaceholder,
 } from './ModeComposerControls';
 import { SUPER_AGENT_MODES } from './ModeResourceShowcase';
+import { expectTrialSubmissionOwner, registerChatSubmissionTests, submitTrialDrawing } from './fixtures/chatSubmissionTests';
+import { bindChatAccount } from '../motion/chatOwner';
 import { registerWorkspaceUploadTests } from './fixtures/workspaceUploadTests';
 import { registerWorkspaceMotionDeliverableTests } from './fixtures/workspaceMotionDeliverableTests';
 import { ConversationStream } from './ConversationStream';
@@ -253,6 +256,8 @@ function serveFirstTurnInCreate(mock: typeof fetch): typeof fetch {
 
 beforeEach(() => {
   resetAccountHandoffSessions();
+  bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' } } as Parameters<typeof bindChatAccount>[0]);
+  onTestFinished(() => bindChatAccount(null));
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -2736,26 +2741,9 @@ it('dispatches existing-chat handoffs only to the matching loaded conversation',
 
 /** Shared harness for a pending auto-send handoff whose chat creation resolves after a scope switch. */
 function setUpPendingAutoSendHandoffCreate() {
-  const otherChat: SuperAgentChat = {
-    ...sampleChat,
-    id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-    title: 'Conversation opened while creating',
-    intent: 'game',
-    state: 'idle',
-    messages: [],
-    artifacts: [],
-    approvals: [],
-  };
-  const handoffChat: SuperAgentChat = {
-    ...sampleChat,
-    id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-    title: 'Handoff conversation',
-    intent: 'game',
-    state: 'idle',
-    messages: [],
-    artifacts: [],
-    approvals: [],
-  };
+  const blank: SuperAgentChat = { ...sampleChat, intent: 'game', state: 'idle', messages: [], artifacts: [], approvals: [] };
+  const otherChat = { ...blank, id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', title: 'Conversation opened while creating' };
+  const handoffChat = { ...blank, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', title: 'Handoff conversation' };
   const chatPath = `${SUPER_AGENT_API}/chats`;
   const onChatIdChange = vi.fn();
   const turns: Record<string, any>[] = [];
@@ -2786,14 +2774,17 @@ function setUpPendingAutoSendHandoffCreate() {
     if (url === `${chatPath}/${otherChat.id}`) return Response.json({ conversation: otherChat });
     return fallbackFetch(input, init);
   };
-  const render = (chatId: string | null) => act(async () => root.render(
-    <I18nProvider initialLocale="en">
-      <SuperAgentWorkspace active chatId={chatId} onChatIdChange={onChatIdChange}
-        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
-        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()}
-      />
-    </I18nProvider>,
-  ));
+  const render = (chatId: string | null, strict = false) => act(async () => {
+    const view = (
+      <I18nProvider initialLocale="en">
+        <SuperAgentWorkspace active chatId={chatId} onChatIdChange={onChatIdChange}
+          onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+          onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()}
+        />
+      </I18nProvider>
+    );
+    root.render(strict ? <StrictMode>{view}</StrictMode> : view);
+  });
   return {
     otherChat,
     handoffChat,
@@ -2801,11 +2792,14 @@ function setUpPendingAutoSendHandoffCreate() {
     turns,
     render,
     title: () => container.querySelector('.om-sa-stream-title')?.textContent,
+    unmount: () => act(async () => root.render(null)),
     createStarted: () => createStarted,
     settleCreate: (value: Response) => settleCreate(value),
     failCreate: (reason?: unknown) => failCreate(reason ?? new Error('Super Agent service unavailable')),
   };
 }
+
+registerChatSubmissionTests(() => container, getComposerEditor, setUpPendingAutoSendHandoffCreate, typeInComposer);
 
 const pendingAutoSendArtifact = {
   id: 'handoff-artifact',
@@ -3220,6 +3214,8 @@ it('keeps the standalone TapTap preview and manual downloads with the new cloud 
   const shell = document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'openmotion-runtime', content: 'cloud-diskless' }));
   setCloudAuthHint('authenticated');
   onTestFinished(() => { shell.remove(); setCloudAuthHint(null); });
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+  onTestFinished(() => setPrivateSwrIdentity(null));
   resetGamePublishStore();
   clearSuperAgentCache();
   const game = {
@@ -3237,6 +3233,9 @@ it('keeps the standalone TapTap preview and manual downloads with the new cloud 
   const fallback = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = String(input);
+    if (url.startsWith(apiUrl('account/summary'))) {
+      return Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace: { id: 'shared' } });
+    }
     if (url.startsWith('/cloud-api/games?')) return Response.json({ games: [game], counts: { mine: 1 }, total: 1, nextOffset: null });
     if (url === '/cloud-api/games') return Response.json({ games: [game] });
     if (url === '/cloud-api/games/cloud-taptap/card') return Response.json(game);
@@ -6150,12 +6149,13 @@ it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s f
   });
   await act(async () => heroAi.click());
   await act(async () => document.querySelectorAll<HTMLButtonElement>('[data-testid="remix-hero-example"]')[0]!.click());
-  await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="remix-hero-generate"]')!.click());
+  await submitTrialDrawing(document.querySelector<HTMLButtonElement>('[data-testid="remix-hero-generate"]')!);
   await flush();
   await flush();
   await vi.waitFor(() => expect(turns).toHaveLength(1));
   expect(JSON.stringify(turns[0])).toContain('Draw a new hero for this game with AI: ');
   expect(turns[0].attachments).toEqual([expect.objectContaining({ kind: 'game-project', id: copy.id })]);
+  expectTrialSubmissionOwner(chat.id);
   expect(chat.artifacts[0].projectId).toBe(copy.id);
 });
 

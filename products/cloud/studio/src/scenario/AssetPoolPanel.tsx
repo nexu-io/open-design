@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -358,9 +359,10 @@ export function AssetPoolPanel({
       const toAdd: { ref: PoolRef; label: string; stepId: null; source: 'upload' }[] = [];
       const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
 
+      const submission = captureChatSubmission();
       for (const file of files) {
         try {
-          const uploaded = await uploadLibraryAsset(file);
+          const uploaded = await uploadLibraryAsset(file, { submission });
           toAdd.push({
             ref: {
               type: 'asset',

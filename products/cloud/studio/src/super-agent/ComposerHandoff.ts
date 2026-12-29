@@ -1,3 +1,4 @@
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { LexicalComposerContextWithEditor } from '@lexical/react/LexicalComposerContext';
 import { createEmptyHistoryState } from '@lexical/react/LexicalHistoryPlugin';
 import { createContext, useEffect, useEffectEvent, useState } from 'react';
@@ -10,6 +11,7 @@ export function createComposerHandoff() {
     editor: null as LexicalComposerContextWithEditor | null,
     history: createEmptyHistoryState(),
     submit: null as string | null,
+    submission: undefined as ChatSubmission | undefined,
     attach: false,
     files: [] as File[],
     consumed: false,

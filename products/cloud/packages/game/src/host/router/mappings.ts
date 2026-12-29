@@ -7,6 +7,7 @@ export default [
     from: "studio/src/motion/superAgentHandoff.ts",
     to: "./handoff.ts",
     exports: [
+      "ownsHandoff",
       "queueSuperAgentHandoff",
       "holdSuperAgentHandoff",
       "consumeSuperAgentHandoff",

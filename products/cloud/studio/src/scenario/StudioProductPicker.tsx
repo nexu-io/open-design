@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
@@ -64,9 +65,10 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
     setUploading(true);
     try {
       const added: StudioProductImage[] = [];
+      const submission = captureChatSubmission();
       for (const file of images.slice(0, Math.max(0, room))) {
         try {
-          const asset = await uploadLibraryAsset(file);
+          const asset = await uploadLibraryAsset(file, { submission });
           added.push({ assetId: asset.id, versionId: asset.currentVersionId, name: asset.name || file.name });
         } catch {
           toast.showToast(t('Could not upload {name}', { name: file.name }), 'error', 'feedback');

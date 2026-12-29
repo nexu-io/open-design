@@ -80,6 +80,13 @@ test('mounted translations reuse Studio overrides, load by locale and include la
   assert.equal(tools.isKnownMessage(unknown), false);
   assert.notEqual(tools.toastErrorMessage(unknown), unknown);
   assert.notEqual(tools.errorNoticeMessage(unknown), unknown);
+  for (const { locale } of ui.languages) {
+    if (locale === 'en') continue;
+    const key = 'Account changed. Nothing was sent. Switch back to the original account to retry.';
+    assert.notEqual(ui.translate(locale, key), key, locale);
+    const workspace = 'Your workspace changed. Refresh the page and send again.';
+    assert.notEqual(ui.translate(locale, workspace), workspace, locale);
+  }
   assert.equal(ui.translate('zh-CN', 'Game Studio'), '游戏工作室');
   assert.equal(requests.length, 0);
   await ui.catalog.ensureLocaleLoaded('zh-CN');
