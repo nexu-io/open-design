@@ -26,6 +26,7 @@ async function connectActor(connect: typeof connectMcp, f: ReturnType<typeof cre
   return {
     workspaceId: workspace.id,
     userId: user.id,
+    status: (jobId: string) => call(externalMediaTools[1].name, { action: 'status', jobId }),
     quote: (args: object) => call(externalMediaTools[0].name, { action: 'estimate', ...args }),
     generate: (args: object) => call(externalMediaTools[1].name, { action: 'generate', requestId: randomUUID(), ...args }),
   };
@@ -50,12 +51,18 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
   const connect = connectActor.bind(null, connectClient);
   const fixture = () => createFixture({ config: { APP_PRODUCT: product, AUTH_MODE: 'oidc' } });
 
-  for (const [name, parameters, supported] of [
+  for (const [name, parameters, supported, toggle, rejectedPath] of [
     ['HDR', { duration: 5, resolution: '4k', dynamic_range: 'hdr' }, false],
     ['mixed-case HDR', { duration: 5, resolution: '4k', dynamic_range: ' HdR ' }, false],
     ['SDR', { duration: 5, resolution: '4k', dynamic_range: ' SdR ' }, true],
-    ['disabled audio toggle off', { duration: 4, resolution: '720p', generate_audio: false }, false],
-    ['disabled audio toggle on', { duration: 4, resolution: '720p', generate_audio: true }, false],
+    ['disabled audio toggle off', { duration: 4, resolution: '720p', generate_audio: false }, false, false, 'generate_audio'],
+    ['disabled audio toggle on', { duration: 4, resolution: '720p', generate_audio: true }, false, false, ['generate_audio']],
+    ['unknown audio toggle off', { duration: 3, resolution: '480p', generate_audio: false }, false, undefined, 'generate_audio'],
+    ['unknown audio toggle on', { duration: 3, resolution: '480p', generate_audio: true }, false, undefined, ['generate_audio']],
+    ['supported audio toggle on', { duration: 3, resolution: '480p', generate_audio: true }, true, true],
+    ['supported audio toggle off', { duration: 3, resolution: '480p', generate_audio: false }, true, true],
+    ['rejected after quote', { duration: 3, resolution: '480p', generate_audio: false }, true, true, 'generate_audio'],
+    ['fixed ratio rejected', { duration: 3, resolution: '480p', ratio: '16:9' }, true, undefined, 'ratio'],
     ['omitted audio toggle', { duration: 4, resolution: '720p' }, true],
     ['draft', { duration: 5, draft: true }, false],
     ['unknown option', { duration: 5, future_tier: 'premium' }, false],
@@ -67,8 +74,8 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
       const model = 'happywan-prime';
       const gateway = new OpenDesignModelGateway({ apiUrl: origin, linkUrl: origin, fetcher: async (url, init) => {
         if (new URL(String(url)).pathname.endsWith('/media/models')) return Response.json({ models: [{ model, kind: 'video', capabilities: {
-          durations: { values: [4, 5], default: 5 }, resolutions: { values: ['720p', '1080p', '4k'], default: '1080p' },
-          supports_audio_toggle: false,
+          durations: { values: [3, 4, 5, 10], default: 10 }, resolutions: { values: ['480p', '720p', '1080p', '4k'], default: '1080p' },
+          ...(toggle !== undefined ? { supports_audio_toggle: toggle } : {}),
         } }] });
         const body = JSON.parse(String(init?.body));
         if (String(url).endsWith('/media/pricing/estimate')) {
@@ -77,8 +84,8 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
         }
         assert.equal(url, origin + '/api/v1/media/videos/tasks');
         submissions.push(body);
-        if ('generate_audio' in body) return Response.json({
-          error: 'invalid_request', issues: [{ path: 'generate_audio', message: 'unsupported generate_audio for model' }],
+        if (rejectedPath && submissions.length === 1) return Response.json({
+          error: 'invalid_request', issues: [{ path: rejectedPath, message: 'private provider detail' }],
         }, { status: 400 });
         return Response.json({ task_id: 'video-1' });
       } });
@@ -88,24 +95,56 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
       Object.assign(f.gateway, { estimateMedia: gateway.estimateMedia.bind(gateway) });
       const args = { ...video, model: 'opendesign:' + model, parameters };
       const result = await actor.quote(args);
-      // Exercise the independent generation path, including the worker and its unlocked retry.
+      // Exercise generation independently even if the client ignored a failed quote.
       const generated = await actor.generate(args);
       assert.ok(!generated.isError, JSON.stringify(generated));
       const { jobId, job } = generated.structuredContent;
       t.mock.method(gateway, 'pollTask', async () => ({ remoteTaskId: 'video-1', status: 'cancelled' }));
-      await processMediaGenerateJob({
+      const id = jobId ?? job.id;
+      const stored = f.pgClient.rows('jobs')[0].input_payload as Record<string, unknown>;
+      assert.equal(stored.caller, 'external_client');
+      assert.equal(stored.preserveVideoParameters, true);
+      const run = () => processMediaGenerateJob({
         db: f.db, storage: f.storage, library: f.library, eventBus: f.eventBus, gateway,
         logger: createLogger({ level: 'error' }), workerId: 'quote-test', generateThumbnailBuffer: async () => null,
-      }, 'generate_media', { jobId: jobId ?? job.id, workspaceId: actor.workspaceId });
+      }, 'generate_media', { jobId: id, workspaceId: actor.workspaceId });
+      if (rejectedPath) {
+        await assert.rejects(run(), { code: 'invalid_request', status: 400 });
+        const failed = (await actor.status(id)).structuredContent.job;
+        assert.equal(failed.state, 'failed');
+        assert.equal(failed.remoteId, null);
+        assert.match(failed.error, new RegExp(String(rejectedPath)));
+        assert.doesNotMatch(failed.error, /private provider detail/);
+        await run(); // Duplicate queue delivery must not submit again.
+      } else {
+        await run();
+      }
       const base = { model, prompt: args.prompt };
-      assert.deepEqual(submissions, [{ ...base, ...parameters }, ...('generate_audio' in parameters ? [base] : [])]);
+      assert.deepEqual(submissions, [{ ...base, ...parameters }]);
       assert.deepEqual(prices, supported ? [{
         mode: 'exact', model, input_images: 0, has_video_input: false, duration: parameters.duration, resolution: parameters.resolution,
+        ...('generate_audio' in parameters ? { audio: parameters.generate_audio ? 'on' : 'off' } : {}),
+        ...('ratio' in parameters ? { ratio: parameters.ratio } : {}),
       }] : []);
       if (supported) assert.equal(result.structuredContent.totalUsd, 0.005);
       else assert.equal(result.structuredContent.error.code, 'quote_unavailable');
     });
   }
+
+  it('MCP quote reports unavailable audio control before a locked-on model rejects false', async t => {
+    const f = fixture();
+    const actor = await connect(f, 'team-a');
+    const models = await f.gateway.listMediaModels({ workspaceId: actor.workspaceId });
+    const modelId = 'wan-2.7';
+    const model = { ...models.find(m => m.modality === 'video')!, modelId, id: 'opendesign:' + modelId };
+    t.mock.method(f.gateway, 'listMediaModels', async () => [model]);
+    const estimateMedia = t.mock.fn();
+    Object.assign(f.gateway, { estimateMedia });
+    const result = await actor.quote({ ...video, model: model.id, parameters: { ...video.parameters, generate_audio: false } });
+    assert.equal(result.structuredContent.error.code, 'quote_unavailable');
+    assert.equal(estimateMedia.mock.callCount(), 0);
+    assert.equal(f.pgClient.rows('jobs').length, 0);
+  });
 
   it('MCP quote normalizes the same image, video and audio as generation without jobs, reservations or provider submissions', async t => {
     const f = fixture();

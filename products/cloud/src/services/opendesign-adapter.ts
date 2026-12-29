@@ -213,6 +213,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     url: string,
     init: RequestInit,
     timeoutMs = this.requestTimeoutMs,
+    preserveVideoParameters = false,
   ): Promise<{ body: Record<string, unknown>; headers: Headers }> {
     const callerSignal = init.signal;
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -254,7 +255,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         return { body: { task_id: body.task_id }, headers: response.headers };
       }
       const retryAfterHeader = typeof response.headers?.get === 'function' ? response.headers.get('retry-after') : null;
-      throw httpGatewayError(response.status, body, parseGatewayRetryAfterMs(retryAfterHeader));
+      throw httpGatewayError(response.status, body, parseGatewayRetryAfterMs(retryAfterHeader), preserveVideoParameters);
     }
 
     if (!rawText.trim()) return { body: {}, headers: response.headers };
@@ -708,7 +709,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       });
     }
 
-    const postSubmit = (submitPayload: Record<string, unknown>, idempotencyKey: string) => this.requestJson(`${mediaApi}${endpoint}`, {
+    const postSubmit = (submitPayload: Record<string, unknown>, idempotencyKey: string) => this.requestJsonWithHeaders(`${mediaApi}${endpoint}`, {
       method: 'POST',
       headers: this.buildHeaders(ctx, {
         'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey,
@@ -716,14 +717,14 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         ...(this.apiUrl === 'https://amr-api.open-design.ai' && { 'X-Source-Product': 'openmotion', 'X-OpenMotion-Job-Id': input.jobId }),
       }),
       body: JSON.stringify(submitPayload), signal: ctx.signal,
-    });
+    }, this.requestTimeoutMs, input.preserveVideoParameters).then(({ body }) => body);
     const rethrowOrTimeout = async (err: unknown): Promise<never> => {
       if (ctx.signal?.aborted || !isTimeoutErrorLike(err)) throw err;
       throw new GatewayError('upstream_timeout', undefined, { outcomeUnknown: true });
     };
     const submitted = await submitWithAmrVideoAdaptation({
       modality: input.modality, payload, baseIdempotencyKey: ctx.idempotencyKey ?? input.jobId, postSubmit,
-      // Never turn a template's cast sheet into the first frame or drop its locked timing/canvas.
+      // External MCP and locked templates require the original specifications and reference roles.
       isAdaptableError: (err) => !input.preserveVideoParameters && err instanceof GatewayError &&
         err.status === 400 && err.code === 'invalid_request' && !err.outcomeUnknown ? (err.invalidParams ?? []) : null,
       onRetryError: rethrowOrTimeout,

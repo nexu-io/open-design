@@ -69,6 +69,14 @@ interface MediaQuoteInput {
   references: readonly { role?: string; modality: string }[];
 }
 
+// The audio price envelope describes rates, not whether AMR accepts a toggle.
+// Check explicit controls before generation validation and resolved defaults before pricing.
+export function assertQuotableAudioToggle(model: Model, parameters: Record<string, unknown>) {
+  if (model.modality === 'video' && parameters.generate_audio !== undefined && model.nativeOptions?.supports_audio_toggle !== true) {
+    throw quoteUnavailable();
+  }
+}
+
 function pricingSpec(input: MediaQuoteInput, parameters: Record<string, unknown>) {
   const { model, references, prompt, mode } = input;
   const spec: Record<string, unknown> = { model: model.modelId };
@@ -88,8 +96,7 @@ function pricingSpec(input: MediaQuoteInput, parameters: Record<string, unknown>
     if (!quoteParameters.video.safeParse(parameters).success) throw quoteUnavailable();
     spec.has_video_input = false;
     if (parameters.generate_audio !== undefined) {
-      // A rejected toggle can trigger a retry without duration or resolution.
-      if (model.nativeOptions?.supports_audio_toggle === false) throw quoteUnavailable();
+      assertQuotableAudioToggle(model, parameters);
       spec.audio = parameters.generate_audio ? 'on' : 'off';
     }
     if (parameters.duration !== undefined) spec.duration = parameters.duration;

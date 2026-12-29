@@ -47,7 +47,10 @@ test('exact pricing uses the authenticated workspace gateway, strips user input 
     mode: 'exact', model: 'mock-image-1', ratio: '1:1', input_images: 0, operation: 'generations', resolution: '1K', size: '1K',
   });
   const video = input('mock-video-1', { duration: 10, generate_audio: true, resolution: '720p' });
-  await quoteMediaGeneration(gateway, ctx, { ...video, mode: 'image-to-video', references: [{ role: 'first_frame', modality: 'image' }] });
+  await quoteMediaGeneration(gateway, ctx, {
+    ...video, mode: 'image-to-video', references: [{ role: 'first_frame', modality: 'image' }],
+    model: { ...video.model, nativeOptions: { ...video.model.nativeOptions, supports_audio_toggle: true } },
+  });
   assert.deepEqual(requests[1], { model: 'mock-video-1', mode: 'exact', duration: 10, audio: 'on', resolution: '720p', input_images: 1, has_video_input: false });
   await quoteMediaGeneration(gateway, ctx, input('mock-music-1', { music_length_ms: 12500 }));
   assert.deepEqual(requests[2], { model: 'mock-music-1', mode: 'exact', audio_duration_millis: 12500 });
@@ -203,4 +206,13 @@ test('rejects unpriced defaults, nested options and ambiguous usage before prici
       (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
     assert.equal(calls, 0);
   }
+});
+
+test('pricing cases alone do not prove that a model accepts audio controls', async () => {
+  const video = input('mock-video-1', { duration: 5, generate_audio: true });
+  const model = { ...video.model, nativeOptions: { audio: { enum: ['on', 'off'] } } };
+  let calls = 0;
+  await assert.rejects(quoteMediaGeneration({ estimateMedia: async () => { calls++; return { credits: 50, exact: true }; } },
+    ctx, { ...video, model }), (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
+  assert.equal(calls, 0);
 });

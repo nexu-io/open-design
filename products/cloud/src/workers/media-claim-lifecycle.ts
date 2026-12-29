@@ -159,7 +159,9 @@ export function parseMediaGenerationInput(raw: Record<string, unknown>): ParsedG
 
   return {
     ...(raw.requireSignupGrant === true ? { requireSignupGrant: true } : {}),
-    ...(modalityRaw === 'video' && raw.preserveVideoParameters === true ? { preserveVideoParameters: true } : {}),
+    // The server persists caller on admission, including for older and recovered jobs.
+    ...(modalityRaw === 'video' && (raw.caller === 'external_client' || raw.preserveVideoParameters === true)
+      ? { preserveVideoParameters: true } : {}),
     modality: modalityRaw,
     mode,
     modelId,

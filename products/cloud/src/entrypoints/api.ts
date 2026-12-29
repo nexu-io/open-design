@@ -118,7 +118,7 @@ import { cloudPhase1Tools, cloudPhase1McpCapabilities } from '../../shared/cloud
 import { MAX_GENERATION_PROMPT_LENGTH } from '../../shared/asset-limits.ts';
 import { assetMediaUrl } from '../../shared/asset-library.ts';
 import { resolveGenerationCatalog } from './media-generation-catalog.ts';
-import { quoteMediaGeneration, quoteUnavailable } from '../services/media-quote.ts';
+import { assertQuotableAudioToggle, quoteMediaGeneration, quoteUnavailable } from '../services/media-quote.ts';
 import { buildCapabilityParameters, checkCapabilityGenerateInput, findCapability } from '../../shared/capability-registry.ts';
 import { cloudProjectArchiveDownloadInstructions } from '../../shared/project-archive.ts';
 import { isUuid, validateStableRequestId } from '../../shared/project-validation.ts';
@@ -1457,6 +1457,7 @@ function createCloudMediaJobsPort(deps: {
       explicitWorkType: input.workType,
       resolvedProject: resolvedProjectAttribution,
     });
+    if (quoting && matchedCatalogModel) assertQuotableAudioToggle(matchedCatalogModel, parameters);
     parameters = runMediaGenerationPreflight({
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
       ...(caller === 'external_client' || caller === 'own_agent' ? { toolRequest: { capabilityId } } : {}),
@@ -1491,7 +1492,8 @@ function createCloudMediaJobsPort(deps: {
       : Promise.resolve();
     const inputPayload: Record<string, unknown> = {
       ...(grantOnly ? { requireSignupGrant: true } : {}),
-      ...videoPolicy,
+      // Persist the policy for workers predating caller-based enforcement. Keep replay hashes stable.
+      ...(modality === 'video' && caller === 'external_client' ? { preserveVideoParameters: true } : videoPolicy),
       modality,
       mode,
       modelId,
