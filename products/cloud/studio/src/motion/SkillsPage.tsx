@@ -182,7 +182,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
     if (selectedOption && !next.explicitOptions?.includes(selectedOption)) {
       next = { ...next, explicitOptions: [...(next.explicitOptions ?? []), selectedOption] };
     }
-    if (studio && selected) briefs?.set(selected.id, next);
+    if (selected) briefs?.set(selected.id, next);
     setParameters(next);
   };
   // One page view per visit; one detail view per opened Skill; one search result per settled query (500 ms after typing stops).

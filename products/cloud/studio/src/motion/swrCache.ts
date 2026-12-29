@@ -203,18 +203,32 @@ export function getPrivateSwrIdentity(): string | null {
   }
 }
 
+type PrivateIdentity = { userId?: string | null; workspaceId?: string | null } | null;
+
+function privateScope(identity: PrivateIdentity) {
+  const userPart = identity?.userId?.trim() || '';
+  const workspacePart = identity?.workspaceId?.trim() || '';
+  return userPart || workspacePart ? `${userPart}:${workspacePart}` : null;
+}
+
+/** A popup may refresh the current login. Only an uninterrupted verified scope keeps its drafts. */
+export function refreshPrivateSwrAfterSignIn(identity: PrivateIdentity): void {
+  if (identity && scopeVerifiedInTab && privateScope(identity) === getPrivateSwrIdentity()
+    && observedLogout === logoutRevision() && isCurrentPrivateStorageEpoch(privateStorageEpoch)) {
+    invalidatePrivateAccountCaches();
+    return;
+  }
+  clearPrivateSwrCache();
+}
+
 /**
  * Binds private SWR snapshots to the verified account + workspace identity.
  * Any identity switch (user change, workspace switch, or sign-out) immediately
  * clears previously cached private entries so cross-account/cross-workspace
  * data is never restored from storage.
  */
-export function setPrivateSwrIdentity(
-  identity: { userId?: string | null; workspaceId?: string | null } | null,
-): boolean {
-  const userPart = identity?.userId?.trim() || '';
-  const workspacePart = identity?.workspaceId?.trim() || '';
-  const nextScope = userPart || workspacePart ? `${userPart}:${workspacePart}` : null;
+export function setPrivateSwrIdentity(identity: PrivateIdentity): boolean {
+  const nextScope = privateScope(identity);
   const currentScope = getPrivateSwrIdentity();
   const wasVerified = scopeVerifiedInTab;
   // Mark verified before the no-op early return so a returning tab whose persisted

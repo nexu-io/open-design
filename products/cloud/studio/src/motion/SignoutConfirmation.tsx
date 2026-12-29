@@ -12,12 +12,17 @@ export function SignoutConfirmation({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [registry] = useState(() => {
     const checks = new Set<() => boolean>();
+    let signingOut = false;
     return {
       checks,
-      request(trigger: HTMLElement | null, signOut: () => void, closeMenu?: () => void) {
-        if (pending.current) return;
-        if (![...checks].some(check => check())) return signOut();
-        pending.current = signOut;
+      request(trigger: HTMLElement | null, signOut: () => void | Promise<void>, closeMenu?: () => void) {
+        if (pending.current || signingOut) return;
+        const run = async () => {
+          signingOut = true;
+          try { await signOut(); } finally { signingOut = false; }
+        };
+        if (![...checks].some(check => check())) return void run();
+        pending.current = run;
         returnFocus.current = trigger;
         closeMenu?.();
         setOpen(true);
@@ -56,7 +61,7 @@ export function SignoutConfirmation({ children }: { children: ReactNode }) {
 }
 
 export function AccountSignoutButton({ busy, signingOut, onSignOut }: {
-  busy: boolean; signingOut: boolean; onSignOut: () => void;
+  busy: boolean; signingOut: boolean; onSignOut: () => void | Promise<void>;
 }) {
   const { t } = useI18n();
   const request = useRequestSignout();
