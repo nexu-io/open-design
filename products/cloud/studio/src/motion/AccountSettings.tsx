@@ -17,7 +17,7 @@ import { finishLaneLogout, markOdSilentSignInResolved, pendingGameLogout, resetO
 import { suppressOneTapAfterConfirmedLogout } from './googleOneTap';
 import { hadAuthenticatedSession, markAuthenticatedSession } from './authRecoveryStore';
 import { cancelHostedPopup, hostedPopupPending } from '../utils/hostedPopup';
-import { clearPrivateSwrCache, dispatchPrivateAccountChanged, getPrivateSwrIdentity, setPrivateSwrIdentity, subscribeRemoteAccountChange } from './swrCache';
+import { dispatchPrivateAccountChanged, getPrivateSwrIdentity, refreshPrivateSwrAfterSignIn, setPrivateSwrIdentity, subscribeRemoteAccountChange } from './swrCache';
 import { resetMotionTrackingIdentity } from './trackingIdentity';
 import type { V2Area, V2Page } from '../../../tracking/v2/enums.ts';
 import { trackV2ElementClicked, trackV2ElementViewedWithEntryId } from './trackingV2';
@@ -657,7 +657,7 @@ export async function syncHostedAccountAfterSignIn(accept?: (account: CloudAccou
     const value = normalizeAccountSummary(raw);
     const identity = privateAccountIdentity(value);
     if (change !== hostedAccountChange || value.state !== 'signed-in' || (accept && (!identity || !accept(value)))) return null;
-    clearPrivateSwrCache();
+    refreshPrivateSwrAfterSignIn(identity);
     invalidateCloudAccountSummary();
     invalidateCloudBillingSummary();
     recordFreshCloudSummary(raw, true);

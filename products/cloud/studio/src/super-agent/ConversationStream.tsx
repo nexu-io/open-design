@@ -1392,7 +1392,7 @@ export function ConversationStream({
   const hasMotionMedia = motionTabs && (localMotionFiles.length > 0 || attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
-  useUnsentContent(() => uploading || hasBrowserAnnotation || localMotionFiles.length > 0
+  useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
     || Array.from(studioDrafts.current.values()).some(hasUnsentDraft));
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
