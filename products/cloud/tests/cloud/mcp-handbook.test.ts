@@ -91,6 +91,9 @@ test('hosted media clients see the same batch stop rules during installation and
   const discovery = buildCloudIntegrationInfo({ product: 'opengame', publicOrigin, version: '1', authMode: 'oidc', tools: [] });
   const assets = discovery.tools.find(tool => tool.name === 'openmotion_assets_use')!;
   for (const guide of [install, assets.description, agentGuide(discovery, 'claude')]) {
+    assert.match(guide, /audio_outcome_unknown.*remoteTerminal=true.*retryable=false/);
+    assert.match(guide, /(?:never|do not) resume or poll it/i);
+    assert.match(guide, /savePending.*retry_save/);
     assert.match(guide, /stable requestId/);
     assert.match(guide, /(?:action=)?status (?:with|using) the original jobId/);
     assert.match(guide, /job\.state and job\.errorCode/);

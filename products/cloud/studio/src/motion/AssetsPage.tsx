@@ -16,7 +16,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { assetMediaUrl, assetVersion, type AssetReferenceRole, type LibraryAsset } from '../../../shared/asset-library';
 import { findCapability } from '../../../shared/capability-registry';
-import { resumableJob, type GenerationJob } from '../../../shared/gateway';
+import { resumableJob, settledCloudAudio, type GenerationJob } from '../../../shared/gateway';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { useI18n } from '../i18n/I18n';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
@@ -64,6 +64,7 @@ import { assertRetryEpoch, buildRetryAssetRequest } from './videoSubmissionDefau
 import { AssetComposer, type AssetDraft } from './AssetComposer';
 import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
 import { MediaGenerationHistory } from './MediaGenerationHistory';
+import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
@@ -411,6 +412,10 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     knownJobs.current = next;
     setJobs(next);
   };
+  const { cancelJob, resumeJob } = useAssetJobRecovery({
+    jobs, onInfo, onError, refreshHistory: () => setHistoryRetry(value => value + 1),
+    updateJob: job => updateJobs(mergeAssetJobs(knownJobs.current, [job])),
+  });
   useEffect(() => subscribePrivateCacheInvalidation(() => {
     knownJobs.current = [];
     knownConversations.current = [];
@@ -570,20 +575,12 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       return true;
     } catch (error) { tracking.reportAssetUpdate(changes, 'failure', modality); onError((error as Error).message); return false; }
   };
-  const cancelJob = (job: GenerationJob) => { tracking.reportAssetsClick('asset_tasks', 'cancel_task', { modality: job.modality }); void assetRequest({ action: 'cancel', jobId: job.id }).then(() => setHistoryRetry(value => value + 1)).catch(error => onError(error.message)); };
   const retrySave = async (job: GenerationJob) => {
     tracking.reportAssetsClick('asset_tasks', 'retry_save', { modality: job.modality });
     try {
       const { job: next } = await assetRequest<{ job: GenerationJob }>({ action: 'retry_save', jobId: job.id, requestId: `save-${job.id}` });
       updateJobs(mergeAssetJobs(knownJobs.current, [next]));
     } catch (error) { onError((error as Error).message.startsWith('SAVE_NOT_AVAILABLE:') ? t('The retained files are missing, changed or unreadable. Saving cannot be retried. No new generation was requested.') : (error as Error).message); }
-  };
-  const resumeJob = async (job: GenerationJob) => {
-    tracking.reportAssetsClick('asset_tasks', 'resume_task', { modality: job.modality });
-    try {
-      const { job: next } = await assetRequest<{ job: GenerationJob }>({ action: 'resume', jobId: job.id, requestId: `resume-${job.id}` });
-      updateJobs(mergeAssetJobs(knownJobs.current, [next]));
-    } catch (error) { onError((error as Error).message); }
   };
   const registerGeneratedJob = (job: GenerationJob, { announce = true } = {}) => {
     updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));
@@ -698,7 +695,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       if (browser.source === 'upload' || !matchesGenerationQuery(job, browser.query)) return false;
       if (job.state === 'queued' || job.state === 'running') return true;
       if (isExternalBalanceFailure(job)) return balanceCards.has(job.id);
-      if (job.savePending || resumableJob(job)) return true;
+      if (job.savePending || resumableJob(job) || settledCloudAudio(job)) return true;
       return sessionSet.has(job.id);
     }).sort((a, b) => {
       const aWorking = a.state === 'queued' || a.state === 'running';
