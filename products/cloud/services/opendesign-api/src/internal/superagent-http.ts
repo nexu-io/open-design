@@ -1,6 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import type {
   InternalDesignAddVersionRequest,
   InternalDesignCommentDto,
@@ -348,6 +349,27 @@ function decodeBase64Files(files: readonly { path: string; contentBase64: string
   });
 }
 
+function lockUnavailable(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === '55P03';
+}
+
+async function readProject(db: TransactionalDb, workspaceId: string, projectId: string, checkReceipts: boolean) {
+  const sql = 'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2' +
+    (checkReceipts ? ' FOR SHARE NOWAIT' : '');
+  const backoff = [25, 50, 100, 200]; // 375 ms total, plus five queries at most.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { rows } = await db.query<DesignProjectRecord>(sql, [workspaceId, projectId]);
+      return rows[0];
+    } catch (error) {
+      const ms = backoff[attempt];
+      if (!checkReceipts || !lockUnavailable(error) || ms === undefined) throw error;
+      // The standalone query has released its connection. A browser save may need it for its session recheck.
+      await delay(ms);
+    }
+  }
+}
+
 /**
  * Contract 2 internal HTTP router (`/api/internal/design/*`).
  *
@@ -414,13 +436,7 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const projectId = typeof payload.projectId === 'string' ? payload.projectId.trim() : '';
           if (!projectId) throw new CloudError('INVALID_ARGUMENT', 'projectId is required');
 
-          // A writer may need another pool connection to recheck its session. Never queue receipt reads behind it.
-          const { rows } = await deps.db.query<DesignProjectRecord>(
-            'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2' +
-              (payload.commitRequestKeys?.length ? ' FOR SHARE NOWAIT' : ''),
-            [actor.workspaceId, projectId],
-          );
-          const row = rows[0];
+          const row = await readProject(deps.db, actor.workspaceId, projectId, Boolean(payload.commitRequestKeys?.length));
           if (!row || !canReadProject(row, actor)) {
             const empty: InternalDesignGetResponse = {
               project: null,
@@ -1524,7 +1540,7 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           });
         }
       }
-      const receiptBusy = action === 'projects/get' && error instanceof Error && 'code' in error && error.code === '55P03';
+      const receiptBusy = action === 'projects/get' && lockUnavailable(error);
       if (receiptBusy || (shelfCommitted && !(error instanceof CloudError && error.code === 'CONFLICT'))) {
         sendJson(res, 503, { error: {
           code: 'SERVICE_UNAVAILABLE', applied: 'unknown', retryable: true,

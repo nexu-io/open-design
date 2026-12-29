@@ -522,6 +522,20 @@ test('Contract 2 atomic SuperAgent HTTP API & Two-Phase Offline Legacy Migration
       assert.equal(commitReplay.json.revision, '2');
       assert.equal(commitReplay.json.versionId, commit1.json.versionId);
 
+      // A brief rename must not obscure an existing receipt or a confirmed miss.
+      const lookups = await db.withTransaction(async tx => {
+        await tx.query('UPDATE design_projects SET title = $1 WHERE project_id = $2', ['Renamed', projectId]);
+        const pending = [commitPayload.requestKey, 'req_new'].map(key =>
+          callInternal('projects/get', { actor, projectId, commitRequestKeys: [key] }));
+        await delay(60);
+        return pending;
+      });
+      const [existing, fresh] = await Promise.all(lookups);
+      assert.deepEqual([existing!.status, fresh!.status], [200, 200]);
+      assert.equal((existing!.json.commitReceipts as Record<string, { versionId: string }>).req_v2?.versionId,
+        commit1.json.versionId);
+      assert.deepEqual(fresh!.json.commitReceipts, { req_new: null });
+
       // A browser save still needs a pool connection for its session recheck.
       await db.withTransaction(async tx => {
         await tx.query('SELECT project_id FROM design_projects WHERE project_id = $1 FOR UPDATE', [projectId]);
