@@ -11,6 +11,8 @@ import type { ScenarioId } from '../../../shared/scenarios';
 import { findScenarioRouting } from '../motion/routingMeta';
 import { useI18n } from '../i18n/I18n';
 import type { AssetDraft } from '../motion/AssetComposer';
+import { hasSkillBriefContent, hasUnsentStudioDrafts } from '../motion/studioDraftContent';
+import { useUnsentContent } from '../motion/unsentContent';
 import type { LibraryAssetTab } from '../motion/AssetsPage';
 import { mediaEditorDestination, motionStudio, type StudioDestination } from '../motion/studioDestinations';
 import { reportCreativeClick } from '../motion/exploreTracking';
@@ -293,11 +295,20 @@ export function RouteViewport({
   const superAgentActive = page.superAgent && !templatesPage && !settings && !page.odi;
   const gameStudioActive = gameStudioEnabled && page.specialty?.id === 'game' && !skillsOpen && !settings && !templatesPage;
   const adsStudioActive = openAdsEnabled && page.specialty?.id === 'ads' && !skillsOpen && !settings && !templatesPage;
+  // Media pages unmount for Settings, but the workspace still owns their drafts.
+  useUnsentContent(() => hasUnsentStudioDrafts(studioDrafts.current, keepAliveVisited.has('assets')));
   // Retain the brief and the last template form without keeping the media-heavy hub mounted.
   const accountEpoch = usePrivateCacheEpoch();
+  const prevSkillBriefEpoch = useRef(accountEpoch);
+  if (prevSkillBriefEpoch.current !== accountEpoch) {
+    prevSkillBriefEpoch.current = accountEpoch;
+    skillBriefs.current.clear();
+  }
+  const homeBriefRef = useMemo(() => ({ current: '' }), [accountEpoch]);
   const adsDraft = useMemo<AdsStudioDraft>(() => ({
     brief: { current: null }, template: { current: null },
   }), [accountEpoch]);
+  useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
   const unifiedSuperAgentActive = superAgentActive || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({
@@ -363,6 +374,7 @@ export function RouteViewport({
           <LazyExploreStudios
             campaign={exploreCampaign}
             viewStateRef={exploreViewStateRef}
+            homeBriefRef={homeBriefRef}
             onMarkGridCheckoutReturn={markGridCheckoutReturn}
             initialTemplateCollection={page.templateCollection}
             onModel={openModelFromPage}
@@ -1004,7 +1016,7 @@ export function RouteViewport({
                 previewsEnabled={!connectionsOpen}
                 briefs={skillBriefs.current}
                 onCreate={openStudioFromPage}
-                key={page.specialty?.id ?? 'skills'}
+                key={`${accountEpoch}:${page.specialty?.id ?? 'skills'}`}
                 studio={page.specialty ?? undefined}
                 onExplore={returnToExplore}
                 onClose={skillsOpen ? closeSkills : undefined}

@@ -180,6 +180,28 @@ test("validate the Game product and legacy allowlist without accepting arbitrary
   assert.equal(v2.trackV2ElementClicked({ page: "studio", area: "game_gallery", element: "open" }), "disabled");
 });
 
+test("composer visit scope follows Game consent, account and mount without emitting events", t => {
+  const attribution = { enabled: true };
+  const { account, calls, close } = mount(t, { readAttribution: () => attribution });
+  assert.equal(v2.isTrackingV2Active(), true);
+  const first = v2.getV2VisitId();
+  assert.ok(first);
+  assert.equal(v2.getV2VisitId(), first);
+  account.owner = () => "another-player";
+  const second = v2.getV2VisitId();
+  assert.ok(second);
+  assert.notEqual(second, first);
+  attribution.enabled = false;
+  assert.equal(v2.isTrackingV2Active(), false);
+  assert.equal(v2.getV2VisitId(), undefined);
+  attribution.enabled = true;
+  assert.notEqual(v2.getV2VisitId(), second);
+  close();
+  assert.equal(v2.isTrackingV2Active(), false);
+  assert.equal(v2.getV2VisitId(), undefined);
+  assert.deepEqual(calls, []);
+});
+
 test("share attribution requires current consent and falls back from query to last and first touch", t => {
   const attribution = { enabled: true, lastTouch: { ref_share_id: "last" }, firstTouch: { ref_share_id: "first" } };
   const { route, close } = mount(t, { readAttribution: () => attribution });

@@ -17,6 +17,7 @@ import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { completeRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
 import { safeLocalStorage } from '../utils/safeStorage';
+import { typeInComposer } from './motionComposer.test-utils';
 
 const cloudState = vi.hoisted(() => ({ guest: true }));
 vi.mock('../utils/cloudRuntime', async importOriginal => ({
@@ -78,6 +79,7 @@ function render(
 ) {
   const id = seedId++;
   const onSend = vi.fn(async () => true);
+  const onAttachmentsChange = vi.fn<(items: SuperAgentResourceAttachment[]) => void>();
   act(() => {
     root!.render(
       <I18nProvider initialLocale="en">
@@ -109,7 +111,7 @@ function render(
           onSend={onSend}
           onStop={vi.fn()}
           onApprove={vi.fn()}
-          onAttachmentsChange={vi.fn()}
+          onAttachmentsChange={onAttachmentsChange}
           onOpenArtifactId={vi.fn()}
           onOpenFilePath={vi.fn()}
           onOpenWebUrl={vi.fn()}
@@ -121,10 +123,115 @@ function render(
       </I18nProvider>,
     );
   });
-  return { onSend };
+  return { onSend, onAttachmentsChange };
 }
 
 const sendButton = () => container!.querySelector<HTMLButtonElement>('.om-sa-send-btn');
+const editor = () => container!.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+const hidePage = () => document.body.dispatchEvent(new PageTransitionEvent('pagehide', { bubbles: true }));
+const catalogKit = { kind: 'brand-kit', id: 'catalog:clay', title: 'Clay' } as const;
+
+it('restores only public attachment fields across full-page login without a prompt', async () => {
+  const resources: SuperAgentResourceAttachment[] = [
+    catalogKit,
+    { kind: 'skill', id: 'library:slides', title: 'Slides' },
+    { kind: 'design-template', id: 'site', title: 'Site', scenario: 'prototype' },
+    { kind: 'motion-template', id: 'reveal', title: 'Reveal' },
+    { kind: 'design-skill', id: 'contrast', title: 'Contrast' },
+  ];
+  render(undefined, undefined, { mode: null, attachments: [
+    ...resources.map(item => ({ ...item, filePath: '/private', previewUrl: 'blob:private', chatId: 'private' })),
+    { kind: 'brand-kit', id: 'personal', title: 'private' },
+    { kind: 'file', id: 'file', title: 'private' },
+    { kind: 'asset', id: 'asset', title: 'private' },
+    { kind: 'design-project', id: 'site', title: 'private' },
+    { kind: 'motion-project', id: 'film', title: 'private' },
+    { kind: 'game-project', id: 'race', title: 'private' },
+  ] });
+  await flush();
+  hidePage();
+  const raw = readStorage('session', DRAFT_KEY);
+  expect(raw).toBeTruthy();
+  expect(raw).not.toContain('private');
+  cloudState.guest = false;
+  const { onAttachmentsChange, onSend } = render(undefined, undefined, { mode: null });
+  await flush();
+  expect(onAttachmentsChange).toHaveBeenCalledWith(resources);
+  expect(onSend).not.toHaveBeenCalled();
+});
+
+it('uses direct on the first manual send after restoring just a catalog Brand Kit', async () => {
+  render(undefined, undefined, { mode: null, attachments: [catalogKit] });
+  await flush();
+  hidePage();
+  cloudState.guest = false;
+  const options = { mode: null, key: 800, runtimes: [readyRuntime] };
+  const restored = render(undefined, undefined, options);
+  await flush();
+  expect(restored.onAttachmentsChange).toHaveBeenCalledWith([catalogKit]);
+  const { onSend } = render(undefined, undefined, { ...options, attachments: restored.onAttachmentsChange.mock.lastCall![0] });
+  await typeInComposer(editor(), 'Create a launch page');
+  expect(onSend).not.toHaveBeenCalled();
+  await act(async () => sendButton()!.click());
+  expect(onSend).toHaveBeenCalledWith('Create a launch page', expect.objectContaining({
+    overrideAttachments: [catalogKit], interactionTrack: 'direct', supportsChoiceCard: false,
+  }));
+});
+
+function motionSetting(value: string) {
+  return [...document.querySelectorAll<HTMLButtonElement>('.om-sa-popover-pill')].find(b => b.textContent === value)!;
+}
+
+function toggleSettings() {
+  act(() => container!.querySelector<HTMLButtonElement>('.om-sa-mode-param-trigger')!.click());
+}
+
+it('preserves non-default Motion settings alone and leaves untouched defaults out of storage', async () => {
+  render(undefined, undefined, { mode: 'motion' });
+  await flush();
+  hidePage();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+  toggleSettings();
+  act(() => motionSetting('15s').click());
+  hidePage();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+  act(() => motionSetting('9:16').click());
+  act(() => motionSetting('30s').click());
+  hidePage();
+  cloudState.guest = false;
+  render(undefined, undefined, { mode: 'motion' });
+  await flush();
+  toggleSettings();
+  expect(motionSetting('9:16').getAttribute('aria-pressed')).toBe('true');
+  expect(motionSetting('30s').getAttribute('aria-pressed')).toBe('true');
+  expect(editor().textContent).toBe('');
+});
+
+it.each(['text', 'settings', 'instant settings'])('keeps new %s while the account is resolving', async change => {
+  const options = { key: 810, mode: 'motion' as const };
+  render(undefined, undefined, options);
+  await flush();
+  if (change === 'text') await typeInComposer(editor(), 'Keep my new text');
+  else {
+    toggleSettings();
+    act(() => motionSetting('30s').click());
+    toggleSettings();
+  }
+  writeStorage('session', DRAFT_KEY, JSON.stringify({
+    text: 'Stale handoff', modeId: 'motion', modeOptions: { motionDuration: '5s' },
+    instantHandoffRestore: change !== 'settings',
+  }));
+  cloudState.guest = false;
+  const { onSend } = render(undefined, undefined, options);
+  await flush();
+  expect(editor().textContent).toBe(change === 'text' ? 'Keep my new text' : '');
+  if (change !== 'text') {
+    toggleSettings();
+    expect(motionSetting('30s').getAttribute('aria-pressed')).toBe('true');
+  }
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+  expect(onSend).not.toHaveBeenCalled();
+});
 
 it('lets a cloud guest press send to sign in, keeping the prompt for the return trip', async () => {
   const { onSend } = render('Make a game like Turbo Kart');
@@ -389,6 +496,23 @@ it.each(['first login', 'logout', 'back', 'forged URL'])('restores safely withou
   if (scenario === 'logout') expect(container!.textContent).not.toContain(text);
   vi.restoreAllMocks();
   history.replaceState(null, '', '/');
+});
+
+it.each(['user-1', 'other'])('checks the receipt for %s when a second send precedes the first account snapshot', async userId => {
+  const text = 'Only the original account may read this';
+  render(text);
+  await act(async () => sendButton()!.click());
+  const { idempotencyKey } = JSON.parse(readStorage('session', DRAFT_KEY)!);
+  act(() => root!.render(null));
+  startRedirect(idempotencyKey);
+  writeStorage('local', 'om:guest-action', 'another-tab');
+  await completeRedirect({ scope: { userId, workspaceId: 'ws-1' } });
+  cloudState.guest = false;
+  const { onSend } = render(undefined, undefined, { runtimes: [readyRuntime] });
+  await flush();
+  expect(editor().textContent).toBe(userId === 'user-1' ? text : '');
+  expect(onSend).not.toHaveBeenCalled();
+  expect(readStorage('local', 'om:guest-action')).toBe('another-tab');
 });
 
 it('auto-sends the saved prompt exactly once on signed-in return and never double-sends on refresh', async () => {

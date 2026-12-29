@@ -252,7 +252,7 @@ describe('HtmlCommunityDetailModal', () => {
     expect(SAMPLE_ITEMS.slice(1).map(entry => entry.title)).toContain(secondTitle);
     await move('previous');
     expect(title()).toBe(first.title);
-    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(first.id);
+    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(first.slug);
     await move('next');
     expect(title()).toBe(secondTitle);
     await move('previous');
@@ -291,6 +291,7 @@ describe('HtmlCommunityDetailModal', () => {
   });
 
   it('supports up/down & random feed switching, Alt+Arrow shortcuts, wheel cooldown, and aside toggle', async () => {
+    const opened: string[] = [];
     function Harness() {
       const [activeId, setActiveId] = useState<string | null>(SAMPLE_ITEMS[0]!.slug);
       return (
@@ -298,7 +299,7 @@ describe('HtmlCommunityDetailModal', () => {
           <HtmlCommunityDetailModal
             itemId={activeId}
             poolItems={SAMPLE_ITEMS}
-            onSelectItem={setActiveId}
+            onSelectItem={id => { opened.push(id); setActiveId(id); }}
             onClose={() => setActiveId(null)}
             onRemix={() => {}}
             onItemUpdated={() => {}}
@@ -335,12 +336,13 @@ describe('HtmlCommunityDetailModal', () => {
     });
     const afterNext = getTitle();
     expect(afterNext).not.toBe('Orbital Synth');
+    expect(opened).toEqual([SAMPLE_ITEMS.find(item => item.title === afterNext)!.slug]);
     expect(prevBtn().disabled).toBe(false);
     expect(document.body.querySelector('.om-html-detail-aside')).toBeNull();
 
     await act(async () => { prevBtn().click(); });
     expect(getTitle()).toBe('Orbital Synth');
-    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(SAMPLE_ITEMS[0]!.id);
+    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(SAMPLE_ITEMS[0]!.slug);
     await act(async () => { nextBtn().click(); });
     expect(getTitle()).toBe(afterNext);
 

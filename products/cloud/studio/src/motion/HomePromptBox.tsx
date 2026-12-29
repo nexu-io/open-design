@@ -1,6 +1,7 @@
 import { Button } from 'open-design-ui/button';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
+import { useUnsentContent } from '../gameHostBoundary/availability';
 import { useI18n } from '../i18n/I18n';
 import { isKnownCloudGuest, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import {
@@ -45,6 +46,7 @@ export function StudioPromptBox({ hints, mode, onOpenAgent, label }: {
   const chrome = useOptionalWorkspaceChrome();
   const cloudGuest = useIsKnownCloudGuest();
   const [draft, setDraft] = useState(() => readInitialPendingBrief(true, false));
+  useUnsentContent(() => Boolean(draft.trim()));
   const dispatchBrief = useCallback((prompt: string) => {
     const allowCreativeAlign =
       mode === 'game'
