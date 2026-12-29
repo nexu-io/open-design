@@ -267,6 +267,7 @@ import {
   patchProject,
   registerQueuedSubmission,
   ProjectConversationsHttpError,
+  ProjectMessageListError,
   saveMessage,
   startGeneratedPluginShareTask,
   cacheTabsLocally,
@@ -4496,9 +4497,9 @@ export function ProjectView({
         loadedTranscriptRef.current = null;
 
         // Treat transient 503s as non-fatal. Keep the run visible with a retry.
-        const isTransient = err instanceof Error && (
-          err.message.includes('503') ||
-          err.message.includes('WORKSPACE_AUTHORITY_UNAVAILABLE')
+        const isTransient = err instanceof ProjectMessageListError && (
+          err.status === 503 ||
+          err.code === 'WORKSPACE_AUTHORITY_UNAVAILABLE'
         );
 
 

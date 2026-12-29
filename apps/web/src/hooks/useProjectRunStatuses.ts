@@ -38,6 +38,7 @@ import {
   TerminalApiError,
   RUNS_CHANGED_EVENT,
 } from "../providers/daemon";
+import { WORKSPACE_CONTEXT_REFRESH_EVENT } from "../collab/useWorkspaceContext";
 import {
   displayStatusForSummary,
   foldRunsToProjectRunSummaries,
@@ -90,6 +91,7 @@ let generation = 0;
 const terminalProjectIds = new Set<string>();
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let listeningForRunsChanged = false;
+let listeningForWorkspaceContextRefresh = false;
 
 function acknowledgedRuns(): AcknowledgedRuns {
   if (acknowledged === null) acknowledged = readStoredAcknowledgedRuns();
@@ -151,6 +153,7 @@ async function readProject(
     if (startedIn !== generation) return;
     if (error instanceof TerminalApiError) {
       terminalProjectIds.add(projectId);
+      summaries.delete(projectId);
       emit();
       return;
     }
@@ -211,12 +214,26 @@ function refreshAll(): void {
   refresh(union, contextForSubscribed);
 }
 
+function onWorkspaceContextRefresh(): void {
+  const idsToClear = [...terminalProjectIds];
+  terminalProjectIds.clear();
+  for (const projectId of idsToClear) {
+    summaries.delete(projectId);
+  }
+  emit();
+  refreshAll();
+}
+
 function startFeed(): void {
   if (typeof window === "undefined") return;
   if (pollTimer === null) pollTimer = setInterval(refreshAll, POLL_MS);
   if (!listeningForRunsChanged) {
     window.addEventListener(RUNS_CHANGED_EVENT, refreshAll);
     listeningForRunsChanged = true;
+  }
+  if (!listeningForWorkspaceContextRefresh) {
+    window.addEventListener(WORKSPACE_CONTEXT_REFRESH_EVENT, onWorkspaceContextRefresh);
+    listeningForWorkspaceContextRefresh = true;
   }
 }
 
@@ -228,6 +245,10 @@ function stopFeed(): void {
   if (listeningForRunsChanged) {
     window.removeEventListener(RUNS_CHANGED_EVENT, refreshAll);
     listeningForRunsChanged = false;
+  }
+  if (listeningForWorkspaceContextRefresh) {
+    window.removeEventListener(WORKSPACE_CONTEXT_REFRESH_EVENT, onWorkspaceContextRefresh);
+    listeningForWorkspaceContextRefresh = false;
   }
 }
 

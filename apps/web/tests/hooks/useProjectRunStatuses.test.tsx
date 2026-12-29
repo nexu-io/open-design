@@ -188,12 +188,14 @@ describe('useProjectRunStatuses — one feed for every surface', () => {
 
 
   it('stops polling when a terminal (non-retryable) error is returned', async () => {
-    // Override the default stubFetch for this specific test to return a 403 with retryable: false
+    // Override the default stubFetch for this specific test to return a 403.
+    // The daemon only includes `retryable: true` when explicitly set, so a 403
+    // permission denied response has no `retryable` field.
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (url === '/api/runs?projectId=p1') {
         return new Response(
-          JSON.stringify({ error: { code: 'WORKSPACE_PROJECT_PERMISSION_DENIED', retryable: false } }),
+          JSON.stringify({ error: { code: 'WORKSPACE_PROJECT_PERMISSION_DENIED', message: 'workspace project read is not allowed' } }),
           { status: 403, headers: { 'Content-Type': 'application/json' } }
         );
       }

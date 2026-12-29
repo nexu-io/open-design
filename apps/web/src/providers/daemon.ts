@@ -1735,10 +1735,13 @@ export async function listRunsForProject(
         error?: { code?: string; message?: string; retryable?: boolean };
       } | null;
 
-      if (body?.error?.retryable === false) {
+      // Detect terminal permission errors: 403 status or WORKSPACE_PROJECT_PERMISSION_DENIED code.
+      // The `retryable` field is only set when explicitly passed in the daemon's sendApiError,
+      // so we check the HTTP status or error code directly.
+      if (resp.status === 403 || body?.error?.code === 'WORKSPACE_PROJECT_PERMISSION_DENIED') {
         throw new TerminalApiError(
-          body.error.code ?? `HTTP_${resp.status}`,
-          body.error.message ?? "Project runs are no longer accessible",
+          body?.error?.code ?? 'WORKSPACE_PROJECT_PERMISSION_DENIED',
+          body?.error?.message ?? "Project runs are no longer accessible",
         );
       }
       return null;
