@@ -4,11 +4,14 @@ import {
   CARRY_STUDIO_DRAFTS_KEY,
   STUDIO_DRAFT_OWNER_KEY as ownerKey,
 } from '../../../shared/draft-carry';
+import { clearAdsHeroGuestDraft, clearAdsStudioSeed, RUN_VISUAL_PREFIX } from '../scenario/adsStudioSeed';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
+import { consumeSuperAgentHandoffEntry } from './superAgentHandoff';
 import { checkMissedLogout, getPrivateSwrIdentity, subscribePrivateStorageInvalidation } from './swrCache';
 
 export const STUDIO_DRAFTS_STORAGE_KEY = CARRY_STUDIO_DRAFTS_KEY;
+export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
 export const GUEST_STUDIO_AUTOSUBMIT_KEY = 'om:guest-studio-autosubmit';
 export const PENDING_DRAFT_TTL_MS = 30 * 60_000;
 const listeners = new Set<() => void>();
@@ -94,11 +97,19 @@ export function bindStudioStorage(storage: Storage, shared: Storage | null, scop
 
 export function retireStudioDrafts() {
   try {
+    consumeSuperAgentHandoffEntry();
+    clearAdsHeroGuestDraft();
+    clearAdsStudioSeed();
     const storage = safeSessionStorage();
     if (storage) {
       discardSession(storage);
       removeStoredValue(storage, CARRY_GUEST_SEND_DRAFT_KEY);
       removeStoredValue(storage, CARRY_PENDING_DRAFT_KEY);
+      removeStoredValue(storage, ODI_LOGIN_INTENT_KEY);
+      for (let i = storage.length - 1; i >= 0; i--) {
+        const key = storage.key(i);
+        if (key?.startsWith(RUN_VISUAL_PREFIX)) removeStoredValue(storage, key);
+      }
     }
   } finally {
     for (const listener of listeners) listener();
