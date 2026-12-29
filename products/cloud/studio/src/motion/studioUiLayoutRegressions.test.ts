@@ -290,6 +290,16 @@ describe('Studio UI layout regressions', () => {
     expect(controlStatesCss).toContain('.om-sa-design-deck-card');
   });
 
+  it('reserves an opaque collapsed header above HTML Explore and profile scrollers', () => {
+    const css = readStudioCss('./appSidebar.css');
+    const rule = css.match(/\.om-app-stage-body:has\(([^{}]*\.om-html-scroll[^{}]*)\)\s*>\s*\.om-app-collapsed-bar\[data-variant='bar'\][^{]*\{([^}]*)\}/);
+    expect(rule?.[1]).toContain('.om-profile-shell');
+    expect(rule?.[1]).toContain(':not([hidden], [hidden] *)');
+    expect(rule?.[2]).toContain('position: relative;');
+    expect(rule?.[2]).toContain('background: var(--design-shell);');
+    expect(rule?.[2]).toContain('animation: none;');
+  });
+
   it('keeps the full-width stage top bar transparent at y=0 and restores frosted glass on scroll across studios', () => {
     const cornerCss = readStudioCss('./AppsCornerEntries.module.css');
     const barBlock = cornerCss.match(/^\.stageTopRightBar\s*\{([\s\S]*?)\}/m);
@@ -307,5 +317,28 @@ describe('Studio UI layout regressions', () => {
     );
     expect(scrollTimelineBlock?.[1]).toContain('.om-explore,');
     expect(scrollTimelineBlock?.[1]).not.toContain('.om-explore:not(.om-ads-framer-hub');
+  });
+
+  it('keeps symmetrical 12px/16px design-system inner padding and list markers on Odi chat bubbles', () => {
+    const coreCss = readStudioCss('./personal-agent/personalAgentCore.css');
+    const msgRule = coreCss.match(/^\.om-pa-msg\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(msgRule).toContain('padding: var(--motion-space-12) var(--motion-space-16);');
+    expect(coreCss).not.toMatch(/\.om-pa-msg\[data-role='assistant'\]\s*\{[^}]*padding-inline-start:\s*0/);
+
+    const userRule = coreCss.match(/^\.om-pa-msg\[data-role='user'\]\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(userRule).not.toContain('padding:');
+
+    const sourceRule = coreCss.match(/^\.om-pa-msg-source\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(sourceRule).toContain('line-height: var(--motion-leading-tight);');
+
+    const extrasCss = readStudioCss('./personal-agent/personalAgentExtras.css');
+    const thinkingRule = extrasCss.match(/^\.om-pa-msg-thinking\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(thinkingRule).toContain('padding: var(--motion-space-12) var(--motion-space-16);');
+
+    const listRule = extrasCss.match(/^\.om-pa-msg-body \.om-sa-md-list\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(listRule).toContain('padding-inline-start: var(--motion-space-20);');
+    expect(extrasCss).toMatch(/\.om-pa-msg-body ul\.om-sa-md-list\s*\{[^}]*list-style:\s*disc;/);
+    expect(extrasCss).toMatch(/\.om-pa-msg-body ol\.om-sa-md-list\s*\{[^}]*list-style:\s*decimal;/);
+    expect(extrasCss).toMatch(/\.om-pa-msg-body \.om-sa-md-list\s*>\s*\.om-sa-md-task\s*\{[^}]*list-style:\s*none;/);
   });
 });

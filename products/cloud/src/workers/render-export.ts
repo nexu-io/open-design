@@ -8,6 +8,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
+import { mediaFilename } from '../../shared/render-name.ts';
 import {
   CANVAS_DIMENSIONS,
   checkOutputResolutionCompatibility,
@@ -1269,6 +1270,7 @@ export async function processExportRenderJob(
   const compositionPath = payload.compositionPath ?? 'index.html';
   const runtimeRoot = deps.runtimeRoot ?? pluginRoot;
   let cleanupDir: string | undefined;
+  // Keep the existing scratch filename and object key independent of the download name.
   const safeOutputName =
     path
       .basename(payload.outputName)
@@ -1812,7 +1814,7 @@ export async function processExportRenderJob(
     const resultJson: Record<string, unknown> = {
       s3Key: outputKey,
       logS3Key: logKey,
-      outputName: safeOutputName,
+      outputName: mediaFilename(path.basename(payload.outputName), `.${format}`),
       format,
       mimeType,
       bytes: outputStat.size,

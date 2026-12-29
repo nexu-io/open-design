@@ -2,7 +2,7 @@
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { describe, onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentArtifact, SuperAgentChat, SuperAgentChatSummary, SuperAgentResourceCatalog } from '../../../shared/super-agent';
 import { createSampleResources } from './fixtures/workspaceResources';
@@ -545,6 +545,114 @@ async function renderNewConversation(chatId: string | null, changeChat: (...args
   });
   await flush();
 }
+
+describe('project conversation drafts', () => {
+  const owner = { userId: 'alice', workspaceId: 'one' };
+  const secondId = '22222222-2222-4222-8222-222222222222';
+  const turns = vi.fn();
+  beforeEach(() => {
+    turns.mockClear();
+    setCachedCloudDisklessMode(true);
+    setCloudAuthHint('authenticated');
+    setPrivateSwrIdentity(owner);
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url === SUPER_AGENT_API + '/uploads') return Response.json({
+        attachment: { id: 'up-1', kind: 'file', title: 'spec.md', rootKey: 'upload', filePath: 'spec.md' },
+      });
+      for (const id of [CHAT_ID, secondId]) {
+        const conversation = { ...sampleChat, id, state: 'idle', approvals: [], artifacts: [], activeArtifactId: undefined };
+        if (url === SUPER_AGENT_API + '/chats/' + id) return Response.json({ conversation });
+        if (url === SUPER_AGENT_API + '/chats/' + id + '/turn') {
+          turns(id);
+          return Response.json({ conversation });
+        }
+      }
+      return fallback(input, init);
+    };
+  });
+  afterEach(() => {
+    setPrivateSwrIdentity(null);
+    setCloudAuthHint(null);
+    setCachedCloudDisklessMode(null);
+    clearSuperAgentCache();
+  });
+
+  async function visit(chatId: string | null, active = Boolean(chatId)) {
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    </I18nProvider>));
+    await flush();
+  }
+
+  it('restores each conversation independently after leaving the workspace view', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'First revision');
+    await visit(null);
+    await visit(secondId);
+    expect(getComposerEditor().textContent).toBe('');
+    await typeInComposer(getComposerEditor(), 'Second revision');
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('First revision');
+    await visit(secondId);
+    expect(getComposerEditor().textContent).toBe('Second revision');
+  });
+
+  it.each([null, { ...owner, userId: 'bob' }, { ...owner, workspaceId: 'two' }])(
+    'discards parked text when leaving the owner for %j', async next => {
+      await visit(CHAT_ID);
+      await typeInComposer(getComposerEditor(), 'Private revision');
+      await visit(null);
+      await act(async () => { setPrivateSwrIdentity(next); });
+      await visit(CHAT_ID);
+      expect(getComposerEditor().textContent).toBe('');
+      await act(async () => { setPrivateSwrIdentity(owner); });
+      await visit(null);
+      await visit(CHAT_ID);
+      expect(getComposerEditor().textContent).toBe('');
+    },
+  );
+
+  it('restores an uploaded file only in the conversation that attached it', async () => {
+    await visit(CHAT_ID);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const mention = () => getComposerEditor().querySelector('.om-sa-inline-mention')?.textContent;
+    await act(async () => {
+      Object.defineProperty(input, 'files', { value: [new File(['notes'], 'spec.md', { type: 'text/markdown' })], configurable: true });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+    });
+    expect(mention()).toContain('spec.md');
+    await visit(secondId);
+    expect(mention()).toBeUndefined();
+    await visit(CHAT_ID);
+    expect(mention()).toContain('spec.md');
+  });
+
+  it('keeps the current conversation when Settings retains its route ID', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Keep this revision');
+    await visit(CHAT_ID, false);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Keep this revision');
+  });
+
+  it('never restores a submitted draft', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Send this revision');
+    await visit(null);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Send this revision');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    expect(turns).toHaveBeenCalledExactlyOnceWith(CHAT_ID);
+    await visit(null);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('');
+  });
+});
 
 it('keeps the Agent composer interactive when the conversation list fails', async () => {
   const sidebar = vi.spyOn(await import('./ConversationSidebar'), 'ConversationSidebar')

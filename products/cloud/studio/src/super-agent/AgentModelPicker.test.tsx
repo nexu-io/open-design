@@ -3,6 +3,10 @@ import * as accounts from '../motion/AccountSettings';
 import * as campaign from '../motion/campaignAttribution';
 import * as yearEnd from '../motion/yearEndTracking';
 import * as tracking from '../motion/trackingV2';
+import { captureGuestComposerEvents } from '../motion/guestComposerTrackingTestUtils';
+import { readWorkspacePage } from '../motion/workspacePageRouting';
+import { resolveV2PageArrival } from '../router/routeRegistry';
+import { V2RouteContext } from '../router/V2RouteContext';
 import { closeMonetizationGate, getMonetizationGateSnapshot } from '../motion/monetization/monetizationGateBus';
 import * as upgradeRouting from '../motion/upgradeRouting';
 import * as modelPickerMenu from '../motion/ModelPickerMenu';
@@ -247,6 +251,45 @@ it('shows the Year-End upgrade bar during the campaign and hides it for Ultra su
     vi.unstubAllGlobals();
     vi.useRealTimers();
   }
+});
+
+it.each([
+  ['/agent', 'home'],
+  ['/agent/chat-1', 'chat'],
+] as const)('attributes the guest upgrade bar view and click on %s to %s', async (pathname, page) => {
+  vi.spyOn(campaign, 'useBlackFridayActive').mockReturnValue(true);
+  setCachedCloudDisklessMode(true);
+  const events = captureGuestComposerEvents();
+  const arrival = resolveV2PageArrival(readWorkspacePage('', '', pathname), {
+    pathname, templatesPage: false, standaloneMcp: false,
+  });
+  expect(arrival?.page).toBe(page);
+  function GuestPicker() {
+    const [open, setOpen] = React.useState(false);
+    return <AgentModelPicker
+      open={open} onOpenChange={setOpen} onGuestPick={vi.fn()} studioId="super_agent"
+      selection={{ engine: 'pi', model: 'default', reasoning: 'default' }}
+      activeAgent={choices[0].agent} activeRuntime={undefined} runtimeOnline engineChoices={choices}
+      browsingEngine="pi" inspectingEngine={null} onBrowseEngine={vi.fn()} onChangeSelection={vi.fn()} onOpenAgentSettings={vi.fn()}
+    />;
+  }
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
+      <V2RouteContext.Provider value={{ arrival, suppressed: false }}><GuestPicker /></V2RouteContext.Provider>
+    </I18nProvider>,
+  ));
+  expect(await events()).toEqual([]);
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-sa-model-trigger')!.click());
+  const bar = document.querySelector<HTMLAnchorElement>('a.om-sa-model-yearend-bar')!;
+  bar.addEventListener('click', event => event.preventDefault());
+  await act(async () => bar.click());
+  const packets = await events();
+  const placement = { page, area: 'composer', element: 'upgrade', hook_id: 'pricing_cta', entry_id: expect.any(String) };
+  expect(packets).toMatchObject([
+    { event_name: 'element_viewed', properties: placement },
+    { event_name: 'element_clicked', properties: { ...placement, nav_target: 'pricing', entry_id: packets[0]?.properties.entry_id } },
+  ]);
 });
 
 it.each(['super_agent', 'game', 'motion', 'design'] as const)('routes locked rows in %s without changing selection', async studioId => {
