@@ -15,6 +15,8 @@
 .om-pa-stage {
   --om-pa-onboarding-max-width: 620px;
   --om-pa-conversation-max-width: 700px;
+  --om-pa-conversation-inset: var(--motion-space-20);
+  --om-pa-avatar-size: 26px;
   position: relative;
   container-type: size;
   display: flex;
@@ -351,7 +353,7 @@
   flex: 1 1 0%;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--motion-space-16) var(--motion-space-20) var(--motion-space-24);
+  padding: var(--motion-space-16) var(--om-pa-conversation-inset) var(--motion-space-24);
   scroll-padding-top: var(--motion-space-16);
   scroll-padding-bottom: var(--motion-space-24);
   scrollbar-width: none;
@@ -372,6 +374,7 @@
 
 .om-pa-stream-scroll[data-empty='true'] {
   padding-top: var(--motion-space-12);
+  padding-inline: var(--motion-space-20);
   scroll-padding-top: 12px;
 }
 
@@ -384,7 +387,7 @@
   flex-direction: column;
   gap: var(--motion-space-6);
   width: 100%;
-  max-width: min(880px, 100%);
+  max-width: var(--om-pa-conversation-max-width);
   min-height: 100%;
   margin: 0 auto;
   box-sizing: border-box;
@@ -399,61 +402,57 @@
   user-select: none;
 }
 
-/* iMessage-style neutral message row with grouped tails, side hover rail & embedded tapbacks */
+/* Avatars and actions occupy separate grid cells, leaving the full column for the bubble. */
 .om-pa-msg-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--motion-space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  row-gap: var(--motion-space-2);
   width: 100%;
   min-width: 0;
   flex-shrink: 0;
 }
 
-.om-pa-msg-row[data-grouped-next='true'] {
-  padding-bottom: var(--motion-space-8);
+.om-pa-msg-row:has(.om-pa-msg-reactions) {
+  row-gap: var(--motion-space-12);
 }
 
 .om-pa-msg-row[data-role='user'] {
-  align-items: flex-end;
-}
-
-.om-pa-msg-row[data-role='assistant'],
-.om-pa-msg-row[data-role='event'] {
-  align-items: flex-start;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .om-pa-msg-stage {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--motion-space-8);
-  width: 100%;
-  min-width: 0;
+  display: contents;
+}
+
+.om-pa-msg-avatar-slot:empty {
+  display: none;
 }
 
 .om-pa-msg-avatar-slot {
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
+  grid-area: var(--om-pa-avatar-row, 1) / 1;
+  width: var(--om-pa-avatar-size);
+  height: var(--om-pa-avatar-size);
+  margin-inline-start: var(--om-pa-avatar-offset, 0px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
+  align-self: start;
   margin-top: var(--motion-space-8);
 }
 
-.om-pa-msg-stage[data-role='user'] {
-  flex-direction: row-reverse;
-}
-
 .om-pa-msg-bubble-wrap {
+  grid-area: 2 / 1 / 3 / -1;
+  justify-self: start;
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-width: min(84%, var(--om-pa-conversation-max-width));
+  max-width: 100%;
 }
 
 .om-pa-msg-bubble-wrap[data-role='user'] {
+  justify-self: end;
   align-items: flex-end;
   max-width: min(74%, 560px);
 }
@@ -658,13 +657,16 @@
   color: var(--motion-text);
 }
 
-/* Side-aligned IM hover action rail */
+/* Keep actions beside the timestamp, including when hidden between hovers. */
+.om-pa-msg-rail[data-role='user'] {
+  grid-column: 2;
+}
+
 .om-pa-msg-rail {
+  grid-area: 3 / 1;
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-2);
-  flex-shrink: 0;
-  margin-bottom: var(--motion-space-4);
   padding: var(--motion-space-2);
   border-radius: var(--motion-radius-pill);
   background: transparent;
@@ -851,22 +853,24 @@
   color: var(--motion-text);
 }
 
-/* Reserved zero-jitter hover timestamp line below each message group (clears absolute-anchored tapback pills) */
+.om-pa-msg-meta-bar[data-role='user'] {
+  grid-column: 1;
+  justify-content: flex-end;
+}
+
 .om-pa-msg-meta-bar {
+  grid-area: 3 / 2;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-6);
   height: 24px;
   min-height: 24px;
-  padding: var(--motion-space-10) var(--motion-space-6) 0;
+  padding-inline: var(--motion-space-6);
   box-sizing: border-box;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-.om-pa-msg-meta-bar:is([data-role='assistant'], [data-role='event']) {
-  padding-inline-start: var(--motion-space-40);
 }
 
 .om-pa-msg-meta-visible {
@@ -887,6 +891,8 @@
 }
 
 .om-pa-msg-time {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--motion-text-xs);
   line-height: 1;
   color: var(--motion-muted);
@@ -1102,17 +1108,19 @@
   flex-direction: column;
   align-items: center;
   gap: var(--motion-space-6);
-  padding: 0 var(--motion-space-20) var(--motion-space-14);
+  padding: 0 var(--om-pa-conversation-inset) var(--motion-space-14);
   background: transparent;
   pointer-events: none;
   box-sizing: border-box;
   z-index: 12;
 }
 
-/* Keep the Odi dock clear of the bottom-right floating Help button on desktop viewports. */
+/* Keep both edges aligned while clearing the floating Help button. */
 @media (min-width: 768px) {
-  .om-application[data-host-chrome="false"] .om-pa-canvas:not([data-drawer-open="true"]) .om-pa-dock {
-    padding-inline: var(--motion-space-64);
+  .om-application[data-host-chrome="false"] .om-pa-canvas:not([data-drawer-open="true"]) .om-pa-stage {
+    --om-pa-conversation-inset: var(--motion-space-64);
+    --om-pa-avatar-row: 2;
+    --om-pa-avatar-offset: calc(-1 * (var(--om-pa-avatar-size) + var(--motion-space-8)));
   }
 }
 

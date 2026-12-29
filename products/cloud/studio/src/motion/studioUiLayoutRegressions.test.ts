@@ -175,9 +175,9 @@ describe('Studio UI layout regressions', () => {
     const inset = Number(help.match(/\.floatingHelpRoot\s*\{[^}]*right:\s*(\d+)px/)?.[1]);
     const size = Number(help.match(/\.floatingHelpFab\s*\{[^}]*width:\s*(\d+)px/)?.[1]);
     const rule = css.match(
-      /@media \(min-width: 768px\)\s*\{\s*\.om-application\[data-host-chrome="false"\] \.om-pa-canvas:not\(\[data-drawer-open="true"\]\) \.om-pa-dock\s*\{([^}]+)\}/,
+      /@media \(min-width: 768px\)\s*\{\s*\.om-application\[data-host-chrome="false"\] \.om-pa-canvas:not\(\[data-drawer-open="true"\]\) \.om-pa-stage\s*\{([^}]+)\}/,
     )?.[1] ?? '';
-    const space = rule.match(/padding-inline: var\((--motion-space-\d+)\)/)?.[1];
+    const space = rule.match(/--om-pa-conversation-inset: var\((--motion-space-\d+)\)/)?.[1];
     expect(space).toBeDefined();
     const clearance = Number(tokens.match(new RegExp(`${space}: (\\d+)px`))?.[1]);
     expect(clearance).toBeGreaterThan(inset + size);
@@ -274,7 +274,10 @@ describe('Studio UI layout regressions', () => {
     expect(core).toContain('--om-pa-conversation-max-width: 700px;');
     expect(core).toMatch(/\.om-pa-composer-anchor\s*\{[^}]*max-width: var\(--om-pa-conversation-max-width\)/);
     expect(core).toMatch(/\.om-pa-composer-anchor\[data-empty='true'\]\s*\{[^}]*max-width: var\(--om-pa-onboarding-max-width\)/);
-    expect(core).toMatch(/\.om-pa-msg-bubble-wrap\s*\{[^}]*var\(--om-pa-conversation-max-width\)/);
+    expect(core).toMatch(/\.om-pa-column\s*\{[^}]*max-width: var\(--om-pa-conversation-max-width\)/);
+    expect(core).toMatch(/\.om-pa-stream-scroll\s*\{[^}]*padding: [^;]*var\(--om-pa-conversation-inset\)/);
+    expect(core).toMatch(/\.om-pa-dock\s*\{[^}]*padding: [^;]*var\(--om-pa-conversation-inset\)/);
+    expect(core).toMatch(/\.om-pa-msg-bubble-wrap\s*\{[^}]*max-width: 100%/);
     expect(extras).toMatch(/\.om-pa-im-card\s*\{[^}]*var\(--om-pa-onboarding-max-width\)/);
   });
 
