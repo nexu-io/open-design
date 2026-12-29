@@ -1047,7 +1047,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     && !grantOnly && !currentGrantModel && !exhaustedGrant && !accountNotIncluded
     && <ImageBillingNotice account={account} model={selected} draft={parameters} batchCount={showStudioBatch ? batchCount : 1}
       canEstimate={active && cloudWeb && selected.provider === 'opendesign' && selected.source === 'live'
-        && !uncertainGrant && scene?.id === 'text-to-image' && !submittedReferences.length && !draft.target} />;
+        && (!uncertainGrant || (nb3Provider?.mediaEntitlement === 'unknown' && Boolean(nb3Provider.plan?.trim())))
+        && scene?.id === 'text-to-image' && !submittedReferences.length && !draft.target} />;
   const generateAction = guestGrantSignup && hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => {
         studio?.remember(draft, { persist: true });

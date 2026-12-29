@@ -538,10 +538,12 @@ it.each(['free', 'go', 'pro'] as const)('keeps the Seedance 2.6 ratio for one re
 });
 
 it.each([
-  ['none', '8K', 0.3402],
-  ['none', '4K', 0],
-  ['unknown', '8K', undefined],
-] as const)('handles Ultra image estimates with grant state %s at %s', async (signupGrantState, resolution, costUsd) => {
+  ['ultra_400', 'unknown', true, '8K', 0.3402],
+  ['ultra_400', 'unknown', true, '4K', 0],
+  ['free', 'not-included', false, '8K', undefined],
+  [undefined, 'unknown', true, '8K', undefined],
+  ['free', 'not-included', true, '8K', 0.3402],
+] as const)('handles unknown grant image estimates for %s (%s, wallet %s) at %s', async (plan, mediaEntitlement, hasWalletBalance, resolution, costUsd) => {
   const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
   const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
   const { setCloudFeatureOverridesForTest } = await import('../utils/cloudFeatures');
@@ -553,13 +555,16 @@ it.each([
       default: { aspect_ratio: '1:1', resolution: '4K' },
     } } },
   };
-  const billing = { plan: 'ultra_400', mediaEntitlement: 'unknown' as const };
-  const provider = { ...unifiedCloudProvider, ...billing, signupGrantState, entitledModelIds: [image.id] };
+  const billing = { plan, mediaEntitlement, hasBalance: hasWalletBalance, hasWalletBalance };
+  const provider: ProviderState = {
+    ...unifiedCloudProvider, ...billing, signupGrantState: 'unknown', signupGrantOnlyModelIds: [],
+    entitledModelIds: [image.id],
+  };
   const destination = studioDestination(findMediaStudio('design')!, 'text-to-image');
   setCachedCloudDisklessMode(true);
   setCloudFeatureOverridesForTest({ opentvCloud: true });
   resetAccountSummaryCacheForTest();
-  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'ultra-user' }, activeWorkspace: { id: 'workspace' }, billing });
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'estimate-user' }, activeWorkspace: { id: 'workspace' }, billing });
   vi.useFakeTimers();
   const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ exact: true, waived: costUsd === 0, batchCount: 1, costUsd }));
   translate.mockImplementation((text, values) => text.replace('{amount}', String(values?.amount)));
@@ -577,7 +582,7 @@ it.each([
     }} />));
     await act(async () => { await vi.advanceTimersByTimeAsync(350); });
     const notice = container.querySelector('.om-image-billing-notice');
-    if (signupGrantState === 'unknown') {
+    if (costUsd === undefined) {
       expect(request).not.toHaveBeenCalled();
       expect(notice?.textContent).toBe('Resolutions outside your plan are billed per use.');
     } else {
