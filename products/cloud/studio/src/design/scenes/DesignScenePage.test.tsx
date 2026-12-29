@@ -306,6 +306,18 @@ it.each(['Clay website', ''])('restores a public catalog brand kit with brief %j
   await completeRedirect();
   await mount({});
   expect(host.querySelector('.om-design-composer-dock')?.textContent).toContain('Clay');
+
+  // A refresh after sign-in keeps all of it too.
+  for (let refresh = 0; refresh < 2; refresh++) {
+    window.dispatchEvent(new Event('pagehide'));
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await mount({});
+    expect(brief().value).toBe('Build a portfolio');
+    expect(host.textContent).toContain('@template:card');
+    expect(host.textContent).toContain('@skill:grid');
+    expect(host.querySelector('.om-design-composer-dock')?.textContent).toContain('Clay');
+  }
 });
 
 it.each(['/agent', '/studios/game', '/agent?mode=motion'])('keeps a still-mounted Design brief out of %s on sign-in', async path => {

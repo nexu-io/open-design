@@ -35,7 +35,8 @@ export function useDesignBrief(scene: DesignScenarioId | undefined) {
   const scope = useSyncExternalStore(subscribePrivateSwrIdentity, getPrivateSwrIdentity);
   const loginStatus = useGuestLoginStatus();
   const hasSavedDraft = Boolean(brief.trim() || selectedBrandKit?.catalogId || selectedSkills.length || selectedTemplates.length);
-  const clearBackup = useGuestDraftPageHide(guest && !loginStatus, () => {
+  // Keep saving after sign-in: a brief carried over from the guest page must also survive a refresh.
+  const clearBackup = useGuestDraftPageHide((guest || Boolean(scope)) && !loginStatus, () => {
     const catalogId = selectedBrandKit?.catalogId;
     const scenario = previousScene.current;
     const attachments = publicAttachments([

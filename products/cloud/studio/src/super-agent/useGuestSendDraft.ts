@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { STUDIO_LOGOUT_REVISION } from '../../../shared/draft-carry';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { sanitizeV2EntityId, sanitizeV2Uuid } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.ts';
 import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
+import { readStorage } from '../gameHostBoundary/storage';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { trackV2ElementViewed } from '../motion/trackingV2';
 import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
@@ -88,6 +90,15 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
 
+function logoutRevision() {
+  try {
+    return readStorage('local', STUDIO_LOGOUT_REVISION);
+  } catch {
+    // fail-open: skip the backup when the editor's session cannot be identified.
+    return undefined;
+  }
+}
+
 function resolveRestoredGuestAutoSendId(saved: GuestSendDraft, cloudGuest: boolean): string | null {
   if (cloudGuest || saved.autoSend !== true) return null;
   const authCancelled = typeof window !== 'undefined'
@@ -128,7 +139,16 @@ export function useGuestSendDraftLifecycle(params: {
   const permission = useGuestSendPermission();
   const [pending, setPending] = useState<string | null>(null);
   const expected = useRef<string | null>(null);
-  useGuestDraftPageHide(active && cloudGuest, getPageHideSnapshot);
+  // Guest text stays in this editor after sign-in, so a refresh must keep it until it is sent.
+  // Signing out or changing accounts moves the revision and ends that.
+  const [mountRevision] = useState(logoutRevision);
+  const carried = useRef(false);
+  useEffect(() => {
+    if (cloudGuest) carried.current = true;
+  }, [cloudGuest]);
+  useGuestDraftPageHide(active, () => cloudGuest
+    || (carried.current && !hasMessages && mountRevision !== undefined && mountRevision === logoutRevision())
+    ? getPageHideSnapshot() : { hasSavedDraft: false, serializedDraft: '' });
   const onAutoSubmitRef = useRef(onAutoSubmit);
   onAutoSubmitRef.current = onAutoSubmit;
 
@@ -190,6 +210,7 @@ export function useGuestSendDraftLifecycle(params: {
   ]);
 
   function onGuestDraftRestored(saved: GuestSendDraft) {
+    carried.current = true;
     const autoSendId = resolveRestoredGuestAutoSendId(saved, cloudGuest);
     if (autoSendId && permission?.approved === autoSendId) {
       expected.current = null;
