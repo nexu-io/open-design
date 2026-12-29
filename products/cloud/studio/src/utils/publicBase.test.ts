@@ -335,3 +335,11 @@ describe('built file URLs', () => {
     expect(evaluate({ __odAssetUrl: (file: string) => `/studio-assets/game/abc123/${file}` })).toBe('/studio-assets/game/abc123/editor-assets/a.png');
   });
 });
+
+it('restores a project from a bare editor path on both Studio mounts', async () => {
+  const { requestedProject } = await import('../motion/workspaceRouting');
+  const id = '96d90a40-7393-4041-8aa0-4752f676fadc';
+  expect(requestedProject('', '', '/editor/' + id)).toBe(id);
+  addMeta();
+  expect(requestedProject('', '', '/studio/editor/' + id)).toBe(id);
+});
