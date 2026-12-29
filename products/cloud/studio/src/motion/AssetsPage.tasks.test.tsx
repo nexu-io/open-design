@@ -81,6 +81,15 @@ it('shows the settled audio explanation after loading history without offering a
   expect(assetRequest).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'resume' }));
 });
 
+it.each(['request_state_unknown', 'media_execution_unknown'])('offers to check the original audio task after %s', async errorCode => {
+  const failed = job('audio', 20, 'failed');
+  jobs = [{ ...failed, modality: 'audio', model: { ...failed.model, provider: 'opendesign', modality: 'audio' },
+    remoteId: 'original', errorCode, remoteTerminal: false, retryable: true }];
+  await render();
+  await click('Check original task');
+  expect(assetRequest).toHaveBeenCalledWith({ action: 'resume', jobId: failed.id, requestId: 'resume-audio' });
+});
+
 it('reports an unchanged check outcome once and only checks the original job', async () => {
   const failed = job('picture-check', 20, 'failed');
   jobs = [{ ...failed, model: { ...failed.model, provider: 'opendesign' }, remoteId: 'original' }];

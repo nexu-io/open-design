@@ -367,6 +367,8 @@ test('MCP recovery instructions distinguish settled Cloud audio from interrupted
   assert.match(settledAudioInstruction, /remoteTerminal=true.*retryable=false/);
   assert.match(settledAudioInstruction, /do not resume or poll it again/i);
   assert.match(settledAudioInstruction, /resume.*409.*Studio no longer offers .*Check original task/);
+  assert.match(settledAudioInstruction, /MCP.*HTTP 200.*isError=true.*structuredContent\.error\.status=409/);
+  assert.match(settledAudioInstruction, /direct API.*HTTP 409/);
   const reference = readFileSync(new URL('../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
   assert.ok(reference.replaceAll('`', '').includes(settledAudioInstruction));
   for (const tools of [phase1Tools, cloudPhase1Tools()]) {
@@ -391,7 +393,7 @@ test('both library examples and FAQs explain settled Cloud audio in every MCP lo
     for (const [locale, values] of Object.entries(translations)) {
       assert.ok(values[question]?.trim(), locale);
       for (const key of messages) {
-        for (const token of ['audio_outcome_unknown', 'remoteTerminal=true', 'retryable=false', '409']) {
+        for (const token of ['audio_outcome_unknown', 'remoteTerminal=true', 'retryable=false', 'HTTP 200', 'isError=true', 'structuredContent.error.status=409', 'HTTP 409']) {
           assert.ok(values[key]?.includes(token), locale + ' missing ' + token);
         }
       }

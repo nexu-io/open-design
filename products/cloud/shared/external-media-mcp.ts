@@ -1,6 +1,6 @@
 import { imageUploadActions, imageUploadGuide } from './mcp-image-upload.ts';
 
-export const settledAudioInstruction = 'A failed or cancelled Cloud audio task with audio_outcome_unknown and no pending save is terminal (remoteTerminal=true, retryable=false). Do not resume or poll it again. The resume action returns HTTP 409 and Studio no longer offers “Check original task”.';
+export const settledAudioInstruction = 'A failed or cancelled Cloud audio task with audio_outcome_unknown and no pending save is terminal (remoteTerminal=true, retryable=false). Do not resume or poll it again. For resume, MCP returns HTTP 200 with isError=true and structuredContent.error.status=409. Only the direct API returns HTTP 409. Studio no longer offers “Check original task”.';
 export const cloudAudioRecovery = `${settledAudioInstruction} If savePending is true, use retry_save to save the existing output. Generating again requires approval for a new paid request.`;
 // Hosted tools/list has a 28 KB budget, so the media tool carries only this short form.
 export const settledAudioToolNote = 'audio_outcome_unknown without savePending is final (remoteTerminal=true, retryable=false). Never resume or poll it. With savePending, use retry_save.';

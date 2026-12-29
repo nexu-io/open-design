@@ -215,6 +215,8 @@ export function modelReferenceLimit(model: Model): number {
 export function accountResumableMedia(job: GenerationJob): boolean {
   return job.model.provider === 'account' && ['image', 'video', 'audio'].includes(job.modality);
 }
+export const AUDIO_SAVE_PENDING_MESSAGE =
+  'Original task checked. The result is ready but could not be saved. Retry saving.';
 export const SETTLED_AUDIO_MESSAGE =
   'The original task has ended without a confirmed audio result. Generate again to create a new request.';
 

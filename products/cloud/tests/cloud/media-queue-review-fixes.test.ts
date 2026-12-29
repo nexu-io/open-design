@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import sharp from 'sharp';
+import { resumableJob, type GenerationJob } from '../../shared/gateway.ts';
 import { classifyMonetizationGateError } from '../../shared/monetization-gate.ts';
 import { SUPER_AGENT_CONCURRENCY_LIMIT_ERROR_RE } from '../../shared/super-agent.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
@@ -12,6 +13,7 @@ import type { Database } from '../../src/db/client.ts';
 import { jobs } from '../../src/db/schema/jobs.ts';
 import {
   resumeWorkspaceMediaJob,
+  retrySaveWorkspaceMediaJob,
   type MediaJobLifecycleDeps,
 } from '../../src/entrypoints/media-job-lifecycle.ts';
 import { serializeJob } from '../../src/entrypoints/media-job-response.ts';
@@ -23,6 +25,7 @@ import {
   createMediaDownloadSemaphore,
   InMemoryMediaQueueCoordinationStore,
   processMediaGenerateJob,
+  type MediaGenerateDeps,
 } from '../../src/workers/media-generate.ts';
 import { DEFAULT_CONCURRENCY_PROBE_TTL_MS } from '../../src/workers/media-queue-coordination.ts';
 import { claimMediaJobWithRunningCap } from '../../src/workers/media-queue-policy.ts';
@@ -517,9 +520,14 @@ describe('PR #1307 review regression fixes', () => {
     assert.equal(publishedStalled, 1);
   });
 
-  it('publishes the persisted terminal flag for settled audio and recoverable image outcomes', async () => {
-    for (const modality of ['audio', 'image'] as const) {
-      const code = modality === 'audio' ? 'audio_outcome_unknown' : 'media_execution_unknown';
+  it('publishes the persisted terminal flag for settled and recoverable outcomes', async () => {
+    for (const [modality, code, terminal] of [
+      ['audio', 'audio_outcome_unknown', true],
+      ['audio', 'provider_error', true],
+      ['audio', 'request_state_unknown', false],
+      ['audio', 'media_execution_unknown', false],
+      ['image', 'media_execution_unknown', false],
+    ] as const) {
       const row = makeRow({
         remoteId: 'original_task',
         inputPayload: { ...makeRow().inputPayload, modality, mode: 'text-to-' + modality,
@@ -545,9 +553,93 @@ describe('PR #1307 review regression fixes', () => {
         },
         logger: SILENT_LOGGER, workerId: 'poll-original', gateway,
       }, 'generate_media', { jobId: JID, workspaceId: WID }), { code });
-      assert.equal(row.remoteTerminal, modality === 'audio');
+      assert.equal(row.remoteTerminal, terminal);
       assert.deepEqual(flags, [row.remoteTerminal]);
     }
+  });
+
+  for (const code of ['request_state_unknown', 'media_execution_unknown', 'audio_outcome_unknown']) {
+    const savePending = code === 'audio_outcome_unknown';
+    it(`recovers audio after reload via ${savePending ? 'retry_save' : 'resume'} for ${code} without resubmitting`, async () => {
+      const remoteId = 'original_audio';
+      const row = makeRow({
+        inputPayload: { ...makeRow().inputPayload, modality: 'audio', mode: 'text-to-audio', modelId: 'elevenlabs-music-v2' },
+        ...(savePending ? { remoteId, savePending, stage: 'saving' } : {}),
+      });
+      let submissions = 0;
+      const polls: string[] = [];
+      const audio = Buffer.from('synthetic audio');
+      const gateway = new OpenDesignModelGateway({
+        apiUrl: 'https://api.example.test',
+        linkUrl: 'https://link.example.test',
+        fetcher: async url => {
+          polls.push(String(url));
+          return Response.json(polls.length === 1
+            ? { status: 'failed', error: { code, retryable: true } }
+            : { status: 'succeeded', assets: [{ url: 'https://example.test/result.wav' }] });
+        },
+      });
+      gateway.submitTask = async () => {
+        submissions++;
+        return { remoteTaskId: remoteId };
+      };
+      gateway.downloadOutput = async () => new Response(audio).body!;
+      const library = new FakeLibraryFileStore();
+      const worker: MediaGenerateDeps = {
+        db: createJobDb(row), storage: {} as never, library, gateway,
+        logger: SILENT_LOGGER, workerId: 'audio-worker', pollIntervalMs: 1,
+        eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        probeMedia: async () => ({ modality: 'audio', mimeType: 'audio/wav', extension: 'wav', sizeBytes: audio.length }),
+        generateThumbnailBuffer: async () => null,
+      };
+      await assert.rejects(
+        () => processMediaGenerateJob(worker, savePending ? 'retry_save_generation' : 'generate_media', { jobId: JID, workspaceId: WID }),
+        { code },
+      );
+      if (savePending) assert.match(row.errorMessage!, /retry saving/i);
+      const reloaded = structuredClone(row);
+      const job = serializeJob(reloaded as typeof jobs.$inferSelect) as unknown as GenerationJob;
+      assert.equal(job.state, 'failed');
+      assert.equal(job.remoteId, remoteId);
+      assert.equal(job.savePending, savePending);
+      assert.equal(resumableJob(job), !savePending);
+      if (savePending) {
+        assert.match(job.error!, /retry saving/i);
+        assert.doesNotMatch(JSON.stringify(job), /generate again/i);
+      } else {
+        assert.equal(reloaded.remoteTerminal, false);
+      }
+
+      const db = createJobDb(reloaded);
+      const auth: AuthContext = {
+        workspaceId: WID, userId: AID, role: 'editor', scopes: ['media:generate'],
+        authMode: 'dev', authMethod: 'session_cookie', entry: 'api',
+      };
+      const recover = savePending ? retrySaveWorkspaceMediaJob : resumeWorkspaceMediaJob;
+      await recover({
+        db, eventBus: worker.eventBus, assertOAuthProjectAccess: async () => {},
+        queues: { enqueueMediaGenerate: async (name, payload) => {
+          assert.equal(name, savePending ? 'retry_save_generation' : 'resume_generation');
+          await processMediaGenerateJob({ ...worker, db }, name, payload);
+          return { id: JID } as never;
+        } },
+      }, auth, JID, 'recover-audio');
+      assert.equal(reloaded.state, 'completed');
+      assert.deepEqual([...library.files.values()].map(file => file.body), [audio]);
+      assert.deepEqual(polls, Array(2).fill('https://api.example.test/api/v1/media/audio/tasks/' + remoteId));
+      assert.equal(submissions, savePending ? 0 : 1);
+    });
+  }
+
+  it('replaces stale generation advice when reloading a pending audio save', () => {
+    const row = makeRow({
+      state: 'failed', remoteId: 'original_audio', inputPayload: { modality: 'audio' }, savePending: true,
+      errorCode: 'audio_outcome_unknown', errorMessage: GATEWAY_ERROR_MESSAGES.audio_outcome_unknown,
+      resultJson: { error: { code: 'audio_outcome_unknown', message: GATEWAY_ERROR_MESSAGES.audio_outcome_unknown } },
+    });
+    const job = serializeJob(row as typeof jobs.$inferSelect);
+    assert.match(String(job.error), /retry saving/i);
+    assert.doesNotMatch(JSON.stringify(job), /generate again/i);
   });
 
   it('keeps historical unknown audio results terminal across reloads and refuses to enqueue another poll', async () => {
