@@ -480,6 +480,25 @@ it('ODSM-064 never runs an executable legacy draft on interruption, re-entry or 
   }
 }, 15_000);
 
+it('preserves a template action when a creator invitation replaces hosted login with a redirect', async () => {
+  const popup = await import('../utils/hostedPopup');
+  const api = vi.spyOn(popup, 'hostedPopupApi', 'get').mockReturnValue('https://accounts.example.test');
+  try {
+    const entry = '/explore?template=custom-agents&ref=invite_1&utm_source=creator_demo';
+    history.replaceState(null, '', entry);
+    stubGuestApi();
+    await mountApp();
+    const returnTo = await signInFrom(() =>
+      [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit')));
+    expect(returnTo).toBe(entry);
+    const login = new URL(String(assign.mock.calls[0][0]), location.origin);
+    expect(Object.fromEntries(login.searchParams)).toMatchObject({ ref: 'invite_1', utm_source: 'creator_demo' });
+    expect(readAuthPendingDraft()).toMatchObject({ action: 'use_template', templateId: 'custom-agents', returnTo, autoResume: true });
+  } finally {
+    api.mockRestore();
+  }
+});
+
 it('creates exactly one template project after a guest signs in from Open and edit, retrying a transient 503', async () => {
   history.replaceState(null, '', '/explore?template=custom-agents');
   stubGuestApi();
