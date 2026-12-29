@@ -51,6 +51,11 @@ import {
   readTrackingRuntimeConfigFromDocument,
   type BrowserTrackingRuntimeConfig,
 } from '../../../shared/tracking-runtime-config.ts';
+import {
+  buildInternalHosts,
+  resolveAuthHandoffFirstTouch,
+  resolveFirstTouchForCapture,
+} from './trackingV2LegacyFirstTouch.ts';
 
 const THIRTY_DAYS_SEC = 30 * 24 * 60 * 60;
 const ONE_YEAR_SEC = 365 * 24 * 60 * 60;
@@ -523,15 +528,7 @@ export function captureV2AttributionFromLocation(
   };
 
   const suppressed = isBrowserDnt() || userOptedOut;
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : undefined;
-  const internalHosts = [
-    'open-design.ai',
-    'open-design.app',
-    'opendesign.ai',
-    'localhost',
-    '127.0.0.1',
-    ...(currentHost ? [currentHost] : []),
-  ];
+  const internalHosts = buildInternalHosts(typeof window !== 'undefined' ? window.location.hostname : undefined);
   const referrerKind = classifyReferrerKind(referrer, internalHosts);
 
   const utmSource = sanitizeV2ShortText(query('utm_source'), 128);
@@ -565,22 +562,12 @@ export function captureV2AttributionFromLocation(
   const deviceId = getOrCreateV2DeviceId(trustedDeviceCandidate);
 
   const isoNow = now.toISOString();
-  let firstTouch = readV2FirstTouch();
-  if (!firstTouch) {
-    const candidate: V2FirstTouch = {
-      ...(utmSource ? { utm_source: utmSource } : {}),
-      ...(utmMedium ? { utm_medium: utmMedium } : {}),
-      ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
-      ...(utmContent ? { utm_content: utmContent } : {}),
-      ...(utmTerm ? { utm_term: utmTerm } : {}),
-      ...(refShareId ? { ref_share_id: refShareId } : {}),
-      ...(refWorkId ? { ref_work_id: refWorkId } : {}),
-      ...(referralCode ? { referral_code: referralCode } : {}),
-      referrer_kind: referrerKind,
-      at: isoNow,
-    };
-    writeCookie(V2_COOKIE_NAMES.firstTouch, JSON.stringify(candidate), THIRTY_DAYS_SEC);
-    firstTouch = candidate;
+  const { firstTouch, legacyFirstTouch, shouldPersist } = resolveFirstTouchForCapture({
+    existing: readV2FirstTouch(), referrerKind, internalHosts, isoNow,
+    utmSource, utmMedium, utmCampaign, utmContent, utmTerm, refShareId, refWorkId, referralCode,
+  });
+  if (shouldPersist) {
+    writeCookie(V2_COOKIE_NAMES.firstTouch, JSON.stringify(firstTouch), THIRTY_DAYS_SEC);
   }
 
   let lastTouch = readV2LastTouch();
@@ -604,45 +591,19 @@ export function captureV2AttributionFromLocation(
   // and Super Agent retain agent-launch attribution without mutating `od_first_touch` or leaking
   // across separate browser tabs.
   const visitId = getV2VisitId(now);
-  let resolvedUtmSource = utmSource;
-  let resolvedUtmMedium = utmMedium;
-  let resolvedUtmCampaign = utmCampaign;
-  let resolvedUtmContent = utmContent;
-  let resolvedUtmTerm = utmTerm;
-
-  if (utmSource || utmMedium || utmCampaign || utmContent || utmTerm) {
-    writeVisitScopedUtm({
-      visitId,
-      ...(utmSource ? { utmSource } : {}),
-      ...(utmMedium ? { utmMedium } : {}),
-      ...(utmCampaign ? { utmCampaign } : {}),
-      ...(utmContent ? { utmContent } : {}),
-      ...(utmTerm ? { utmTerm } : {}),
-    });
-  } else {
-    const visitUtm = readVisitScopedUtm(visitId);
-    if (visitUtm) {
-      resolvedUtmSource = visitUtm.utmSource;
-      resolvedUtmMedium = visitUtm.utmMedium;
-      resolvedUtmCampaign = visitUtm.utmCampaign;
-      resolvedUtmContent = visitUtm.utmContent;
-      resolvedUtmTerm = visitUtm.utmTerm;
-    }
-  }
-
+  const explicitUtm = utmSource || utmMedium || utmCampaign || utmContent || utmTerm
+    ? { utmSource, utmMedium, utmCampaign, utmContent, utmTerm } : undefined;
+  const existingVisitUtm = explicitUtm ? undefined : readVisitScopedUtm(visitId);
+  const legacySeedUtm = !explicitUtm && !existingVisitUtm && referrerKind === 'internal' && legacyFirstTouch?.utm_source
+    ? { utmSource: legacyFirstTouch.utm_source, utmMedium: legacyFirstTouch.utm_medium, utmCampaign: legacyFirstTouch.utm_campaign, utmContent: legacyFirstTouch.utm_content, utmTerm: legacyFirstTouch.utm_term }
+    : undefined;
+  const activeVisitUtm = explicitUtm ?? legacySeedUtm ?? existingVisitUtm;
+  if (explicitUtm ?? legacySeedUtm) writeVisitScopedUtm({ visitId, ...(explicitUtm ?? legacySeedUtm) });
   return {
-    deviceId,
-    firstTouch,
-    lastTouch,
-    referrerKind,
-    utmSource: resolvedUtmSource,
-    utmMedium: resolvedUtmMedium,
-    utmCampaign: resolvedUtmCampaign,
-    utmContent: resolvedUtmContent,
-    utmTerm: resolvedUtmTerm,
-    refShareId,
-    refWorkId,
-    referralCode,
+    deviceId, firstTouch, lastTouch, referrerKind,
+    utmSource: activeVisitUtm?.utmSource, utmMedium: activeVisitUtm?.utmMedium,
+    utmCampaign: activeVisitUtm?.utmCampaign, utmContent: activeVisitUtm?.utmContent,
+    utmTerm: activeVisitUtm?.utmTerm, refShareId, refWorkId, referralCode,
   };
 }
 
@@ -683,7 +644,10 @@ export function appendV2AuthHandoffParams(
   if (workType && workType !== 'none') params.set('work_type', workType);
 
   const lastTouch = readV2LastTouch();
-  const firstTouch = readV2FirstTouch();
+  const firstTouch = resolveAuthHandoffFirstTouch(
+    readV2FirstTouch(),
+    typeof window !== 'undefined' ? window.location?.hostname : undefined,
+  );
   const refShare = lastTouch?.ref_share_id ?? firstTouch?.ref_share_id;
   const refWork = lastTouch?.ref_work_id ?? firstTouch?.ref_work_id;
   if (refShare && !params.has('od_ref_share')) params.set('od_ref_share', refShare);
