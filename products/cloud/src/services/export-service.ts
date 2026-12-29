@@ -20,6 +20,8 @@ import { CloudError, revisionConflict } from '../contracts/errors.ts';
 import type { JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
 import type { JobState } from '../contracts/jobs.ts';
 import type { StoragePort } from '../contracts/storage.ts';
+import { validateGifOptions } from './export-options.ts';
+import { checkExportCooldown } from './export-cooldown.ts';
 import { freezeProjectSnapshot } from './project-snapshot.ts';
 import type { Database } from '../db/client.ts';
 import { asInsert, asUpdate } from '../db/helpers.ts';
@@ -310,6 +312,8 @@ export class ExportService {
       throw new CloudError('INVALID_ARGUMENT', `Unsupported export format: ${String(format)}`, { status: 400 });
     }
 
+    if (opts.settings) validateGifOptions(format, opts.settings);
+
     let compositionPath = 'index.html';
     if (opts.compositionPath !== undefined && opts.compositionPath.trim() !== '') {
       try {
@@ -482,10 +486,11 @@ export class ExportService {
           .from(projectFiles)
           .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, projectId)));
 
-        if (!liveFiles.some((file) => file.path === compositionPath)) {
+        const entry = liveFiles.find(file => file.path === compositionPath);
+        if (!entry || (format === 'gif' && entry.sizeBytes === 0)) {
           throw new CloudError(
             'INVALID_PATH',
-            `Composition entry "${compositionPath}" does not exist in this project`,
+            `Composition entry "${compositionPath}" is missing or empty`,
             { status: 400 },
           );
         }
@@ -618,6 +623,10 @@ export class ExportService {
           caller === 'external_client'
             ? normalizeClientApp(resolveAuthClientAppRaw(ctx)).clientApp
             : undefined;
+        await checkExportCooldown(tx, {
+          workspaceId: ctx.workspaceId, projectId, versionId: snapshotVersionId,
+          revision: project.revision, format, userId: actorUserId,
+        });
         const priorAttempts = await tx
           .select({ id: jobs.id })
           .from(jobs)

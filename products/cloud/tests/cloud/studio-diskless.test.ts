@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
 import { registerPreviewMemoryCases } from './preview-memory-cases.ts';
+import { registerExportCooldownCases } from './export-cooldown-cases.ts';
 import { registerStudioSaveCases } from './studio-save-cases.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import { parseConfig } from '../../src/infra/config.ts';
@@ -478,6 +480,11 @@ function evalW(row: Row, raw: string, params: unknown[]): boolean {
   if (terms.length > 1) return terms.every((t) => evalW(row, t, params));
   const term = stripP(terms[0]);
   let m: RegExpExecArray | null;
+  if ((m = /^(.+?) ->> '([^']+)' (=|IS DISTINCT FROM) (.+)$/i.exec(term))) {
+    const value = (row[colName(m[1])] as Row | undefined)?.[m[2]];
+    const matches = value != null && String(value) === evalSc(m[4], params);
+    return m[3] === '=' ? matches : !matches;
+  }
   if ((m = /^([\s\S]+?)\s+is\s+null$/i.exec(term))) return row[colName(m[1])] == null;
   if ((m = /^([\s\S]+?)\s+is\s+not\s+null$/i.exec(term))) return row[colName(m[1])] != null;
   if ((m = /^([\s\S]+?)\s+in\s*\(([\s\S]+)\)$/i.exec(term))) {
@@ -675,6 +682,8 @@ export function createStudioTestEnv(options?: {
   const archivesApp = createArchivesRouter({ archives, resolveAuth: () => auth });
 
   return {
+    db,
+    queues,
     pgClient,
     storage,
     hotTextCache,
@@ -1252,6 +1261,7 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
   });
 
   registerStudioSaveCases(createStudioTestEnv);
+  registerExportCooldownCases(createStudioTestEnv);
   registerPreviewMemoryCases(createStudioTestEnv);
   it('accepts ordered web edits even without patch storage and keeps semantic execution behind programmatic entry points', async t => {
     const env = createStudioTestEnv();
@@ -1911,14 +1921,15 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
       resolveAuth: () => env.auth,
       skipDeterministicFonts: true,
     });
-    const failedRender = await failingStudio.request(`/api/projects/${created.projectId}/render`, {
+    const renderPath = buildProjectApiPath(created.projectId, '/render');
+    const failedRender = await failingStudio.request(renderPath, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ format: 'mp4' }),
     });
     assert.equal(failedRender.status, 500);
     // Subsequent render on healthy studio must succeed (NOT 409 EXPORT_BUSY!).
-    const retryRender = await env.studioApp.request(`/api/projects/${created.projectId}/render`, {
+    const retryRender = await env.studioApp.request(renderPath, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ format: 'mp4', composition: 'index.html', variables: { theme: 'dark' } }),
