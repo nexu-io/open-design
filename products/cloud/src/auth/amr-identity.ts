@@ -11,6 +11,7 @@ import {
 import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { createLogger, type Logger } from '../infra/logger.ts';
+import { startIdentityTiming } from './amr-identity-timing.ts';
 import {
   intersectScopesWithRole,
   roleAllowedScopes,
@@ -123,6 +124,7 @@ export function isAmrOneTapError(error: unknown): error is AmrOneTapError {
   return error instanceof AmrOneTapError;
 }
 
+type IdentityLogger = Pick<Logger, 'warn'> & Partial<Pick<Logger, 'info'>>;
 type LookupFailureReason = 'timeout' | 'transport' | 'upstream_http' | 'invalid_response' | 'missing_workspace';
 
 export interface AmrWorkspaceSnapshot {
@@ -191,7 +193,7 @@ export interface AmrIdentityClientOptions {
   /** Optional short backoff (ms) before one bounded retry on transient handoff-ticket 503/network errors. */
   transientRetryDelayMs?: number;
   fetcher?: typeof fetch;
-  logger?: Pick<Logger, 'warn'>;
+  logger?: IdentityLogger;
 }
 
 export function amrIdentityClientFromAppConfig(
@@ -205,7 +207,7 @@ export function amrIdentityClientFromAppConfig(
     | 'AMR_IDENTITY_CACHE_TTL_SEC'
   >,
   cache?: AuthKeyValueCache,
-  logger?: Pick<Logger, 'warn'>,
+  logger?: IdentityLogger,
   fetcher?: typeof fetch,
 ): AmrIdentityClient | undefined {
   const token = config.OPENDESIGN_INTERNAL_API_TOKEN ?? config.OPENDESIGN_S2S_API_KEY;
@@ -240,7 +242,7 @@ export class AmrIdentityClient {
   private readonly timeoutMs: number;
   private readonly transientRetryDelayMs: number;
   private readonly fetcher: typeof fetch;
-  private readonly logger: Pick<Logger, 'warn'>;
+  private readonly logger: IdentityLogger;
 
   constructor(options: AmrIdentityClientOptions) {
     this.apiUrl = options.apiUrl.replace(/\/$/, '');
@@ -304,9 +306,10 @@ export class AmrIdentityClient {
     }
 
     const signal = AbortSignal.timeout(this.timeoutMs);
+    const timing = startIdentityTiming(this.fetcher, signal, this.logger);
     let response: Response;
     try {
-      response = await this.fetcher(url.toString(), {
+      response = await timing.fetch(url.toString(), {
         method: 'GET',
         ...(options.strictGame && { redirect: 'error' }),
         headers: {
@@ -328,11 +331,12 @@ export class AmrIdentityClient {
       throw this.unavailable(
         'upstream_http',
         `OpenDesign account identity lookup failed with HTTP ${response.status}.`,
-        { upstreamStatus: response.status },
+        timing.finish(),
       );
     }
 
     const rawBody = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    timing.finish();
 
     if (options.strictGame && (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '') ||
         !rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody))) {
