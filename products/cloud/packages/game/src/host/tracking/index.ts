@@ -20,6 +20,7 @@ type State = {
   tracking: Tracker<GameEvents>;
   readAttribution?: ReadAttribution;
   seen: Map<string, string | null>;
+  visitId?: string;
   owner: string | null;
   lastActive: number;
 };
@@ -51,6 +52,7 @@ export function activeTracking() {
         new Date(now).toDateString() !== new Date(state.lastActive).toDateString()) {
       state.owner = owner;
       state.seen = new Map();
+      state.visitId = undefined;
     }
     state.lastActive = now;
     return state;
