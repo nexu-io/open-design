@@ -9,6 +9,7 @@ import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { claimHostedPopup } from '../utils/hostedPopup';
 import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { isDesktopApp } from '../utils/platformHost';
+import { findScenario } from '../../../shared/scenarios';
 import { STUDIO_DRAFT_OWNER_KEY } from '../../../shared/draft-carry';
 import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { ODI_LOGIN_INTENT_KEY, readPersistedStudioDrafts, savePersistedStudioDraft, STUDIO_DRAFTS_STORAGE_KEY } from './authRecoveryStore';
@@ -16,6 +17,8 @@ import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { $getRoot, getNearestEditorFromDOMNode } from 'lexical';
 import { getHostedAccountState, markHostedAccountSignedOut, resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn } from './AccountSettings';
 import { uploadLibraryAsset } from './assetClient';
+import * as handoff from './superAgentHandoff';
+import * as popupAuth from './popupAuth';
 import { consumeSuperAgentHandoff, holdSuperAgentHandoff } from './superAgentHandoff';
 import { consumeAdsHeroGuestDraft, consumeAdsStudioSeed, peekAdsStudioSeed, saveAdsHeroGuestDraft, saveRunVisualSeed, setAdsStudioSeed } from '../scenario/adsStudioSeed';
 import { makeSnapshot } from './personalAgentFixtures';
@@ -894,8 +897,12 @@ it.each(otherInputs.flatMap(([path, selector]) => [false, true].map(desktop => (
     const input = await element(selector);
     expect((input as HTMLTextAreaElement).disabled).toBe(false);
     await type(input);
-    await click((await entry(false)).action);
-    if (dialog()) await click(await find('.om-dialog button', 'Sign out'));
+    await expectSignout(false, true);
+    expect(dialog()?.textContent).toContain('Sign out with unsent content?');
+    await click(await find('.om-dialog button', 'Cancel'));
+    expect(valueOf(await element(selector))).toBe('Work in progress');
+    await expectSignout(false, true);
+    await click(await find('.om-dialog button', 'Sign out'));
     expect(getHostedAccountState()).toBe('signed-out');
     expect.soft(shownText(), 'guest view').toBe(false);
     await signInAsGrace();
@@ -932,11 +939,49 @@ it('does not replay a consumed workflow prompt after leaving an account', () => 
   expect(peekAdsStudioSeed('black-friday')).toBeNull();
 });
 
-async function chooseDramaFile(selector: string, file: File) {
+async function chooseFile(selector: string, file: File) {
   const input = await element(selector);
   Object.defineProperty(input, 'files', { value: [file] });
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
 }
+
+function dramaPhoto(): Awaited<ReturnType<typeof uploadLibraryAsset>> {
+  return {
+    id: 'product', name: 'product', modality: 'image', currentVersionId: 'v1', createdAt: 0, updatedAt: 0,
+    versions: [{ id: 'v1', createdAt: 0, source: 'upload', filename: 'private.png', mimeType: 'image/png', bytes: 32, sha256: '', references: [] }],
+  };
+}
+
+it.each([false, true])('guards a drama product photo alone before and after upload (desktop=%s)', async desktop => {
+  await mount(createInputs[2], desktop);
+  const upload = Promise.withResolvers<ReturnType<typeof dramaPhoto>>();
+  vi.mocked(uploadLibraryAsset).mockReturnValueOnce(upload.promise);
+  await chooseFile('.od-wa-product-photo input', new File(['photo'], 'private.png', { type: 'image/png' }));
+  expect(host.textContent).toContain('Uploading reference...');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  await act(async () => upload.resolve(dramaPhoto()));
+  await element('img[alt="private.png"]');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  await click(await element('[aria-label="Remove product photo"]'));
+  await expectSignout(false, false);
+});
+
+it.each([false, true].flatMap(desktop => [
+  { desktop, photo: 'product', selector: '.od-wa-product-photo:not(.od-wa-scene) input' },
+  { desktop, photo: 'scene', selector: '.od-wa-scene input' },
+]))('guards a completed drama $photo photo alone (desktop=$desktop)', async ({ desktop, selector }) => {
+  await mount(createInputs[2], desktop);
+  vi.mocked(uploadLibraryAsset).mockResolvedValueOnce(dramaPhoto());
+  await chooseFile(selector, new File(['photo'], 'private.png', { type: 'image/png' }));
+  await element('img[alt="private.png"]');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(host.querySelector('img[alt="private.png"]')).toBeNull();
+  await signInAsGrace();
+  expect(host.querySelector('img[alt="private.png"]')).toBeNull();
+});
 
 it('keeps drama inputs on Cancel and isolates photos and delayed script imports after confirmation', async () => {
   setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
@@ -944,11 +989,8 @@ it('keeps drama inputs on Cancel and isolates photos and delayed script imports 
   await type(await element('.od-wa-editor-title'), 'Private title');
   await click(await element('.od-wa-note-toggle'));
   await type(await element('.od-wa-textarea-sm'), 'Private note');
-  vi.mocked(uploadLibraryAsset).mockResolvedValueOnce({
-    id: 'product', name: 'product', modality: 'image', currentVersionId: 'v1', createdAt: 0, updatedAt: 0,
-    versions: [{ id: 'v1', createdAt: 0, source: 'upload', filename: 'private.png', mimeType: 'image/png', bytes: 32, sha256: '', references: [] }],
-  });
-  await chooseDramaFile('.od-wa-product-photo input', new File(['photo'], 'private.png', { type: 'image/png' }));
+  vi.mocked(uploadLibraryAsset).mockResolvedValueOnce(dramaPhoto());
+  await chooseFile('.od-wa-product-photo input', new File(['photo'], 'private.png', { type: 'image/png' }));
   await click((await entry(false)).action);
   await click(await find('.om-dialog button', 'Cancel'));
   expect(valueOf(await element('.od-wa-editor-body'))).toBe('Work in progress');
@@ -959,7 +1001,7 @@ it('keeps drama inputs on Cancel and isolates photos and delayed script imports 
   const bytes = await file.arrayBuffer();
   const read = Promise.withResolvers<ArrayBuffer>();
   const importFile = vi.spyOn(file, 'arrayBuffer').mockReturnValue(read.promise);
-  await chooseDramaFile('input[accept*=".docx"]', file);
+  await chooseFile('input[accept*=".docx"]', file);
   expect(importFile).toHaveBeenCalledOnce();
   await click((await entry(false)).action);
   await click(await find('.om-dialog button', 'Sign out'));
@@ -1005,4 +1047,125 @@ it('rejects an Ads brief from a previous logout revision before account hydratio
   safeLocalStorage()!.setItem(STUDIO_LOGOUT_REVISION, 'another-login');
   expect(consumeAdsHeroGuestDraft()).toBeNull();
   expect(storedText()).toEqual([]);
+});
+
+it.each([false, true])('ignores the default Nano Banana headline (reverted=%s)', async reverted => {
+  await mount([otherInputs[3][0], '.om-nb3-core']);
+  await click(await find('.om-nb3-core [role=tab]', 'Color & Typography'));
+  const title = await element(otherInputs[3][1]);
+  const initial = valueOf(title);
+  expect(initial).toBeTruthy();
+  if (reverted) {
+    await type(title);
+    await type(title, initial);
+  }
+  await expectSignout(false, false);
+});
+
+it('guards an unapplied scenario URL', async () => {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  await mount(otherInputs[1]);
+  await type(await element('input[aria-label="Product URL"]'), 'https://example.com/new');
+  await expectSignout(false, true);
+});
+
+function workflowRun() {
+  const scenario = findScenario('black-friday')!;
+  return {
+    schemaVersion: 1, id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', scenarioId: scenario.id, title: 'Campaign', revision: 1,
+    createdAt: 0, updatedAt: 0, archivedAt: null, locale: 'en', brief: {}, activeStepId: 'brief', pool: [],
+    steps: Object.fromEntries(scenario.steps.map(step => [step.id, {
+      stepId: step.id, status: 'todo', activeIterationId: null, iterations: [], bindings: {}, draft: {}, links: {},
+    }])),
+  };
+}
+
+it('guards scenario changes while saving and stops after the save succeeds', async () => {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const run = workflowRun();
+  const save = Promise.withResolvers<Response>();
+  const update = vi.fn(() => save.promise);
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+    const body = String(init?.body);
+    if (body.includes('"command":"get"')) return Response.json({ run });
+    if (body.includes('"command":"update_brief"')) return update();
+    return api(input, init);
+  });
+  const [path, selector] = otherInputs[1];
+  await type(await mount([path + '?run=' + run.id, selector]));
+  await waitFor(() => update.mock.calls.length, 'autosave');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  await act(async () => save.resolve(Response.json({ run: { ...run, revision: 2, brief: { idea: 'Work in progress' } } })));
+  expect(valueOf(await element(selector))).toBe('Work in progress');
+  await expectSignout(false, false);
+});
+
+it.each(['edited draft', ''])('keeps the latest guest Ads text "%s" after cancelling login and signing in', async latest => {
+  setCloudAuthHint('guest');
+  const popup = vi.spyOn(popupAuth, 'openAuthPopup').mockResolvedValue({ kind: 'cancelled' });
+  const input = await mount(createInputs[6]);
+  await type(input, 'first draft');
+  await click(await element('.om-sume-submit-btn'));
+  expect(popup).toHaveBeenCalledOnce();
+  expect(getHostedAccountState()).toBe('signed-out');
+  await type(input, latest);
+  await signInAsGrace();
+  expect(valueOf(await element(createInputs[6][1]))).toBe(latest);
+  expect(consumeAdsHeroGuestDraft()).toBeNull();
+});
+
+async function startPendingAdsRun(desktop: boolean, command = 'create') {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const pendingRun = Promise.withResolvers<Response>();
+  const queue = vi.spyOn(handoff, 'queueSuperAgentHandoff');
+  const mutations: string[] = [];
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/phase1/call')) {
+      const name = JSON.parse(String(init?.body)).arguments?.scenario?.command;
+      if (['create', 'add_pool', 'update_step'].includes(name)) {
+        mutations.push(name);
+        return name === command && mutations.indexOf(name) === mutations.length - 1 ? pendingRun.promise : Response.json({ run: workflowRun() });
+      }
+    }
+    return api(input, init);
+  });
+  await type(await mount(createInputs[6], desktop));
+  if (command === 'add_pool') {
+    await chooseFile('.om-sume-composer input[type=file]', new File(['photo'], 'private.png', { type: 'image/png' }));
+  }
+  await click(await element('.om-sume-submit-btn'));
+  expect(mutations.at(-1)).toBe(command);
+  return { pendingRun, queue, mutations };
+}
+
+it.each([false, true])('drops a late Ads run after logout and another sign-in (desktop=%s)', async desktop => {
+  const { pendingRun, queue } = await startPendingAdsRun(desktop);
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  await signInAsGrace();
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
+  expect(queue.mock.calls.map(([payload]) => [payload.prompt, payload.autoSend])).toEqual([]);
+  expect(location.pathname).toBe('/studios/ads');
+  expect(shownText()).toBe(false);
+  expect(storedText()).toEqual([]);
+});
+
+it.each([false, true])('only falls back on Ads create failure in the original workspace (switch=%s)', async switched => {
+  const { pendingRun, queue } = await startPendingAdsRun(false);
+  if (switched) await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'another' }); });
+  await act(async () => pendingRun.reject(new Error('Offline')));
+  expect(queue.mock.calls.map(([payload]) => [payload.prompt, payload.autoSend])).toEqual(switched ? [] : [['Work in progress', true]]);
+  expect(location.pathname).toBe(switched ? '/studios/ads' : '/agent');
+});
+
+it.each(['add_pool', 'update_step'])('stops Ads provisioning after a workspace change during %s', async command => {
+  const { pendingRun, queue, mutations } = await startPendingAdsRun(false, command);
+  await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'another' }); });
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
+  expect(mutations).toEqual(['create', command]);
+  expect(queue).not.toHaveBeenCalled();
+  expect(location.pathname).toBe('/studios/ads');
 });
