@@ -288,8 +288,9 @@ it.each(['/agent', '/studios/game', '/motion'])('isolates Design and %s drafts i
   hidePage();
   expect(consumeGuestDraft('agent')).toBeNull();
   history.replaceState(null, '', path);
-  expect(consumeGuestDraft('agent')).toBeNull();
-  expect(safeSessionStorage()!.getItem(draftKey)).toContain('Design only');
+  // Leaving Design keeps the other editor's text for its own page.
+  expect(consumeGuestDraft('agent')?.text).toBe('Other composer');
+  expect(JSON.parse(safeSessionStorage()!.getItem(draftKey)!)).toMatchObject({ composer: 'design', text: 'Design only' });
 });
 
 it.each(['Clay website', ''])('restores a public catalog brand kit with brief %j', async text => {

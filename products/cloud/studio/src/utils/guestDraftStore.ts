@@ -16,6 +16,29 @@ export type GuestDraft = {
   templateAttachment?: SuperAgentResourceAttachment;
 };
 
+// One storage record holds every composer's unsent work, so account checks, sign-out and the sign-in
+// return cover all of it. The newest save is the record itself; the others wait in `parked`.
+type StoredDraft = GuestDraft & { parked?: GuestDraft[] };
+
+// Before Design shared this key, all unnamed drafts belonged to the main composer.
+const ownerOf = (draft: GuestDraft): Composer => draft.composer ?? 'agent';
+
+function splitDrafts(raw: string | null): GuestDraft[] {
+  const stored = raw === null ? null : JSON.parse(raw) as StoredDraft | null;
+  if (!stored || typeof stored !== 'object') return [];
+  const { parked, ...current } = stored;
+  return [current, ...(Array.isArray(parked) ? parked.filter(item => item && typeof item === 'object') : [])];
+}
+
+function joinDrafts([current, ...parked]: GuestDraft[]): string | null {
+  // Only the current record may carry a Send. A parked one always waits for its editor.
+  return current ? JSON.stringify(parked.length
+    ? { ...current, parked: parked.map(({ autoSend: _, ...item }) => item) } : current) : null;
+}
+
+const readDrafts = () => splitDrafts(readStorage('session', GUEST_SEND_DRAFT_KEY));
+const writeDrafts = (drafts: GuestDraft[]) => writeStorage('session', GUEST_SEND_DRAFT_KEY, joinDrafts(drafts));
+
 export function publicAttachments(items?: readonly SuperAgentResourceAttachment[]) {
   const result: SuperAgentResourceAttachment[] = [];
   if (!Array.isArray(items)) return result;
@@ -41,7 +64,17 @@ export function publicAttachments(items?: readonly SuperAgentResourceAttachment[
 export function saveGuestSendDraft(hasSavedDraft: boolean, serializedDraft: string): void {
   if (!hasSavedDraft) return;
   try {
-    if (canAccessGuestDraft()) writeStorage('session', GUEST_SEND_DRAFT_KEY, serializedDraft);
+    if (!canAccessGuestDraft()) return;
+    const draft = JSON.parse(serializedDraft) as GuestDraft;
+    let others: GuestDraft[] = [];
+    try {
+      others = readDrafts().filter(item => ownerOf(item) !== ownerOf(draft));
+    } catch {
+      // fail-open: an unreadable record has nothing to keep.
+    }
+    // An unsent draft never replaces a Send that is waiting for sign-in.
+    const pendingSend = draft.autoSend !== true && others[0]?.autoSend === true ? others.shift() : undefined;
+    writeDrafts([...(pendingSend ? [pendingSend] : []), draft, ...others]);
   } catch {
     // fail-open: storage unavailable; continue sign-in without keeping the draft.
   }
@@ -49,9 +82,13 @@ export function saveGuestSendDraft(hasSavedDraft: boolean, serializedDraft: stri
 
 export function clearMatchingGuestSendDraft(serializedDraft: string): void {
   try {
-    if (readStorage('session', GUEST_SEND_DRAFT_KEY) === serializedDraft) {
-      writeStorage('session', GUEST_SEND_DRAFT_KEY, null);
-    }
+    const { autoSend: _, ...waiting } = JSON.parse(serializedDraft) as GuestDraft;
+    const drafts = readDrafts();
+    const rest = drafts.filter(item => {
+      const text = JSON.stringify(item);
+      return text !== serializedDraft && text !== JSON.stringify(waiting);
+    });
+    if (rest.length !== drafts.length) writeDrafts(rest);
   } catch {
     // fail-open: best-effort sessionStorage cleanup when unavailable.
   }
@@ -60,15 +97,11 @@ export function clearMatchingGuestSendDraft(serializedDraft: string): void {
 export function consumeGuestDraft<T extends GuestDraft = GuestDraft>(composer: Composer): T | null {
   try {
     if (!canAccessGuestDraft()) return null;
-    const raw = readStorage('session', GUEST_SEND_DRAFT_KEY);
-    if (raw === null) return null;
-    const saved = JSON.parse(raw) as T | null;
-    if (!saved || (saved.returnTo && !matchesAuthReturnPath(saved.returnTo))) return null;
+    const drafts = readDrafts();
     // The URL may already point at a lazy page while the previous composer is still mounted.
-    // Before Design shared this key, all unnamed drafts belonged to the main composer.
-    const { composer: owner = 'agent' } = saved;
-    if (owner !== composer) return null;
-    writeStorage('session', GUEST_SEND_DRAFT_KEY, null);
+    const saved = drafts.find(item => ownerOf(item) === composer) as T | undefined;
+    if (!saved || (saved.returnTo && !matchesAuthReturnPath(saved.returnTo))) return null;
+    writeDrafts(drafts.filter(item => item !== saved));
     if (typeof saved.text !== 'string') return null;
     if (saved.attachments) saved.attachments = publicAttachments(saved.attachments);
     if (saved.templateAttachment) saved.templateAttachment = publicAttachments([saved.templateAttachment])[0];
@@ -95,12 +128,9 @@ export function useGuestDraftPageHide(
     const onPageHide = () => {
       try {
         if (checksRevision && (mountRevision === undefined || mountRevision !== readStorage('local', STUDIO_LOGOUT_REVISION))) return;
-        const existingRaw = readStorage('session', GUEST_SEND_DRAFT_KEY);
-        if (existingRaw) {
-          const existing = JSON.parse(existingRaw) as Partial<GuestDraft> | null;
-          if (existing?.autoSend === true) return;
-        }
         const { hasSavedDraft, serializedDraft } = getPageHideSnapshotRef.current();
+        const [existing] = hasSavedDraft ? readDrafts() : [];
+        if (existing?.autoSend === true && ownerOf(existing) === ownerOf(JSON.parse(serializedDraft) as GuestDraft)) return;
         saveGuestSendDraft(hasSavedDraft, serializedDraft);
         if (hasSavedDraft) lastSaved.current = serializedDraft;
       } catch {
