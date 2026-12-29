@@ -41,12 +41,12 @@ test('review cards name the work, the reviewer and the Beijing time in every sta
   assert.ok(pending.includes('Warning 2') && !pending.includes('Warning 3') && pending.includes('还有 2 条提醒'));
   const at = Date.UTC(2026, 11, 29, 16, 5);
   for (const [decision, title] of [['approved', '作品已通过'], ['rejected', '作品未通过'], ['taken_down', '作品已下架']] as const) {
-    const content = JSON.stringify(resultCard(submission.id, { decision, actorId: reviewerA, at }, submission));
+    const content = JSON.stringify(resultCard(submission.id, { decision, actorId: reviewerA, at, work: submission }));
     for (const part of [title, submission.title, '12 月 30 日 00:05']) assert.ok(content.includes(part), part);
     assert.ok(content.includes('"tag":"person"') && content.includes(reviewerA));
     assert.ok(!content.includes('"behaviors"'));
   }
-  const expired = JSON.stringify(resultCard(submission.id, { decision: 'expired', actorId: '', at }, null));
+  const expired = JSON.stringify(resultCard(submission.id, { decision: 'expired', actorId: '', at }));
   assert.ok(expired.includes(submission.id) && expired.includes('已过期') && !expired.includes('"tag":"person"'));
 });
 

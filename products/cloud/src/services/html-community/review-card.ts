@@ -50,12 +50,12 @@ const card = (title: string, color: string, elements: unknown[]) => ({
   body: { vertical_spacing: '12px', elements },
 });
 
-const categoryName = (item: HtmlCommunityItem) => communityCopy.categoryLabels['zh-CN'][item.category] ?? item.category;
+const categories: Record<string, string> = communityCopy.categoryLabels['zh-CN'];
 
-function workSummary(item: HtmlCommunityItem) {
+function workSummary(item: NonNullable<ReviewResult['work']>) {
   return [
     text(item.title, { text_size: 'heading-2', lines: 2 }),
-    text(item.authorName + reviewCopy.separator + categoryName(item), muted),
+    text(item.authorName + reviewCopy.separator + (categories[item.category] ?? item.category), muted),
   ];
 }
 
@@ -113,9 +113,9 @@ export function pendingCard(item: HtmlCommunityItem, preview: string, hint?: str
   ]);
 }
 
-export function resultCard(submissionId: string, result: ReviewResult, item: HtmlCommunityItem | null = null) {
+export function resultCard(submissionId: string, result: ReviewResult) {
   const { decision } = result;
-  const work = item ? workSummary(item) : [text(reviewCopy.work + submissionId, muted)];
+  const work = result.work ? workSummary(result.work) : [text(reviewCopy.work + submissionId, muted)];
   if (decision === 'expired') {
     return card(reviewCopy.expiredTitle, colors.expired, [...work, text(reviewCopy.expiredHint, muted)]);
   }
@@ -145,10 +145,10 @@ export function createCardSender(settings: NonNullable<ReturnType<typeof reviewS
       const reply = await send('/im/v1/messages/' + encodeURIComponent(messageId), { content }, 'PATCH');
       return reply.error ? { status: 'retry', ambiguous: false } : { status };
     };
-    if (job.messageId && job.result) return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, job.result, item)), 'closed');
+    if (job.messageId && job.result) return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, job.result)), 'closed');
     if (!isPendingTarget(item, job)) {
       if (!job.messageId) return { status: 'closed' };
-      return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, { decision: 'expired', actorId: '', at: Date.now() }, item)), 'closed');
+      return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, { decision: 'expired', actorId: '', at: Date.now() })), 'closed');
     }
     let preview: string;
     let timeout: NodeJS.Timeout | undefined;

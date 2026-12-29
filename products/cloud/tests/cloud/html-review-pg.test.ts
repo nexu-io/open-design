@@ -51,6 +51,33 @@ for (const decision of ['approved', 'rejected', 'taken_down'] as const) {
   });
 }
 
+test('an old card never shows a title saved after the reviewed version', pgOnly, async t => {
+  const rename = async (h: Awaited<ReturnType<typeof pgReview>>, id: string, title: string) => {
+    const current = (await h.store.getSubmission(id))!;
+    await h.store.upsertSubmission({ ...current, title, visibility: 'private', updatedAt: current.updatedAt + 1 });
+  };
+  const hidden = 'Unreleased private name';
+
+  const expired = await pgReview(t);
+  const first = (await expired.service.uploadAndDeploy(author, bundle)).submission;
+  await expired.next();
+  await rename(expired, first.id, hidden);
+  const oldCard = expired.messages.get(expired.requests[0].uuid)!;
+  await expired.post(cardClick(payload(expired.previews[0], oldCard, 'approved')));
+  await expired.next();
+  assert.ok(expired.requests[1].content.includes('已过期') && expired.requests[1].content.includes(first.id));
+  assert.ok(!expired.requests[1].content.includes(hidden));
+
+  const decided = await pgReview(t);
+  const second = (await decided.service.uploadAndDeploy(author, bundle)).submission;
+  await decided.next();
+  await decided.post(cardClick(payload(decided.previews[0], decided.messages.get(decided.requests[0].uuid)!, 'rejected')));
+  await rename(decided, second.id, hidden);
+  await decided.next();
+  assert.ok(decided.requests[1].content.includes(second.title));
+  assert.ok(!decided.requests[1].content.includes(hidden));
+});
+
 test('concurrent card decisions have one winner and one audit record', pgOnly, async t => {
   const h = await pgReview(t);
   await h.service.uploadAndDeploy(author, bundle);
