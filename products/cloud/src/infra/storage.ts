@@ -2,7 +2,7 @@ import type { Database } from '../db/client.ts';
 import { TextRevisionStorage } from './text-revisions.ts';
 import { uploadLifecycleRules } from './upload-lifecycle.ts';
 import { singleByteRange } from './byte-range.ts';
-import { Readable } from 'node:stream';
+import { addAbortSignal, Readable } from 'node:stream';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -506,15 +506,13 @@ export class StorageService implements StoragePort {
     );
   }
 
-  async getObjectBuffer(key: string, maxBytes?: number): Promise<Buffer> {
+  async getObjectBuffer(key: string, maxBytes?: number, signal?: AbortSignal): Promise<Buffer> {
     const address = revisionAddress(key);
     if (address) return this.revisionStore().read(...address, maxBytes);
     return observeDependencyOp('s3', 'get_object', async () => {
       const response = await this.internalClient.send(
-        new GetObjectCommand({
-          Bucket: this.bucket,
-          Key: key,
-        }),
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+        { abortSignal: signal },
       );
       if (!response.Body) {
         throw new CloudError('STORAGE_ERROR', `Empty S3 response body for ${key}`, { status: 502 });
@@ -525,6 +523,7 @@ export class StorageService implements StoragePort {
         });
       }
       const stream = response.Body as Readable;
+      if (signal) addAbortSignal(signal, stream);
       const chunks: Buffer[] = [];
       let total = 0;
       for await (const chunk of stream) {

@@ -146,7 +146,7 @@ export interface StoragePort {
     contentType: string,
   ): Promise<{ uploaded: boolean }>;
   copyObject?(sourceKey: string, destinationKey: string, contentType?: string): Promise<void>;
-  getObjectBuffer(key: string, maxBytes?: number): Promise<Buffer>;
+  getObjectBuffer(key: string, maxBytes?: number, signal?: AbortSignal): Promise<Buffer>;
   getObjectStream(key: string, range?: string): Promise<ObjectStreamResult>;
   getObjectStreamIfExists?(key: string, range?: string): Promise<ObjectStreamResult | null>;
   headObject(key: string): Promise<HeadObjectResult | null>;
