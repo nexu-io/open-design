@@ -427,6 +427,16 @@ export type CloudTurnChat = {
 };
 export type CloudTurnInput = { runtimeId?: unknown; model?: unknown };
 
+function requireTurnModels(models: CloudModel[] | null): CloudModel[] {
+  if (!models) {
+    throw new CloudTurnError(503, 'CLOUD_MODELS_UNAVAILABLE', 'Cloud models are temporarily unavailable. Try again in a moment.');
+  }
+  if (!models.length) {
+    throw new CloudTurnError(400, 'MODEL_UNAVAILABLE', 'No cloud models on your current plan.');
+  }
+  return models;
+}
+
 /**
  * Decides which cloud model a turn uses (OPEND-5964, OPEND-6402).
  *
@@ -460,18 +470,12 @@ export async function resolveCloudTurnModel(
     if (target === (sessionModel ?? chat.model)) {
       return target;
     }
-    const models = await loadModels();
-    if (!models?.length) {
-      throw new CloudTurnError(503, 'CLOUD_MODELS_UNAVAILABLE', 'Cloud models are temporarily unavailable. Try again in a moment.');
-    }
+    const models = requireTurnModels(await loadModels());
     const model = models.find(item => item.value === target);
     if (model) return model.value;
     throw new CloudTurnError(400, 'MODEL_UNAVAILABLE', 'This model is no longer available. Choose another model.');
   }
-  const models = await loadModels();
-  if (!models?.length) {
-    throw new CloudTurnError(503, 'CLOUD_MODELS_UNAVAILABLE', 'Cloud models are temporarily unavailable. Try again in a moment.');
-  }
+  const models = requireTurnModels(await loadModels());
   const wanted = requested || chat.model || 'default';
   const model = wanted === 'default' ? models.find(item => item.isDefault) : models.find(item => item.value === wanted);
   if (model) return model.value;

@@ -290,6 +290,16 @@ it.each(['super_agent', 'game', 'motion', 'design'] as const)('routes locked row
   closeMonetizationGate();
 });
 
+it.each([true, false])('marks the compact trigger unavailable for empty grants with previews=%s', async hasPreview => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
+  setCachedCloudDisklessMode(true);
+  await mount({ compact: true, emptyGrant: true, models: [], locked: hasPreview ? 'plus' : undefined });
+  const trigger = document.querySelector<HTMLButtonElement>('.om-sa-model-trigger')!;
+  expect(trigger.querySelector('.om-sa-status-dot[data-ready]')).toBeNull();
+  expect(trigger.getAttribute('aria-label')).toContain('Unavailable');
+  expect(Boolean(document.querySelector('[data-locked]'))).toBe(hasPreview);
+});
+
 it.each([true, false])('offers an upgrade for empty grants with previews=%s', async hasPreview => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
   vi.spyOn(tracking, 'trackV2ElementClicked').mockImplementation(() => undefined);

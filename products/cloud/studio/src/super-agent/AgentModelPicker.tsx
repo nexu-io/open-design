@@ -365,7 +365,7 @@ export function AgentModelPicker({
 
   const hasThinkingColumn = Boolean(thinkingTarget);
   const compactTrigger = compact && !noRunnableAgent;
-  const ready = runtimeOnline && currentEngineChoice?.ready;
+  const ready = runtimeOnline && !activeRuntime?.emptyModelGrant && currentEngineChoice?.ready;
   const triggerTitle = modelLocked ? t('Start a new conversation to use another model')
     : cloud ? triggerPrimaryLabel : noRunnableAgent ? t('Connect Agent') : [
     engineLabel,

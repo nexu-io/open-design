@@ -162,10 +162,20 @@ describe('cloud turn model', () => {
     await rejects(resolveCloudTurnModel({}, { model: 'vela/retired' }, PILOT_RUNTIME_ID, load(MODELS)), 400, 'MODEL_UNAVAILABLE');
   });
 
-  it('reports cloud models unavailable when the list cannot be read or is empty', async () => {
-    await rejects(resolveCloudTurnModel({}, {}, PILOT_RUNTIME_ID, load(null)), 503, 'CLOUD_MODELS_UNAVAILABLE');
-    await rejects(resolveCloudTurnModel({}, {}, PILOT_RUNTIME_ID, load([])), 503, 'CLOUD_MODELS_UNAVAILABLE');
-  });
+  for (const [action, chat, input] of [
+    ['starting a chat', {}, {}],
+    ['switching models', { threadId: 'session-1', model: 'vela/claude-haiku-5.5' }, { model: 'vela/claude-sonnet-5.5' }],
+  ] as const) {
+    it(`distinguishes an empty plan from a catalog failure when ${action}`, async () => {
+      await rejects(resolveCloudTurnModel(chat, input, PILOT_RUNTIME_ID, load(null)), 503, 'CLOUD_MODELS_UNAVAILABLE');
+      await assert.rejects(resolveCloudTurnModel(chat, input, PILOT_RUNTIME_ID, load([])), {
+        name: 'CloudTurnError',
+        status: 400,
+        code: 'MODEL_UNAVAILABLE',
+        message: 'No cloud models on your current plan.',
+      });
+    });
+  }
 
   it('allows switching to another listed model once the conversation has a Pilot session without MODEL_LOCKED', async () => {
     const chat = { runtimeId: PILOT_RUNTIME_ID, model: 'vela/claude-haiku-5.5', threadId: 'session-1' };
