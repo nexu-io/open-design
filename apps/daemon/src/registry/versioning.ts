@@ -49,7 +49,7 @@ export function resolveMarketplaceEntryVersion(
   if (versionRecord?.yanked) return null;
   // `entry.source` holds the bytes of `entry.version` only. Falling back to it
   // for any other requested version would install the wrong code under that label.
-  if (isExplicitRequest && !versionRecord && targetVersion !== entry.version) return null;
+  if (isExplicitRequest && !versionRecord?.source && targetVersion !== entry.version) return null;
 
   const source = versionRecord?.source ?? entry.source;
   if (!source) return null;

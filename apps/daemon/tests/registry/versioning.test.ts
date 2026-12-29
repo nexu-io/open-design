@@ -205,6 +205,20 @@ describe('resolveMarketplaceEntryVersion', () => {
     expect(resolveMarketplaceEntryVersion(entry({ version: '1.2.0' }), '1.1.0')).toBeNull();
   });
 
+  it('returns null when an older version record does not say where its files are', () => {
+    const e = entry({
+      version: '1.2.0',
+      source: 's120',
+      distTags: { latest: '1.2.0', old: '1.0.0' },
+      versions: [{ version: '1.0.0' }, { version: '1.2.0' }],
+    });
+    expect(resolveMarketplaceEntryVersion(e, '1.0.0')).toBeNull();
+    expect(resolveMarketplaceEntryVersion(e, 'old')).toBeNull();
+    expect(resolveMarketplaceEntryVersion(e, '~1.0.0')).toBeNull();
+    // The record of the entry's own version can rely on `entry.source`.
+    expect(resolveMarketplaceEntryVersion(e, '1.2.0')).toEqual({ version: '1.2.0', source: 's120' });
+  });
+
   it('returns null for an unknown dist-tag or one that points at an unpublished version', () => {
     const e = entry({
       version: '1.2.0',
