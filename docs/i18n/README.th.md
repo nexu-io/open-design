@@ -1,6 +1,7 @@
 <h1 align="center">OpenDesign: พื้นที่ทำงานร่วมกับเอเจนต์ออกแบบ AI แห่งแรก</h1>
 
-> **[แพ็กเกจรายปีลดสูงสุด 60%](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_th)**
+> 🎁 **ประหยัดสูงสุด 60% สำหรับแพ็กเกจรายปีของ OpenDesign ใช้ Go เดือนแรกเพียง 8 ดอลลาร์สหรัฐ**<br>
+> เข้าถึงโมเดลภาษาและโมเดลมัลติโมดัลชั้นนำเพื่อสร้างข้อความ รูปภาพ และวิดีโอได้ในที่เดียว [ดูแพ็กเกจ →](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_th)
 >
 > ✨ **[ฉลอง 100K ดาวบน GitHub กับ OpenDesign Go](https://open-design.ai/pricing/)** — เพิ่มเครดิต Go เป็นสองเท่า: **เดือนแรกเพียง 8 ดอลลาร์สหรัฐ พร้อมเครดิตรายเดือนสูงสุด 140 ดอลลาร์สหรัฐสำหรับโมเดลที่รองรับใน Design Plan** ใช้ได้กับโมเดลมากกว่า 10 รุ่น เช่น GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X และ MiMo V2.6 Flash แพ็กเกจส่วนบุคคลทุกแบบมีสิทธิ์ใช้ API กับ Codex, Claude Code, DSH, OpenCode และเครื่องมืออื่น ๆ
 

@@ -1,6 +1,7 @@
 <h1 align="center">OpenDesign: der erste kollaborative Arbeitsbereich für KI-Design-Agenten</h1>
 
-> **[Bis zu 60 % Rabatt im Jahresabo](https://open-design.ai/de/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_de)**
+> 🎁 **Spare bis zu 60 % auf OpenDesign-Jahresabos. Go kostet im ersten Monat nur 8 US-Dollar.**<br>
+> Nutze führende Sprachmodelle und multimodale Modelle für Texte, Bilder und Videos an einem Ort. [Tarife ansehen →](https://open-design.ai/de/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_de)
 >
 > ✨ **[100.000 GitHub-Sterne feiern mit OpenDesign Go](https://open-design.ai/pricing/)** — Das Go-Guthaben wird verdoppelt: **8 US-Dollar im ersten Monat für bis zu 140 US-Dollar monatliches Guthaben für berechtigte Design-Plan-Modelle**. Nutzbar für mehr als 10 Modelle, darunter GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X und MiMo V2.6 Flash. Alle persönlichen Tarife enthalten API-Zugang für Codex, Claude Code, DSH, OpenCode und weitere Tools.
 

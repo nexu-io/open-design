@@ -1,6 +1,7 @@
 <h1 align="center">OpenDesign: ilk iş birliğine dayalı yapay zekâ tasarım ajanı çalışma alanı</h1>
 
-> **[Yıllık planlarda %60’a varan indirim](https://open-design.ai/tr/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_tr)**
+> 🎁 **OpenDesign yıllık planlarında %60’a varan indirim. Go ilk ay yalnızca 8 ABD doları.**<br>
+> Önde gelen dil modellerine ve çok modlu modellere tek yerden erişerek metin, görsel ve video oluşturun. [Planları incele →](https://open-design.ai/tr/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_tr)
 >
 > ✨ **[OpenDesign Go ile GitHub’da 100K yıldızı kutluyoruz](https://open-design.ai/pricing/)** — Go kredileri iki katına çıktı: **İlk ay 8 ABD doları karşılığında uygun Design Plan modelleri için aylık 140 ABD dolarına kadar kredi**. GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X ve MiMo V2.6 Flash dahil 10’dan fazla modelde kullanın. Tüm bireysel planlar Codex, Claude Code, DSH, OpenCode ve diğer araçlar için API erişimi içerir.
 

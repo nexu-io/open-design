@@ -1,6 +1,7 @@
 <h1 align="center">OpenDesign: первое совместное рабочее пространство с ИИ-дизайн-агентами</h1>
 
-> **[Скидка до 60 % при оплате за год](https://open-design.ai/ru/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ru)**
+> 🎁 **Скидка до 60 % на годовые тарифы OpenDesign. Первый месяц Go — всего 8 долларов США.**<br>
+> Используйте ведущие языковые и мультимодальные модели для создания текстов, изображений и видео в одном месте. [Посмотреть тарифы →](https://open-design.ai/ru/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ru)
 >
 > ✨ **[Отмечаем 100K звёзд на GitHub с OpenDesign Go](https://open-design.ai/pricing/)** — Кредиты Go удвоены: **8 долларов США за первый месяц и до 140 долларов США в ежемесячных кредитах для доступных в Design Plan моделей**. Используйте их с более чем 10 моделями, включая GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X и MiMo V2.6 Flash. Все персональные тарифы включают доступ к API для Codex, Claude Code, DSH, OpenCode и других инструментов.
 

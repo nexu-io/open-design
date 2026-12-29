@@ -1,6 +1,7 @@
 <h1 align="center">OpenDesign: el primer espacio de trabajo colaborativo con agentes de diseño con IA</h1>
 
-> **[Ahorra hasta un 60 % con el pago anual](https://open-design.ai/es/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_es)**
+> 🎁 **Ahorra hasta un 60 % en los planes anuales de OpenDesign. Paga solo 8 USD por tu primer mes de Go.**<br>
+> Accede a los principales modelos de lenguaje y modelos multimodales para crear textos, imágenes y vídeos en un solo lugar. [Ver planes →](https://open-design.ai/es/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_es)
 >
 > ✨ **[Celebramos 100K estrellas en GitHub con OpenDesign Go](https://open-design.ai/pricing/)** — Duplicamos los créditos de Go: **8 USD el primer mes, con hasta 140 USD en créditos mensuales para modelos incluidos en Design Plan**. Úsalos en más de 10 modelos, incluidos GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X y MiMo V2.6 Flash. Todos los planes personales incluyen acceso a la API para Codex, Claude Code, DSH, OpenCode y más.
 

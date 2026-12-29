@@ -4,7 +4,8 @@
 > **☁️ ローカル環境構築不要 — ブラウザで [OpenDesign Cloud](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ja) をすぐ体験。**
 > インストールや API キー設定なしで、AI エージェントと Web・プロトタイプ・動画・ゲームを制作できます。**[クラウド版を開く →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ja)**
 
-> **[年払いなら最大 60% オフ](https://open-design.ai/ja/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ja-jp)**
+> 🎁 **OpenDesign の年払いプランが最大 60% オフ。Go は初月わずか 8 米ドル。**<br>
+> 主要な大規模言語モデルとマルチモーダルモデルを使って、テキスト・画像・動画をひとつの場所で作成できます。 [プランを見る →](https://open-design.ai/ja/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ja-jp)
 >
 > ✨ **[GitHub 100K スター記念 — OpenDesign Go のクレジットが2倍に](https://open-design.ai/pricing/)**。**初月わずか8米ドルで、対象の Design Plan モデルで毎月最大140米ドル分のクレジット**をご利用いただけます。GPT-6 Luna、DeepSeek V4.1 Flash、GLM-5.3 Flash-X、MiMo V2.6 Flash など10種類以上のモデルに対応しています。 すべての個人プランには、Codex、Claude Code、DSH、OpenCode などで利用できる API アクセスが含まれます。
 

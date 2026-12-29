@@ -2,7 +2,8 @@
 
 <h1 align="center">OpenDesign: أول مساحة عمل تعاونية لوكلاء التصميم بالذكاء الاصطناعي</h1>
 
-> **[خصم يصل إلى 60% على الخطط السنوية](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ar)**
+> 🎁 **وفّر حتى 60% على خطط OpenDesign السنوية واحصل على Go مقابل 8 دولارات فقط في الشهر الأول.**<br>
+> استخدم أبرز النماذج اللغوية ومتعددة الوسائط لإنشاء النصوص والصور ومقاطع الفيديو في مكان واحد. [عرض الخطط ←](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ar)
 >
 > ✨ **[نحتفل بـ 100 ألف نجمة على GitHub مع OpenDesign Go](https://open-design.ai/pricing/)** — ضاعفنا رصيد Go: **8 دولارات أمريكية للشهر الأول، مع رصيد شهري يصل إلى 140 دولارًا أمريكيًا لنماذج Design Plan المؤهلة**. استخدمه مع أكثر من 10 نماذج، منها GPT-6 Luna وDeepSeek V4.1 Flash وGLM-5.3 Flash-X وMiMo V2.6 Flash. تشمل جميع الخطط الفردية الوصول إلى واجهة API لاستخدامها مع Codex وClaude Code وDSH وOpenCode وغيرها.
 
