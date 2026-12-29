@@ -69,6 +69,7 @@ import {
 import { commitLocalFileToLibrary } from '../services/shelf-library-shards.ts';
 import {
   claimOrTakeOverMediaJob,
+  isLegacyMcpJob,
   parseMediaGenerationInput,
   tryCooperativeMediaBusyRequeue,
   yieldCooperativeMediaPoll,
@@ -922,6 +923,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             inputs: uploadedInputs,
           }).catch((error: unknown) => {
             submitRefused = error instanceof GatewayError && !error.outcomeUnknown;
+            if (spec.preserveVideoParameters && (spec.caller === 'external_client' || isLegacyMcpJob(rawInputRecord))
+              && error instanceof GatewayError && error.code === 'invalid_request' && error.status === 400 && error.invalidParams?.includes('ratio')) {
+              error.message += ' For a first-frame image, use adaptive or omit ratio. Request a new quote and confirm it with the user before resubmitting.';
+            }
             throw error;
           });
           remoteId = submitted.remoteTaskId;

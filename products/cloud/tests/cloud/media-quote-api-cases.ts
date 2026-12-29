@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { it } from 'node:test';
 import { createLogger } from '../../src/infra/logger.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
+import { parseMediaGenerationInput } from '../../src/workers/media-claim-lifecycle.ts';
 import { processMediaGenerateJob } from '../../src/workers/media-generate.ts';
 import { createPat } from '../../src/auth/index.ts';
 import { DEFAULT_PAT_SCOPES, type PatScope } from '../../src/contracts/auth.ts';
@@ -51,7 +52,7 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
   const connect = connectActor.bind(null, connectClient);
   const fixture = () => createFixture({ config: { APP_PRODUCT: product, AUTH_MODE: 'oidc' } });
 
-  for (const [name, parameters, supported, toggle, rejectedPath] of [
+  for (const [name, parameters, supported, toggle, rejectedPath, legacySurface] of [
     ['HDR', { duration: 5, resolution: '4k', dynamic_range: 'hdr' }, false],
     ['mixed-case HDR', { duration: 5, resolution: '4k', dynamic_range: ' HdR ' }, false],
     ['SDR', { duration: 5, resolution: '4k', dynamic_range: ' SdR ' }, true],
@@ -63,6 +64,8 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     ['supported audio toggle off', { duration: 3, resolution: '480p', generate_audio: false }, true, true],
     ['rejected after quote', { duration: 3, resolution: '480p', generate_audio: false }, true, true, 'generate_audio'],
     ['fixed ratio rejected', { duration: 3, resolution: '480p', ratio: '16:9' }, true, undefined, 'ratio'],
+    ['legacy media', { duration: 3, resolution: '480p', generate_audio: false }, true, true, 'generate_audio', 'mcp_media_use'],
+    ['legacy assets', { duration: 3, resolution: '480p', ratio: '16:9' }, true, undefined, 'ratio', 'mcp_assets_use'],
     ['omitted audio toggle', { duration: 4, resolution: '720p' }, true],
     ['draft', { duration: 5, draft: true }, false],
     ['unknown option', { duration: 5, future_tier: 'premium' }, false],
@@ -104,6 +107,15 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
       const stored = f.pgClient.rows('jobs')[0].input_payload as Record<string, unknown>;
       assert.equal(stored.caller, 'external_client');
       assert.equal(stored.preserveVideoParameters, true);
+      if (legacySurface) {
+        delete stored.caller;
+        delete stored.preserveVideoParameters;
+        stored.entrySurface = legacySurface;
+        assert.equal(parseMediaGenerationInput(stored).caller, 'user');
+        for (const caller of ['user', 'own_agent']) {
+          assert.equal(parseMediaGenerationInput({ ...stored, caller }).preserveVideoParameters, undefined);
+        }
+      }
       const run = () => processMediaGenerateJob({
         db: f.db, storage: f.storage, library: f.library, eventBus: f.eventBus, gateway,
         logger: createLogger({ level: 'error' }), workerId: 'quote-test', generateThumbnailBuffer: async () => null,
@@ -114,6 +126,7 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
         assert.equal(failed.state, 'failed');
         assert.equal(failed.remoteId, null);
         assert.match(failed.error, new RegExp(String(rejectedPath)));
+        if (rejectedPath === 'ratio') assert.match(failed.error, /first.frame.*adaptive.*omit.*new quote.*confirm/i);
         assert.doesNotMatch(failed.error, /private provider detail/);
         await run(); // Duplicate queue delivery must not submit again.
       } else {
@@ -142,6 +155,7 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     Object.assign(f.gateway, { estimateMedia });
     const result = await actor.quote({ ...video, model: model.id, parameters: { ...video.parameters, generate_audio: false } });
     assert.equal(result.structuredContent.error.code, 'quote_unavailable');
+    assert.match(result.structuredContent.error.message, /generate_audio.*model.*support.*user.*confirm.*omit/i);
     assert.equal(estimateMedia.mock.callCount(), 0);
     assert.equal(f.pgClient.rows('jobs').length, 0);
   });

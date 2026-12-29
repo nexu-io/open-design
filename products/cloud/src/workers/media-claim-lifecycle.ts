@@ -91,6 +91,12 @@ export interface ParsedGenerationInput {
   cachedUploadedInputs: UploadedReferenceRecord[];
 }
 
+export function isLegacyMcpJob(raw: Record<string, unknown>): boolean {
+  // Pilot also used these MCP surfaces. Preserve the settings without inferring caller identity.
+  return raw.caller === undefined && raw.preserveVideoParameters === undefined
+    && (raw.entrySurface === 'mcp_media_use' || raw.entrySurface === 'mcp_assets_use');
+}
+
 export function parseMediaGenerationInput(raw: Record<string, unknown>): ParsedGenerationInput {
   const modalityRaw = raw.modality;
   if (modalityRaw !== 'image' && modalityRaw !== 'video' && modalityRaw !== 'audio') {
@@ -159,8 +165,7 @@ export function parseMediaGenerationInput(raw: Record<string, unknown>): ParsedG
 
   return {
     ...(raw.requireSignupGrant === true ? { requireSignupGrant: true } : {}),
-    // The server persists caller on admission, including for older and recovered jobs.
-    ...(modalityRaw === 'video' && (raw.caller === 'external_client' || raw.preserveVideoParameters === true)
+    ...(modalityRaw === 'video' && (raw.caller === 'external_client' || raw.preserveVideoParameters === true || isLegacyMcpJob(raw))
       ? { preserveVideoParameters: true } : {}),
     modality: modalityRaw,
     mode,

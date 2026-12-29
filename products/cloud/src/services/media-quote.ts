@@ -47,13 +47,13 @@ const quoteParameters = {
   sfx: z.strictObject({ duration_seconds: positiveInteger.max(30) }),
 };
 
-export function quoteUnavailable(error?: unknown) {
+export function quoteUnavailable(error?: unknown, guidance = '') {
   const status = error instanceof GatewayError ? error.status : undefined;
   const timeout = (error instanceof Error && error.name === 'TimeoutError') || status === 408 || status === 504;
   const unauthorized = status === 401 || status === 403;
   const reason = timeout ? 'upstream_timeout' : unauthorized ? 'upstream_unauthorized'
     : status && status >= 500 ? 'upstream_failure' : 'exact_price_unavailable';
-  return new CloudError('SERVICE_UNAVAILABLE', `Media quote unavailable (${reason}). Do not assume generation is free.`, {
+  return new CloudError('SERVICE_UNAVAILABLE', `Media quote unavailable (${reason}). Do not assume generation is free.${guidance}`, {
     status: timeout ? 504 : 503,
     applied: false,
     retryable: timeout || reason === 'upstream_failure',
@@ -73,7 +73,7 @@ interface MediaQuoteInput {
 // Check explicit controls before generation validation and resolved defaults before pricing.
 export function assertQuotableAudioToggle(model: Model, parameters: Record<string, unknown>) {
   if (model.modality === 'video' && parameters.generate_audio !== undefined && model.nativeOptions?.supports_audio_toggle !== true) {
-    throw quoteUnavailable();
+    throw quoteUnavailable(undefined, ' This model does not declare generate_audio control. Choose a model that supports audio toggling or ask the user to confirm before omitting generate_audio.');
   }
 }
 
