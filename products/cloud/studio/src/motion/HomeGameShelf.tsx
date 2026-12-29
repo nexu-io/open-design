@@ -1,11 +1,10 @@
 import { HomeGameCard, hasGamePreview, markPortraitCover } from './game/HomeGameCard';
 export { HomeGameCard };
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { useEffect, useMemo, type RefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import { gameBadge, gameTag, gameTagLabel } from '../../../shared/game-tags';
 import { isHomepageEligibleGame } from '../../../shared/template-display-policy';
-import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { ensureLocaleNamespaces, useI18n } from '../i18n/I18n';
 import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -13,15 +12,13 @@ import { Tab, TabPanel, Tabs, TabsList } from '../components/ui/Tabs';
 import { ExploreShelf } from './ExploreShelf';
 import { useExploreViewField, type ExploreViewState } from './exploreViewState';
 import {
-  communityGames,
   communityPostViews,
   coverUrl,
-  gameApi,
   genreLabels,
   isMarketGame,
   isTopEarningGame,
-  loadBundledGames,
   styleLabels,
+  useExploreMarketGameCatalog,
 } from './game/gameCatalogRuntime';
 import { buildGameLeaderboards, LEADERBOARD_IP_EXCLUDED } from './game/gameLeaderboardData';
 import type { ExploreGameLeaderboardConfig } from './explorePageClient';
@@ -498,38 +495,9 @@ export function HomeGameShelf({ active = true, leaderboardConfig, viewStateRef, 
   onOpenAll: () => void;
 }) {
   const { t, locale, formatNumber } = useI18n();
-  const [catalog, setCatalog] = useState<GameCard[] | null>(null);
+  const catalog = useExploreMarketGameCatalog(locale, { active });
   const [category, setCategory] = useExploreViewField(viewStateRef, 'gameCategory', 'all');
   const limit = PAGE;
-  useEffect(() => {
-    let active = true;
-    const updateCatalog = (entries: GameCard[]) => {
-      if (!active) return;
-      const byId = new Map<string, GameCard>();
-      for (const game of entries) {
-        if (!byId.has(game.id)) byId.set(game.id, game);
-      }
-      setCatalog([...byId.values()]);
-    };
-    const applyFallback = () => {
-      if (getCachedCloudDisklessMode()) {
-        updateCatalog(communityGames);
-        return;
-      }
-      void loadBundledGames()
-        .then(bundled => updateCatalog([...communityGames, ...bundled]))
-        .catch(() => updateCatalog(communityGames));
-    };
-    void gameApi.catalog(locale).then(({ games, templateSource }) => {
-      if (games.length || templateSource === 'prism') {
-        updateCatalog([...communityGames, ...games]);
-      } else {
-        applyFallback();
-      }
-    })
-      .catch(() => applyFallback());
-    return () => { active = false; };
-  }, [locale]);
 
   const region = useMemo(() => detectDefaultTrendRegion(locale), [locale]);
   const eligible = useMemo(

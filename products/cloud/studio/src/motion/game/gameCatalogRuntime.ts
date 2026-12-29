@@ -746,6 +746,7 @@ export function firstSendRequestId(ref: { current: { id: string; key: string } |
   return id;
 }
 
+export { useExploreMarketGameCatalog } from './useExploreMarketGameCatalog';
 const inflightGameCatalog = new Map<string, Promise<GameCatalog>>();
 
 export const gameApi = {
@@ -753,8 +754,8 @@ export const gameApi = {
   catalog: async (locale?: string, view: 'cards' | 'search' = 'cards') => {
     const cloud = getCachedCloudDisklessMode();
     const localeKey = locale?.trim() || (cloud ? readLocale() : '');
-    const existing = !cloud && inflightGameCatalog.get(localeKey);
-    if (existing) return existing;
+    const key = `${getPrivateCacheEpoch()}:${localeKey}`;
+    if (!cloud && inflightGameCatalog.has(key)) return inflightGameCatalog.get(key)!;
     const path = localeKey ? `/games?locale=${encodeURIComponent(localeKey)}${cloud && view === 'cards' ? '&view=cards' : ''}` : '/games';
     const run = retryOnTimeout(
       () => runWithRequestTimeout(
@@ -764,10 +765,8 @@ export const gameApi = {
       { retries: 1 },
     ).then(normalizeGameCatalog);
     if (cloud) return run;
-    inflightGameCatalog.set(localeKey, run);
-    return run.finally(() => {
-      if (inflightGameCatalog.get(localeKey) === run) inflightGameCatalog.delete(localeKey);
-    });
+    inflightGameCatalog.set(key, run);
+    return run.finally(() => { if (inflightGameCatalog.get(key) === run) inflightGameCatalog.delete(key); });
   },
   cloudCard: fetchCloudGameCard,
   lookup: async (id: string, templatePublicationId?: string, playDetails = false) => {
