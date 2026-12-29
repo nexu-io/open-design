@@ -258,6 +258,41 @@ describe('@openmotion/observability/browser', () => {
     }
   });
 
+  it('reports only bounded render categories, error names and route templates', async () => {
+    const { sdk } = createFakeSdk();
+    const sendEvent = vi.fn();
+    const beforeSend = vi.fn(event => event);
+    vi.mocked(sdk.init).mockReturnValue({ sendEvent, getOptions: () => ({ beforeSend }) } as ReturnType<typeof sdk.init>);
+    initBrowserObservability({ sdk, config: { dsn: TEST_DSN, environment: 'test', tracesSampleRate: 0 } });
+    const hostile = new Error('private');
+    Object.defineProperty(hostile, 'name', { get() { throw new Error('private'); } });
+    const cases = [
+      ['/studio/design/projects/private', new TypeError('private'), '/design/projects/:id', 'TypeError', 'render'],
+      ['/settings/private', new Error('Unable to preload CSS for https://private.test'), '/settings/:section', 'Error', 'css_load'],
+      ['/agent/private', new TypeError('Failed to fetch dynamically imported module: private'), '/agent/:id', 'TypeError', 'chunk_load'],
+      ['/studio/studios/private/private', Object.assign(new Error('private'), { name: 'private' }), '/studios/:studio/:scene', 'Error', 'render'],
+      ['/studio/ads/private', new Error('private'), '/ads/:id', 'Error', 'render'],
+      ['/studio/mcp', new Error('private'), '/mcp', 'Error', 'render'],
+      ['/private', hostile, '/:unknown', 'unknown', 'render'],
+      ['/explore', 'private', '/explore', 'unknown', 'render'],
+    ] as const;
+    try {
+      for (const [path, error, route, name, category] of cases) {
+        vi.stubGlobal('location', new URL('https://private.test' + path + '?private#private'));
+        captureStudioRenderCrash(error, 'SectionErrorBoundary');
+        await Promise.resolve();
+        expect(sendEvent.mock.lastCall?.[0].tags).toMatchObject({
+          error_boundary: 'SectionErrorBoundary', error_name: name, error_category: category, route_template: route,
+        });
+      }
+      expect(sendEvent).toHaveBeenCalledTimes(cases.length);
+      expect(beforeSend).toHaveBeenCalledTimes(cases.length);
+      expect(JSON.stringify([sendEvent.mock.calls, beforeSend.mock.calls])).not.toContain('private');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('buffers only the prepared render event and honors Lens decisions without inheriting scope data', async () => {
     const { sdk } = createFakeSdk();
     const sendEvent = vi.fn();
