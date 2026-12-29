@@ -8,6 +8,7 @@ import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { recordOAuthTokenRevocation } from '../observability/metrics.ts';
 import { verifyPkceS256 } from './oidc.ts';
+import { normalizeMcpClientSegment } from '../services/mcp-billing.ts';
 import {
   intersectScopesWithRole,
   isValidPatScope,
@@ -527,6 +528,9 @@ export async function issueAuthorizationCode(
     resource: validated.resource,
     expiresAt,
   });
+  await store
+    .recordFirstMcpClient?.(auth.userId, normalizeMcpClientSegment(validated.client.clientName))
+    .catch(() => {});
 
   const redirect = new URL(validated.redirectUri);
   redirect.searchParams.set('code', code);

@@ -199,3 +199,31 @@ it('keeps only unambiguous Studio navigation that AMR accepts', () => {
   expect(billingReturnUrl(origin, '/game/' + 'a'.repeat(max))).toHaveLength(512);
   expect(billingReturnUrl(origin, '/game/' + 'a'.repeat(max + 1))).toBe(origin + '/settings/subscription?billingReturn=1');
 });
+
+it('forwards rechargeAmount, placementOverride, and od_mcp_client for mcp_setup $10 credit pack CTA', () => {
+  const account = {
+    state: 'signed-in' as const,
+    authMode: 'oidc' as const,
+    appUserId: 'usr_mcp_setup',
+    activeWorkspace: { externalWorkspaceId: 'ws_mcp_1' },
+  };
+  const topup = new URL(
+    buildCloudSubscriptionUrl(
+      { hookId: 'balance_gate_topup', entryId: '22222222-3333-4444-8555-666666666666', studioId: 'none', modality: 'all' },
+      account,
+      {
+        requireAuth: true,
+        billing: 'recharge',
+        rechargeAmount: 10,
+        placementOverride: 'cloud_web__mcp_setup__claude_code__all',
+        mcpClient: 'claude_code',
+      },
+    ),
+  );
+  expect(topup.pathname).toBe('/auth/upgrade-handoff');
+  expect(topup.searchParams.get('billing')).toBe('recharge');
+  expect(topup.searchParams.get('rechargeAmount')).toBe('10');
+  expect(topup.searchParams.get('od_placement_id')).toBe('cloud_web__mcp_setup__claude_code__all');
+  expect(topup.searchParams.get('od_mcp_client')).toBe('claude_code');
+  expect(topup.searchParams.get('expectedExternalWorkspaceId')).toBe('ws_mcp_1');
+});

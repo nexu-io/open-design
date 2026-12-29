@@ -29,6 +29,8 @@ export const users = pgTable('users', {
   displayName: text('display_name').notNull(),
   avatarUrl: text('avatar_url'),
   planTier: text('plan_tier'),
+  firstMcpClient: varchar('first_mcp_client', { length: 64 }),
+  firstMcpConnectedAt: timestamp('first_mcp_connected_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

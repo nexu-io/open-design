@@ -1,8 +1,11 @@
 import { buildCursorDeeplink, DSH_PLUGIN_URL } from './mcpInstallLinks';
+import { MCP_PLAN_MONTHLY_PRICES, nextMcpSubscription } from '../../../shared/external-media-mcp';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { currentProductId } from '../../../shared/product-identity';
+import { buildPlacementId, currentProductId } from '../../../shared/product-identity';
+import { buildCloudSubscriptionUrl, getHostedSubscriptionAccount, type HostedSubscriptionAccount } from './accountOffer';
+import { resolveWorkspaceBillingNotice } from './monetization/monetizationGateBus';
 import { claudeDesktopManualConnection, integrationConfig, isHostedOpenDesignIntegration, isStreamableHttpTransport, manualConnection, setupGuideUrl, setupPrompt, transcriptExamplePrompt } from '../../../shared/integration';
 import { clipMoveExample, projectEditExample } from '../../../shared/clip-move-guide';
 import { projectFileExample } from '../../../shared/project-file-guide';
@@ -53,7 +56,7 @@ import './McpConnectionPage.css';
 import { RiArrowDownSLine, RiArrowLeftLine, RiArrowRightSLine, RiArrowRightUpLine, RiFileCopyLine, RiInformationLine, RiPlugLine } from 'open-design-ui/icons';
 
 const cloudFaqQuestions = new Set<string>([
-  'Which Agents are supported?', 'How do I switch from local OpenMotion to Cloud?', 'Does connecting start generation or spend credits?',
+  'Which Agents are supported?', 'How do I switch from local OpenMotion to Cloud?', 'Does connecting start generation or spend money?',
   'Do I need an OpenMotion API key or third-party BYOK keys?', 'Can ChatGPT Cloud connect to this workspace?',
   'How do I import my own files into a cloud project?', 'Can I transcribe recordings and make multilingual platform videos?',
 ]);
@@ -162,6 +165,54 @@ export function McpConnectionPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const { account } = useAccountSummary({ eager: !inSettings });
   const signedOut = account?.state === 'signed-out';
+  const parsedBalance =
+    account?.balance != null ? Number(String(account.balance).replace(/[^0-9.-]/g, '')) : Number.NaN;
+  const zeroBalance = Number.isFinite(parsedBalance) && parsedBalance <= 0;
+  const { isTeamNonOwner } = resolveWorkspaceBillingNotice(account);
+  const workspaceReadOnly = account?.activeWorkspace?.effectiveWriteAccess === 'read_only';
+  const showBilling = cloudWeb && !isDesktopApp() && account?.state === 'signed-in' &&
+    !isTeamNonOwner && !workspaceReadOnly &&
+    (zeroBalance || account.mediaEntitlement === 'not-included');
+  const isYearlyPaid = account?.billingInterval === 'year' && account?.mediaEntitlement !== 'not-included';
+  const baseNextPlan = nextMcpSubscription(account?.plan, account?.mediaEntitlement);
+  const nextPlan = isYearlyPaid ? null : baseNextPlan;
+  const yearlyUpgradePlan = isYearlyPaid ? baseNextPlan : null;
+  const upgradeTargetPlan = nextPlan ?? yearlyUpgradePlan;
+  const upgradeLabel =
+    upgradeTargetPlan === 'max'
+      ? t('Upgrade to Max')
+      : upgradeTargetPlan === 'pro'
+        ? t('Upgrade to Pro')
+        : t('Upgrade to Plus');
+  function openBilling(target: typeof baseNextPlan) {
+    const entryId = crypto.randomUUID();
+    click('mcp_setup', target ? 'manage_subscription' : 'recharge', { mcp_client: clientKey });
+    const rawAccount = account as HostedSubscriptionAccount | null;
+    const checkoutUrl = buildCloudSubscriptionUrl(
+      {
+        hookId: target ? 'studio_free_gate' : 'balance_gate_topup',
+        entryId,
+        studioId: 'none',
+        modality: 'all',
+      },
+      rawAccount ?? getHostedSubscriptionAccount(),
+      {
+        requireAuth: true,
+        billing: target ? 'plan' : 'recharge',
+        ...(target
+          ? {
+              plan: target,
+              interval: account?.billingInterval === 'year' ? ('year' as const) : ('month' as const),
+            }
+          : { rechargeAmount: 10 as const }),
+        placementOverride: buildPlacementId('cloud_web', 'mcp_setup', clientKey, 'all'),
+        mcpClient: clientKey,
+      },
+    );
+    const win = window.open(checkoutUrl, '_blank');
+    if (win) win.opener = null;
+  }
+  const monthlyPrice = nextPlan ? MCP_PLAN_MONTHLY_PRICES[nextPlan] : MCP_PLAN_MONTHLY_PRICES.plus;
   const [galleryPosition] = useState(readMcpGalleryPosition);
   const example = (route ?? localRoute).mcpExample;
   const availableCloudTools = new Set(info?.tools.map(tool => tool.name));
@@ -404,6 +455,39 @@ export function McpConnectionPage({
             {t('Sign in')}
             <RiArrowRightSLine size={15} aria-hidden="true" />
           </Button>
+        </div>
+      )}
+
+      {!inSettings && showBilling && (
+        <div className="om-mcp-entitlement-strip" data-testid="mcp-setup-topup-strip">
+          <span className="om-mcp-entitlement-dot" aria-hidden="true" />
+          {nextPlan === 'plus' && <span>{t('Upgrade to OpenDesign Plus to unlock multimodal image, video, voice, and music generation in MCP.')}</span>}
+          {(nextPlan === 'pro' || nextPlan === 'max') && (
+            <span>{t('Upgrade to {plan} for higher MCP media generation allowance.', { plan: nextPlan === 'pro' ? 'Pro' : 'Max' })}</span>
+          )}
+          {!nextPlan && <span>{t('Ready to generate media via MCP? Top up $10 pay-as-you-go balance (Alipay / WeChat Pay / Card, no subscription lock-in).')}</span>}
+          <Button
+            variant="plain"
+            className="om-mcp-entitlement-cta"
+            onClick={() => openBilling(nextPlan)}
+          >
+            {nextPlan
+              ? account?.billingInterval === 'year'
+                ? upgradeLabel
+                : `${upgradeLabel} · $${monthlyPrice}/mo`
+              : t('Top up $10')}
+            <RiArrowRightSLine size={15} aria-hidden="true" />
+          </Button>
+          {(nextPlan === 'pro' || nextPlan === 'max') && (
+            <Button variant="plain" className="om-mcp-entitlement-cta" onClick={() => openBilling(null)}>
+              {t('Optional pay-as-you-go top-up: $10')}
+            </Button>
+          )}
+          {yearlyUpgradePlan && (
+            <Button variant="plain" className="om-mcp-entitlement-cta" onClick={() => openBilling(yearlyUpgradePlan)}>
+              {upgradeLabel}
+            </Button>
+          )}
         </div>
       )}
 

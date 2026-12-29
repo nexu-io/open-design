@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { TracertNode, type FlushResult as TracertFlushResult } from '@powerformer/lens/plugins/tracert/node';
 import {
   CLOUD_ALLOWED_STUDIO_EVENTS,
@@ -212,6 +213,28 @@ export function sanitizeBrowserDeviceId(value: unknown): string | undefined {
   return sanitizeV2Uuid(value);
 }
 
+export type McpBillingTrackingEventName =
+  | 'mcp_billing_wall_shown'
+  | 'mcp_billing_link_clicked';
+
+export interface McpBillingTrackingProps {
+  readonly entry_id: string;
+  readonly hook_id: string;
+  readonly entry_source: string;
+  readonly mcp_client: string;
+  readonly placement_id: string;
+  readonly target_kind: 'topup' | 'upgrade';
+  readonly reason?: string;
+  readonly amount_usd?: number;
+  readonly plan?: string;
+  readonly current_balance_usd?: number | null;
+  readonly estimated_cost_usd?: number;
+  readonly shortfall_usd?: number | null;
+  readonly modality?: string;
+  readonly studio?: string;
+  readonly job_id?: string;
+}
+
 export interface CloudTrackingHandle {
   isEnabled(): boolean;
   isPosthogEnabled(): boolean;
@@ -245,6 +268,13 @@ export interface CloudTrackingHandle {
     actor: V2ServerActorContext,
     props: V2TurnLabeledProps,
     meta: { readonly occurredAt: Date | string },
+  ): boolean;
+
+  // MCP in-chat monetization funnel telemetry (exposure & signed-link click)
+  trackMcpBillingEvent?(
+    eventName: McpBillingTrackingEventName,
+    actor: V2ServerActorContext,
+    props: McpBillingTrackingProps,
   ): boolean;
 
   flush(options?: { timeoutMs?: number }): Promise<TracertFlushResult | null>;
@@ -294,6 +324,7 @@ function disabledCloudTracking(
     trackShareCreated: () => false,
     trackFeedbackSubmitted: () => false,
     trackTurnLabeled: () => false,
+    trackMcpBillingEvent: () => false,
     flush: async () => null,
     shutdown: async () => {},
   };
@@ -1130,6 +1161,78 @@ export function createCloudTracking(
         props as unknown as Record<string, unknown>,
         { occurredAt: meta.occurredAt },
       );
+    },
+    trackMcpBillingEvent(eventName, actor, props) {
+      if (!isActive()) return false;
+      const accountId = sanitizeV2EntityId(actor.accountId) ?? null;
+      const workspaceId = sanitizeV2EntityId(actor.workspaceId) ?? null;
+      const workspaceType = normalizeWorkspaceType(actor.workspaceType);
+      const distinctId = accountId ?? sanitizeV2Uuid(actor.deviceId) ?? props.entry_id;
+      if (!distinctId) return false;
+      let eventId: string;
+      if (eventName === 'mcp_billing_link_clicked') {
+        // Count every genuine shortlink click instead of silently dropping repeat clicks on the same pod.
+        eventId = generateRandomUuid();
+      } else {
+        const digest = createHash('sha256')
+          .update([eventName, props.entry_id, props.job_id ?? props.target_kind].join('|'))
+          .digest();
+        digest[6] = (digest[6]! & 0x0f) | 0x50;
+        digest[8] = (digest[8]! & 0x3f) | 0x80;
+        const hex = digest.subarray(0, 16).toString('hex');
+        eventId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+        if (!rememberSeen(eventId)) return false;
+      }
+      const now = new Date();
+      const payload: Record<string, unknown> = stripUndefined({
+        event_id: eventId,
+        event_name: eventName,
+        schema_version: TRACKING_V2_SCHEMA_VERSION,
+        occurred_at: now.toISOString(),
+        received_at: now.toISOString(),
+        emitter: 'server',
+        product: TRACKING_V2_PRODUCT,
+        surface: 'external_mcp',
+        app_version: appVersion,
+        app_commit: appCommit,
+        env: trackingEnv,
+        account_id: accountId,
+        workspace_id: workspaceId,
+        workspace_type: workspaceType,
+        distinct_id: distinctId,
+        is_internal: principalsMatcher.isInternal({
+          accountId,
+          deviceId: sanitizeV2Uuid(actor.deviceId) ?? null,
+          email: actor.email ?? null,
+        }),
+        ...props,
+      });
+      if (isPosthogActive()) {
+        if (posthogQueue.length >= MAX_POSTHOG_QUEUE_SIZE) {
+          posthogQueue.shift();
+        }
+        posthogQueue.push(payload as unknown as V2EventRecord);
+      }
+      if (isTracertActive() && tracertNode) {
+        try {
+          const tracertProps: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(payload)) {
+            if (v !== null && v !== undefined) {
+              tracertProps[k] = v;
+            }
+          }
+          tracertNode.capture({
+            event: eventName,
+            uuid: eventId,
+            timestamp: now,
+            identity: accountId ? { userId: accountId } : { anonymousId: distinctId },
+            properties: tracertProps as Record<string, string | number | boolean | string[]>,
+          });
+        } catch {
+          // Never disrupt callers
+        }
+      }
+      return true;
     },
 
     async flush(flushOptions?: { timeoutMs?: number }): Promise<TracertFlushResult | null> {
