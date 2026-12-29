@@ -16,6 +16,7 @@ import { subscribeEntitlementModal, type EntitlementModalRequest } from '../moti
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { completeRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
+import { consumeGuestDraft } from '../utils/guestDraftStore';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { typeInComposer } from './motionComposer.test-utils';
 
@@ -838,5 +839,21 @@ it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s whil
     else expect(onSend).not.toHaveBeenCalled();
   } finally {
     unsubscribe();
+  }
+});
+
+it.each([
+  ['/agent', null], ['/studios/game', 'game'], ['/agent?mode=motion', 'motion'],
+] as const)('keeps the still-mounted %s composer out of Design on pagehide', async (path, mode) => {
+  history.replaceState(null, '', path);
+  try {
+    render('Main composer only', undefined, { mode });
+    await flush();
+    history.replaceState(null, '', '/design');
+    hidePage();
+    expect(consumeGuestDraft('design')).toBeNull();
+    expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Main composer only', composer: 'agent' });
+  } finally {
+    history.replaceState(null, '', '/');
   }
 });
