@@ -1,0 +1,171 @@
+// Builds and posts the Feishu card for a finished `Next desktop beta` run.
+// See .github/workflows/notify-next-beta.yml for when it runs and what it may read.
+
+import { appendFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+import {
+  createFeishuSignedEnvelope,
+  decodeReleaseFeishuBot,
+  postFeishuWebhook,
+  requiredEnv,
+  type FeishuCard,
+} from "./lib/feishu/client.ts";
+
+const REPOSITORY = "nexu-io/open-design";
+const WORKFLOW_PATH = ".github/workflows/next-beta-publish.yml";
+const MANIFEST_PATH = "packaging/release/beta.json";
+
+const TARGETS = [
+  { target: "darwin-arm64", group: "apple", label: "macOS（Apple 芯片）", extension: ".dmg" },
+  { target: "darwin-x64", group: "apple", label: "macOS（Intel）", extension: ".dmg" },
+  { target: "win32-x64", group: "windows", label: "Windows", extension: ".exe" },
+] as const;
+
+export type BetaRun = {
+  conclusion: string | null;
+  headSha: string;
+  path: string;
+  status: string;
+  url: string;
+};
+export type BetaJob = { conclusion: string | null; name: string; url: string };
+export type BetaManifest = { platforms: string[]; version: string };
+export type BetaAsset = { name: string; url: string };
+
+/** `published`: public and verified. `unverified`: public, but a later check did not pass. */
+export type BetaOutcome = "cancelled" | "failed" | "published" | "unverified";
+
+export function parseBetaManifest(source: string): BetaManifest {
+  const value = JSON.parse(source) as Partial<BetaManifest> | null;
+  if (typeof value?.version !== "string" || !/^\d+\.\d+\.\d+-beta\.\d+$/u.test(value.version)) {
+    throw new Error("the beta manifest has no X.Y.Z-beta.N version");
+  }
+  const platforms = Array.isArray(value.platforms) ? value.platforms : [];
+  return { platforms: platforms.filter((name) => typeof name === "string"), version: value.version };
+}
+
+export function resolveBetaOutcome(run: BetaRun, jobs: readonly BetaJob[]): BetaOutcome {
+  const isPublic = jobs.some((job) => job.name === "publish" && job.conclusion === "success");
+  if (isPublic) return run.conclusion === "success" ? "published" : "unverified";
+  return run.conclusion === "cancelled" ? "cancelled" : "failed";
+}
+
+const HEADERS: Record<BetaOutcome, { template: string; title: (version: string) => string }> = {
+  cancelled: { template: "grey", title: (version) => `新客户端 ${version} 打包已取消` },
+  failed: { template: "red", title: (version) => `新客户端 ${version} 打包失败` },
+  published: { template: "green", title: (version) => `新客户端 ${version} 已发布` },
+  unverified: { template: "orange", title: (version) => `新客户端 ${version} 已公开，但发布后检查没通过` },
+};
+
+const SUMMARIES: Record<BetaOutcome, string> = {
+  cancelled: "安装包没有公开。",
+  failed: "安装包没有公开。",
+  published: "安装包已公开，发布后的检查全部通过。",
+  unverified: "安装包已经可以下载，但发布后的检查没有全部通过，先不要推送更新。",
+};
+
+function link(label: string, url: string): string {
+  return `[${label.replace(/[[\]]/gu, "")}](${url})`;
+}
+
+export function buildBetaCard(input: {
+  assets: readonly BetaAsset[];
+  jobs: readonly BetaJob[];
+  manifest: BetaManifest;
+  run: BetaRun;
+}): FeishuCard {
+  const { assets, jobs, manifest, run } = input;
+  const outcome = resolveBetaOutcome(run, jobs);
+  const targets = TARGETS.filter(({ group }) => manifest.platforms.includes(group));
+  const lines = [
+    SUMMARIES[outcome],
+    `**平台**：${targets.map(({ label }) => label).join("、") || "未填写"}`,
+    `**提交**：${link(run.headSha.slice(0, 10), `https://github.com/${REPOSITORY}/commit/${run.headSha}`)}`,
+  ];
+
+  if (outcome === "published" || outcome === "unverified") {
+    const downloads = targets.map(({ extension, label, target }) => {
+      const name = `OpenDesign-${manifest.version}-${target}${extension}`;
+      const asset = assets.find((candidate) => candidate.name === name);
+      return asset ? link(label, asset.url) : `${label}（没有找到安装包）`;
+    });
+    lines.push(`**下载**：${downloads.join(" · ")}`);
+  }
+  if (outcome === "failed" || outcome === "unverified") {
+    const failed = jobs.filter(({ conclusion }) => conclusion === "failure" || conclusion === "timed_out");
+    if (failed.length > 0) {
+      lines.push(`**没通过的步骤**：${failed.map(({ name, url }) => link(name.split(" (")[0]!, url)).join("、")}`);
+    }
+  }
+  lines.push(link("查看运行记录", run.url));
+
+  const header = HEADERS[outcome];
+  return {
+    config: { wide_screen_mode: true },
+    header: { template: header.template, title: { tag: "plain_text", content: header.title(manifest.version) } },
+    elements: [{ tag: "div", text: { tag: "lark_md", content: lines.join("\n") } }],
+  };
+}
+
+async function github(path: string, options: { accept?: string; allowMissing?: boolean } = {}): Promise<string | null> {
+  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/${path}`, {
+    headers: {
+      accept: options.accept ?? "application/vnd.github+json",
+      authorization: `Bearer ${requiredEnv("GH_TOKEN")}`,
+      "x-github-api-version": "2022-11-28",
+    },
+  });
+  if (response.status === 404 && options.allowMissing) return null;
+  if (!response.ok) throw new Error(`GitHub API ${path.split("?")[0]} returned HTTP ${response.status}`);
+  return await response.text();
+}
+
+async function loadBetaCard(runId: string): Promise<FeishuCard> {
+  const raw = JSON.parse((await github(`actions/runs/${runId}`))!) as {
+    conclusion: string | null; head_sha: string; html_url: string; path: string; status: string;
+  };
+  const run: BetaRun = {
+    conclusion: raw.conclusion, headSha: raw.head_sha, path: raw.path, status: raw.status, url: raw.html_url,
+  };
+  if (run.path !== WORKFLOW_PATH) throw new Error(`run ${runId} is not a desktop beta packaging run`);
+  if (run.status !== "completed") throw new Error(`run ${runId} has not finished`);
+
+  const [jobList, manifestSource] = await Promise.all([
+    github(`actions/runs/${runId}/attempts/1/jobs?per_page=100`),
+    github(`contents/${MANIFEST_PATH}?ref=${run.headSha}`, { accept: "application/vnd.github.raw+json" }),
+  ]);
+  const jobs = (JSON.parse(jobList!) as { jobs: { conclusion: string | null; html_url: string; name: string }[] })
+    .jobs.map((job) => ({ conclusion: job.conclusion, name: job.name, url: job.html_url }));
+  const manifest = parseBetaManifest(manifestSource!);
+  const release = await github(`releases/tags/desktop-next-v${manifest.version}`, { allowMissing: true });
+  const assets = release === null
+    ? []
+    : (JSON.parse(release) as { assets: { browser_download_url: string; name: string }[] })
+      .assets.map((asset) => ({ name: asset.name, url: asset.browser_download_url }));
+  return buildBetaCard({ assets, jobs, manifest, run });
+}
+
+async function main(): Promise<void> {
+  const runId = requiredEnv("RUN_ID");
+  if (!/^\d+$/u.test(runId)) throw new Error("RUN_ID must be a numeric run id");
+  const bot = decodeReleaseFeishuBot(process.env.FEISHU_BOT ?? "");
+  const card = await loadBetaCard(runId);
+
+  const preview = JSON.stringify(card, null, 2);
+  console.log(preview);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`json\n${preview}\n\`\`\`\n`);
+  }
+  if (process.env.SEND !== "true") {
+    console.log("Preview only; nothing was posted.");
+    return;
+  }
+  if (bot === null) {
+    console.log("::warning::NEXT_DESKTOP_FEISHU_BOT is not configured, so the card was not posted.");
+    return;
+  }
+  await postFeishuWebhook(bot.webhook, createFeishuSignedEnvelope(card, bot.signSecret));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
