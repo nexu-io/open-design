@@ -441,6 +441,7 @@ export type GuestDraftRestorePayload<TMotionGallery = unknown> = {
   text: string;
   example: boolean;
   gameTemplate: GameCard | null;
+  attachments?: SuperAgentResourceAttachment[];
   templateAttachment?: SuperAgentResourceAttachment;
   instantHandoffRestore?: boolean;
   projectStarterId?: string;
@@ -488,10 +489,13 @@ export function restoreSavedGuestDraft<TMotionGallery>(
   } else if (ctx.isHomeComposer && saved.projectStarterId) {
     ctx.setSelectedStarter(saved.projectStarterId);
   }
-  if (saved.templateAttachment) {
-    const merged = ctx.currentAttachments.some(item => ctx.resourceKey(item) === ctx.resourceKey(saved.templateAttachment!))
-      ? [...ctx.currentAttachments]
-      : [...ctx.currentAttachments, saved.templateAttachment];
+  if (saved.templateAttachment || saved.attachments?.length) {
+    const merged = [...ctx.currentAttachments];
+    const append = (item: SuperAgentResourceAttachment) => {
+      if (!merged.some(existing => ctx.resourceKey(existing) === ctx.resourceKey(item))) merged.push(item);
+    };
+    saved.attachments?.forEach(append);
+    if (saved.templateAttachment) append(saved.templateAttachment);
     ctx.onAttachmentsChange(ctx.keepLatestDesignTemplate(merged).slice(0, ctx.maxTurnAttachments));
   }
   if (saved.example) {
@@ -534,6 +538,7 @@ export function trackComposerSignInClick(params: {
 
 export function buildInstantSignInDraftSnapshot(params: {
   signInCtx: ReturnType<typeof resolveInstantSignInContext>;
+  attachments?: GuestSendDraftBuildInput['attachments'];
   projectStarterId?: string;
   motionGallery?: GuestSendDraftBuildInput['motionGallery'];
   appliedMoneyDefaultPortrait: boolean;
@@ -541,13 +546,14 @@ export function buildInstantSignInDraftSnapshot(params: {
   shouldAutoSend: boolean;
   buildFallbackSnapshot: (options?: { autoSend?: boolean; idempotencyKey?: string }) => ReturnType<typeof buildGuestSendDraftSnapshot>;
 }) {
-  const { signInCtx, projectStarterId, motionGallery, appliedMoneyDefaultPortrait, cloneUrl, shouldAutoSend, buildFallbackSnapshot } = params;
+  const { signInCtx, attachments, projectStarterId, motionGallery, appliedMoneyDefaultPortrait, cloneUrl, shouldAutoSend, buildFallbackSnapshot } = params;
   const { resolvedInstantHandoff, effectiveDraftText, effectiveGameTemplate, instantTemplateAttachment, effectiveModeIdForDraft, effectiveModeOptionsForDraft, entryId } = signInCtx;
   if (!resolvedInstantHandoff) {
     return buildFallbackSnapshot({ autoSend: shouldAutoSend, idempotencyKey: entryId });
   }
   return buildGuestSendDraftSnapshot({
     text: effectiveDraftText,
+    attachments,
     example: false,
     gameTemplate: effectiveGameTemplate,
     templateAttachment: instantTemplateAttachment ?? undefined,

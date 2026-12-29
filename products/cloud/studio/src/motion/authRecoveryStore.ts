@@ -483,6 +483,9 @@ export function matchesAuthReturnPath(
     const expected = new URL(returnTo, origin);
     const actual = new URL(studioHref());
     if (expected.origin !== origin) return false;
+    for (const url of [expected, actual]) {
+      if (/^\/(?:studio\/)?(?:design|agent)\/?$/.test(url.pathname)) url.pathname = studioPathname(url.pathname).replace(/\/$/, '');
+    }
     const canonicalOptions = { opentvCloudEnabled: isCloudFeatureEnabled('opentvCloud') };
     const expectedCanonical = canonicalizeAuthReturnUrl(expected, canonicalOptions);
     const actualCanonical = canonicalizeAuthReturnUrl(actual, canonicalOptions);
