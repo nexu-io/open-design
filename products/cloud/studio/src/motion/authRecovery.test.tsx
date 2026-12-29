@@ -19,6 +19,7 @@ import {
   savePersistedStudioDraft,
 } from './authRecovery';
 import {
+  ODI_LOGIN_INTENT_KEY,
   retireUnclaimedStudioIntent,
   armGuestStudioAutoSubmit,
   clearAuthReturnExpectation,
@@ -338,6 +339,23 @@ describe('authRecovery (A01 / A03)', () => {
       window.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
     });
     expect(host.querySelector('[data-kind="auth_required"]')).toBeNull();
+  });
+
+  it('keeps the Odi draft and cancellation flag when session storage is full', () => {
+    window.history.replaceState(null, '', '/odi?auth_cancelled=1');
+    const raw = JSON.stringify({ draft: 'Keep this', action: 'send', returnTo: '/odi', expires: Date.now() + 60000 });
+    sessionStorage.setItem(ODI_LOGIN_INTENT_KEY, raw);
+    const write = vi.spyOn(sessionStorage, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    try {
+      expect(consumeAuthCancelledFromUrl()).toBe(true);
+      expect(window.location.search).toBe('?auth_cancelled=1');
+      expect(sessionStorage.getItem(ODI_LOGIN_INTENT_KEY)).toBe(raw);
+    } finally {
+      write.mockRestore();
+      sessionStorage.removeItem(ODI_LOGIN_INTENT_KEY);
+    }
   });
 
   it('strips auth_cancelled=1, keeps studio drafts intact, and suppresses autoResume on cancel (OPEND-5647)', () => {

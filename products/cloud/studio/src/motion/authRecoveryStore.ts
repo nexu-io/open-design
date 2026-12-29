@@ -404,7 +404,7 @@ export function consumeAuthCancelledFromUrl(): boolean {
   try {
     const raw = storage?.getItem(ODI_LOGIN_INTENT_KEY);
     if (raw && storage) {
-      storage.removeItem(ODI_LOGIN_INTENT_KEY);
+      // Replace atomically so a quota failure leaves the original draft recoverable.
       storage.setItem(ODI_LOGIN_INTENT_KEY, JSON.stringify({ ...JSON.parse(raw), cancelled: true }));
     }
   } catch {
