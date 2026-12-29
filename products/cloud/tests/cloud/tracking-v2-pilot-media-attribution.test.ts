@@ -4,6 +4,7 @@ import {
   extractPilotMediaGenerationEvents,
   recordPilotMediaJobModels,
 } from '../../gateway/cloud/pilot/media-tracking.ts';
+import { classifyPilotMediaFailure } from '../../gateway/cloud/pilot/media-tracking-errors.ts';
 import type { CloudBridgeGenerationFinishedEvent } from '../../shared/cloud-tracking-bridge.ts';
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
 import { validateV2Event } from '../../tracking/v2/contract.ts';
@@ -1649,29 +1650,37 @@ test('Pilot media_target_unverified mount-verification errors classify as infra 
   assert.equal(saveStage.failureCode, 'storage_failed');
   assert.equal(saveStage.failureCategory, 'infra');
   assert.equal(saveStage.upstreamErrorCode, undefined);
+});
 
-  const [libraryQuota] = extractPilotMediaGenerationEvents({
+test('Pilot attributes library limits before generic save and storage failures', () => {
+  const expected = { outcome: 'failure', failureStage: 'save', failureCode: 'entitlement_required', failureCategory: 'user' };
+  assert.deepEqual(classifyPilotMediaFailure({ errorCode: 'library_storage_limit' }, ''), expected);
+  assert.deepEqual(classifyPilotMediaFailure({ code: 'media_save_failed', error: { code: 'Library_Storage_Limit' } }, ''), expected);
+  assert.deepEqual(classifyPilotMediaFailure({ stage: 'validation' }, 'LIBRARY_STORAGE_LIMIT: full'), {
+    ...expected, failureStage: 'validation',
+  });
+
+  const events = extractPilotMediaGenerationEvents({
     chatId: 'chat-library-quota-1',
     callId: 'call-library-quota-1',
     tool: 'opendesign_job_read',
     output: {
-      jobs: [{
-        id: 'job-library-quota',
+      jobs: ['LIBRARY_QUOTA_EXCEEDED', 'LIBRARY_STORAGE_LIMIT'].map((errorCode) => ({
+        id: 'job-' + errorCode,
         modality: 'video',
         state: 'failed',
         stage: 'save',
-        errorCode: 'LIBRARY_QUOTA_EXCEEDED',
+        errorCode,
         error: 'Generation library quota is full',
-      }],
+      })),
     },
     ok: true,
     durationMs: 90,
     boundProjects: [],
     activeArtifacts: [],
   });
-  assert.ok(libraryQuota);
-  assert.equal(libraryQuota.outcome, 'failure');
-  assert.equal(libraryQuota.failureStage, 'save');
-  assert.equal(libraryQuota.failureCode, 'entitlement_required');
-  assert.equal(libraryQuota.failureCategory, 'user');
+  assert.equal(events.length, 2);
+  for (const { outcome, failureStage, failureCode, failureCategory } of events) {
+    assert.deepEqual({ outcome, failureStage, failureCode, failureCategory }, expected);
+  }
 });

@@ -36,14 +36,13 @@ async function setupFixture(t: any) {
   for (const name of ['scripts', 'shared', 'studio/build', 'skills/opendesign', 'skills/openmotion-video', 'docs', 'mcp-ui/template-recommendations']) await mkdir(path.join(application, name), { recursive: true });
   for (const name of ['mcp.ts', 'scripts/npm-runtime.mjs', 'studio/build/index.html', 'README.md', 'AGENTS.md', 'CLAUDE.md']) await writeFile(path.join(application, name), 'fixture');
   for (const file of ['docs/install.md', 'scripts/install-onboarding.mjs', 'scripts/inline-onboarding.mjs', 'scripts/codex-host-handoff.mjs', 'scripts/check-installed-mcp.mjs', 'shared/onboarding-templates.ts', 'shared/kernel-mode.ts', 'shared/inline-onboarding-renderer.ts', 'scripts/runtime-assets.mjs', 'scripts/open-template-library.ts', 'shared/workspace-url.ts', 'shared/workspace-page-name.ts', 'shared/studio-catalog.ts', 'shared/audio-kind.ts', 'shared/capability-registry.ts', 'shared/model-capabilities.ts', 'shared/gateway.ts', 'shared/generation-options.ts', 'shared/opendesign-models.ts', 'shared/provider-registry.ts', 'shared/provider-presets.json', 'mcp-ui/template-recommendations/i18n.ts']) await cp(new URL('../' + file, import.meta.url), path.join(application, file));
-  for (const file of [
-    'shared/builtin-providers.ts', 'shared/localized-model-hub.ts', 'shared/amr-media-contract.ts',
-    'shared/localized-html-community.ts', 'shared/localized-html-community-copy.json', 'shared/html-community.ts',
-    'shared/tool-input-error.ts', 'shared/signup-grant.ts', 'shared/pricing-locales.ts', 'shared/opendesign-kernel-tool-names.ts',
-    'shared/agent-quota.ts', 'shared/pilot-errors.ts', 'shared/registries/types.ts',
-    'tracking/v2/contract.ts', 'tracking/v2/legacyHooks.ts', 'tracking/v2/sha256.ts', 'tracking/v2/attribution.ts',
-    'tracking/v2/enums.ts', 'tracking/design-tool-fields.ts', 'tracking/media-tool-params.ts',
-    'shared/runtime-env.ts', 'shared/install-attribution.ts', 'shared/visual-verification.ts', 'shared/product-identity.ts', 'shared/spa-routes.ts', 'shared/template-attribution.ts', 'shared/entitlement-hooks.ts', 'packages/multimodal-models/src/schema.ts', 'packages/multimodal-models/src/normalize.ts', 'tracking/node.ts', 'tracking/core.ts', 'tracking/host.ts', 'tracking/device.ts', 'tracking/events.ts', 'tracking/tool-field-enums.ts', 'tracking/tool-fields.ts', 'tracking/studio-events.ts']) {
+  // Copy these with everything they import, so a new shared import cannot leave the fixture incomplete.
+  const copied = new Set(['shared/builtin-providers.ts', 'shared/runtime-env.ts', 'shared/install-attribution.ts', 'shared/visual-verification.ts', 'shared/product-identity.ts', 'shared/spa-routes.ts', 'shared/template-attribution.ts', 'shared/entitlement-hooks.ts', 'packages/multimodal-models/src/schema.ts', 'packages/multimodal-models/src/normalize.ts', 'tracking/node.ts', 'tracking/core.ts', 'tracking/host.ts', 'tracking/device.ts', 'tracking/events.ts', 'tracking/tool-field-enums.ts', 'tracking/tool-fields.ts', 'tracking/studio-events.ts']);
+  for (const file of copied) {
+    const source = await readFile(new URL('../' + file, import.meta.url), 'utf8');
+    for (const [, specifier] of source.matchAll(/^(?:import|export)\b[^'"]*?['"](\.{1,2}\/[^'"]+)['"]/gm)) {
+      copied.add(path.posix.join(path.posix.dirname(file), specifier));
+    }
     await mkdir(path.join(application, path.dirname(file)), { recursive: true });
     await cp(new URL('../' + file, import.meta.url), path.join(application, file));
   }

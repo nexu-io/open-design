@@ -1435,7 +1435,7 @@ export function ConversationStream({
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl, ...options,
   });
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin } = useGuestSendDraftLifecycle({
-    active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length),
+    active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
     routeCtx, getPageHideSnapshot: () => buildGuestDraftSnapshot({ autoSend: false }),
     onAutoSubmit: () => handleSubmitRef.current(),
@@ -1711,8 +1711,11 @@ export function ConversationStream({
   });
 
   // Restoring a draft is independent of the login permission checked at submit time.
+  // A studio switch first swaps the editor's content; look for that studio's draft after it settles.
+  const [settledStudio, setSettledStudio] = useState(draftStudio);
+  useEffect(() => setSettledStudio(draftStudio), [draftStudio]);
   useEffect(() => {
-    if (!active || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
+    if (!active || settledStudio !== draftStudio || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
     if (cloudGuest && guestSignInIntentRef.current) return;
     const saved = consumeGuestSendDraft();
     if (!saved) return;
@@ -1726,7 +1729,7 @@ export function ConversationStream({
     applyRestoredGuestDraft(saved);
     onGuestDraftRestored(saved);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- embedded sign-in changes guest state without remounting
-  }, [active, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
+  }, [active, draftStudio, settledStudio, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
 
   const isExplicitProjectTemplate = (item: SuperAgentResourceAttachment) =>
     item.kind === 'design-template' || item.kind === 'motion-template' || item.kind === 'social-template';
