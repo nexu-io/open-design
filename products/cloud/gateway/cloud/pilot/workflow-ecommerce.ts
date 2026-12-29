@@ -14,7 +14,11 @@ export function buildEcommerceKitGuidance(options: EcommerceKitGuidanceOptions):
   const hasMediaDeliverable = options.hasActiveProductImages || options.hasActiveDetailPoster || options.hasActiveVideoStep;
   const parts: string[] = [];
   if (options.hasActiveProductImages) {
-    parts.push(PRODUCT_ART_DIRECTION, 'With copy hidden, does the main action or form show its value beyond category cues?');
+    parts.push(
+      PRODUCT_ART_DIRECTION,
+      'With copy hidden, does the main action or form show its value beyond category cues?',
+      'From page screenshots, extract only the real product—strip browser/card UI—into a clean ad.',
+    );
   }
   if (hasMediaDeliverable) {
     parts.push(`Save standalone files in /workspace/projects/_outputs/assets/ (ASCII names, output_role="deliverable"). Auto-shown in chat and synced to Assets${options.boundRun ? ' & board' : ''}.`);
