@@ -92,6 +92,15 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
 
+function logoutRevision() {
+  try {
+    return readStorage('local', STUDIO_LOGOUT_REVISION);
+  } catch {
+    // fail-open: skip the backup when the editor's session cannot be identified.
+    return undefined;
+  }
+}
+
 function resolveRestoredGuestAutoSendId(saved: GuestSendDraft, cloudGuest: boolean): string | null {
   if (cloudGuest || saved.autoSend !== true) return null;
   const authCancelled = typeof window !== 'undefined'
@@ -132,20 +141,21 @@ export function useGuestSendDraftLifecycle(params: {
     onAutoSubmit,
   } = params;
   const permission = useGuestSendPermission();
-  const [mountRevision] = useState(() => {
-    try { return readStorage('local', STUDIO_LOGOUT_REVISION); }
-    catch {
-      // fail-open: Skip the backup if this editor's original session cannot be identified.
-      return undefined;
-    }
-  });
+  // Signing out or changing accounts moves the revision and ends the backup.
+  const [mountRevision] = useState(logoutRevision);
   const [pending, setPending] = useState<string | null>(null);
   // Compare the selection by reference, even for batched replacements with identical metadata.
   const identity = useMemo(() => ({ content, localMotionFiles }), [content, localMotionFiles]);
   const latest = useRef(identity);
   latest.current = identity;
   const expected = useRef<typeof identity | null>(null);
-  useGuestDraftPageHide(active && cloudGuest, getPageHideSnapshot, mountRevision);
+  // Guest text stays in this editor after sign-in, so a refresh must keep it until it is sent.
+  const carried = useRef(false);
+  useEffect(() => {
+    if (cloudGuest) carried.current = true;
+  }, [cloudGuest]);
+  useGuestDraftPageHide(active, () => cloudGuest || (carried.current && !hasMessages)
+    ? getPageHideSnapshot() : { hasSavedDraft: false, serializedDraft: '' }, mountRevision);
   const onAutoSubmitRef = useRef(onAutoSubmit);
   onAutoSubmitRef.current = onAutoSubmit;
 
@@ -210,6 +220,7 @@ export function useGuestSendDraftLifecycle(params: {
   ]);
 
   function onGuestDraftRestored(saved: GuestSendDraft) {
+    carried.current = true;
     const autoSendId = resolveRestoredGuestAutoSendId(saved, cloudGuest);
     if (autoSendId && permission?.approved === autoSendId) {
       expected.current = null;

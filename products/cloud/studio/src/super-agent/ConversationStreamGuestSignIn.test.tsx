@@ -356,6 +356,44 @@ it('puts the saved prompt back once and forgets it', async () => {
   expect(container!.textContent).toContain('Make a game like Turbo Kart');
 });
 
+it('keeps carried-over text through refreshes after sign-in, until sign-out', async () => {
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ text: 'Plan a launch video', example: false, gameTemplate: null }));
+  cloudState.guest = false;
+  for (let refresh = 0; refresh < 2; refresh++) {
+    const { onSend } = render(undefined, undefined, { mode: null });
+    await flush();
+    expect(container!.textContent).toContain('Plan a launch video');
+    expect(onSend).not.toHaveBeenCalled();
+    hidePage();
+    expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Plan a launch video' });
+    act(() => { root!.unmount(); });
+    root = createRoot(container!);
+  }
+  render(undefined, undefined, { mode: null });
+  await flush();
+  writeStorage('local', 'om:studio-logout-revision', 'signed-out');
+  hidePage();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+});
+
+it('keeps text typed before an in-place sign-in through a refresh', async () => {
+  render('Typed as a guest', undefined, { key: 1 });
+  await flush();
+  cloudState.guest = false;
+  render(undefined, undefined, { key: 1 });
+  await flush();
+  hidePage();
+  expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Typed as a guest' });
+});
+
+it('does not store text that was typed while already signed in', async () => {
+  cloudState.guest = false;
+  render('Typed after sign-in');
+  await flush();
+  hidePage();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+});
+
 it('keeps a live standalone prompt when embedded login completes in place', async () => {
   render('Live prompt', undefined, { key: 1 });
   await flush();

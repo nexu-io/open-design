@@ -173,6 +173,7 @@ describe('Odi guest sign-in recovery', () => {
       expect(requests).toHaveLength(0);
       const dialog = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog')).find(el => el.textContent?.includes('Sign in'))!;
       expect(dialog.textContent).toContain(settings ? 'Sign in to save' : slack ? 'Sign in to OpenDesign' : 'Sign in to send');
+      expect(document.activeElement).toBe(dialog.querySelector('[tabindex="-1"].om-pa-login-title'));
       const button = (label: string) => Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === label)!;
       if (action === 'dismiss' || action === 'settingsCancel') {
         await act(async () => button('Cancel').click());

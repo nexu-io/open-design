@@ -394,4 +394,16 @@ it('keeps template, skill and catalog kit selections through Projects sign-in', 
   expect(host.textContent).toContain('@template:card');
   expect(host.textContent).toContain('@skill:grid');
   expect(host.querySelector('.om-design-composer-dock')?.textContent).toContain('Clay');
+
+  // A refresh after sign-in keeps all of it too.
+  for (let refresh = 0; refresh < 2; refresh++) {
+    hidePage();
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await mount({});
+    expect(brief().value).toBe('Build a portfolio');
+    expect(host.textContent).toContain('@template:card');
+    expect(host.textContent).toContain('@skill:grid');
+    expect(host.querySelector('.om-design-composer-dock')?.textContent).toContain('Clay');
+  }
 });
