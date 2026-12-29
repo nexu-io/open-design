@@ -149,10 +149,11 @@ export type Permission = { snapshot: Snapshot; decision: "discard" | "allow" };
 
 export async function lockForLeave(win: BrowserWindow, signal?: AbortSignal, closing = false): Promise<Permission | undefined> {
   const snapshot = editorSnapshot(win, closing);
-  const decision = decide(win, await probeLeave(win, now() + 5000, signal, false, snapshot, closing), closing ? snapshot : undefined);
+  const decision = decide(win, await probeLeave(win, now() + 5000, signal, false, snapshot, closing), closing ? snapshot : "signIn");
   if (decision === "cancel" || signal?.aborted || win.isDestroyed()) return;
   if (!closing || decision === "discard") lockEditor(win);
   if (closing || await snapshot.valid()) return { snapshot, decision };
+  if (!signal?.aborted) notifyLeaveCancelled(win, "signIn");
 }
 
 export async function confirmLeave(
@@ -161,24 +162,26 @@ export async function confirmLeave(
   return decide(win, await probeLeave(win, deadline, signal, mode === "update"), mode === "hide" ? "hide" : undefined);
 }
 
-function decide(win: BrowserWindow, answer: Answer, closing?: Snapshot | "hide"): Decision {
+function decide(win: BrowserWindow, answer: Answer, closing?: Snapshot | "hide" | "signIn"): Decision {
   const force = answer === "unresponsive";
   if (win.isDestroyed()) return "cancel";
   if (!force && answer !== "ask") return answer;
   const text = useChinese() ? projectText.zh : projectText.en;
   try {
-    if (force && !closing) {
+    if (force && (!closing || closing === "signIn")) {
       fireAndLog(dialog.showMessageBox(win, { message: text.unresponsive }), "leave_unresponsive");
       return "cancel";
     }
-    const hide = closing === "hide";
+    const [message, buttons] = closing === "signIn" ? [text.signInLeave, text.signInButtons]
+      : closing === "hide" ? [text.hide, text.hideButtons]
+      : force ? [text.force, text.forceButtons]
+      : [text.leave, text.leaveButtons];
     const choice = dialog.showMessageBoxSync(win, {
       type: "none", defaultId: 0, cancelId: 0,
-      message: hide ? text.hide : force ? text.force : text.leave,
-      buttons: hide ? text.hideButtons : force ? text.forceButtons : text.leaveButtons,
+      message, buttons,
     });
     if (choice !== 1) return "cancel";
-    if (closing && closing !== "hide" && (force || closing.retry)) closing.forced = true;
+    if (typeof closing === "object" && (force || closing.retry)) closing.forced = true;
     return "discard";
   } catch { return "cancel"; }
 }
@@ -277,12 +280,12 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
   });
 }
 
-export function notifyLeaveCancelled(win: BrowserWindow): void {
+export function notifyLeaveCancelled(win: BrowserWindow, reason?: "signIn"): void {
   // Let the caller restore the native window before presenting a new sheet.
   setImmediate(() => {
     if (win.isDestroyed()) return;
     const text = useChinese() ? projectText.zh : projectText.en;
-    fireAndLog(dialog.showMessageBox(win, { message: text.leaveCancelled }), "leave_cancelled");
+    fireAndLog(dialog.showMessageBox(win, { message: reason === "signIn" ? text.signInCancelled : text.leaveCancelled }), "leave_cancelled");
   });
 }
 

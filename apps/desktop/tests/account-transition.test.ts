@@ -1303,3 +1303,29 @@ for (const account of ["A", "B"]) it("after manual expiry-page reload restores t
   else await f.attempt("B");
   assert.equal(f.window().webContents.getURL(), account === "A" ? studio + "project/p_1-2" : studio);
 });
+
+for (const changedAt of [2, 3]) it("reports invalidated sign-in consent at revision read " + changedAt, budget, async t => {
+  const f = await setup(t);
+  const win = f.window();
+  const view = win.webContents;
+  await view.loadURL(studio);
+  cleanDocument(view, true);
+  let reads = 0;
+  const execute = view.executeJavaScriptInIsolatedWorld;
+  view.executeJavaScriptInIsolatedWorld = async (world, scripts) =>
+    scripts[0].code.includes("editRevision") ? Number(++reads >= changedAt) : execute(world, scripts);
+  const notices: string[] = [];
+  dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+  dialog.showMessageBoxSync = (_, options) => {
+    f.events.emit("confirmed", options);
+    return 1;
+  };
+  const prompt = await f.attempt("A", "confirmed");
+  await tick();
+  assert.equal(win.isEnabled(), true);
+  assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /sign-in.*try again/i);
+  assert.match(prompt.message, /may.*unsent/i);
+  assert.equal(prompt.defaultId, 0);
+});

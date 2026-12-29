@@ -139,3 +139,25 @@ it("keeps valid cold and pending protocol opens out of the startup gate", t => {
   app.emit("second-instance", {}, ["desktop", open]);
   assert.ok(waiting.signal.aborted);
 });
+
+it("raises a Windows browser login return and flashes only until focused", async t => {
+  const { revealEditor } = await import("../dist/editor-visibility.js");
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+  t.after(() => Object.defineProperty(process, "platform", platform));
+  const calls: string[] = [];
+  let focused = false;
+  const win = Object.assign(new EventEmitter(), {
+    isMinimized: () => true, restore: () => calls.push("restore"), show: () => calls.push("show"),
+    moveTop: () => calls.push("raise"), focus: () => calls.push("focus"), isFocused: () => focused,
+    flashFrame: (on: boolean) => calls.push(on ? "flash" : "stop"),
+  });
+  revealEditor(win, "login");
+  assert.deepEqual(calls, ["restore", "show", "raise", "focus", "flash"]);
+  focused = true;
+  win.emit("focus");
+  assert.equal(calls.at(-1), "stop");
+  calls.length = 0;
+  revealEditor(win, "login");
+  assert.ok(!calls.includes("flash"));
+});
