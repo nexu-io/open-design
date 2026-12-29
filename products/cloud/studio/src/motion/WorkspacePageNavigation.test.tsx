@@ -280,14 +280,12 @@ it('keeps the Brand Kit collection in browser history and copied URLs', async ()
   expect(activeTab()).toBe('My brand kits');
 });
 
-it('highlights only MCP in the workspace sidebar on the standalone guide', async () => {
+it('marks MCP as current only in the header on the standalone guide', async () => {
   history.replaceState(null, '', '/mcp-setup?entry=workspace&host=codex');
   await mount();
-  const selected = container.querySelectorAll('.om-app-sidebar-nav button[data-active="true"] .om-app-sidebar-item-label');
-  expect([...selected].map(item => item.textContent)).toEqual(['MCP']);
-  const icon = button('MCP').querySelector('.om-app-sidebar-item-icon');
-  expect(icon?.getAttribute('data-filled')).toBe('true');
-  expect(icon?.querySelector('[data-sidebar-icon="plug-line"]')).not.toBeNull();
+  expect(container.querySelector('.om-app-sidebar-nav button[data-active="true"]')).toBeNull();
+  expect(container.querySelector('.om-app-sidebar-nav')?.textContent).not.toContain('MCP');
+  expect(container.querySelector('.om-stage-top-right-bar .om-header-mcp')?.getAttribute('aria-current')).toBe('page');
 });
 
 it('navigates settings, MCP tabs and history without remounting or flushing the editor', async () => {
@@ -1565,7 +1563,8 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   const topNav = container.querySelector('.om-home-topnav nav.om-home-topnav-links')!;
   const topDestinations = [...topNav.querySelectorAll('button')].map(node => node.textContent?.trim());
   expect(topNav.querySelector('[data-studio="game"]')?.getAttribute('data-badge')).toBeNull();
-  expect(topDestinations).toEqual(['Explore', 'Game Studio', 'Marketing Studio', 'Motion Studio', 'Design Studio', 'Short Drama Studio', 'Image', 'Video', 'Audio', 'HTML Hub', 'Community', 'MCP', 'Plugins']);
+  expect(topDestinations).toEqual(['Explore', 'Game Studio', 'Marketing Studio', 'Motion Studio', 'Design Studio', 'Short Drama Studio', 'Image', 'Video', 'Audio', 'HTML Hub', 'Community', 'Plugins']);
+  expect(container.querySelector('.om-home-topnav-actions button.om-header-action')?.textContent).toBe('MCP');
   expect(topNav.querySelector('a[data-external-product]')).toBeNull();
   expect(container.querySelector('.om-app-sidebar')).toBeNull();
 
@@ -1581,7 +1580,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   expect(container.querySelector('.om-app-sidebar-new-task')?.getAttribute('aria-current')).toBe('page');
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
-  expect(railDestinations).toEqual(['Explore inspiration', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
+  expect(railDestinations).toEqual(['Explore inspiration', 'Library', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
@@ -1712,14 +1711,15 @@ it('localizes every top navigation destination and workspace rail label in Chine
   await act(async () => root.render(<I18nProvider initialLocale="zh-CN"><MotionApp /></I18nProvider>));
   const topNav = container.querySelector('.om-home-topnav nav.om-home-topnav-links')!;
   const topDestinations = [...topNav.querySelectorAll('button')].map(node => node.textContent?.trim());
-  expect(topDestinations).toEqual(['探索', '游戏工作室', '营销工作室', 'Motion 工作室', '设计工作室', '短剧工作室', '图片', '视频', '音频', 'HTML 广场', '社区', 'MCP', '插件']);
+  expect(topDestinations).toEqual(['探索', '游戏工作室', '营销工作室', 'Motion 工作室', '设计工作室', '短剧工作室', '图片', '视频', '音频', 'HTML 广场', '社区', '插件']);
+  expect(container.querySelector('.om-home-topnav-actions button.om-header-action')?.textContent).toBe('MCP');
   expect(topNav.querySelector('a[data-external-product]')).toBeNull();
   await click('游戏工作室');
   expect(container.querySelector('.om-home-topnav')).toBeNull();
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
   expect(railNav.querySelector('[role="group"][aria-label="快速生成"] h2')?.textContent).toBe('快速生成');
-  expect(railDestinations).toEqual(['灵感探索', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
+  expect(railDestinations).toEqual(['灵感探索', '资产库', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
   expect(container.querySelector('.om-app-sidebar-tasks .om-sa-chat-empty')?.textContent).toBe('创作任务会记录在这里');
   expect(container.querySelector('.om-app-sidebar .om-app-sidebar-new-task .om-app-sidebar-item-label')?.textContent?.trim()).toBe('创作');
 });

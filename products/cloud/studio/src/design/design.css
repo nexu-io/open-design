@@ -1414,11 +1414,20 @@
 }
 
 .om-design-template-section > nav {
+  position: relative;
   min-width: 0;
 }
 
-.om-design-template-search {
-  width: min(100%, 248px);
+.om-design-template-section[data-studio="design"] > .om-design-section-head {
+  min-height: var(--motion-control);
+}
+
+/* Keep one live input as it moves from the title row into the pinned categories. */
+.om-design-template-section > nav:not([data-stage-pinned]) .om-design-template-search {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + var(--motion-space-12));
+  width: min(50%, 248px);
 }
 
 .om-design-template-grid-loading {

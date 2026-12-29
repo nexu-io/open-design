@@ -13401,20 +13401,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   flex: 0 0 auto;
 }
 
-.om-sa-game-sort {
-  width: 132px;
-  flex: 0 0 auto;
-}
-
-.om-sa-game-sort > [role="combobox"] {
-  height: var(--motion-control);
-  min-height: var(--motion-control);
-  padding-block: 0;
-  box-sizing: border-box;
-}
-
-.om-sa-game-bar-controls > .om-sa-game-search:not(:hover, :focus-within),
-.om-sa-game-sort > [role="combobox"]:not(:hover, :focus-visible, [data-popup-open]) {
+.om-sa-game-bar-controls .om-sa-game-search:not(:hover, :focus-within) {
   border-color: var(--motion-border-subtle);
 }
 

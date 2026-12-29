@@ -78,10 +78,23 @@ it('renders the count last seen in this browser on first paint, before the live 
   } finally { localStorage.removeItem('opendesign.github-stars'); }
 });
 
-it('shows the last completed thousand in the header and keeps the exact accessible count', async () => {
+it('places the rounded milestone inside the header link and exposes the exact accessible count', async () => {
   vi.mocked(readRepositoryStars).mockResolvedValue(113987);
   await act(async () => root.render(<GitHubLink showMilestone />));
   const link = container.querySelector('a')!;
-  expect(link.textContent).toBe('113K+');
+  expect(link.querySelector('[data-milestone]')?.textContent).toBe('113K+');
   expect(link.getAttribute('aria-label')).toContain('113,987');
+});
+
+it.each([true, false])('uses the design system tooltip only in the header (showMilestone=%s)', async showMilestone => {
+  vi.mocked(readRepositoryStars).mockResolvedValue(113987);
+  await act(async () => root.render(<GitHubLink showMilestone={showMilestone} />));
+  const link = container.querySelector('a')!;
+  await act(async () => link.focus());
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+  const tip = document.querySelector('[role="tooltip"]')!;
+  expect(tip.textContent).toBe('Star us on GitHub');
+  expect(link.getAttribute('aria-describedby')).toBe(tip.id);
+  expect(tip.classList.contains('studio-tooltip')).toBe(!showMilestone);
+  expect(Boolean(tip.querySelector('[data-slot="tooltip-arrow"]'))).toBe(showMilestone);
 });

@@ -1,5 +1,6 @@
 import { CategoryStrip } from '../../motion/CategoryStrip';
-import { stageFilterBar } from '../../utils/stageFilterBar';
+import { useStageFilterBar } from '../../utils/stageFilterBar';
+import { StageFilterSearch } from '../../components/ui/StageFilterSearch';
 import { SectionErrorBoundary } from '../../components/SectionErrorBoundary';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
@@ -125,6 +126,7 @@ export function DesignScenePage({
   }, [scenario?.id]);
   const [templates, setTemplates] = useState<DesignTemplateSummary[]>(() => initialTemplates ?? []);
   const [templateQuery, setTemplateQuery] = useState('');
+  const filtersBar = useStageFilterBar();
   const [templatesLoading, setTemplatesLoading] = useState(() => Boolean(scenario && !initialTemplates));
   const [templatesFailed, setTemplatesFailed] = useState(false);
   const [templateRetry, setTemplateRetry] = useState(0);
@@ -564,14 +566,8 @@ export function DesignScenePage({
             <section className="om-studio-template-shelf om-design-template-section" data-studio="design" aria-labelledby="design-templates-title">
               <div className="om-design-section-head">
                 <h2 id="design-templates-title" className="om-design-section-title">{t('Design templates')}</h2>
-                <GallerySearchField
-                  className="om-design-template-search"
-                  label={t('Filter templates…')}
-                  value={templateQuery}
-                  onChange={setTemplateQuery}
-                />
               </div>
-              <nav ref={stageFilterBar} aria-label={t('Scenes')}>
+              <nav ref={filtersBar.ref} data-pin-on-overlap="" aria-label={t('Scenes')}>
                 <CategoryStrip label="Scenes" selection={scene} plainArrows>
                   <DesignSceneTabs activeTab={scene} showProjects={false} onSelectDesignScene={next => {
                     if (next === scene) return;
@@ -579,6 +575,11 @@ export function DesignScenePage({
                     onSelectDesignScene(next);
                   }} />
                 </CategoryStrip>
+                <StageFilterSearch pinned={filtersBar.pinned} label={t('Filter templates…')}
+                  value={templateQuery} onClear={() => setTemplateQuery('')}>
+                  <GallerySearchField className="om-design-template-search" label={t('Filter templates…')}
+                    value={templateQuery} onChange={setTemplateQuery} />
+                </StageFilterSearch>
               </nav>
 
               {templatesLoading ? (

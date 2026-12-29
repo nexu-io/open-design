@@ -42,6 +42,8 @@ import { floatingMotion, POPUP_LAYER } from "./floatingSurface";
 
 interface TooltipProps {
   label?: string;
+  /** Use the component library's own surface, arrow and spacing for a single-line hint. */
+  appearance?: "studio" | "odui";
   /** Optional plain-language explanation below the feature name. */
   description?: string;
   /** Decorative, non-interactive example. The label describes it for assistive technology. */
@@ -75,6 +77,7 @@ const POPUP_SINGLE_LINE_CLASS = "whitespace-nowrap";
 
 export function Tooltip({
   label,
+  appearance = "studio",
   description,
   preview,
   children,
@@ -162,17 +165,18 @@ export function Tooltip({
         </BaseTooltip.Portal>
       );
     } else {
+      const useDefaults = appearance === "odui" && !lines && !wrap;
       portal = (
         <OduiTooltipContent
           id={tooltipId}
           container={container}
           anchor={resolveAnchor}
           side={resolvedSide}
-          sideOffset={SIDE_OFFSET}
+          sideOffset={useDefaults ? undefined : SIDE_OFFSET}
           collisionPadding={VIEWPORT_MARGIN}
-          arrow={false}
+          arrow={useDefaults ? undefined : false}
           positionerClassName={POSITIONER_CLASS}
-          className={cn(
+          className={useDefaults ? undefined : cn(
             "studio-tooltip",
             lines || wrap
               ? cn(POPUP_WRAP_CLASS, "min-h-0 rounded-md py-1 leading-normal")

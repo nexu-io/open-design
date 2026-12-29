@@ -1,5 +1,6 @@
 import { resourceSearchHaystack, isResearchReportTemplate, isResearchBoardTemplate, isResearchDeckTemplate, isResearchTemplate } from './researchTemplates';
-import { stageFilterBar } from '../utils/stageFilterBar';
+import { useStageFilterBar } from '../utils/stageFilterBar';
+import { StageFilterSearch } from '../components/ui/StageFilterSearch';
 import { ResourceShowcaseThumb } from './ResourceShowcaseThumb';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { embeddedEditors } from '../gameHostBoundary/editor';
@@ -20,7 +21,6 @@ import { gameTagLabel } from '../../../shared/game-tags';
 import { type GameCard } from '../../../shared/game-contract';
 import type { SuperAgentModeId, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Tab, TabPanel, Tabs, TabsList } from '../components/ui/Tabs';
 
@@ -716,8 +716,6 @@ function ShowcaseActionCue({ label, selected = false }: { label: string; selecte
 
 type FilterOption = { id: string; label: string; count?: number };
 
-type GameSort = 'relevance' | 'plays' | 'newest';
-
 type CoverLoadState = 'loading' | 'loaded' | 'failed';
 const MAX_COVER_LOAD_CACHE = 1200;
 
@@ -954,32 +952,35 @@ const LazyOpenDesignCatalogSurface = lazyWithChunkReload(
   () => import('../opendesign/OpenDesignStudioSurface'),
 );
 
-function TemplateSearchField({ value, label, onChange }: {
+function TemplateSearchField({ pinned, value, label, onChange }: {
+  pinned: boolean;
   value: string;
   label: string;
   onChange: (value: string) => void;
 }) {
   const { t } = useI18n();
   return (
-    <Input
-      size="default"
-      className="om-sa-game-search om-sa-design-search"
-      prefix={<RiSearchLine size={14} className="text-text-muted" />}
-      suffix={value ? (
-        <Button
-          variant="plain"
-          className="om-sa-game-search-clear"
-          aria-label={t('Clear')}
-          onClick={() => onChange('')}
-        >
-          <RiCloseLine size={12} />
-        </Button>
-      ) : undefined}
-      value={value}
-      placeholder={label}
-      aria-label={label}
-      onChange={event => onChange(event.target.value)}
-    />
+    <StageFilterSearch pinned={pinned} value={value} label={label} onClear={() => onChange('')}>
+      <Input
+        size="default"
+        className="om-sa-game-search om-sa-design-search"
+        prefix={<RiSearchLine size={14} className="text-text-muted" />}
+        suffix={value ? (
+          <Button
+            variant="plain"
+            className="om-sa-game-search-clear"
+            aria-label={t('Clear')}
+            onClick={() => onChange('')}
+          >
+            <RiCloseLine size={12} />
+          </Button>
+        ) : undefined}
+        value={value}
+        placeholder={label}
+        aria-label={label}
+        onChange={event => onChange(event.target.value)}
+      />
+    </StageFilterSearch>
   );
 }
 
@@ -1152,12 +1153,12 @@ export function ModeResourceShowcase({
     setGameQuery(next);
     setCommittedGameQuery(next);
   }, []);
-  const [gameSort, setGameSort] = useState<GameSort>('relevance');
   const pagedGames = cloud && mode.id === 'game';
-  const gallery = useGameGallery(Boolean(active && pagedGames && activeFilter !== 'community' && showGameTemplates), activeFilter, committedGameQuery, gameSort, locale);
+  const gallery = useGameGallery(Boolean(active && pagedGames && activeFilter !== 'community' && showGameTemplates), activeFilter, committedGameQuery, 'relevance', locale);
   const galleryCounts = gallery.counts;
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
   const [showcaseBarStuck, setShowcaseBarStuck] = useState(false);
+  const filtersBar = useStageFilterBar();
   const gameTitleRef = useRef<HTMLDivElement>(null);
   const showcaseSectionRef = useRef<HTMLElement | null>(null);
   const registerGameCover = useGameCoverLookahead(showcaseSectionRef, pagedGames && active && activeFilter !== 'community' && showGameTemplates);
@@ -1397,7 +1398,6 @@ export function ModeResourceShowcase({
     }
     setDesignQuery('');
     commitGameQuery('');
-    setGameSort('relevance');
     setVisibleCount(PAGE_BATCH_SIZE);
   }, [mode.id]);
 
@@ -1408,7 +1408,6 @@ export function ModeResourceShowcase({
     setGameShowcaseTab(wantsNews && gameDiscoveryAvailable ? 'news' : 'templates');
     setActiveFilter(wantsNews && !gameDiscoveryAvailable ? 'community' : 'all');
     commitGameQuery('');
-    setGameSort('relevance');
     if (!wantsNews && !browseGameTemplates) return;
     const frame = requestAnimationFrame(() => scrollToShowcase('templates', wantsNews ? 'smooth' : 'instant'));
     return () => cancelAnimationFrame(frame);
@@ -1480,7 +1479,7 @@ export function ModeResourceShowcase({
   // Reset visible scroll window when filter changes.
   useEffect(() => {
     setVisibleCount(PAGE_BATCH_SIZE);
-  }, [activeFilter, designQuery, motionQuery, committedGameQuery, gameSort]);
+  }, [activeFilter, designQuery, motionQuery, committedGameQuery]);
 
   // A sign-in must replace the guest's empty design catalogs with the real workspace lists, and an
   // in-place sign-out must drop the previous account's private designs and skills. KeepAliveSlot
@@ -1696,21 +1695,15 @@ export function ModeResourceShowcase({
       t,
       isFilteredCategory: activeFilter !== 'all' && activeFilter !== 'mine',
     });
-    const matched = activeFilter === 'mine'
+    const matched = activeFilter === 'mine' || needle
       ? [...result.matches]
-      : gameSort === 'plays'
-        ? [...result.matches].sort((a, b) => b.plays - a.plays)
-        : gameSort === 'newest'
-          ? [...result.matches].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-          : needle
-            ? [...result.matches]
-            : orderGameGalleryDefault(result.matches, locale);
+      : orderGameGalleryDefault(result.matches, locale);
     return {
       matches: matched,
       fallbackKind: result.fallbackKind,
       fallbackGames: result.fallbackGames,
     };
-  }, [pagedGames, gallery.page.games, showGameCards, activeFilter, publishedGameTemplates, myGames, committedGameQuery, gameSort, locale, t]);
+  }, [pagedGames, gallery.page.games, showGameCards, activeFilter, publishedGameTemplates, myGames, committedGameQuery, locale, t]);
   const filteredGames = gameSearchOutcome.matches;
   const popularGameTopics = useMemo(() => popularGameSearchTopics(locale), [locale]);
 
@@ -1755,7 +1748,7 @@ export function ModeResourceShowcase({
     const scroller = sentinel?.closest<HTMLElement>('.om-sa-messages') ?? null;
     if (!sentinel || !scroller) return;
     const syncStuck = () => {
-      const next = sentinel.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 1;
+      const next = scroller.scrollTop > 0 && sentinel.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 1;
       setShowcaseBarStuck(prev => (prev === next ? prev : next));
     };
     syncStuck();
@@ -2384,7 +2377,7 @@ export function ModeResourceShowcase({
         {mode.id === 'game' && (
           <div ref={showcaseBarSentinelRef} className="om-sa-showcase-bar-sentinel" aria-hidden="true" />
         )}
-        <div ref={mode.id === 'game' ? stageFilterBar : undefined} className="om-sa-showcase-bar" data-stuck={mode.id === 'game' && showcaseBarStuck ? 'true' : undefined}>
+        <div ref={filtersBar.ref} className="om-sa-showcase-bar" data-pin-on-overlap="" data-stuck={mode.id === 'game' && showcaseBarStuck ? 'true' : undefined}>
           {(() => {
             const tablistClass = mode.id === 'game' ? 'om-sa-showcase-tabs om-game-category-tabs' : 'om-sa-showcase-tabs';
             const tabButtons = filters.map(({ id, label, count = workspaceCounts[id] }) => (
@@ -2488,6 +2481,7 @@ export function ModeResourceShowcase({
           {(isMotionGraphicsView || mode.id === 'design' || mode.id === 'research' || mode.id === 'visualization') ? (
             <div className="om-sa-design-bar-controls">
               <TemplateSearchField
+                pinned={filtersBar.pinned}
                 value={isMotionGraphicsView ? motionQuery : designQuery}
                 label={t('Filter templates…')}
                 onChange={isMotionGraphicsView ? setMotionQuery : setDesignQuery}
@@ -2512,63 +2506,48 @@ export function ModeResourceShowcase({
             </div>
           ) : showGameCards ? (
             <div className="om-sa-game-bar-controls">
-              <Input
-                size="default"
-                className="om-sa-game-search"
-                prefix={<RiSearchLine size={14} className="text-text-muted" />}
-                suffix={gameQuery ? (
-                  <Button
-                    variant="plain"
-                    className="om-sa-game-search-clear"
-                    aria-label={t('Clear')}
-                    onMouseDown={event => event.preventDefault()}
-                    onClick={() => commitGameQuery('')}
-                  >
-                    <RiCloseLine size={12} />
-                  </Button>
-                ) : undefined}
-                value={gameQuery}
-                placeholder={t('Search')}
-                aria-label={t('Search games')}
-                onFocus={() => reportGameClick('game_market', 'search_focus')}
-                onBlur={event => {
-                  const nextFocus = event.relatedTarget as Element | null;
-                  if (nextFocus?.closest('.om-sa-game-search-clear')) return;
-                  flushSettledGameSearch();
-                }}
-                onKeyDown={event => {
-                  if (event.key === 'Enter' && !event.nativeEvent.isComposing && !gameSearchComposingRef.current) {
+              <StageFilterSearch pinned={filtersBar.pinned || showcaseBarStuck} label={t('Search games')}
+                value={gameQuery} onClear={() => commitGameQuery('')}>
+                <Input
+                  size="default"
+                  className="om-sa-game-search"
+                  prefix={<RiSearchLine size={14} className="text-text-muted" />}
+                  suffix={gameQuery ? (
+                    <Button
+                      variant="plain"
+                      className="om-sa-game-search-clear"
+                      aria-label={t('Clear')}
+                      onMouseDown={event => event.preventDefault()}
+                      onClick={() => commitGameQuery('')}
+                    >
+                      <RiCloseLine size={12} />
+                    </Button>
+                  ) : undefined}
+                  value={gameQuery}
+                  placeholder={t('Search')}
+                  aria-label={t('Search games')}
+                  onFocus={() => reportGameClick('game_market', 'search_focus')}
+                  onBlur={event => {
+                    const nextFocus = event.relatedTarget as Element | null;
+                    if (nextFocus?.closest('.om-sa-game-search-clear')) return;
                     flushSettledGameSearch();
-                  }
-                }}
-                onCompositionStart={() => { gameSearchComposingRef.current = true; setGameSearchComposing(true); }}
-                onCompositionEnd={event => {
-                  commitGameQuery(event.currentTarget.value);
-                  if (activeFilter === 'community') setActiveFilter('all');
-                }}
-                onChange={event => {
-                  applyGameQuery(event.target.value);
-                  if (activeFilter === 'community') setActiveFilter('all');
-                }}
-              />
-              {activeFilter !== 'mine' && (
-                <div className="om-sa-game-sort">
-                  <Select
-                    label={t('Sort')}
-                    value={gameSort}
-                    onCommit={next => {
-                      if (next !== gameSort) reportGameClick('game_market', 'sort_option', null, optionFilter(next));
-                      setGameSort(next as GameSort);
-                      if (activeFilter === 'community') setActiveFilter('all');
-                    }}
-                    options={[
-                      { value: 'relevance', label: t('Default sort') },
-                      { value: 'plays', label: t('Most played') },
-                      { value: 'newest', label: t('Newest') },
-                    ]}
-                  />
-                </div>
-              )}
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing && !gameSearchComposingRef.current) {
+                      flushSettledGameSearch();
+                    }
+                  }}
+                  onCompositionStart={() => { gameSearchComposingRef.current = true; setGameSearchComposing(true); }}
+                  onCompositionEnd={event => {
+                    commitGameQuery(event.currentTarget.value);
+                    if (activeFilter === 'community') setActiveFilter('all');
+                  }}
+                  onChange={event => {
+                    applyGameQuery(event.target.value);
+                    if (activeFilter === 'community') setActiveFilter('all');
+                  }}
+                />
+              </StageFilterSearch>
             </div>
           ) : !isImageMode && (
             <Button

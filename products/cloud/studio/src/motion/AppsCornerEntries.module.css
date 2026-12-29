@@ -46,7 +46,14 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--motion-space-8);
   background: transparent;
   z-index: 30;
+}
+
+/* Give the shared filter bar one measurable edge, including when a tooltip trigger expands. */
+.stageActions {
+  display: flex;
+  align-items: center;
+  gap: inherit;
 }

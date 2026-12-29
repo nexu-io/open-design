@@ -64,7 +64,16 @@
   background: var(--otv-surface-1);
 }
 
+.otv-ig-categories,
 .otv-ig-filter-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--od-space-6);
+}
+
+.otv-ig-filter-controls {
+  gap: var(--od-space-10);
   margin-inline-start: auto;
 }
 

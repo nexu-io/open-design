@@ -37,7 +37,7 @@ let ownedEntryId: string | undefined;
 /** Test-only: forget which sign-in this page started and counted. */
 export function resetStartEntrySession() { countedEntryId = undefined; ownedEntryId = undefined; }
 
-export function StartEntry({ account, trackingPage, openAccount }: { account: AccountSummary; trackingPage: CreativePage; openAccount: () => void }) {
+export function StartEntry({ account, trackingPage, openAccount, showIcon = false }: { account: AccountSummary; trackingPage: CreativePage; openAccount: () => void; showIcon?: boolean }) {
   const { t } = useI18n();
   const routeCtx = useV2RouteContext({ page: mapCreativePageToV2Page(trackingPage) });
   const [entryId, setEntryId] = useState(newTrackingId);
@@ -187,7 +187,7 @@ export function StartEntry({ account, trackingPage, openAccount }: { account: Ac
           render={
             <Button ref={triggerRef} onPointerEnter={warm} onFocus={warm} onPointerDown={warm}
               variant="plain" type="button" className="om-header-action" disabled={busy || syncing} onClick={event => void start(event)}>
-              <RiSparklingFill className={styles.icon} size={14} />
+              {showIcon && <RiSparklingFill className={styles.icon} size={14} />}
               <span>{t(syncing ? 'Finishing sign-in' : activationUrl ? 'Continue in browser' : authorizing ? 'Signing in…' : 'Sign in')}</span>
             </Button>
           }

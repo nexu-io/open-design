@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
+import { stageFilterBar } from '../utils/stageFilterBar';
+import { HorizontalRail } from './HorizontalRail';
 import { trackV2ElementClicked } from './trackingV2';
 import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import {
@@ -158,44 +160,49 @@ export function CinemaStudioPage({ onTemplate, onStart }: {
       </section>
 
       <section className="om-studio-template-shelf" data-studio="cinema" aria-labelledby="cinema-templates-title">
-        <header className="om-cinema-templates-header">
+        <header>
           <div className="om-studio-template-heading">
             <h2 className="om-title" id="cinema-templates-title">{t('Templates')}</h2>
             <span className="om-cinema-template-count">{visibleTemplates.length}</span>
           </div>
-          <div className="om-cinema-filter-bar" role="tablist" aria-label={t('Filter cinema templates')}>
-            {filterOptions.map(option => {
-              const selected = activeFilter === option.id;
-              return (
-                <Button
-                  key={option.id}
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={selected}
-                  className="om-cinema-filter-pill h-auto"
-                  data-active={selected || undefined}
-                  onClick={() => {
-                    trackV2ElementClicked(
-                      {
-                        page: 'studio',
-                        scene: 'video',
-                        area: 'cinema_hero',
-                        element: 'filter',
-                        option_value: sanitizeSnakeEnum(option.id),
-                      },
-                      { studio: 'motion', workType: 'motion' },
-                    );
-                    setActiveFilter(option.id);
-                  }}
-                >
-                  <span>{option.label}</span>
-                  <span className="om-cinema-filter-count">{option.count}</span>
-                </Button>
-              );
-            })}
-          </div>
         </header>
+        <div ref={stageFilterBar} className="om-cinema-toolbar" data-pin-on-overlap="">
+          <HorizontalRail label="Filter cinema templates" className="om-category-strip"
+            viewportClassName="om-category-strip-viewport" selection={activeFilter} plainArrows>
+            <div className="om-cinema-filter-bar" role="tablist" aria-label={t('Filter cinema templates')}>
+              {filterOptions.map(option => {
+                const selected = activeFilter === option.id;
+                return (
+                  <Button
+                    key={option.id}
+                    type="button"
+                    variant="plain"
+                    role="tab"
+                    aria-selected={selected}
+                    className="om-cinema-filter-pill h-auto"
+                    data-active={selected || undefined}
+                    onClick={() => {
+                      trackV2ElementClicked(
+                        {
+                          page: 'studio',
+                          scene: 'video',
+                          area: 'cinema_hero',
+                          element: 'filter',
+                          option_value: sanitizeSnakeEnum(option.id),
+                        },
+                        { studio: 'motion', workType: 'motion' },
+                      );
+                      setActiveFilter(option.id);
+                    }}
+                  >
+                    <span>{option.label}</span>
+                    <span className="om-cinema-filter-count">{option.count}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          </HorizontalRail>
+        </div>
         <div className="om-studio-template-grid">
           {visibleTemplates.map((template, position) => {
             const copy = chinese ? template.zh : template.en;

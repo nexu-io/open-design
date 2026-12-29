@@ -16,8 +16,17 @@
   font-weight: var(--motion-weight-semibold);
 }
 
-.om-home-template-heading .om-home-template-search {
-  width: min(42%, 240px);
+.om-home-template-results { min-height: 100dvh; }
+.om-sa-home-templates { scroll-margin-top: var(--stage-inset, 0px); }
+.om-home-template-search-box {
+  position: relative;
+  flex: none;
+  width: clamp(min(128px, 50%), 46%, 240px);
+  container: template-search / inline-size;
+}
+.om-home-template-search-box .om-home-template-search {
+  width: 100%;
+  padding-inline-end: var(--motion-control);
   min-height: var(--motion-control);
   border: 1px solid var(--motion-border);
   background: transparent;
@@ -28,13 +37,44 @@
   border-color: var(--motion-neutral-n11);
 }
 .om-home-template-search input { font-size: var(--motion-text-sm); color: var(--motion-strong); }
+@container template-search (max-width: 124px) {
+  .om-home-template-search [data-slot='input-prefix'] { display: none; }
+  .om-home-template-search input { padding-inline-end: 0; }
+}
 
 .om-home-template-toolbar {
+  --filters-action-gap: var(--motion-space-16);
   position: sticky;
-  top: 0;
+  top: var(--stage-inset, 0px);
   z-index: 2;
-  padding-block: var(--motion-space-8);
-  background: var(--motion-bg);
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-height: var(--stage-inset, var(--motion-space-48));
+  background: var(--motion-stage-glass);
+  backdrop-filter: blur(18px) saturate(105%);
+}
+@supports (timeline-scope: --stage-scroll) and (animation-timeline: scroll()) {
+  .om-home-template-toolbar[data-stage-filters] {
+    background: transparent;
+    backdrop-filter: none;
+  }
+  /* Cover the header during the last row of travel. The scrollport clips the excess. */
+  .om-home-template-toolbar[data-stage-filters][data-stage-pinned]::before {
+    top: calc(-1 * var(--stage-inset));
+  }
+}
+
+/* On the smallest screens keep one swipeable category beside the open search field. */
+@container creation-home (max-width: 330px) {
+  .om-home-template-toolbar[data-stage-pinned]:has(.om-home-template-search-box) {
+    .om-home-template-search-box { width: min(62%, 104px); }
+    .om-home-template-search { padding-inline-end: var(--motion-control-sm); }
+    .om-home-template-search input { padding-inline-start: var(--motion-space-6); }
+    .om-category-strip-viewport { mask-image: none; }
+    .om-rail-arrow { display: none; }
+    [role='tab'] { padding-inline: var(--motion-space-6); }
+  }
 }
 
 .om-home-template-tabs {

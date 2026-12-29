@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { productMediaUrl } from '../../api/transport';
 
 export function TemplateCoverImage({
@@ -6,51 +6,53 @@ export function TemplateCoverImage({
   alt = '',
   objectPosition,
   loading = 'lazy',
+  placeholder = null,
   fallback = null,
 }: {
   src: string;
   alt?: string;
   objectPosition?: string;
   loading?: 'lazy' | 'eager';
+  placeholder?: ReactNode;
   fallback?: ReactNode;
 }) {
   const resolvedSrc = productMediaUrl(src);
   const imgRef = useRef<HTMLImageElement>(null);
-  const [portraitSrc, setPortraitSrc] = useState<string | null>(null);
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const portrait = portraitSrc === resolvedSrc;
-  const failed = failedSrc === resolvedSrc;
+  const [result, setResult] = useState<{ src: string; state: 'portrait' | 'landscape' | 'failed' }>();
+  const state = result?.src === resolvedSrc ? result.state : undefined;
+  const portrait = state === 'portrait';
 
-  useEffect(() => {
-    const el = imgRef.current;
-    if (el?.complete && el.naturalWidth > 0 && el.naturalHeight > el.naturalWidth * 1.08) {
-      setPortraitSrc(resolvedSrc);
-    }
+  const showCover = useCallback((image: HTMLImageElement) => {
+    const state = image.naturalHeight > image.naturalWidth * 1.08 ? 'portrait' : 'landscape';
+    setResult({ src: resolvedSrc, state });
   }, [resolvedSrc]);
 
-  if (failed) {
+  // Cached covers can finish before React attaches the load handler.
+  useLayoutEffect(() => {
+    const image = imgRef.current;
+    if (image?.complete && image.naturalWidth > 0) showCover(image);
+  }, [showCover]);
+
+  if (state === 'failed') {
     return <>{fallback}</>;
   }
 
   return (
     <>
+      {!state && placeholder}
       {portrait && (
         <img src={resolvedSrc} alt="" aria-hidden="true" className="otv-cover-blur" loading={loading} />
       )}
       <img
+        key={resolvedSrc}
         ref={imgRef}
         src={resolvedSrc}
         alt={alt}
         className={portrait ? 'otv-cover-portrait' : undefined}
         style={portrait ? undefined : { objectPosition }}
         loading={loading}
-        onLoad={(e) => {
-          const el = e.currentTarget;
-          if (el.naturalWidth > 0 && el.naturalHeight > el.naturalWidth * 1.08) {
-            setPortraitSrc(resolvedSrc);
-          }
-        }}
-        onError={() => setFailedSrc(resolvedSrc)}
+        onLoad={(event) => showCover(event.currentTarget)}
+        onError={() => setResult({ src: resolvedSrc, state: 'failed' })}
       />
     </>
   );

@@ -12,6 +12,8 @@ import { copyBrandInstruction, downloadMotionGuide } from './brandStoryActions';
 import { groupBrandSeries, rankDiscoverySeries, type BrandSeries } from './brandStoryData';
 import storyStyles from './BrandStories.module.css';
 import { ExploreShelf } from './ExploreShelf';
+import { useStageFilterBar } from '../utils/stageFilterBar';
+import { StageFilterSearch } from '../components/ui/StageFilterSearch';
 import { useExploreViewField, type ExploreViewState } from './exploreViewState';
 import { formatGalleryFacetValue, GalleryFilterPopover, GallerySearchField, GallerySortMenu, matchesGalleryFilters, toggleGalleryFilter, type GalleryFilters } from './GalleryFilters';
 import { reportCreativeClick, type CreativeArea, type CreativePage } from './exploreTracking';
@@ -55,6 +57,7 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
   const [draft, setDraft] = useState<GalleryFilters | null>(null);
   const [filterTab, setFilterTab] = useState('');
   const [facetQuery, setFacetQuery] = useState('');
+  const filtersBar = useStageFilterBar();
   const [sort, setSort] = useExploreViewField(viewStateRef, 'motionSort', 'recommended');
   const [limit, setLimit] = useState(batchSize);
   const [expanded, setExpanded] = useState(false);
@@ -206,12 +209,14 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
     ? t('{brands} brands · {works} works', { brands: series.length, works: series.reduce((total, group) => total + group.items.length, 0) })
     : count != null ? t('{count} templates', { count }) : null;
 
-  return <ExploreShelf<TemplateCollection | 'all'> title="Motion templates" pinFilters={maxItems == null} categoriesLabel="Template categories" categories={categories} selected={collection ?? 'all'}
+  return <ExploreShelf<TemplateCollection | 'all'> title="Motion templates" toolbarRef={maxItems == null ? filtersBar.ref : undefined} categoriesLabel="Template categories" categories={categories} selected={collection ?? 'all'}
     renderCategory={value => value === 'all' && totalCount != null ? <>{t('All')}<span className="om-filter-pill-count" aria-hidden="true">{formatNumber(totalCount)}</span></>
       : value === 'top-100-brands' ? <TopBrandsLabel /> : undefined}
     onCategory={value => selectCollection(value === 'all' ? null : value, value === 'builtin' ? 'editable' : value === 'top-100-brands' ? 'brand' : 'uses')}
     filters={<div ref={controls} className="om-control-row om-motion-shelf-controls">
-      <GallerySearchField label={t('Search templates')} value={query} onChange={changeQuery} />
+      <StageFilterSearch pinned={filtersBar.pinned} label={t('Search templates')} value={query} onClear={() => changeQuery('')}>
+        <GallerySearchField label={t('Search templates')} value={query} onChange={changeQuery} />
+      </StageFilterSearch>
       <TemplateIndustryMenu industries={industries} selected={filters.industries} onSelect={selectIndustry} />
       <GalleryFilterPopover groups={groups} open={active && draft !== null} draft={draft ?? filters}
         onOpenChange={open => {

@@ -95,6 +95,8 @@
       }
     </script>
 
+    <!-- An inert link allows the host to rewrite the URL for its public API base. -->
+    <template id="otv-guest-features"><!-- OPENTV_GUEST_FEATURES --></template>
     <!-- Sync stored theme and browser chrome theme-color before first paint -->
     <script data-otv-theme-boot>
       (function () {
@@ -159,6 +161,33 @@
             theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           }
         } catch (e) {}
+        var params = new URLSearchParams(location.search);
+        if (params.get('embed') === 'studio' && !params.has('pane') && !params.has('projectId') &&
+            /\/opentv-app\/?$/.test(location.pathname)) {
+          var hostTheme = params.get('theme');
+          if (hostTheme === 'light' || hostTheme === 'dark') theme = hostTheme;
+          document.documentElement.dataset.studioHome = params.get('guest') === '1' ? 'guest' : 'member';
+          // Never preload a private request. The app still validates the response in CloudGate.
+          if (params.get('guest') === '1') {
+            document.head.appendChild(document.getElementById('otv-guest-features').content);
+          }
+          var base = location.origin + location.pathname.replace(/\/?$/, '/');
+          var modules = __OPENTV_HOME_MODULES__;
+          modules.forEach(function (file) {
+            var link = document.createElement('link');
+            if (file.endsWith('.css')) {
+              link.rel = 'preload';
+              link.as = 'style';
+            } else {
+              link.rel = 'modulepreload';
+            }
+            // Leave the initial app scripts and styles at the front of the queue.
+            link.fetchPriority = 'low';
+            link.crossOrigin = 'anonymous';
+            link.href = base + file;
+            document.head.appendChild(link);
+          });
+        }
         document.documentElement.setAttribute('data-theme', theme);
         document.documentElement.style.colorScheme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -168,6 +197,91 @@
         }
       })();
     </script>
+    <!-- Render the embedded home before the app bundle and router are ready. -->
+    <style>
+      [data-studio-home] .otv-boot-splash,
+      html:not([data-studio-home]) .otv-home-boot,
+      #root:not(:empty):not(:has(.otv-home-pending)) + .otv-home-boot { display: none; }
+
+      .otv-home-boot {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: var(--otv-bg, #141414);
+        --boot-card: var(--od-skeleton-base, #353535);
+        --boot-panel: var(--otv-surface-1, #232323);
+      }
+      [data-theme="light"] .otv-home-boot {
+        background: var(--otv-bg, #fafafa);
+        --boot-card: var(--od-skeleton-base, #e8e8e8);
+        --boot-panel: var(--otv-surface-1, #f2f2f2);
+      }
+      .otv-home-boot-tabs {
+        margin: 12px auto;
+        width: min(426px, 100% - 32px);
+        height: 40px;
+        border-radius: 16px;
+        background: var(--boot-panel);
+      }
+      /* Once HomeShell mounts, leave its mode selector visible and interactive. */
+      #root:has(.otv-home-pending--content) + .otv-home-boot .otv-home-boot-tabs { display: none; }
+      .otv-home-boot-scroll {
+        overflow: hidden;
+        scrollbar-width: thin;
+        scrollbar-gutter: stable;
+        padding: 32px 20px 0;
+      }
+      .otv-home-boot-inner {
+        max-width: 1120px;
+        margin: auto;
+        container-type: inline-size;
+      }
+      .otv-home-boot-input {
+        display: flex;
+        box-sizing: border-box;
+        gap: 8px;
+        max-width: min(760px, 100% - 40px);
+        height: 148px;
+        margin: auto;
+        padding: 15px 16px;
+        background: var(--boot-panel);
+        border-radius: 16px;
+      }
+      .otv-home-boot-input span { width: 86px; height: 80px; }
+      .otv-home-boot-inner span, .otv-home-boot-banner {
+        background: var(--boot-card);
+        border-radius: 12px;
+      }
+      .otv-home-boot-pills {
+        display: flex;
+        gap: 8px;
+        max-width: 510px;
+        margin: 10px auto 32px;
+      }
+      .otv-home-boot-pills span { flex: 1; height: 30px; border-radius: 99px; }
+      .otv-home-boot-projects {
+        display: grid;
+        grid-template-columns: 3fr 2fr;
+        gap: 12px;
+        max-width: 560px;
+        margin: 60px auto 16px;
+      }
+      [data-studio-home="guest"] .otv-home-boot-projects { display: none; }
+      .otv-home-boot-projects span { height: clamp(116px, 13cqi, 144px); }
+      .otv-home-boot-banner { height: 164px; }
+      .otv-home-boot-banner + .otv-home-boot-pills { margin: 72px 0 14px; }
+      .otv-home-boot-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .otv-home-boot-grid span { aspect-ratio: 16 / 9; }
+      @container (max-width: 1024px) { .otv-home-boot-banner { height: 148px; } }
+      @container (width < 800px) { .otv-home-boot-grid { grid-template-columns: repeat(2, 1fr); } }
+      @container (max-width: 720px) { .otv-home-boot-banner { height: 144px; } }
+      @container (width < 528px) { .otv-home-boot-grid { grid-template-columns: 1fr; } }
+      @container (max-width: 480px) { .otv-home-boot-banner { height: 168px; } }
+    </style>
   </head>
   <body>
     <div id="root">
@@ -254,7 +368,7 @@
           }
         }
       </style>
-      <div class="otv-boot-splash" role="status" aria-label="__OPENTV_DISPLAY_NAME__ Studio">
+      <div class="otv-boot-splash otv-home-pending" role="status" aria-label="__OPENTV_DISPLAY_NAME__ Studio">
         <div class="otv-boot-emblem">
           <span class="otv-boot-ring" aria-hidden="true"></span>
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 323 323" width="38" height="38" aria-hidden="true">
@@ -274,6 +388,19 @@
           <div class="otv-boot-scanline"></div>
         </div>
         <span class="otv-boot-caption">__OPENTV_DISPLAY_NAME__ Studio</span>
+      </div>
+    </div>
+    <div class="otv-home-boot" aria-hidden="true">
+      <div class="otv-home-boot-tabs"></div>
+      <div class="otv-home-boot-scroll">
+        <div class="otv-home-boot-inner">
+          <div class="otv-home-boot-input"><span></span><span></span></div>
+          <div class="otv-home-boot-pills"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="otv-home-boot-projects"><span></span><span></span></div>
+          <div class="otv-home-boot-banner"></div>
+          <div class="otv-home-boot-pills"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="otv-home-boot-grid"><span></span><span></span><span></span></div>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

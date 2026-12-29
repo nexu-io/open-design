@@ -6,6 +6,7 @@
   /* Core surfaces */
   --otv-shell-bg: color-mix(in srgb, var(--od-bg) 45%, var(--od-inset));
   --otv-bg: color-mix(in srgb, var(--od-bg) 88%, var(--od-card, var(--od-panel)));
+  --otv-stage-glass: color-mix(in srgb, var(--otv-bg) 60%, transparent);
   --otv-canvas-bg: var(--od-bg);
   --otv-surface-1: var(--od-card, var(--od-panel));
   --otv-surface-2: color-mix(in srgb, var(--od-card, var(--od-panel)) 55%, var(--od-hover));

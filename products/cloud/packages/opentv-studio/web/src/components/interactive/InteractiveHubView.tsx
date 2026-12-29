@@ -1,5 +1,6 @@
 import { getInteractiveShareCopy } from '@/i18n/interactive-share';
 import { getInteractiveStudioCopy } from '@/i18n/interactive-studio';
+import { stageFilterBar } from '../../../../../../shared/stage-filter-bar.ts';
 import { use, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from 'open-design-ui/button';
@@ -93,7 +94,7 @@ function TemplateLibrary({ zh, busy, readOnly, creatingTemplateId, templates: ca
     && (!ratio || ratio === item.aspectRatio));
   const allCategoriesLabel = zh ? '全部分类' : 'All categories';
   function pills(label: string, options: Record<string, string>, value: string, select: (id: string) => void) {
-    return <div role="group" aria-label={label} style={{ ...row, gap: 'var(--od-space-6)' }}>
+    return <div role="group" aria-label={label} className="otv-ig-categories">
       {Object.entries(options).map(([id, text]) => <Button key={id} size="sm" variant={value === id ? 'secondary' : 'ghost'}
         aria-pressed={value === id} onClick={() => select(id)} style={{ borderRadius: 'var(--otv-radius-pill)' }}>
         {text}
@@ -108,9 +109,9 @@ function TemplateLibrary({ zh, busy, readOnly, creatingTemplateId, templates: ca
         {hub.refreshTemplates}
       </Button>
     </div>
-    <div className="otv-ig-filter-bar" data-testid="interactive-template-filters">
+    <div ref={stageFilterBar} className="otv-ig-filter-bar" data-pin-on-overlap="" data-testid="interactive-template-filters">
       {categories.size > 0 && pills(hub.category, { '': allCategoriesLabel, ...Object.fromEntries(Array.from(categories, name => [name, name])) }, category, setCategory)}
-      <div className="otv-ig-filter-controls" style={row}>
+      <div className="otv-ig-filter-controls">
         <SelectDropdown variant="outline" ariaLabel={hub.difficulty} value={difficulty} onValueChange={setDifficulty}
           options={[{ value: '', label: hub.allLevels }, ...Object.entries(difficultyLabels(zh)).map(([value, label]) => ({ value, label }))]} />
         <SelectDropdown variant="outline" ariaLabel={hub.ratio} value={ratio} onValueChange={setRatio}

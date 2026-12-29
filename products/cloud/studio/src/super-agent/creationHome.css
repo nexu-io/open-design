@@ -115,7 +115,7 @@
   --sa-composer-max-width: clamp(900px, 60cqi + 288px, 1200px);
   width: min(100%, 1640px);
   margin-inline: auto;
-  margin-block-start: var(--motion-space-24);
+  margin-block-start: calc(var(--stage-inset, 0px) + var(--motion-space-24));
   container: creation-home / inline-size;
   display: flex;
   flex-direction: column;

@@ -467,9 +467,8 @@
   box-shadow: none;
 }
 
-/* Align Game Studio search & sort inputs with Design Studio's quiet search field. */
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-search,
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-sort > [role='combobox'] {
+/* Align Game Studio search with Design Studio's search field. */
+.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-search {
   border-radius: var(--motion-radius-md);
   background: light-dark(var(--motion-bg), var(--motion-inset));
   border-color: var(--motion-border-subtle);

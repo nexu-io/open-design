@@ -4328,7 +4328,7 @@ it('keeps multiplayer games playable in the standalone catalog and sends the gam
     const gameCount = Number(gameTab.querySelector('.om-sa-tab-count')?.textContent);
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-showcase-more')).toBeNull();
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-search')).toBeTruthy();
-    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeTruthy();
+    expect(container.querySelector('.om-sa-game-bar-controls [role="combobox"]')).toBeNull();
     expect(container.querySelectorAll('.om-sa-game-showcase-card').length).toBeLessThan(gameCount);
     while (container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')) {
       const loadMore = container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')!;
@@ -5667,7 +5667,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-hero')).toBeNull();
   expect(container.querySelector('.om-sa-stream-head')).toBeNull();
   expect(container.querySelector('.om-sa-game-search input')).toBeTruthy();
-  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeTruthy();
+  expect(container.querySelector('.om-sa-game-bar-controls [role="combobox"]')).toBeNull();
   const landscapeTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="landscape"] .om-sa-game-tile-cover');
   const portraitTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="portrait"] .om-sa-game-tile-cover');
   expect(landscapeTile?.style.aspectRatio).toBe(`${16 / 10} / 1`);

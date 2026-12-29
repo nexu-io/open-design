@@ -313,6 +313,22 @@ export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, Route
   }
 }
 
+// The embedded subnav can wrap when extra studio links are enabled. Only
+// measure it while the content fallback is actually covering the page.
+function positionHomePlaceholder(pending: HTMLDivElement | null) {
+  const nav = pending?.closest('.otv-home-main')?.querySelector('.otv-studio-subnav');
+  const boot = pending?.ownerDocument.querySelector<HTMLElement>('#root + .otv-home-boot');
+  if (!nav || !boot) return;
+  const align = () => { boot.style.top = `${nav.getBoundingClientRect().bottom}px`; };
+  align();
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(align) : null;
+  observer?.observe(nav);
+  return () => {
+    observer?.disconnect();
+    boot.style.removeProperty('top');
+  };
+}
+
 export function LazyBoundary({
   children,
   variant = 'page',
@@ -332,6 +348,16 @@ export function LazyBoundary({
   onGoHome?: () => void;
   onClose?: () => void;
 }) {
+  // Keep the first-paint placeholders until the embedded home is interactive.
+  const homePending = resetKey === '/' && (variant === 'page' || variant === 'content')
+    && typeof document !== 'undefined' && document.documentElement.hasAttribute('data-studio-home');
+  const fallback = homePending
+    ? <div
+        ref={variant === 'content' ? positionHomePlaceholder : undefined}
+        className={variant === 'content' ? 'otv-home-pending otv-home-pending--content' : 'otv-home-pending'}
+        aria-busy="true"
+      />
+    : <RouteLoadingFallback variant={variant} stageMode={stageMode} label={label} testId={testId} />;
   return (
     <RouteErrorBoundary
       variant={variant}
@@ -339,7 +365,7 @@ export function LazyBoundary({
       onGoHome={onGoHome}
       onClose={onClose}
     >
-      <Suspense fallback={<RouteLoadingFallback variant={variant} stageMode={stageMode} label={label} testId={testId} />}>
+      <Suspense fallback={fallback}>
         {children}
       </Suspense>
     </RouteErrorBoundary>

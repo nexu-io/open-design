@@ -88,6 +88,9 @@ Keep technical identifiers needed for setup, supported agent/model names and exp
 
 ## UI design system and interaction feedback
 
+- Keep landing backgrounds continuous behind floating headers while reserving space for sticky controls. Check both states in the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
+- Keep the Studio shell available during embedded home loading and reserve each pending cover with a card skeleton. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
+
 Use an inline link for a chat reference whose only action opens a file or website. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist) for link sizing and preview selection feedback.
 
 Chat links to recognized application routes must navigate within the current app and preserve a return path to the conversation. Do not open Settings or other app pages in the artifact browser. Preserve the current shell presentation instead of applying embed flags from generated handoff links; keep external sites and resource files on their existing preview paths.

@@ -118,8 +118,10 @@ describe('HomeTopNav navigation & top-right monetization cluster', () => {
     runtime.dataset.htmlCommunityDisabled = '1';
     document.head.append(runtime);
     try {
-      const nav = renderTopNav().querySelector('.om-home-topnav-links')!;
-      expect(nav.textContent).toContain('MCP');
+      const el = renderTopNav();
+      const nav = el.querySelector('.om-home-topnav-links')!;
+      expect(nav.textContent).toContain('Plugins');
+      expect(el.querySelector('.om-home-topnav-actions button.om-header-action')?.textContent).toBe('MCP');
       expect(nav.textContent).not.toContain('HTML Hub');
     } finally {
       runtime.remove();
@@ -150,7 +152,8 @@ describe('HomeTopNav navigation & top-right monetization cluster', () => {
     expect(nav.querySelector('[data-external-product]')).toBeNull();
     act(() => { nav.querySelector<HTMLButtonElement>('.om-home-topnav-more')!.click(); });
     const more = document.querySelector('.om-home-topnav-more-links')!;
-    expect(more.textContent).toContain('MCP');
+    expect(more.textContent).not.toContain('MCP');
+    expect(el.querySelector('.om-home-topnav-actions button.om-header-action')?.textContent).toBe('MCP');
     expect(products(more)).toEqual([]);
     width = 1100;
     resize();

@@ -93,6 +93,7 @@ it('starts the OpenDesign sign-in in one click and stays on the current page', a
   vi.mocked(gatewayRequest).mockResolvedValue({ state: 'authorizing' });
   const openAccount = render({ state: 'signed-out' });
   expect(button().textContent).toBe('登录');
+  expect(button().querySelector('svg')).toBeNull();
   await act(async () => { button().click(); });
   const click = vi.mocked(trackMotion).mock.calls.find(([event]) => event === 'ui_click')![1] as Record<string, unknown>;
   expect(click).toMatchObject({ page_name: 'explore', area: 'header', element: 'start_sign_in', hook_id: 'header_signin', entry_id: expect.stringMatching(/^[0-9a-f-]{36}$/) });

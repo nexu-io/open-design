@@ -1487,6 +1487,19 @@ function createAppStore(
   }
 
   let bootstrapPromise: Promise<void> | null = null;
+  // The entry point and RootLayout can bootstrap the same guest store. Share
+  // the catalog load without blocking the composer, and retry after failures.
+  let guestCatalog: { locale: Locale } | undefined;
+  function loadGuestCatalog(locale: Locale) {
+    if (guestCatalog?.locale === locale) return;
+    const request = { locale };
+    guestCatalog = request;
+    void api.listTemplates({ locale }).then(templates => {
+      if (!signal.aborted && guestCatalog === request) store.setState({ templates });
+    }).catch(() => {
+      if (guestCatalog === request) guestCatalog = undefined;
+    });
+  }
   let localBootstrap: Promise<void>;
   const needsDraftScope = (s: AppState) => !mountedBuild && !host && !s.accountStatus && !s.bootstrapped;
   let workspaceNavSeq = 0;
@@ -1939,6 +1952,10 @@ function createAppStore(
 
     const run = (async () => {
       if (isCloudGuest()) {
+        if (get().bootstrapped) {
+          loadGuestCatalog(get().locale);
+          return;
+        }
         set({
           projects: [],
           projectsLoaded: true,
@@ -1951,7 +1968,7 @@ function createAppStore(
           canLogin: false,
           canLogout: false,
         });
-        void api.listTemplates({ locale: get().locale }).then(templates => set({ templates })).catch(() => undefined);
+        loadGuestCatalog(get().locale);
         set({ bootstrapped: true });
         return;
       }
@@ -2171,7 +2188,9 @@ function createAppStore(
     document.documentElement.lang = locale;
     set({ locale, languagePreference });
     syncTrackingLocale(locale);
-    if (isCloud() && locale !== prevLocale && get().templates.length > 0) {
+    if (isCloudGuest() && locale !== prevLocale && get().bootstrapped) {
+      loadGuestCatalog(locale);
+    } else if (isCloud() && locale !== prevLocale && get().templates.length > 0) {
       void api.listTemplates({ locale }).then(templates => {
         if (!signal.aborted && get().locale === locale) {
           set({ templates });

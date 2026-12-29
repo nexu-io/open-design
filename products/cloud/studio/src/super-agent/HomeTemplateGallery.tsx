@@ -1,6 +1,8 @@
 import { CategoryStrip } from '../motion/CategoryStrip';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Tooltip } from '../components/ui/Tooltip';
+import { stageFilterBar } from '../utils/stageFilterBar';
 import { Tab, TabPanel, Tabs, TabsList } from 'open-design-ui/tabs';
 import type { GalleryTemplate } from '../../../shared/catalog';
 import type { DesignTemplateSummary } from '../../../shared/design-project';
@@ -46,7 +48,7 @@ import eclipsePoster from './art/home-hw-v097.webp';
 import dragonPoster from './art/home-hw-v107.webp';
 import '../motion/sceneDiscovery.css';
 import './homeTemplateGallery.css';
-import { RiArrowRightSLine } from 'open-design-ui/icons';
+import { RiArrowRightSLine, RiSearchLine, RiCloseLine } from 'open-design-ui/icons';
 
 const categories = [
   { id: 'game', label: 'Game' },
@@ -553,6 +555,14 @@ export function HomeTemplateGallery(props: GalleryProps) {
   const [filter, setFilter] = useState<Filter>(directSocialPreview ? 'social' : 'recommended');
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(batch);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
+  const closeSearch = () => {
+    setSearch('');
+    setLimit(batch);
+    setSearchOpen(false);
+    requestAnimationFrame(() => searchTrigger.current?.focus({ preventScroll: true }));
+  };
   const near = useNearViewport(section, active, { rootMargin: '360px' });
   const [started, setStarted] = useState(directSocialPreview);
   useEffect(() => {
@@ -580,7 +590,8 @@ export function HomeTemplateGallery(props: GalleryProps) {
   const choose = (next: Filter) => {
     setLimit(batch);
     setFilter(next);
-    section?.scrollIntoView?.({ block: 'start' });
+    const pinned = tabs.current?.querySelector('[data-stage-pinned]');
+    (pinned ? tabs.current : section)?.scrollIntoView?.({ block: 'start' });
     requestAnimationFrame(() => {
       tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     });
@@ -629,7 +640,10 @@ export function HomeTemplateGallery(props: GalleryProps) {
 
   return (
     <section ref={setSection} className="om-sa-home-templates" aria-labelledby={titleId}>
-      <Tabs ref={tabs} variant="rounded" className="gap-0" value={selected} onValueChange={next => {
+      <div className="om-home-template-heading">
+        <h3 id={titleId}>{t('Discover templates')}</h3>
+      </div>
+      <Tabs ref={tabs} variant="rounded" className="om-home-template-results gap-0" value={selected} onValueChange={next => {
         const nextFilter = next as Filter;
         if (nextFilter !== selected) {
           trackV2ElementClicked(
@@ -644,13 +658,7 @@ export function HomeTemplateGallery(props: GalleryProps) {
         }
         choose(nextFilter);
       }}>
-        <div className="om-home-template-toolbar">
-          <div className="om-home-template-heading">
-            <h3 id={titleId}>{t('Discover templates')}</h3>
-            <SearchInput className="om-home-template-search" aria-label={t('Search templates')} placeholder={t('Search templates')}
-              value={search} onChange={event => { searchStartedAtRef.current = Date.now(); setSearch(event.target.value); setLimit(batch); }}
-              onKeyDown={event => { if (event.key === 'Escape') setSearch(''); }} />
-          </div>
+        <div ref={stageFilterBar} className="om-home-template-toolbar" data-pin-on-overlap="">
           <CategoryStrip label="Template filters" selection={selected} plainArrows>
             <TabsList className="om-home-template-tabs" aria-labelledby={titleId} activateOnFocus>
               <Tab value="recommended" data-tab-id="recommended">{t('Recommended')}</Tab>
@@ -659,6 +667,34 @@ export function HomeTemplateGallery(props: GalleryProps) {
               ))}
             </TabsList>
           </CategoryStrip>
+          {searchOpen ? (
+            <div className="om-home-template-search-box"
+              onBlur={event => {
+                if (!search && !event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
+              }}
+              onKeyDown={event => {
+                if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+                event.stopPropagation();
+                closeSearch();
+              }}>
+              <SearchInput autoFocus className="om-home-template-search" aria-label={t('Search templates')} placeholder={t('Search templates')}
+                value={search} onChange={event => {
+                  searchStartedAtRef.current = Date.now();
+                  setSearch(event.target.value);
+                  setLimit(batch);
+                  if (tabs.current?.querySelector('[data-stage-pinned]')) tabs.current.scrollIntoView({ block: 'start' });
+                }} />
+              <Tooltip label={t('Close')} side="bottom">
+                <Button type="button" size="xs" variant="ghost" className="om-stage-search-close" aria-label={t('Close')}
+                  icon={<RiCloseLine size={14} />} onClick={closeSearch} />
+              </Tooltip>
+            </div>
+          ) : (
+            <Tooltip label={t('Search templates')} side="bottom">
+              <Button type="button" ref={searchTrigger} variant="ghost" size="sm" aria-label={t('Search templates')}
+                icon={<RiSearchLine size={17} />} onClick={() => setSearchOpen(true)} />
+            </Tooltip>
+          )}
         </div>
         <TabPanel value={selected} className="om-home-template-panel">
           {groups.map(({ id, label, grid, count, pending, retry }) => (

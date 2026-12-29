@@ -7,6 +7,8 @@ import type { AssetDraft } from '../motion/AssetComposer';
 import { cinemaTemplates, type CinemaTemplate } from '../motion/cinemaTemplates';
 import { mediaEditorDestination, type StudioDestination } from '../motion/creativeStudios';
 import { GallerySearchField } from '../motion/GalleryFilters';
+import { useStageFilterBar } from '../utils/stageFilterBar';
+import { StageFilterSearch } from '../components/ui/StageFilterSearch';
 import {
   classifyTemplateIndustry,
   formatKitStyleTitle,
@@ -136,6 +138,7 @@ export function AdsTemplateCollection({
 
   const [industry, setIndustry] = useState<KitIndustryCategoryId>('all');
   const [query, setQuery] = useState('');
+  const filtersBar = useStageFilterBar();
   const searchStartedAtRef = useRef<number>(Date.now());
   const lastTrackedSearchRef = useRef<string>('');
   const handleQueryChange = useCallback((next: string) => {
@@ -407,7 +410,7 @@ export function AdsTemplateCollection({
 
   return (
     <div className="om-ads-collection">
-      <div className="om-ads-collection-nav">
+      <div ref={filtersBar.ref} className="om-ads-collection-nav" data-pin-on-overlap="">
         <div className="om-ads-collection-bar">
           <nav
             ref={tabsNavRef}
@@ -485,12 +488,15 @@ export function AdsTemplateCollection({
                 </MenuItem>
               ))}
             </Menu>
-            <GallerySearchField
-              className="om-ads-template-search"
-              label={t('Search templates or category…')}
-              value={query}
-              onChange={handleQueryChange}
-            />
+            <StageFilterSearch pinned={filtersBar.pinned} label={t('Search templates or category…')}
+              value={query} onClear={() => handleQueryChange('')}>
+              <GallerySearchField
+                className="om-ads-template-search"
+                label={t('Search templates or category…')}
+                value={query}
+                onChange={handleQueryChange}
+              />
+            </StageFilterSearch>
           </div>
         </div>
       </div>

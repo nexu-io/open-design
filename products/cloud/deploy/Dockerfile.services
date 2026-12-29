@@ -66,6 +66,7 @@ COPY tracking/package.json tracking/
 COPY tracking/v2/policy-rejection.ts tracking/v2/
 COPY shared/merged-studio-path.ts shared/merged-studio-path.ts
 COPY shared/public-base.ts shared/public-base.ts
+COPY shared/stage-filter-bar.ts shared/stage-filter-bar.ts
 COPY shared/tv-route.ts shared/tv-route.ts
 COPY shared/user-avatar-mesh.ts shared/user-avatar-mesh.ts
 COPY packages/opentv-studio packages/opentv-studio

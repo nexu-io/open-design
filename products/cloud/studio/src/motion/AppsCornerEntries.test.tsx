@@ -54,7 +54,7 @@ vi.mock('./tracking', () => ({
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
-function renderTopRightBar(account: CloudAccountSummary | null, locale: Locale): HTMLElement {
+function renderTopRightBar(account: CloudAccountSummary | null, locale: Locale, onOpenMcp = vi.fn()): HTMLElement {
   mockAccount = account;
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -62,7 +62,7 @@ function renderTopRightBar(account: CloudAccountSummary | null, locale: Locale):
   act(() => {
     root!.render(
       <I18nProvider initialLocale={locale}>
-        <StageTopRightBar trackingPage="explore" />
+        <StageTopRightBar trackingPage="explore" onOpenMcp={onOpenMcp} />
       </I18nProvider>,
     );
   });
@@ -92,14 +92,21 @@ describe('StageTopRightBar single commercial entry', () => {
     const apiLink = bar.querySelector('[data-testid="topbar-router-link"]');
     expect(apiLink?.textContent).toBe('企业Token');
     expect(apiLink?.getAttribute('aria-label')).toBe('企业Token');
-    expect(apiLink?.querySelector('svg')).not.toBeNull();
+    expect(apiLink?.querySelector('svg')).toBeNull();
     expect(bar.querySelector('[data-testid="topbar-yearend-gift"]')).toBeNull();
     expect(bar.querySelector('[data-testid="topbar-balance-upgrade"]')).toBeNull();
     const pricingLink = bar.querySelector<HTMLAnchorElement>('a[data-campaign="year-end"]');
     expect(pricingLink).not.toBeNull();
-    expect(pricingLink!.textContent).toContain('升级');
-    expect(pricingLink!.textContent).toContain('4 折');
-    expect(pricingLink!.textContent).not.toContain('-60%');
+    expect(pricingLink!.textContent).toBe('升级低至 4 折');
+  });
+
+  it('opens MCP from the header actions', () => {
+    const open = vi.fn();
+    const bar = renderTopRightBar(null, 'en', open);
+    const mcp = bar.querySelector<HTMLButtonElement>('button.om-header-action')!;
+    expect(mcp.textContent).toBe('MCP');
+    act(() => mcp.click());
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it('shows Router, Upgrade and 60% off in English', () => {

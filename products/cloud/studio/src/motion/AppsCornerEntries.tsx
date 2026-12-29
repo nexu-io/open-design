@@ -3,6 +3,7 @@ import { Button } from 'open-design-ui/button';
 import { Menu, MenuItem } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
 import { isDesktopApp, openExternalUrl } from '../utils/platformHost';
+import { prefetchStudioTarget } from '../router/routePrefetch';
 import { mapCreativePageToV2Page } from '../router/routeRegistry';
 import { useV2RouteContext } from '../router/V2RouteContext';
 import { useCommunityLink } from './CommunityLink';
@@ -14,7 +15,7 @@ import { PricingEntry } from './PricingEntry';
 import { trackV2ElementClicked } from './trackingV2';
 import { openDesignLocalizedUrl, routerUrl } from './navigationUrls';
 import styles from './AppsCornerEntries.module.css';
-import { RiBookOpenLine, RiChat1Line, RiExternalLinkLine, RiQuestionLine, RiBuildingLine } from 'open-design-ui/icons';
+import { RiBookOpenLine, RiChat1Line, RiExternalLinkLine, RiQuestionLine } from 'open-design-ui/icons';
 
 export function TopBarRouterLink({ trackingPage }: { trackingPage: CreativePage }) {
   const { locale, t } = useI18n();
@@ -46,7 +47,6 @@ export function TopBarRouterLink({ trackingPage }: { trackingPage: CreativePage 
         }
       }}
     >
-      <RiBuildingLine size={14} aria-hidden="true" />
       <span>{t('Router')}</span>
     </a>
   );
@@ -62,23 +62,53 @@ export function TopBarGitHubLink({ trackingPage }: { trackingPage: CreativePage 
   }} />;
 }
 
-/** Top-right stage cluster combining Router, GitHub, Pricing and the account trigger. */
+export function TopBarMcpButton({ trackingPage, active, onOpen }: {
+  trackingPage: CreativePage;
+  active?: boolean;
+  onOpen: () => void;
+}) {
+  const route = useV2RouteContext({ page: mapCreativePageToV2Page(trackingPage) });
+  const navView = useNavigationViews(route, 'header');
+  return (
+    <Button variant="plain" type="button" className="om-header-action om-header-mcp" ref={navView('nav_mcp')}
+      aria-current={active ? 'page' : undefined}
+      onPointerEnter={() => prefetchStudioTarget('mcp')}
+      onFocus={() => prefetchStudioTarget('mcp')}
+      onClick={() => {
+        if (!route.suppressed) trackV2ElementClicked({
+          page: route.page, ...(route.scene ? { scene: route.scene } : {}),
+          area: 'header', element: 'nav_mcp', nav_target: 'mcp',
+        });
+        onOpen();
+      }}>
+      MCP
+    </Button>
+  );
+}
+
 export function StageTopRightBar({
+  onOpenMcp,
+  mcpActive,
   mediaTabs,
   trackingPage,
   children,
 }: {
   trackingPage: CreativePage;
+  onOpenMcp: () => void;
+  mcpActive?: boolean;
   mediaTabs?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className={`${styles.stageTopRightBar} om-stage-top-right-bar`} data-testid="stage-topbar-monetization">
       {mediaTabs}
-      <TopBarRouterLink trackingPage={trackingPage} />
-      <TopBarGitHubLink trackingPage={trackingPage} />
-      <PricingEntry trackingPage={trackingPage} layout="header" />
-      {children}
+      <div className={styles.stageActions}>
+        <TopBarGitHubLink trackingPage={trackingPage} />
+        <TopBarRouterLink trackingPage={trackingPage} />
+        <TopBarMcpButton trackingPage={trackingPage} active={mcpActive} onOpen={onOpenMcp} />
+        <PricingEntry trackingPage={trackingPage} layout="header" />
+        {children}
+      </div>
     </div>
   );
 }
