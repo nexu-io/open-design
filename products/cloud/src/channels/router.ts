@@ -13,6 +13,7 @@ import { runWithChannelInboundContext } from './cloud-turn-job-bridge.ts';
 import { buildChannelErrorOutbound, toChannelErrorSimulateReply } from './error-presenter.ts';
 import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import { createChannelInteraction, isChinesePrompt } from './interaction.ts';
+import { rewriteOutboundChannelMessageForMergedSite } from './merged-site-urls.ts';
 import { handlePairingApprovalInteraction, isPairingApprovalAction } from './pairing-approval.ts';
 import {
   classifyOdiOrChannelTurnFailure,
@@ -125,17 +126,21 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     logLabel: string;
   }): Promise<ChannelSimulateResult> {
     const { channel, event, isZh, error, interaction, logLabel } = params;
-    const errOutbound = buildChannelErrorOutbound({
-      platform: channel.platform,
-      chatId: event.chatId,
-      threadId: event.threadId,
-      replyToMessageId: event.messageId,
-      isZh,
-      publicOrigin: deps.publicOrigin,
-      workspaceName: channel.workspaceName,
-      error,
-      contextMeta: event.contextMeta,
-    });
+    const errOutbound = rewriteOutboundChannelMessageForMergedSite(
+      buildChannelErrorOutbound({
+        platform: channel.platform,
+        chatId: event.chatId,
+        threadId: event.threadId,
+        replyToMessageId: event.messageId,
+        isZh,
+        publicOrigin: deps.publicOrigin,
+        workspaceName: channel.workspaceName,
+        error,
+        contextMeta: event.contextMeta,
+      }),
+      deps.mergedSiteBase,
+      deps.publicOrigin,
+    );
     logger?.warn(logLabel, {
       channelId: channel.id,
       errorCode: errOutbound.contextMeta?.errorCode,
@@ -565,6 +570,8 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         fetchImpl,
         dryRun: false,
         assistantName,
+        transformOutbound: (msg) =>
+          rewriteOutboundChannelMessageForMergedSite(msg, deps.mergedSiteBase, deps.publicOrigin),
         onOutboundRecorded: (msg, status, error) => recordOutbound(msg, status, error, trackedChatId),
       });
       await interaction.start();
@@ -747,6 +754,8 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       fetchImpl,
       dryRun: false,
       assistantName: DEFAULT_PERSONAL_AGENT_NAME,
+      transformOutbound: (msg) =>
+        rewriteOutboundChannelMessageForMergedSite(msg, deps.mergedSiteBase, deps.publicOrigin),
       onOutboundRecorded: async (msg, status, error) => {
         await store.recordMessage({
           channelId: channel.id,
