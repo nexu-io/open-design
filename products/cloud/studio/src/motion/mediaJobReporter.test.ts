@@ -249,6 +249,28 @@ it.each([
   expect(read).toHaveBeenCalledTimes(count - 1);
 });
 
+it.each(['before', 'after'])('sends the current sample to a bridge replaced %s the active acknowledgement', async timing => {
+  const r = lease.reporter;
+  r.created(job({ state: 'queued' }));
+  await vi.advanceTimersByTimeAsync(500);
+  r.beginPoll()!([job({ updatedAt: 2 })]);
+  if (timing === 'after') await vi.advanceTimersByTimeAsync(0);
+  const replacement = vi.fn().mockResolvedValue(ok);
+  vi.stubGlobal('odJobsV1', { report: replacement });
+  r.ready();
+  if (timing === 'before') await vi.advanceTimersByTimeAsync(0);
+  const active = { jobId: 'opengame/image/execution', state: 'RUNNING', progress: 0.25, seq: 2 };
+  expect(replacement).toHaveBeenCalledExactlyOnceWith(active);
+  r.ready();
+  r.beginPoll()!([saved]);
+  await vi.advanceTimersByTimeAsync(500);
+  vi.stubGlobal('odJobsV1', { report: replacement });
+  r.ready();
+  r.beginPoll()!([saved]);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(replacement.mock.calls).toEqual([[active], [{ jobId: active.jobId, state: 'SUCCEEDED', seq: 3 }]]);
+});
+
 it('handles a replacement bridge becoming ready before the previous channel closes', async () => {
   const first = Promise.withResolvers<{ ok: boolean }>();
   report.mockReturnValueOnce(first.promise);

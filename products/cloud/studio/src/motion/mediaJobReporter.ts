@@ -174,6 +174,7 @@ function createReporter(scene: string, epoch: number) {
   }
 
   async function send(host: NonNullable<ReturnType<typeof desktopJobsBridge>>, entry: Entry, value: Sample) {
+    const registrationAtSend = registration;
     entry.phase = 'sending';
     entry.sentAt = performance.now();
     entry.notBefore = entry.sentAt + 500;
@@ -192,6 +193,11 @@ function createReporter(scene: string, epoch: number) {
       result = 'unknown';
     }
     if (jobs.get(entry.id) !== entry || !current()) return;
+    if (registration !== registrationAtSend && !terminal(value)) {
+      entry.phase = 'idle';
+      entry.notBefore = 0;
+      return flush(entry);
+    }
     if (result === 'rejected' || (result === 'accepted' && terminal(value))) {
       // A lost terminal acknowledgement can make the retry a duplicate of a delivered notification.
       retire(entry.id, result === 'rejected' && !entry.terminalDeliveryUnknown ? 'rejected' : 'complete');
@@ -317,6 +323,15 @@ function createReporter(scene: string, epoch: number) {
     if (registration !== host) {
       registration = host;
       expirations.length = 0;
+      // Active acknowledgements and the per-job send window belong to the old bridge.
+      for (const entry of jobs.values()) {
+        if (!entry.last) continue;
+        entry.initial = entry.last;
+        entry.last = undefined;
+        entry.notBefore = 0;
+        clearTimeout(entry.timer);
+        entry.timer = undefined;
+      }
       for (const id of finished) targets.delete(id);
       finished.clear();
       warned = false;

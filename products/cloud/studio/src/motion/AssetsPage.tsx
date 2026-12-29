@@ -1479,6 +1479,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
           browser={generationBrowser(browser, returnedJob)}
           active={active} models={studio.catalog.catalog?.models}
           placeholderJobs={returnedJob ? placeholderJobs.filter(job => job.id !== returnedJob.id) : placeholderJobs}
+          hasReturnedJob={Boolean(returnedJob)}
           emptyContent={studioEmpty}
           blankCanvas={blankCanvas}
           alwaysShowHeader={isImageDockStudio}

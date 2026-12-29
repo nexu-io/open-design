@@ -18,12 +18,6 @@ export function generationBrowser(browser: ReturnType<typeof useAssetBrowser>, e
   return { ...browser, data: { ...browser.data, assets } };
 }
 
-function typing() {
-  const focused = document.activeElement;
-  return Boolean(focused?.matches('input, textarea, [role="textbox"], [contenteditable="true"]')
-    || (focused instanceof HTMLElement && focused.isContentEditable));
-}
-
 // Selecting a job closes asset details and discards open edits. A focused composer keeps its text, so it does not block.
 function returnBlocked(node: HTMLElement) {
   return node.parentElement?.querySelector('[data-asset-editing="true"]')
@@ -78,6 +72,9 @@ export function useDesktopJobReturn(
     pendingReturn.current?.abort();
     setReturned(undefined);
   }, []);
+  useLayoutEffect(() => {
+    if (returned && returned !== selectedId) dismissReturn();
+  }, [returned, selectedId, dismissReturn]);
 
   function targets(select: (id: string) => void) {
     return mediaReporter?.connected && jobTargets.map(({ id, jobId }) => (
@@ -90,7 +87,7 @@ export function useDesktopJobReturn(
         function reveal(event: Event) {
           if (event.target !== node || !valid()) return;
           pendingReturn.current?.abort();
-          if (!blocked()) return show(!typing());
+          if (!blocked()) return show(true);
           const pending = new AbortController();
           pendingReturn.current = pending;
           waitForReturn(pending.signal, () => {
@@ -102,10 +99,9 @@ export function useDesktopJobReturn(
           });
         }
         function show(focus: boolean) {
-          const focused = document.activeElement;
           flushSync(() => { selectJob.current(id); setReturned(id); });
           const card = returnedCard.current;
-          if (card && focus && document.activeElement === focused) {
+          if (card && focus && document.activeElement === document.body) {
             card.scrollIntoView({ block: 'nearest' });
             card.focus({ preventScroll: true });
           }

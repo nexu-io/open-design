@@ -905,6 +905,87 @@ it.each([
   }
 });
 
+async function renderCompletedGeneration() {
+  const { readWorkspacePage } = await import('./workspacePageRouting');
+  const { WorkspaceChromeContext } = await import('./WorkspaceChromeContext');
+  const original = location.href;
+  const state = history.state;
+  history.replaceState(null, '', '/create/text-to-image');
+  vi.stubGlobal('odJobsV1', { report: vi.fn().mockResolvedValue({ ok: true, data: null }) });
+  onTestFinished(() => { history.replaceState(state, '', original); vi.unstubAllGlobals(); });
+  submitted = { ...job(), library: undefined, saveToLibrary: true };
+  await act(async () => root.render(
+    <WorkspaceChromeContext.Provider value={{ openModelSettings: vi.fn() } as never}>
+      <AssetsPage active studio={{
+        destination: readWorkspacePage('', '', location.pathname).studio!, initialTab: 'library',
+        chooseModel: vi.fn(), remember: vi.fn(),
+        catalog: { catalog: { models: [], status: { routes: {}, providers: [] } }, failed: false, retry: vi.fn() },
+      }} />
+    </WorkspaceChromeContext.Provider>,
+  ));
+  await click('Submit fixture task');
+  jobs = [{ ...submitted, state: 'completed', updatedAt: 40, libraryAssets: [{ assetId: asset.id, versionId: 'v2' }] }];
+  await tick();
+  vi.mocked(gatewayRequest).mockResolvedValue({ job: jobs[0] });
+  return async () => {
+    const target = container.querySelector('[data-od-job-id="opengame/image/edit"]')!;
+    await act(async () => { simulateBrowserEvent(target, new Event('od-desktop-job-return', { bubbles: true })); });
+    const card = container.querySelector('[aria-current="true"] > .om-creation-job')!;
+    expect(card.getAttribute('data-state')).toBe('completed');
+    return card.parentElement!;
+  };
+}
+
+it('hides the empty state when the only generation is shown in the returned card', async () => {
+  const notify = await renderCompletedGeneration();
+  await notify();
+  expect(container.querySelector('.om-gen-open')).toBeNull();
+  expect(container.textContent).not.toContain('No assets yet');
+  await click('Close');
+  expect(container.querySelector('.om-gen-open')).not.toBeNull();
+});
+
+it('scrolls to and focuses the returned card when the focused gallery button unmounts', async () => {
+  const notify = await renderCompletedGeneration();
+  const button = container.querySelector<HTMLButtonElement>('.om-gen-open')!;
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+  const card = await notify();
+  expect(button.isConnected).toBe(false);
+  expect(document.activeElement).toBe(card);
+  expect(scroll.mock.instances).toContain(card);
+});
+
+it('keeps focus on a gallery control that survives the return', async () => {
+  const notify = await renderCompletedGeneration();
+  const search = container.querySelector<HTMLButtonElement>('[aria-label="Search assets"]')!;
+  search.focus();
+  await notify();
+  expect(document.activeElement).toBe(search);
+});
+
+it.each(['submission', 'task selection'])('requires another desktop return after a new %s', async action => {
+  const notify = await renderCompletedGeneration();
+  await notify();
+  const select = async (id: string) => {
+    await act(async () => composer.history.onSelect(composer.history.tasks.find(task => task.id === id)!));
+    expect(composer.taskIds.direct).toBe(id);
+  };
+  submitted = { ...submitted, id: 'another' };
+  if (action === 'submission') await click('Submit fixture task');
+  else {
+    jobs.push(submitted);
+    await tick();
+    await select('another');
+  }
+  expect(container.querySelector('[aria-current="true"] > .om-creation-job')).toBeNull();
+  await select('edit');
+  expect(container.querySelector('[aria-current="true"] > .om-creation-job')).toBeNull();
+  expect(container.querySelector('.om-gen-open')).not.toBeNull();
+  await notify();
+});
+
 it('clears task loading offline and retries without sending desktop status requests', async () => {
   const report = vi.fn();
   vi.stubGlobal('odJobsV1', { report });
