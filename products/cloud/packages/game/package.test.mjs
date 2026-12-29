@@ -736,12 +736,12 @@ for (const [route, status] of [["?game=", 200], ["play/", 503]]) {
   });
 }
 
-// Production Studio replaces these bookmarks: play stays in Game, editor and explore leave it.
+// Production Studio replaces these bookmarks: play and editor stay in Game, explore leaves it.
 for (const [path, target] of [
   ["play/trial", { route: "?templatePublicationId=release&via=share&game=trial#stage" }],
   ["play/%E6%B8%B8%E6%88%8F", { route: "?templatePublicationId=release&via=share&game=%E6%B8%B8%E6%88%8F#stage" }],
-  ["editor/trial", { shell: "/editor/trial?templatePublicationId=release&via=share#stage" }],
-  ["editor/a%20b", { shell: "/editor/a%20b?templatePublicationId=release&via=share#stage" }],
+  ["editor/trial", { route: "?templatePublicationId=release&via=share&game=trial#stage" }],
+  ["editor/a%20b", { route: "?templatePublicationId=release&via=share&game=a+b#stage" }],
   ["explore", { shell: "/explore?templatePublicationId=release&via=share#stage" }],
   ["explore/", { shell: "/explore?templatePublicationId=release&via=share#stage" }],
 ]) {
