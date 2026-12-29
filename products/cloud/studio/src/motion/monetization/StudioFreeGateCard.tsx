@@ -144,7 +144,14 @@ export function StudioFreeGateCard({
     return onTrackingV2Activated(emitV2View);
   }, [suppressImpressions, suppressViewTracking, routeCtx.suppressed, routeCtx.page, routeCtx.scene, effectiveStudioId, validGameId]);
 
-  if (isTeamNonOwner || awaitingCloudAccount) return null;
+  if (awaitingCloudAccount) return null;
+  if (isTeamNonOwner) {
+    return planRestricted ? (
+      <div className={styles.bar} role="status" data-testid={testId}>
+        <p className={styles.copy}>{t('Only the workspace owner can upgrade the plan or manage billing.')}</p>
+      </div>
+    ) : null;
+  }
 
   const upgrade = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedId = entryIdRef.current;
@@ -195,8 +202,6 @@ export function StudioFreeGateCard({
     }
   };
 
-  if (isTeamNonOwner) return null;
-
   return (
     <div
       className={styles.bar}
@@ -209,7 +214,7 @@ export function StudioFreeGateCard({
           {campaign ? <RiFlashlightFill size={13} /> : <RiFlashlightLine size={13} />}
         </span>
         <p className={styles.copy}>
-          {planRestricted ? t('Your current plan does not include OpenDesign hosted image, video, or audio generation.') : campaign
+          {planRestricted ? t('Available with Plus or higher') : campaign
             ? t('Unlock AI creation with Plus · 10 flagships unlimited up to 365 days')
             : studioId === 'cinema' && modality === 'video'
               ? t('Upgrade to Plus to unlock hosted image, video & audio generation')
