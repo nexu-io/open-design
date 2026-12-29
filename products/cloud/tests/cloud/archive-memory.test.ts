@@ -179,14 +179,19 @@ it('accepts a full export selection and bounds chunked UTF-8 JSON by bytes', asy
   await assert.rejects(readExportMetadata(body(Buffer.from(over))), { status: 413 });
 });
 
-it('accepts large multipart text within the upload allowance', async () => {
-  const pad = ' '.repeat(1024 * 1024 + 1);
-  const form = new FormData();
-  form.set('requestId', pad + 'archive');
-  await withArchiveDirectory(async dir => {
-    const upload = await spoolUpload(new Request('http://localhost', { method: 'POST', body: form }), dir);
-    assert.equal(upload.fields.get('requestId')?.trim(), 'archive');
-  });
+it('bounds multipart text by bytes, including ignored fields, and cleans up the upload', async () => {
+  const zip = buildProjectZip(new Map([['index.html', Buffer.from('test')]]));
+  for (const [key, value] of [
+    ['requestId', ' '.repeat(1024 * 1024 + 1) + 'archive'],
+    ['ignored', 'é'.repeat(32 * 1024) + 'x'],
+  ]) {
+    const form = new FormData();
+    form.set('file', new Blob([new Uint8Array(zip)]), 'project.zip');
+    form.set(key, value);
+    const request = new Request('http://localhost', { method: 'POST', body: form });
+    await assert.rejects(unpack(request), { code: 'INVALID_ARGUMENT', status: 400 });
+    await assertReleased();
+  }
 });
 
 it('cancels active transfers at the deadline and returns the reservation after cleanup', async () => {

@@ -718,7 +718,8 @@ export class ProjectArchiveService {
     // Claim the idempotency receipt atomically with a unique lease token before creating any
     // projects so overlapping upload retries cannot create duplicate projects while an active
     // import periodically refreshes its lease, whereas a genuinely quiet/crashed claim can be reclaimed.
-    archiveSignal()?.throwIfAborted();
+    const signal = archiveSignal();
+    signal?.throwIfAborted();
     phase('create');
     const leaseToken = randomUUID();
     const claimed = await this.db
@@ -834,6 +835,7 @@ export class ProjectArchiveService {
     const imported: ArchiveImportedProjectEntry[] = [];
     try {
       for (let i = 0; i < extractedProjects.length; i++) {
+        signal?.throwIfAborted();
         if (i > 0 && (leaseLost || !(await refreshImportLease()))) {
           throw new CloudError(
             'REQUEST_ID_CONFLICT',
@@ -852,13 +854,16 @@ export class ProjectArchiveService {
           };
         });
 
+        signal?.throwIfAborted();
         const created = await this.workspace.createProject(ctx, {
+          // A retry can reclaim the batch after earlier projects have already committed.
+          requestId: extractedProjects.length > 1 ? `${requestId}:${i}` : undefined,
           title: proj.title,
           templateId: proj.templateId,
           namingLanguage: proj.namingLanguage,
           initialFiles,
           selectActive: false,
-        }, input.onPhase);
+        }, input.onPhase, { signal, inputHash });
 
         imported.push({
           projectId: created.projectId,
@@ -913,6 +918,8 @@ export class ProjectArchiveService {
         );
       }
 
+      // If the last commit crossed the deadline, a retry must replay the completed receipt.
+      signal?.throwIfAborted();
       return result;
     } catch (error) {
       await stopHeartbeat();

@@ -426,6 +426,7 @@ export class WorkspaceService {
   async createProject(
     ctx: AuthContext, input: CreateProjectInput = {},
     onPhase?: (phase: 'storage' | 'create') => void,
+    archive?: { signal?: AbortSignal; inputHash: string },
   ): Promise<CreatedProjectResult> {
     assertValidUuid(ctx.workspaceId, 'workspaceId');
     const title = safeTitle(input.title, 'Untitled Project');
@@ -494,9 +495,10 @@ export class WorkspaceService {
       }
     }
 
-    const scope = 'project:create';
+    const scope = archive ? 'archive:import:project' : 'project:create';
     const inputHash = input.requestId
       ? canonicalInputHash({
+          ...(archive ? { archiveHash: archive.inputHash, ownerUserId: ctx.userId } : {}),
           title,
           templateId: input.templateId ?? null,
           sessionId: input.sessionId ?? null,
@@ -504,12 +506,15 @@ export class WorkspaceService {
         })
       : null;
 
+    const signal = archive?.signal;
     observeArchiveImport(() => onPhase?.('storage'));
     for (const upload of toUpload.values()) {
-      await this.storage.putBlobIfAbsent(upload.s3Key, upload.buffer, upload.mimeType);
+      signal?.throwIfAborted();
+      await this.storage.putBlobIfAbsent(upload.s3Key, upload.buffer, upload.mimeType, undefined, signal);
     }
 
     observeArchiveImport(() => onPhase?.('create'));
+    signal?.throwIfAborted();
     const result = await this.db.transaction(async (tx) => {
       if (input.requestId && inputHash) {
         const receipts = await tx
@@ -806,6 +811,7 @@ export class WorkspaceService {
           });
       }
 
+      signal?.throwIfAborted();
       return payload;
     });
 

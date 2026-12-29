@@ -138,7 +138,9 @@ export interface StoragePort {
     contentLength?: number,
     signal?: AbortSignal,
   ): Promise<void>;
-  putBlobIfAbsent(key: string, body: Buffer, contentType: string, ifNoneMatch?: '*'): Promise<{ uploaded: boolean }>;
+  putBlobIfAbsent(
+    key: string, body: Buffer, contentType: string, ifNoneMatch?: '*', signal?: AbortSignal,
+  ): Promise<{ uploaded: boolean }>;
   putBlobIfAbsentStream?(
     key: string,
     createStream: () => Readable,

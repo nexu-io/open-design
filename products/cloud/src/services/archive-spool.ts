@@ -86,7 +86,7 @@ export async function spoolUpload(
 
   let parser: BusboyInstance;
   try {
-    parser = new Busboy({ headers: { 'content-type': type }, limits: { fieldSize: maxBytes } });
+    parser = new Busboy({ headers: { 'content-type': type }, limits: { fieldSize: 64 * 1024 } });
   } catch {
     source.destroy();
     throw invalidForm();

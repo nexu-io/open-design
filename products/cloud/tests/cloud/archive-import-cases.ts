@@ -14,6 +14,7 @@ import { sha256Hex } from '../../src/studio/etag.ts';
 import { createArchivesRouter } from '../../src/routes/archives.ts';
 import { archiveImportTiming } from '../../src/routes/archive-import-timing.ts';
 import { createLogger } from '../../src/infra/logger.ts';
+import { StorageService } from '../../src/infra/storage.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
 import type { createHarness as createFixture } from './version-optimistic-lock.test.ts';
 
@@ -160,6 +161,112 @@ export function registerArchiveImportCases(createHarness: typeof createFixture) 
     assert.equal(result.imported.length, 1);
     assert.deepEqual(phases, ['lookup', 'unzip', 'validate', 'create', 'storage', 'create']);
   });
+
+  it('cancels the storage request when the import deadline expires', async t => {
+    const h = createHarness();
+    const storage = new StorageService({
+      bucket: 'test-bucket', region: 'us-east-1', endpoint: 'http://localhost:9000',
+      accessKeyId: 'test', secretAccessKey: 'test',
+    });
+    t.after(() => storage.close());
+    h.storage.putBlobIfAbsent = storage.putBlobIfAbsent.bind(storage);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const signals: AbortSignal[] = [];
+    t.mock.method(storage.internalClient, 'send', async (command: object, options: { abortSignal: AbortSignal }) => {
+      signals.push(options?.abortSignal);
+      if (command.constructor.name === 'HeadObjectCommand') return { ContentLength: 0 };
+      t.mock.timers.tick(10 * 60_000);
+      return {};
+    });
+    await assert.rejects(h.archives.importProjects(h.authA, {
+      requestId: randomUUID(),
+      zipBytes: buildProjectZip(new Map([['index.html', Buffer.alloc(300 * 1024)]])),
+    }), { code: 'SERVICE_UNAVAILABLE', status: 503, retryable: true });
+    assert.deepEqual(signals.map(signal => signal?.aborted), [true, true]);
+    assert.equal(h.pgClient.rows('projects').length, 0);
+  });
+
+  it('rolls back a project when its transaction crosses the import deadline', async t => {
+    const h = createHarness();
+    const input = {
+      requestId: randomUUID(),
+      zipBytes: buildProjectZip(new Map([['index.html', Buffer.from('html')]])),
+    };
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const query = h.pgClient.query.bind(h.pgClient);
+    const queries = t.mock.method(h.pgClient, 'query', async (...args: Parameters<typeof query>) => {
+      const result = await query(...args);
+      if (h.pgClient.rows('projects').length) t.mock.timers.tick(10 * 60_000);
+      return result;
+    });
+    await assert.rejects(h.archives.importProjects(h.authA, input), {
+      code: 'SERVICE_UNAVAILABLE', status: 503, retryable: true,
+    });
+    queries.mock.restore();
+    assert.ok(h.pgClient.trace.includes('SQL:ROLLBACK'));
+    for (const table of ['projects', 'sessions', 'workspace_blobs', 'idempotency_receipts']) {
+      assert.equal(h.pgClient.rows(table).length, 0, table);
+    }
+    assert.equal((await h.archives.importProjects(h.authA, input)).imported.length, 1);
+  });
+
+  for (const expireAfter of [1, 2]) {
+    it(`stops at the deadline after project ${expireAfter} and reuses committed projects on retry`, async t => {
+      const h = createHarness();
+      const manifest = { projects: [{ folder: 'a', title: 'A' }, { folder: 'b', title: 'B' }] };
+      const input = {
+        requestId: randomUUID(),
+        zipBytes: buildProjectZip(new Map([
+          [ARCHIVE_MANIFEST_NAME, Buffer.from(JSON.stringify(manifest))],
+          ['a/index.html', Buffer.from('a')], ['b/index.html', Buffer.from('b')],
+        ])),
+      };
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const create = h.workspace.createProject.bind(h.workspace);
+      const calls = t.mock.method(h.workspace, 'createProject', async (...args: Parameters<typeof create>) => {
+        const result = await create(...args);
+        if (h.pgClient.rows('projects').length === expireAfter) t.mock.timers.tick(10 * 60_000);
+        return result;
+      });
+      await assert.rejects(h.archives.importProjects(h.authA, input), {
+        code: 'SERVICE_UNAVAILABLE', status: 503, retryable: true,
+      });
+      assert.equal(calls.mock.callCount(), expireAfter);
+      calls.mock.restore();
+      const [first] = h.pgClient.rows('projects');
+      assert.equal(first.title, 'A');
+      const retry = await h.archives.importProjects(h.authA, input);
+      assert.equal(retry.replayed, expireAfter === 2);
+      assert.equal(retry.imported[0].projectId, first.id);
+      assert.deepEqual(retry.imported.map(p => p.title), ['A', 'B']);
+      assert.equal(h.pgClient.rows('projects').length, 2);
+      assert.equal((await h.archives.importProjects(h.authA, input)).replayed, true);
+    });
+
+    it(`stops after blob upload ${expireAfter} at the deadline without committing an incomplete project`, async t => {
+      const h = createHarness();
+      const input = {
+        requestId: randomUUID(),
+        zipBytes: buildProjectZip(new Map([['index.html', Buffer.from('html')], ['lib.js', Buffer.from('js')]])),
+      };
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const put = h.storage.putBlobIfAbsent.bind(h.storage);
+      const uploads = t.mock.method(h.storage, 'putBlobIfAbsent', async (...args: Parameters<typeof put>) => {
+        const result = await put(...args);
+        if (h.storage.objects.size === expireAfter) t.mock.timers.tick(10 * 60_000);
+        return result;
+      });
+      await assert.rejects(h.archives.importProjects(h.authA, input), {
+        code: 'SERVICE_UNAVAILABLE', status: 503, retryable: true,
+      });
+      assert.equal(uploads.mock.callCount(), expireAfter);
+      assert.equal(h.pgClient.rows('projects').length, 0);
+      assert.equal(h.pgClient.rows('sessions').length, 0);
+      assert.equal(h.pgClient.rows('idempotency_receipts').length, 0);
+      uploads.mock.restore();
+      assert.equal((await h.archives.importProjects(h.authA, input)).imported.length, 1);
+    });
+  }
 
   it('imports HTML without traversing the DOM or parsing mounted documents', async () => {
     const h = createHarness();
