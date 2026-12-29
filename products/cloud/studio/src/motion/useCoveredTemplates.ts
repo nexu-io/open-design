@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GalleryTemplate, TemplatePage } from '../../../shared/catalog';
+import { hasValidCatalogPageEnvelope } from '../../../shared/catalog-page-envelope';
 import { readSwrCache, writeSwrCache } from './swrCache';
 import { motionApi } from './useWorkspace';
 
@@ -41,12 +42,7 @@ export function validTemplatePage(
     catalogReady?: unknown;
   } | null | undefined,
 ): boolean {
-  return Boolean(page && typeof page === 'object')
-    && (page!.warning == null || typeof page!.warning === 'string')
-    && (page!.catalogVersion == null || typeof page!.catalogVersion === 'string')
-    && (page!.total == null || (typeof page!.total === 'number' && Number.isFinite(page!.total) && page!.total >= 0))
-    && (page!.catalogReady == null || typeof page!.catalogReady === 'boolean')
-    && validTemplateItems(page!.items);
+  return hasValidCatalogPageEnvelope(page) && validTemplateItems(page?.items);
 }
 
 export function readCachedCoveredTemplates(locale: string, covered = true): CoveredTemplatesSnapshot | null {

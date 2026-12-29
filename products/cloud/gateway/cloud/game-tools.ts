@@ -635,7 +635,16 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
       if (!projects) throw fail('Conversation projects are unavailable.', 503, 'projects_unavailable');
       if (!shelf) throw fail('Shelf storage is not configured', 503, 'shelf_unavailable');
       const table = projects.forOwner(owner);
-      const games = gameProjectsFor((await storeFor(owner)).directory);
+      const store = await storeFor(owner);
+      const games = gameProjectsFor(store.directory);
+      const chatRefShareId = claims.chatId
+        ? (
+            await superAgentConversations(store)
+              .get(claims.chatId)
+              // fail-open: missing chat metadata must not block game creation
+              .catch(() => null)
+          )?.refShareId
+        : undefined;
       let created;
       let alreadyExists = false;
       if (call.action === 'duplicate') {
@@ -645,12 +654,20 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
         const mountedList = await table.list(claims.chatId);
         const source = mountedList.find(project => project.studio === 'game' && project.projectId === sourceId);
         if (!source) throw await notMountedError(owner, claims.chatId, 'game', sourceId, mountedList);
-        created = await games.remix(sourceId, { requestId });
+        created = await games.remix(sourceId, {
+          requestId,
+          ...(chatRefShareId ? { refShareId: chatRefShareId } : {}),
+        });
       } else {
         if (!claims.chatId || !claims.turnId) throw fail('Invalid turn claims', 400, 'INVALID_TURN');
         const { title, prompt, ...brief } = call.fields ?? {};
         const turnCreated = await games.createForTurn(
-          { ...brief, prompt: prompt ?? title ?? '', multiplayer: false } as never,
+          {
+            ...brief,
+            prompt: prompt ?? title ?? '',
+            multiplayer: false,
+            ...(chatRefShareId ? { refShareId: chatRefShareId } : {}),
+          } as never,
           title,
           { turnKey: turnCreateKey(claims.chatId, claims.turnId), callerRequestId: call.requestId, waitMs: turnCreateWaitMs },
         );

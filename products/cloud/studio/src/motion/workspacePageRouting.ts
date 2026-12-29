@@ -193,9 +193,9 @@ export function readWorkspacePage(search: string, hash = '', pathname = '', capa
       : findLandingScene('text-to-image'))
     : undefined;
   const landing = page === 'create' ? findLandingScene(sceneId, capabilities) : legacyDesignImage;
-  const home = Boolean(!landing && !isAudioTab && studioKind && hasStudioHome(studioKind) && query.get('home') === '1');
+  const home = Boolean(!landing && studioKind && hasStudioHome(studioKind) && query.get('home') === '1');
   const studio: StudioDestination | null = landing ? sceneDestination(landing, null, model)
-    : studioKind ? { ...studioDestination(studioKind, extendedSoundTab?.backingScene ?? sceneId, model, capabilities), ...(home ? { home: true as const } : {}), ...(isAudioTab ? { mediaTab: true as const } : {}) } : null;
+    : studioKind ? { ...studioDestination(studioKind, extendedSoundTab?.backingScene ?? sceneId, model, capabilities), ...(home ? { home: true as const } : {}), ...(isAudioTab && !home ? { mediaTab: true as const } : {}) } : null;
   const templates = query.get('templates') === '1';
   const workspaceRail = query.get('entry') === 'workspace'
     && (templates || page === 'explore' || page === 'model-hub' || page === 'skills' || page === 'mcp' || cinemaLanding || studio?.studio.surface === 'media');
@@ -530,7 +530,8 @@ export function workspacePageHref(
     } else if (page.studio.mediaTab) {
       url.pathname = `/${encodeURIComponent(page.studio.scene.modality)}/${encodeURIComponent(soundSegment)}`;
     } else if (page.studio.studio.id === 'sound') {
-      url.pathname = page.studio.home ? '/sound' : `/sound/${encodeURIComponent(soundSegment)}`;
+      url.pathname = page.studio.home ? '/audio' : `/audio/${encodeURIComponent(soundSegment)}`;
+      if (page.studio.home) url.searchParams.set('home', '1');
     } else if (page.studio.studio.id === 'cinema') {
       url.pathname = `/cinema/${encodeURIComponent(page.studio.scene.id)}`;
     } else if (page.studio.studio.surface === 'techniques') {

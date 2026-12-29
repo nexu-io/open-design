@@ -160,6 +160,16 @@ export type CapabilityResourceRef =
       tags?: string[];
     }
   | {
+      kind: 'social-template';
+      id: string;
+      title: string;
+      subtitle?: string;
+      previewUrl?: string;
+      uploadLabel?: string;
+      submitHint?: string;
+      tags?: string[];
+    }
+  | {
       kind: 'design-template';
       id: string;
       title: string;
@@ -267,6 +277,8 @@ export type SuperAgentHandoffPayload = {
   modelId?: string;
   title?: string;
   autoSend?: boolean;
+  /** Keep any user-typed text already in the composer when seeding this handoff draft. */
+  preserveExistingText?: boolean;
   /** Caller-owned idempotency key for deduplicating new-chat sends and manual retries. */
   requestId?: string;
   /** Submit a new game brief through the Game Studio composer, reusing this key after sign-in. */
@@ -297,6 +309,17 @@ export function capabilityRefToAttachment(ref: CapabilityResourceRef): SuperAgen
         title: ref.title,
         ...(ref.subtitle ? { subtitle: ref.subtitle } : {}),
         ...(ref.previewUrl ? { previewUrl: ref.previewUrl } : {}),
+        ...(ref.tags ? { tags: ref.tags } : {}),
+      };
+    case 'social-template':
+      return {
+        id: ref.id,
+        kind: 'social-template',
+        title: ref.title,
+        ...(ref.subtitle ? { subtitle: ref.subtitle } : {}),
+        ...(ref.previewUrl ? { previewUrl: ref.previewUrl } : {}),
+        ...(ref.uploadLabel ? { uploadLabel: ref.uploadLabel } : {}),
+        ...(ref.submitHint ? { submitHint: ref.submitHint } : {}),
         ...(ref.tags ? { tags: ref.tags } : {}),
       };
     case 'design-template':
@@ -397,6 +420,14 @@ export function buildResourceMcpPrompt(
         localeLine || null,
       ].filter(Boolean).join('\n');
     }
+    case 'social-template':
+      return [
+        `Use OpenDesign MCP tools to create a vertical social video based on template "${ref.title}" (${ref.id}).`,
+        `1. Read the template recipe with opendesign_catalog(kind="templates", action="get", studio="motion", category="social-viral", id="${ref.id}").`,
+        '2. Follow its instructions, guardrails, and photo-routing rules verbatim using opendesign_discover and opendesign_capability_run, then present the output via opendesign_present.',
+        customPrompt ? `Brief: ${customPrompt}` : null,
+        localeLine || null,
+      ].filter(Boolean).join('\n');
     case 'design-template':
       return [
         `Use OpenDesign MCP tools to create a Design Studio project from template "${ref.title}" (${ref.id}).`,
@@ -532,6 +563,8 @@ function defaultModeForRef(ref: CapabilityResourceRef): SuperAgentHandoffPayload
       return 'design';
     case 'motion-template':
       return 'motion';
+    case 'social-template':
+      return undefined;
     case 'skill':
       return inferSkillMode(ref);
     case 'game-project':
@@ -549,6 +582,8 @@ function buildCompactResourceDirective(ref: CapabilityResourceRef): string {
   switch (ref.kind) {
     case 'motion-template':
       return `Use Motion Studio template "${ref.title}" (id="${ref.id}"). Read workflow "${ref.workflow || 'template'}" if needed, build an editable Motion project inspired by this template, and present it with opendesign_present(target="artifact", studio="motion", ...).`;
+    case 'social-template':
+      return `Use social-viral video template "${ref.title}" (id="${ref.id}"). Call opendesign_catalog(kind="templates", action="get", studio="motion", category="social-viral", id="${ref.id}") first and follow its authoritative recipe and guardrails verbatim.`;
     case 'design-template':
       return `Use Design Studio template "${ref.title}" (id="${ref.id}", scenario="${ref.scenario || 'prototype'}"). Create the design project from it with opendesign_project_write(action="create", studio="design", requestId=<a new ID>, title, scenario="${ref.scenario || 'prototype'}", templateId="${ref.id}"), edit the project's files, and present the finished design project.`;
     case 'skill': {
@@ -591,6 +626,7 @@ export function buildSuperAgentHandoff(
     motionOptions?: SuperAgentMotionHandoffOptions;
     locale?: string;
     autoSend?: boolean;
+    preserveExistingText?: boolean;
     newChat?: boolean;
     initialArtifact?: Partial<SuperAgentArtifact>;
   } = {},
@@ -621,6 +657,10 @@ export function buildSuperAgentHandoff(
         prompt = zh
           ? `基于「${ref.title}」模板制作一个动效视频。`
           : `Create a motion video based on "${ref.title}".`;
+        break;
+      case 'social-template':
+        // Social templates keep the user's optional creative note (or blank for default recipe).
+        prompt = '';
         break;
       case 'design-template':
         prompt = zh
@@ -690,6 +730,7 @@ export function buildSuperAgentHandoff(
     ...(options.motionOptions ? { motionOptions: options.motionOptions } : {}),
     title: ref.title,
     autoSend: options.autoSend,
+    ...(options.preserveExistingText ? { preserveExistingText: true } : {}),
     ...(options.newChat !== undefined ? { newChat: options.newChat } : {}),
   };
 }

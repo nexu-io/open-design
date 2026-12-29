@@ -1994,5 +1994,10 @@
   "Interactive 3D WebGL Hero Canvas": "Etkileşimli 3D WebGL Hero Tuvali",
   "Loading interactive 3D WebGL hero template…": "Etkileşimli 3D WebGL hero şablonu yükleniyor…",
   "Your **Interactive 3D WebGL Canvas** is live on the right—move your pointer across the stage to test the real-time shader response, then tune colors and motion for your brand.": "**Etkileşimli 3D WebGL Tuvaliniz** sağda yayında — gerçek zamanlı gölgelendirici tepkisini test etmek için imleci gezdirin, ardından renk ve hareketi markanıza göre ayarlayın.",
-  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "Bu etkileşimli 3D WebGL sahnesini marka renklerim, başlığım ve hareket hissimle özelleştir."
+  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "Bu etkileşimli 3D WebGL sahnesini marka renklerim, başlığım ve hareket hissimle özelleştir.",
+  "Viral on Social": "Sosyal Medya Viral",
+  "Social template": "Sosyal şablon",
+  "Creative notes (optional)": "Yaratıcı notlar (isteğe bağlı)",
+  "Leave blank to follow the template, or describe your twist": "Şablonu takip etmek için boş bırakın veya kendi dokunuşunuzu yazın",
+  "Create a video using the “{title}” template.": "“{title}” şablonunu kullanarak bir video oluştur."
 }

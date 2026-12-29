@@ -188,7 +188,7 @@ it('keeps only unambiguous Studio navigation that AMR accepts', () => {
   expect(billingReturnPage('/models/fal%3Afal-ai%2Fsuno%2Fv4')).toBe('/models/fal:fal-ai/suno/v4');
   expect(billingReturnPage('/models/opendesign%3Aseedream-5.5')).toBe('/models/opendesign:seedream-5.5');
   expect(billingReturnPage('/models/gemini-4.0')).toBe('/models/gemini-4.0');
-  expect(billingReturnPage('/zh-CN/models/nano-banana-3')).toBe('/models/hub/nano-banana-3');
+  expect(billingReturnPage('/zh-CN/models/nano-banana-3')).toBe('/model-hub/nano-banana-3');
   for (const page of ['//evil.example/x', 'https://evil.example/', '/game/../login', '/game%2f..%2flogin',
     '/game/a%5cb', '/game/%E0%A4%A', '/game/./x', '/models/a%2Fb.json', '/settings/login', '/settings/oidc', '/subscription', '/pricing', '/pricing/extra', '/pricing/team', '/ja/pricing', '/zh-cn/pricing', '/plugins', '/404']) {
     expect(billingReturnPage(page), page).toBeUndefined();

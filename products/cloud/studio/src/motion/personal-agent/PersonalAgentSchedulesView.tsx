@@ -19,9 +19,10 @@ type ScheduleFilterTab = 'suggested' | 'active' | 'paused' | 'completed';
 
 export type PersonalAgentSchedulesViewProps = {
   schedules: PersonalAgentScheduledTask[];
+  guestEmpty?: React.ReactNode;
   composerOpen?: boolean;
   onToggleComposer?: (open: boolean) => void;
-  onCreate: (input: PersonalAgentScheduleCreateInput) => Promise<void>;
+  onCreate: (input: PersonalAgentScheduleCreateInput) => Promise<boolean | void>;
   onUpdate: (id: string, patch: PersonalAgentSchedulePatchInput) => Promise<void>;
   onRunNow: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -44,6 +45,7 @@ function formatShortTime(iso: string | null | undefined, locale?: string): strin
 
 export function PersonalAgentSchedulesView({
   schedules,
+  guestEmpty,
   composerOpen: controlledComposerOpen,
   onToggleComposer,
   onCreate,
@@ -91,13 +93,14 @@ export function PersonalAgentSchedulesView({
     if (!cleanTitle || submitting) return;
     setSubmitting(true);
     try {
-      await onCreate({
+      const saved = await onCreate({
         title: cleanTitle,
         description: kind === 'creative_task' ? t('Run Agent task') : t('Workspace briefing'),
         prompt: cleanPrompt,
         cadence,
         kind,
       });
+      if (saved === false) return;
       setTitle('');
       setPrompt('');
       setCreateOpen(false);
@@ -110,7 +113,7 @@ export function PersonalAgentSchedulesView({
   const handleAddPreset = async (presetId: string) => {
     setBusyId(presetId);
     try {
-      await onCreate({ presetId });
+      if (await onCreate({ presetId }) === false) return;
       setFilterTab('active');
     } finally {
       setBusyId(null);
@@ -125,6 +128,26 @@ export function PersonalAgentSchedulesView({
       setBusyId(null);
     }
   };
+
+  const cloudNotice = (
+    <div className="om-pa-cloud-notice" role="status">
+      <RemixIcon name="time-line" size={15} />
+      <span>
+        {t('Scheduled automation is read-only in cloud Phase 1. Automated background runs roll out in Phase 2.')}
+      </span>
+    </div>
+  );
+
+  if (guestEmpty) {
+    return (
+      <div className="om-pa-view-scroll">
+        <div className="om-pa-view-column">
+          {cloudNotice}
+          {guestEmpty}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="om-pa-view-scroll">
@@ -147,12 +170,7 @@ export function PersonalAgentSchedulesView({
           </Tooltip>
         </div>
 
-        <div className="om-pa-cloud-notice" role="status">
-          <RemixIcon name="time-line" size={15} />
-          <span>
-            {t('Scheduled automation is read-only in cloud Phase 1. Automated background runs roll out in Phase 2.')}
-          </span>
-        </div>
+        {cloudNotice}
 
         {createOpen && (
           <form className="om-pa-sched-sheet" onSubmit={(e) => void handleSubmit(e)}>

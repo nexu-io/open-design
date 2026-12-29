@@ -14,10 +14,6 @@ export const SIDEBAR_STUDIO_ORDER: readonly string[] = [
   'tv',
   'motion',
   'game',
-  'cinema',
-  'shorts',
-  'marketing',
-  'explainer',
 ];
 
 export const SIDEBAR_STUDIO_LABELS: Partial<Record<string, string>> = {

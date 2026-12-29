@@ -125,8 +125,15 @@
   color: var(--motion-neutral-n11);
 }
 /* Keep the poster and the first video frame at the same scale during the fade. */
-.om-home-template-group[data-category="video"] .om-home-template-card:hover .om-hub-showcase-media img {
+.om-home-template-group[data-category="video"] .om-home-template-card:hover .om-hub-showcase-media img,
+.om-home-template-group[data-category="social"] .om-home-template-card:hover .om-hub-showcase-media img {
   transform: none;
+}
+.om-home-template-group[data-category="social"] .om-home-template-card .om-hub-showcase-media {
+  aspect-ratio: 9 / 16;
+}
+.om-home-template-group[data-category="social"] .om-home-template-skeleton {
+  aspect-ratio: 9 / 16;
 }
 .om-home-template-grid .om-home-template-skeleton {
   position: relative;

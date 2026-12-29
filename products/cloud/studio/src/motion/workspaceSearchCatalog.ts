@@ -6,9 +6,10 @@ export type StudioSearchCatalogOptions = {
   studios?: readonly CreativeStudio[];
 };
 
-// When multiple catalog entries share a localized label (e.g. `ads` and legacy
-// `marketing` both display as "Marketing Studio"), prefer the primary Ads
-// ScenarioHub destination while keeping colliding IDs searchable as aliases.
+// Deprecated low-traffic studios stay in `creativeStudios` as internal descriptors but are excluded from search.
+// Legacy `marketing` merges into `ads` ("Marketing Studio") as a searchable alias when OpenAds is enabled.
+const DEPRECATED_SEARCH_STUDIO_IDS = new Set<string>(['3d', 'shorts', 'explainer', 'cinema']);
+
 const studioCollisionPriority: Readonly<Record<string, number>> = {
   ads: 2,
   marketing: 1,
@@ -19,7 +20,10 @@ export function prepareStudioSearchCatalog(
   options: StudioSearchCatalogOptions = {},
 ) {
   const { openAdsEnabled = true, studios = creativeStudios } = options;
-  const eligible = studios.filter(studio => openAdsEnabled || studio.id !== 'ads');
+  const eligible = studios.filter(
+    studio => !DEPRECATED_SEARCH_STUDIO_IDS.has(studio.id)
+      && (openAdsEnabled || (studio.id !== 'ads' && studio.id !== 'marketing')),
+  );
   const byLabel = new Map<string, { winner: CreativeStudio; index: number; aliases: Set<string> }>();
   const items: CreativeStudio[] = [];
 

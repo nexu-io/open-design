@@ -4,6 +4,11 @@
  * sign-in page links move under the public prefixes. While the merged origin is configured, documents that let the
  * application frame them also let the merged host frame them. With the switches off it is not installed at all.
  */
+import {
+  isDeprecatedMergedStudioPath,
+  isDeprecatedMergedStudioSegment,
+  isStudioDesignHtmlScenarioPath,
+} from '../../shared/legacy-redirects.ts';
 import { internalStudioPath, mergedStudioPath } from '../../shared/merged-studio-path.ts';
 import { normalizeHostForOrigin, resolveIncomingRequestHost } from '../infra/request-host.ts';
 import type { HttpBindings } from '@hono/node-server';
@@ -253,11 +258,27 @@ export function installMergedSite<E extends Env>(app: Hono<E>, config: MergedSit
       url.pathname = internal;
       return dispatch(translatedRequest(request, url, request.headers), ...args);
     }
-    const relative = url.pathname.startsWith(prefix + '/') ? url.pathname.slice(prefix.length) : url.pathname;
+    const isPrefixed = url.pathname.startsWith(prefix + '/');
+    const relative = isPrefixed ? url.pathname.slice(prefix.length) : url.pathname;
     if (documentRequest && relative.startsWith('/studios/')) {
-      const canonical = mergedStudioPath(relative);
-      if (canonical !== relative) {
-        return new Response(null, { status: 302, headers: { Location: prefix + canonical + url.search, 'Cache-Control': 'no-store' } });
+      // Skip the pre-Hono /studios/* rewrite for unconditional Tier A deprecated/legacy studio redirects
+      // (and prefixed /studio/studios/design/<htmlScenario>) so Hono resolves them in a single hop.
+      if (isDeprecatedMergedStudioPath(relative)) {
+        if (!isPrefixed) {
+          if (relative.startsWith('//')) return new Response(null, { status: 400 });
+          url.pathname = relative;
+          return dispatch(translatedRequest(request, url, request.headers), ...args);
+        }
+      } else if (isPrefixed && isStudioDesignHtmlScenarioPath(relative)) {
+        // Fall through to the prefixed dispatch below so Hono redirects in 1 hop when design flags are enabled.
+      } else {
+        const studioSeg = relative.slice('/studios/'.length).split('/', 1)[0];
+        if (!isDeprecatedMergedStudioSegment(studioSeg)) {
+          const canonical = mergedStudioPath(relative);
+          if (canonical !== relative) {
+            return new Response(null, { status: 302, headers: { Location: prefix + canonical + url.search, 'Cache-Control': 'no-store' } });
+          }
+        }
       }
     }
     if (url.pathname !== prefix && !url.pathname.startsWith(prefix + '/')) return new Response(null, { status: 404 });

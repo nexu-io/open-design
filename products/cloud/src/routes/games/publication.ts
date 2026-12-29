@@ -432,11 +432,24 @@ export function gameFileRoutes(
 
 export function webPublicationRoutes(
   service: GameWebPublishService | MotionWebPublishService | DesignWebPublishService, auth: MiddlewareHandler<AuthEnv>,
-  gate?: { approvals: PublishApprovals; origin: string; kind: 'motion' | 'game' | 'design' },
+  gate?: {
+    approvals: PublishApprovals;
+    origin: string;
+    kind: 'motion' | 'game' | 'design';
+    resolveShareShellBaseUrl?: (request: Request) => string | undefined;
+  },
 ) {
   const router = publicationRouter();
   router.use('/:id', gameRequestContext, auth);
-  router.get('/:id', async c => c.json(await service.status(getAuthContext(c), c.req.param('id'), c.req.query('revision')), 200, { 'Cache-Control': 'no-store' }));
+  const shellBaseFor = (request: Request) =>
+    gate?.kind === 'game' ? gate.resolveShareShellBaseUrl?.(request) : undefined;
+  router.get('/:id', async c => {
+    const shellBaseUrl = shellBaseFor(c.req.raw);
+    const result = shellBaseUrl && 'files' in service
+      ? await service.status(getAuthContext(c), c.req.param('id'), c.req.query('revision'), shellBaseUrl)
+      : await service.status(getAuthContext(c), c.req.param('id'), c.req.query('revision'));
+    return c.json(result, 200, { 'Cache-Control': 'no-store' });
+  });
   router.post('/:id', async c => {
     const payload = await c.req.text();
     let body;
@@ -460,26 +473,42 @@ export function webPublicationRoutes(
       throw new CloudError('INVALID_ARGUMENT', 'pinRevision requires a revision.');
     }
     let expectedPublication: string | undefined;
+    const shellBaseUrl = shellBaseFor(c.req.raw);
     if (gate && !isCloudPublishBrowserActor(actor, c.req.header('Authorization'))) {
       const approval = await requireCloudPublishApproval(gate.approvals, gate.origin, actor, gate.kind, id, mode, body.revision, body.approvalId,
-        () => service.approvalSelection(actor, id, mode, pinRevision ? expectedRevision : undefined));
+        () => (shellBaseUrl && 'files' in service
+          ? service.approvalSelection(actor, id, mode, pinRevision ? expectedRevision : undefined, shellBaseUrl)
+          : service.approvalSelection(actor, id, mode, pinRevision ? expectedRevision : undefined)));
       if (approval.required) return c.json(approval.required, 409, { 'Cache-Control': 'no-store' });
       expectedPublication = approval.expectedPublication;
       expectedRevision = approval.expectedRevision;
     }
-    return c.json(await service.change(actor, id, mode, expectedRevision, expectedPublication, pinRevision ? { pinRevision: true } : undefined));
+    const changeOptions = (pinRevision || (shellBaseUrl && 'files' in service))
+      ? { ...(pinRevision ? { pinRevision: true } : {}), ...(shellBaseUrl && 'files' in service ? { shellBaseUrl } : {}) }
+      : undefined;
+    return c.json(await service.change(actor, id, mode, expectedRevision, expectedPublication, changeOptions));
   });
   router.delete('/:id', async c => {
     const actor = getAuthContext(c);
     const id = c.req.param('id');
     let expectedPublication: string | undefined;
+    const shellBaseUrl = shellBaseFor(c.req.raw);
     if (gate && !isCloudPublishBrowserActor(actor, c.req.header('Authorization'))) {
       const approval = await requireCloudPublishApproval(gate.approvals, gate.origin, actor, gate.kind, id, 'stop', undefined, c.req.header('X-Publish-Approval-Id'),
-        () => service.approvalSelection(actor, id, 'stop'));
+        () => (shellBaseUrl && 'files' in service
+          ? service.approvalSelection(actor, id, 'stop', undefined, shellBaseUrl)
+          : service.approvalSelection(actor, id, 'stop')));
       if (approval.required) return c.json(approval.required, 409, { 'Cache-Control': 'no-store' });
       expectedPublication = approval.expectedPublication;
     }
-    return c.json(await service.change(actor, id, 'stop', undefined, expectedPublication));
+    return c.json(await service.change(
+      actor,
+      id,
+      'stop',
+      undefined,
+      expectedPublication,
+      shellBaseUrl && 'files' in service ? { shellBaseUrl } : undefined,
+    ));
   });
   return router;
 }
@@ -508,7 +537,7 @@ function buildShareTrackingSnippet(params: {
 }): string {
   const cfg = escapeInlineJson(params);
   // Deterministic script (no server-side random tokens) so frozen share HTML bytes stay stable across requests.
-  return `<script data-od-tracking-v2="1">(function(){try{if(navigator&&(navigator.doNotTrack==="1"||navigator.globalPrivacyControl===true))return;var C=${cfg};var uuid=function(){try{if(crypto&&crypto.randomUUID)return crypto.randomUUID();}catch(_){}return"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(ch){var r=Math.random()*16|0;return(ch==="x"?r:(r&3|8)).toString(16);});};var devId=uuid(),visId=uuid(),loadId=uuid(),t0=Date.now(),settled=false;var refKind=function(){var r=document.referrer||"";if(!r)return"direct";var l=r.toLowerCase();if(l.indexOf("open-design.ai")>=0)return"internal";if(l.indexOf("weixin")>=0||l.indexOf("wechat")>=0)return"wechat";if(l.indexOf("twitter.com")>=0||l.indexOf("x.com")>=0||l.indexOf("t.co")>=0)return"x";if(l.indexOf("discord")>=0)return"discord";if(l.indexOf("reddit.com")>=0)return"reddit";if(l.indexOf("google.")>=0||l.indexOf("bing.")>=0||l.indexOf("baidu.")>=0)return"search";return"other";};var qs=new URLSearchParams(location.search||"");var utm={};["utm_source","utm_medium","utm_campaign","utm_content","utm_term"].forEach(function(k){var v=qs.get(k);if(v)utm[k]=v.slice(0,128);});var locale=(navigator&&navigator.language)?String(navigator.language).slice(0,32):undefined;var tz;try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(_){}var utcOff=-new Date().getTimezoneOffset();var send=function(name,props,traceId){var pkt={event_id:uuid(),event_name:name,schema_version:${TRACKING_V2_SCHEMA_VERSION},occurred_at:new Date().toISOString(),emitter:"client",product:"${TRACKING_V2_PRODUCT}",surface:"cloud_web",studio:C.kind,work_type:C.workType||C.kind,device_id:devId,visit_id:visId,properties:props};if(traceId)pkt.trace_id=traceId;if(locale)pkt.locale=locale;if(tz)pkt.timezone=tz;if(typeof utcOff==="number"&&isFinite(utcOff))pkt.utc_offset_minutes=utcOff;try{fetch(C.trackUrl,{method:"POST",credentials:"omit",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({device_id:devId,events:[pkt]})}).catch(function(){});}catch(_){}};var pv=Object.assign({page:"share",share_id:C.slug,work_id:C.workId,is_owner_view:false,referrer_kind:refKind(),load_ms:typeof performance!=="undefined"?Math.max(0,Math.round(performance.now())):0},utm);send("page_viewed",pv);var finishLoad=function(outcome,code,cat){if(settled)return;settled=true;var p={load_id:loadId,work_id:C.workId,load_scene:"share_page",share_id:C.slug,is_owner_view:false,outcome:outcome,duration_ms:Math.max(0,Date.now()-t0)};if(code)p.failure_code=code;if(cat)p.failure_category=cat;send("work_load_finished",p,loadId);};if(document.readyState==="complete"){finishLoad("success");}else{window.addEventListener("load",function(){finishLoad("success");},{once:true});}window.addEventListener("error",function(){finishLoad("failure","runtime_error","product");},{once:true});window.addEventListener("pagehide",function(){finishLoad("cancelled");},{once:true});document.addEventListener("click",function(ev){var el=ev.target&&ev.target.closest?ev.target.closest("[data-od-share-cta],a[href]"):null;if(!el)return;var href=el.getAttribute("href")||"";var isCta=el.hasAttribute("data-od-share-cta")||href.indexOf(C.appOrigin)===0;if(!isCta)return;try{if(href){var u=new URL(href,C.appOrigin);u.searchParams.set("od_ref_share",C.slug);u.searchParams.set("od_ref_work",C.workId);el.setAttribute("href",u.toString());}}catch(_){}send("element_clicked",{page:"share",area:"share_page",element:"make_one_like_this",share_id:C.slug,work_id:C.workId,hook_id:"share_remix",entry_id:uuid()});},true);}catch(_){}})();</script>`;
+  return `<script data-od-tracking-v2="1">(function(){try{if(navigator&&(navigator.doNotTrack==="1"||navigator.globalPrivacyControl===true))return;var qs=new URLSearchParams(location.search||"");if(qs.get("od_shell")==="1")return;var C=${cfg};var uuid=function(){try{if(crypto&&crypto.randomUUID)return crypto.randomUUID();}catch(_){}return"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(ch){var r=Math.random()*16|0;return(ch==="x"?r:(r&3|8)).toString(16);});};var devId=uuid(),visId=uuid(),loadId=uuid(),t0=Date.now(),settled=false;var refKind=function(){var r=document.referrer||"";if(!r)return"direct";var l=r.toLowerCase();if(l.indexOf("open-design.ai")>=0)return"internal";if(l.indexOf("weixin")>=0||l.indexOf("wechat")>=0)return"wechat";if(l.indexOf("twitter.com")>=0||l.indexOf("x.com")>=0||l.indexOf("t.co")>=0)return"x";if(l.indexOf("discord")>=0)return"discord";if(l.indexOf("reddit.com")>=0)return"reddit";if(l.indexOf("google.")>=0||l.indexOf("bing.")>=0||l.indexOf("baidu.")>=0)return"search";return"other";};var utm={};["utm_source","utm_medium","utm_campaign","utm_content","utm_term"].forEach(function(k){var v=qs.get(k);if(v)utm[k]=v.slice(0,128);});var locale=(navigator&&navigator.language)?String(navigator.language).slice(0,32):undefined;var tz;try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(_){}var utcOff=-new Date().getTimezoneOffset();var send=function(name,props,traceId){var pkt={event_id:uuid(),event_name:name,schema_version:${TRACKING_V2_SCHEMA_VERSION},occurred_at:new Date().toISOString(),emitter:"client",product:"${TRACKING_V2_PRODUCT}",surface:"cloud_web",studio:C.kind,work_type:C.workType||C.kind,device_id:devId,visit_id:visId,properties:props};if(traceId)pkt.trace_id=traceId;if(locale)pkt.locale=locale;if(tz)pkt.timezone=tz;if(typeof utcOff==="number"&&isFinite(utcOff))pkt.utc_offset_minutes=utcOff;try{fetch(C.trackUrl,{method:"POST",credentials:"omit",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({device_id:devId,events:[pkt]})}).catch(function(){});}catch(_){}};var pv=Object.assign({page:"share",share_id:C.slug,work_id:C.workId,is_owner_view:false,referrer_kind:refKind(),load_ms:typeof performance!=="undefined"?Math.max(0,Math.round(performance.now())):0},utm);send("page_viewed",pv);var finishLoad=function(outcome,code,cat){if(settled)return;settled=true;var p={load_id:loadId,work_id:C.workId,load_scene:"share_page",share_id:C.slug,is_owner_view:false,outcome:outcome,duration_ms:Math.max(0,Date.now()-t0)};if(code)p.failure_code=code;if(cat)p.failure_category=cat;send("work_load_finished",p,loadId);};if(document.readyState==="complete"){finishLoad("success");}else{window.addEventListener("load",function(){finishLoad("success");},{once:true});}window.addEventListener("error",function(){finishLoad("failure","runtime_error","product");},{once:true});window.addEventListener("pagehide",function(){finishLoad("cancelled");},{once:true});document.addEventListener("click",function(ev){var el=ev.target&&ev.target.closest?ev.target.closest("[data-od-share-cta],a[href]"):null;if(!el)return;var href=el.getAttribute("href")||"";var isCta=el.hasAttribute("data-od-share-cta")||href.indexOf(C.appOrigin)===0;if(!isCta)return;try{if(href){var u=new URL(href,C.appOrigin);u.searchParams.set("od_ref_share",C.slug);u.searchParams.set("od_ref_work",C.workId);el.setAttribute("href",u.toString());}}catch(_){}send("element_clicked",{page:"share",area:"share_page",element:"make_one_like_this",share_id:C.slug,work_id:C.workId,hook_id:"share_remix",entry_id:uuid()});},true);}catch(_){}})();</script>`;
 }
 
 function injectShareTrackingIntoHtml(html: Buffer, snippet: string): Buffer {
@@ -745,6 +774,7 @@ export function publicPreviewRoutes(
     rateLimiter?: WindowedRateLimiter;
     trustProxyHops?: number;
     analyticsEndpoint?: string;
+    extraFrameAncestors?: readonly string[];
     shareTrackLimits?: {
       perIpPerMin?: number;
       perSlugPerMin?: number;
@@ -991,6 +1021,9 @@ export function publicPreviewRoutes(
     }
     const scopedScripts = kind === 'motion' ? assets : assets + ' ' + GAME_CDN_ORIGINS;
     const analyticsConnect = kind === 'game' && analyticsEndpoint ? ` ${analyticsEndpoint}` : '';
+    const frameAncestors = Array.from(
+      new Set([appOrigin, ...(options?.extraFrameAncestors ?? [])].filter(Boolean)),
+    ).join(' ');
     const csp = kind === 'design'
       ? [
           'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads',
@@ -1004,7 +1037,7 @@ export function publicPreviewRoutes(
           'frame-src about: blob: data:',
           `worker-src blob: ${assets}`,
           "base-uri 'none'",
-          `frame-ancestors 'self' ${appOrigin}`,
+          `frame-ancestors 'self' ${frameAncestors}`,
         ].join('; ')
       : [
           kind === 'motion' ? 'sandbox allow-scripts' : 'sandbox allow-scripts allow-pointer-lock', "default-src 'none'",
@@ -1012,7 +1045,7 @@ export function publicPreviewRoutes(
           `style-src 'unsafe-inline' ${assets}`, `img-src data: blob: ${assets}`, `media-src blob: data: ${assets}`,
           `font-src data: ${assets}`, `connect-src blob: data: ${scopedScripts}${analyticsConnect}`,
           ...(kind === 'motion' ? ['frame-src about: blob:', `worker-src blob: ${assets}`] : []),
-          "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self' ${appOrigin}`,
+          "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self' ${frameAncestors}`,
         ].join('; ');
     const cacheableGameShare = kind === 'game' && !trackingDegraded;
     const cacheHeaders = cacheableGameShare ? GAME_SHARE_CACHE_HEADERS : SHARE_NO_STORE_HEADERS;
