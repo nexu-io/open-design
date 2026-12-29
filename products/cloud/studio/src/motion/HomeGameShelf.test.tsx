@@ -653,4 +653,49 @@ describe('HomeGameShelf component', () => {
     expect(catalogSpy).toHaveBeenCalledTimes(3);
     expect(board.textContent).toContain('Local English Earner');
   });
+
+  it('does not launch a duplicate catalog request if reactivated while initial fetch is still in flight', async () => {
+    setCachedCloudDisklessMode(true);
+    const portraitEarner = makeGame({
+      id: 'inflight-earner',
+      title: 'Inflight Earner',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+    let resolveCatalog!: (value: { games: GameCard[]; templateSource?: 'prism' }) => void;
+    const catalogSpy = vi.spyOn(gameApi, 'catalog').mockImplementation(
+      () => new Promise(resolve => { resolveCatalog = resolve; }),
+    );
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <HomeGameShelf active={true} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <HomeGameShelf active={false} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <HomeGameShelf active={true} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveCatalog({ games: [portraitEarner], templateSource: 'prism' });
+      await Promise.resolve();
+    });
+    const board = container.querySelector('.om-home-game-board')!;
+    expect(board.textContent).toContain('Inflight Earner');
+  });
 });

@@ -42,6 +42,7 @@ export function useExploreMarketGameCatalog(
   const { active = true, loadLocalFallback = defaultLocalFallback } = options;
   const [catalog, setCatalog] = useState<GameCard[] | null>(null);
   const loadedLocaleRef = useRef<string | null>(null);
+  const inFlightRef = useRef(false);
   const abortRetriesRef = useRef<{ locale: string; count: number }>({ locale, count: 0 });
   const prevActiveRef = useRef(active);
   const loadLocalFallbackRef = useRef(loadLocalFallback);
@@ -59,7 +60,7 @@ export function useExploreMarketGameCatalog(
   useEffect(() => {
     const becameActive = active && !prevActiveRef.current;
     prevActiveRef.current = active;
-    if (becameActive && loadedLocaleRef.current !== locale) {
+    if (becameActive && !inFlightRef.current && loadedLocaleRef.current !== locale) {
       abortRetriesRef.current = { locale, count: 0 };
       setRetryNonce(count => count + 1);
     }
@@ -73,6 +74,7 @@ export function useExploreMarketGameCatalog(
 
     let isCurrent = true;
     const requestEpoch = getPrivateCacheEpoch();
+    inFlightRef.current = true;
 
     const updateCatalog = (entries: readonly GameCard[], preserveSameLocaleTemplates = false) => {
       if (!isCurrent) return;
@@ -100,16 +102,18 @@ export function useExploreMarketGameCatalog(
 
     void gameApi.catalog(locale).then(({ games, templateSource }) => {
       if (!isCurrent) return;
+      inFlightRef.current = false;
       abortRetriesRef.current = { locale, count: 0 };
       const marketGames = games.filter(isMarketGame);
       if (marketGames.length || templateSource === 'prism') {
-        loadedLocaleRef.current = marketGames.some(game => game.source === 'template') ? locale : null;
+        loadedLocaleRef.current = locale;
         updateCatalog([...communityGames, ...marketGames]);
       } else {
         applyFallback();
       }
     }).catch((error: unknown) => {
       if (!isCurrent) return;
+      inFlightRef.current = false;
       if (isAbortLikeError(error) && getPrivateCacheEpoch() !== requestEpoch) {
         // Another request's 401 or account transition superseded this read while in flight.
         // Schedule a bounded retry instead of locking the leaderboard onto community-only fallback.
@@ -122,7 +126,10 @@ export function useExploreMarketGameCatalog(
       applyFallback();
     });
 
-    return () => { isCurrent = false; };
+    return () => {
+      isCurrent = false;
+      inFlightRef.current = false;
+    };
   }, [locale, identity, retryNonce]);
 
   return catalog;
