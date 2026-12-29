@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+import { act, type ComponentProps } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { OPENTV_API_PREFIX } from '../../../packages/opentv-contracts';
+import { generationOptions } from '../../../shared/generation-options';
+import type { Model } from '../../../shared/gateway';
+import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
+import { ImageBillingNotice } from './ImageBillingNotice';
+
+const model: Model = {
+  provider: 'opendesign', id: 'opendesign:sample', modelId: 'sample', label: 'Sample',
+  source: 'live', modality: 'image', mode: 'text-to-image',
+  nativeOptions: { profiles: { generations: {
+    profiles: [{ aspect_ratio: '1:1', resolution: '1K' }, { aspect_ratio: '1:1', resolution: '4K' }],
+    default: { aspect_ratio: '1:1', resolution: '1K' },
+  } } },
+};
+const props: ComponentProps<typeof ImageBillingNotice> = {
+  model: { ...model, generationOptions: generationOptions(model) },
+  account: {
+    state: 'signed-in', consoleUrl: '', userId: 'viewer', imageResolutionLimits: { default: '4K' },
+    activeWorkspace: { id: 'internal', externalWorkspaceId: 'workspace', role: 'owner', name: '', slug: '' },
+  },
+  canEstimate: true, batchCount: 2,
+  draft: { advanced: '{}', values: { aspect_ratio: '1:1', resolution: '4K' } },
+};
+const paid = { exact: true, waived: false, batchCount: 2, costUsd: 0.125 };
+const neutral = 'Resolutions outside your plan are billed per use.';
+const request = vi.fn<typeof fetch>();
+let root: Root;
+let container: HTMLDivElement;
+const render = (changes: Partial<typeof props> = {}) =>
+  act(async () => root.render(<ImageBillingNotice {...props} {...changes} />));
+const advance = (ms = 350) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+beforeEach(() => {
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', request.mockReset());
+  container = document.createElement('div');
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  setCloudFeatureOverridesForTest(null);
+});
+
+it('debounces changes, sends only pricing inputs, and displays the server batch total even below the selector cap', async () => {
+  request.mockResolvedValue(Response.json(paid));
+  await render({ batchCount: 1 });
+  await advance(200);
+  await render();
+  await advance(200);
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toBe(neutral);
+  await advance();
+  expect(request).toHaveBeenCalledTimes(1);
+  const [url, init] = request.mock.calls[0]!;
+  expect(url).toBe(OPENTV_API_PREFIX + '/models/estimate');
+  expect(init).toMatchObject({ method: 'POST', headers: { 'x-od-workspace-id': 'workspace' } });
+  expect(JSON.parse(String(init?.body))).toEqual({
+    model: 'sample', nodeType: 'image', resolution: '4K', aspectRatio: '1:1', batchCount: 2,
+  });
+  expect(container.textContent).toContain('Pay as you go, about $0.125 total.');
+  await render({ draft: { advanced: '{}', values: {} } });
+  expect(container.textContent).toBe(neutral);
+  request.mockResolvedValue(Response.json({ ...paid, waived: true, costUsd: 0 }));
+  await advance();
+  expect(JSON.parse(String(request.mock.calls[1]![1]?.body)).resolution).toBe('1K');
+  expect(container.textContent).toBe('No extra charge for this generation.');
+});
+
+it('drops superseded replies and clears an expired price', async () => {
+  const late = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(late.promise);
+  await render();
+  await advance();
+  await render({ account: { ...props.account!, userId: 'other' } });
+  expect(request.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+  request.mockResolvedValue(Response.json({ ...paid, expiresAt: new Date(Date.now() + 1000).toISOString() }));
+  await advance();
+  await act(async () => late.resolve(Response.json({ ...paid, costUsd: 9 })));
+  expect(container.textContent).toContain('$0.125');
+  await advance(1000);
+  expect(container.textContent).toBe(neutral);
+});
+
+it.each([
+  { error: 'estimate_unavailable' }, { ...paid, exact: false }, { ...paid, waived: true },
+  { ...paid, expiresAt: '2000-01-01T00:00:00Z' }, { ...paid, batchCount: 1 }, { ...paid, costUsd: null },
+])('keeps a conditional notice for an unusable estimate %j', async quote => {
+  request.mockResolvedValue(Response.json(quote));
+  await render();
+  await advance();
+  expect(request).toHaveBeenCalledOnce();
+  expect(container.textContent).toBe(neutral);
+});
+
+it('does not estimate unsupported parameters, edits, missing accounts or deployments without the route', async () => {
+  await render({ draft: { ...props.draft, values: { ...props.draft.values, quality: 'high' } } });
+  await advance();
+  await render({ canEstimate: false });
+  await advance();
+  await render({ account: null });
+  await advance();
+  setCloudFeatureOverridesForTest({ opentvCloud: false });
+  await render();
+  await advance();
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toBe(neutral);
+});

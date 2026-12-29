@@ -91,6 +91,7 @@ it.each([true, false])('uses the hosted public offer for one sign-in action and 
     }} />));
     const cta = container.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
     expect(cta.textContent).toContain('Sign in for free images');
+    expect(container.querySelector('.om-image-billing-notice')).toBeNull();
     expect(container.querySelectorAll('.om-creation-submit-button')).toHaveLength(1);
     const picker = container.querySelector<HTMLButtonElement>('button[aria-label="Generation model"]')!;
     expect(picker.textContent).toContain('signup-image');
@@ -171,6 +172,7 @@ it.each([
         } }, failed: false, retry: vi.fn(),
       },
     }} />));
+    if (active && (!withReference || referenceGrant)) expect(container.querySelector('.om-image-billing-notice')).toBeNull();
     expect(Boolean(container.querySelector('[data-testid="trial-low-upgrade-bar"]'))).toBe(showWarning);
     expect(Boolean(container.querySelector('[data-testid="picker-free-badge"]'))).toBe(active && (!withReference || referenceGrant));
     if (checkLocks) {
@@ -605,6 +607,9 @@ it.each(['ineligible', 'exhausted', 'expired'] as const)('unlocks /create/text-t
     expect(container.textContent).not.toContain('Your signup gift has expired.');
     expect(container.querySelector('[data-testid="grant-exhausted-topup"]')).toBeNull();
     expect(container.querySelector('[data-testid="trial-low-upgrade-bar"]')).toBeNull();
+
+    expect(container.querySelector('.om-image-billing-notice')?.textContent).toBe('Resolutions outside your plan are billed per use.');
+    expect(generate).not.toHaveBeenCalled();
 
     // Models in picker must not show Plus / Pro / Max locks when unlocked by wallet balance.
     await openImageSettings();
