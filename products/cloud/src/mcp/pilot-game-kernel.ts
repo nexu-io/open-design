@@ -68,7 +68,7 @@ function buildScopedKernelTool(
     properties.params = {
       ...baseParams,
       properties: {
-        ...((baseParams.properties as Args | undefined) ?? {}),
+        ...(baseParams.properties as Args | undefined),
         ...options.paramsProperties,
       },
     };
@@ -156,7 +156,7 @@ export const pilotDesignReadSchema = buildScopedKernelTool(
 ).inputSchema;
 
 /**
- * The 4 multimodal generation/discovery/job tools owned by Pilot's built-in session runtime.
+ * The 6 multimodal generation/discovery/job/image-search tools owned by Pilot's built-in session runtime.
  * Session MCP MUST NEVER expose these tool names so Pilot's built-ins take the raw names with zero `mcp__app__*` collision.
  */
 export const PILOT_RESERVED_MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
@@ -164,6 +164,8 @@ export const PILOT_RESERVED_MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
   'opendesign_capability_run',
   'opendesign_job_read',
   'opendesign_job_write',
+  'opendesign_image_search',
+  'opendesign_image_import',
 ]);
 
 /**
@@ -229,8 +231,8 @@ export function inferPilotToolStudio(name: string, rawArgs: Args): Args {
 
 /**
  * Unified OpenDesign Kernel v2 tools exposed on every cloud Pilot turn.
- * Exposes all 11 cloud-safe workspace Kernel v2 tools (15 base tools minus the 4 Pilot-owned built-in media/job tools)
- * while strictly excluding Pilot-owned media/job tools, local-only automation, BYOK setup, host FS import, and sandbox-mounted file read/write.
+ * Exposes all 11 cloud-safe workspace Kernel v2 tools (excluding the 6 Pilot-owned built-in media/job/image-search tools)
+ * while strictly excluding Pilot-owned media/job/image-search tools, local-only automation, BYOK setup, host FS import, and sandbox-mounted file read/write.
  */
 export const pilotTurnKernelTools: readonly KernelToolDefinition[] = [
   buildScopedKernelTool(

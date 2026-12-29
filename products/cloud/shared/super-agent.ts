@@ -37,6 +37,7 @@ import {
 } from './super-agent-choice-card.ts';
 import { inferGameStudioActionSubAction } from './kernel-arg-normalization.ts';
 import { normalizeGameKernelArgs } from './opendesign-kernel-tools.ts';
+import { classifyPilotImageToolEvent, resolvePilotImageToolSemantics } from './pilot-image-tool-semantics.ts';
 import type { ProviderSetupEntry } from './workspace-url.ts';
 import type { SuperAgentErrorCode } from '../tracking/tool-fields.ts';
 
@@ -1468,6 +1469,9 @@ export function resolveStructuredToolEventMeta(
         return { domain: studio || 'workspace', operation: target || 'present', readOnly: true, progressKey: `present:${target || 'artifact'}`, healKey: `present:${target || 'artifact'}` };
       case 'opendesign_automation':
         return { domain: 'automation', operation: `${kind || 'auto'}:${typeof args.command === 'string' ? args.command : 'run'}`, readOnly: false, progressKey: `automation:${kind || 'run'}`, healKey: `automation:${kind || 'run'}:${typeof args.command === 'string' ? args.command : 'run'}` };
+      case 'opendesign_image_search':
+      case 'opendesign_image_import':
+        return resolvePilotImageToolSemantics(normalized, studio)!;
       default:
         return { domain: 'workspace', operation: suffix, readOnly: true, progressKey: suffix, healKey: normalized };
     }
@@ -1603,14 +1607,10 @@ export function formatSuperAgentToolLabel(tool: string, args?: Record<string, un
             : typeof tuneParams.action === 'string'
               ? tuneParams.action
               : (inferGameStudioActionSubAction('tune', tuneParams) ?? '');
-          return sub === 'get'
-            ? 'Inspected game tuning parameters'
-            : sub === 'propose_presets'
-              ? 'Proposed game feel presets'
-              : sub === 'commit'
-                ? 'Saved game tuning parameters'
-                : sub === 'reset'
-                  ? 'Reset game tuning parameters'
+          return sub === 'get' ? 'Inspected game tuning parameters'
+            : sub === 'propose_presets' ? 'Proposed game feel presets'
+              : sub === 'commit' ? 'Saved game tuning parameters'
+                : sub === 'reset' ? 'Reset game tuning parameters'
                   : 'Tuned game feel parameters';
         }
         if (action === 'comments') return 'Updated design annotations';
@@ -1624,6 +1624,10 @@ export function formatSuperAgentToolLabel(tool: string, args?: Record<string, un
       }
       case 'opendesign_capability_run':
         return args?.dryRun ? 'Quoted capability execution' : 'Ran multimodal capability';
+      case 'opendesign_image_search':
+        return 'Searched internet images';
+      case 'opendesign_image_import':
+        return 'Imported asset into project';
       case 'opendesign_job_read':
         return action === 'list' ? 'Listed background jobs' : action === 'wait_all' ? 'Waited for background jobs' : 'Checked background job';
       case 'opendesign_job_write':
@@ -2110,6 +2114,8 @@ export function classifySuperAgentTool(
       const op: SuperAgentFileOperation = { action: 'create', path: 'assets/cover.png', binary: true };
       return { ...semantics, category: 'file_write', label: humanLabel, summary: 'assets/cover.png', fileOp: op, files: [op] };
     }
+    const imageClassified = classifyPilotImageToolEvent(normalized, args, semantics, humanLabel);
+    if (imageClassified) return imageClassified;
     const defaultSummary = firstString(args.capabilityId, args.model, args.title, args.verifier, args.target, args.kind, args.action);
     return { ...semantics, category: 'mcp', label: humanLabel, ...(defaultSummary ? { summary: defaultSummary } : {}) };
   }
@@ -2117,17 +2123,9 @@ export function classifySuperAgentTool(
   // 0b. Cloud Pilot built-in skill & legacy media tools
   if (normalized === 'list_skills' || normalized === 'read_skill' || normalized === 'list_media_models' || normalized === 'generate_media') {
     const humanLabel = formatSuperAgentToolLabel(normalized, args);
-    const summary = normalized === 'read_skill'
-      ? firstString(args.name, args.skill, args.id, args.path)
-      : normalized === 'generate_media'
-        ? firstString(args.filename, args.kind, args.model)
-        : undefined;
-    return {
-      ...semantics,
-      category: 'mcp',
-      label: humanLabel,
-      ...(summary ? { summary } : {}),
-    };
+    const summary = normalized === 'read_skill' ? firstString(args.name, args.skill, args.id, args.path)
+      : normalized === 'generate_media' ? firstString(args.filename, args.kind, args.model) : undefined;
+    return { ...semantics, category: 'mcp', label: humanLabel, ...(summary ? { summary } : {}) };
   }
 
   // 1. OpenMotion first-class MCP tools
@@ -2866,13 +2864,14 @@ export function resolveProjectMutationIntentFromTool(
       || clean === 'opendesign_present'
       || clean === 'opendesign_asset_write'
       || clean === 'opendesign_capability_run'
+      || clean === 'opendesign_image_search'
     ) {
       return undefined;
     }
     if (clean === 'opendesign_project_write') {
       if (NON_MUTATING_PROJECT_WRITE_ACTIONS.has(baseOp)) return undefined;
-    } else if (clean === 'opendesign_file_write') {
-      // Write-class project file mutation for an explicit studio.
+    } else if (clean === 'opendesign_file_write' || clean === 'opendesign_image_import') {
+      if (clean === 'opendesign_image_import' && args && Array.isArray(args.items) && args.items.length === 0) return undefined;
     } else if (clean === 'opendesign_studio_action') {
       if (NON_MUTATING_STUDIO_ACTIONS.has(baseOp)) return undefined;
       if (

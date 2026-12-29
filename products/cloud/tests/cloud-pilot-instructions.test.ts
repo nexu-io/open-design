@@ -290,4 +290,57 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     assert.match(l2, /pass a target project in `params\.projectId` only on project-targeting `opendesign_asset_write` actions/i);
     assert.match(l2, /motion project takes `title` and `requirements` \(or `prompt`\), or `templateId` to clone a template/i);
   });
+
+  it('enforces cloud web/stock image search & project import guardrails across L2 and skills-v2 (OPEND-7028)', () => {
+    const l2 = buildCloudHostEnvironment();
+    const full = buildPilotInstructions();
+    const prototypeSkill = readFileSync(path.resolve(import.meta.dirname, '../skills-v2/prototype/SKILL.md'), 'utf8');
+    const pptSkill = readFileSync(path.resolve(import.meta.dirname, '../skills-v2/ppt/SKILL.md'), 'utf8');
+    const posterSkill = readFileSync(path.resolve(import.meta.dirname, '../skills-v2/poster/SKILL.md'), 'utf8');
+    const materialsRef = readFileSync(
+      path.resolve(import.meta.dirname, '../skills-v2/media/references/materials.md'),
+      'utf8',
+    );
+
+    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 47);
+    assert.ok(Buffer.byteLength(full, 'utf8') < PILOT_INSTRUCTIONS_MAX_BYTES);
+
+    // Backward-compatible tool presence guard & offline/no-network zero-call redline
+    assert.match(l2, /only when `opendesign_image_search` and `opendesign_image_import` are in this turn's tools/i);
+    assert.match(l2, /make \*\*0\*\* calls if absent or if the user forbids web\/network search/i);
+
+    // 4-way visual routing (reuse -> specific -> general -> capability_run / SVG)
+    assert.match(l2, /`scene="specific"`.*named landmarks, real products\/brands, or real people/i);
+    assert.match(l2, /never.*fake specific real subjects with AI generation or unrelated stock/i);
+    assert.match(l2, /`scene="general"` for generic photography/i);
+    assert.match(l2, /<=10` slots\/call/);
+
+    // Visual contact-sheet + license verification, local assets/stock/ paths, credits.json, attribution, 2-retry cap, dual viewports
+    assert.match(l2, /`#1\.\.#N` contact-sheet thumbnails \+ metadata before `opendesign_image_import`/i);
+    assert.match(l2, /`verified_free`\/`verified_attribution`.*`official_source_confirmed=true`/i);
+    assert.match(l2, /never blind-pick `#1`/i);
+    assert.match(l2, /`assets\/stock\/\.\.\.` relative paths \(never external hotlinks/i);
+    assert.match(l2, /`assets\/stock\/credits\.json`/);
+    assert.match(l2, /`attribution_required: true`/);
+    assert.match(l2, /cap per-slot retries at \*\*2\*\*.*`exhausted_slots`/i);
+    assert.match(l2, /`1280×768` and `390×844`/);
+
+    // Portable skills-v2 guidance stays aligned without hardcoding opendesign_* tool literals
+    for (const [label, doc] of [
+      ['prototype/SKILL.md', prototypeSkill],
+      ['ppt/SKILL.md', pptSkill],
+      ['poster/SKILL.md', posterSkill],
+      ['media/references/materials.md', materialsRef],
+    ] as const) {
+      assert.match(doc, /`scene="specific"`/, `${label} must specify specific real-subject channel`);
+      assert.match(doc, /`scene="general"`/, `${label} must specify general stock channel`);
+      assert.match(doc, /`assets\/stock\/\.\.\.`/, `${label} must require local assets/stock/... relative paths`);
+      assert.match(doc, /`assets\/stock\/credits\.json`/, `${label} must preserve assets/stock/credits.json`);
+      assert.match(doc, /`attribution_required`/, `${label} must disclose attribution_required sources in reply`);
+      assert.match(doc, /2 times|\*\*2\*\*/, `${label} must cap per-slot retries at 2`);
+      assert.match(doc, /forbids web\/network search/i, `${label} must enforce offline zero-call boundary`);
+      assert.doesNotMatch(doc, /\bopendesign_[a-z0-9_]+\b/i, `${label} must stay host-portable`);
+    }
+    assert.match(pptSkill, /`1280×768`.*`390×844`/);
+  });
 });
