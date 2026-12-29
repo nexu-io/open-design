@@ -1,7 +1,7 @@
 import { FeaturedModelPreview, SeedanceCover } from './FeaturedModelPreview';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
-import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { currentProductId } from '../../../shared/product-identity';
 import { isKnownCloudGuest, useCloudDisklessMode } from '../utils/cloudRuntime';
@@ -18,7 +18,7 @@ import { readInitialPendingBrief, usePendingBriefAutoResume } from './usePending
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { modelHubCardById, modelHubCards, type ModelHubCardMeta } from './modelHubCards';
 import { safePrismMediaUrl, type ExploreFeaturedModelItem, type ExplorePageContent } from './explorePageClient';
-import { useUnsentContent } from './unsentContent';
+import { RouteBriefsContext, useUnsentContent } from './unsentContent';
 import { useRotatingIndex } from './HomePromptBox';
 import { HomeModelGrid } from './HomeModelGrid';
 import { HorizontalRail } from './HorizontalRail';
@@ -48,7 +48,12 @@ const AGENT_HINTS = HOME_PLACEHOLDER_PROMPTS.map((text, index) => ({
 function AgentCard({ cloudMode, onSubmit }: { cloudMode: boolean; onSubmit: (handoff: SuperAgentHandoffPayload) => void }) {
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
-  const [draft, setDraft] = useState(() => readInitialPendingBrief(cloudMode));
+  const briefs = useContext(RouteBriefsContext);
+  const [draft, updateDraft] = useState(() => briefs?.explore ?? readInitialPendingBrief(cloudMode));
+  const setDraft = (value: string) => {
+    if (briefs) briefs.explore = value;
+    updateDraft(value);
+  };
   usePendingBriefAutoResume({
     enabled: cloudMode, chrome, draft, page: 'explore', studio: 'super_agent', viewKeyPrefix: 'home_brief_autosend',
     onResume: (prompt, key) => { setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },

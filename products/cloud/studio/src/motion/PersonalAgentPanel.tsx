@@ -1,6 +1,7 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RouteBriefsContext, useUnsentContent } from './unsentContent';
+import { useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
@@ -101,11 +102,16 @@ export function PersonalAgentPanel({
   const [state, setState] = useState<PersonalAgentStateSnapshot | null>(null);
 
   const [nameDraft, setNameDraft] = useState(DEFAULT_PERSONAL_AGENT_NAME);
-  const [composerText, setComposerText] = useState('');
+  const briefs = useContext(RouteBriefsContext);
+  const [composerText, setComposerText] = useState(briefs?.odi?.text ?? '');
   const [cursorPos, setCursorPos] = useState(0);
   const [paletteDismissed, setPaletteDismissed] = useState(false);
   const [paletteIndex, setPaletteIndex] = useState(0);
-  const [attachedTarget, setAttachedTarget] = useState<AttachedTarget | null>(null);
+  const [attachedTarget, setAttachedTarget] = useState<AttachedTarget | null>(briefs?.odi?.target ?? null);
+  useLayoutEffect(() => {
+    if (briefs) briefs.odi = composerText.trim() || attachedTarget ? { text: composerText, target: attachedTarget } : undefined;
+  }, [briefs, composerText, attachedTarget]);
+  useUnsentContent(() => Boolean(composerText.trim() || attachedTarget));
   const [composerFocused, setComposerFocused] = useState(false);
   const [typing, setTyping] = useState(false);
   const [reaction, setReaction] = useState<{ mood: 'happy' | 'concerned' } | null>(null);
