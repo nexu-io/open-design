@@ -9,6 +9,7 @@ import type { AppConfig } from '../../src/infra/config.ts';
 
 function oneTapSessionFixture(config: AppConfig, lifetimeMs = 300_000) {
   const consumed = new Set<string>();
+  const invitations: unknown[] = [];
   const store = new InMemoryAuthStore();
   const cache = new InMemoryAuthCache();
   let attempt = 0;
@@ -22,9 +23,10 @@ function oneTapSessionFixture(config: AppConfig, lifetimeMs = 300_000) {
         challengeId: `fixture-${++attempt}`, nonce: 'fixture-nonce', clientId: 'fixture-client', expiresAt: new Date(Date.now() + lifetimeMs).toISOString(),
       });
       if (pathname.endsWith('/exchange')) {
-        const { challengeId } = JSON.parse(String(init?.body));
+        const { challengeId, referralCode, attribution } = JSON.parse(String(init?.body));
         if (consumed.has(challengeId)) return Response.json({ code: 'CHALLENGE_INVALID' }, { status: 400 });
         consumed.add(challengeId);
+        invitations.push({ referralCode, attribution });
         return Response.json({
           ok: true, authUserId: 'ba_fixture', appUserId: 'app_fixture', email: 'fixture@example.test',
           name: 'Fixture', image: null, isNewUser: false, planTier: 'free',
@@ -48,7 +50,7 @@ function oneTapSessionFixture(config: AppConfig, lifetimeMs = 300_000) {
       ...(challengeId ? { 'x-one-tap-challenge': challengeId } : {}),
     }, body: JSON.stringify(body) });
 
-  return { app, cache, post, consumed };
+  return { app, cache, post, consumed, invitations };
 }
 
 export async function checkExplicitSessions(
@@ -78,6 +80,34 @@ export async function checkExplicitSessions(
     const status = await probe.json() as { authenticated: boolean };
     assert.equal(status.authenticated, terminal !== 'cancel');
     if (terminal === 'finish') previousSession = `${SESSION_COOKIE_NAME}=${session}`;
+  }
+}
+
+export function registerOneTapInvitationTests(
+  makeConfig: () => AppConfig, extractCookieValue: (headers: string[], name: string) => string | null,
+) {
+  for (const privacyHeader of ['DNT', 'Sec-GPC']) {
+    it(`drops top-level and nested One Tap invitation fields under ${privacyHeader}`, async () => {
+      const config = makeConfig();
+      const { app, post, invitations } = oneTapSessionFixture(config);
+      const issue = await post('/auth/one-tap/challenge', {});
+      const { challengeId } = await issue.json() as { challengeId: string };
+      const name = oneTapChallengeCookieName(challengeId);
+      const invitation = { referralCode: 'REF42', shareId: 'clip.1', channel: 'qr' };
+      const exchange = await app.request('/auth/one-tap', {
+        method: 'POST',
+        headers: {
+          Origin: config.APP_PUBLIC_ORIGIN, 'content-type': 'application/json', [privacyHeader]: '1',
+          Cookie: name + '=' + extractCookieValue(issue.headers.getSetCookie(), name),
+        },
+        body: JSON.stringify({
+          challengeId, idToken: 'fixture', ...invitation,
+          attribution: { ...invitation, utmSource: 'stream', firstTouch: invitation, lastTouch: invitation },
+        }),
+      });
+      assert.equal(exchange.status, 200);
+      assert.deepEqual(invitations, [{ referralCode: undefined, attribution: undefined }]);
+    });
   }
 }
 

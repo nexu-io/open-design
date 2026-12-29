@@ -1166,6 +1166,7 @@ test("GuestSignInLayer & GuestSignInModal start inside the click gesture, render
     export { GameHostProvider } from "../src/host/context.tsx";
     export { gameI18n } from "../src/host/i18n/index.ts";
     export { showGuestPrompt, readGuestPrompt, subscribeGuestPrompt } from "../src/host/account/guestPrompt.ts";
+    export { usesEmbeddedGuestSignIn } from "../../../studio/src/motion/entitlementModalBus.ts";
   `);
   await buildFixture(probe, { outDir, write: true });
   const rootUrl = pathToFileURL(realpathSync(outDir) + "/");
@@ -1211,6 +1212,7 @@ test("GuestSignInLayer & GuestSignInModal start inside the click gesture, render
       );
     });
 
+    assert.equal(mod.usesEmbeddedGuestSignIn(), false, "Game starts sign-in without a provider selection click");
     let startedSync = false;
     let overlayBeforeNav = false;
     let cancelled = 0;
