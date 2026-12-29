@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { DesignTemplateSummary } from '../../../../shared/design-project';
+import * as exploreTracking from '../../motion/exploreTracking';
 import { I18nProvider } from '../../i18n/I18n';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../../motion/entitlementModalBus';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../../utils/cloudRuntime';
@@ -46,6 +47,23 @@ afterEach(async () => {
   setCachedCloudDisklessMode(null);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('opens the Design library from a single View all header action on a full shelf', async () => {
+  const items = Array.from({ length: 8 }, (_, index) => ({ ...sampleTemplate, id: 'design-' + index }));
+  vi.spyOn(designClient, 'listTemplates').mockResolvedValue({ items, nextCursor: null });
+  const track = vi.spyOn(exploreTracking, 'reportCreativeClick').mockImplementation(() => {});
+  const select = vi.fn();
+  await act(async () => root.render(<I18nProvider initialLocale="en">
+    <HomeDesignShelf active onSelectDesignScene={select} onOpenProject={vi.fn()} />
+  </I18nProvider>));
+  expect(host.querySelectorAll('[data-design-template]')).toHaveLength(items.length);
+  const viewAll = host.querySelector<HTMLButtonElement>('header button')!;
+  expect(viewAll.textContent).toBe('View all');
+  expect([...host.querySelectorAll('button')].filter(button => button.textContent === 'View all')).toEqual([viewAll]);
+  await act(async () => viewAll.click());
+  expect(select).toHaveBeenCalledExactlyOnceWith('prototype');
+  expect(track).toHaveBeenCalledExactlyOnceWith('explore', 'explore_feed', 'view_all_templates', { studio: 'design' });
 });
 
 it('renders HomeDesignShelf templates for signed-out cloud guests and prompts sign-in on Use', async () => {

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignProject } from '../../../shared/design-project';
 import { designClient } from '../design/designClient';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
+import { workspaceSelectedAgentMode } from '../utils/workspaceHistory';
 import { clearPrivateSwrCache, setPrivateSwrIdentity } from './swrCache';
 import {
   DesignProjectsGrid,
@@ -80,6 +82,7 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
     vi.unstubAllGlobals();
     vi.useRealTimers();
     setCachedCloudDisklessMode(null);
+    setCloudFeatureOverridesForTest(null);
   });
 
   it('does not load TV projects in unconfigured cloud shells', async () => {
@@ -582,5 +585,62 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
     expect(seen[0]).toBeNull();
     expect(container.textContent).toBe('');
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('routes empty-state Library CTAs to canonical /studios/* entries with selectedAgentMode and feature gates', async () => {
+    const emptyMotion: MyMotionProjects = { projects: [], error: false, retry: () => {}, refresh: () => {} };
+    const emptyDesign: MyDesignProjects = { projects: [], error: false, retry: () => {}, refresh: () => {} };
+    const emptyTv: MyTvProjects = { projects: [], error: false, retry: () => {}, refresh: () => {} };
+
+    // Motion empty-state CTA opens canonical /studios/motion with selectedAgentMode='motion'.
+    history.replaceState(null, '', '/assets');
+    await act(async () => {
+      root.render(<MotionProjectsGrid data={emptyMotion} query="" sort="newest" viewMode="grid" />);
+    });
+    const motionCta = [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('Create in Motion Studio'));
+    expect(motionCta).toBeTruthy();
+    await act(async () => motionCta!.click());
+    expect(location.pathname + location.search).toBe('/studios/motion');
+    expect(workspaceSelectedAgentMode()).toBe('motion');
+
+    // Design empty-state CTA in cloud mode with opendesignCloud=true opens /studios/design with selectedAgentMode='design'.
+    setCachedCloudDisklessMode(true);
+    setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: true, opentvCloud: true });
+    history.replaceState(null, '', '/assets');
+    await act(async () => {
+      root.render(<DesignProjectsGrid data={emptyDesign} query="" scenarioFilter={null} sort="newest" viewMode="grid" />);
+    });
+    const designCta = () => [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('Create in Design Studio'))!;
+    await act(async () => designCta().click());
+    expect(location.pathname + location.search).toBe('/studios/design');
+    expect(workspaceSelectedAgentMode()).toBe('design');
+
+    // Design empty-state CTA with opendesignCloud=false falls back to /agent?mode=design&scene=prototype.
+    setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: false, opentvCloud: true });
+    history.replaceState(null, '', '/assets');
+    await act(async () => {
+      root.render(<DesignProjectsGrid key="fallback" data={emptyDesign} query="" scenarioFilter={null} sort="newest" viewMode="grid" />);
+    });
+    await act(async () => designCta().click());
+    expect(location.pathname + location.search).toBe('/agent?mode=design&scene=prototype');
+    expect(workspaceSelectedAgentMode()).toBe('design');
+
+    // Design empty-state CTA with designStudio=false falls back to image generator instead of /studios/design.
+    setCloudFeatureOverridesForTest({ designStudio: false, opendesignCloud: true, opentvCloud: true });
+    history.replaceState(null, '', '/assets');
+    await act(async () => {
+      root.render(<DesignProjectsGrid key="disabled" data={emptyDesign} query="" scenarioFilter={null} sort="newest" viewMode="grid" />);
+    });
+    await act(async () => designCta().click());
+    expect(location.pathname).toBe('/design/text-to-image');
+
+    // TV empty-state CTA opens /studios/tv.
+    history.replaceState(null, '', '/assets');
+    await act(async () => {
+      root.render(<TvProjectsGrid data={emptyTv} query="" sort="newest" viewMode="grid" />);
+    });
+    const tvCta = [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('Create in Short Drama Studio'))!;
+    await act(async () => tvCta.click());
+    expect(location.pathname + location.search).toBe('/studios/tv');
   });
 });

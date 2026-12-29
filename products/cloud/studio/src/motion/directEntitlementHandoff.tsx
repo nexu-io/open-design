@@ -1,3 +1,4 @@
+import { GITHUB_EMAIL_UNVERIFIED_MESSAGE } from '../../../shared/auth-popup';
 import { Button } from 'open-design-ui/button';
 import { OpenDesignLoadingMark } from '../components/ui/OpenDesignLoadingMark';
 import { useI18n } from '../i18n/I18n';
@@ -104,7 +105,7 @@ export interface DirectGuestSignInParams {
   hideRedirectingOverlay: () => void;
   onComplete: () => void;
   onDismiss: () => void;
-  onFailure: (messageKey: typeof SIGN_IN_FAILED_MESSAGE | typeof SIGN_IN_TIMED_OUT_MESSAGE) => void;
+  onFailure: (messageKey: typeof SIGN_IN_FAILED_MESSAGE | typeof SIGN_IN_TIMED_OUT_MESSAGE | typeof GITHUB_EMAIL_UNVERIFIED_MESSAGE) => void;
   /** True when invoked from inside a React effect rather than a user event/async callback. */
   fromEffect?: boolean;
 }
@@ -268,6 +269,10 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
         return;
       }
       if (!isCurrent()) return;
+      if (outcome.kind === 'github_email_unverified') {
+        onFailure(GITHUB_EMAIL_UNVERIFIED_MESSAGE);
+        return;
+      }
       if (outcome.kind === 'error') {
         onFailure(SIGN_IN_FAILED_MESSAGE);
         return;

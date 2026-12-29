@@ -187,14 +187,8 @@ import {
 } from './useGuestSendDraft';
 import { hasEntitlementModalListeners, openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
-import {
-  clearRecoveredWorkspaceDraft,
-  readRecoveredWorkspaceDraft,
-  registerWorkspaceSwitchDirtyCheck,
-  stashRecoveredWorkspaceDraft,
-  subscribeRecoveredWorkspaceDraft,
-  type RecoveredWorkspaceDraft,
-} from '../../../shared/workspace-switch-guard';
+import { clearRecoveredWorkspaceDraft, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
+import { handleDraftOwnerTransition, resolveDraftAccountUserId, useRecoveredWorkspaceDraft } from './useRecoveredWorkspaceDraft';
 import { hasManualComposerDraft, hasUntouchedExample, manualDraft, type ComposerExample } from './composerExample';
 import {
   formatPlaceholderTitle,
@@ -265,6 +259,7 @@ export function ConversationStream({
   composerScopeKey,
   draftStudio = null,
   draftOwner,
+  draftAccountUserId,
   homeVisit = 0,
   conversations = [],
   activeArtifacts = [],
@@ -368,6 +363,7 @@ export function ConversationStream({
   composerScopeKey?: number;
   draftStudio?: DraftStudio | null;
   draftOwner?: string;
+  draftAccountUserId?: string | null;
   conversations?: SuperAgentChatSummary[];
   activeArtifacts?: SuperAgentArtifact[];
   requestedMode?: SuperAgentCreationModeId | null;
@@ -1233,7 +1229,8 @@ export function ConversationStream({
     request: typeof pendingDraftRequestIdRef.current;
     firstSend: typeof firstSendRef.current;
   }>());
-  const previousDraft = useRef({ draftStudio, draftOwner, effectiveScopeKey, attachments });
+  const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
+  const previousDraft = useRef({ draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
   type HomeStarter = {
     mode: SuperAgentCreationModeId;
     designModule?: SuperAgentDesignModuleId | null;
@@ -1249,18 +1246,7 @@ export function ConversationStream({
     focusComposerAfterModeChange();
   };
 
-  const [recoveredWorkspaceDraft, setRecoveredWorkspaceDraft] = useState<RecoveredWorkspaceDraft | null>(() =>
-    readRecoveredWorkspaceDraft(),
-  );
-  const [copiedRecoveredDraft, setCopiedRecoveredDraft] = useState(false);
-
-  useEffect(() => {
-    setRecoveredWorkspaceDraft(readRecoveredWorkspaceDraft());
-    return subscribeRecoveredWorkspaceDraft(() => {
-      setRecoveredWorkspaceDraft(readRecoveredWorkspaceDraft());
-      setCopiedRecoveredDraft(false);
-    });
-  }, []);
+  const { recoveredWorkspaceDraft, copiedRecoveredDraft, setCopiedRecoveredDraft } = useRecoveredWorkspaceDraft(resolvedDraftAccountUserId);
 
   // Protect unsent text & attachments across workspace switches (OPEND-8266 review #03).
   useEffect(() => {
@@ -1280,26 +1266,22 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftStudio, draftOwner, effectiveScopeKey, attachments };
+    previousDraft.current = { draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
     pendingStarter.current = null;
     if (previous.draftOwner !== draftOwner) {
-      const leavingConcreteOwner = Boolean(previous.draftOwner && !previous.draftOwner.startsWith('cloud:|'));
-      if (leavingConcreteOwner) {
-        const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-        const manualText = exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current)
-          ? ''
-          : content.text.trim();
-        if (manualText || previous.attachments.length > 0) {
-          stashRecoveredWorkspaceDraft({
-            text: manualText,
-            attachmentCount: previous.attachments.length,
-            sourceOwner: previous.draftOwner ?? '',
-          });
-        }
-      }
+      handleDraftOwnerTransition({
+        previousUserId: previous.draftAccountUserId,
+        nextUserId: resolvedDraftAccountUserId,
+        previousOwner: previous.draftOwner,
+        attachmentCount: previous.attachments.length,
+        readManualText: () => {
+          const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+          return exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current) ? '' : content.text.trim();
+        },
+      });
       drafts.clear();
     } else if (previous.draftStudio === draftStudio) {
       return;
@@ -1321,8 +1303,8 @@ export function ConversationStream({
     selectedRemix.current = null;
     setMentionMenuOpen(false);
     dismissRemixGlow();
-    // A fresh handoff is authoritative, and an existing conversation owns its own editor.
-    if (!draftStudio || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
+    if ((!draftStudio && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;

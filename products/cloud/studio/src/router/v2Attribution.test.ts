@@ -67,4 +67,53 @@ describe('Tracking v2 product attribution for route arrivals', () => {
       workType: 'motion',
     });
   });
+
+  it('preserves explicit Design Studio sub-scene attribution while keeping bare /studios/design default', () => {
+    const baseCtx = { templatesPage: false, standaloneMcp: false };
+    expect(
+      resolveV2PageArrival(readWorkspacePage('', '', '/studios/design'), { ...baseCtx, pathname: '/studios/design' }),
+    ).toEqual({
+      arrivalKey: 'studio:design',
+      page: 'studio',
+      scene: 'design',
+      studio: 'design',
+      workType: 'design',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('?scene=deck', '', '/studios/design'), { ...baseCtx, pathname: '/studios/design' }),
+    ).toEqual({
+      arrivalKey: 'studio:design:deck',
+      page: 'studio',
+      scene: 'deck',
+      studio: 'design',
+      workType: 'ppt',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('?scene=web-clone', '', '/studios/design'), { ...baseCtx, pathname: '/studios/design' }),
+    ).toEqual({
+      arrivalKey: 'studio:design:web-clone',
+      page: 'studio',
+      scene: 'web_clone',
+      studio: 'design',
+      workType: 'website',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('?scene=mobile-app', '', '/studios/design'), { ...baseCtx, pathname: '/studios/design' }),
+    ).toEqual({
+      arrivalKey: 'studio:design:mobile-app',
+      page: 'studio',
+      scene: 'mobile_app',
+      studio: 'design',
+      workType: 'prototype',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('?scene=document', '', '/studios/design'), { ...baseCtx, pathname: '/studios/design' }),
+    ).toEqual({
+      arrivalKey: 'studio:design:document',
+      page: 'studio',
+      scene: 'document',
+      studio: 'design',
+      workType: 'design',
+    });
+  });
 });

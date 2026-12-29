@@ -16,7 +16,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 it.each(['https://app.example', lane, 'http://localhost:5173'])(
   'leaves navigation and drafts alone without the server marker on %s', origin => {
     document.head.querySelector('meta[data-motion-lane]')?.remove();
-    for (const path of ['/motion', '/agent?mode=motion', '/?page=motion', '/motion/editor/a']) {
+    for (const path of ['/motion', '/studios/motion', '/agent?mode=motion', '/?page=motion', '/motion/editor/a']) {
       expect(resolve(path, '/explore', origin)).toBeNull();
     }
     expect(newMotionTarget()).toBeNull();
@@ -29,7 +29,7 @@ it.each(['https://app.example', lane])('uses the server marker for new Motion pr
   expect(newMotionTarget()).toBe('/motion?returnTo=%2Fassets');
 });
 
-it.each(['/agent?mode=motion', '/agent?mode=motion&chat=', '/agent?mode=motion&chat=%20', '/?page=motion', '/motion', '/?page=agent&mode=motion'])(
+it.each(['/agent?mode=motion', '/agent?mode=motion&chat=', '/agent?mode=motion&chat=%20', '/?page=motion', '/motion', '/studios/motion', '/studios/motion/', '/?page=agent&mode=motion'])(
   'hands off %s with query, fragment and return address', path => {
     const href = resolve(path + (path.includes('?') ? '&' : '?') + 'x=1&x=2#demo');
     const url = new URL(href!, lane);
@@ -52,7 +52,7 @@ it('keeps old project identifiers in the return path only', () => {
   expect(resolve('/motion/editor/new#demo')).toBe('/motion/editor/new?returnTo=%2Fexplore%3Ftab%3Da%23start#demo');
 });
 
-it.each(['/assets\u007f', '//evil.example', 'https://evil.example', '/\\evil.example', '/..//evil.example', '/agent?mode=motion', '/motion'])(
+it.each(['/assets\u007f', '//evil.example', 'https://evil.example', '/\\evil.example', '/..//evil.example', '/agent?mode=motion', '/motion', '/studios/motion', '/studios/motion/'])(
   'rejects invalid or recursive bookmark return paths %s', back => {
     const path = '/?page=motion&returnTo=' + encodeURIComponent(back);
     expect(resolve(path, path)).toBe('/motion?returnTo=%2Fexplore');

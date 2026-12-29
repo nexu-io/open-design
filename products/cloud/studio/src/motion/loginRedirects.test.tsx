@@ -41,8 +41,9 @@ afterEach(() => {
 
 it.each(authPrefixes)('keeps asset and workspace sign-in on the auth mount "%s"', async prefix => {
   mountAuthPrefix(prefix);
-  const returnTo = '/motion/?next=%2Feditor%2Fdemo%3Fx%3D1%26y%3D2&tab=media#draft';
-  history.replaceState(null, '', (prefix ? '/studio' : '') + returnTo);
+  const queryAndHash = '?next=%2Feditor%2Fdemo%3Fx%3D1%26y%3D2&tab=media#draft';
+  const returnTo = '/studios/motion' + queryAndHash;
+  history.replaceState(null, '', prefix ? '/studio/motion/' + queryAndHash : returnTo);
   vi.spyOn(modalBus, 'hasEntitlementModalListeners').mockReturnValue(false);
   const build = vi.spyOn(accountLogin, 'buildLoginUrl');
   const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});

@@ -820,6 +820,7 @@ button.om-app-brand {
 .om-app-stage-body .om-assets-host:not(.om-creative-workspace):not([hidden]) .om-assets-page:not([data-image-dock="true"]):not([data-create-video-layout]),
 .om-app-stage-body .om-creative-workspace:not(:has(.om-assets-page:is([data-image-dock="true"], [data-create-video-layout]))),
 .om-app-stage-body .om-settings-center .om-settings-main,
+.om-app-stage-body .om-channels-standalone-main,
 .om-app-stage-body :is(.om-design-shell:not([data-embedded]), .om-gallery-surface[data-workspace-gallery], .om-skills-page),
 .om-app-stage-body .om-scenario-host > :is(.om-scenario-workspace, .om-ads-workspace) {
   box-sizing: border-box;

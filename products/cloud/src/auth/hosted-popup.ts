@@ -2,15 +2,20 @@ import type { Context } from 'hono';
 import { sanitizeAuthPopupAttemptId } from '../../shared/auth-popup.ts';
 import { mergedSiteOrigins } from '../infra/merged-site.ts';
 import { renderAuthPopupCallbackResponse } from './browser-handoff.ts';
-import { requestAppOrigin } from './merged-site-auth.ts';
+import { mergedSiteCallbackUrl, requestAppOrigin } from './merged-site-auth.ts';
 import type { AuthMiddlewareDeps } from './middleware.ts';
-import { finishOidcProbe } from './oidc-diagnostics.ts';
-import { hasActiveBrowserSessionToken, OIDC_INTENT_COOKIE_NAME, parseCookies, readBrowserSessionToken, silentSessionBinding } from './session.ts';
+import { finishOidcProbe, OidcAttempt } from './oidc-diagnostics.ts';
+import { OIDC_TX_TTL_SEC } from './oidc.ts';
+import { hasActiveBrowserSessionToken, OIDC_INTENT_COOKIE_NAME, OIDC_TX_COOKIE_NAME, parseCookies, readBrowserSessionToken, silentSessionBinding } from './session.ts';
 import { sha256Hex } from './store.ts';
 
 // The hosted window proves the account. Only the originating page can start the
 // matching silent exchange after it has checked that this attempt is still live.
 export function hostedPopup(deps: AuthMiddlewareDeps, origin: string, cookies: Record<string, string>) {
+  // The opener only knows its own random popup ID. Bind cancellation to
+  // the HttpOnly transaction cookie too, so a late failure cannot cancel a newer login.
+  const cancellationKey = (id: string, tx: string) =>
+    'studio:popup-cancel:' + sha256Hex(JSON.stringify([origin, id, tx]));
   const enabled = deps.config.STUDIO_HOSTED_POPUP_ORIGIN === origin;
   const key = (id: string) => 'studio:popup:' + sha256Hex(JSON.stringify([origin, silentSessionBinding(cookies), id]));
   // During rollout a callback can reach a replica that no longer offers the dialog.
@@ -22,6 +27,25 @@ export function hostedPopup(deps: AuthMiddlewareDeps, origin: string, cookies: R
   const accepts = (id?: string): id is string => enabled && studioAttempt(id);
   return {
     accepts,
+    async rememberCancellation(id: string, tx: string, state: string) {
+      if (!deps.cache?.getdel) return;
+      try {
+        await deps.cache.set(cancellationKey(id, tx), state, OIDC_TX_TTL_SEC);
+      } catch {
+        // fail-open: a missing cancellation record must not interrupt a successful provider login.
+      }
+    },
+    async cancel(id: string | undefined, request: Request) {
+      const tx = cookies[OIDC_TX_COOKIE_NAME];
+      if (!accepts(id) || !tx || !deps.oidc) return false;
+      const state = await deps.cache?.getdel?.(cancellationKey(id, tx));
+      if (!state) return false;
+      const result = await deps.oidc.resolveCancelledCallback({
+        state, txCookieValue: tx, error: 'access_denied', attempt: new OidcAttempt(false),
+        expectedCallbackUrl: mergedSiteCallbackUrl(deps.config, request) ?? null,
+      });
+      return result.verified && result.popup && result.popupAttemptId === id;
+    },
     dismissOnly: (id?: string) => draining && studioAttempt(id),
     async record(id: string, userId: string) {
       if (!cookies[OIDC_INTENT_COOKIE_NAME] || !deps.cache?.getdel) return false;

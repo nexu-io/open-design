@@ -140,12 +140,13 @@ function makeDualSessionResponse(activeWorkspaceId: string, includeTeam = true, 
 }
 
 function mountEditorToolbar({
-  locale = 'zh-CN', visibility = 'team', workspaceType = 'team', manage = true, previewTools = false,
+  locale = 'zh-CN', visibility = 'team', workspaceType = 'team', manage = true, previewTools = false, workspaceReadOnly = false,
 }: {
   locale?: 'zh-CN' | 'en';
   visibility?: DesignProjectDetail['visibility'];
   workspaceType?: 'team' | 'personal';
   manage?: boolean;
+  workspaceReadOnly?: boolean;
   previewTools?: boolean;
 } = {}) {
   const client = createDesignCloudClient('team', undefined, 'owner');
@@ -169,18 +170,13 @@ function mountEditorToolbar({
   const listVersions = vi.fn(async () => [
     version, { ...version, shelf_revision: '1', version_id: 'first', source: 'init' as const, label: '自定义名称' },
   ]);
-  const onSelect = vi.fn();
-  const onExport = vi.fn();
-  const onOpenChange = vi.fn();
-  const onVisibilityChange = vi.fn();
+  const onSelect = vi.fn(), onExport = vi.fn(), onOpenChange = vi.fn(), onVisibilityChange = vi.fn();
   function Editor() {
     const comments = useCloudComments(undefined);
     return <CloudStudio companion embedded
-      {...(previewTools && {
-        onFilesViewChange: vi.fn(), onViewportChange: vi.fn(), onZoomChange: vi.fn(),
-        onCaptureScreenshot: vi.fn(), onToggleBrowserFullscreen: vi.fn(),
-      })}
-      cloud={{ client, project, workspaceType, onVisibilityChange, onForkSuccess: vi.fn() }}
+      {...(previewTools && { onFilesViewChange: vi.fn(), onViewportChange: vi.fn(), onZoomChange: vi.fn(),
+        onCaptureScreenshot: vi.fn(), onToggleBrowserFullscreen: vi.fn() })}
+      cloud={{ client, project, workspaceType, workspaceReadOnly, onVisibilityChange, onForkSuccess: vi.fn() }}
       comments={comments} state={state} manifest={project.filesManifest} path={project.entryPath}
       versionMenu={{ controller: { listVersions }, versionId: version.version_id, onSelect }}
       exportMenu={{ items: cloudExportMenuItems(project.capabilities), onOpenChange, onExport }}
@@ -188,11 +184,9 @@ function mountEditorToolbar({
       source={false} annotate={false} pending={false} dirty={false} revoked={false} historical={false}
       notices={null} children={null} />;
   }
-  const { container } = mount(
-    <OpenDesignLocaleProvider locale={locale}>
-      <OpenDesignToolbarProvider><Editor /></OpenDesignToolbarProvider>
-    </OpenDesignLocaleProvider>,
-  );
+  const { container } = mount(<OpenDesignLocaleProvider locale={locale}>
+    <OpenDesignToolbarProvider><Editor /></OpenDesignToolbarProvider>
+  </OpenDesignLocaleProvider>);
   const header = container.querySelector('header')!;
   return { header, toggle, reload, listVersions, onSelect, onExport, onOpenChange, version, client, project, onVisibilityChange };
 }
@@ -1347,7 +1341,7 @@ it('separates workspace visibility from public links and keeps the canvas panel 
   const update = vi.spyOn(client, 'updateProjectVisibility').mockResolvedValue({ ...project, visibility: 'private' });
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-  expect(header.querySelector('[role="switch"]')).toBeNull();
+  expect(header.querySelector('[role="switch"], [data-testid="project-visibility-control"]')).toBeNull();
   expect(status).not.toHaveBeenCalled();
   await act(async () => header.querySelector<HTMLButtonElement>('button[aria-label="分享"]')!.click());
   await flushUi();
@@ -1382,16 +1376,20 @@ it('separates workspace visibility from public links and keeps the canvas panel 
   expect(toggle).not.toHaveBeenCalled();
 });
 
-it.each([{ workspaceType: 'personal' as const, manage: true }, { workspaceType: 'team' as const, manage: false }])(
-  'hides workspace visibility controls when not eligible (%j)', async options => {
-    const { header, client } = mountEditorToolbar(options);
-    vi.spyOn(client, 'getPublication').mockResolvedValue(null);
-    await act(async () => header.querySelector<HTMLButtonElement>('button[aria-label="分享"]')!.click());
-    const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="分享"]')!;
-    expect(panel.querySelector('[role="combobox"]')).toBeNull();
-    expect(panel.textContent.includes('生成并复制链接')).toBe(options.manage);
-  },
-);
+it.each([
+  { workspaceType: 'personal', manage: true, workspaceReadOnly: false },
+  { workspaceType: 'team', manage: false, workspaceReadOnly: false },
+  { workspaceType: 'team', manage: true, workspaceReadOnly: true },
+] as const)('respects workspace visibility permissions in Share (%j)', async options => {
+  const { header, client } = mountEditorToolbar(options);
+  vi.spyOn(client, 'getPublication').mockResolvedValue(null);
+  await act(async () => header.querySelector<HTMLButtonElement>('button[aria-label="分享"]')!.click());
+  const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="分享"]')!;
+  const scope = panel.querySelector<HTMLButtonElement>('[role="combobox"]');
+  if (options.workspaceReadOnly) expect(scope?.disabled).toBe(true);
+  else expect(scope).toBeNull();
+  expect(panel.textContent.includes('生成并复制链接')).toBe(options.manage && !options.workspaceReadOnly);
+});
 
 describe('OPEND-8341 Embedded CloudStudio responsive toolbar compaction', () => {
   it('compacts the full preview toolbar as a 1280px split view narrows and restores Share on resize', async () => {

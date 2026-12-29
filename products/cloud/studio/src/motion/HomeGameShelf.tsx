@@ -35,7 +35,7 @@ import { trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../tracking/v2/contract';
 import { send, slugField } from './reporting';
 import './homeLanding.css';
-import { RiArrowRightLine, RiArrowRightSLine, RiGamepadLine } from 'open-design-ui/icons';
+import { RiArrowRightSLine, RiGamepadLine } from 'open-design-ui/icons';
 
 /** One screen on home: three rows of the four-column 4:3 card grid (with left-side 2x2 leaderboard on All). */
 const PAGE = 8;
@@ -609,7 +609,7 @@ export function HomeGameCard({
 }
 
 /**
- * Game templates on home, in the same shelf as Motion templates: title + "All templates",
+ * Game templates on home, in the same shelf as Motion templates: title + "View all",
  * fine-grained genre chips, and a four-column 4:3 grid with the embedded left-side 2x2 game leaderboard.
  */
 export function HomeGameShelf({ active = true, leaderboardConfig, viewStateRef, onOpenGame, onOpenAll }: {
@@ -696,7 +696,7 @@ export function HomeGameShelf({ active = true, leaderboardConfig, viewStateRef, 
         option_value: sanitizeSnakeEnum(next) ?? 'all',
       }, { studio: 'game' });
     }}
-    action="All templates" onOpen={() => {
+    action="View all" onOpen={() => {
       send('ui_click', { page_name: 'explore', area: 'explore_featured', element: 'open_studio', studio_id: 'game' });
       trackV2ElementClicked({
         page: 'explore',
@@ -738,10 +738,5 @@ export function HomeGameShelf({ active = true, leaderboardConfig, viewStateRef, 
         />
       ))}
     </div>
-    {catalog && matches.length > PAGE && <Button size="sm" variant="ghost" className="om-button h-auto om-home-more" onClick={() => {
-      send('ui_click', { page_name: 'explore', area: 'explore_featured', element: 'open_studio', studio_id: 'game' });
-      trackV2ElementClicked({ page: 'explore', area: 'game_gallery', element: 'cta_secondary', option_value: 'view_all' }, { studio: 'game' });
-      onOpenAll();
-    }}>{t('View all')}<RiArrowRightLine size={16} /></Button>}
   </ExploreShelf>;
 }

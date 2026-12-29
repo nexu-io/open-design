@@ -71,6 +71,17 @@ function isSnippetFragment(html: string): boolean {
   return true;
 }
 
+function querySelectorAllDeep(root: ParentNode, selector: string): Element[] {
+  const results = Array.from(root.querySelectorAll(selector));
+  for (const template of root.querySelectorAll('template')) {
+    const content = (template as HTMLTemplateElement).content;
+    if (content) {
+      results.push(...querySelectorAllDeep(content, selector));
+    }
+  }
+  return results;
+}
+
 function collectExternalStylesVirtual(
   project: VirtualProjectReader,
   html: string,
@@ -80,7 +91,7 @@ function collectExternalStylesVirtual(
   const baseDir = compSrcPath ? virtualDirname(compSrcPath) : '';
   const out: NonNullable<HyperframeLinterOptions['externalStyles']> = [];
 
-  for (const link of [...doc.querySelectorAll('link[rel="stylesheet"]')]) {
+  for (const link of querySelectorAllDeep(doc, 'link[rel="stylesheet"]')) {
     const href = (link.getAttribute('href') || '').trim();
     if (!href || isNonRelativeUrl(href) || href.startsWith('/')) continue;
     const resolved =
@@ -102,7 +113,7 @@ function collectExternalScriptsVirtual(
   const baseDir = compSrcPath ? virtualDirname(compSrcPath) : '';
   const out: NonNullable<HyperframeLinterOptions['externalScripts']> = [];
 
-  for (const script of [...doc.querySelectorAll('script[src]')]) {
+  for (const script of querySelectorAllDeep(doc, 'script[src]')) {
     const src = (script.getAttribute('src') || '').trim();
     if (!src || isNonRelativeUrl(src) || src.startsWith('/')) continue;
     const resolved =
@@ -189,7 +200,7 @@ function lintMissingMediaAssetsVirtual(
   for (const { html, compSrcPath } of htmlSources) {
     const file = compSrcPath ?? 'index.html';
     const doc = parseHTMLContent(html);
-    for (const el of [...doc.querySelectorAll('audio, video, img, source')]) {
+    for (const el of querySelectorAllDeep(doc, 'audio, video, img, source')) {
       const tag = el.tagName.toLowerCase();
       const rawSrc = (el.getAttribute('src') || '').trim();
       if (!rawSrc || isPlaceholder(rawSrc) || isRemoteOrInlineUrl(rawSrc)) continue;
@@ -206,6 +217,26 @@ function lintMissingMediaAssetsVirtual(
         missingVisualByFileTag.set(key, bucket);
       }
     }
+    for (const script of querySelectorAllDeep(doc, 'script[src]')) {
+      const rawSrc = (script.getAttribute('src') || '').trim();
+      if (!rawSrc || isPlaceholder(rawSrc) || isNonRelativeUrl(rawSrc) || rawSrc.startsWith('/')) continue;
+      const { resolved, clean } = resolveProjectRelativeAsset(project, rawSrc, compSrcPath);
+      if (resolved) continue;
+      const key = `${file}\0script`;
+      const bucket = missingVisualByFileTag.get(key) ?? { file, tag: 'script', srcs: new Set<string>() };
+      bucket.srcs.add(clean || rawSrc);
+      missingVisualByFileTag.set(key, bucket);
+    }
+    for (const link of querySelectorAllDeep(doc, 'link[rel~="stylesheet"][href]')) {
+      const rawHref = (link.getAttribute('href') || '').trim();
+      if (!rawHref || isPlaceholder(rawHref) || isNonRelativeUrl(rawHref) || rawHref.startsWith('/')) continue;
+      const { resolved, clean } = resolveProjectRelativeAsset(project, rawHref, compSrcPath);
+      if (resolved) continue;
+      const key = `${file}\0link`;
+      const bucket = missingVisualByFileTag.get(key) ?? { file, tag: 'link', srcs: new Set<string>() };
+      bucket.srcs.add(clean || rawHref);
+      missingVisualByFileTag.set(key, bucket);
+    }
   }
 
   for (const [file, srcs] of missingAudioByFile) {
@@ -221,15 +252,22 @@ function lintMissingMediaAssetsVirtual(
 
   for (const { file, tag, srcs } of missingVisualByFileTag.values()) {
     const unique = [...srcs];
+    const attrName = tag === 'link' ? 'href' : 'src';
     const urlEncodedHint =
       unique.length === 1 && /[?#]/.test(unique[0]) && project.exists(normalizeVirtualPath(unique[0]))
-        ? `Write the src as "${encodeUrlPath(unique[0])}".`
-        : `Add ${unique.map((s) => `"${s}"`).join(', ')} to the project or update the src attribute.`;
+        ? `Write the ${attrName} as "${encodeUrlPath(unique[0])}".`
+        : `Add ${unique.map((s) => `"${s}"`).join(', ')} to the project or update the ${attrName} attribute.`;
+    const impact =
+      tag === 'script'
+        ? 'The composition script will fail to load during render.'
+        : tag === 'link'
+          ? 'The stylesheet will fail to load during render.'
+          : 'The renderer will silently skip these and produce a video with missing visuals.';
     findings.push({
       code: 'missing_local_asset',
       severity: 'error',
       file,
-      message: `<${tag}> element references local file(s) not found in the project: ${unique.join(', ')}. The renderer will silently skip these and produce a video with missing visuals.`,
+      message: `<${tag}> element references local file(s) not found in the project: ${unique.join(', ')}. ${impact}`,
       fixHint: urlEncodedHint,
     });
   }

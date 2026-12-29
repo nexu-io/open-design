@@ -166,13 +166,14 @@ async function shelfDirectoryReader(shelfProjectId: string): Promise<RootDirecto
   };
 }
 
-const SHELF_STREAM_CHUNK_BYTES = 1024 * 1024;
+// Match LIBRARY_READ_CHUNK_BYTES (8 MiB) so large _outputs images stream in one Shelf read instead of serial 1 MiB hops.
+const SHELF_STREAM_CHUNK_BYTES = 8 * 1024 * 1024;
 
 function shelfFileHandle(shelfProjectId: string, relPath: string, sizeBytes: number): WorkspaceFileHandle {
   const range = (start: number, end: number) => fromGameShelf(async shelf => {
     const result = await shelf.read({ projectId: shelfProjectId, path: relPath, range: `bytes=${start}-${end}` });
     if (result.status !== 'ok') throw new Error(GAME_FILES_UNAVAILABLE);
-    return Buffer.from(result.body);
+    return Buffer.from(result.body.buffer, result.body.byteOffset, result.body.byteLength);
   });
   return {
     async read(buffer, offset, length, position) {

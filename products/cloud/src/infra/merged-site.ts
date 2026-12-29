@@ -9,6 +9,7 @@
 import type { IncomingMessage } from 'node:http';
 import { z } from 'zod';
 import { normalizeHostForOrigin, resolveIncomingRequestHost } from './request-host.ts';
+import { mergedStudioPath } from '../../shared/merged-studio-path.ts';
 import {
   apiPath,
   assetPath,
@@ -223,6 +224,28 @@ export function publicServerPath(path: string, base: PublicBase): string {
   const pathname = path.startsWith('/') ? path.split(/[?#]/, 1)[0] : '';
   if (isAuthPath(pathname) || isSiteApiPath(pathname)) return apiPath(path, base);
   if (isAssetPath(pathname)) return assetPath(path, base);
+  if (pathname === base.pagePrefix || pathname.startsWith(`${base.pagePrefix}/`)) {
+    if ([base.apiPrefix, base.authPrefix, base.assetPrefix].some(prefix =>
+      prefix !== base.pagePrefix && (pathname === prefix || pathname.startsWith(`${prefix}/`)))) {
+      return path;
+    }
+    const relative = path.slice(base.pagePrefix.length);
+    const relativePathname = relative.split(/[?#]/, 1)[0];
+    if (
+      (base.apiPrefix === base.pagePrefix && isSiteApiPath(relativePathname))
+      || (base.authPrefix === base.pagePrefix && isAuthPath(relativePathname))
+      || (base.assetPrefix === base.pagePrefix && isAssetPath(relativePathname))
+    ) {
+      return path;
+    }
+    if (relativePathname.startsWith('/studios/') || /^\/mcp-setup\/?$/.test(relativePathname)) {
+      return base.pagePrefix + mergedStudioPath(relative);
+    }
+    return path;
+  }
+  if (pathname.startsWith('/studios/') || /^\/mcp-setup\/?$/.test(pathname)) {
+    return toPublic(mergedStudioPath(path), base);
+  }
   return toPublic(path, base);
 }
 

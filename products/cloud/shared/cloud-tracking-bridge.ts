@@ -37,6 +37,13 @@ export interface CloudTrackingBridgeActor {
   readonly clientApp?: V2ClientApp;
   readonly chatId?: string;
   readonly turnId?: string;
+  /** Overrides studio attribution for Super Agent turn events started for Odi/Channels turns. */
+  readonly studio?: V2Studio;
+  /**
+   * When true, the outer Odi/Channels owner emits `turn_finished` on settlement;
+   * Super Agent skips its own turn start/finish tracking for this nested turn.
+   */
+  readonly suppressTurnFinished?: boolean;
   /** Trusted synthetic patrol request marker; excludes Prometheus business-counter mirroring. */
   readonly isSynthetic?: boolean;
 }

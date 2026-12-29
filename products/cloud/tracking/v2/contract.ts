@@ -1342,6 +1342,7 @@ export function normalizeStudio(raw: string | null | undefined): V2Studio {
   if (norm === 'openmotion' || norm === 'video' || norm === 'cinema' || norm === 'ads' || norm === 'openads' || norm === 'marketing' || norm === 'sound' || norm === 'audio') return 'motion';
   if (norm === 'opendesign' || norm === 'open_design' || norm === 'image') return 'design';
   if (norm === 'agent' || norm === 'chat' || norm === 'super-agent' || norm === 'pilot') return 'super_agent';
+  if (norm === 'personal-agent' || norm === 'personal_agent') return 'odi';
   return 'none';
 }
 

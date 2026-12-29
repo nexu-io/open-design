@@ -346,7 +346,7 @@ export default function OpenDesignStudioSurface({
       signIn: () => {
         if (onRequestSignInRef.current) onRequestSignInRef.current();
         else {
-          const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}` || '/design';
+          const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}` || '/studios/design';
           void startDirectAccountSignIn('header_signin', () => {
             window.location.assign(`/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
           });

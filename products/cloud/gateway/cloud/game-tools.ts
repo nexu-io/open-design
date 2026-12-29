@@ -41,7 +41,7 @@ import type { WorkspaceStore } from '../../workspace.ts';
 import { superAgentConversations } from '../super-agent.ts';
 import { playableFilesDigest } from './pilot/delivery.ts';
 import { PilotSessionError, type PilotProjectMount } from './pilot/sessions.ts';
-import { listShelfFilesAt, loadShelfSdk, type ShelfClient, type ShelfFileEntry } from './shelf/client.ts';
+import { listShelfFilesAt, loadShelfSdk, verifyShelfRevision, type ShelfClient, type ShelfFileEntry } from './shelf/client.ts';
 import { gameMediaFiles, libraryAccessFor } from './shelf/library-index.ts';
 import { chatOutputsShelfProject, OUTPUTS_MOUNT } from './shelf/outputs.ts';
 
@@ -224,6 +224,29 @@ function shelfFailure(error: unknown, revision: string): unknown {
   return fail(`Shelf request failed (${error.code})`, 502, 'shelf_error');
 }
 
+// A different file at either path means the whole pair must go into a separate folder.
+async function missingPropFiles(
+  shelf: ShelfClient,
+  projectId: string,
+  revision: string,
+  folder: string,
+  contents: ReadonlyMap<string, Buffer>,
+) {
+  const puts = [];
+  for (const [name, body] of contents) {
+    const path = `${folder}/${name}`;
+    try {
+      const file = await shelf.read({ projectId, path, revision, range: 'bytes=0-' + body.length });
+      verifyShelfRevision(revision, file.revision ?? '');
+      if (file.status !== 'ok' || !body.equals(file.body)) return null;
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'not_found') throw error;
+      puts.push({ path, body });
+    }
+  }
+  return puts;
+}
+
 export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameTools {
   const { storeFor, shelf, projects } = options;
   const mountProject: ProjectMounter = options.mountProject ?? (async (owner, claims, project, mountOpts) =>
@@ -389,6 +412,48 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
     } catch (error) {
       throw shelfFailure(error, revision);
     }
+  }
+
+  async function writableOutputsProject(store: WorkspaceStore, chatId: string): Promise<string> {
+    const chat = await superAgentConversations(store).get(chatId);
+    const id = chatOutputsShelfProject(chat);
+    if (!id || !chat.remote?.session?.mounts?.some(mount =>
+      mount.projectId === OUTPUTS_MOUNT && mount.shelfProjectId === id && mount.access === 'rw'
+    )) throw fail('Conversation outputs are not mounted writable.', 403, 'project_not_mounted');
+    return id;
+  }
+
+  async function acquireOutputProp(owner: CloudDataOwner, claims: PilotTurnClaims, call: CloudGameToolCall) {
+    if (!shelf) throw fail('Shelf storage is not configured', 503, 'shelf_unavailable');
+    const projectId = await writableOutputsProject(await storeFor(owner), claims.chatId);
+    const baseRevision = call.revisions.byProject ? call.revisions.byProject[projectId] : call.revisions.single;
+    if (!baseRevision) throw fail('No Shelf revision was sent for conversation outputs.', 400, 'shelf_revision_required');
+    await waitForShelfRevision(projectId, baseRevision);
+    const { localKitBundle } = await import('../game-prop-catalog.ts');
+    const { catalogId, palette } = call.args;
+    const bundle = await localKitBundle(catalogId, palette);
+    const category = String(catalogId).slice('opengame-kits:'.length).split('/')[0];
+    const root = `assets/opengame-kits/${category}`;
+
+    // Keep a second prop or palette in its own folder so it cannot replace an earlier attribution or edited file.
+    try {
+      for (const folder of [root, `${root}/${bundle.folder}`]) {
+        const puts = await missingPropFiles(shelf, projectId, baseRevision, folder, bundle.contents);
+        if (!puts) continue;
+        let revision = baseRevision;
+        if (puts.length) {
+          const requestId = 'og-output-prop:' + createHash('sha256').update(JSON.stringify([projectId, baseRevision, folder, bundle.folder])).digest('hex');
+          revision = (await shelf.commit({ projectId, requestId, baseRevision, puts })).revision;
+          await remountAfterShelfCommit(owner, claims, { projectId: OUTPUTS_MOUNT, shelfProjectId: projectId, access: 'rw' },
+            { tool: 'import_game_prop', prevRevision: baseRevision, nextRevision: revision });
+        }
+        return { path: folder + '/' + bundle.name, provenancePath: folder + '/provenance.json', revision,
+          semanticSlots: bundle.semanticSlots, movableNodes: bundle.movableNodes };
+      }
+    } catch (error) {
+      throw shelfFailure(error, baseRevision);
+    }
+    throw fail('The output prop files have been edited. Move them before retrying.', 409, 'revision_conflict');
   }
 
   /** Waits until Shelf shows `revision` for the game and returns the game's Shelf project. */
@@ -846,12 +911,7 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
       let shelfProjectId: string;
       let mountedStudio: 'game' | 'design' | undefined;
       if (outputs) {
-        const chat = await superAgentConversations(store).get(claims.chatId);
-        const id = chatOutputsShelfProject(chat);
-        if (!id || !chat.remote?.session?.mounts?.some(mount =>
-          mount.projectId === OUTPUTS_MOUNT && mount.shelfProjectId === id && mount.access === 'rw'
-        )) throw fail('Conversation outputs are not mounted writable.', 403, 'project_not_mounted');
-        shelfProjectId = id;
+        shelfProjectId = await writableOutputsProject(store, claims.chatId);
       } else {
         if (!projects) throw fail('Conversation projects are unavailable.', 503, 'projects_unavailable');
         const mountedList = await projects.forOwner(owner).list(claims.chatId);
@@ -931,6 +991,10 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
       const owner = ownerOf(claims);
       if (!isCloudDataOwner(owner)) throw fail('Invalid workspace', 400, 'INVALID_WORKSPACE');
       if (!(CLOUD_GAME_TOOL_NAMES as readonly string[]).includes(call.name)) throw fail(`Unknown game tool: ${call.name}`, 404, 'unknown_tool');
+      if (call.write && call.name === 'openmotion_game_import_game_prop' && call.gameId === OUTPUTS_MOUNT
+        && call.args.source === 'conversation_outputs') {
+        return acquireOutputProp(owner, claims, call);
+      }
       if (!projects) throw fail('Conversation projects are unavailable.', 503, 'projects_unavailable');
       const { gameId } = call;
       const mountedList = await projects.forOwner(owner).list(claims.chatId);

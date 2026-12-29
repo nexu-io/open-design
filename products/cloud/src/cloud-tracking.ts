@@ -126,7 +126,7 @@ export interface CloudTrackingRequestContext {
 export interface CloudTrackingOptions {
   readonly tracertFetch?: typeof fetch;
   readonly posthogFetch?: typeof fetch;
-  readonly serviceEntrypoint?: 'api' | 'worker-media' | 'worker-render';
+  readonly serviceEntrypoint?: 'api' | 'worker-media' | 'worker-render' | 'worker-channels';
   readonly internalPrincipals?: InternalPrincipalsMatcher;
   readonly prodHostAllowlist?: readonly string[];
   readonly onUnregisteredEnv?: (rawEnv: string) => void;

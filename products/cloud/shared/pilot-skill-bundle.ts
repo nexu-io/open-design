@@ -1,5 +1,5 @@
 /**
- * Pure, strict-TS builder for the OpenDesign 2.0 cloud Pilot Skill Package (L1 + Cloud L2 + 8 Tier-1 `skills-v2/`).
+ * Pure, strict-TS builder for the OpenDesign 2.0 cloud Pilot Skill Package (L1 + Cloud L2 + 9 Tier-1 `skills-v2/`).
  *
  * Shared as a single source of truth between:
  * - Runtime atomic delivery (`src/services/pilot-skill-bundle-store.ts`, OPEND-6926)
@@ -10,19 +10,10 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPilotInstructions } from '../gateway/cloud/pilot/instructions.ts';
+import { CLOUD_SKILLS } from './studio-capabilities.ts';
 
 export const DEFAULT_RESOURCE_ID = '01306d95-1eac-45cd-a2f4-35759cd20c0d';
-export const CLOUD_SKILLS = [
-  'brand',
-  'game',
-  'media',
-  'poster',
-  'ppt',
-  'prototype',
-  'publish',
-  'tv',
-  'video',
-] as const;
+export { CLOUD_SKILLS };
 export const DEFAULT_SKILLS_ROOT = path.resolve(import.meta.dirname, '../skills-v2');
 /** The resource's single content locale (the OpenGame Prism workspace's default). */
 export const SKILL_PACKAGE_LOCALE = 'en-US';

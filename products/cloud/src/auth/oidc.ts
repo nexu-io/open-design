@@ -27,6 +27,10 @@ import {
   type MembershipResolution,
 } from './store.ts';
 
+// Preserve the public CloudError response. Only a verified code exchange can
+// supply this display hint, never a browser callback parameter.
+export class GithubEmailUnverifiedError extends CloudError {}
+
 export const ASYMMETRIC_OIDC_ALGS = [
   'RS256',
   'RS384',
@@ -525,7 +529,11 @@ export class OidcService {
 
     if (!tokenRes.ok) {
       const unavailable = tokenRes.status >= 500;
-      throw new CloudError(
+      // fail-open: only the optional display hint is lost. Reject the exchange even for malformed error bodies.
+      const failure = tokenRes.status === 400 ? await tokenRes.json().catch(() => null) : null;
+      const ExchangeError = failure?.error === 'invalid_grant' && failure.signInHint === 'github_email_unverified'
+        ? GithubEmailUnverifiedError : CloudError;
+      throw new ExchangeError(
         unavailable ? 'SERVICE_UNAVAILABLE' : 'UNAUTHORIZED',
         `OIDC token exchange failed with HTTP ${tokenRes.status}`,
         { status: unavailable ? 502 : 401, cause: { upstreamStatus: tokenRes.status } },

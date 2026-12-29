@@ -254,6 +254,16 @@ describe('merged-site response translation', () => {
       ['//evil.example.test/x', '//evil.example.test/x'],
       ['relative/path', 'relative/path'],
       ['/studio/agent', '/studio/agent'],
+      ['/studios/tv', '/studio/tv/'],
+      ['/studios/tv/projects/p1/canvas/c1?mode=edit', '/studio/tv/projects/p1/canvas/c1?mode=edit'],
+      ['/studios/design?scene=deck', '/studio/design/?scene=deck'],
+      ['/studios/motion?template=promo', '/studio/motion/?template=promo'],
+      ['/studios/game?game=g1', '/studio/game/?game=g1'],
+      ['/studio/studios/tv?a=1', '/studio/tv/?a=1'],
+      ['/design/projects/proj-1', '/studio/design/projects/proj-1'],
+      ['/mcp-setup?client=cursor', '/studio/mcp/?client=cursor'],
+      ['/mcp', '/studio/_api/site/mcp'],
+      [`${PUBLIC_ORIGIN}/studios/tv`, `${MERGED_ORIGIN}/studio/tv/`],
     ] as const) assert.equal(publicLocation(location, base, PUBLIC_ORIGIN), expected, location);
   });
 

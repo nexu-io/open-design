@@ -3,6 +3,7 @@ import { Button } from 'open-design-ui/button';
 import { detectGameAssetPreview } from '../../../shared/game-asset-preview';
 import { isSpaRoutePath } from '../../../shared/spa-routes';
 import { useI18n } from '../i18n/I18n';
+import { studioPathname } from '../utils/publicBase';
 import { PreviewLink } from './PreviewLink';
 import { RiArrowDownSLine, RiCheckLine, RiCheckboxBlankLine, RiCheckboxCircleLine, RiFileCopyLine, RiFileTextLine, RiMarkdownLine } from 'open-design-ui/icons';
 
@@ -201,8 +202,10 @@ export function parseBlocks(source: string): Block[] {
 
 function isInternalAppHref(raw: string): boolean {
   const trimmed = raw.trim();
-  return trimmed.startsWith('/api/') || trimmed.startsWith('/motion-api/') || trimmed.startsWith('/cloud-api/')
-    || (trimmed.startsWith('/') && !trimmed.startsWith('//') && isSpaRoutePath(trimmed.split(/[?#]/)[0]));
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return false;
+  const pathname = trimmed.split(/[?#]/, 1)[0];
+  return pathname.startsWith('/api/') || pathname.startsWith('/motion-api/') || pathname.startsWith('/cloud-api/')
+    || isSpaRoutePath(studioPathname(pathname));
 }
 
 function safeHref(raw: string): string | null {

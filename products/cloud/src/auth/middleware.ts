@@ -376,7 +376,7 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
       try {
         // assets_use/read returns a workspace-authorized URL for the selected version.
         const assetDownload = (c.req.method === 'GET' || c.req.method === 'HEAD')
-          && /^\/motion-api\/assets\/[a-f0-9-]+\/versions\/[a-f0-9-]+\/file$/.test(c.req.path);
+          && /^\/(?:motion-api|cloud-api)\/assets\/[a-f0-9-]+\/versions\/[a-f0-9-]+\/file$/.test(c.req.path);
         const rawAuth = await resolveBearerAuth(deps, oauthCfg, bearer, requestedWorkspaceId, provisionDev, assetDownload);
         if (!rawAuth) {
           return c.json(

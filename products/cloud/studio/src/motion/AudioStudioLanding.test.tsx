@@ -5,6 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Model } from '../../../shared/gateway';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { MotionApp } from './MotionApp';
+import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { invalidateGatewayCache } from './gatewayClient';
+import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
 import { sceneExamples } from './sceneShowcase';
 import { savePersistedStudioDraft } from './authRecoveryStore';
 import { getCachedCloudDisklessMode, setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -16,6 +19,7 @@ const music: Model = { id: 'opendesign:elevenlabs-music-v2', modelId: 'elevenlab
 const alternateMusic: Model = { ...music, id: 'opendesign:other-music', modelId: 'other-music', label: 'Other music' };
 const generate = vi.fn();
 let musicRoute: Model;
+let goAccess: { model: Model; entitledModelIds: string[] } | undefined;
 
 let root: Root, host: HTMLElement;
 
@@ -28,6 +32,14 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const { pathname } = new URL(url, location.origin);
     const hosted = getCachedCloudDisklessMode();
+    if (goAccess) {
+      if (pathname === '/motion-api/models/catalog') return Response.json({ mode: 'opendesign', models: [goAccess.model] });
+      if (pathname === '/motion-api/models/status') return Response.json({
+        providers: [{ id: 'opendesign', available: true, credentialSource: 'environment', plan: 'go',
+          mediaEntitlement: 'not-included', entitledModelIds: goAccess.entitledModelIds }],
+        routes: {}, agents: [], capabilities: [],
+      });
+    }
     if (pathname === (hosted ? '/motion-api/models/catalog' : '/motion-api/models')) return Response.json({ models: musicRoute === music ? [music] : [musicRoute, music], defaults: {}, nextOffset: null });
     if (pathname === (hosted ? '/motion-api/models/status' : '/motion-api/models/capabilities')) return Response.json({ providers: [{ id: music.provider, available: true }], routes: { audio: musicRoute.id }, agents: [], capabilities: [] });
     if (pathname.endsWith('/phase1/call')) {
@@ -39,12 +51,18 @@ beforeEach(() => {
       return Response.json({ jobs: [], assets: [], total: 0, nextOffset: null });
     }
     if (pathname.endsWith('/projects')) return Response.json({ projects: [], sessions: [] });
-    return Response.json({ state: 'signed-in', plan: 'pro', agents: [], defaults: {} });
+    return Response.json({ state: 'signed-in', plan: goAccess ? 'go' : 'pro', agents: [], defaults: {} });
   });
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  if (goAccess) {
+    goAccess = undefined;
+    closeMonetizationGate();
+    invalidateGatewayCache();
+    resetAccountSummaryCacheForTest();
+  }
   host.remove();
   sessionStorage.clear();
   setCachedCloudDisklessMode(null);
@@ -64,6 +82,37 @@ it.each([
 ] as const)('uses the current brand for the featured music sample in %s', async (locale, title) => {
   await openPage('/audio/music', locale);
   expect(host.querySelector('.om-sound-row-title')?.textContent).toBe(title);
+});
+
+it.each([
+  ['music', music],
+  ['sfx', { ...music, id: 'opendesign:sound-effects-v2', modelId: 'sound-effects-v2', label: 'Sound Effects V2' }],
+  ['speech', { ...music, id: 'opendesign:elevenlabs-v3', modelId: 'elevenlabs-v3', label: 'ElevenLabs V3', mode: 'text-to-speech' }],
+] as const)('disables Go generation and shortcuts for a locked %s preview', async (tab, model) => {
+  setCachedCloudDisklessMode(true);
+  goAccess = { model, entitledModelIds: ['opendesign:another-model'] };
+  savePersistedStudioDraft(`sound/${tab}`, { modality: 'audio', references: [], prompt: 'A short audio clip' });
+  await openPage(`/audio/${tab}`);
+  expect(host.querySelector('[data-testid="picker-lock-plus"]')?.textContent).toContain('Plus');
+  const submit = host.querySelector<HTMLButtonElement>('.om-sound-submit button[data-primary]')!;
+  await act(async () => submit.click());
+  await act(async () => host.querySelector('.om-sound-textarea')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+  ));
+  expect(generate).not.toHaveBeenCalled();
+  expect.soft(getMonetizationGateSnapshot()).toBeNull();
+  expect(submit.disabled).toBe(true);
+});
+
+it('allows Go to generate with an entitled music model', async () => {
+  setCachedCloudDisklessMode(true);
+  goAccess = { model: music, entitledModelIds: [music.id] };
+  savePersistedStudioDraft('sound/music', { modality: 'audio', references: [], prompt: 'A short instrumental' });
+  await openPage('/audio/music');
+  const submit = host.querySelector<HTMLButtonElement>('.om-sound-submit button[data-primary]')!;
+  expect(submit.disabled).toBe(false);
+  await act(async () => submit.click());
+  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ model: music.id }));
 });
 
 it.each([

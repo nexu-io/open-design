@@ -54,7 +54,15 @@ import {
   parseDesktopStartReturnTo,
 } from './desktop-handoff.ts';
 import { finishOidcProbe, OIDC_PROBE_COOKIE, OidcAttempt } from './oidc-diagnostics.ts';
-import { OIDC_RESTART_TTL_SEC, OIDC_TX_TTL_SEC, type VerifiedOidcTransaction } from './oidc.ts';
+import {
+  appendLoginEntry,
+  htmlNoticeResponse,
+  prefersHtmlResponse,
+  renderSignInFailedHtml,
+  renderUpgradeHandoffNoticeHtml,
+  renderUpgradeHandoffUnavailableHtml,
+} from './browser-notices.ts';
+import { GithubEmailUnverifiedError, OIDC_RESTART_TTL_SEC, OIDC_TX_TTL_SEC, type VerifiedOidcTransaction } from './oidc.ts';
 import { syncAmrWorkspacesForUser } from './workspace-sync.ts';
 import { createAuthMiddleware, getAuthContext, type AuthEnv, type AuthMiddlewareDeps } from './middleware.ts';
 import {
@@ -257,145 +265,6 @@ function resolveFallbackUpgradeRedirectUrl(targetPath: string, config: AppConfig
   } catch {
     return null;
   }
-}
-
-function escapeHtmlText(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
-/** Same-origin design-system entry for upgrade notice pages; its `@font-face` fonts load from the same origin. */
-const UPGRADE_NOTICE_STYLESHEET_PATH = '/design-system/ui.css';
-/**
- * Notice pages render no script, image or frame; they may only load the design-system stylesheet and
- * its fonts from this origin, plus the page-local layout `<style>`.
- */
-const UPGRADE_NOTICE_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'";
-
-function renderUpgradeHandoffNoticeHtml(options: {
-  title: string;
-  heading: string;
-  message: string;
-  primaryHref: string;
-  primaryLabel: string;
-  secondaryHref?: string;
-  secondaryLabel?: string;
-}): string {
-  const secondaryAction =
-    options.secondaryHref && options.secondaryLabel
-      ? `<a class="ui-button" href="${escapeHtmlText(options.secondaryHref)}">${escapeHtmlText(options.secondaryLabel)}</a>`
-      : '';
-  // Appearance comes from the shared design system (same-origin `/design-system/ui.css`); without a
-  // data-theme attribute it follows the system light/dark preference. Local rules are layout only.
-  return `<!doctype html>
-<html lang="en" data-motion-ui>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtmlText(options.title)}</title>
-    <link rel="stylesheet" href="${UPGRADE_NOTICE_STYLESHEET_PATH}" />
-    <style>
-      body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: var(--motion-space-24) var(--motion-space-16); background: var(--motion-shell); }
-      main { width: 100%; max-width: 440px; padding: var(--motion-space-28) var(--motion-space-32); border: 1px solid var(--motion-border); border-radius: var(--motion-radius-lg); background: var(--motion-raised); box-shadow: var(--motion-shadow-md); text-align: center; }
-      h1 { margin-bottom: var(--motion-space-10); color: var(--motion-strong); font-size: var(--motion-text-heading); font-weight: var(--motion-weight-semibold); }
-      p { margin-bottom: var(--motion-space-20); color: var(--motion-muted); }
-      .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--motion-space-8); }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>${escapeHtmlText(options.heading)}</h1>
-      <p>${escapeHtmlText(options.message)}</p>
-      <div class="actions">
-        <a class="ui-button ui-button--primary" href="${escapeHtmlText(options.primaryHref)}">${escapeHtmlText(options.primaryLabel)}</a>
-        ${secondaryAction}
-      </div>
-    </main>
-  </body>
-</html>`;
-}
-
-function htmlNoticeResponse(status: number, html: string, headers?: Headers, script?: string): Response {
-  const responseHeaders = new Headers(headers);
-  responseHeaders.set('content-type', 'text/html; charset=utf-8');
-  responseHeaders.set('cache-control', 'no-store');
-  responseHeaders.set('pragma', 'no-cache');
-  responseHeaders.set('referrer-policy', 'no-referrer');
-  const nonce = script ? randomBase64Url(18) : null;
-  responseHeaders.set('content-security-policy', nonce ? `${UPGRADE_NOTICE_CSP}; script-src 'nonce-${nonce}'` : UPGRADE_NOTICE_CSP);
-  if (nonce) html = html.replace('<head>', () => `<head><script nonce="${nonce}">${script}</script>`);
-  responseHeaders.set('x-content-type-options', 'nosniff');
-  return new Response(html, { status, headers: responseHeaders });
-}
-
-/** Browser navigations ask for HTML; API clients and tests that ask for JSON keep the JSON error body. */
-function prefersHtmlResponse(acceptHeader: string | undefined): boolean {
-  const accept = (acceptHeader ?? '').toLowerCase();
-  return accept.includes('text/html') && !accept.includes('application/json');
-}
-
-function appendLoginEntry(params: URLSearchParams, hook?: string, entry?: string) {
-  const hookId = sanitizeHookId(hook);
-  if (!hookId) return;
-  params.set('hook_id', hookId);
-  params.set('entry_id', sanitizeEntryId(entry) ?? randomUUID());
-}
-
-/**
- * Shown when an interactive sign-in callback fails, so the browser never lands on a raw JSON error with no way back.
- * - Server errors ask to try again.
- * - An unverified attempt (its state expired, was already used, or was replaced by a newer attempt) asks to sign in
- *   again.
- * - A verified attempt that still failed (AMR rejected the account, or the identity provider refused the code) asks to
- *   sign in again with `prompt=login`: the identity provider shows its sign-in page, so the retry cannot silently return
- *   to the same rejection, the user may pick another account there, and the current session is not revoked.
- */
-function renderSignInFailedHtml(options: {
-  status: number;
-  verified: VerifiedOidcTransaction | null;
-  restartDestination?: string;
-  trackingSuppressed: boolean;
-}): string {
-  const kind = options.status >= 500 ? 'retry' : options.verified ? 'rejected' : 'expired';
-  const params = new URLSearchParams();
-  // Only a rejected account forces the identity provider's sign-in page. An expired or unbound attempt restarts like
-  // an ordinary sign-in, so a still-valid OpenDesign session completes it without asking again.
-  if (kind === 'rejected') params.set('prompt', 'login');
-  params.set('returnTo', assertSafeReturnTo(options.verified?.returnTo ?? options.restartDestination));
-  // A restart bookmark proves a destination only. Never infer consent from it,
-  // a device cookie, or any callback query parameter.
-  if (!options.verified || options.verified.trackingSuppressed || options.trackingSuppressed) {
-    params.set('tracking', 'off');
-  } else {
-    appendLoginEntry(params, options.verified.hookId ?? 'other_hook', options.verified.entryId);
-  }
-  return renderUpgradeHandoffNoticeHtml({
-    title: 'Sign in to OpenDesign',
-    heading: 'Sign-in did not finish',
-    message: {
-      retry: 'We could not complete sign-in right now. Please try again in a moment.',
-      rejected: 'We could not sign you in. Sign in again, or use another account.',
-      expired: 'This sign-in link has expired or was already used. Sign in again to continue.',
-    }[kind],
-    primaryHref: `/auth/login?${params.toString()}`,
-    primaryLabel: { retry: 'Try again', rejected: 'Sign in again', expired: 'Sign in again' }[kind],
-    secondaryHref: '/',
-    secondaryLabel: 'Back to Studio',
-  });
-}
-
-function renderUpgradeHandoffUnavailableHtml(retryPath: string): string {
-  return renderUpgradeHandoffNoticeHtml({
-    title: 'OpenDesign Account Verification Required',
-    heading: 'Unable to verify billing handoff',
-    message: 'We could not bind your current OpenDesign account for checkout. To avoid billing the wrong account, please retry in a moment.',
-    primaryHref: retryPath,
-    primaryLabel: 'Retry',
-  });
 }
 
 /**
@@ -862,13 +731,17 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     } else {
       headers.append('Set-Cookie', clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, '/auth'));
     }
-    const resolveSocialAccount = popup && !switchAccount && prompt === 'none' &&
-      hostedPopup(deps, requestAppOrigin(deps.config, c.req.raw), cookies).accepts(popupAttemptId);
+    const origin = requestAppOrigin(deps.config, c.req.raw);
+    const hosted = hostedPopup(deps, origin, cookies);
+    const resolveSocialAccount = popup && !switchAccount && prompt === 'none' && hosted.accepts(popupAttemptId);
+    if (resolveSocialAccount) await hosted.rememberCancellation(popupAttemptId, txCookieValue, state);
     if (motionLane || resolveSocialAccount || studioLogin) {
       return redirectWithAccountSwitch(headers, authorizationUrl, accountSwitchScript(state, {
         phase: 'start', via: switchAccount ? 'switch' : 'login', popupAttemptId,
       }) + (studioLogin ? studioLoginScript(state) : ''), resolveSocialAccount ? {
         apiOrigin: new URL(deps.config.OPENDESIGN_API_URL).origin,
+        attemptId: popupAttemptId,
+        targetOrigin: origin,
         errorPath: publicPageFor(deps.config, c.req.raw)(`/auth/popup-error/${popupAttemptId}`),
       } : undefined);
     }
@@ -1174,6 +1047,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         clearAttemptCookies(clearHeaders);
         return renderAuthPopupCallbackResponse({
           status: 'error',
+          signInHint: error instanceof GithubEmailUnverifiedError ? 'github_email_unverified' : undefined,
           switchScript: clearSwitch,
           attemptId: verifiedPopup.popupAttemptId,
           targetOrigin: canonicalAppOrigin,
@@ -1215,6 +1089,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           status,
           renderSignInFailedHtml({
             status, verified: verifiedPopup,
+            githubEmailUnverified: error instanceof GithubEmailUnverifiedError,
+            acceptLanguage: c.req.header('accept-language'),
             restartDestination: code && !oauthError && attempt.reason === 'transaction_missing_or_expired'
               ? restartDestination : undefined,
             trackingSuppressed: c.req.header('dnt') === '1' || c.req.header('sec-gpc') === '1',
@@ -1331,6 +1207,18 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
    */
   app.get('/auth/session', c => browserSessionStatus(deps, c));
   if (deps.config.APP_MERGED_SITE_PASSTHROUGH) {
+    app.post('/auth/popup-cancel', async c => {
+      const origin = requestAppOrigin(deps.config, c.req.raw);
+      if (deps.config.STUDIO_HOSTED_POPUP_ORIGIN !== origin) return c.notFound();
+      if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) return c.body(null, 403);
+      const cookies = parseCookies(c.req.header('cookie'));
+      const hosted = hostedPopup(deps, origin, cookies);
+      if (await hosted.cancel(c.req.header('x-studio-popup-id'), c.req.raw)) {
+        c.header('Set-Cookie', clearCookie(OIDC_TX_COOKIE_NAME, secureCookie, '/auth'), { append: true });
+        c.header('Set-Cookie', clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, '/auth'), { append: true });
+      }
+      return c.body(null, 204);
+    });
     app.get('/auth/popup-error/:attemptId', async (c, next) => hostedPopupError(deps, c) ?? await next());
   }
 

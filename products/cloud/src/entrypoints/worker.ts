@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runtimeEnv, type EnvSource } from '../../shared/runtime-env.ts';
+import { VERSION } from '../../shared/version.ts';
 import { createRedisAuthCache } from '../auth/index.ts';
 import { getConfig } from '../infra/config.ts';
 import { createLogger } from '../infra/logger.ts';
@@ -8,9 +10,45 @@ import { createRedisClient } from '../infra/redis.ts';
 import { ShutdownCoordinator } from '../infra/shutdown.ts';
 import { createPlatformModelGateway } from '../services/model-gateway.ts';
 import { startWorkerRuntime, type WorkerRuntimeHandle } from '../workers/worker.ts';
-import { VERSION } from '../../shared/version.ts';
+import { bootstrapChannelsWorkerFromEnv } from './worker-channels.ts';
 
-export async function runWorkerEntrypoint(): Promise<WorkerRuntimeHandle> {
+export interface ChannelsWorkerEntrypointHandle {
+  readonly role: 'channels';
+  readonly workerId: string;
+  readonly port: number;
+  readonly shutdown: ShutdownCoordinator;
+  close(reason?: string): Promise<boolean>;
+}
+
+export type WorkerEntrypointHandle = WorkerRuntimeHandle | ChannelsWorkerEntrypointHandle;
+
+export async function runWorkerEntrypoint(env: EnvSource = runtimeEnv.source): Promise<WorkerEntrypointHandle> {
+  if ((env.WORKER_ROLE ?? '').trim().toLowerCase() === 'channels') {
+    const logger = createLogger({
+      level: (env.LOG_LEVEL as 'debug' | 'info' | 'warn' | 'error' | undefined) ?? 'info',
+      bindings: { service: 'worker-channels', role: 'channels' },
+    });
+    logger.info('Booting cloud channels worker entrypoint', {
+      role: 'channels',
+      nodeEnv: env.NODE_ENV ?? 'production',
+    });
+    const shutdownCoordinator = new ShutdownCoordinator({
+      logger,
+      timeoutMs: 30_000,
+    });
+    const handle = await bootstrapChannelsWorkerFromEnv(env);
+    shutdownCoordinator.register('worker-channels', async () => {
+      await handle.shutdown();
+    });
+    return {
+      role: 'channels',
+      workerId: handle.instanceId,
+      port: handle.port,
+      shutdown: shutdownCoordinator,
+      close: (reason = 'manual') => shutdownCoordinator.shutdown(reason),
+    };
+  }
+
   const config = getConfig();
   const role = config.WORKER_ROLE === 'render' ? 'worker-render' : 'worker-media';
   let logger: ReturnType<typeof createLogger> | undefined;
@@ -73,7 +111,9 @@ export async function runWorkerEntrypoint(): Promise<WorkerRuntimeHandle> {
     });
   } catch (error) {
     if (redisCacheClient && !shutdownCoordinator.isShuttingDown()) {
-      await redisCacheClient.quit().catch(() => {});
+      await redisCacheClient.quit().catch(() => {
+        // fail-open: redis cleanup during startup failure is best-effort.
+      });
     }
     throw error;
   }

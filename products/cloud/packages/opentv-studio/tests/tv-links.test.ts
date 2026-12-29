@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tvPublicHref, tvRoute } from '../../../shared/tv-route.ts';
+import { createPublicBase } from '../../../shared/public-base.ts';
+import { tvPublicHost, tvPublicHref, tvRoute } from '../../../shared/tv-route.ts';
 import { buildWorkspacePath, buildTemplatePreviewPath, HOME_TAB_PATHS } from '../web/src/router/paths.ts';
 
 const mount = '/opentv-app';
@@ -19,11 +20,24 @@ const routes = {
   ...HOME_TAB_PATHS,
 };
 for (const [name, path] of Object.entries(routes)) {
-  test(name + ' exposes a public href and preserves its target under both site prefixes', () => {
-    for (const prefix of ['', '/studio']) {
-      const href = tvPublicHref(prefix + mount + path, prefix + mount, prefix + host);
-      assert.equal(href, prefix + host + (path === '/' ? '' : path));
-      assert.equal(tvRoute(href.slice((prefix + host).length)).path, path);
+  test(name + ' exposes a public href and preserves its target under both direct and merged hosts', () => {
+    const mergedBase = createPublicBase({
+      origin: 'https://open-design.ai',
+      pagePrefix: '/studio',
+      apiPrefix: '/studio',
+      authPrefix: '/studio',
+      assetPrefix: '/studio',
+    })!;
+    assert.equal(tvPublicHost(null), '/studios/tv');
+    assert.equal(tvPublicHost(mergedBase), '/studio/tv/');
+
+    for (const [prefix, resolvedHost] of [['', tvPublicHost(null)], ['/studio', tvPublicHost(mergedBase)]] as const) {
+      const href = tvPublicHref(prefix + mount + path, prefix + mount, resolvedHost);
+      const hostBase = resolvedHost.endsWith('/') ? resolvedHost.slice(0, -1) : resolvedHost;
+      const expected = path === '/' ? resolvedHost : hostBase + path;
+      assert.equal(href, expected);
+      assert.ok(!href.includes('//'), `unexpected double slash in ${href}`);
+      assert.equal(tvRoute(href.slice(hostBase.length) || '/').path, path);
     }
   });
 }

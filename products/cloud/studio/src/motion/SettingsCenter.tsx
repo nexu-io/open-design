@@ -42,6 +42,7 @@ import type { SuperAgentFollowUpMode } from '../../../shared/super-agent';
 import type { SettingsSection } from './workspacePageRouting';
 export type { SettingsSection } from './workspacePageRouting';
 import { visibleSettingsCenterSections, settingsSectionLabel } from './settingsMeta';
+import { ChannelSettings } from './ChannelSettings';
 import { RiArrowLeftLine, RiArrowRightLine, RiDownload2Line, RiExternalLinkLine, RiFolderOpenLine, RiPlugLine, RiRefreshLine, RiSearchLine } from 'open-design-ui/icons';
 
 const cloudModelKinds = ['image', 'video', 'audio'] as const;
@@ -61,8 +62,26 @@ export function SettingsCenter({ openFreeImages, section: requestedSection, onSe
     aliases: [item.label, item.group],
   })).map(r => r.item);
   // One view per section shown; the section is remounted for each route.
-  useEffect(() => { tracking.reportSettingsPageView(section, hasProject); }, [section]);
-  const onSection = (next: SettingsSection) => { if (next !== section) tracking.reportSettingsClick('settings_nav', 'section_select', { settings_section: next }); onSectionRaw(next); };
+  useEffect(() => { tracking.reportSettingsPageView(section === 'channels' ? 'general' : section, hasProject); }, [section]);
+  const onSection = (next: SettingsSection) => {
+    if (next !== section) {
+      if (next === 'channels') {
+        trackV2ElementClicked(
+          {
+            page: 'settings',
+            area: 'sidebar',
+            element: 'nav_channels',
+            nav_target: 'settings',
+            option_value: 'channels',
+          },
+          { studio: 'none', workType: 'none' },
+        );
+      } else {
+        tracking.reportSettingsClick('settings_nav', 'section_select', { settings_section: next });
+      }
+    }
+    onSectionRaw(next);
+  };
   return <div className="om-settings-center" onKeyDown={event => event.stopPropagation()}>
     <div className="om-settings-navigation-slot"><div className="om-settings-navigation-clip"><aside className="om-settings-navigation">
       <div className="om-settings-heading">
@@ -84,7 +103,7 @@ export function SettingsCenter({ openFreeImages, section: requestedSection, onSe
     </aside></div></div>
     <main key={section} className="om-settings-main" aria-label={t(settingsSectionLabel(section, localAgentsEnabled, modelProvidersEnabled, cloudDiskless))}>
       <SettingsSurfaceBoundary surface={`settings:${section}`}>
-      {section === 'mcp' ? mcp : section === 'local' ? <AgentSettings /> : section === 'providers' ? <ModelSettings key={section} openAccount={() => onSection('account')} providerId={providerId} onProviderChange={onProviderChange} />
+      {section === 'channels' ? <ChannelSettings /> : section === 'mcp' ? mcp : section === 'local' ? <AgentSettings /> : section === 'providers' ? <ModelSettings key={section} openAccount={() => onSection('account')} providerId={providerId} onProviderChange={onProviderChange} />
         : section === 'account' || section === 'subscription' ? <AccountSettings openFreeImages={openFreeImages} key={section} subscription={section === 'subscription'} openProviders={() => onSection('providers')} onHome={onHome} />
         : section === 'models' && !localAgentsEnabled ? <CloudDefaultModels openProviders={modelProvidersEnabled ? () => onSection('providers') : undefined} openAccount={() => onSection('subscription')} openSignIn={() => onSection('account')} />
         : section === 'models' ? <DefaultModels openProviders={modelProvidersEnabled ? () => onSection('providers') : undefined} />

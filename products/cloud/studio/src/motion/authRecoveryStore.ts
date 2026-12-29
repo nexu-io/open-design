@@ -249,7 +249,7 @@ function inferAuthReturnEntryType(input?: {
   if (input?.hookId === 'studio_generate') return 'studio_generate';
   if (input?.hookId === 'session_expired_401') return 'session_expired';
   if (input?.hookId === 'header_signin') return 'header_signin';
-  if (input?.returnTo?.startsWith('/design')) return 'design';
+  if (input?.returnTo?.startsWith('/design') || input?.returnTo?.startsWith('/studios/design')) return 'design';
   if (input?.returnTo?.startsWith('/studios/tv')) return 'tv';
   return 'other';
 }
@@ -700,6 +700,21 @@ export function hasPendingGuestStudioAutoSubmit(draftKey: string, nowMs = Date.n
   }
 }
 
+export function isUpstreamServiceAuthError(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') return false;
+  const record = payload as { details?: unknown };
+  const details =
+    record.details && typeof record.details === 'object' && !Array.isArray(record.details)
+      ? (record.details as Record<string, unknown>)
+      : undefined;
+  const detailErrorCode = typeof details?.errorCode === 'string' ? details.errorCode : undefined;
+  return (
+    detailErrorCode === 'BILLING_SERVICE_UNAUTHENTICATED'
+    || detailErrorCode === 'CLOUD_MODEL_AUTH_FAILED'
+    || details?.billingGate === 'amr_preflight'
+  );
+}
+
 export function classifyAuthHttpError(
   status: number,
   payload: Record<string, unknown>,
@@ -716,6 +731,11 @@ export function classifyAuthHttpError(
     return { kind: 'auth_unavailable', status: 503, message };
   }
   if (status === 401 && (errorCode === 'auth_required' || code === 'UNAUTHORIZED')) {
+    // Backend service-to-service auth failures (billing preflight / upstream LLM token)
+    // must NOT be presented as an expired user browser session.
+    if (isUpstreamServiceAuthError(payload)) {
+      return null;
+    }
     const serverSessionExpired =
       typeof payload.sessionExpired === 'boolean' ? payload.sessionExpired : undefined;
     const inferredExpired = /session expired|revoked/i.test(message);

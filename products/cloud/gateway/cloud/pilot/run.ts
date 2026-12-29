@@ -914,6 +914,8 @@ export async function runPilotTurn(
   const deadlineMs = deps.sendDeadlineMs ?? PILOT_SEND_DEADLINE_MS;
   const log: Log = deps.log ?? (() => {});
   const originalRequestId = pilotInputRequestId(chat.id, input.requestId);
+  // Replacements and continuations share the original turn deadline, including after pickup.
+  const startedAt = chat.turnActivity?.startedAt ?? Date.now();
   // Transport replacements have their own request IDs but belong to the same business turn.
   const turnId = canonicalV2TurnId(originalRequestId) ?? turn.turnUserMessageId;
   const owner = deps.owner ?? deps.turnToken;
@@ -1084,7 +1086,7 @@ export async function runPilotTurn(
           mode: 'ask',
           failFastOnApproval: Boolean(control.failFastOnApproval),
           approvalTimeoutMs: clampPilotApprovalTimeoutMs(control.approvalTimeoutMs),
-          turnDeadlineAt: new Date(Date.now() + pilotTurnLimitMs()).toISOString(),
+          turnDeadlineAt: new Date(startedAt + pilotTurnLimitMs()).toISOString(),
         },
       } satisfies PilotControlledInputOptions)
       : client.sendInput(sessionId, text, requestId, {
@@ -1512,7 +1514,7 @@ export async function runPilotTurn(
     const failFastOnApproval = sameInput ? earlier.failFastOnApproval : input.failFastOnApproval;
     const approvalTimeoutMs = sameInput ? earlier.approvalTimeoutMs : input.approvalTimeoutMs;
     const record: SuperAgentPilotInput = {
-      requestId, sessionId: session.sessionId, startedAt: Date.now(), mediaPolicy,
+      requestId, sessionId: session.sessionId, startedAt, mediaPolicy,
       ...(approvalUiEnabled ? { approvalUiEnabled } : {}),
       ...(failFastOnApproval !== undefined ? { failFastOnApproval } : {}),
       ...(approvalTimeoutMs !== undefined ? { approvalTimeoutMs } : {}),

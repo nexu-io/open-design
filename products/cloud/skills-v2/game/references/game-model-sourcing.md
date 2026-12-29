@@ -11,8 +11,12 @@ Apply this guide when searching free asset libraries, importing reusable 2D spri
 
 ## 2. Importing & verifying 3D models (`.glb`)
 
+Search `models_3d` for `opengame-kits`. Use the exact returned `opengame-kits:<category>/<name>` ID. Never pass `cms:*` IDs to `acquire_catalog`.
+
+- **Standalone download** — When the user asks for a model file, use the asset write action `acquire_catalog` with the returned `catalogId` without a project ID. No game project is needed. Keep the returned ASCII-only paths under `_outputs/assets/` and preserve the accompanying `provenance.json` for attribution. The GLB appears as a downloadable 3D card at turn end. Do not use the asset write action `import` for GLBs. The cloud asset library indexes only images, video and audio.
+- **Mounted game** — Pass the target game in `params.projectId` and an optional `params.palette` to `acquire_catalog`. Use the returned project-relative model path.
+
 Before wiring an imported or generated `.glb` model into a Three.js / WebGL game:
-For built-in 3D props, search `models_3d` for `opengame-kits`, then acquire the returned catalog ID with the target project ID and optional palette. Register existing mounted game assets with the import action and the project-relative path.
 
 1. **Place inside `assets/` and load via relative path:** Save verified assets under the game's `assets/` directory (e.g., `assets/models/knight.glb`) and never depend on external unverified CDN URLs.
 2. **Inspect geometry, scale & pivot:** Verify bounding box proportions, upright Y-up orientation, grounded pivot (feet/base at `y = 0`), embedded textures, and animation clip names if rigged.

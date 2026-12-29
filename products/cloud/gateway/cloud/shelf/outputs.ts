@@ -11,6 +11,7 @@
  * with the conversation (`remote.outputsShelfProjectId`), so its files stay reachable after the conversation takes on
  * a game and the project is no longer mounted.
  */
+import { assetMediaUrl } from '../../../shared/asset-library.ts';
 import { projectMountPath } from '../../../shared/agent-projects.ts';
 import { SUPER_AGENT_API, type SuperAgentArtifact, type SuperAgentChat } from '../../../shared/super-agent.ts';
 import { listShelfFilesAt, type ShelfClient, type ShelfFileEntry } from './client.ts';
@@ -20,7 +21,9 @@ import type { LibraryIndexer, ShelfIndexReceipt } from './library-index.ts';
 export const OUTPUTS_MOUNT = '_outputs';
 const MAX_SYNTHESIZED_OUTPUT_CARDS_PER_TURN = 24;
 
-const OUTPUT_MEDIA_EXTENSIONS: Readonly<Record<string, { kind: 'asset-image' | 'asset-video' | 'asset-audio'; mimeType: string }>> = {
+type OutputMedia = { kind: 'asset-image' | 'asset-video' | 'asset-audio' | 'asset-3d'; mimeType: string };
+const OUTPUT_MEDIA_EXTENSIONS: Readonly<Record<string, OutputMedia>> = {
+  glb: { kind: 'asset-3d', mimeType: 'model/gltf-binary' },
   png: { kind: 'asset-image', mimeType: 'image/png' },
   jpg: { kind: 'asset-image', mimeType: 'image/jpeg' },
   jpeg: { kind: 'asset-image', mimeType: 'image/jpeg' },
@@ -100,7 +103,7 @@ function isChatOutputsMediaArtifact(chatId: string, artifact: SuperAgentArtifact
   }
 }
 
-function classifyOutputAssetMedia(relPath: string): { kind: 'asset-image' | 'asset-video' | 'asset-audio'; mimeType: string } | undefined {
+function classifyOutputAssetMedia(relPath: string): OutputMedia | undefined {
   if (!relPath.startsWith('assets/')) return undefined;
   const parts = relPath.split('/');
   if (parts.some(part => !part || part.startsWith('.'))) return undefined;
@@ -122,19 +125,30 @@ function humanizeOutputAssetTitle(relPath: string): string {
  * at turn finish:
  * 1. Prunes stale `_outputs` `pilot-asset:` cards whose files were moved (e.g. into `.components/`)
  *    or deleted so the conversation never retains dead 404 cards.
- * 2. Synthesizes previewable cards for visible media deliverables written under `_outputs/assets/`
+ * 2. Synthesizes downloadable cards for visible media deliverables written under `_outputs/assets/`
  *    outside multimodal tool callbacks (such as Chromium-composited posters or FFmpeg-packaged MP4s).
  */
 export function reconcilePilotOutputArtifacts(params: {
   chat: Pick<SuperAgentChat, 'id' | 'artifacts' | 'activeArtifactId'>;
   listedFiles: readonly ShelfFileEntry[];
+  receipts?: readonly ShelfIndexReceipt[];
   committedRevision?: string;
   outputsBeforeTurn?: ReadonlyMap<string, string>;
   turnArtifactIds?: ReadonlySet<string>;
   presentedArtifactIds?: Set<string>;
   now?: number;
 }): { changed: boolean; prunedIds: string[]; addedIds: string[] } {
-  const { chat, listedFiles, committedRevision, outputsBeforeTurn, turnArtifactIds, presentedArtifactIds } = params;
+  const { chat, listedFiles, receipts, committedRevision, outputsBeforeTurn, turnArtifactIds, presentedArtifactIds } = params;
+  const receiptByPath = new Map<string, ShelfIndexReceipt>();
+  const confirmedByPath = new Map<string, { assetId: string; versionId: string }>();
+  for (const receipt of receipts ?? []) {
+    receiptByPath.set(receipt.path, receipt);
+    if (receipt.status === 'confirmed' && receipt.assetId && receipt.versionId) {
+      confirmedByPath.set(receipt.path, { assetId: receipt.assetId, versionId: receipt.versionId });
+    }
+  }
+  const libraryDownloadUrl = (assetId: string, versionId: string) =>
+    `${assetMediaUrl(assetId, versionId)}?download=1`;
   const visibleByPath = new Map<string, ShelfFileEntry>();
   for (const file of listedFiles) {
     if (!file.path || file.path.split('/').some(part => !part || part.startsWith('.'))) continue;
@@ -179,10 +193,32 @@ export function reconcilePilotOutputArtifacts(params: {
     if (!media) continue;
 
     const existing = existingByPath.get(file.path);
+    const receipt = receiptByPath.get(file.path);
+    const confirmed = confirmedByPath.get(file.path);
     const changedSinceBaseline = outputsBeforeTurn === undefined || outputsBeforeTurn.get(file.path) !== file.etag;
     if (existing) {
       if (existing.sizeBytes !== file.size) {
         existing.sizeBytes = file.size;
+        changed = true;
+      }
+      if (!existing.rootKey) {
+        existing.rootKey = chatOutputsRootKey(chat.id);
+        changed = true;
+      }
+      if (confirmed) {
+        const nextDownloadUrl = libraryDownloadUrl(confirmed.assetId, confirmed.versionId);
+        if (existing.downloadUrl !== nextDownloadUrl) {
+          existing.downloadUrl = nextDownloadUrl;
+          changed = true;
+        }
+      } else if (
+        existing.downloadUrl
+        && (receipt?.status === 'pending'
+          || receipt?.status === 'failed'
+          || (outputsBeforeTurn !== undefined && outputsBeforeTurn.get(file.path) !== file.etag))
+      ) {
+        // Clear stale prior-version downloadUrl when the Shelf file was overwritten and re-indexing is pending/failed.
+        delete existing.downloadUrl;
         changed = true;
       }
       if (changedSinceBaseline && versionTag && existing.url) {
@@ -208,8 +244,12 @@ export function reconcilePilotOutputArtifacts(params: {
       kind: media.kind,
       title: humanizeOutputAssetTitle(file.path),
       filePath: file.path,
+      rootKey: chatOutputsRootKey(chat.id),
       url,
-      previewUrl: url,
+      ...(media.kind === 'asset-3d' ? {} : { previewUrl: url }),
+      ...(confirmed
+        ? { downloadUrl: libraryDownloadUrl(confirmed.assetId, confirmed.versionId) }
+        : {}),
       mimeType: media.mimeType,
       sizeBytes: file.size,
       createdAt: presentedAt,

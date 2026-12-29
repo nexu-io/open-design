@@ -87,7 +87,7 @@ export type V2Env = (typeof V2_ENVS)[number];
 export const V2_WORKSPACE_TYPES = ['personal', 'team', 'none'] as const;
 export type V2WorkspaceType = (typeof V2_WORKSPACE_TYPES)[number];
 
-export const V2_STUDIOS = ['game', 'motion', 'design', 'super_agent', 'none'] as const;
+export const V2_STUDIOS = ['game', 'motion', 'design', 'super_agent', 'odi', 'none'] as const;
 export type V2Studio = (typeof V2_STUDIOS)[number];
 
 /** Platform marker for events outside any work or studio; a missing value is an attribution gap. */
@@ -154,6 +154,8 @@ export const V2_HOOK_IDS = [
   'settings_signin',
   'model_switcher_gate',
   'artifact_upgrade',
+  'odi_signin',
+  'channels_signin',
   'other_hook',
 ] as const;
 export type V2HookId = (typeof V2_HOOK_IDS)[number];
@@ -194,6 +196,7 @@ export const V2_PAGE_SCENES = [
   'image', 'audio', 'website', 'deck', 'document',
   'prototype', 'mobile_app', 'poster', 'web_clone', 'live_artifact', 'webgl',
   'coding', 'research', 'visualization', 'workflows', 'model_hub', 'plugins',
+  'odi', 'channels',
 ] as const;
 export type V2PageScene = (typeof V2_PAGE_SCENES)[number];
 
@@ -283,6 +286,7 @@ export const V2_AREAS = [
   'feedback_card', 'offer_card', 'plugins_library',
   'side_panel',
   'export_complete',
+  'odi_chat', 'odi_drawer', 'channels_setup', 'channels_list',
 ] as const;
 export type V2Area = string;
 
@@ -442,6 +446,7 @@ export const V2_ELEMENTS = [
   'card', 'open_external', 'install_plugin', 'design_module_select', 'design_format_select', 'image_scene_select', 'open_history', 'slide_select', 'detail_previous', 'detail_next',
   'wait_upsell', 'returning_upsell', 'annual_switch_nudge', 'tier_upgrade_bar', 'balance_card', 'low_balance_upgrade', 'low_balance_recharge',
   'invite_teammates', 'manage_members', 'create_workspace',
+  'nav_odi', 'nav_channels', 'channel_connect_cta', 'channel_bot_test', 'channel_bot_save', 'channel_pair_confirm', 'channel_unbind', 'odi_approval_confirm', 'odi_approval_reject', 'odi_artifact_download', 'odi_open_channels',
 ] as const;
 export type V2Element = string;
 
@@ -504,6 +509,7 @@ export const V2_OPTION_VALUES = [
   'brand_covers', 'motion_techniques', 'mcp', 'prev', 'next', 'preview_new_tab', 'use_with_agent', 'expand_marketing_kit', 'product_photo', 'style_template', 'quick_hero', 'short_video', 'social_seed', 'storefront', 'all_channel', 'launch_x', 'auto', 'style_studio', 'style_luxury', 'style_bold', 'style_lifestyle', 'marketing_campaign', '2k', '4k', '8k', '1440p', '2160p',
   'wait_upsell', 'wait_upsell_plus', 'wait_upsell_pro', 'wait_upsell_max', 'returning_upsell', 'returning_upsell_plus', 'annual_switch_nudge', 'annual_switch_go', 'annual_switch_plus', 'annual_switch_pro', 'annual_switch_max', 'annual_switch_ultra', 'tier_upgrade_bar', 'tier_upgrade_pro', 'tier_upgrade_max', 'tier_upgrade_ultra', 'healthy', 'low', 'depleted', 'year_end_promo', 'low_balance_upgrade_plus', 'low_balance_upgrade_pro', 'low_balance_upgrade_max', 'low_balance_upgrade_ultra', 'low_balance_recharge_ultra',
   'invite_teammates', 'invite_teammates_header', 'invite_teammates_presence', 'invite_teammates_publish', 'invite_teammates_publish_copied', 'invite_teammates_export', 'invite_teammates_comments', 'invite_teammates_assets', 'invite_teammates_card', 'manage_members', 'create_workspace',
+  'feishu', 'discord', 'slack', 'odi', 'channels',
 ] as const;
 export type V2OptionValue = string;
 
@@ -928,7 +934,7 @@ const ENUM_GROUP_SPECS: readonly EnumGroupSpec[] = [
   { group: 'surface', scope: 'global', owner: 'shared', values: V2_SURFACES, labels: { cloud_web: '云端网页', desktop: '桌面端', external_mcp: '外部 MCP', cli: '命令行', other: '其他' } },
   { group: 'env', scope: 'global', owner: 'shared', values: V2_ENVS, labels: { production: '生产环境', test: '测试环境', development: '开发环境' } },
   { group: 'workspace_type', scope: 'global', owner: 'shared', values: V2_WORKSPACE_TYPES, labels: { personal: '个人空间', team: '团队空间', none: '无空间/访客' } },
-  { group: 'studio', scope: 'global', owner: 'opendesign', values: V2_STUDIOS, labels: { game: '游戏工作台', motion: '视频工作台', design: '设计工作台', super_agent: '综合助手', none: '非工作台' } },
+  { group: 'studio', scope: 'global', owner: 'opendesign', values: V2_STUDIOS, labels: { game: '游戏工作台', motion: '视频工作台', design: '设计工作台', super_agent: '综合助手', odi: 'Odi', none: '非工作台' } },
   { group: 'attribution_scope', scope: 'global', owner: 'opendesign', values: V2_ATTRIBUTION_SCOPES },
   { group: 'work_type', scope: 'global', owner: 'opendesign', values: V2_WORK_TYPES, labels: { game: '游戏', motion: '视频/动效', prototype: '原型', ppt: '演示文稿', website: '网页', design: '平面设计', other: '其他', none: '无作品' } },
   { group: 'device_type', scope: 'global', owner: 'shared', values: V2_DEVICE_TYPES, labels: { desktop: '桌面端', mobile: '手机', tablet: '平板', unknown: '未知' } },

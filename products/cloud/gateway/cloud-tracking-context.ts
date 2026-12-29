@@ -37,9 +37,16 @@ export function runWithCloudTrackingActor<T>(
 ): Promise<T> {
   if (!actor) return fn();
   const normalized = normalizeDirKey(dir);
-  // Keep request-scoped external MCP and Pilot-turn actors out of the directory cache
-  // so detached browser requests and background turns keep clean user identity.
-  if (actor.caller !== 'external_client' && actor.caller !== 'own_agent' && !actor.chatId && !actor.turnId) {
+  // Keep request-scoped external MCP, Pilot-turn and channel-turn override actors out of the
+  // directory cache so detached browser requests and background turns keep clean user identity.
+  if (
+    actor.caller !== 'external_client'
+    && actor.caller !== 'own_agent'
+    && !actor.chatId
+    && !actor.turnId
+    && !actor.studio
+    && !actor.suppressTurnFinished
+  ) {
     rememberCloudTrackingActorForDir(normalized, actor);
   }
   return requestTrackingStorage.run({ actor, dir: normalized }, fn);

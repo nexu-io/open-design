@@ -907,57 +907,6 @@
   font-variant-numeric: tabular-nums;
   min-width: 48px;
 }
-.visibilityAction,
-.visibilityReadonly {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--motion-space-4);
-  height: 28px;
-  padding: 0 var(--motion-space-8);
-  border-radius: var(--motion-radius-full);
-  border: 1px solid var(--motion-border-subtle);
-  background: var(--motion-inset);
-  color: var(--text);
-  font-size: var(--motion-text-xs);
-  font-weight: var(--motion-weight-medium);
-  white-space: nowrap;
-}
-.visibilityAction[data-visibility="team"],
-.visibilityReadonly[data-visibility="team"] {
-  border-color: color-mix(in srgb, var(--motion-accent) 32%, var(--motion-border-subtle));
-  background: color-mix(in srgb, var(--motion-accent) 10%, var(--motion-inset));
-  color: var(--motion-strong);
-}
-.visibilityCaret {
-  color: var(--text-muted);
-}
-.visibilityMenu {
-  min-width: 224px;
-}
-.visibilityMenuRow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--motion-space-8);
-  width: 100%;
-}
-.visibilityMenuCopy {
-  display: grid;
-  gap: var(--motion-space-2);
-}
-.visibilityMenuTitle {
-  font-size: var(--motion-text-sm);
-  font-weight: var(--motion-weight-medium);
-  color: var(--motion-strong);
-}
-.visibilityMenuDesc {
-  font-size: var(--motion-text-xs);
-  color: var(--text-muted);
-}
-.visibilityMenuCheck {
-  color: var(--motion-accent);
-  flex: none;
-}
 
 /* ODC-179: Project Design Files card overview grid & multi-select batch operations */
 .designFilesView {

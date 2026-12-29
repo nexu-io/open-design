@@ -34,7 +34,7 @@ import { trackMotion } from './tracking';
 import { useLoadMoreOnScroll } from './useLoadMoreOnScroll';
 import { useWorkspaceChrome } from './WorkspaceChromeContext';
 import '../../../packages/design-system/studio/media-detail.css';
-import { RiAddLine, RiArrowRightLine, RiCloseLine } from 'open-design-ui/icons';
+import { RiAddLine, RiCloseLine } from 'open-design-ui/icons';
 
 const emptyCatalog: GalleryTemplate[] = [];
 const emptyGalleryFilters: GalleryFilters = {};
@@ -227,7 +227,7 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
         onClear={() => setDraft({})} />
       <GallerySortMenu options={templateSortOptions} value={sort} onChange={value => { setSort(asSort(value)); resetBatch(); }} />
     </div>}
-    action="Template library" onOpen={openFullLibrary}>
+    action={maxItems == null ? 'Template library' : 'View all'} onOpen={openFullLibrary}>
     {!maxItems && countLabel && <span className="sr-only" role="status">{countLabel}</span>}
     {((!maxItems && countLabel && (topBrands || Boolean(keyword) || conditions.length > 0)) || conditions.length > 0) && <div className="om-control-row">
       {!maxItems && countLabel && <span className="om-muted">{countLabel}</span>}
@@ -288,16 +288,11 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
     {visible.length > 0 && <span className="sr-only" aria-live="polite">{t('{count} templates', { count: visible.length })}</span>}
     {catalog && !matches.length && <p className="om-muted">{t('No matching templates.')}</p>}
     {hasMore && <div ref={sentinel} className="om-shelf-sentinel" aria-hidden="true" />}
-    {capped && <Button size="sm" variant="ghost" className="om-button h-auto om-home-more" onClick={event => {
-      if (hasInlineQueryState) {
-        reportCreativeClick(tracking.page, tracking.area, 'load_more', { studio: 'motion' });
-        setExpanded(true);
-        return;
-      }
-      openFullLibrary(event.currentTarget);
-    }}>
-      {t('View all')}<RiArrowRightLine size={16} />
-    </Button>}
+    {/* The library cannot carry the inline query, so a filtered preview expands in place. */}
+    {capped && hasInlineQueryState && <Button size="sm" variant="ghost" className="om-button h-auto om-home-more" onClick={() => {
+      reportCreativeClick(tracking.page, tracking.area, 'load_more', { studio: 'motion' });
+      setExpanded(true);
+    }}>{t('Show more')}</Button>}
     {emptySearch ? <div data-search-recovery="">
       <TemplateSearchRecovery visible expanded query={query} context={listContext()} reason="no_results"
         onOpenSkill={onOpenSkill} onExpand={recoveryActivity} onActivity={recoveryActivity} showToast={notify}

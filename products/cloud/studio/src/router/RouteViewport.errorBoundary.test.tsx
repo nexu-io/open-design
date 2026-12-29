@@ -36,6 +36,7 @@ vi.mock('./lazyPages', async importOriginal => {
     ...(await importOriginal<typeof import('./lazyPages')>()),
     LazySuperAgentWorkspace: () => <Page label="Game page" />,
     LazySettingsCenter: () => <Page label="Settings page" />,
+    LazyChannelSettings: () => <Page label="Odi page" />,
     LazyCreativeWorkspace: () => <Page label="Creative workspace" />,
     LazyTvStudioPage: ({ active, onOpenSuperAgent }: { active?: boolean; onOpenSuperAgent?: typeof tv.launch }) => {
       tv.launch = onOpenSuperAgent;
@@ -265,6 +266,33 @@ it('reports creative studio crashes under the Design Studio domain', async () =>
     error_boundary: 'RouteErrorBoundary',
     boundary_surface: 'creative_studio',
     product_domain: 'design',
+  });
+});
+
+it('reports OdiRouteSurface boundary crashes under the agent domain and /odi route template', async () => {
+  const sent = enableCrashCapture();
+  await renderRoute('/odi');
+  await Promise.resolve();
+  expect(sent).toHaveLength(1);
+  expect(sent[0].tags).toMatchObject({
+    error_boundary: 'SettingsSurfaceBoundary',
+    boundary_surface: 'odi',
+    product_domain: 'agent',
+    route_template: '/odi',
+  });
+});
+
+it('reports settings/channels boundary crashes under the platform domain and /settings/channels route template', async () => {
+  const sent = enableCrashCapture();
+  const page = readWorkspacePage('', '', '/settings/channels');
+  await renderRoute('/settings/channels', { page, visibleSettings: 'channels' });
+  await Promise.resolve();
+  expect(sent).toHaveLength(1);
+  expect(sent[0].tags).toMatchObject({
+    error_boundary: 'SettingsSurfaceBoundary',
+    boundary_surface: 'settings:channels',
+    product_domain: 'platform',
+    route_template: '/settings/channels',
   });
 });
 

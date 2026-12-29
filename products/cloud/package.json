@@ -76,6 +76,7 @@
     "test:opentv:cloud": "npm --prefix services/opentv-api run test:cloud",
     "worker:media": "WORKER_ROLE=media node --experimental-strip-types src/entrypoints/worker.ts",
     "worker:render": "WORKER_ROLE=render node --experimental-strip-types src/entrypoints/worker.ts",
+    "worker:channels": "WORKER_ROLE=channels node --experimental-strip-types src/entrypoints/worker.ts",
     "typecheck:cloud": "tsc -p tsconfig.cloud.json",
     "typecheck:opentv:cloud": "npm --prefix services/opentv-api run typecheck:cloud",
     "catalog:sync": "node --experimental-strip-types scripts/sync-catalog-cas.ts",

@@ -3,7 +3,8 @@ import { act, useEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
-import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
+import { resetAccountSummaryCacheForTest } from './AccountSettings';
 import { CLOUD_P1_FEATURES, setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { providerSettingsPreview } from '../../../shared/workspace-url';
 import { resetPublicBaseCache } from '../../../shared/public-base';
@@ -144,6 +145,11 @@ afterEach(() => {
   container.remove();
   setCloudFeatureOverridesForTest(null);
   setCachedCloudDisklessMode(null);
+  setCloudAuthHint(null);
+  resetAccountSummaryCacheForTest();
+  document.head
+    .querySelectorAll('meta[name="openmotion-runtime"], meta[name="openmotion-auth"]')
+    .forEach(el => el.remove());
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   history.replaceState(null, '', '/');
@@ -304,6 +310,57 @@ describe('Cloud Phase 1 feature gates', () => {
     const help = [...document.querySelectorAll<HTMLButtonElement>(sidebar + ' .om-app-sidebar-foot button')].find(button => button.textContent?.trim() === 'Help');
     await act(async () => help!.click());
     expect(document.querySelector('[role="menu"][aria-label="Help"]')?.textContent).toContain('Help Center');
+  });
+
+  it('suppresses the floating guest signup-grant card on /odi and /channels at 390x844 and issues zero guest /personal-agent 401s across navigation', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    vi.stubGlobal('innerHeight', 844);
+    const authMeta = Object.assign(document.createElement('meta'), { name: 'openmotion-auth', content: 'guest' });
+    authMeta.setAttribute('data-one-tap', '0');
+    document.head.append(Object.assign(document.createElement('meta'), { name: 'openmotion-runtime', content: 'cloud-diskless' }), authMeta);
+
+    const signupGrantOffer = { enabled: true, defaultImageModelId: 'seedream-5.5', models: [{ publicModelId: 'seedream-5.5', modelId: 'seedream-5.5', requestKind: 'image_generations' }] };
+    const fallback = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, location.origin).pathname;
+      if (path.endsWith('/account/signup-grant-usage')) return Response.json(signupGrantOffer);
+      if (path.endsWith('/personal-agent') || path.endsWith('/channels')) return Response.json({ code: 'UNAUTHORIZED', errorCode: 'auth_required', error: 'Authentication required' }, { status: 401 });
+      if (path.endsWith('/account/summary')) return Response.json({ authenticated: false, authMode: 'oidc' });
+      return fallback(input, init);
+    });
+    const waitTick = (ms = 25) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
+    const odiCalls = () => calledUrls().filter(path => path.endsWith('/personal-agent'));
+
+    setCloudFeatureOverridesForTest({ gameStudio: true, designStudio: true, workflows: true });
+    await mountApp('/odi');
+    await waitTick();
+    expect(document.querySelector('.om-app-floating-login-bonus, [data-testid="sidebar-login-bonus-card"]')).toBeNull();
+    expect(container.querySelector('.om-pa-error-bar')).not.toBeNull();
+    expect(container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')?.disabled).toBe(true);
+    expect(odiCalls()).toEqual([]);
+
+    await mountApp('/channels', 1);
+    await waitTick();
+    expect(document.querySelector('.om-app-floating-login-bonus')).toBeNull();
+
+    for (const nextPath of ['/studios/ads', '/studios/game', '/agent?mode=motion', '/design']) {
+      await mountApp(nextPath, 2);
+      await waitTick(15);
+      expect(odiCalls()).toEqual([]);
+    }
+    await mountApp('/explore', 3);
+    await waitTick();
+    expect(document.querySelector('.om-app-floating-login-bonus')).not.toBeNull();
+
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    await mountApp('/odi', 4);
+    await waitTick();
+    expect(document.querySelector('.om-app-floating-login-bonus')).toBeNull();
+    expect(document.querySelector('.om-app-sidebar-bonus [data-testid="sidebar-login-bonus-card"]')).not.toBeNull();
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Collapse sidebar"]')!.click());
+    expect(document.querySelector('.om-app-floating-login-bonus')).toBeNull();
+    expect(odiCalls()).toEqual([]);
   });
 
   it('keeps hosted OpenGame creation available alongside external media MCP setup', async () => {

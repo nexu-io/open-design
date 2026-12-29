@@ -22,7 +22,6 @@ import { DesignTemplateDetailModal } from '../DesignTemplateDetailModal';
 import { ScaledPreviewThumb } from '../ScaledPreviewThumb';
 import type { DesignTabId } from './DesignSceneTabs';
 import '../design.css';
-import { RiArrowRightLine } from 'open-design-ui/icons';
 
 /** One screen on home: two rows of the four-column template grid (CSS trims to two rows on narrower grids). */
 const HOME_LIMIT = 8;
@@ -102,7 +101,7 @@ export function HomeDesignShelf({ active, viewStateRef, onSelectDesignScene, onO
       );
       send('ui_click', { page_name: 'explore', area: 'explore_feed', element: 'category_select', studio_id: 'design', filter_group: 'uses', ...optionId(next) });
     }}
-    action="All templates" onOpen={openAll}>
+    action="View all" onOpen={openAll}>
     <div className="om-studio-template-grid">
       {!templates && !failed && Array.from({ length: HOME_LIMIT }, (_, index) => <Skeleton key={index} />)}
       <HomeDesignCards active={active} items={items} onOpenProject={onOpenProject} onSelectDesignScene={onSelectDesignScene}
@@ -111,8 +110,6 @@ export function HomeDesignShelf({ active, viewStateRef, onSelectDesignScene, onO
     </div>
     {templates && !items.length && <p className="om-muted">{t('No matching templates.')}</p>}
     {failed && <p className="om-muted" role="alert">{t('Templates could not be loaded.')}</p>}
-    {templates && items.length >= HOME_LIMIT && <Button size="sm" variant="ghost" className="om-button h-auto om-home-more" onClick={openAll}>
-      {t('View all')}<RiArrowRightLine size={16} /></Button>}
   </ExploreShelf>;
 }
 

@@ -37,7 +37,8 @@ async function setup(t: TestContext, base: string) {
   const meta = path.join(folder, 'meta/_journal.json');
   const original = await readFile(meta, 'utf8');
   const journal = JSON.parse(original);
-  const expectedCount = journal.entries.length;
+  const expectedEntries = [...journal.entries];
+  const initialEntryCount = 30;
   journal.entries.length = 30;
   await writeFile(meta, JSON.stringify(journal));
   await runMigrations({ connectionString, migrationsFolder: folder });
@@ -48,12 +49,12 @@ async function setup(t: TestContext, base: string) {
     INSERT INTO assets(workspace_id,name,modality) SELECT id,'asset','image' FROM workspaces;
   `);
   const history = async () => (await pool.query('SELECT * FROM drizzle.__drizzle_migrations ORDER BY id')).rows;
-  return { pool, connectionString, folder, history, expectedCount };
+  return { pool, connectionString, folder, history, expectedEntries, initialEntryCount };
 }
 
 export function registerQuotaMigrationTests(base: string | undefined) {
   test('a blocked quota migration rolls back the entire batch and releases the startup lock for retry', { skip: !base }, async t => {
-    const { pool, connectionString, history, expectedCount } = await setup(t, base!);
+    const { pool, connectionString, history, expectedEntries, initialEntryCount } = await setup(t, base!);
     const writer = await pool.connect();
     try {
       await writer.query('BEGIN');
@@ -72,18 +73,25 @@ export function registerQuotaMigrationTests(base: string | undefined) {
       writer.release();
     }
     const partial = await history();
-    assert.equal(partial.length, 30);
+    assert.equal(partial.length, initialEntryCount);
     assert.equal(Number(partial.at(-1).created_at), 1798012800000);
     await runMigrations({ connectionString });
     const complete = await history();
-    assert.deepEqual(complete.slice(0, 30), partial);
-    assert.equal(complete.length, expectedCount);
-    assert.equal(Number(complete[33].created_at), 1798444800000);
-    assert.equal(Number(complete[34].created_at), 1798531200000);
+    assert.deepEqual(complete.slice(0, initialEntryCount), partial);
+    assert.equal(complete.length, expectedEntries.length);
+    assert.equal(Number(complete.at(-1).created_at), expectedEntries.at(-1).when);
+    assert.equal(
+      Number(complete[expectedEntries.findIndex(entry => entry.tag === '0033_library_quota_ledger')].created_at),
+      expectedEntries.find(entry => entry.tag === '0033_library_quota_ledger').when,
+    );
+    assert.equal(
+      Number(complete[expectedEntries.findIndex(entry => entry.tag === '0037_channels')].created_at),
+      expectedEntries.find(entry => entry.tag === '0037_channels').when,
+    );
   });
 
   test('a second migration process waits beyond the DDL lock timeout and exits without replaying SQL', { skip: !base }, async t => {
-    const { pool, connectionString, folder, history, expectedCount } = await setup(t, base!);
+    const { pool, connectionString, folder, history, expectedEntries } = await setup(t, base!);
     const file = path.join(folder, '0033_library_quota_ledger.sql');
     await writeFile(file, 'SELECT pg_sleep(8);\n--> statement-breakpoint\n' + await readFile(file, 'utf8'));
     const start = () => promisify(execFile)(process.execPath, ['--input-type=module', '-e',
@@ -100,7 +108,7 @@ export function registerQuotaMigrationTests(base: string | undefined) {
       assert.ok(Date.now() - started > 5_000);
     })();
     await Promise.all([first, second]);
-    assert.equal((await history()).length, expectedCount);
+    assert.equal((await history()).length, expectedEntries.length);
   });
 
   async function historical(t: TestContext, count = 1) {

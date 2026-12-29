@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OPENTV_API_PREFIX, OPENTV_WORKSPACE_HEADER } from '../../../../packages/opentv-contracts';
+import { setCloudFeatureOverridesForTest } from '../../utils/cloudFeatures';
 import { browserRequest } from '../diagnosticRequests';
 import { TvAssetsGrid, TvProjectsRow, useMyTvWorkspace, type MyTvWorkspace } from './TvAssetsSection';
 
@@ -34,6 +35,7 @@ describe('TvAssetsSection (OPEND-8412)', () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    setCloudFeatureOverridesForTest(null);
     vi.restoreAllMocks();
   });
 
@@ -271,5 +273,24 @@ describe('TvAssetsSection (OPEND-8412)', () => {
     expect((firstInit.headers as Record<string, string>)[OPENTV_WORKSPACE_HEADER]).toBe('ws_ext_123');
     expect(captured?.projects?.map(p => p.id)).toEqual(['p-1']);
     expect(captured?.assets?.map(a => a.assetId)).toEqual(['a-1']);
+  });
+
+  it('routes TvAssetsGrid empty-state CTA to /studios/tv only when opentvCloud is enabled', async () => {
+    const emptyData: MyTvWorkspace = { projects: [], assets: [], error: false, retry: vi.fn() };
+    setCloudFeatureOverridesForTest({ opentvCloud: false });
+    history.replaceState(null, '', '/assets');
+    await act(async () => {
+      root.render(<TvAssetsGrid data={emptyData} query="" sort="newest" viewMode="grid" />);
+    });
+    const cta = () => [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('Create in Short Drama Studio'))!;
+    await act(async () => cta().click());
+    expect(location.pathname).toBe('/assets');
+
+    setCloudFeatureOverridesForTest({ opentvCloud: true });
+    await act(async () => {
+      root.render(<TvAssetsGrid key="enabled" data={emptyData} query="" sort="newest" viewMode="grid" />);
+    });
+    await act(async () => cta().click());
+    expect(location.pathname + location.search).toBe('/studios/tv');
   });
 });

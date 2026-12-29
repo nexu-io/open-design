@@ -28,7 +28,7 @@ function sourceLabel(href: string, cloudDiskless: boolean): string {
   if (page.modelHub) return modelHubLatestModel(page.modelHub) ?? 'Model details';
   if (page.modelOverview) return 'Model details';
   if (page.specialty) return page.specialty.title;
-  if (page.motion) return 'Motion Studio';
+  if (page.motion || (page.superAgent && !page.superAgentChat && page.superAgentMode === 'motion')) return 'Motion Studio';
   if (page.skills) return 'Skills';
   if (page.assets) return 'Workspace assets';
   if (page.explore) return exploreCommunities.find(community => community.id === page.community)?.label ?? 'Explore';

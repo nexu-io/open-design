@@ -324,6 +324,87 @@ describe('cloud game tools', () => {
     await rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
+  test('acquire_catalog writes a standalone prop and license only to the writable conversation outputs', async () => {
+    const store = await storeFor(OWNER);
+    const chat = await superAgentConversations(store).create({ title: 'Model only' });
+    const file = await superAgentConversations(store).file(chat.id);
+    const outputs = fakeShelf();
+    const { projectId: storageId, revision } = await outputs.client.createProject({ requestId: 'outputs', title: 'Outputs' });
+    const mount = async (access: 'ro' | 'rw') => writeFile(file, JSON.stringify({
+      ...chat, remote: { outputsShelfProjectId: storageId, session: {
+        seq: 1, modelProvider: 'test', modelId: 'test', instructionsVersion: 1,
+        mounts: [{ projectId: '_outputs', shelfProjectId: storageId, access }],
+      } },
+    }));
+    const remounts: string[] = [];
+    const pilotGames = createCloudGameTools({
+      storeFor, shelf: outputs.client, projects: undefined,
+      mountProject: async (_owner, _claims, project, options) => {
+        if (options?.remount && project.projectId === '_outputs') remounts.push(project.shelfProjectId!);
+        return { name: project.projectId, shelfProjectId: project.shelfProjectId!, path: '/workspace/projects/_outputs/', access: 'rw', writable: true };
+      },
+    });
+    const config = parseConfig({
+      NODE_ENV: 'test', WORKER_ROLE: 'api', APP_PUBLIC_ORIGIN: 'https://game.example.test',
+      AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.test', OIDC_CLIENT_ID: 'game',
+      SESSION_SECRET: 'g'.repeat(32), MODEL_GATEWAY_MODE: 'mock', DATABASE_URL: 'postgres://localhost/test',
+      REDIS_URL: 'redis://localhost',
+    });
+    const dispatcher = new McpToolDispatcher(config, { pilotGames });
+    const catalogId = 'opengame-kits:vehicles/drift_coupe';
+    const acquire = (params: Record<string, unknown>, byProject = { [storageId]: revision }, id = catalogId) =>
+      dispatcher.dispatch('opendesign_asset_write', { action: 'acquire_catalog', catalogId: id, params }, {
+        supportsMcpAppsUi: false, shelfRevisions: { byProject },
+        auth: { ...OWNER, role: 'editor', authMode: 'oidc', authMethod: 'pilot_turn',
+          scopes: ['mcp:tools', 'assets:write', 'projects:write'], pilotTurn: claims({ chatId: chat.id }) },
+      });
+    await mount('ro');
+    assert.equal((await acquire({})).isError, true);
+    await mount('rw');
+    assert.equal((await acquire({}, { unrelated: revision })).isError, true);
+    assert.equal((await acquire({}, undefined, 'cms:vehicles/drift_coupe')).isError, true);
+    assert.equal((await acquire({}, undefined, 'opengame-kits:vehicles/unknown_prop')).isError, true);
+    const studioImport = await dispatcher.dispatch('opendesign_studio_action', {
+      studio: 'game', action: 'import_game_prop', projectId: '_outputs', params: { catalogId },
+    }, {
+      supportsMcpAppsUi: false, shelfRevisions: { single: revision },
+      auth: { ...OWNER, role: 'editor', authMode: 'oidc', authMethod: 'pilot_turn',
+        scopes: ['mcp:tools', 'projects:write'], pilotTurn: claims({ chatId: chat.id }) },
+    });
+    assert.equal(studioImport.isError, true);
+    assert.equal(outputs.commits(), 0);
+
+    const first = await acquire({ palette: 'ember' });
+    assert.notEqual(first.isError, true, JSON.stringify(first.structuredContent));
+    const result = first.structuredContent!;
+    assert.equal(result.source, 'conversation_outputs');
+    assert.equal(result.projectId, undefined);
+    assert.equal(result.path, 'assets/opengame-kits/vehicles/drift_coupe.glb');
+    assert.equal(result.provenancePath, 'assets/opengame-kits/vehicles/provenance.json');
+    const { files, revision: next } = outputs.snapshot(storageId);
+    assert.equal(result.revision, next);
+    assert.equal(files.size, 2);
+    const model = files.get(result.path)!;
+    assert.equal(model.toString('ascii', 0, 4), 'glTF');
+    assert.equal(model.readUInt32LE(8), model.length);
+    const provenance = JSON.parse(files.get(result.provenancePath)!.toString());
+    assert.equal(provenance.id, catalogId);
+    assert.equal(provenance.license.name, 'Apache-2.0');
+    assert.equal(provenance.palette, 'ember');
+    assert.deepEqual(provenance.files, [{ path: 'drift_coupe.glb', sizeBytes: model.length }]);
+
+    const repeated = await acquire({ projectId: '_outputs', palette: 'ember' }, { [storageId]: next });
+    assert.deepEqual(repeated.structuredContent, result);
+    assert.equal(outputs.commits(), 1);
+    assert.deepEqual(remounts, [storageId]);
+    const second = await acquire({}, { [storageId]: next }, 'opengame-kits:vehicles/city_bus');
+    assert.notEqual(second.isError, true, JSON.stringify(second.structuredContent));
+    const latest = outputs.snapshot(storageId).files;
+    assert.equal(latest.size, 4);
+    assert.deepEqual(latest.get(result.provenancePath), files.get(result.provenancePath));
+    assert.equal(JSON.parse(latest.get(String(second.structuredContent!.provenancePath))!.toString()).id, 'opengame-kits:vehicles/city_bus');
+  });
+
   test('a token works only while its turn runs on that chat', async () => {
     const store = await storeFor(OWNER);
     const conversations = superAgentConversations(store);

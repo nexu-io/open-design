@@ -83,8 +83,8 @@ export function StageTopRightBar({
   );
 }
 
-/** Bottom-left permanent sidebar utility button for downloading the Mac/Windows desktop app. */
-export function HelpMenu({ inDrawer = false }: { inDrawer?: boolean }) {
+/** Bottom-left permanent sidebar utility button, inline header trigger, or floating corner menu. */
+export function HelpMenu({ inDrawer = false, inline = false }: { inDrawer?: boolean; inline?: boolean }) {
   const { locale, t } = useI18n();
   const community = useCommunityLink();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -100,7 +100,7 @@ export function HelpMenu({ inDrawer = false }: { inDrawer?: boolean }) {
       <Menu
         tooltip={inDrawer ? undefined : t('Help')}
         modal={false}
-        side="top"
+        side={inline ? 'bottom' : 'top'}
         align={inDrawer ? 'start' : 'end'}
         aria-label={t('Help')}
         className="om-selection-panel om-menu-panel"
@@ -109,6 +109,14 @@ export function HelpMenu({ inDrawer = false }: { inDrawer?: boolean }) {
             <RiQuestionLine size={18} />
             <span className="om-app-sidebar-item-label">{t('Help')}</span>
           </Button>
+        ) : inline ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            type="button"
+            icon={<RiQuestionLine size={15} />}
+            aria-label={t('Help')}
+          />
         ) : (
           <Button size="xs"
             variant="ghost"
@@ -168,7 +176,7 @@ export function HelpMenu({ inDrawer = false }: { inDrawer?: boolean }) {
       <FeedbackPopover open={feedbackOpen} onOpenChange={setFeedbackOpen} hideTrigger />
     </>
   );
-  return inDrawer ? menu : (
+  return inDrawer || inline ? menu : (
     <div className={styles.floatingHelpRoot} data-testid="floating-help-widget">{menu}</div>
   );
 }

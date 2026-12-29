@@ -246,3 +246,102 @@ else {
   assert.deepEqual(await readFile(captureUrl), originalCapture);
   assert.equal(await readFile(retryUrl, 'utf8'), originalRetry);
 });
+
+test('local script 404s and owned composition script errors fail readiness and post-capture summaries even when root timeline is ready', async () => {
+  const source = fixCaptureModule(captureUrl.href, await readFile(captureUrl, 'utf8'));
+  const fnNames = [
+    'isScriptFailure',
+    'recordCaptureWarnings',
+    'collectOwnedScriptFailures',
+    'recordOwnedScriptFailureWarning',
+    'recordSubTimelineWarning',
+    'getCapturePerfSummary',
+  ];
+  const extracted = fnNames.map((name) => {
+    const match = source.match(new RegExp('^function ' + name + '\\([^]*?^}', 'm'));
+    assert.ok(match, 'Pinned capture helper is missing: ' + name);
+    return match[0];
+  }).join('\n');
+  const helpers = runInNewContext(extracted + '\n({ recordSubTimelineWarning, getCapturePerfSummary })', {
+    console: { warn() {} },
+    DE_FALLBACK_RATIO_WARN_THRESHOLD: 0.5,
+    medianOf: () => 0,
+    percentileOf: () => 0,
+    cloneCaptureWarnings: (warnings: any[]) => warnings.map((w) => ({ ...w })),
+  });
+
+  const makeSession = (overrides: Record<string, unknown>) => {
+    const notified: any[][] = [];
+    const session: any = {
+      serverUrl: 'http://127.0.0.1:41234',
+      subTimelineWaitOutcome: 'ready',
+      scriptLoadFailures: [],
+      pageErrors: [],
+      pendingTimelineIds: [],
+      isolatedCompositions: [],
+      warnings: [],
+      capturePerf: { frames: 5, totalMs: 50, seekMs: 10, beforeCaptureMs: 5, screenshotMs: 25, frameMs: [10] },
+      options: {
+        captureBeyondViewport: false,
+        onSubTimelineScriptFailure: (failed: any[]) => notified.push(failed),
+      },
+      ...overrides,
+    };
+    return { session, notified };
+  };
+
+  // Missing local project script must surface as sub_timeline_script_failure even when outcome is ready.
+  {
+    const { session, notified } = makeSession({
+      scriptLoadFailures: ['http://127.0.0.1:41234/assets/film.js'],
+    });
+    helpers.recordSubTimelineWarning(session, 5000);
+    assert.equal(session.warnings.length, 1);
+    assert.equal(session.warnings[0].code, 'sub_timeline_script_failure');
+    assert.match(session.warnings[0].message, /assets\/film\.js/);
+    assert.equal(notified.length, 1);
+  }
+
+  // Uncaught owned-script exception (e.g. SyntaxError before window.renderFilm is assigned) must fail readiness.
+  {
+    const { session, notified } = makeSession({
+      pageErrors: ['runtime-error:SyntaxError: Unexpected token \';\''],
+    });
+    helpers.recordSubTimelineWarning(session, 5000);
+    assert.equal(session.warnings.length, 1);
+    assert.equal(session.warnings[0].code, 'sub_timeline_script_failure');
+    assert.match(session.warnings[0].message, /SyntaxError/);
+    assert.equal(notified.length, 1);
+  }
+
+  // Post-init runtime error during frame seek/capture must surface in getCapturePerfSummary warnings.
+  {
+    const { session } = makeSession({});
+    helpers.recordSubTimelineWarning(session, 5000);
+    assert.equal(session.warnings.length, 0);
+    session.pageErrors.push('runtime-error:TypeError: window.renderFilm is not a function');
+    const perf = helpers.getCapturePerfSummary(session);
+    assert.equal(perf.warnings.length, 1);
+    assert.equal(perf.warnings[0].code, 'sub_timeline_script_failure');
+    assert.match(perf.warnings[0].message, /renderFilm/);
+  }
+
+  // Remote third-party script load failures on a ready root composition must not trigger false positives.
+  {
+    const { session, notified } = makeSession({
+      scriptLoadFailures: ['https://cdn.example.invalid/optional.js'],
+    });
+    helpers.recordSubTimelineWarning(session, 5000);
+    assert.equal(session.warnings.length, 0);
+    assert.equal(notified.length, 0);
+  }
+
+  // Clean ready sessions remain warning-free.
+  {
+    const { session, notified } = makeSession({});
+    helpers.recordSubTimelineWarning(session, 5000);
+    const perf = helpers.getCapturePerfSummary(session);
+    assert.equal(perf.warnings.length, 0);
+    assert.equal(notified.length, 0);
+  }
+});

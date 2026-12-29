@@ -4,7 +4,17 @@ import { isWorkspaceSettingsPage } from '../../../shared/workspace-url';
 import { creativeStudios, studioScenes, sceneDestination, modelDestination, mediaEditorDestination } from './creativeStudios';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { expect, it, vi } from 'vitest';
-import { isLegacyWorkspaceHref, readWorkspacePage, settingsSections, workspacePageHref } from './workspacePageRouting';
+import {
+  isLegacyWorkspaceHref,
+  motionStudioEntry,
+  readWorkspacePage,
+  resolveAgentModeRoutePatch,
+  resolveStudioEntryPatch,
+  settingsSections,
+  shouldDeferSuperAgentHandoffAnnounce,
+  workspacePageHref,
+  type StudioRouteFlags,
+} from './workspacePageRouting';
 
 it.each(settingsSections)('round-trips the %s destination without changing editor or host context', settings => {
   const source = 'http://localhost/editor/project?session=project&embed=1&tracking_context=11111111-1111-1111-1111-111111111111#project/project?v=1&t=12&tab=design&rc=0';
@@ -105,6 +115,9 @@ it('keeps entry_from while switching settings sections and clears it when leavin
   const subscription = new URL(workspacePageHref(account.href, { settings: 'subscription' }), source);
   expect(subscription.pathname).toBe('/settings/subscription');
   expect(subscription.searchParams.get('entry_from')).toBe('agent_media_upgrade_go');
+  // Legacy /settings/billing deep links resolve to Settings -> Subscription (OPEND-9125).
+  expect(readWorkspacePage('', '', '/settings/billing')).toMatchObject({ notFound: false, settings: 'subscription' });
+  expect(workspacePageHref('http://localhost/settings/billing', {})).toBe('/settings/subscription');
   const brandKit = new URL(workspacePageHref(subscription.href, { settings: 'brand-kit' }), source);
   expect(brandKit.searchParams.has('entry_from')).toBe(false);
   expect(new URL(workspacePageHref(brandKit.href, { settings: 'account' }), source).searchParams.has('entry_from')).toBe(false);
@@ -556,8 +569,44 @@ it('round-trips ?mode=design and ?scene=<module> on /agent, preserves legacy mod
     designScene: 'prototype',
     superAgent: false,
   });
-  expect(workspacePageHref('http://localhost/explore', { designScene: 'prototype' })).toBe('/design');
-  expect(workspacePageHref('http://localhost/explore', { designScene: 'deck' })).toBe('/design/deck');
+  expect(readWorkspacePage('', '', '/studios/design')).toMatchObject({
+    designScene: 'prototype',
+    superAgent: false,
+  });
+  expect(readWorkspacePage('?scene=deck', '', '/studios/design')).toMatchObject({
+    designScene: 'deck',
+    superAgent: false,
+  });
+  expect(readWorkspacePage('?scene=website', '', '/studios/design')).toMatchObject({
+    designScene: 'prototype',
+    superAgent: false,
+  });
+  expect(readWorkspacePage('', '', '/design/projects/proj-42')).toMatchObject({
+    designScene: 'projects',
+    designProject: 'proj-42',
+    superAgent: false,
+  });
+  expect(readWorkspacePage('', '', '/studios/design/projects/proj-42')).toMatchObject({
+    designScene: 'projects',
+    designProject: 'proj-42',
+    superAgent: false,
+  });
+  expect(workspacePageHref('http://localhost/explore', { designScene: 'prototype' })).toBe('/studios/design');
+  expect(workspacePageHref('http://localhost/explore', { designScene: 'deck' })).toBe('/studios/design?scene=deck');
+  expect(workspacePageHref('http://localhost/explore', { designScene: 'projects', designProject: 'proj-42' })).toBe('/design/projects/proj-42');
+  expect(workspacePageHref('http://localhost/explore', { designScene: 'projects', designProject: null })).toBe('/design/projects');
+  expect(readWorkspacePage('', '', '/studios/motion')).toMatchObject({
+    superAgent: true,
+    superAgentChat: null,
+    superAgentMode: 'motion',
+    motion: false,
+  });
+  expect(readWorkspacePage('?template=product-promo', '', '/studios/motion')).toMatchObject({
+    superAgent: true,
+    superAgentMode: 'motion',
+    template: 'product-promo',
+  });
+  expect(workspacePageHref('http://localhost/studios/motion?template=product-promo', { template: null })).toBe('/studios/motion');
 });
 
 it.each(['/studios/game', '/agent?mode=game'])('round-trips News with overlays and clears the view when leaving %s', base => {
@@ -658,6 +707,21 @@ it.each([
   expect(parsed.studio).toBeNull();
 });
 
+it('round-trips /odi and /channels without disturbing existing workspace routes', () => {
+  expect(readWorkspacePage('', '', '/odi')).toMatchObject({ odi: true, settings: null, notFound: false });
+  expect(readWorkspacePage('?page=odi', '', '/')).toMatchObject({ odi: true, settings: null, notFound: false });
+  expect(readWorkspacePage('', '', '/channels')).toMatchObject({ settings: 'channels', notFound: false });
+  expect(Boolean(readWorkspacePage('', '', '/channels').odi)).toBe(false);
+  expect(readWorkspacePage('?page=channels', '', '/')).toMatchObject({ settings: 'channels', notFound: false });
+  expect(Boolean(readWorkspacePage('?page=channels', '', '/').odi)).toBe(false);
+  expect(readWorkspacePage('', '', '/settings/channels')).toMatchObject({ settings: 'channels', notFound: false });
+  const odiHref = workspacePageHref('http://localhost/explore', { odi: true });
+  expect(odiHref).toBe('/odi');
+  const channelsHref = workspacePageHref('http://localhost/odi', { settings: 'channels' });
+  expect(channelsHref).toBe('/settings/channels');
+  expect(workspacePageHref('http://localhost/odi', { explore: true })).toBe('/explore');
+});
+
 it('opens the short drama preview from Create and clears it on studio navigation', () => {
   const source = 'http://localhost/agent?mode=motion';
   const preview = new URL(workspacePageHref(source, { shortDrama: true, templates: false }), source);
@@ -731,3 +795,172 @@ it.each(['/featured?template=t', '/remake?session=s&run=r', '/projects/p/storybo
     expect(readWorkspacePage('?' + search, '', '/studios/tv').tvPath).toBe(path);
   },
 );
+
+it('resolves canonical Studio entry patches across cloud and feature-flag combinations', () => {
+  const fullCloud: StudioRouteFlags = {
+    cloudDiskless: true,
+    designStudioEnabled: true,
+    opendesignCloudEnabled: true,
+    gameStudioEnabled: true,
+    opentvCloudEnabled: true,
+    openAdsEnabled: true,
+    gameShellEnabled: false,
+  };
+
+  expect(workspacePageHref('http://localhost/explore', motionStudioEntry)).toBe('/studios/motion');
+  expect(motionStudioEntry.selectedAgentMode).toBe('motion');
+
+  const designCloud = resolveStudioEntryPatch('design', fullCloud)!;
+  expect(designCloud.selectedAgentMode).toBe('design');
+  expect(workspacePageHref('http://localhost/explore?utm_source=nav#hero', designCloud)).toBe('/studios/design?utm_source=nav#hero');
+
+  const designDeck = resolveStudioEntryPatch('design', fullCloud, { designScene: 'deck' })!;
+  expect(designDeck.selectedAgentMode).toBe('design');
+  expect(workspacePageHref('http://localhost/explore', designDeck)).toBe('/studios/design?scene=deck');
+
+  const designImageModule = resolveStudioEntryPatch('design', fullCloud, { designModule: 'image' })!;
+  expect(workspacePageHref('http://localhost/explore', designImageModule)).toBe('/agent?mode=design&scene=image');
+
+  const designNoCloudFlag = resolveStudioEntryPatch('design', { ...fullCloud, opendesignCloudEnabled: false })!;
+  expect(designNoCloudFlag.selectedAgentMode).toBe('design');
+  expect(workspacePageHref('http://localhost/explore', designNoCloudFlag)).toBe('/agent?mode=design&scene=prototype');
+
+  const designLocalMode = resolveStudioEntryPatch('design', { ...fullCloud, cloudDiskless: false })!;
+  expect(workspacePageHref('http://localhost/explore', designLocalMode)).toBe('/agent?mode=design&scene=prototype');
+
+  const designDisabled = resolveStudioEntryPatch('design', { ...fullCloud, designStudioEnabled: false })!;
+  expect(designDisabled.selectedAgentMode).toBeUndefined();
+  expect(workspacePageHref('http://localhost/explore', designDisabled)).toBe('/design/text-to-image');
+
+  const gameSameDoc = resolveStudioEntryPatch('game', fullCloud, { preserveDocumentState: true })!;
+  expect(gameSameDoc.selectedAgentMode).toBe('game');
+  expect(workspacePageHref('http://localhost/explore', gameSameDoc)).toBe('/studios/game');
+
+  const gameStandalonePlain = resolveStudioEntryPatch('game', { ...fullCloud, gameShellEnabled: true })!;
+  expect(workspacePageHref('http://localhost/explore', gameStandalonePlain)).toBe('/studios/game');
+
+  const gameStandaloneSeed = resolveStudioEntryPatch('game', { ...fullCloud, gameShellEnabled: true }, { preserveDocumentState: true })!;
+  expect(gameStandaloneSeed.selectedAgentMode).toBe('game');
+  expect(workspacePageHref('http://localhost/explore', gameStandaloneSeed)).toBe('/agent?mode=game');
+
+  expect(resolveStudioEntryPatch('game', { ...fullCloud, gameStudioEnabled: false })).toBeNull();
+  expect(workspacePageHref('http://localhost/explore', resolveStudioEntryPatch('tv', fullCloud)!)).toBe('/studios/tv');
+  expect(resolveStudioEntryPatch('tv', { ...fullCloud, opentvCloudEnabled: false })).toBeNull();
+  expect(workspacePageHref('http://localhost/explore', resolveStudioEntryPatch('ads', fullCloud)!)).toBe('/studios/ads');
+  expect(resolveStudioEntryPatch('ads', { ...fullCloud, openAdsEnabled: false })).toBeNull();
+  expect(resolveStudioEntryPatch('motion', fullCloud, { explicit: false })?.selectedAgentMode).toBeUndefined();
+});
+
+it('resolves Super Agent mode entries to canonical Studio routes while preserving non-studio modes', () => {
+  const fullCloud: StudioRouteFlags = {
+    cloudDiskless: true,
+    designStudioEnabled: true,
+    opendesignCloudEnabled: true,
+    gameStudioEnabled: true,
+    opentvCloudEnabled: true,
+    openAdsEnabled: true,
+    gameShellEnabled: false,
+  };
+
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('game', fullCloud))).toBe('/studios/game');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('game', { ...fullCloud, gameShellEnabled: true }, { preserveDocumentState: true }))).toBe('/agent?mode=game');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('motion', fullCloud))).toBe('/studios/motion');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('design', fullCloud))).toBe('/studios/design');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('design', fullCloud, { designModule: 'deck' }))).toBe('/studios/design?scene=deck');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('design', fullCloud, { designModule: 'image' }))).toBe('/agent?mode=design&scene=image');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('website', fullCloud))).toBe('/studios/design');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('deck', fullCloud))).toBe('/studios/design?scene=deck');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('document', fullCloud))).toBe('/studios/design?scene=document');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('tv', fullCloud))).toBe('/studios/tv');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('audio', fullCloud))).toBe('/agent?mode=audio');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch(null, fullCloud))).toBe('/agent');
+  expect(workspacePageHref('http://localhost/agent/chat-1', resolveAgentModeRoutePatch('design', fullCloud, { chatId: 'chat-1' }))).toBe('/agent/chat-1?mode=design');
+
+  const localFlags: StudioRouteFlags = { ...fullCloud, cloudDiskless: false };
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('design', localFlags, { designModule: null }))).toBe('/agent?mode=design');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('website', localFlags))).toBe('/agent?mode=website');
+  expect(workspacePageHref('http://localhost/agent', resolveAgentModeRoutePatch('deck', localFlags))).toBe('/agent?mode=deck');
+
+  // When Design Studio is feature-disabled, Agent design/prototype mode falls back to image studio without selectedAgentMode.
+  const designDisabledFlags: StudioRouteFlags = { ...fullCloud, designStudioEnabled: false };
+  const disabledDesignPatch = resolveAgentModeRoutePatch('design', designDisabledFlags, { designModule: 'prototype' });
+  expect(disabledDesignPatch.selectedAgentMode).toBeUndefined();
+  expect(workspacePageHref('http://localhost/agent', disabledDesignPatch)).toBe('/design/text-to-image?entry=workspace');
+});
+
+it('defers Super Agent handoff announce on active canonical Motion, Design Cloud, and TV canvas companion routes', () => {
+  const motionCanonical = readWorkspacePage('', '', '/studios/motion');
+  const designHome = readWorkspacePage('', '', '/studios/design');
+  const designDeck = readWorkspacePage('?scene=deck', '', '/studios/design');
+  const designProject = readWorkspacePage('', '', '/design/projects/proj-1');
+  const tvCanvas = readWorkspacePage('', '', '/studios/tv/projects/p-1/canvas/c-1');
+  const tvHome = readWorkspacePage('', '', '/studios/tv');
+
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: motionCanonical,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    targetChatId: null,
+  })).toBe(true);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: designHome,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    designStudioEnabled: true,
+    opendesignCloudEnabled: true,
+    targetChatId: null,
+  })).toBe(true);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: designDeck,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    designStudioEnabled: true,
+    opendesignCloudEnabled: true,
+    targetChatId: null,
+  })).toBe(true);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: designProject,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    designStudioEnabled: true,
+    opendesignCloudEnabled: true,
+    targetChatId: null,
+  })).toBe(true);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: designHome,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    designStudioEnabled: true,
+    opendesignCloudEnabled: false,
+    targetChatId: null,
+  })).toBe(false);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: designHome,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    designStudioEnabled: false,
+    opendesignCloudEnabled: true,
+    targetChatId: null,
+  })).toBe(false);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: tvCanvas,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    opentvCloudEnabled: true,
+    targetChatId: null,
+  })).toBe(true);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: tvHome,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    opentvCloudEnabled: true,
+    targetChatId: null,
+  })).toBe(false);
+  expect(shouldDeferSuperAgentHandoffAnnounce({
+    page: tvCanvas,
+    templatesPage: false,
+    gameStudioEnabled: true,
+    opentvCloudEnabled: false,
+    targetChatId: null,
+  })).toBe(false);
+});

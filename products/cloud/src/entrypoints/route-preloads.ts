@@ -1,4 +1,4 @@
-import { isDesignScenario } from '../../shared/design-project.ts';
+import { normalizeDesignScenario } from '../../shared/design-project.ts';
 import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub.ts';
 import { scenarioDefinitions } from '../../shared/scenarios.ts';
 import { isNotFoundSpaPath, isPricingRedirectPath, spaPathnameToSearch } from '../../shared/spa-routes.ts';
@@ -92,6 +92,11 @@ export function resolvePreloadLocale(acceptLanguage: string | null | undefined):
   return null;
 }
 
+export type RoutePreloadOptions = {
+  /** True when Design Studio mounts inside Super Agent via OpenDesign Cloud. */
+  opendesignCloud?: boolean;
+};
+
 /**
  * Mirrors `resolveInitialI18nNamespaces` in `studio/src/router/lazyPages.ts` (plus `'core'`)
  * using the same shared `spaPathnameToSearch` + `workspacePageName` + `studio-catalog` tables
@@ -101,6 +106,7 @@ export function resolvePreloadLocale(acceptLanguage: string | null | undefined):
 export function resolvePreloadLocaleNamespaces(
   pathname: string,
   query?: URLSearchParams,
+  options?: RoutePreloadOptions,
 ): readonly string[] {
   const searchStr = query && query.toString() ? `?${query.toString()}` : '';
   if (isNotFoundSpaPath(pathname, searchStr) || isPricingRedirectPath(pathname)) return ['core'];
@@ -141,8 +147,11 @@ export function resolvePreloadLocaleNamespaces(
     }
     if (page === 'design') {
       const designProject = effectiveQuery.get('designProject') || null;
-      const isDesignHtmlScene = !sceneId || isDesignScenario(sceneId) || sceneId === 'projects' || Boolean(designProject);
+      const isDesignHtmlScene = !sceneId || Boolean(normalizeDesignScenario(sceneId)) || sceneId === 'projects' || Boolean(designProject);
       if (isDesignHtmlScene) {
+        if (options?.opendesignCloud) {
+          return ['core', 'super-agent', 'game', 'settings', 'design'];
+        }
         return designProject ? ['core', 'design', 'super-agent'] : ROUTE_LOCALE_NAMESPACES.design;
       }
       return CREATIVE_STUDIO_NAMESPACES;
@@ -186,10 +195,15 @@ export function resolvePreloadLocaleNamespaces(
 
 /**
  * Maps an incoming SPA pathname to its route-preload manifest bucket.
- * Covers both canonical routes (`/explore`, `/design`, `/design/<scene>`, `/game`) and
- * `/studios/*` aliases while excluding `/design/projects/*` editor documents.
+ * Covers canonical `/studios/*` routes (`/studios/motion`, `/studios/design`, `/studios/game`),
+ * `/explore`, and legacy aliases while excluding `/design/projects/*` editor documents unless
+ * OpenDesign Cloud hosts them inside Super Agent.
  */
-export function routePreloadKeyForPath(pathname: string, query?: URLSearchParams): RoutePreloadKey | null {
+export function routePreloadKeyForPath(
+  pathname: string,
+  query?: URLSearchParams,
+  options?: RoutePreloadOptions,
+): RoutePreloadKey | null {
   const searchStr = query && query.toString() ? `?${query.toString()}` : '';
   if (isNotFoundSpaPath(pathname, searchStr) || isPricingRedirectPath(pathname)) return null;
   const effectiveSearch = pathname && pathname !== '/' ? spaPathnameToSearch(pathname, searchStr) : searchStr;
@@ -207,8 +221,12 @@ export function routePreloadKeyForPath(pathname: string, query?: URLSearchParams
   if (page === 'design') {
     const sceneId = effectiveQuery.get('scene');
     const designProject = effectiveQuery.get('designProject');
-    if (designProject || sceneId === 'projects') return null;
-    if (!sceneId || isDesignScenario(sceneId)) return 'design';
+    if (designProject || sceneId === 'projects') {
+      return options?.opendesignCloud && designProject ? 'agent' : null;
+    }
+    if (!sceneId || Boolean(normalizeDesignScenario(sceneId))) {
+      return options?.opendesignCloud ? 'agent' : 'design';
+    }
     return null;
   }
   return null;
@@ -218,7 +236,7 @@ export function renderRoutePreloadHints(
   manifest: RoutePreloadManifest | null,
   routeKey: RoutePreloadKey | null,
   existingHtml: string,
-  options?: { acceptLanguage?: string | null; pathname?: string; query?: URLSearchParams },
+  options?: { acceptLanguage?: string | null; pathname?: string; query?: URLSearchParams; opendesignCloud?: boolean },
 ): string {
   if (!manifest) return '';
   const safeAssetPath = (value: unknown): value is string =>
@@ -263,7 +281,7 @@ export function renderRoutePreloadHints(
   const localeMap = locale ? manifest.locales?.[locale] : undefined;
   if (localeMap) {
     const namespaces = options?.pathname
-      ? resolvePreloadLocaleNamespaces(options.pathname, options.query)
+      ? resolvePreloadLocaleNamespaces(options.pathname, options.query, { opendesignCloud: options.opendesignCloud })
       : (routeKey ? ROUTE_LOCALE_NAMESPACES[routeKey] : ['core']);
     for (const ns of namespaces) {
       addModulePreload(localeMap[ns]);

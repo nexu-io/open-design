@@ -208,6 +208,7 @@ export const DEFAULT_PROD_HOST_ALLOWLIST: readonly string[] = [
   'open-design.app',
   'www.open-design.app',
   'share.open-design.app',
+  'preview.open-design.app',
 ];
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);

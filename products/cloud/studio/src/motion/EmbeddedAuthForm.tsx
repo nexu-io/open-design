@@ -1,3 +1,4 @@
+import { GITHUB_EMAIL_UNVERIFIED_MESSAGE } from '../../../shared/auth-popup';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -31,7 +32,7 @@ export type EmbeddedAuthFormProps = {
   theme: 'light' | 'dark';
   compact: boolean;
   expired?: boolean;
-  providerFailed?: boolean;
+  providerFailed?: boolean | 'github_email_unverified';
   initialEmail?: string;
   onEmailStart?: (email: string) => void;
   hostedRecoveryNotice?: string;
@@ -87,7 +88,8 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
   const errorId = useId();
   const error = errorCode && t((!english ? recoveryLabels[errorCode] : undefined) ?? messages[errorCode]
     ?? 'Sign-in failed. Please try again or choose another sign-in method.');
-  const message = error || (props.providerFailed && t('Sign-in failed. Choose another sign-in method or try again.'));
+  const message = error || (props.providerFailed && t(props.providerFailed === 'github_email_unverified'
+    ? GITHUB_EMAIL_UNVERIFIED_MESSAGE : 'Sign-in failed. Choose another sign-in method or try again.'));
   const alert = message && <p id={errorId} role="alert"><span>{message}</span></p>;
   const showForgotPassword = step === 'password' && errorCode === 'INVALID_EMAIL_OR_PASSWORD'
     && Boolean(props.providers.forgotPasswordUrl);

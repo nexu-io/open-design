@@ -384,7 +384,7 @@ export const OPENDESIGN_KERNEL_TOOLS: readonly KernelToolDefinition[] = [
     name: 'opendesign_studio_action',
     title: 'OpenDesign · Studio Action',
     description:
-      'Studio actions: Game (capture_cover/trailer/tune/customize/export), Design (comments/export/import/open_in), Motion (export/canvas/captions/work_round/archive), TV (canvas_author: requestId+expectedRevision+graph|operations; bind_node_asset: nodeId+assetId|blobSha256; stage_produce: dryRun/quoteId, nodeId/nodeIds; adapt_drama; sculta_3d; interactive_story). Releases: opendesign_publish.',
+      'Game(capture_cover/trailer/tune/customize), Design(comments/import/open_in), Motion(canvas/captions/work_round/archive), export. TV canvas_author(requestId+expectedRevision+graph|operations), bind_node_asset(nodeId+assetId|blobSha256), adapt_drama/sculta_3d/interactive_story, stage_produce(dryRun quotes. Run: requestId+canvasId+params{dryRun:false,human-confirmed quoteId,expectedRevision}. Omit stage/batchId & nodeId/nodeIds to inherit).',
     inputSchema: obj(
       {
         studio: studioEnum,

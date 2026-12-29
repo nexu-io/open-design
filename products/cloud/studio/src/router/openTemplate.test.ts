@@ -18,11 +18,11 @@ const gameFlags = '&hostChrome=1&embed=0&sidebar=0&conversation=1' + tracking;
 
 for (const basename of ['', '/studio']) {
   it.each([
-    ['motion', 'openmotion-welcome', '/motion?template=openmotion-welcome', '/templates/openmotion-welcome'],
+    ['motion', 'openmotion-welcome', '/studios/motion?template=openmotion-welcome', '/templates/openmotion-welcome'],
     ['game', 'ace-archer-3d', '/studios/game?game=ace-archer-3d', '/games/ace-archer-3d/card'],
-    ['motion', 'welcome', '/motion?template=welcome' + motionFlags, '/templates/welcome', motionFlags],
+    ['motion', 'welcome', '/studios/motion?template=welcome' + motionFlags, '/templates/welcome', motionFlags],
     ['game', 'demo', '/studios/game?game=demo' + gameFlags, '/games/demo/card', gameFlags],
-    ['motion', 'example', '/motion?template=example&hostChrome=1', '/templates/example', '&tracking_context=invalid&hostChrome=1'],
+    ['motion', 'example', '/studios/motion?template=example&hostChrome=1', '/templates/example', '&tracking_context=invalid&hostChrome=1'],
     ['motion', 'missing', '/404', '/templates/missing'],
     ['other', 'demo', '/404', null],
     ['game', '', '/404', null],
@@ -50,7 +50,7 @@ for (const basename of ['', '/studio']) {
     try {
       await vi.waitFor(() => expect(router.state.initialized).toBe(true), { timeout: 4000 });
       const { pathname, search: query } = router.state.location;
-      const expected = basename ? href!.replace('/studios/game?', '/game/?').replace('/motion?', '/motion/?') : href;
+      const expected = basename ? href!.replace('/studios/game?', '/game/?').replace('/studios/motion?', '/motion/?') : href;
       expect(pathname + query).toBe(basename + expected);
       expect(router.state.historyAction).toBe('REPLACE');
       expect(fetcher).toHaveBeenCalledTimes(endpoint ? 1 : 0);

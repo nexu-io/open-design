@@ -3,16 +3,16 @@ import 'open-design-ui/styles.css';
 import { Maximize, Minimize, RefreshCw } from '../../shims/lucide-icons';
 import { Button } from 'open-design-ui/button';
 import {
-  RiArrowDownSLine, RiArrowLeftLine, RiCameraLine, RiCheckLine, RiCodeLine, RiComputerLine,
-  RiDownloadLine, RiEyeLine, RiFileCodeLine, RiFileTextLine, RiGroupLine, RiHistoryLine,
-  RiImageLine, RiLayoutGridLine, RiLockLine, RiPencilLine, RiShareForwardLine,
+  RiArrowLeftLine, RiCameraLine, RiCodeLine, RiComputerLine,
+  RiDownloadLine, RiEyeLine, RiFileCodeLine, RiFileTextLine, RiHistoryLine,
+  RiImageLine, RiLayoutGridLine, RiPencilLine, RiShareForwardLine,
   RiSidebarFoldLine, RiSidebarUnfoldLine, RiSmartphoneLine, RiTabletLine,
 } from 'open-design-ui/icons';
 import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { PresenceBar } from '../../collab/PresenceBar';
 import { CloudProjectActions } from '../../collab/CloudProjectActions';
-import { cloudProjectAccess, type CloudProjectContext } from '../../collab/cloud-project';
+import { cloudProjectAccess } from '../../collab/cloud-project';
 import { useI18n } from '../../i18n';
 import { navigate } from '../../router';
 import { CloudForkAction } from '../AppChromeHeader';
@@ -64,132 +64,6 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'sour
 };
 
 const compact = '(max-width: 900px)';
-
-function CloudVisibilityQuickToggle({
-  cloud,
-  compact: iconOnly,
-}: {
-  cloud: CloudProjectContext;
-  compact: boolean;
-}) {
-  const { locale } = useI18n();
-  const isZh = locale === 'zh-CN' || locale === 'zh-TW';
-  const controls = useCloudToolbar();
-  const MenuItem = controls?.MenuItem;
-  const Tooltip = controls?.Tooltip;
-  const { client, project, onVisibilityChange, workspaceType, workspaceReadOnly } = cloud;
-  const [visibility, setVisibility] = useState<'private' | 'team'>(project.visibility);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setVisibility(project.visibility);
-  }, [project.projectId, project.visibility]);
-
-  if (workspaceType !== 'team') return null;
-
-  const isTeam = visibility === 'team';
-  const shortLabel = isTeam
-    ? (isZh ? '团队' : 'Team')
-    : (isZh ? '仅自己可见' : 'Private');
-  const fullLabel = isZh ? `可见范围：${shortLabel}` : `Visibility: ${shortLabel}`;
-  const Icon = isTeam ? RiGroupLine : RiLockLine;
-  const canEdit = cloudProjectAccess(project).canChangeVisibility && !workspaceReadOnly && Boolean(MenuItem);
-
-  const commit = async (next: 'private' | 'team') => {
-    if (busy || visibility === next) return;
-    setBusy(true);
-    try {
-      const updated = await client.updateProjectVisibility(project.projectId, next);
-      setVisibility(updated.visibility);
-      onVisibilityChange?.(updated);
-      controls?.showToast(
-        updated.visibility === 'team'
-          ? (isZh ? '已设为团队可见' : 'Shared with team')
-          : (isZh ? '已设为仅自己可见' : 'Set to private'),
-        'info',
-        'feedback',
-      );
-    } catch (cause) {
-      controls?.showToast(cause instanceof Error ? cause.message : String(cause), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!canEdit || !MenuItem) {
-    const readonlyTip = isZh
-      ? (isTeam ? '团队成员均可查看 · 仅创建者可更改可见范围' : '仅项目创建者可见')
-      : (isTeam ? 'Visible to team · Only the owner can change visibility' : 'Private to owner');
-    const pill = (
-      <span
-        className={styles.visibilityReadonly}
-        data-testid="project-visibility-control"
-        data-visibility={isTeam ? 'team' : 'private'}
-        data-readonly="true"
-        aria-label={fullLabel}
-      >
-        <Icon size={13} aria-hidden="true" />
-        {!iconOnly && <span>{shortLabel}</span>}
-      </span>
-    );
-    return Tooltip ? <Tooltip label={readonlyTip} side="bottom">{pill}</Tooltip> : pill;
-  }
-
-  return (
-    <CloudToolbarMenu
-      label={fullLabel}
-      className={styles.visibilityMenu}
-      trigger={
-        <Button
-          size="xs"
-          variant="ghost"
-          className={styles.visibilityAction}
-          data-testid="project-visibility-control"
-          data-visibility={isTeam ? 'team' : 'private'}
-          disabled={busy}
-          aria-label={fullLabel}
-        >
-          <Icon size={13} aria-hidden="true" />
-          {!iconOnly && <span>{shortLabel}</span>}
-          {!iconOnly && <RiArrowDownSLine size={13} aria-hidden="true" className={styles.visibilityCaret} />}
-        </Button>
-      }
-    >
-      <MenuItem
-        icon={<RiGroupLine size={14} />}
-        disabled={busy}
-        aria-current={isTeam ? true : undefined}
-        onClick={() => { void commit('team'); }}
-      >
-        <span className={styles.visibilityMenuRow}>
-          <span className={styles.visibilityMenuCopy}>
-            <span className={styles.visibilityMenuTitle}>{isZh ? '团队可见' : 'Team'}</span>
-            <span className={styles.visibilityMenuDesc}>
-              {isZh ? '团队空间成员均可查看' : 'Everyone in this team workspace can view'}
-            </span>
-          </span>
-          {isTeam && <RiCheckLine size={14} aria-hidden="true" className={styles.visibilityMenuCheck} />}
-        </span>
-      </MenuItem>
-      <MenuItem
-        icon={<RiLockLine size={14} />}
-        disabled={busy}
-        aria-current={!isTeam ? true : undefined}
-        onClick={() => { void commit('private'); }}
-      >
-        <span className={styles.visibilityMenuRow}>
-          <span className={styles.visibilityMenuCopy}>
-            <span className={styles.visibilityMenuTitle}>{isZh ? '仅自己可见' : 'Private'}</span>
-            <span className={styles.visibilityMenuDesc}>
-              {isZh ? '仅项目创建者可查看与编辑' : 'Only the project owner can view and edit'}
-            </span>
-          </span>
-          {!isTeam && <RiCheckLine size={14} aria-hidden="true" className={styles.visibilityMenuCheck} />}
-        </span>
-      </MenuItem>
-    </CloudToolbarMenu>
-  );
-}
 
 export function CloudStudio({
   editorRef, onFilesOpenChange, companion, embedded, browserFullscreen = false, onToggleBrowserFullscreen, theme, onToggleFullscreen, onReload, cloud, state, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
@@ -419,7 +293,6 @@ export function CloudStudio({
           <PresenceBar selfMemberId={client.workspaceMemberId}
             members={(state.activeViewers ?? []).map(({ displayName, ...member }) => ({ ...member, name: displayName }))} />
         )}
-        {!revoked && !archived && <CloudVisibilityQuickToggle cloud={cloud} compact={tightHeader} />}
         {!archived && !revoked && <CloudForkAction key={project.projectId} client={client}
           projectId={project.projectId} sourceVersionId={project.currentVersionId} canFork={access.canFork}
           canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />}

@@ -726,6 +726,79 @@ describe('Cloud TV Kernel Bridge: Read Projections, Safety & Billing Redlines', 
     }
   });
 
+  it('inherits the confirmed production batch and scope but still binds the live graph and revision', async () => {
+    const graph = sampleCanvasGraph();
+    graph.nodes.push({ id: 'shot_v1', type: 'video', data: { prompt: 'Push in', model: 'happywan-i2v' } });
+    const mock = createMockTvPort(graph);
+    const dispatcher = new McpToolDispatcher(makeCloudConfig(), { pilotTv: mock.port });
+    const auth = makePilotAuth();
+    let request = 0;
+    const produce = (params: Record<string, unknown>) => dispatcher.dispatch(
+      'opendesign_studio_action',
+      { studio: 'tv', action: 'stage_produce', projectId: 'tv-proj-1', requestId: `req-inherit-${++request}`, params },
+      { auth, supportsMcpAppsUi: false },
+    );
+    const preview = await produce({ dryRun: true, stage: 'production', nodeIds: ['shot_v1'] });
+    assert.notEqual(preview.isError, true, JSON.stringify(preview.structuredContent));
+    const { quote } = preview.structuredContent as { quote: TvInternalQuoteCard };
+    assert.equal(quote.batchId, 'stage-production');
+    mock.quotes.set(quote.quoteId, { ...quote, confirmed: true });
+    const execution = { dryRun: false, canvasId: 'canvas-1', expectedRevision: '3', quoteId: quote.quoteId };
+    const result = await produce(execution);
+    assert.notEqual(result.isError, true, JSON.stringify(result.structuredContent));
+    assert.equal(mock.getLastProduceInput()?.batchId, quote.batchId);
+    assert.equal(mock.getLastProduceInput()?.nodeId, 'shot_v1');
+    assert.equal(mock.getLastProduceInput()?.nodeIds, undefined);
+
+    const reject = async (overrides: Record<string, unknown>, dimension: string) => {
+      const response = await produce({ ...execution, ...overrides });
+      const { error } = response.structuredContent as { error: { code: string; message: string } };
+      assert.equal(error.code, 'QUOTE_FINGERPRINT_MISMATCH');
+      assert.match(error.message, new RegExp(dimension));
+      assert.equal(mock.calls.executeStageProduce, 1);
+    };
+    await reject({ stage: 'casting' }, 'batchId');
+    await reject({ batch: { id: 'other' } }, 'batchId');
+    await reject({ nodeIds: ['img-hero'] }, 'nodeIds');
+    await reject({ batchId: 'other', nodeIds: ['img-hero'] }, 'batchId.*nodeIds');
+    await reject({ canvasId: 'canvas-2' }, 'canvasId');
+    await reject({ expectedRevision: '4' }, 'expectedRevision');
+    const original = mock.getCanvas();
+    mock.setCanvas({ ...original, revision: '4' });
+    await reject({}, 'expectedRevision');
+    await reject({ expectedRevision: '4' }, 'expectedRevision');
+    const mutated = structuredClone(original);
+    mutated.graph.nodes.find(n => n.id === 'shot_v1')!.data.prompt = 'Different shot';
+    mock.setCanvas(mutated);
+    await reject({}, 'canvas_inputs');
+  });
+
+  it('forwards inherited multi-node scopes from both decoded and legacy confirmations', async () => {
+    const graph = sampleCanvasGraph();
+    graph.nodes.push({ id: 'extra', type: 'video', data: { prompt: 'Pull back', model: 'happywan-i2v' } });
+    const mock = createMockTvPort(graph);
+    const dispatcher = new McpToolDispatcher(makeCloudConfig(), { pilotTv: mock.port });
+    const auth = makePilotAuth();
+    const nodeIds = ['img-hero', 'vid-shot1'];
+    const args = { studio: 'tv', action: 'stage_produce', projectId: 'tv-proj-1', canvasId: 'canvas-1' };
+    const preview = await dispatcher.dispatch('opendesign_studio_action', {
+      ...args, params: { dryRun: true, nodeIds, batchId: 'custom' },
+    }, { auth, supportsMcpAppsUi: false });
+    const { quote } = preview.structuredContent as { quote: TvInternalQuoteCard };
+    for (const legacy of [false, true]) {
+      mock.quotes.set(quote.quoteId, {
+        ...quote, confirmed: true, ...(legacy ? { nodeIds: undefined, nodeId: 'subset:img-hero,vid-shot1' } : {}),
+      });
+      const result = await dispatcher.dispatch('opendesign_studio_action', {
+        ...args, requestId: `req-legacy-${legacy}`, params: { dryRun: false, quoteId: quote.quoteId, expectedRevision: '3' },
+      }, { auth, supportsMcpAppsUi: false });
+      assert.notEqual(result.isError, true, JSON.stringify(result.structuredContent));
+      assert.equal(mock.getLastProduceInput()?.batchId, 'custom');
+      assert.deepEqual(mock.getLastProduceInput()?.nodeIds, nodeIds);
+      assert.equal(mock.getLastProduceInput()?.nodeId, undefined);
+    }
+  });
+
   it('HARD GUARD: stage_produce enforces dryRun quote preview, human confirmation, fingerprint binding, and <=20% retake cap with 0 paid calls on any violation', async () => {
     const mock = createMockTvPort();
     const dispatcher = new McpToolDispatcher(makeCloudConfig(), { pilotTv: mock.port });
@@ -1651,6 +1724,32 @@ describe('Cloud TV Kernel Bridge: Read Projections, Safety & Billing Redlines', 
       'INVALID_RETAKE',
     );
     assert.equal(mock.calls.executeStageProduce, 2);
+
+    // nodeId is the retake target. Explicit nodeIds must still identify the entire confirmed scope.
+    for (const nodeIds of [['vid-shot1'], ['img-scene', 'vid-shot1'], ['vid-shot1', 'img-hero']]) {
+      const matches = nodeIds.includes('img-hero');
+      const retake = await dispatcher.dispatch(
+        'opendesign_studio_action',
+        {
+          studio: 'tv', projectId: 'tv-proj-1', canvasId: 'canvas-1', action: 'stage_produce',
+          requestId: `req-retake-scope-${nodeIds.join('-')}`,
+          params: {
+            subAction: 'retake', quoteId: quoteCard.quoteId, expectedRevision: '3', nodeId: 'vid-shot1', nodeIds,
+          },
+        },
+        { auth, supportsMcpAppsUi: false },
+      );
+      if (matches) {
+        assert.notEqual(retake.isError, true, JSON.stringify(retake.structuredContent));
+        assert.equal(mock.calls.executeStageProduce, 3);
+      } else {
+        assert.equal(retake.isError, true);
+        const { error } = retake.structuredContent as { error: { code: string; message: string } };
+        assert.equal(error.code, 'QUOTE_FINGERPRINT_MISMATCH');
+        assert.match(error.message, /nodeIds/);
+        assert.equal(mock.calls.executeStageProduce, 2);
+      }
+    }
 
     // 3. TV_ADVANCED_ACTION_DISABLED redacts APP_TV_ADVANCED_ACTIONS and gives Sculta fallback hint
     const scultaDisabled = await dispatcher.dispatch(

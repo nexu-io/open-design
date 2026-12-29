@@ -60,9 +60,9 @@
 
 .hf-toast-surface,
 [data-motion-ui] .motion-inline-toast {
-  padding: var(--motion-space-8) var(--motion-space-14);
+  padding: 9px var(--motion-space-14);
   border: 1px solid var(--motion-border);
-  border-radius: var(--motion-radius-step-14);
+  border-radius: var(--motion-radius-full);
   background: var(--motion-floating-surface);
   color: var(--motion-strong);
   box-shadow: var(--motion-shadow-md);
@@ -74,20 +74,37 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: var(--motion-space-8);
+  gap: 10px;
+}
+
+.hf-toast-badge {
+  display: inline-flex;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-accent);
+  color: var(--motion-on-action);
 }
 
 .hf-toast-icon {
   flex-shrink: 0;
-  color: var(--motion-accent);
+  color: currentColor;
 }
 
 [data-toast-tone="error"] .hf-toast-surface {
-  border-color: color-mix(in srgb, var(--motion-danger) 40%, var(--motion-border));
+  border-color: color-mix(in srgb, var(--motion-danger) 42%, var(--motion-border));
+}
+
+[data-toast-tone="error"] .hf-toast-badge {
+  background: var(--motion-danger);
+  color: var(--motion-on-danger);
 }
 
 [data-toast-tone="error"] .hf-toast-icon {
-  color: var(--motion-danger);
+  color: currentColor;
 }
 
 [data-motion-ui] .motion-inline-toast {

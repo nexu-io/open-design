@@ -38,7 +38,7 @@ export function resolveTurnRecoveryMode(
     : 'retry';
 }
 
-export function trackRetryTaskClick(studioId?: 'game' | 'motion' | 'design' | 'tv' | 'super_agent'): void {
+export function trackRetryTaskClick(studioId?: 'game' | 'motion' | 'design' | 'tv' | 'super_agent' | 'odi'): void {
   trackV2ElementClicked(
     { page: 'chat', area: 'chat_action_card', element: 'retry_task' },
     studioId ? { studio: studioId } : undefined,

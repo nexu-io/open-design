@@ -12,6 +12,7 @@ import {
   sortHomeGames,
 } from './HomeGameShelf';
 import { gameApi } from './game/gameCatalog';
+import * as tracking from './trackingV2';
 import type { ExploreViewState } from './exploreViewState';
 
 function makeGame(overrides: Partial<GameCard> & { id: string; title: string }): GameCard {
@@ -187,6 +188,25 @@ describe('HomeGameShelf component', () => {
     vi.restoreAllMocks();
     await act(async () => root.unmount());
     container.remove();
+  });
+
+  it('opens the full game library once from the shelf header with the original tracking event', async () => {
+    const games = Array.from({ length: 10 }, (_, index) => makeGame({ id: 'game-' + index, title: 'Game ' + index }));
+    vi.spyOn(gameApi, 'catalog').mockResolvedValue({ games, available: true });
+    const track = vi.spyOn(tracking, 'trackV2ElementClicked').mockReturnValue('disabled');
+    const openAll = vi.fn();
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <HomeGameShelf onOpenGame={vi.fn()} onOpenAll={openAll} leaderboardConfig={null} />
+    </I18nProvider>));
+    expect(container.querySelectorAll('.om-home-game-card')).toHaveLength(8);
+    const viewAll = container.querySelector<HTMLButtonElement>('header button')!;
+    expect(viewAll.textContent).toBe('View all');
+    expect([...container.querySelectorAll('button')].filter(button => button.textContent === 'View all')).toEqual([viewAll]);
+    await act(async () => viewAll.click());
+    expect(openAll).toHaveBeenCalledOnce();
+    expect(track).toHaveBeenCalledExactlyOnceWith({
+      page: 'explore', area: 'game_gallery', element: 'cta_secondary', option_value: 'all_templates',
+    }, { studio: 'game' });
   });
 
   it('filters by fine-grained categories and updates the hover play cue position with mouse movement', async () => {

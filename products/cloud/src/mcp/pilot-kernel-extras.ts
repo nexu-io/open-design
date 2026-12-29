@@ -1058,14 +1058,7 @@ export async function handlePilotAssetWrite(
         ? params.projectId.trim()
         : typeof params.gameId === 'string' && params.gameId.trim()
           ? params.gameId.trim()
-          : undefined;
-    if (!gameId) {
-      throw new ToolInputError(
-        'Pass the target mounted game as params.projectId to import a built-in opengame-kits 3D prop.',
-        'params',
-        'missing',
-      );
-    }
+          : '_outputs';
     if (!ports.pilotGames) {
       throw new CloudError('SERVICE_UNAVAILABLE', 'Game storage is unavailable.', { status: 503, applied: false });
     }
@@ -1075,7 +1068,11 @@ export async function handlePilotAssetWrite(
       imported = await ports.pilotGames.callGameTool(claims, {
         gameId,
         name: 'openmotion_game_import_game_prop',
-        args: { id: gameId, catalogId, ...(palette ? { palette } : {}) },
+        args: {
+          ...(gameId === '_outputs' ? { source: 'conversation_outputs' } : { id: gameId }),
+          catalogId,
+          ...(palette ? { palette } : {}),
+        },
         write: true,
         revisions: ctx.shelfRevisions ?? {},
       });
@@ -1083,6 +1080,7 @@ export async function handlePilotAssetWrite(
       throw mapGameError(error);
     }
     const record = isPlainRecord(imported) ? imported : { result: imported ?? null };
+    if (gameId === '_outputs') return { result: { catalogId, source: 'conversation_outputs', ...record } };
     return { result: { catalogId, projectId: gameId, ...record }, workId: gameId };
   }
 
@@ -1165,7 +1163,7 @@ export async function handlePilotAssetWrite(
   }
 
   throw new ToolInputError(
-    `Catalog item "${catalogId}" cannot be acquired directly in cloud. Use game-kit:<id>, opengame-kits:<category>/<name>, or design-system:<id> with params.projectId, or action="import" with params.url for downloadable public HTTPS assets.`,
+    `Catalog item "${catalogId}" cannot be acquired directly in cloud. Use opengame-kits:<category>/<name> for standalone props, game-kit:<id> or design-system:<id> with params.projectId, or action="import" with params.url for downloadable public HTTPS assets.`,
     'catalogId',
     'invalid_enum',
   );

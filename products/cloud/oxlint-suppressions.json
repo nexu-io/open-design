@@ -4886,7 +4886,7 @@
   },
   "src/studio/engine/lint-project.ts": {
     "unicorn/no-useless-spread": {
-      "count": 5
+      "count": 2
     }
   },
   "src/studio/engine/preview-bridge.ts": {

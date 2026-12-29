@@ -1,4 +1,5 @@
 import { useHubModelMatch } from './useHubModelMatch';
+import { notifyGenerationCompletions } from './generationBalance';
 import { hasUnseenJobOutput } from './unseenJobOutput';
 import { Badge } from 'open-design-ui/badge';
 import { communityDraftSource } from './seedanceTracking';
@@ -403,6 +404,11 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   }, [active, routeId, routeVersion, onAssetRoute, onError, clearPreview, selectVersion, missingVersion]);
   const knownConversations = useRef<AssetChatSummary[]>(initialHistory?.conversations ?? []);
   knownConversations.current = conversations;
+  const updateJobs = (next: GenerationJob[], includeNew = true) => {
+    notifyGenerationCompletions(knownJobs.current, next, includeNew);
+    knownJobs.current = next;
+    setJobs(next);
+  };
   useEffect(() => subscribePrivateCacheInvalidation(() => {
     knownJobs.current = [];
     knownConversations.current = [];
@@ -458,9 +464,8 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
             const failures = newExternalBalanceFailures(knownJobs.current, jobResult.value.jobs);
             if (failures.length) setSessionJobIds(prev => [...new Set([...prev, ...failures])]);
           }
-          knownJobs.current = next; setJobs(next);
-          // Skip refreshing on the first clean cold jobs hydration because useAssetBrowser already fetches the list on mount;
-          // still refresh when the list came from client cache, an earlier jobs poll failed, or a completion is strictly newer than the loaded list.
+          updateJobs(next, wasHydrated);
+          // The browser already loads on mount. Reconcile unseen outputs after a cache hit, a failed poll or a newer completion.
           const currentData = browserDataRef.current;
           const shouldRefreshOnHydration = Boolean(
             currentData && (
@@ -468,14 +473,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
               || hasUnseenJobOutput(next, kindRef.current, currentData, { onlyNewerThanLoaded: true })
             ),
           );
-          if (outputsChanged && (wasHydrated || shouldRefreshOnHydration)) {
-            refresh();
-          }
+          if (outputsChanged && (wasHydrated || shouldRefreshOnHydration)) refresh();
         }
-        if (!cloudWeb) saveCachedAssetHistory({
-          jobs: next,
-          conversations: latestConversations,
-        });
+        if (!cloudWeb) saveCachedAssetHistory({ jobs: next, conversations: latestConversations });
       } catch {
         if (isCurrent()) setHistoryError('Could not load task history');
       } finally {
@@ -572,18 +572,18 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     tracking.reportAssetsClick('asset_tasks', 'retry_save', { modality: job.modality });
     try {
       const { job: next } = await assetRequest<{ job: GenerationJob }>({ action: 'retry_save', jobId: job.id, requestId: `save-${job.id}` });
-      knownJobs.current = mergeAssetJobs(knownJobs.current, [next]); setJobs(knownJobs.current);
+      updateJobs(mergeAssetJobs(knownJobs.current, [next]));
     } catch (error) { onError((error as Error).message.startsWith('SAVE_NOT_AVAILABLE:') ? t('The retained files are missing, changed or unreadable. Saving cannot be retried. No new generation was requested.') : (error as Error).message); }
   };
   const resumeJob = async (job: GenerationJob) => {
     tracking.reportAssetsClick('asset_tasks', 'resume_task', { modality: job.modality });
     try {
       const { job: next } = await assetRequest<{ job: GenerationJob }>({ action: 'resume', jobId: job.id, requestId: `resume-${job.id}` });
-      knownJobs.current = mergeAssetJobs(knownJobs.current, [next]); setJobs(knownJobs.current);
+      updateJobs(mergeAssetJobs(knownJobs.current, [next]));
     } catch (error) { onError((error as Error).message); }
   };
   const registerGeneratedJob = (job: GenerationJob, { announce = true } = {}) => {
-    knownJobs.current = mergeAssetJobs(knownJobs.current, [job]); setJobs(knownJobs.current); setTaskIds(current => ({ ...current, direct: job.id }));
+    updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));
     setSessionJobIds(prev => prev.includes(job.id) ? prev : [...prev, job.id]);
     setDismissedJobIds(prev => { if (!prev.has(job.id)) return prev; const next = new Set(prev); next.delete(job.id); return next; });
     if (studio) {
@@ -1403,7 +1403,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         onRetryJob={retryFailedSoundJob}
         onViewJob={viewJob}
         onCreated={job => {
-          knownJobs.current = mergeAssetJobs(knownJobs.current, [job]); setJobs(knownJobs.current); setTaskIds(current => ({ ...current, direct: job.id }));
+          updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));
           refresh();
         }}
         onError={onError}

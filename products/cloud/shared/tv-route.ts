@@ -1,3 +1,6 @@
+import { mergedStudioPath } from './merged-studio-path.ts';
+import { readPublicBase, toPublic, type PublicBase } from './public-base.ts';
+
 export const TV_INTERACTIVE_STORY_ID_RE = /^[a-zA-Z0-9_-]{3,80}$/;
 export type TvInteractiveMode = 'edit' | 'split' | 'play';
 const TV_INTERACTIVE_MODES: ReadonlySet<string> = new Set(['edit', 'split', 'play']);
@@ -47,8 +50,15 @@ export function tvHostPath(raw?: string | null) {
   return '/studios/tv' + (path === '/' ? '' : path);
 }
 
+/** Public host path for OpenTV Studio (`/studios/tv` on direct host, `/studio/tv/` on merged host). */
+export function tvPublicHost(base: PublicBase | null = readPublicBase()): string {
+  return base ? toPublic(mergedStudioPath('/studios/tv'), base) : '/studios/tv';
+}
+
 export function tvPublicHref(href: string, mount: string, host: string) {
   if (href !== mount && !href.startsWith(mount + '/') && !href.startsWith(mount + '?')) return href;
   const { path } = tvRoute(href.slice(mount.length));
-  return host + (path === '/' ? '' : path);
+  if (path === '/') return host;
+  if (path.startsWith('?')) return host + path;
+  return (host.endsWith('/') ? host.slice(0, -1) : host) + path;
 }

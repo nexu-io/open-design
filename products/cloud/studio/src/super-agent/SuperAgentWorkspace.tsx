@@ -29,6 +29,7 @@ import { motionApi } from '../motion/useWorkspace';
 import { detectGameAssetPreview } from '../../../shared/game-asset-preview';
 import { selectedGameRevision } from '../../../shared/taptap-publish';
 import { modeChatIntent, assetKindForModality, isMediaArtifact, mediaArtifactAttachment, presentChatArtifacts, presentedAssetIds } from './assetPresentation';
+import { createCompanionOpenGuard, resolveExternalSelectionOutcome } from './companionOpenGuard';
 import { isVisualMediaArtifact } from './imagePreviewReadiness';
 import {
   buildArtifactSnapshotTracking,
@@ -146,7 +147,7 @@ import { buildWaitTitleFrom, findBuildWaitArtifact, finishedBuildPhase, readBuil
 import { gatewayRequest } from '../motion/gatewayClient';
 import { notifyRuntimesChanged, openAgentRuntimesSettings, useAgentRuntimes } from '../motion/useAgentRuntimes';
 import { notifyAgentsChanged, useLocalAgents } from '../motion/useLocalAgents';
-import { resolveFableAgentSelection, type FableAgentSelectionMatch } from '../motion/model-hubs/fableCollection';
+import type { FableAgentSelectionMatch } from '../motion/model-hubs/fableCollection';
 import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { useInstantStarterPreview } from './useInstantStarterPreview';
 import { loadLastCloudModel, saveLastCloudModel, savedPermissionMode, savePermissionMode, useFollowUpBehavior } from '../utils/superAgentPreferences';
@@ -689,7 +690,7 @@ function artifactToResourceAttachment(artifact: SuperAgentArtifact): SuperAgentR
 }
 
 export function SuperAgentWorkspace({
-  active, onKeepAliveStateChange, chatId, homeVisit,
+  active, handoffDeferred = false, onKeepAliveStateChange, chatId, homeVisit,
   requestedMode: routeMode = null,
   requestedModeExplicit = false,
   requestedDesignModule = null,
@@ -724,7 +725,7 @@ export function SuperAgentWorkspace({
   externalGameRemixSeed = null,
   externalSelectionSeed = null,
 }: {
-  active: boolean; onKeepAliveStateChange?: (retained: boolean) => void; chatId: string | null; homeVisit?: number;
+  active: boolean; handoffDeferred?: boolean; onKeepAliveStateChange?: (retained: boolean) => void; chatId: string | null; homeVisit?: number;
   requestedMode?: SuperAgentCreationModeId | null;
   requestedModeExplicit?: boolean;
   requestedDesignModule?: SuperAgentDesignModuleId | null;
@@ -773,16 +774,16 @@ export function SuperAgentWorkspace({
 }) {
   const { t, locale } = useI18n();
   const portalContainer = useStudioPortalContainer();
-  const onRequestedGameIdChangeRef = useRef(onRequestedGameIdChange);
-  onRequestedGameIdChangeRef.current = onRequestedGameIdChange;
-  const syncsRequestedGameUrlRef = useRef(Boolean(isGameStudioRoute || requestedGameId));
-  syncsRequestedGameUrlRef.current = Boolean(isGameStudioRoute || requestedGameId);
+  const onRequestedGameIdChangeRef = useRef(onRequestedGameIdChange); onRequestedGameIdChangeRef.current = onRequestedGameIdChange;
+  const onChatIdChangeRef = useRef(onChatIdChange); onChatIdChangeRef.current = onChatIdChange;
+  const syncsRequestedGameUrlRef = useRef(Boolean(isGameStudioRoute || requestedGameId)); syncsRequestedGameUrlRef.current = Boolean(isGameStudioRoute || requestedGameId);
   const handledRequestedGameRef = useRef<{ id: string; pin?: string } | null>(null);
   const cloud = useCloudDisklessMode();
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
   const requestedMode = routeMode === 'tv' && !opentvCloudEnabled ? null : routeMode;
   const requestedTvCanvas = opentvCloudEnabled ? routeTvCanvas : null;
-  const opendesignCloudEnabled = cloud && useCloudFeatureEnabled('opendesignCloud');
+  const opendesignCloudFeatureEnabled = useCloudFeatureEnabled('opendesignCloud');
+  const opendesignCloudEnabled = cloud && opendesignCloudFeatureEnabled;
   const externalAgentSetup = useExternalAgentSetupAvailable();
   const cloudGuest = useIsKnownCloudGuest();
   const cloudAccountEpoch = useCloudAccountEpoch();
@@ -898,13 +899,10 @@ export function SuperAgentWorkspace({
   const handoffSeqRef = useRef(0);
   const appliedExternalRemixIdRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!externalGameRemixSeed || appliedExternalRemixIdRef.current === externalGameRemixSeed.id) return;
+    if (!active || !externalGameRemixSeed || appliedExternalRemixIdRef.current === externalGameRemixSeed.id) return;
     appliedExternalRemixIdRef.current = externalGameRemixSeed.id;
-    setGameTemplateSeed({
-      id: ++handoffSeqRef.current,
-      game: externalGameRemixSeed.game,
-    });
-  }, [externalGameRemixSeed]);
+    setGameTemplateSeed({ id: ++handoffSeqRef.current, game: externalGameRemixSeed.game });
+  }, [active, externalGameRemixSeed]);
   const [pendingAutoSends, setPendingAutoSends] = useState<QueuedAutoSendHandoff[]>([]);
   const pendingAutoSend = pendingAutoSends.find(entry => !entry.inFlight);
   const pendingExternalHandoff = usePendingSuperAgentHandoff();
@@ -934,32 +932,16 @@ export function SuperAgentWorkspace({
   const lastCloudModelRequestedRef = useRef(false);
   const appliedExternalSelectionIdRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!externalSelectionSeed || appliedExternalSelectionIdRef.current === externalSelectionSeed.id) return;
-    const resolved = externalSelectionSeed.preferredSelection ?? resolveFableAgentSelection(agents);
-    if (!resolved) {
-      if (!agentDir) return;
-      appliedExternalSelectionIdRef.current = externalSelectionSeed.id;
-      const target = externalSelectionSeed.targetLabel ?? 'Claude Fable 5.2';
-      showToast(t('Choose or configure {target} in the model picker below.', { target }), 'info', 'feedback');
-      return;
-    }
+    if (!active || !externalSelectionSeed || appliedExternalSelectionIdRef.current === externalSelectionSeed.id) return;
+    const outcome = resolveExternalSelectionOutcome({ ...externalSelectionSeed, agents, agentDirReady: Boolean(agentDir), t });
+    if (outcome.status === 'pending') return;
     appliedExternalSelectionIdRef.current = externalSelectionSeed.id;
-    userPickedEngineRef.current = true;
-    setSelection(prev => ({
-      ...prev,
-      engine: resolved.engine,
-      model: resolved.model,
-      reasoning: 'default',
-    }));
-    const target = externalSelectionSeed.targetLabel ?? 'Claude Fable 5.2';
-    showToast(
-      resolved.exactFable
-        ? t('Switched model to {model}', { model: resolved.label })
-        : t('Switched to {agent} for {target}', { agent: resolved.label, target }),
-      'info',
-      'feedback',
-    );
-  }, [externalSelectionSeed, agentDir, agents, showToast, t]);
+    if (outcome.status === 'apply') {
+      userPickedEngineRef.current = true;
+      setSelection(prev => ({ ...prev, engine: outcome.engine, model: outcome.model, reasoning: 'default' }));
+    }
+    showToast(outcome.message, 'info', 'feedback');
+  }, [active, externalSelectionSeed, agentDir, agents, showToast, t]);
   const preflightCheckedRef = useRef(false);
   const [permissionMode, setPermissionMode] = useState<SuperAgentPermissionMode>(() => savedPermissionMode());
   const [followUpBehavior] = useFollowUpBehavior();
@@ -2096,12 +2078,12 @@ export function SuperAgentWorkspace({
     applyChatSnapshot(conversation, true);
     if (hasAutoPreviewContent(conversation)) setViewerOpen(true);
     markMaterializedInPlace(conversation.id);
-    onChatIdChange(conversation.id, true);
+    onChatIdChangeRef.current(conversation.id, true);
     return conversation;
-  }, [selection.runtimeId, selection.engine, turnModel, permissionMode, isCloudMode, applyChatSnapshot, onChatIdChange, upsertGlobalConversation, setConversations]);
+  }, [selection.runtimeId, selection.engine, turnModel, permissionMode, isCloudMode, applyChatSnapshot, upsertGlobalConversation, setConversations]);
 
   const applyPendingHandoff = useCallback(() => {
-    if (!active) return;
+    if (!active || handoffDeferred) return;
     const entry = consumeSuperAgentHandoffEntry();
     if (!entry) return;
     const { payload } = entry;
@@ -2117,7 +2099,7 @@ export function SuperAgentWorkspace({
       if (payload.existingChatId !== chatId) {
         if (payload.openExistingChat) {
           holdSuperAgentHandoff(entry);
-          onChatIdChange(payload.existingChatId);
+          onChatIdChangeRef.current(payload.existingChatId);
         }
         return;
       }
@@ -2220,7 +2202,7 @@ export function SuperAgentWorkspace({
     if (!payload.gameBriefRequestId && (payload.prompt.trim() || payload.mode || mergedAttachments.length > 0 || payload.initialArtifact)) {
       showToast(t('Loaded into Super Agent'), 'info', 'feedback');
     }
-  }, [active, chatId, composerScopeKey, attachments, requestedDesignProjectId, requestedTvCanvas, opentvCloudEnabled, selection.runtimeId, selection.engine, selection.model, permissionMode, applyChatSnapshot, cancelPendingVisualPreviewProbe, createChat, onChatIdChange, showToast, t]);
+  }, [active, handoffDeferred, chatId, composerScopeKey, attachments, requestedDesignProjectId, requestedTvCanvas, opentvCloudEnabled, selection.runtimeId, selection.engine, selection.model, permissionMode, applyChatSnapshot, cancelPendingVisualPreviewProbe, createChat, showToast, t]);
 
   // `/agent?prompt=…` (from an external Agent or a share page): queue it as a
   // new-chat handoff, prefilled but not sent, and drop it from the address bar.
@@ -2233,9 +2215,9 @@ export function SuperAgentWorkspace({
     // A prompt link always starts a new chat: leave any routed conversation first
     // so its in-flight load is cancelled and cannot reclaim the composer.
     holdSuperAgentHandoff(link);
-    if (chatId) onChatIdChange(null, true, link.mode ?? null);
+    if (chatId) onChatIdChangeRef.current(null, true, link.mode ?? null);
     else applyPendingHandoff();
-  }, [active, chatId, onChatIdChange, applyPendingHandoff]);
+  }, [active, chatId, applyPendingHandoff]);
   useEffect(() => {
     applyPendingHandoff();
     return subscribeSuperAgentHandoff(applyPendingHandoff);
@@ -2792,12 +2774,15 @@ export function SuperAgentWorkspace({
     setViewerOpen(true);
   }, [cancelPendingVisualPreviewProbe, registerLocalPreviewArtifact]);
 
+  const requestedDesignProjectIdRef = useRef<string | null>(requestedDesignProjectId);
+  requestedDesignProjectIdRef.current = requestedDesignProjectId;
   const openingDesignProjectRef = useRef<string | null>(null);
   const [openingDesignProject, setOpeningDesignProject] = useState(false);
   const openDesignProjectInAgent = useCallback(async (targetProjectId: string, replace = false) => {
     const projectId = targetProjectId.trim();
     if (!projectId) return;
     if (openingDesignProjectRef.current === projectId) return;
+    const isStale = createCompanionOpenGuard({ composerScopeRef, routedChatIdRef, requestedTargetRef: requestedDesignProjectIdRef, targetKey: projectId, replace });
     openingDesignProjectRef.current = projectId;
     setOpeningDesignProject(true);
     void ArtifactBrowserPane.preload().catch(() => {});
@@ -2827,6 +2812,7 @@ export function SuperAgentWorkspace({
           listSuperAgentChats(projectId).catch(() => ({ conversations: [], externalTasks: [] })),
           resolveDesignCloudRuntime().catch(() => null),
         ]);
+        if (isStale()) return;
         const linked = existing.conversations[0];
         if (linked) {
           const linkedArtifactId = `design:${projectId}`;
@@ -2842,6 +2828,7 @@ export function SuperAgentWorkspace({
         if (runtime?.workspaceId) {
           const client = createDesignCloudClient(runtime.workspaceId, undefined, runtime.workspaceMemberId);
           const detail = await client.getProject(projectId).catch(() => null);
+          if (isStale()) return;
           if (detail?.title?.trim()) resolvedTitle = detail.title.trim();
           if (detail?.entryPath?.trim()) resolvedEntry = detail.entryPath.trim();
           prefetchClient = client;
@@ -2849,6 +2836,7 @@ export function SuperAgentWorkspace({
         }
       }
 
+      if (isStale()) return;
       if (prefetchClient && /\.(html?|md|markdown)$/i.test(resolvedEntry)) {
         const entryClient = prefetchClient;
         const entryPath = resolvedEntry;
@@ -2885,6 +2873,7 @@ export function SuperAgentWorkspace({
         supportsChoiceCard: false,
         requestId: `open-design:${projectId}`,
       });
+      if (isStale()) return;
       pendingDesignOpenRef.current = { chatId: conversation.id, artifactId };
       applyChatSnapshot(conversation, true);
       setOpenTabIds(prev => (prev.includes(artifactId) ? prev : [...prev, artifactId]));
@@ -2899,6 +2888,7 @@ export function SuperAgentWorkspace({
       handedOffDesignProjectRef.current = projectId;
       onChatIdChange(conversation.id, replace);
     } catch {
+      if (isStale()) return;
       // Fallback to local split preview when unauthenticated or chat creation is unavailable.
       const now = Date.now();
       openLocalPreviewArtifact({
@@ -2951,6 +2941,9 @@ export function SuperAgentWorkspace({
     void openDesignProjectInAgent(requestedDesignProjectId, true);
   }, [active, requestedDesignProjectId, openDesignProjectInAgent]);
 
+  const nextTvCanvasKey = requestedTvCanvas?.projectId.trim() ? tvTargetKey(requestedTvCanvas) : null;
+  const requestedTvCanvasKeyRef = useRef<string | null>(nextTvCanvasKey);
+  requestedTvCanvasKeyRef.current = nextTvCanvasKey;
   const openingTvCanvasRef = useRef<string | null>(null);
   const openedTvCanvasRef = useRef<{ key: string; projectId: string } | null>(null);
   const handedOffTvCanvasRef = useRef<string | null>(null);
@@ -2996,6 +2989,7 @@ export function SuperAgentWorkspace({
     const requestedMode = target.mode;
     const targetKey = tvTargetKey(target);
     if (openingTvCanvasRef.current === targetKey) return;
+    const isStale = createCompanionOpenGuard({ composerScopeRef, routedChatIdRef, requestedTargetRef: requestedTvCanvasKeyRef, targetKey, replace });
     openingTvCanvasRef.current = targetKey;
     setFailedTvCanvasKey(null);
     setOpeningTvCompanion(true);
@@ -3051,6 +3045,7 @@ export function SuperAgentWorkspace({
           needCanvasId: !isInteractive && !requestedCanvasId,
         }),
       ]);
+      if (isStale()) return;
       const linked = existing.conversations[0];
       if (linked) {
         if (isInteractive && interactiveArtifactId && interactiveArtifactUrl) {
@@ -3077,6 +3072,7 @@ export function SuperAgentWorkspace({
           }).catch(() => {
             // fail-open: local preview artifact remains open if chat upsert fails
           });
+          if (isStale()) return;
           pendingTvOpenRef.current = {
             chatId: linked.id,
             projectId,
@@ -3109,9 +3105,10 @@ export function SuperAgentWorkspace({
 
       const resolvedCanvasId = requestedCanvasId ?? overview?.canvasId;
       if (!isInteractive && !resolvedCanvasId) {
-        onCloseTvCanvas?.();
+        if (!isStale()) onCloseTvCanvas?.();
         return;
       }
+      if (isStale()) return;
       const resolvedTitle = overview?.title || t('Short Drama Studio');
       const now = Date.now();
       const artifactId = isInteractive
@@ -3149,6 +3146,7 @@ export function SuperAgentWorkspace({
           ? `open-tv-interactive:${projectId}:${requestedStoryId ?? 'default'}`
           : `open-tv:${projectId}:${resolvedCanvasId}`,
       });
+      if (isStale()) return;
       if (!isInteractive) {
         recordTvCanvasSelection(conversation.id, projectId, requestedCanvasId, resolvedCanvasId, target.workspaceId);
       }
@@ -3167,6 +3165,7 @@ export function SuperAgentWorkspace({
       handedOffTvCanvasRef.current = targetKey;
       onChatIdChange(conversation.id, replace);
     } catch {
+      if (isStale()) return;
       setFailedTvCanvasKey(targetKey);
       if (isInteractive && interactiveArtifactId && interactiveArtifactUrl) {
         const now = Date.now();
@@ -3196,8 +3195,8 @@ export function SuperAgentWorkspace({
     } finally {
       if (openingTvCanvasRef.current === targetKey) {
         openingTvCanvasRef.current = null;
+        setOpeningTvCompanion(false);
       }
-      setOpeningTvCompanion(false);
     }
   }, [
     selection.engine,
@@ -4818,7 +4817,7 @@ export function SuperAgentWorkspace({
     active, chatId, cloud, cloudGuest, loadFailed, pendingAutoSend, sending, agentsLoaded, agentDir, agents,
     runtimesDir, runtimesError, agentStatus.ready, activeChat, conversations, launchHostAgent,
     availableRuntimes, selection.runtimeId, selection.engine, selection.model, selection.reasoning,
-    turnModel, effectivePermissionMode, applyChatSnapshot, createChat, onChatIdChange, showToast, t,
+    turnModel, effectivePermissionMode, applyChatSnapshot, createChat, showToast, t,
   ]);
 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -5175,8 +5174,8 @@ export function SuperAgentWorkspace({
             externalPendingSubmission={externalPendingSubmission}
             routedChatId={chatId}
             composerScopeKey={composerScopeKey}
-            draftStudio={studio}
-            draftOwner={draftOwner}
+            draftStudio={studio} draftOwner={draftOwner}
+            draftAccountUserId={chatOwner === 'local' ? 'local' : (!cloudGuest && activeTvAccount?.state === 'signed-in' && activeTvAccount.userId?.trim()) || null}
             homeVisit={homeVisit}
             conversations={conversations}
             activeArtifacts={viewerArtifacts}

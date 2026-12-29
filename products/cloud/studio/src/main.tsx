@@ -22,6 +22,7 @@ import "./motion/theme.css";
 import "./motion/workspace.css";
 import "../../packages/design-system/studio/shell.css";
 import "./motion/application.css";
+import "./motion/authRecoveryToast.css";
 import { MotionAppShell } from "./motion/MotionAppShell";
 import { StudioRouterProvider } from "./router/createAppRouter";
 import { preloadInitialRouteForLocation, resolveInitialI18nNamespaces } from "./router/lazyPages";
@@ -189,3 +190,4 @@ if (isLocaleLoaded(initialLocale, initialNamespaces)) {
   // core + route namespace chunks download so first paint is localized without an English flash.
   void ensureLocaleNamespaces(initialLocale, initialNamespaces).catch(() => {}).finally(mountStudio);
 }
+import './motion/channelSettings-overflow.css';
