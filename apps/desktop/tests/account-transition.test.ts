@@ -1089,6 +1089,43 @@ it("suggests documents, home, then a bare filename when Downloads is unavailable
   assert.equal(notices.length, 1);
 });
 
+for (const outcome of ["reload", "failure", "cancel", "abort"]) {
+  it("handles same-account sign-in after 16 seconds of deliberation: " + outcome, budget, async t => {
+    const { navigateEditor } = await import("../dist/close.js");
+    const { first } = await pair(t);
+    const view = first.webContents;
+    view.isLoadingMainFrame = () => false;
+    app.getLocale = () => "en";
+    const notices: string[] = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    // Node's native AbortSignal.timeout uses internal timers outside the mock clock.
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.mock.method(AbortSignal, "timeout", ms => {
+      const timer = new AbortController();
+      setTimeout(() => timer.abort(), ms);
+      return timer.signal;
+    });
+    const external = new AbortController();
+    let prompts = 0, reloads = 0;
+    dialog.showMessageBoxSync = () => {
+      prompts++;
+      t.mock.timers.tick(16000);
+      return Number(outcome !== "cancel");
+    };
+    view.reload = () => {
+      reloads++;
+      if (outcome === "abort") external.abort();
+      else view.emit(outcome === "failure" ? "did-stop-loading" : "did-navigate", {}, view.getURL());
+    };
+    const loaded = await navigateEditor(first, () => true, () => view.reload(), { signal: external.signal, reason: "signIn" });
+    await tick();
+    assert.equal(prompts, 1);
+    assert.equal(reloads, Number(outcome !== "cancel"));
+    assert.equal(loaded, outcome === "reload");
+    assert.deepEqual(notices, outcome === "failure" ? [projectText.en.signInCancelled] : []);
+  });
+}
+
 for (const cause of ["edit", "request failure", "timeout", "close", "revision change"]) {
   it("releases only the affected navigation after " + cause, budget, async t => {
     const { navigateEditor } = await import("../dist/close.js");

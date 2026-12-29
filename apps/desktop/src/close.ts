@@ -445,7 +445,8 @@ export async function navigateEditor(
   const settled = Promise.withResolvers<boolean>();
   const controller = new AbortController();
   const cancel = () => controller.abort();
-  const until = AbortSignal.any([controller.signal, AbortSignal.timeout(15000), ...(signal ? [signal] : [])]);
+  let until = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
+  let signInApproved = false, completed = false;
   let started = false, watching = false;
   const allow = (event: Electron.Event) => event.preventDefault();
   let requested = false;
@@ -472,13 +473,17 @@ export async function navigateEditor(
   const owner = approved ? () => {} : cancel;
   moving.set(win, owner);
   win.once("closed", cancel);
-  until.addEventListener("abort", abort, { once: true });
   try {
     const snapshot = approved?.snapshot ?? editorSnapshot(win);
     if (snapshot.win !== win) return false;
     const answer = approved?.decision ?? await probeLeave(win, now() + 5000, until, false, snapshot);
     const decision = decide(win, answer, reason);
-    if (decision === "cancel" || until.aborted || win.isDestroyed()) return false;
+    if (decision === "cancel") return false;
+    signInApproved = reason === "signIn" && decision === "discard";
+    if (until.aborted || win.isDestroyed()) return false;
+    // The probe has its own deadline. Start the navigation budget after the native prompt.
+    until = AbortSignal.any([until, AbortSignal.timeout(15000)]);
+    until.addEventListener("abort", abort, { once: true });
     // Duplicate routing can start at did-navigate, before the new document
     // accepts script execution. Arm its observer before starting another load.
     if (snapshot.revision === undefined && from && !view.isCrashed()) {
@@ -504,12 +509,14 @@ export async function navigateEditor(
     started = true;
     const loading = start();
     if (loading) void loading.then(done, stopped);
-    return await settled.promise;
+    completed = await settled.promise;
+    return completed;
   } catch {
     stopped();
     return false;
   } finally {
     moving.delete(win);
+    if (signInApproved && !completed && !signal?.aborted) notifyLeaveCancelled(win, "signIn");
     until.removeEventListener("abort", abort);
     win.off("closed", cancel);
     view.off("will-prevent-unload", allow);
