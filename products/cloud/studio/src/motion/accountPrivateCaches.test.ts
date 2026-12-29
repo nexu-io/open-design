@@ -8,6 +8,7 @@ import {
   beginPrivateOwnerVerification, clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
 } from './swrCache';
 import { armGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
+import { TV_DRAFT_RECORD_KEY } from '../../../shared/tv-draft-storage';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { getHostedAccountState, signOutHostedAccount } from './AccountSettings';
 import { loadCoveredTemplates } from './useCoveredTemplates';
@@ -313,6 +314,19 @@ describe('private account cache invalidation', () => {
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     await expect(createSuperAgentChat({ turn: { requestId: 'late', text: 'unsent' } })).rejects.toMatchObject({ name: 'AbortError' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['switch', 'logout', 'queued logout after re-login', 'queued switch back'])('keeps newer Film & Drama text on a delayed remote %s', mode => {
+    const newer = '[["homeDraft.user-b","Written after the switch"]]';
+    localStorage.setItem(TV_DRAFT_RECORD_KEY, newer);
+    sendStorage(PRIVATE_SCOPE_STORAGE_KEY, mode.includes('switch') ? 'user-b:workspace-b' : null, mode.startsWith('queued'));
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(newer);
+  });
+
+  it('removes Film & Drama text in the tab that leaves the account', () => {
+    localStorage.setItem(TV_DRAFT_RECORD_KEY, '[["homeDraft.user-a","private A"]]');
+    setPrivateSwrIdentity({ userId: 'user-b', workspaceId: 'workspace-b' });
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBeNull();
   });
 
   it('rejects unowned drafts and submission markers from an earlier client', () => {

@@ -37,6 +37,11 @@ test('drops a damaged record and survives a full disk', () => {
   clearTvDrafts(storage);
   assert.equal(storage.values.size, 0);
   storage.setItem(TV_DRAFT_RECORD_KEY, '[["homeDraft.ada","text"],["homeDraft.interactive.story","progress"]]');
-  clearTvDrafts({ ...storage, setItem() { throw new Error('QuotaExceededError'); } });
+  const full = { ...storage, setItem() { throw new Error('QuotaExceededError'); } };
+  clearTvDrafts(full);
   assert.equal(storage.values.size, 0);
+  const progress = '[["homeDraft.interactive.story","progress"]]';
+  storage.setItem(TV_DRAFT_RECORD_KEY, progress);
+  clearTvDrafts(full);
+  assert.equal(storage.getItem(TV_DRAFT_RECORD_KEY), progress);
 });
