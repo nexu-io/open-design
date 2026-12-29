@@ -8,6 +8,7 @@ import { sha256Hex, type MembershipResolution } from './store.ts';
 import type { Context } from 'hono';
 import type { AppConfig } from '../infra/config.ts';
 import { finishOidcProbe } from './oidc-diagnostics.ts';
+import { readLoginInvitation } from '../../tracking/landing-attribution.ts';
 import { V2_HEADER_NAMES, V2_COOKIE_NAMES } from '../../tracking/v2/enums.ts';
 import { normalizeStudio, normalizeWorkType, sanitizeV2ShortText, sanitizeV2EntityId, sanitizeV2Uuid } from '../../tracking/v2/contract.ts';
 import type { OidcJourneyStageEvent, VerifiedOidcTransaction } from './oidc.ts';
@@ -165,7 +166,7 @@ export function loginHandoff(c: Context, cookies: Record<string, string>) {
       sanitizeBrowserDeviceId(c.req.header(V2_HEADER_NAMES.deviceId)) ??
       sanitizeBrowserDeviceId(cookies[V2_COOKIE_NAMES.deviceId]));
   // Build Tracking v2 login handoff parameters forwarded to AMR (AMR owns `signin_finished`).
-  const v2Handoff: Record<string, string> = { surface: 'cloud_web' };
+  const v2Handoff: Record<string, string> = { surface: 'cloud_web', ...(!dntSuppressed && readLoginInvitation(new URL(c.req.url).searchParams)) };
   if (deviceId) v2Handoff.device_id = deviceId;
   if (hookId && entryId) {
     v2Handoff.hook_id = hookId;
@@ -178,7 +179,7 @@ export function loginHandoff(c: Context, cookies: Record<string, string>) {
   const rawWorkType = c.req.query('work_type') ?? c.req.header(V2_HEADER_NAMES.workType);
   if (rawWorkType) v2Handoff.work_type = normalizeWorkType(rawWorkType);
   if (!dntSuppressed) {
-    for (const key of ['od_ref_share', 'od_ref_work', 'ref'] as const) {
+    for (const key of ['od_ref_share', 'od_ref_work'] as const) {
       const val = sanitizeV2EntityId(c.req.query(key));
       if (val) v2Handoff[key] = val;
     }
