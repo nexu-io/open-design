@@ -91,6 +91,7 @@ async function mountApp() {
 function stubGuestApi() {
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.endsWith('/providers')) return Response.json({ providers: ['github'], turnstile: { enabled: false } });
     if (url.includes('/template-catalog')) return Response.json({ items: [TEMPLATE], total: 1, next: null, catalogVersion: 'test' });
     return Response.json({ code: 'UNAUTHORIZED', errorCode: 'auth_required', sessionExpired: false, error: 'Authentication required' }, { status: 401 });
   }));
@@ -280,6 +281,45 @@ it.each(['signed in', 'guest sign-in', 'other tab', 'cancelled sign-in', 'retry'
   expect(writes[1].body.attachments ?? []).toEqual([]);
   expect(writes[1].body.contextTags).toBeUndefined();
   expect(readAuthPendingDraft()).toBeNull();
+});
+
+it.each(['guest', 'next account'])('keeps an open Home brief across a refresh for the %s only when it is theirs', async visitor => {
+  const popup = await import('../utils/hostedPopup');
+  using _api = vi.spyOn(popup, 'hostedPopupApi', 'get').mockReturnValue('https://accounts.example.test');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T12:00:00+08:00'));
+  vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+  setCloudFeatureOverridesForTest({ gameStudio: true });
+  setCloudAuthHint('guest');
+  stubGuestApi();
+  history.replaceState(null, '', '/explore');
+  await mountApp();
+  const input = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Create anything"]')!;
+  const prompt = 'Race gliders through a canyon.';
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input(), prompt);
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => host.querySelector<HTMLButtonElement>('.om-home-agent button[aria-label="Send"]')!.click());
+  // Exercise the open dialog, not the direct redirect that already arms the brief.
+  const dialog = () => document.querySelector('dialog.om-embedded-auth[open] [data-auth-provider=github]');
+  await settle(() => Boolean(dialog()));
+  expect(assign).not.toHaveBeenCalled();
+  expect(dialog()).toBeTruthy();
+  expect(readAuthPendingDraft()).toMatchObject({ action: 'create_brief', instruction: prompt });
+  // The stored flag is insufficient without the originating login's permission.
+  expect(readAuthPendingDraft()?.autoResume).toBe(true);
+  expect((await import('./guestAction')).guestActionStore.approved()).toBeNull();
+  if (visitor === 'next account') {
+    const { setPrivateSwrIdentity } = await import('./swrCache');
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'w' });
+    setPrivateSwrIdentity(null);
+  }
+  act(() => root.unmount());
+  host.remove();
+  await mountApp();
+  expect(input().value).toBe(visitor === 'guest' ? prompt : '');
+  expect(vi.mocked(fetch).mock.calls.filter(([url, init]) => init?.method === 'POST' && /\/(games|chats|turn)$/.test(String(url)))).toEqual([]);
 });
 
 it.each(['email mismatch', 'blocked provider'])('handles a pending favorite on a signed-in return after %s', async reason => {
@@ -852,4 +892,91 @@ it('retires a failed cold Home draft when another tab changes the scope before v
   await h.refresh('user-2');
   expect(h.editor().textContent).toBe('');
   expect(h.writes).toEqual([]);
+});
+
+it.each(['/create/text-to-image', '/sound/music'].flatMap(path =>
+  ['plain 503', 'AUTH_UNAVAILABLE', 'persistent 503', 'guest', 'popup off'].map(scenario => [path, scenario]),
+))('recovers generation in place at %s (%s)', async (path, scenario) => {
+  const popup = await import('../utils/hostedPopup');
+  const hosted = scenario !== 'popup off';
+  using _api = vi.spyOn(popup, 'hostedPopupApi', 'get').mockReturnValue(hosted ? 'https://accounts.example.test' : null);
+  const guest = scenario === 'guest';
+  setCloudAuthHint(guest ? 'guest' : 'authenticated');
+  if (guest) stubGuestApi();
+  else stubSignedInApi({ failures: 0 });
+  const fallback = fetch;
+  const firstRead = Promise.withResolvers<void>();
+  let reads = 0;
+  const writes: { prompt: string; modality: string; headers: Headers }[] = [];
+  const models = [
+    { id: 'opendesign:image', modelId: 'image', modality: 'image', mode: 'text-to-image' },
+    { id: 'opendesign:elevenlabs-music-v2', modelId: 'elevenlabs-music-v2', modality: 'audio', mode: 'text-to-audio' },
+  ].map(model => ({ ...model, label: model.modelId, provider: 'opendesign', source: 'live' }));
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const route = new URL(String(input), location.origin).pathname;
+    if (route.endsWith('/account/summary') && !guest) {
+      reads++;
+      if (reads === 1) await firstRead.promise;
+      if (reads === 1 || scenario === 'persistent 503') {
+        return Response.json(scenario === 'AUTH_UNAVAILABLE' ? { code: scenario } : {}, { status: 503 });
+      }
+      return Response.json({ authenticated: true, user: { id: 'user-1' }, activeWorkspace: { id: 'ws-1' }, billing: { plan: 'plus' } });
+    }
+    if (route.endsWith('/models/catalog')) return Response.json({ models });
+    if (route.endsWith('/models/status')) return Response.json({ providers: [{ id: 'opendesign', available: true, mediaEntitlement: 'included' }] });
+    if (route.endsWith('/phase1/call')) {
+      const args = JSON.parse(String(init?.body)).arguments;
+      if (args.action === 'generate') {
+        writes.push({ ...args, headers: new Headers(init?.headers) });
+        return Response.json({ job: { ...args, id: CREATED, model: models.find(m => m.id === args.model), state: 'running' } });
+      }
+      return Response.json({ assets: [], jobs: [], total: 0, nextOffset: null });
+    }
+    return fallback(input, init);
+  });
+  history.replaceState(null, '', path);
+  await mountApp();
+  await act(async () => firstRead.resolve());
+  const prompt = 'Late summer rain';
+  const field = host.querySelector('textarea')!;
+  const generate = () => host.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
+  // The cloud header also retries account loading independently of the composer.
+  if (!guest) expect([...host.querySelectorAll('.om-home-topnav-actions button')].filter(b => b.textContent?.trim() === 'Retry')).toHaveLength(1);
+  const retries = () => [...host.querySelectorAll('[role="alert"] button')].filter(b => /^(Retry|Try again)$/.test(b.textContent!.trim()));
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, prompt);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(generate().disabled).toBe(hosted && !guest);
+  expect(writes).toEqual([]);
+  if (!guest) expect(reads).toBe(1);
+  if (hosted && !guest) {
+    expect(retries()).toHaveLength(1);
+    expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/account|login status/i);
+    await act(async () => retries()[0].click());
+    await settle();
+    expect(reads).toBe(2);
+    expect(host.querySelector('textarea')).toBe(field);
+    expect(field.value).toBe(prompt);
+    expect(writes).toEqual([]);
+    if (scenario === 'persistent 503') {
+      expect(generate().disabled).toBe(true);
+      expect(retries()).toHaveLength(1);
+      expect(retries()[0].disabled).toBe(false);
+      return;
+    }
+  }
+  expect(retries()).toHaveLength(0);
+  expect(generate().disabled).toBe(false);
+  await act(async () => generate().click());
+  if (guest) {
+    await settle(() => Boolean(document.querySelector('dialog.om-embedded-auth[open]')));
+    expect(document.querySelector('dialog.om-embedded-auth[open]')).toBeTruthy();
+    expect(writes).toEqual([]);
+    return;
+  }
+  await settle();
+  expect(writes).toMatchObject([{ prompt, modality: path === '/sound/music' ? 'audio' : 'image' }]);
+  expect(writes[0].headers.get('x-studio-draft-user-id')).toBe('user-1');
+  expect(writes[0].headers.get('x-studio-draft-workspace-id')).toBe('ws-1');
 });

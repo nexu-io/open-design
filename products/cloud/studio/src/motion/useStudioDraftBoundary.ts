@@ -5,7 +5,7 @@ import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdent
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { clearGuestStudioAutoSubmit, matchesAuthReturnPath, retireUnclaimedStudioIntent, type AuthPendingDraft } from './authRecoveryStore';
 import { deferGuestLoginReturn, guestActionStore, verifyGuestLoginReturn } from './guestAction';
-import type { useAccountSummary } from './AccountSettings';
+import { useAccountSummary } from './AccountSettings';
 import { subscribeStudioDraftReset } from './studioDraftSession';
 
 // Keep retries outside the hidden route. The session notice starts the initial coalesced read.
@@ -98,8 +98,9 @@ export function useGuestLoginStatus() {
   return useSyncExternalStore(guestActionStore.subscribe, guestActionStore.status, () => null);
 }
 
-export function useGuestLoginReturn(status: ReturnType<typeof useGuestLoginStatus>, summary: ReturnType<typeof useAccountSummary>) {
-  const { account, error, refresh } = summary;
+export function useGuestLoginReturn() {
+  const status = useGuestLoginStatus();
+  const { account, error, refresh } = useAccountSummary({ eager: Boolean(status) });
   useEffect(() => {
     if (status !== 'checking') return;
     const timeout = window.setTimeout(deferGuestLoginReturn, 10_000);
@@ -112,7 +113,7 @@ export function useGuestLoginReturn(status: ReturnType<typeof useGuestLoginStatu
     const retry = window.setTimeout(() => { void refresh(false, true); }, 1000);
     return () => window.clearTimeout(retry);
   }, [status, account, error, refresh]);
-  return status === 'checking';
+  return { accountError: error, checkingLogin: status === 'checking', hostedAccount: account, refreshHostedAccount: refresh };
 }
 
 /** A guest navigation into login must keep the one-shot intent until the account is known. */

@@ -105,7 +105,7 @@ import {
   type StudioPromptStarter,
 } from './studioPromptStarters';
 import { isInstantStarterChat, type InstantStarterHandoff, type InstantStarterMatch, type InstantStarterRunOrigin } from './instantStarterPool';
-import { buildInstantSignInDraftSnapshot, resolveEligibleInstantStarterMatch, resolveInstantSignInContext, restoreSavedGuestDraft, trackComposerSignInClick, trackRandomInspirationPick, trackStarterPromptTabAccept, tryRunInstantStarterSubmit, trySubmitInstantStarterChoiceCard, useStarterPromptViewTracking, type InstantHandoffExtras } from './instantStarterComposer';
+import { resolveEligibleInstantStarterMatch, resolveInstantSignInContext, restoreSavedGuestDraft, trackComposerSignInClick, trackRandomInspirationPick, trackStarterPromptTabAccept, tryRunInstantStarterSubmit, trySubmitInstantStarterChoiceCard, useStarterPromptViewTracking, type InstantHandoffExtras } from './instantStarterComposer';
 import guideHandUrl from '../motion/game/art/guide-hand.webp';
 import { communityRemixPrompt, composeBrief, gameApi, gameRemixIntent, firstSendRequestId, isPlayableRemixDraft, genreLabels, genrePlaceholders, rememberInstruction, settingLabels, styleLabels } from '../motion/game/gameCatalogRuntime';
 import {
@@ -188,6 +188,7 @@ import { currentReturnToPath } from '../motion/authRecoveryStore';
 import {
   buildGuestSendDraftSnapshot,
   clearMatchingGuestSendDraft,
+  type GuestSendDraftBuildInput,
   consumeGuestSendDraft,
   saveGuestSendDraft,
   useGuestSendDraftLifecycle,
@@ -1391,17 +1392,25 @@ export function ConversationStream({
     attachments, inlineMentions,
   ]);
   const awaitingCloudIdentity = getCachedCloudDisklessMode() && !cloudGuest && !getPrivateSwrIdentity();
-  const buildGuestDraftSnapshot = (options?: { autoSend?: boolean; idempotencyKey?: string }) => buildGuestSendDraftSnapshot({
+  const buildGuestDraftSnapshot = (options?: Partial<GuestSendDraftBuildInput>) => buildGuestSendDraftSnapshot({
     text, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
     motionGallery, modeId: activeMode?.id ?? null, modeOptions,
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl, ...options,
   });
   const guestOwner = useGuestChatOwner(effectiveScopeKey, hasDraft, cloudGuest, draftSubmission.current, onNotify ?? onError);
-  const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, isUnchanged, verifyingLogin } = useGuestSendDraftLifecycle({
+  const incompleteUploads = () => uploading || pendingSampleUploadRef.current || uploadBatchItemsRef.current.some(item => item.status !== 'uploaded');
+  const reportIncomplete = () => onError(t('Check your attachments before sending. Your message was not sent.'));
+  const { hosted, canRedirect, startAutoSend, clearPendingAutoSend, onGuestDraftRestored, isUnchanged, verifyingLogin } = useGuestSendDraftLifecycle({
     active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length),
     canSubmit, submittingRef, content: guestDraftContent, localMotionFiles, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
     routeCtx, getPageHideSnapshot: () => guestOwner.privateDraft ? { hasSavedDraft: false, serializedDraft: '' } : buildGuestDraftSnapshot({ autoSend: false }),
-    onAutoSubmit: () => guestOwner.submit(owner => handleSubmit(undefined, true, owner)),
+    onAutoSubmit: requestId => guestOwner.submit(async owner => {
+      if (!hosted || !isHomeComposer || gameTemplate) return handleSubmit(undefined, true, owner);
+      if (incompleteUploads()) return reportIncomplete();
+      const submission = hosted.confirmedSubmission(owner);
+      if (!submission || !hosted.checkBalance()) return;
+      return handleSubmit(undefined, true, submission, requestId);
+    }),
   });
   const pickerStudioId = resolvePickerStudioId(requestedMode, chat);
   const applyRestoredGuestDraft = (saved: GuestSendDraft) => {
@@ -1422,14 +1431,22 @@ export function ConversationStream({
       activeChoiceCardDraft: activeChoiceCardDraftRef.current, text, gameTemplate, activeModeId: activeMode?.id ?? null,
       modeOptions, designScenarioOptionsPatch, newTrackingId,
     });
-    const { resolvedInstantHandoff, instantTracking, instantTrackingAlreadyReported, hookId, entryId, studioId, mediaDraft, modalAttribution } = signInCtx;
+    const { resolvedInstantHandoff, instantTracking, instantTrackingAlreadyReported, effectiveDraftText, effectiveGameTemplate, instantTemplateAttachment, effectiveModeIdForDraft, effectiveModeOptionsForDraft, hookId, entryId, studioId, mediaDraft, modalAttribution } = signInCtx;
     if (!pickerEntryId && !instantTrackingAlreadyReported) trackComposerSignInClick({ routeCtx, hookId, entryId, studioId });
     const shouldAutoSend = !guestOwner.privateDraft && !pickerEntryId && !resolvedInstantHandoff && hasDraft;
-    const { draft, hasSavedDraft, serializedDraft } = buildInstantSignInDraftSnapshot({
-      signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery,
-      appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
-      shouldAutoSend: shouldAutoSend && !localMotionFiles.length, buildFallbackSnapshot: buildGuestDraftSnapshot,
-    });
+    const { draft, hasSavedDraft, serializedDraft } = resolvedInstantHandoff
+      ? buildGuestDraftSnapshot({
+          text: effectiveDraftText, example: false,
+          gameTemplate: effectiveGameTemplate,
+          templateAttachment: instantTemplateAttachment ?? undefined,
+          instantHandoffRestore: true,
+          hiddenInstructions: resolvedInstantHandoff.contextInstructions,
+          supportsChoiceCard: resolvedInstantHandoff.supportsChoiceCard,
+          modeId: effectiveModeIdForDraft, modeOptions: effectiveModeOptionsForDraft,
+          idempotencyKey: entryId,
+        })
+      // A redirect cannot restore local files. Keep the text for manual submission.
+      : buildGuestDraftSnapshot({ autoSend: shouldAutoSend && !localMotionFiles.length, idempotencyKey: entryId });
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft && !guestOwner.privateDraft, serializedDraft);
     const confirm = shouldAutoSend ? startAutoSend(entryId) : null;
     saveRedirectDraft();
@@ -1440,6 +1457,10 @@ export function ConversationStream({
         mode: 'guest', hookId, entryId, returnTo: currentReturnToPath(),
         ...(pickerEntryId ? { signInClickTracked: true, preferPopup: true } : mediaDraft ? { preferPopup: true } : {}),
         ...(modalAttribution ? { attribution: modalAttribution } : {}),
+        ...(hosted && confirm && isHomeComposer && !gameTemplate ? {
+          resumeNotice: 'message' as const,
+          canRedirect: () => isCurrentDraft() && canRedirect(attachments.length - (draft.attachments?.length ?? 0) + inlineMentions.length, Boolean(incompleteUploads()), reportIncomplete),
+        } : {}),
         onBeforeAuthRedirect: () => { if (isCurrentDraft()) saveRedirectDraft(); },
         ...(resolvedInstantHandoff ? {
           onAuthSuccess: () => {
@@ -2077,7 +2098,7 @@ export function ConversationStream({
     applyComposerDraft(snapshot);
   });
 
-  const handleSubmit = async (overrideBehavior?: SuperAgentFollowUpMode, automatic = false, guestSubmission?: ChatSubmission) => {
+  const handleSubmit = async (overrideBehavior?: SuperAgentFollowUpMode, automatic = false, guestSubmission?: ChatSubmission, resumedId?: string) => {
     if (!canSubmit || submittingRef.current || isVerifyingPrivateOwner()) return;
     submittingRef.current = true;
     const scopeAtStart = effectiveScopeKeyRef.current;
@@ -2133,6 +2154,7 @@ export function ConversationStream({
       }
       const resources = (activeModeId === 'design' || isHomeComposer) ? keepLatestDesignTemplate(mergedAttachments) : mergedAttachments;
       let cappedAttachments = resources.slice(0, MAX_TURN_ATTACHMENTS);
+      if (resumedId && cappedAttachments.length !== mergedAttachments.length) return reportIncomplete();
       const draftSnapshot = {
         scopeKey: scopeAtStart,
         ...captureComposerDraft({ ...snap, text: snapText }, cappedAttachments),
@@ -2807,7 +2829,7 @@ export function ConversationStream({
       const matchedDraftRequestId = submittedDraftRequest && submittedDraftRequest.text.trim() === snapText.trim()
         ? submittedDraftRequest.requestId
         : undefined;
-      const effectiveRequestId = cloudGameFirstSendId ?? matchedDraftRequestId;
+      const effectiveRequestId = resumedId ?? cloudGameFirstSendId ?? matchedDraftRequestId;
       clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
       try {
         const ok = await onSend(outgoingBody, {

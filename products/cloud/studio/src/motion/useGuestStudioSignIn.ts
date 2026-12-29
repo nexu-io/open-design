@@ -1,3 +1,7 @@
+import { hostedPopupApi } from '../utils/hostedPopup';
+import { confirmedSubmission } from './chatOwner';
+import { useAccountSummary } from './AccountSettings';
+import { trackV2ElementViewed } from './trackingV2';
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { isDesktopApp } from '../utils/platformHost';
 import { beginGuestAction, claimGuestAction } from './guestAction';
@@ -199,4 +203,70 @@ export function useGuestStudioAutoSubmit(params: {
     onTrackRef.current(params.draftKey, params.modelId);
     void onSubmitRef.current();
   }, [approved, params.draftKey, params.ready, params.modelId, params.snapshot]);
+}
+
+// A rejected owner must stop a resumed batch before the next billable request.
+export async function submitGenerationBatch<T>(ids: string[], create: (id: string) => Promise<T>, resumed: boolean) {
+  if (!resumed) return Promise.allSettled(ids.map(create));
+  const results: PromiseSettledResult<T>[] = [];
+  for (const id of ids) {
+    const [result] = await Promise.allSettled([create(id)]);
+    results.push(result);
+    if (result.status === 'rejected') break;
+  }
+  return results;
+}
+
+export function trackStudioResume(
+  source: 'studio' | 'sound',
+  view: Pick<Parameters<typeof trackV2ElementViewed>[0], 'page' | 'scene'> | undefined,
+  context: Parameters<typeof trackV2ElementViewed>[1],
+) {
+  return (key: string, model: string) => {
+    if (view) trackV2ElementViewed({
+      ...view, area: 'onboarding', element: 'handoff', hook_id: 'onboarding_signin',
+    }, { ...context, viewKey: `guest_${source}_autosubmit:${key}:${model}` });
+  };
+}
+
+export type InterruptedBatch = { ids: string[]; snapshot: string; canDispatch: () => boolean };
+
+export function useStudioGeneration(cloudWeb: boolean, modality: string) {
+  const { account, error, refresh } = useAccountSummary({ eager: cloudWeb });
+  const hosted = cloudWeb && hostedPopupApi && !isDesktopApp() && (modality === 'image' || modality === 'audio');
+  // A cold editor can accept input before the first account read succeeds.
+  useEffect(() => {
+    if (!hosted || !error || account) return;
+    const onReturn = () => { if (document.visibilityState === 'visible') void refresh(false, true); };
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, [hosted, error, account, refresh]);
+  const submission = hosted && account?.state === 'signed-in' ? confirmedSubmission() : undefined;
+  return {
+    account, refresh,
+    // Include billing so the header can reuse this read when the owner is confirmed.
+    retryAccount: hosted && error && !submission ? () => refresh(true, true) : undefined,
+    blocked: Boolean(hosted && !submission),
+    args: submission ? [submission] as const : [] as const,
+    async batch<T>(ids: string[], create: (id: string) => Promise<{ job: T }>, resumed: boolean, snapshot: string) {
+      const results = await submitGenerationBatch(ids, create, resumed);
+      const createdJobs = results.flatMap(item => item.status === 'fulfilled' ? [item.value.job] : []);
+      const rejectedReasons = results.flatMap(item => item.status === 'rejected' ? [item.reason] : []);
+      // Resumed requests run serially. Only the successful prefix is complete.
+      const pending = resumed && submission && rejectedReasons.length
+        ? { ids: ids.slice(createdJobs.length), snapshot, canDispatch: submission.canDispatch }
+        : undefined;
+      return { createdJobs, rejectedReasons, pending };
+    },
+    resume(lowBalance: boolean, showBalance: () => void, submit: (autoRetry?: boolean, resumed?: boolean) => Promise<void>) {
+      if (!hosted) return submit();
+      if (!submission) return;
+      if (account?.hasBalance === false || lowBalance) return showBalance();
+      return submit(false, true);
+    },
+  };
 }

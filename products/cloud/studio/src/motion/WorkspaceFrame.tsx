@@ -2,7 +2,7 @@ import { WorkspaceSidebar } from './WorkspaceSidebar';
 import { captureReturnFocusTarget, focusReturnTarget, type ReturnFocusTarget } from './exploreViewState';
 import { RouteLoadingFallback } from '../router/RouteViewportSettings';
 import { beginGuestAction } from './guestAction';
-import { useGuestLoginReturn, useGuestLoginStatus, useOpeningDraft, useOwnerVerification, useStudioDraftBoundary } from './useStudioDraftBoundary';
+import { useGuestLoginReturn, useOpeningDraft, useOwnerVerification, useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { preloadWorkspaceSurface } from './workspacePreload';
 import { motionLaneEnabled } from '../utils/motionLane';
 import { useGenerationBalanceRefresh } from './generationBalance';
@@ -14,7 +14,7 @@ import { hostedPopupApi } from '../utils/hostedPopup';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from './swrCache';
 import { clearAuthPendingDraft, currentReturnToPath, hasPreservedUnsavedDraft, isHomeBriefDraftAction, matchesAuthReturnPath, readAuthPendingDraft, saveAuthPendingDraft, type AuthPendingDraft } from './authRecoveryStore';
 import { navigateToHostedLogin } from './accountLogin';
-import { buildLoginUrl, useAccountSummary } from './AccountSettings';
+import { buildLoginUrl } from './AccountSettings';
 import { ArtifactViewActive } from './ArtifactViewState';
 import { isCloudFeatureEnabled, useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { gameShellEnabled } from '../utils/gameShell';
@@ -484,10 +484,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     return () => window.removeEventListener(MAGI2_MODAL_OPEN_EVENT, update);
   }, []);
   const [sourceUpdateAnchor, setSourceUpdateAnchor] = useState<HTMLElement | null>(null);
-  const loginStatus = useGuestLoginStatus();
-  const summary = useAccountSummary({ eager: Boolean(loginStatus) });
-  const { account: hostedAccount, error: accountError, refresh: refreshHostedAccount } = summary;
-  const checkingLogin = useGuestLoginReturn(loginStatus, summary);
+  const [accountRetryVisible, setAccountRetryVisible] = useState(false);
+  const { checkingLogin, accountError, hostedAccount, refreshHostedAccount } = useGuestLoginReturn();
   const checkingOwner = useOwnerVerification(refreshHostedAccount);
   useGenerationBalanceRefresh(cloudWeb && hostedAccount?.state === 'signed-in', refreshHostedAccount);
   const guestMode = cloudWeb && Boolean(workspace.authRequired);
@@ -814,6 +812,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     switchingDisabled,
     guestMode,
     startGuestSignIn,
+    setAccountRetryVisible,
     setSourceUpdateAnchor,
     setSidebarTriggerHost,
     setGameTriggerHost,
@@ -1431,6 +1430,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
           <div className="om-app-stage">
             {cloudWeb && !checkingOwner && <AuthRecoveryNotice key={ownerEpoch}
               signedIn={!guestMode && Boolean(workspace.status)}
+              accountRetryVisible={accountRetryVisible}
               onRetry={workspace.retryConnection}
               opening={opening && (opening.draft.action !== 'open_editor' || workspace.catalogLoaded) ? opening : null}
               onDismissOpening={() => setOpening(null)}

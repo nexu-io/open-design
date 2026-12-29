@@ -21,6 +21,15 @@ export function onStudioDraftsRetired(listener: () => void) {
   storeCleanups.add(listener);
 }
 
+export function needsStudioDraftAccount() {
+  try {
+    return Boolean(safeSessionStorage()?.getItem(STUDIO_DRAFTS_STORAGE_KEY));
+  } catch {
+    // fail-open: Unreadable storage cannot supply a private draft.
+    return false;
+  }
+}
+
 export function subscribeStudioDraftReset(listener: () => void, onDeparture: () => void) {
   getPrivateSwrIdentity();
   listeners.add(listener);

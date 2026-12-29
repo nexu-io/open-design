@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { CARRY_GUEST_SEND_DRAFT_KEY } from '../../../shared/draft-carry';
+import { CARRY_GUEST_SEND_DRAFT_KEY, STUDIO_LOGOUT_REVISION } from '../../../shared/draft-carry';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { sanitizeV2EntityId, sanitizeV2Uuid } from '../../../tracking/v2/contract.ts';
@@ -7,7 +7,9 @@ import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.t
 import { canAccessGuestDraft, useGuestSendPermission } from '../gameHostBoundary/guestSend';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { currentReturnToPath, matchesAuthReturnPath } from '../motion/authRecoveryStore';
-import { trackV2ElementViewed } from '../motion/trackingV2';
+import type { resolveInstantSignInContext } from './instantStarterComposer';
+import { send as sendMotionReport } from '../motion/reporting';
+import { trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV2';
 import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
 
@@ -170,7 +172,7 @@ export function useGuestSendDraftLifecycle(params: {
   gameTemplateId: string | undefined;
   routeCtx: { page: V2Page; scene?: V2PageScene; studio: V2Studio; suppressed: boolean };
   getPageHideSnapshot: () => { hasSavedDraft: boolean; serializedDraft: string };
-  onAutoSubmit: () => void | Promise<unknown>;
+  onAutoSubmit: (key: string) => void | Promise<unknown>;
 }) {
   const {
     active,
@@ -188,6 +190,13 @@ export function useGuestSendDraftLifecycle(params: {
     onAutoSubmit,
   } = params;
   const permission = useGuestSendPermission();
+  const [mountRevision] = useState(() => {
+    try { return readStorage('local', STUDIO_LOGOUT_REVISION); }
+    catch {
+      // fail-open: Skip the backup if this editor's original session cannot be identified.
+      return undefined;
+    }
+  });
   const [pending, setPending] = useState<string | null>(null);
   // Compare the selection by reference, even for batched replacements with identical metadata.
   const identity = useMemo(() => ({ content, localMotionFiles }), [content, localMotionFiles]);
@@ -218,6 +227,7 @@ export function useGuestSendDraftLifecycle(params: {
     if (!active || !cloudGuest || typeof window === 'undefined') return;
     const onPageHide = () => {
       try {
+        if (mountRevision === undefined || mountRevision !== readStorage('local', STUDIO_LOGOUT_REVISION)) return;
         const existingRaw = readStorage('session', GUEST_SEND_DRAFT_KEY);
         if (existingRaw) {
           const existing = JSON.parse(existingRaw) as Partial<GuestSendDraft> | null;
@@ -231,7 +241,7 @@ export function useGuestSendDraftLifecycle(params: {
     };
     window.addEventListener('pagehide', onPageHide);
     return () => window.removeEventListener('pagehide', onPageHide);
-  }, [active, cloudGuest]);
+  }, [active, cloudGuest, mountRevision]);
 
   // One-shot idempotent auto-send after a guest signs in from an explicit Send click.
   useEffect(() => {
@@ -262,7 +272,7 @@ export function useGuestSendDraftLifecycle(params: {
         ...(autoWorkId ? { work_id: autoWorkId } : {}),
       }, { viewKey: `guest_autosend:${claimedKey}`, studio: activeModeId === 'game' ? 'game' : routeCtx.studio });
     }
-    void onAutoSubmitRef.current();
+    void onAutoSubmitRef.current(claimedKey);
   }, [
     pending, permission,
     active,
@@ -301,8 +311,28 @@ export function useGuestSendDraftLifecycle(params: {
     }, { viewKey: `guest_draft_resumed:${restoredEntryId ?? restoredWorkId ?? saved.modeId ?? 'default'}`, studio: picked ? 'game' : routeCtx.studio });
   }
 
+  function canRedirect(references: number, uploading: boolean, reportIncomplete: () => void) {
+    if (!references && !localMotionFiles.length && !uploading) return true;
+    reportIncomplete();
+    return false;
+  }
+
   return {
-    startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin: permission?.verifying,
-    isUnchanged: () => latest.current === identity,
+    hosted: permission?.hosted ? permission : null, canRedirect, startAutoSend, clearPendingAutoSend, onGuestDraftRestored,
+    verifyingLogin: permission?.verifying, isUnchanged: () => latest.current === identity,
   };
+}
+
+export function trackGuestSignIn(
+  { hookId, entryId, studioId }: ReturnType<typeof resolveInstantSignInContext>,
+  routeCtx: { page: V2Page; scene?: V2PageScene },
+) {
+  sendMotionReport('ui_click', {
+    page_name: 'creative_studio', area: studioId ? 'game_composer' : 'asset_create',
+    element: 'sign_in', hook_id: hookId, entry_id: entryId, ...(studioId ? { studio_id: studioId } : {}),
+  });
+  trackV2ElementClicked({
+    page: routeCtx.page, ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+    area: 'composer', element: 'sign_in', hook_id: 'onboarding_signin', entry_id: entryId,
+  }, { studio: studioId ?? 'super_agent', workType: studioId === 'game' ? 'game' : 'none' });
 }

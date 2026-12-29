@@ -129,7 +129,7 @@ export async function startAccountLogin(attribution: EntryAttribution & { workTy
       mode: 'guest', hookId: isEntitlementHookId(attribution.hookId) ? attribution.hookId : 'other_hook',
       entryId: attribution.entryId, returnTo,
       attribution: { studioId: attribution.studioId, workType: attribution.workType },
-      ...(attribution.onAuthSuccess ? { onAuthSuccess: attribution.onAuthSuccess } : {}),
+      ...(attribution.onAuthSuccess ? { onAuthSuccess: attribution.onAuthSuccess, resumeNotice: attribution.modality === 'video' ? undefined : 'generation' } : {}),
       ...(attribution.onAuthCancel ? { onAuthCancel: attribution.onAuthCancel } : {}),
     }, { signInClickReported: true });
     return;
