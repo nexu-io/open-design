@@ -32,3 +32,36 @@ it.each(['pointercancel', 'lostpointercapture', 'blur', 'unmount'])('cleans up p
     expect(pane.style.flexBasis).toBe('300px');
   }
 });
+
+it.each([false, true])('restores the pane and separator after an interrupted painted drag (horizontal=%s)', horizontal => {
+  const request = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(123);
+  const divider = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => divider.remove());
+  const pane = document.createElement('div');
+  pane.style.width = horizontal ? '100%' : '600px';
+  pane.style.flexBasis = '600px';
+  if (!horizontal) divider.setAttribute('aria-valuenow', '600');
+  const commit = vi.fn();
+  const start = () => startViewerDrag(divider, pane, 1, horizontal, delta => 600 - delta, commit);
+  const pointer = (type: string, delta: number) => divider.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, pointerId: 1, clientX: delta, clientY: delta,
+  }));
+  const dispose = start();
+  pointer('pointermove', 80);
+  request.mock.calls[0][0](0);
+  expect(pane.style.flexBasis).toBe('520px');
+  expect(divider.getAttribute('aria-valuenow')).toBe('520');
+  pointer('pointermove', 90);
+  dispose();
+  expect(commit).not.toHaveBeenCalled();
+  expect(pane.style.width).toBe(horizontal ? '100%' : '600px');
+  expect(pane.style.flexBasis).toBe('600px');
+  expect(divider.getAttribute('aria-valuenow')).toBe(horizontal ? null : '600');
+  const cleanup = start();
+  pointer('pointermove', 1);
+  pointer('pointerup', 1);
+  cleanup();
+  expect(commit).toHaveBeenCalledExactlyOnceWith(599);
+  expect(pane.style.flexBasis).toBe('599px');
+  expect(divider.getAttribute('aria-valuenow')).toBe('599');
+});

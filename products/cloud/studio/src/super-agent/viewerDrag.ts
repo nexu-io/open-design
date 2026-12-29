@@ -8,6 +8,9 @@ export function startViewerDrag(
   sizeAt: (coordinate: number) => number,
   commit: (size: number | undefined) => void,
 ) {
+  const { width, flexBasis } = pane.style;
+  const initialValue = divider.getAttribute('aria-valuenow');
+  let finished = false;
   let frame: number | undefined;
   let coordinate: number;
   let size: number | undefined;
@@ -34,6 +37,7 @@ export function startViewerDrag(
     if (divider.hasPointerCapture?.(pointerId)) divider.releasePointerCapture(pointerId);
   };
   const finish = () => {
+    finished = true;
     cleanup();
     if (frame !== undefined) paint();
     commit(size);
@@ -59,5 +63,15 @@ export function startViewerDrag(
   window.addEventListener('pointercancel', end);
   window.addEventListener('blur', finish);
   divider.addEventListener('lostpointercapture', end);
-  return cleanup;
+  // Effect cleanup can interrupt a painted drag before React commits the size.
+  return () => {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    if (size === undefined) return;
+    if (!horizontal) pane.style.width = width;
+    pane.style.flexBasis = flexBasis;
+    if (initialValue === null) divider.removeAttribute('aria-valuenow');
+    else divider.setAttribute('aria-valuenow', initialValue);
+  };
 }

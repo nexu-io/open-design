@@ -1,4 +1,6 @@
 import type { PageSnapshot, Plugin } from '@powerformer/tracert';
+import { specialtyStudios } from '../../../shared/merged-studio-path';
+import { superAgentModes } from '../../../shared/super-agent-shell';
 import { readPublicBase } from '../../../shared/public-base';
 
 const routeListeners = new Set<() => void>();
@@ -7,19 +9,37 @@ export function notifyStudioRouteCommit() {
   for (const commit of routeListeners) commit();
 }
 
-// The Create index can replace itself with /agent while the initial shell mounts.
-// Keep IDs local so switching projects still starts a fresh SDK performance window.
-function routeKey(pathname: string): string {
-  const path = pathname.split(/[?#]/, 1)[0].replace(/^\/studio(?=\/|$)/, '').replace(/\/+$/, '');
-  return path === '/agent' ? '' : path;
-}
-
-// Only literals and placeholders can leave the browser, including on unknown routes.
-export function performancePagePath(pathname: string): string {
-  const path = routeKey(pathname)
+// Keep dynamic IDs in the local key. Only allowlisted labels reach Tracert.
+function performanceRoute(input: string) {
+  const [pathname, search] = input.split('#', 1)[0].split('?', 2);
+  const path = pathname.replace(/^\/studio(?=\/|$)/, '').replace(/\/+$/, '')
     .replace(/^\/(?:en|zh(?:-CN)?|ja|ko|de|fr|ru|es|pt-BR|it|tr)(?=\/)/i, '')
     .replace(/^\/studios\//, '/');
-  if (!path) return '/studio';
+  const query = new URLSearchParams(search);
+  const agent = path === '/agent' || !path;
+  const requestedMode = agent && query.get('mode');
+  const mode = requestedMode && superAgentModes.find(value => value === requestedMode);
+  const chat = agent && query.get('chat');
+  if (chat) return { key: '/agent?chat=' + chat, pagePath: '/studio/agent/:chatId' };
+  if (path === '/game' || mode === 'game') {
+    const game = query.get('game') || query.get('id');
+    if (game) return { key: '/game?game=' + game, pagePath: '/studio/game/:gameId' };
+    const view = query.get('view');
+    const key = view === 'news' || view === 'templates' ? '/game/' + view : '/game';
+    return { key, pagePath: '/studio' + key };
+  }
+  // The Create index can replace itself with /agent while the initial shell mounts.
+  if (agent) {
+    return mode ? { key: '/agent?mode=' + mode, pagePath: '/studio/agent/' + mode } : { key: '', pagePath: '/studio' };
+  }
+  return { key: path, pagePath: normalizedPath(path) };
+}
+
+export function performancePagePath(input: string): string {
+  return performanceRoute(input).pagePath;
+}
+
+function normalizedPath(path: string): string {
   if (/^\/game(?:\/app)?\/play\/[^/]+$/.test(path)) return '/studio/game/play/:slug';
   if (/^\/game(?:\/app)?\/editor\/[^/]+$/.test(path)) return '/studio/game/editor/:slug';
   if (/^\/game(?:\/app)?\/explore$/.test(path)) return '/studio/game/explore';
@@ -27,13 +47,14 @@ export function performancePagePath(pathname: string): string {
   if (/^\/editor\/[^/]+$/.test(path)) return '/studio/editor/:projectId';
   if (/^\/agent\/[^/]+$/.test(path)) return '/studio/agent/:chatId';
   const section = path.split('/')[1];
-  if (/^(game|explore|agent|editor|design|motion|cinema|tv|short-drama|create|audio|sound|scenarios|apps|skills|plugins|models|model-hub|assets|brand-kit|account|settings|channels|mcp|mcp-setup|templates|html|html-explore|profile|pricing|odi|404)$/.test(section)) {
+  if (specialtyStudios.some(id => id === section) || /^(explore|agent|editor|design|motion|cinema|short-drama|create|audio|sound|scenarios|apps|skills|plugins|models|model-hub|assets|brand-kit|account|settings|channels|mcp|mcp-setup|templates|html|html-explore|profile|pricing|odi|404)$/.test(section)) {
     return '/studio/' + section;
   }
   return '/studio/other';
 }
 
 type ScriptTiming = {
+  startTime?: number;
   sourceURL?: string;
   duration: number;
   forcedStyleAndLayoutDuration?: number;
@@ -56,9 +77,12 @@ function observeScripts() {
   const top: Array<{ path: string; duration_ms: number; forced_style_and_layout_ms: number }> = [];
   function collect(entries: PerformanceEntry[]) {
     for (const frame of entries) {
-      if (frame.startTime < since) continue;
+      // A navigation can commit mid-frame. Keep overlapping work but drop scripts
+      // that ended entirely in the preceding sampling window.
+      if (frame.startTime + frame.duration <= since) continue;
       for (const script of (frame as PerformanceEntry & { scripts?: ScriptTiming[] }).scripts ?? []) {
         if (!script.sourceURL || !Number.isFinite(script.duration) || script.duration <= 0) continue;
+        if (script.startTime !== undefined && script.startTime + script.duration <= since) continue;
         const path = scriptPath(script.sourceURL);
         if (!path) continue;
         const duration = Math.round(script.duration);
@@ -110,8 +134,8 @@ export function studioPerformance(plugin: Plugin): Plugin {
     ...plugin,
     setup(context) {
       if (typeof window === 'undefined') return plugin.setup(context);
-      let pathname = routeKey(window.location.pathname);
-      let pagePath = performancePagePath(window.location.pathname);
+      const currentRoute = () => performanceRoute(window.location.pathname + window.location.search);
+      let { key, pagePath } = currentRoute();
       let beforePage: ((previous: PageSnapshot) => void) | undefined;
       let onPage: (() => void) | undefined;
       const getPageContext = () => ({ ...context.getPageContext(), path: pagePath });
@@ -136,14 +160,14 @@ export function studioPerformance(plugin: Plugin): Plugin {
       });
       scripts = observeScripts();
       const commit = () => {
-        const next = routeKey(window.location.pathname);
-        if (pathname === next) return;
+        const next = currentRoute();
+        if (key === next.key) return;
         const identity = context.getIdentitySnapshot();
         if (!identity) return;
         beforePage?.({ page: getPageContext(), identity });
         scripts?.reset();
-        pathname = next;
-        pagePath = performancePagePath(window.location.pathname);
+        key = next.key;
+        pagePath = next.pagePath;
         onPage?.();
       };
       const restore = (event: PageTransitionEvent) => {

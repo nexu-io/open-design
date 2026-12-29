@@ -6,7 +6,7 @@ import type { CapabilityDefinition } from '../../../shared/capability-registry';
 import { findTemplateCollection, type TemplateCollection } from './templateCollectionRoutes';
 import { skillCategories, type SkillCategory } from './skillCategories';
 import { normalizeDesignScenario, type DesignScenarioId } from '../../../shared/design-project';
-import { isSuperAgentDesignModule, type SuperAgentDesignModuleId } from '../../../shared/super-agent-shell';
+import { superAgentModes, isSuperAgentDesignModule, type SuperAgentDesignModuleId } from '../../../shared/super-agent-shell';
 import { editorProjectIdFromPath, gameBookmarkRedirect, isNotFoundSpaPath, isStandaloneSpaPath, isSpaRoutePath, spaPathnameToSearch } from '../../../shared/spa-routes';
 import { workspacePageName, type ProviderSetupEntry } from '../../../shared/workspace-url';
 import { isValidProjectId, parseProjectIdFromHash } from '../utils/projectRouting';
@@ -61,7 +61,6 @@ export { findTemplateCollection, type TemplateCollection } from './templateColle
 const defaultDesignScene = 'prototype';
 export type DesignSceneTarget = DesignScenarioId | 'projects';
 export type ScenarioWorkspaceMode = 'studio' | 'manual' | 'agent';
-const superAgentModes = ['game', 'design', 'research', 'visualization', 'coding', 'image', 'motion', 'tv', 'audio', 'media', 'deck', 'document', 'website'] as const;
 export type SuperAgentRouteMode = typeof superAgentModes[number];
 export type StudioRouteTab = 'guide' | 'library' | 'community';
 export type ProfileRouteTab = 'links' | 'saved' | 'following';

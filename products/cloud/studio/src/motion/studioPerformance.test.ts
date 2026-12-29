@@ -122,3 +122,72 @@ it('retains performance reporting if LoAF registration throws', () => {
   stop?.();
   expect(samples).toMatchObject([{ page_path: '/studio', long_task_count: 0 }]);
 });
+
+it.each(['shorts', 'marketing', 'ads', 'explainer', '3d'])('keeps specialty studio %s distinct', id => {
+  expect(performancePagePath('/studio/studios/' + id + '/private')).toBe('/studio/' + id);
+  expect(performancePagePath('/' + id + '/')).toBe('/studio/' + id);
+});
+
+it('rotates for recognized destinations only and keeps query IDs local', () => {
+  history.replaceState(null, '', '/studio/agent?mode=coding&token=secret');
+  const { samples, hide, stop } = start();
+  try {
+    commit('/studio/agent?mode=coding&token=changed');
+    commit('/studio/agent?mode=research');
+    commit('/studio/agent?mode=image');
+    commit('/studio/agent?mode=secret');
+    commit('/studio/agent?mode=unknown');
+    commit('/studio/agent?mode=game');
+    commit('/studio/studios/game?view=news');
+    commit('/studio/studios/game?view=templates');
+    commit('/studio/studios/game?game=secret-a');
+    commit('/studio/studios/game?id=secret-a&view=news');
+    commit('/studio/studios/game?game=secret-b');
+    commit('/studio/agent?chat=secret-c');
+    hide();
+    expect(samples.map(sample => sample.page_path)).toEqual([
+      '/studio/agent/coding', '/studio/agent/research', '/studio/agent/image', '/studio',
+      '/studio/game', '/studio/game/news', '/studio/game/templates',
+      '/studio/game/:gameId', '/studio/game/:gameId', '/studio/agent/:chatId',
+    ]);
+    expect(new Set(samples.map(sample => sample.perf_id)).size).toBe(samples.length);
+    expect(JSON.stringify(samples)).not.toMatch(/secret|token|unknown|changed/);
+  } finally {
+    stop?.();
+  }
+});
+
+it('includes navigation work spanning the reset and excludes work completed before it', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(100);
+  const records: unknown[] = [];
+  vi.stubGlobal('PerformanceObserver', class {
+    static supportedEntryTypes = ['long-animation-frame'];
+    observe() {}
+    takeRecords = () => records.splice(0);
+    disconnect() {}
+  });
+  const { samples, hide, stop } = start();
+  const script = (name: string, startTime: number, duration: number) => ({
+    sourceURL: '/editor-assets/' + name + '-abcdefgh.js', startTime, duration,
+  });
+  try {
+    commit('/studio/game');
+    records.push(
+      { startTime: 0, duration: 100, scripts: [script('stale', 0, 100)] },
+      { startTime: 10, duration: 175, scripts: [script('previous', 10, 75), script('navigation', 90, 91)] },
+      { startTime: 185, duration: 95, scripts: [script('following', 187, 90)] },
+    );
+    hide();
+    expect(samples[0].loaf_scripts).toBeUndefined();
+    expect(samples[1]).toMatchObject({
+      page_path: '/studio/game',
+      loaf_scripts: [
+        { path: '/editor-assets/navigation-abcdefgh.js', duration_ms: 91 },
+        { path: '/editor-assets/following-abcdefgh.js', duration_ms: 90 },
+      ],
+    });
+  } finally {
+    stop?.();
+    now.mockRestore();
+  }
+});

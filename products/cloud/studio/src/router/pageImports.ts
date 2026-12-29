@@ -21,5 +21,5 @@ export const loadStudioLauncherModelPicker = cachedPageImport(() =>
 );
 
 export const loadModeResourceShowcase = cachedPageImport(() =>
-  import('../super-agent/ModeResourceShowcase').then(module => ({ default: module.ModeResourceShowcase })),
+  import('../super-agent/ModeResourceShowcase').then(module => ({ default: module.ModeResourceSlot })),
 );

@@ -9,6 +9,8 @@ import type {
 
 export const SUPER_AGENT_API = `${CLOUD_API_PREFIX}/super-agent`;
 
+export const superAgentModes = ['game', 'design', 'research', 'visualization', 'coding', 'image', 'motion', 'tv', 'audio', 'media', 'deck', 'document', 'website'] as const;
+
 export type SuperAgentDesignModuleId = DesignScenarioId | 'image';
 
 export function isSuperAgentDesignModule(value: unknown): value is SuperAgentDesignModuleId {
