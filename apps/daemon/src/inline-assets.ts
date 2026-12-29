@@ -350,12 +350,28 @@ function buildInlineStyleBlock(tag: string, href: string, css: string): string {
   );
 }
 
+const JAVASCRIPT_MIME_RE = /^(?:text|application)\/(?:x-)?(?:java|ecma)script$/i;
+
+function isDeferredClassicScript(openTag: string): boolean {
+  if (!hasBooleanHtmlAttr(openTag, 'defer') || hasBooleanHtmlAttr(openTag, 'async')) return false;
+  if (!hasBooleanHtmlAttr(openTag, 'type')) return true;
+  const type = readHtmlAttr(openTag, 'type')?.trim();
+  return type === '' || (type !== undefined && JAVASCRIPT_MIME_RE.test(type));
+}
+
 function buildInlineScriptBlock(tag: string, js: string): string {
   const open = tag.match(/^<script\b[^>]*>/i)?.[0] ?? '<script>';
   const attrs = open
     .replace(/^<script/i, '')
     .replace(/>$/i, '')
     .replace(/\ssrc\s*=\s*(['"])[\s\S]*?\1/i, '');
+  // Browsers ignore `defer` on a script without `src` and run it immediately,
+  // before the elements after it are parsed. A data: URL keeps the file
+  // self-contained and the script deferred, in order and in global scope.
+  if (isDeferredClassicScript(open)) {
+    const encoded = Buffer.from(js, 'utf8').toString('base64');
+    return `<script src="data:text/javascript;charset=utf-8;base64,${encoded}"${attrs}></script>`;
+  }
   return `<script${attrs}>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>`;
 }
 
