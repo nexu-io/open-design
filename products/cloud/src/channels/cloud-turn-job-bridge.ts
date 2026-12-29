@@ -30,6 +30,7 @@ import {
 } from './codecs/turn-job-media.ts';
 import { buildChannelErrorOutbound, resolveChannelWorkspaceName } from './error-presenter.ts';
 import { isChinesePrompt } from './interaction.ts';
+import { rewriteOutboundChannelMessageForMergedSite } from './merged-site-urls.ts';
 import {
   classifyChannelTurnJobFailure,
   classifyOdiOrChannelTurnFailure,
@@ -869,10 +870,14 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         }
       }
     };
+    const finalizeOutbound = (outbound: OutboundChannelMessage): OutboundChannelMessage =>
+      rewriteOutboundChannelMessageForMergedSite(outbound, routerDeps.mergedSiteBase, routerDeps.publicOrigin);
     const ensureOdiWorkspaceLink = (outbound: OutboundChannelMessage): OutboundChannelMessage =>
-      payload.kind === 'pa_start_async'
-        ? ensureOdiWorkspaceLinkForOrigin(routerDeps.publicOrigin, event.text, outbound)
-        : outbound;
+      finalizeOutbound(
+        payload.kind === 'pa_start_async'
+          ? ensureOdiWorkspaceLinkForOrigin(routerDeps.publicOrigin, event.text, outbound)
+          : outbound,
+      );
 
     const isStopCommand = payload.kind === 'abort_turn' || payload.kind === 'pa_stop_session';
     if (!isStopCommand && !(await validateLiveChannelAccess(job.channelId, originSenderId))) {
@@ -1004,7 +1009,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               // fail-open: session pointer update is non-fatal before callback enqueue.
             });
             const outbound = attachCallbackInteractionMeta(
-              await formatDirectTurnResult(routerDeps, payload.owner, event, result, false),
+              finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, event, result, false)),
               inboundCtx,
             );
             await turnJobs.enqueueCallback?.({
