@@ -96,6 +96,38 @@ it.each<[Box, Box]>([
   expect(input.value).toBe('');
 });
 
+async function reload(box: Box) {
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    root.render(null);
+  });
+  return mount(box);
+}
+
+it.each<Box>(['HomeLanding', 'ExploreYearEndArcadeHero', 'HomePromptBox'])('keeps restored text through a refresh and another sign-in on %s', async box => {
+  if (box === 'HomePromptBox') history.replaceState(null, '', '/motion');
+  await leave(box);
+  await completeRedirect();
+  expect((await mount(box)).value).toBe(text);
+  expect((await reload(box)).value).toBe(text);
+  startRedirect('entry');
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    root.render(null);
+  });
+  await completeRedirect();
+  const input = await mount(box);
+  expect(input.value).toBe(text);
+  // Clearing or signing out must not bring the text back.
+  edit(input, '');
+  expect((await reload(box)).value).toBe('');
+  edit(host.querySelector('textarea, input[type="text"]')!, 'Private');
+  await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+  await act(async () => { setPrivateSwrIdentity(null); });
+  expect((await reload(box)).value).toBe('');
+  expect(open).not.toHaveBeenCalled();
+});
+
 it('rejects a different account on return', async () => {
   await leave('HomeLanding');
   await completeRedirect({ scope: { ...signedIn, userId: 'other' } });

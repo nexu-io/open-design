@@ -54,7 +54,8 @@ export function usePendingBriefAutoResume(params: {
   const { active, composer, setDraft } = backup ?? {};
   const scope = useSyncExternalStore(subscribePrivateSwrIdentity, getPrivateSwrIdentity);
   const loginStatus = useGuestLoginStatus();
-  const clearBackup = useGuestDraftPageHide(enabled && Boolean(active) && isGuest && !loginStatus, () => ({
+  // Keep saving after sign-in: text carried over from the guest page must also survive a refresh or another sign-in.
+  const clearBackup = useGuestDraftPageHide(enabled && Boolean(active) && (isGuest || Boolean(scope)) && !loginStatus, () => ({
     hasSavedDraft: Boolean(draft.trim()) && !readInitialPendingBrief(true, composer === 'home'),
     serializedDraft: JSON.stringify({ composer, text: draft, returnTo: currentReturnToPath(), autoSend: false, savedAt: Date.now() }),
   }));
