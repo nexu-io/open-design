@@ -982,7 +982,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     });
 
   // GET & HEAD /api/render/:jobId/:action{view|download}
-  // Hono dispatches HEAD via GET. Only downloads probe storage, previews use job metadata.
+  // Hono v4 dispatches HEAD via GET; by default, answer HEAD directly from PG metadata — NEVER 302 to GET-signed S3 URL!
   app.get('/api/render/:jobId/:action{view|download}', async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
     const jobId = c.req.param('jobId');
@@ -1000,13 +1000,16 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
     const action = c.req.param('action');
 
-    if (action === 'download') return download(c.req.raw, artifact);
+    if (action === 'download' && c.req.query('delivery') === 'stream') return download(c.req.raw, artifact);
     if (c.req.method === 'HEAD') {
       c.header('Content-Type', artifact.contentType);
       c.header('Content-Length', String(artifact.sizeBytes));
       c.header('Accept-Ranges', 'bytes');
       if (artifact.sha256) {
         c.header('ETag', formatVersionFromSha256(artifact.sha256));
+      }
+      if (action === 'download') {
+        c.header('Content-Disposition', buildContentDisposition('attachment', artifact.filename));
       }
       c.header('Cache-Control', PRESIGNED_REDIRECT_HEADERS['Cache-Control']);
       c.header('Vary', PRESIGNED_REDIRECT_HEADERS.Vary);
@@ -1025,7 +1028,10 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       responseContentType: artifact.contentType,
       responseContentDisposition: isFrame
         ? 'inline'
-        : buildContentDisposition('inline', artifact.filename),
+        : buildContentDisposition(
+            action === 'download' ? 'attachment' : 'inline',
+            artifact.filename,
+          ),
       ...(isRetry ? { cacheWindowSec: 0 } : {}),
     });
 
@@ -1071,18 +1077,22 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
     const isDownload = c.req.query('download') === '1' || c.req.query('download') === 'true';
 
-    if (isDownload) return download(c.req.raw, artifact);
+    if (isDownload && c.req.query('delivery') === 'stream') return download(c.req.raw, artifact);
     if (c.req.method === 'HEAD') {
       c.header('Content-Type', artifact.contentType);
       c.header('Content-Length', String(artifact.sizeBytes));
       c.header('Accept-Ranges', 'bytes');
       if (artifact.sha256) c.header('ETag', formatVersionFromSha256(artifact.sha256));
+      if (isDownload) {
+        c.header('Content-Disposition', buildContentDisposition('attachment', artifact.filename));
+      }
       c.header('Cache-Control', PRESIGNED_REDIRECT_HEADERS['Cache-Control']);
       c.header('Vary', PRESIGNED_REDIRECT_HEADERS.Vary);
       return c.body(null, 200);
     }
 
     const isFrame =
+      !isDownload &&
       artifact.contentType.startsWith('video/') &&
       c.req.query('frame') !== undefined &&
       c.req.query('frame') !== '0' &&
@@ -1093,7 +1103,10 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       responseContentType: artifact.contentType,
       responseContentDisposition: isFrame
         ? 'inline'
-        : buildContentDisposition('inline', artifact.filename),
+        : buildContentDisposition(
+            isDownload ? 'attachment' : 'inline',
+            artifact.filename,
+          ),
       ...(isRetry ? { cacheWindowSec: 0 } : {}),
     });
     return new Response(null, {

@@ -7,6 +7,8 @@ import { I18nProvider } from '../i18n/I18n';
 import { ArtifactDeliverableCard } from './ArtifactDeliverableCard';
 import { apiUrl } from '../../../shared/api-paths';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { browserUAs, electronUA } from '../utils/exportDownloadFixtures';
+import { MotionExportHistory } from './motionExportCardPresentation';
 import { ExecutionTimeline } from './ExecutionTimeline';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -119,42 +121,61 @@ describe('ExecutionTimeline motion exports', () => {
   });
 });
 
-it.each(['', '/studio/_api/site'])('reports a failed export HEAD with API prefix "%s" instead of navigating to storage', async prefix => {
-  const { resetPublicBaseCache } = await import('../../../shared/public-base');
-  const meta = document.createElement('meta');
-  meta.name = 'od-public-base';
-  meta.content = '/studio';
-  Object.assign(meta.dataset, { origin: location.origin, api: prefix, auth: '/studio/_api/game', assets: '/studio-assets/game' });
-  if (prefix) document.head.append(meta);
-  resetPublicBaseCache();
-  setCachedCloudDisklessMode(true);
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  const notify = vi.fn();
-  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
-  try {
-    act(() => root.render(<I18nProvider initialLocale="en">
-      <ArtifactDeliverableCard artifact={{ id: 'e', kind: 'motion-export', title: 'Film', jobId: 'one', createdAt: 1, updatedAt: 1 }}
-        layout="hero" onNotify={notify} />
-    </I18nProvider>));
-    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
-    await act(async () => { host.querySelector('a[download]')!.dispatchEvent(event); });
-    expect(event.defaultPrevented).toBe(true);
-    const url = prefix + '/motion-api/exports/one/download';
-    expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
-    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
-    fetch.mockResolvedValue(new Response(null));
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    await act(async () => { host.querySelector('a[download]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
-    expect(click.mock.instances[0].getAttribute('href')).toBe(url);
-    expect(click.mock.instances[0].download).toBe('Film.mp4');
-  } finally {
-    act(() => root.unmount());
-    host.remove();
-    meta.remove();
+describe.each(['conversation', 'history'])('%s download', surface => {
+  it.each([
+    ...browserUAs.map(({ client, ua }) => ({ client, ua, desktop: false, prefix: '' })),
+    { client: 'Electron', ua: electronUA, desktop: true, prefix: '' },
+    { client: 'legacy', ua: '', desktop: true, prefix: '' },
+    { client: 'legacy', ua: '', desktop: true, prefix: '/studio/_api/site' },
+  ])('selects export delivery for $client with API prefix "$prefix"', async ({ desktop, prefix, ua }) => {
+    const { resetPublicBaseCache } = await import('../../../shared/public-base');
+    const meta = document.createElement('meta');
+    meta.name = 'od-public-base';
+    meta.content = '/studio';
+    Object.assign(meta.dataset, { origin: location.origin, api: prefix, auth: '/studio/_api/game', assets: '/studio-assets/game' });
+    if (prefix) document.head.append(meta);
     resetPublicBaseCache();
-    setCachedCloudDisklessMode(null);
-    vi.restoreAllMocks();
-  }
+    setCachedCloudDisklessMode(true);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const notify = vi.fn();
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+    if (ua) vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+    else vi.stubGlobal('__OPENMOTION_DESKTOP__', { getChromeState: vi.fn() });
+    try {
+      const artifact = { id: 'e', kind: 'motion-export', title: 'Film', jobId: 'one', createdAt: 1, updatedAt: 1 } as const;
+      act(() => root.render(<I18nProvider initialLocale="en">
+        {surface === 'conversation'
+          ? <ArtifactDeliverableCard artifact={artifact} layout="hero" onNotify={notify} />
+          : <MotionExportHistory clips={[artifact]} onOpen={vi.fn()} onNotify={notify}
+              versions={new Map([['e', { versionNumber: 1, totalVersions: 2, isLatest: false }]])} />}
+      </I18nProvider>));
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      await act(async () => { host.querySelector('a[download]')!.dispatchEvent(event); });
+      if (!desktop) {
+        expect(event.defaultPrevented).toBe(false);
+        expect(host.querySelector('a[download]')!.getAttribute('href')).toBe('/motion-api/exports/one/download');
+        expect(fetch).not.toHaveBeenCalled();
+        return;
+      }
+      expect(event.defaultPrevented).toBe(true);
+      const url = prefix + '/motion-api/exports/one/download?delivery=stream';
+      expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+      expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
+      fetch.mockResolvedValue(new Response(null));
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      await act(async () => { host.querySelector('a[download]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+      expect(click.mock.instances[0].getAttribute('href')).toBe(url);
+      expect(click.mock.instances[0].download).toBe(surface === 'history' ? 'Film V1.mp4' : 'Film.mp4');
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+      meta.remove();
+      resetPublicBaseCache();
+      setCachedCloudDisklessMode(null);
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
 });

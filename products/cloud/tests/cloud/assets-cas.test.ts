@@ -1791,7 +1791,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
       { code: 'REVISION_CONFLICT', status: 409 },
     );
 
-    // Export routes: direct HEAD from PG metadata, streaming download, cancel publishing om:cancel:{jobId}, and SSE progress.
+    // Export routes: direct HEAD from PG metadata, 302 download, cancel publishing om:cancel:{jobId}, and SSE progress.
     const completedExportRow = {
       id: JID_A,
       workspaceId: WID_A,
@@ -1834,6 +1834,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
       selectQueue: [
         [completedExportRow], // HEAD download
         [completedExportRow], // GET download
+        [completedExportRow], // GET stream with range
         [runningExportRow], // cancel select
         [runningExportRow], // SSE initial getExport
         [runningExportRow], // SSE post-subscribe re-check
@@ -1862,13 +1863,19 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
     assert.equal(headExportRes.headers.get('accept-ranges'), 'bytes');
     assert.equal(headExportRes.headers.get('etag'), `"sha256:${SHA_A}"`);
 
-    const dlExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download`, { headers: { Range: 'bytes=-3' } });
-    assert.equal(dlExportRes.status, 206);
-    assert.equal(dlExportRes.headers.get('cache-control'), 'private, no-store');
-    assert.equal(dlExportRes.headers.get('content-length'), '3');
-    assert.equal(dlExportRes.headers.get('content-range'), 'bytes 987651-987653/987654');
-    assert.match(dlExportRes.headers.get('content-disposition') ?? '', /^attachment; filename="launch-film.mp4"/);
-    assert.equal(await dlExportRes.text(), '***');
+    const dlExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download`);
+    assert.equal(dlExportRes.status, 302);
+    assert.equal(dlExportRes.headers.get('cache-control'), 'private, max-age=60');
+    assert.equal(dlExportRes.headers.get('vary'), 'Origin, Cookie');
+    assert.match(dlExportRes.headers.get('location') ?? '', /attachment%3B%20filename%3D%22launch-film\.mp4%22/);
+
+    const streamDlExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download?delivery=stream`, { headers: { Range: 'bytes=-3' } });
+    assert.equal(streamDlExportRes.status, 206);
+    assert.equal(streamDlExportRes.headers.get('cache-control'), 'private, no-store');
+    assert.equal(streamDlExportRes.headers.get('content-length'), '3');
+    assert.equal(streamDlExportRes.headers.get('content-range'), 'bytes 987651-987653/987654');
+    assert.match(streamDlExportRes.headers.get('content-disposition') ?? '', /^attachment; filename="launch-film.mp4"/);
+    assert.equal(await streamDlExportRes.text(), '***');
 
     const cancelRes = await exportApp.request(`http://localhost/exports/${JID_A}/cancel`, { method: 'POST' });
     assert.equal(cancelRes.status, 200);
@@ -1962,6 +1969,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
         [videoExportRow], // presignExportFile inline + frame: true
         [videoExportRow], [videoExportRow], [videoExportRow], // route (frame=1&retry=1): lookup + meta + presign
         [videoExportRow], [videoExportRow], [videoExportRow], // route (download=1&frame=1): lookup + meta + presign
+        [videoExportRow], [videoExportRow], [videoExportRow], // streaming attachment with frame=1
         [gifExportRow], [gifExportRow], [gifExportRow], // route (non-video frame=1&retry=1): lookup + meta + presign
       ],
     });
@@ -2005,9 +2013,16 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
     const downloadRes = await exportApp.request(
       `http://localhost/projects/${PID_A}/renders/file/launch-film.mp4?download=1&frame=1`,
     );
-    assert.equal(downloadRes.status, 200);
-    assert.equal(downloadRes.headers.get('cache-control'), 'private, no-store');
-    assert.match(downloadRes.headers.get('content-disposition')!, /^attachment; filename="launch-film.mp4"/);
+    assert.equal(downloadRes.status, 302);
+    assert.equal(downloadRes.headers.get('cache-control'), 'private, max-age=60');
+    assert.equal(storage.presignedGets.at(-1)?.disposition, 'attachment; filename="launch-film.mp4"');
+
+    const streamDownloadRes = await exportApp.request(
+      `http://localhost/projects/${PID_A}/renders/file/launch-film.mp4?download=1&frame=1&delivery=stream`,
+    );
+    assert.equal(streamDownloadRes.status, 200);
+    assert.equal(streamDownloadRes.headers.get('cache-control'), 'private, no-store');
+    assert.match(streamDownloadRes.headers.get('content-disposition')!, /^attachment; filename="launch-film.mp4"/);
 
     const gifFrameRes = await exportApp.request(
       `http://localhost/projects/${PID_A}/renders/file/loop.gif?frame=1&retry=1`,
