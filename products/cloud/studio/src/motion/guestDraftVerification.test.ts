@@ -119,3 +119,21 @@ it('keeps an unproven header return out of an already cached account', () => {
   beginReturn('header_signin', false);
   expect(readStorage('session', draftKey)).toBeNull();
 });
+
+it.each(['/agent/', '/super-agent'])('restores text without authorizing a send after a canonical redirect to %s', async target => {
+  beginReturn('send', true, false);
+  history.replaceState(null, '', target);
+  setPrivateSwrIdentity(a);
+  await verifyGuestLoginReturn(account);
+  expect(JSON.parse(readStorage('session', draftKey)!)).toEqual({ text, returnTo: '/agent' });
+  expect(claimGuestAction('operation')).toBe(false);
+});
+
+it.each(['/agent?chat=another', '/agent#another', '/agent?auth_cancelled=1'])('rejects draft recovery on a different or cancelled return to %s', async target => {
+  beginReturn('send', true, false);
+  history.replaceState(null, '', target);
+  setPrivateSwrIdentity(a);
+  await verifyGuestLoginReturn(account);
+  expect(readStorage('session', draftKey)).toBeNull();
+  expect(claimGuestAction('operation')).toBe(false);
+});
