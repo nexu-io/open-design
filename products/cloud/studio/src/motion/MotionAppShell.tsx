@@ -1,4 +1,7 @@
+import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { lazy, useEffect, type ReactNode } from 'react';
+import { WebPublishCommunityAction } from '../components/WebPublishCommunityAction';
+import { SubmitToExploreButton } from './html-community/SubmitToExploreButton';
 import { StudioErrorBoundary } from '../components/StudioErrorBoundary';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { readStudioUiPreferences } from '../utils/studioUiPreferences';
@@ -74,7 +77,9 @@ export function MotionAppShell({ children, initialRouteLocale }: { children: Rea
       <StudioHostContext.Provider value={shellHost}>
         <StudioErrorBoundary>
           <NativeWebMcpRegistrar />
-          {children}
+          <WebPublishCommunityAction.Provider value={htmlCommunityAvailable() ? SubmitToExploreButton : null}>
+            {children}
+          </WebPublishCommunityAction.Provider>
         </StudioErrorBoundary>
       </StudioHostContext.Provider>
     </I18nProvider>

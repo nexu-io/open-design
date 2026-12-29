@@ -1,3 +1,4 @@
+import { HTML_DEMO_FRAME_ORIGINS } from '../../shared/html-community-frames.ts';
 import { prismGuideFiles } from '../../shared/template-motion-guide-document.ts';
 import { embeddedAuthConfigured } from '../auth/embedded-auth.ts';
 import type { AppConfig } from '../infra/config.ts';
@@ -116,6 +117,7 @@ export function buildStudioDocumentSecurityHeaders(
     // A published guide can fall back to sandboxed navigation when CORS blocks reads.
     prismGuideFiles,
     ...DEFAULT_EMBEDDABLE_GAME_FRAME_ORIGINS,
+    ...HTML_DEMO_FRAME_ORIGINS,
     ...extraFrames,
     amrSessionSyncOrigin,
   ]);

@@ -1,0 +1,56 @@
+import { htmlPublishTool } from '../../../../shared/html-community-mcp';
+import { htmlCommunityAvailable } from '../../utils/htmlCommunityAvailable';
+import { integrationConfig, type IntegrationInfo } from '../../../../shared/integration';
+import { buildRemoteMcpConfigs, MCP_HTTP_PATH, type McpHttpStatus } from '../../../../shared/mcp-http';
+
+export type HtmlMcpTabId = 'remote' | 'local' | 'cli' | 'prompt';
+
+function resolveHtmlMcpEndpoint(
+  info: IntegrationInfo | null,
+  status: McpHttpStatus | null,
+): string {
+  if (status?.publicEndpoint) return status.publicEndpoint;
+  if (info?.transport.type === 'streamable-http') return info.transport.url;
+  if (info?.httpTransport?.url) return info.httpTransport.url;
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}${MCP_HTTP_PATH}`;
+  }
+  return `https://apps.open-design.ai${MCP_HTTP_PATH}`;
+}
+
+export function buildHtmlCommunityMcpSnippets(
+  info: IntegrationInfo | null,
+  status: McpHttpStatus | null,
+): {
+  endpoint: string;
+  authRequired: boolean;
+  remote: string;
+  local: string;
+  cli: string;
+  prompt: string;
+} {
+  const endpoint = resolveHtmlMcpEndpoint(info, status);
+  const cloud = info?.transport.type === 'streamable-http';
+  const authRequired = status?.authRequired ?? info?.httpTransport?.authRequired ?? cloud;
+  const prompt = cloud && htmlCommunityAvailable() && info.tools.some(tool => tool.name === htmlPublishTool.name)
+    ? [
+        'Use my authenticated cloud MCP connection at ' + endpoint + '.',
+        'Check tools/list for opendesign_publish. Ask me which file or directory to publish and how it should be shared.',
+        htmlPublishTool.description,
+        'Use only the configured upload credentials for this origin. Stop on decline and report the final link and moderation status.',
+      ].join('\n\n')
+    : '';
+  const remoteConfigs = status?.configs ?? buildRemoteMcpConfigs(endpoint);
+  const local = info?.transport.type === 'stdio'
+    ? integrationConfig(info, 'mcp').text.trim()
+    : '';
+
+  return {
+    endpoint,
+    authRequired,
+    remote: remoteConfigs.streamableHttpJson,
+    local,
+    cli: remoteConfigs.claudeCli,
+    prompt,
+  };
+}

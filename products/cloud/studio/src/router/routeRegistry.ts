@@ -1,3 +1,4 @@
+import { resolveV2GameStudioArrival } from './gameStudioArrival';
 import type { CreativePage } from '../motion/exploreTracking';
 import type { SettingsSection, WorkspacePage } from '../motion/workspacePageRouting';
 import type { ProductDomain } from '@openmotion/observability/browser';
@@ -9,6 +10,8 @@ export type WorkspaceRouteId =
   | 'templates'
   | 'not-found'
   | 'explore'
+  | 'html-community'
+  | 'profile'
   | 'agent'
   | 'mcp'
   | 'odi'
@@ -137,6 +140,22 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteDefinition[] = [
     trackingPage: 'explore',
     productDomain: 'platform',
     matches: page => page.explore,
+  },
+  {
+    id: 'html-community',
+    keepAlive: false,
+    standalone: true,
+    trackingPage: 'explore',
+    productDomain: 'platform',
+    matches: page => Boolean(page.htmlCommunity),
+  },
+  {
+    id: 'profile',
+    keepAlive: false,
+    standalone: true,
+    trackingPage: 'explore',
+    productDomain: 'platform',
+    matches: page => Boolean(page.profile),
   },
   {
     id: 'agent',
@@ -365,6 +384,8 @@ export function resolveWorkspaceRouteDomain(
 
 export function isWorkspacePageOpen(page: WorkspacePage, templatesPage: boolean): boolean {
   return templatesPage
+    || Boolean(page.htmlCommunity)
+    || Boolean(page.profile)
     || page.superAgent
     || page.notFound
     || Boolean(page.odi)
@@ -389,6 +410,8 @@ export function isWorkspacePageOpen(page: WorkspacePage, templatesPage: boolean)
 export function resolveRouteArrival(page: WorkspacePage, templatesPage: boolean): string | null {
   if (templatesPage) return null;
   if (page.explore) return 'explore';
+  if (page.htmlCommunity) return 'html-community';
+  if (page.profile) return 'profile';
   if (page.motion) return 'motion';
   if (page.designScene && page.designScene !== 'projects' && !page.designProject) return 'design';
   if (page.cinemaLanding) return 'cinema';
@@ -415,48 +438,6 @@ export interface V2RouteArrivalDescriptor {
   readonly workType: V2WorkType;
   readonly workId?: string;
   readonly templateId?: string;
-}
-
-function resolveV2GameStudioArrival(
-  page: WorkspacePage,
-  defaultArrivalKey: string,
-): V2RouteArrivalDescriptor {
-  const gameWorkId = sanitizeV2EntityId(page.gameId);
-  if (gameWorkId) {
-    return {
-      arrivalKey: `work_detail:game:${gameWorkId}`,
-      page: 'work_detail',
-      scene: 'game',
-      studio: 'game',
-      workType: 'game',
-      workId: gameWorkId,
-    };
-  }
-  if (page.gameNews) {
-    return {
-      arrivalKey: 'studio:game:community',
-      page: 'studio',
-      scene: 'community',
-      studio: 'game',
-      workType: 'game',
-    };
-  }
-  if (page.gameTemplates) {
-    return {
-      arrivalKey: 'studio:game:templates',
-      page: 'studio',
-      scene: 'templates',
-      studio: 'game',
-      workType: 'game',
-    };
-  }
-  return {
-    arrivalKey: defaultArrivalKey,
-    page: 'studio',
-    scene: 'game',
-    studio: 'game',
-    workType: 'game',
-  };
 }
 
 /**

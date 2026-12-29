@@ -1,0 +1,254 @@
+[
+  {
+    "id": "webgl-fluid-simulation",
+    "title": "WebGL Fluid Simulation",
+    "zhTitle": "WebGL 流体物理模拟",
+    "description": "Real-time GPU fluid dynamics in pure HTML5 Canvas and WebGL shaders. Drag to swirl colorful smoke, tune curl, bloom, and sunrays live in your browser.",
+    "zhDescription": "基于纯 HTML5 Canvas 与 WebGL 着色器的实时流体模拟，支持手势搅动烟雾、调节涡流与辉光效果。",
+    "category": "motion-3d",
+    "tags": [
+      "webgl",
+      "fluid",
+      "shader",
+      "canvas",
+      "open-source"
+    ],
+    "url": "https://paveldogreat.github.io/WebGL-Fluid-Simulation/",
+    "repoUrl": "https://github.com/PavelDoGreat/WebGL-Fluid-Simulation",
+    "license": "MIT",
+    "authorName": "Pavel Dobryakov",
+    "authorHandle": "@PavelDoGreat",
+    "stars": 21500
+  },
+  {
+    "id": "excalidraw-whiteboard",
+    "title": "Excalidraw Virtual Whiteboard",
+    "zhTitle": "Excalidraw 手绘风格白板",
+    "description": "Open-source browser whiteboard for sketching hand-drawn architecture diagrams, wireframes, and product flows with zero sign-up.",
+    "zhDescription": "开源浏览器手绘白板工具，支持免登录绘制架构图、线框原型和流程图。",
+    "category": "tools-dashboards",
+    "tags": [
+      "whiteboard",
+      "diagram",
+      "wireframe",
+      "canvas",
+      "open-source"
+    ],
+    "url": "https://excalidraw.com/",
+    "repoUrl": "https://github.com/excalidraw/excalidraw",
+    "license": "MIT",
+    "authorName": "Excalidraw Team",
+    "authorHandle": "@excalidraw",
+    "stars": 137900
+  },
+  {
+    "id": "mermaid-live-editor",
+    "title": "Mermaid Live Diagram Editor",
+    "zhTitle": "Mermaid 实时图表编辑器",
+    "description": "Interactive HTML diagramming tool that turns Markdown-like text into flowcharts, sequence diagrams, Gantt charts, and ER diagrams in real time.",
+    "zhDescription": "实时将文本语法渲染为流程图、时序图、甘特图和架构图的开源网页工具。",
+    "category": "tools-dashboards",
+    "tags": [
+      "mermaid",
+      "diagram",
+      "flowchart",
+      "markdown",
+      "open-source"
+    ],
+    "url": "https://mermaid.live/",
+    "repoUrl": "https://github.com/mermaid-js/mermaid-live-editor",
+    "license": "MIT",
+    "authorName": "Mermaid JS",
+    "authorHandle": "@mermaid-js",
+    "stars": 5800
+  },
+  {
+    "id": "evolution-of-trust",
+    "title": "The Evolution of Trust",
+    "zhTitle": "信任的进化：交互式博弈论指南",
+    "description": "An interactive HTML essay on game theory by Nicky Case. Play through iterated prisoner dilemmas to discover how trust evolves and breaks down.",
+    "zhDescription": "Nicky Case 创作的经典交互式博弈论科普网页，通过可玩实验解释信任如何建立与瓦解。",
+    "category": "decks-reports",
+    "tags": [
+      "interactive-essay",
+      "game-theory",
+      "storytelling",
+      "education",
+      "open-source"
+    ],
+    "url": "https://ncase.me/trust/",
+    "repoUrl": "https://github.com/ncase/trust",
+    "license": "CC0-1.0",
+    "authorName": "Nicky Case",
+    "authorHandle": "@ncase",
+    "stars": 6200
+  },
+  {
+    "id": "reveal-js-deck",
+    "title": "Reveal.js Interactive HTML Presentation",
+    "zhTitle": "Reveal.js 开源 HTML 幻灯片演示",
+    "description": "The classic open-source HTML presentation deck with nested vertical slides, live code highlighting, math typesetting, and overview mode.",
+    "zhDescription": "经典的开源 HTML 演示文稿框架，支持二维分页、代码高亮、数学公式与全览模式。",
+    "category": "decks-reports",
+    "tags": [
+      "slides",
+      "presentation",
+      "deck",
+      "html-deck",
+      "open-source"
+    ],
+    "url": "https://revealjs.com/demo/",
+    "repoUrl": "https://github.com/hakimel/reveal.js",
+    "license": "MIT",
+    "authorName": "Hakim El Hattab",
+    "authorHandle": "@hakimel",
+    "stars": 68500
+  },
+  {
+    "id": "academic-project-page",
+    "title": "Academic Research Paper HTML Template",
+    "zhTitle": "学术论文交互展示页模板",
+    "description": "Clean responsive HTML project page template widely used for AI & vision research papers, featuring video carousels, BibTeX copy, and interactive figures.",
+    "zhDescription": "AI 与计算机视觉论文常用的开源 HTML 展示页模板，内置视频轮播、交互图表与 BibTeX 复制。",
+    "category": "decks-reports",
+    "tags": [
+      "academic",
+      "paper",
+      "research",
+      "landing-page",
+      "open-source"
+    ],
+    "url": "https://eliahuhorwitz.github.io/Academic-project-page-template/",
+    "repoUrl": "https://github.com/eliahuhorwitz/Academic-project-page-template",
+    "license": "CC-BY-SA-4.0",
+    "authorName": "Eliahu Horwitz",
+    "authorHandle": "@eliahuhorwitz",
+    "stars": 5400
+  },
+  {
+    "id": "ubuntu-web-desktop",
+    "title": "Ubuntu Web Desktop Simulation",
+    "zhTitle": "浏览器版 Ubuntu 桌面模拟",
+    "description": "Interactive web recreation of the Ubuntu 20.04 desktop complete with draggable windows, terminal emulator, calculator, and settings apps.",
+    "zhDescription": "在浏览器中完整还原 Ubuntu 桌面环境，内置可拖拽窗口、终端模拟器和计算器等应用。",
+    "category": "web-apps",
+    "tags": [
+      "desktop",
+      "ubuntu",
+      "simulation",
+      "ui-prototype",
+      "open-source"
+    ],
+    "url": "https://vivek9patel.github.io/",
+    "repoUrl": "https://github.com/vivek9patel/vivek9patel.github.io",
+    "license": "MIT",
+    "authorName": "Vivek Patel",
+    "authorHandle": "@vivek9patel",
+    "stars": 4300
+  },
+  {
+    "id": "book-of-shaders",
+    "title": "The Book of Shaders Live GLSL Lab",
+    "zhTitle": "The Book of Shaders 实时着色器实验页",
+    "description": "Interactive HTML guide to fragment shaders with embedded live-editable GLSL canvases that recompile on every keystroke.",
+    "zhDescription": "交互式片段着色器教程，页面内嵌实时可编辑的 GLSL 画布，修改代码即时生效。",
+    "category": "motion-3d",
+    "tags": [
+      "glsl",
+      "shaders",
+      "creative-coding",
+      "webgl",
+      "open-source"
+    ],
+    "url": "https://thebookofshaders.com/",
+    "repoUrl": "https://github.com/patriciogonzalezvivo/thebookofshaders",
+    "license": "MIT",
+    "authorName": "Patricio Gonzalez Vivo",
+    "authorHandle": "@patriciogonzalezvivo",
+    "stars": 6700
+  },
+  {
+    "id": "canvas-gauges-dashboard",
+    "title": "HTML5 Canvas Gauges & Telemetry Widgets",
+    "zhTitle": "HTML5 Canvas 仪表盘组件库",
+    "description": "Zero-dependency HTML5 Canvas radial and linear gauges built for real-time IoT telemetry, speedometers, and engineering dashboards.",
+    "zhDescription": "零依赖纯 HTML5 Canvas 圆形与线性仪表盘组件，适用于 IoT 遥测与数据监控面板。",
+    "category": "tools-dashboards",
+    "tags": [
+      "dashboard",
+      "gauges",
+      "telemetry",
+      "canvas",
+      "open-source"
+    ],
+    "url": "https://canvas-gauges.com/",
+    "repoUrl": "https://github.com/Mikhus/canvas-gauges",
+    "license": "MIT",
+    "authorName": "Mykhailo Stadnyk",
+    "authorHandle": "@Mikhus",
+    "stars": 1600
+  },
+  {
+    "id": "canvas-nest-particles",
+    "title": "Canvas-Nest Interactive Particle Mesh",
+    "zhTitle": "Canvas-Nest 交互式粒子连线网",
+    "description": "Lightweight zero-dependency HTML5 Canvas particle constellation that reacts smoothly to cursor movement.",
+    "zhDescription": "轻量零依赖的 HTML5 Canvas 粒子连线特效，随鼠标移动产生实时引力交互。",
+    "category": "motion-3d",
+    "tags": [
+      "particles",
+      "canvas",
+      "animation",
+      "background",
+      "open-source"
+    ],
+    "url": "https://git.hust.cc/canvas-nest.js/",
+    "repoUrl": "https://github.com/hustcc/canvas-nest.js",
+    "license": "MIT",
+    "authorName": "hustcc",
+    "authorHandle": "@hustcc",
+    "stars": 4300
+  },
+  {
+    "id": "lemo-opuscar-code-films",
+    "title": "Lemo Opuscar — 99 Film Styles in Code",
+    "zhTitle": "Lemo Opuscar：99 种代码生成的电影风格",
+    "description": "Open-source showcase of 99 programmatic film styles and demo scenes authored purely in HTML/CSS/JS code without a video model.",
+    "zhDescription": "完全由代码编写的 99 种电影视觉风格与演示短片工具箱，不依赖视频模型即可在浏览器实时播放。",
+    "category": "motion-3d",
+    "tags": [
+      "generative-film",
+      "motion",
+      "code-art",
+      "claude-code",
+      "open-source"
+    ],
+    "url": "https://lemomo-ai.github.io/lemo-opuscar/",
+    "repoUrl": "https://github.com/lemomo-ai/lemo-opuscar",
+    "license": "Open Source",
+    "authorName": "Lemomo",
+    "authorHandle": "@lemomo-ai",
+    "stars": 32600
+  },
+  {
+    "id": "original-2048-html",
+    "title": "2048 — Original HTML5 Puzzle",
+    "zhTitle": "2048 原版开源 HTML5 益智游戏",
+    "description": "Gabriele Cirulli’s iconic open-source 2048 sliding-tile puzzle built with clean vanilla HTML, CSS, and JavaScript.",
+    "zhDescription": "Gabriele Cirulli 使用原生 HTML/CSS/JS 开发的经典 2048 开源数字益智游戏。",
+    "category": "games",
+    "tags": [
+      "2048",
+      "puzzle",
+      "vanilla-js",
+      "classic",
+      "open-source"
+    ],
+    "url": "https://gabrielecirulli.github.io/2048/",
+    "repoUrl": "https://github.com/gabrielecirulli/2048",
+    "license": "MIT",
+    "authorName": "Gabriele Cirulli",
+    "authorHandle": "@gabrielecirulli",
+    "stars": 12900
+  }
+]

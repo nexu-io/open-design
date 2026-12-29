@@ -281,6 +281,20 @@
       "when": 1798963200000,
       "tag": "0039_channels_bot_unique_key",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1799049600000,
+      "tag": "0040_html_community",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1799136000000,
+      "tag": "0041_html_community_deployments",
+      "breakpoints": true
     }
   ]
 }

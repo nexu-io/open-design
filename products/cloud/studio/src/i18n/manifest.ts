@@ -106,6 +106,7 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: 'multi-locale-json', path: 'studio/src/i18n/game-publish-xiaohongshu-ui.json', namespace: 'game' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/game-leaderboard-ui.json', namespace: 'core' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/game-community-ui.json', namespace: 'core' },
+  { kind: 'multi-locale-json', path: 'studio/src/i18n/html-community-ui.json', namespace: 'core' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/game-community-mcp-ui.json', namespace: 'mcp' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/game-share-guide-ui.json', namespace: 'game' },
   { kind: 'per-locale-dir', dir: 'studio/src/i18n/super-agent-ui', namespace: 'super-agent' },

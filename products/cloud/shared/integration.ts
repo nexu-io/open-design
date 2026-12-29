@@ -116,7 +116,9 @@ export function buildCloudIntegrationInfo(options: {
           options.resourceMetadataUrl ?? `${origin}/.well-known/oauth-protected-resource/mcp`,
       },
     },
-    tools: options.product === 'opengame' ? hostedOpenGameTools.map(({ name, description }) => ({ name, description })) : options.tools,
+    tools: options.product === 'opengame'
+      ? [...hostedOpenGameTools, ...options.tools.filter(tool => tool.name === 'opendesign_publish')].map(({ name, description }) => ({ name, description }))
+      : options.tools,
   };
 }
 

@@ -1,0 +1,59 @@
+import { Button } from 'open-design-ui/button';
+import { useState } from 'react';
+import type { WebPublishTargetKind } from '../../../../shared/web-publish';
+import { useI18n } from '../../i18n/I18n';
+import { RemixIcon } from '../../icons/RemixIcons';
+import { htmlCommunityClient } from './htmlCommunityClient';
+
+export function SubmitToExploreButton({
+  targetKind,
+  targetId,
+  filePath,
+  slug,
+  shareUrl,
+  title,
+  onNotify,
+}: {
+  targetKind: WebPublishTargetKind;
+  targetId: string;
+  filePath?: string;
+  slug?: string;
+  shareUrl?: string;
+  title?: string;
+  onNotify?: (message: string, tone?: 'info' | 'error') => void;
+}) {
+  const { t } = useI18n();
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  return (
+    <Button
+      variant="ghost"
+      type="button"
+      className="om-button om-web-publish-full"
+      disabled={submitting || submitted}
+      onClick={async () => {
+        setSubmitting(true);
+        try {
+          await htmlCommunityClient.submitExisting({
+            targetKind,
+            targetId,
+            filePath,
+            slug,
+            shareUrl,
+            title,
+          });
+          setSubmitted(true);
+          onNotify?.(t('Submitted to OpenDesign Explore for review.'), 'info');
+        } catch (err) {
+          onNotify?.(err instanceof Error ? err.message : t('Could not submit to community.'), 'error');
+        } finally {
+          setSubmitting(false);
+        }
+      }}
+    >
+      <RemixIcon name={submitted ? 'check-line' : 'apps-2-line'} size={15} />
+      <span>{t(submitted ? 'Submitted · Pending review' : 'Submit to OpenDesign Explore')}</span>
+    </Button>
+  );
+}

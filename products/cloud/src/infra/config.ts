@@ -319,6 +319,33 @@ const rawConfigSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.enum(['prod', 'test']).optional(),
   ),
+
+  // OpenDesign Explore (HTML Community) cloud controls & quotas
+  HTML_COMMUNITY_ENABLED: booleanEnv.default(false),
+  HTML_COMMUNITY_REVIEWER_ACCOUNTS: optionalNonEmptyString,
+  OPENDESIGN_HTML_MODERATION_TOKEN: optionalNonEmptyString,
+  OPENDESIGN_HTML_COMMUNITY_ADMIN_TOKEN: optionalNonEmptyString,
+  HTML_COMMUNITY_AUTO_APPROVE: booleanEnv.default(false),
+  HTML_COMMUNITY_FREE_MAX_BYTES: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_PAID_MAX_BYTES: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_FREE_DAILY_DEPLOYS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_FREE_MAX_PUBLIC_LINKS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  HTML_COMMUNITY_AUTO_APPROVE_MIN_SCORE: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
 });
 
 export function maintenanceDatabaseUrl(env = new RuntimeEnv().source): string {

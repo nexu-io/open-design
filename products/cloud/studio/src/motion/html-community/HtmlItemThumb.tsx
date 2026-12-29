@@ -1,0 +1,410 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { HtmlCommunityItem } from '../../../../shared/html-community';
+import { Skeleton } from '../../components/ui/Skeleton';
+import '../../design/design.css';
+import { ScaledPreviewThumb } from '../../design/ScaledPreviewThumb';
+import { RemixIcon } from '../../icons/RemixIcons';
+import { apiUrl } from '../../../../shared/api-paths';
+import { CATEGORY_VISUAL_META } from './htmlCommunityVisuals';
+
+const MAX_LIVE_EMBED_SLOTS = 3;
+const HOVER_EMBED_DELAY_MS = 220;
+
+type LiveSlotEntry = {
+  priority: boolean;
+  evict: () => void;
+};
+
+type LiveWaiter = {
+  priority: boolean;
+  grant: () => void;
+  evict: () => void;
+};
+
+const activeLiveSlots = new Map<string, LiveSlotEntry>();
+const waitingLiveSlots = new Map<string, LiveWaiter>();
+
+function requestLiveEmbedSlot(id: string, priority: boolean, onGrant: () => void, onEvict: () => void): void {
+  const existing = activeLiveSlots.get(id);
+  if (existing) {
+    existing.priority = priority;
+    existing.evict = onEvict;
+    return;
+  }
+  waitingLiveSlots.delete(id);
+
+  if (activeLiveSlots.size < MAX_LIVE_EMBED_SLOTS) {
+    activeLiveSlots.set(id, { priority, evict: onEvict });
+    onGrant();
+    return;
+  }
+
+  if (priority) {
+    for (const [victimId, victim] of activeLiveSlots) {
+      if (!victim.priority) {
+        activeLiveSlots.delete(victimId);
+        victim.evict();
+        activeLiveSlots.set(id, { priority: true, evict: onEvict });
+        onGrant();
+        return;
+      }
+    }
+  }
+
+  waitingLiveSlots.set(id, { priority, grant: onGrant, evict: onEvict });
+}
+
+function releaseLiveEmbedSlot(id: string): void {
+  waitingLiveSlots.delete(id);
+  if (!activeLiveSlots.delete(id)) return;
+  if (activeLiveSlots.size >= MAX_LIVE_EMBED_SLOTS || waitingLiveSlots.size === 0) return;
+
+  let nextId: string | null = null;
+  let nextWaiter: LiveWaiter | null = null;
+  for (const [waiterId, waiter] of waitingLiveSlots) {
+    if (waiter.priority || !nextWaiter) {
+      nextId = waiterId;
+      nextWaiter = waiter;
+      if (waiter.priority) break;
+    }
+  }
+  if (nextId && nextWaiter) {
+    waitingLiveSlots.delete(nextId);
+    activeLiveSlots.set(nextId, { priority: nextWaiter.priority, evict: nextWaiter.evict });
+    nextWaiter.grant();
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function isVideoPreviewUrl(url?: string | null): boolean {
+  if (!url) return false;
+  return /^(?:\/|https:\/\/)/i.test(url.trim()) && /\.(?:mp4|webm|mov|m4v)(?:[?#]|$)/i.test(url.trim());
+}
+
+function resolveHtmlVideoSrc(
+  item: Pick<HtmlCommunityItem, 'previewVideoUrl' | 'previewUrl'>,
+): string | null {
+  if (isVideoPreviewUrl(item.previewVideoUrl)) return item.previewVideoUrl!.trim();
+  if (isVideoPreviewUrl(item.previewUrl)) return item.previewUrl.trim();
+  return null;
+}
+
+export function resolveHtmlCoverSrc(
+  item: Pick<HtmlCommunityItem, 'id' | 'coverUrl' | 'sourceKind' | 'webPublish'>,
+): string | null {
+  if (item.coverUrl && /^(?:\/|https:\/\/|data:image\/)/i.test(item.coverUrl)) {
+    return item.coverUrl;
+  }
+  return null;
+}
+
+export function isLocalHtmlPreviewUrl(url?: string | null): boolean {
+  if (!url) return false;
+  return (
+    url.startsWith(apiUrl('design/'))
+    || url.startsWith(apiUrl('html-community/preview/'))
+    || url.startsWith(apiUrl('html-community/pub-asset/'))
+    || url.startsWith(apiUrl('games/'))
+  );
+}
+
+function appendMutedPreviewParams(rawUrl: string): string {
+  try {
+    const isAbsolute = /^https?:\/\//i.test(rawUrl);
+    const parsed = new URL(rawUrl, isAbsolute ? undefined : 'http://studio.local');
+    parsed.searchParams.set('muted', '1');
+    parsed.searchParams.set('preview', '1');
+    return isAbsolute ? parsed.toString() : `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function hasRichHtmlVisual(item: HtmlCommunityItem): boolean {
+  if (resolveHtmlVideoSrc(item)) return true;
+  if (resolveHtmlCoverSrc(item)) return true;
+  return isLocalHtmlPreviewUrl(item.previewUrl);
+}
+
+function MutedVideoThumb({
+  videoSrc,
+  posterSrc,
+  title,
+  onFallback,
+}: {
+  videoSrc: string;
+  posterSrc: string | null;
+  title: string;
+  onFallback: () => void;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [mediaReady, setMediaReady] = useState(false);
+
+  useEffect(() => {
+    setMediaReady(Boolean(videoRef.current && videoRef.current.readyState >= 2));
+  }, [videoSrc]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    const video = videoRef.current;
+    if (!host || !video || prefersReducedMotion()) return;
+
+    let inView = false;
+    const syncPlayback = () => {
+      if (inView && !document.hidden) {
+        video.muted = true;
+        // fail-open: browser autoplay policy may block muted playback until user interaction
+        void video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    };
+
+    const observer = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(
+          entries => {
+            inView = entries.some(entry => entry.isIntersecting);
+            syncPlayback();
+          },
+          { rootMargin: '120px 0px', threshold: 0.15 },
+        )
+      : null;
+
+    if (observer) observer.observe(host);
+    else {
+      inView = true;
+      syncPlayback();
+    }
+
+    const onVisibility = () => syncPlayback();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      video.pause();
+    };
+  }, [videoSrc]);
+
+  return (
+    <div ref={hostRef} className="om-html-thumb-media">
+      {!mediaReady && <Skeleton animated={false} className="om-html-thumb-poster-skeleton" />}
+      <video
+        ref={videoRef}
+        src={videoSrc}
+        poster={posterSrc ?? undefined}
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        aria-label={title}
+        className="om-html-thumb-video"
+        data-pending={!mediaReady || undefined}
+        onLoadedData={() => setMediaReady(true)}
+        onCanPlay={() => setMediaReady(true)}
+        onPlay={() => {
+          setMediaReady(true);
+          setPlaying(true);
+        }}
+        onPause={() => setPlaying(false)}
+        onError={onFallback}
+      />
+      {playing && (
+        <span className="om-html-live-indicator" aria-hidden="true">
+          <RemixIcon name="volume-mute-line" size={11} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+function LiveCoverThumb({
+  coverSrc,
+  embedSrc,
+  autoPlayInView,
+  title,
+  onImgError,
+}: {
+  coverSrc: string;
+  embedSrc: string | null;
+  autoPlayInView: boolean;
+  title: string;
+  onImgError: () => void;
+}) {
+  const slotId = useId();
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [inView, setInView] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [hoverArmed, setHoverArmed] = useState(false);
+  const [granted, setGranted] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [tabVisible, setTabVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden));
+
+  useEffect(() => {
+    setImgLoaded(Boolean(imgRef.current?.complete && imgRef.current.naturalWidth > 0));
+  }, [coverSrc]);
+
+  useEffect(() => {
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (!embedSrc || !autoPlayInView || prefersReducedMotion()) return;
+    const host = hostRef.current;
+    if (!host || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      entries => setInView(entries.some(entry => entry.isIntersecting)),
+      { rootMargin: '60px 0px', threshold: 0.35 },
+    );
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [embedSrc, autoPlayInView]);
+
+  useEffect(() => {
+    if (!hovered) {
+      setHoverArmed(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setHoverArmed(true), HOVER_EMBED_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [hovered]);
+
+  const wantsLive = Boolean(embedSrc) && tabVisible && !prefersReducedMotion() && (hoverArmed || (autoPlayInView && inView));
+
+  useEffect(() => {
+    if (!wantsLive) {
+      setGranted(false);
+      setLoaded(false);
+      releaseLiveEmbedSlot(slotId);
+      return;
+    }
+    requestLiveEmbedSlot(
+      slotId,
+      hoverArmed,
+      () => setGranted(true),
+      () => {
+        setGranted(false);
+        setLoaded(false);
+      },
+    );
+    return () => {
+      releaseLiveEmbedSlot(slotId);
+    };
+  }, [slotId, wantsLive, hoverArmed]);
+
+  const liveUrl = granted && embedSrc ? appendMutedPreviewParams(embedSrc) : null;
+
+  return (
+    <div
+      ref={hostRef}
+      className="om-html-thumb-media"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {!imgLoaded && <Skeleton animated={false} className="om-html-thumb-poster-skeleton" />}
+      <img
+        ref={imgRef}
+        src={coverSrc}
+        alt={title}
+        loading="lazy"
+        className="om-html-thumb-img"
+        data-pending={!imgLoaded || undefined}
+        onLoad={() => setImgLoaded(true)}
+        onError={onImgError}
+      />
+      {liveUrl && (
+        <iframe
+          src={liveUrl}
+          title={title}
+          sandbox="allow-scripts"
+          allow="autoplay"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="om-html-thumb-live-iframe"
+          data-ready={loaded || undefined}
+          onLoad={() => setLoaded(true)}
+        />
+      )}
+      {liveUrl && loaded && (
+        <span className="om-html-live-indicator" aria-hidden="true">
+          <RemixIcon name="volume-mute-line" size={11} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function HtmlItemThumb({
+  item,
+  title,
+}: {
+  item: HtmlCommunityItem;
+  title: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const videoSrc = resolveHtmlVideoSrc(item);
+  const coverSrc = resolveHtmlCoverSrc(item);
+
+  if (videoSrc && !videoFailed) {
+    return (
+      <MutedVideoThumb
+        videoSrc={videoSrc}
+        posterSrc={coverSrc}
+        title={title}
+        onFallback={() => setVideoFailed(true)}
+      />
+    );
+  }
+
+  if (coverSrc && !imgFailed) {
+    const isLocalGame = item.sourceKind === 'game-template' && isLocalHtmlPreviewUrl(item.previewUrl);
+    const isEmbeddableRemote = item.sourceKind === 'curated-game' && /^https:\/\//i.test(item.previewUrl || '');
+    const embedSrc = isLocalGame || isEmbeddableRemote ? item.previewUrl : null;
+    return (
+      <LiveCoverThumb
+        coverSrc={coverSrc}
+        embedSrc={embedSrc}
+        autoPlayInView={isLocalGame}
+        title={title}
+        onImgError={() => setImgFailed(true)}
+      />
+    );
+  }
+
+  if (isLocalHtmlPreviewUrl(item.previewUrl)) {
+    return <ScaledPreviewThumb src={item.previewUrl!} title={title} brandedFallback />;
+  }
+
+  return (
+    <div className="om-html-browser-fallback" data-category={item.category}>
+      <div className="om-html-browser-bar" aria-hidden="true">
+        <span className="om-html-browser-dots">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="om-html-browser-host">{item.authorHandle || item.category}</span>
+      </div>
+      <div className="om-html-browser-body">
+        <span className="om-html-browser-emblem" data-category={item.category}>
+          <RemixIcon name={CATEGORY_VISUAL_META[item.category].fillIcon} size={20} />
+        </span>
+        <span className="om-html-browser-title">{title}</span>
+        {item.tags.length > 0 && (
+          <span className="om-html-browser-tags">{item.tags.slice(0, 3).map(tag => `#${tag}`).join(' ')}</span>
+        )}
+      </div>
+    </div>
+  );
+}

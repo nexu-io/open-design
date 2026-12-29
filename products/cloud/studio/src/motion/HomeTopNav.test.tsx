@@ -111,6 +111,19 @@ describe('HomeTopNav navigation & top-right monetization cluster', () => {
     vi.unstubAllGlobals();
   });
 
+  it('hides the HTML Hub destination when the service is disabled', () => {
+    const runtime = document.createElement('meta');
+    runtime.dataset.htmlCommunityDisabled = '1';
+    document.head.append(runtime);
+    try {
+      const nav = renderTopNav().querySelector('.om-home-topnav-links')!;
+      expect(nav.textContent).toContain('MCP');
+      expect(nav.textContent).not.toContain('HTML Hub');
+    } finally {
+      runtime.remove();
+    }
+  });
+
   it.each([false, true])('keeps external product links out of the header and More (hosted: %s)', hosted => {
     vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
     setCachedCloudDisklessMode(hosted);

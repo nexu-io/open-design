@@ -1,0 +1,215 @@
+{
+  "categoryLabels": {
+    "en": {
+      "games": "Games & Playables",
+      "web-apps": "Web & Mobile Apps",
+      "decks-reports": "Decks & Reports",
+      "tools-dashboards": "Tools & Dashboards",
+      "motion-3d": "Motion & 3D",
+      "other": "Other HTML"
+    },
+    "zh-CN": {
+      "games": "游戏与互动体验",
+      "web-apps": "网页与移动应用",
+      "decks-reports": "演示文稿与报告",
+      "tools-dashboards": "工具与数据看板",
+      "motion-3d": "动效与 3D",
+      "other": "其他 HTML 作品"
+    },
+    "ja": {
+      "games": "ゲーム＆プレイアブル",
+      "web-apps": "Web・モバイルアプリ",
+      "decks-reports": "スライド＆レポート",
+      "tools-dashboards": "ツール＆ダッシュボード",
+      "motion-3d": "モーション＆3D",
+      "other": "その他の HTML"
+    },
+    "ko": {
+      "games": "게임 & 플레이어블",
+      "web-apps": "웹 & 모바일 앱",
+      "decks-reports": "프레젠테이션 & 리포트",
+      "tools-dashboards": "도구 & 대시보드",
+      "motion-3d": "모션 & 3D",
+      "other": "기타 HTML"
+    },
+    "de": {
+      "games": "Spiele & Playables",
+      "web-apps": "Web- & Mobile-Apps",
+      "decks-reports": "Präsentationen & Berichte",
+      "tools-dashboards": "Tools & Dashboards",
+      "motion-3d": "Motion & 3D",
+      "other": "Weitere HTML-Projekte"
+    },
+    "fr": {
+      "games": "Jeux & Expériences",
+      "web-apps": "Applications Web & Mobiles",
+      "decks-reports": "Présentations & Rapports",
+      "tools-dashboards": "Outils & Tableaux de bord",
+      "motion-3d": "Motion & 3D",
+      "other": "Autres créations HTML"
+    },
+    "ru": {
+      "games": "Игры и интерактивы",
+      "web-apps": "Веб и мобильные приложения",
+      "decks-reports": "Презентации и отчёты",
+      "tools-dashboards": "Инструменты и дашборды",
+      "motion-3d": "Моушн и 3D",
+      "other": "Другие HTML-проекты"
+    },
+    "es": {
+      "games": "Juegos e Interactivos",
+      "web-apps": "Apps Web y Móviles",
+      "decks-reports": "Presentaciones e Informes",
+      "tools-dashboards": "Herramientas y Paneles",
+      "motion-3d": "Motion y 3D",
+      "other": "Otros proyectos HTML"
+    },
+    "pt-BR": {
+      "games": "Jogos e Interativos",
+      "web-apps": "Apps Web e Mobile",
+      "decks-reports": "Apresentações e Relatórios",
+      "tools-dashboards": "Ferramentas e Dashboards",
+      "motion-3d": "Motion e 3D",
+      "other": "Outros projetos HTML"
+    },
+    "it": {
+      "games": "Giochi e Esperienze",
+      "web-apps": "App Web e Mobile",
+      "decks-reports": "Presentazioni e Report",
+      "tools-dashboards": "Strumenti e Dashboard",
+      "motion-3d": "Motion e 3D",
+      "other": "Altri progetti HTML"
+    },
+    "tr": {
+      "games": "Oyunlar ve Etkileşimli İşler",
+      "web-apps": "Web ve Mobil Uygulamalar",
+      "decks-reports": "Sunumlar ve Raporlar",
+      "tools-dashboards": "Araçlar ve Panolar",
+      "motion-3d": "Hareket ve 3D",
+      "other": "Diğer HTML Çalışmaları"
+    }
+  },
+  "locales": {
+    "en": {
+      "hubTitle": "OpenDesign Explore — HTML Community, Free HTML Hosting & Interactive Creations",
+      "hubDescription": "Explore open-source HTML creations, interactive games, web prototypes, slide decks, and dashboards. Upload any HTML file, folder, or ZIP for free one-click cloud hosting, live preview, team review comments, and AI remixing.",
+      "hubHeading": "OpenDesign Explore · Free HTML Hosting & HTML Community",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "By {author}",
+      "detailDescTemplate": "Interactive {category} created by {author}. Preview live, leave review pins, or remix on OpenDesign Explore.",
+      "openSourceRepoLabel": "Open-source repository",
+      "tagsLabel": "Tags",
+      "categoryPrefix": "Category"
+    },
+    "zh-CN": {
+      "hubTitle": "OpenDesign Explore — HTML 社区、免费 HTML 托管与在线预览",
+      "hubDescription": "探索开源 HTML 互动作品、小游戏、网页原型、演示文稿与数据看板。上传 HTML 文件、文件夹或 ZIP，免费一键云端托管、实时预览、打点评审与 AI 二次创作。",
+      "hubHeading": "OpenDesign Explore · 免费 HTML 托管与互动社区",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "作者 {author}",
+      "detailDescTemplate": "由 {author} 创作的互动{category}。支持实时预览、画面打点评论与 OpenDesign 一键二创。",
+      "openSourceRepoLabel": "开源仓库",
+      "tagsLabel": "标签",
+      "categoryPrefix": "分类"
+    },
+    "ja": {
+      "hubTitle": "OpenDesign Explore — HTML コミュニティ・無料 HTML ホスティング＆ライブプレビュー",
+      "hubDescription": "オープンソースの HTML 作品、ブラウザゲーム、Web プロトタイプ、スライド、ダッシュボードを探索。HTML ファイルや ZIP を無料でワンクリック公開し、ライブプレビューやコメントレビュー、AI リミックスができます。",
+      "hubHeading": "OpenDesign Explore · 無料 HTML ホスティング＆コミュニティ",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "作成者 {author}",
+      "detailDescTemplate": "{author} によるインタラクティブな{category}。ライブプレビュー、ピン留めレビュー、OpenDesign でのリミックスに対応。",
+      "openSourceRepoLabel": "オープンソースリポジトリ",
+      "tagsLabel": "タグ",
+      "categoryPrefix": "カテゴリ"
+    },
+    "ko": {
+      "hubTitle": "OpenDesign Explore — HTML 커뮤니티, 무료 HTML 호스팅 및 라이브 미리보기",
+      "hubDescription": "오픈소스 HTML 작품, 인터랙티브 게임, 웹 프로토타입, 슬라이드 덱, 대시보드를 탐색하세요. HTML 파일이나 ZIP을 무료로 원클릭 배포하고 실시간 미리보기, 핀 리뷰, AI 리믹스를 이용할 수 있습니다.",
+      "hubHeading": "OpenDesign Explore · 무료 HTML 호스팅 & 커뮤니티",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "제작자 {author}",
+      "detailDescTemplate": "{author}님이 만든 인터랙티브 {category}. 라이브 미리보기, 리뷰 핀, OpenDesign 리믹스를 지원합니다.",
+      "openSourceRepoLabel": "오픈소스 저장소",
+      "tagsLabel": "태그",
+      "categoryPrefix": "카테고리"
+    },
+    "de": {
+      "hubTitle": "OpenDesign Explore — HTML-Community, kostenloses HTML-Hosting & Live-Vorschau",
+      "hubDescription": "Entdecke Open-Source-HTML-Projekte, interaktive Spiele, Web-Prototypen, Präsentationen und Dashboards. Lade HTML-Dateien oder ZIP-Archive kostenlos mit einem Klick hoch für Live-Vorschau, Pin-Reviews und KI-Remix.",
+      "hubHeading": "OpenDesign Explore · Kostenloses HTML-Hosting & Community",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "Von {author}",
+      "detailDescTemplate": "Interaktives Projekt ({category}) von {author}. Live ansehen, Review-Pins setzen oder mit OpenDesign remixen.",
+      "openSourceRepoLabel": "Open-Source-Repository",
+      "tagsLabel": "Tags",
+      "categoryPrefix": "Kategorie"
+    },
+    "fr": {
+      "hubTitle": "OpenDesign Explore — Communauté HTML, hébergement HTML gratuit & aperçu en direct",
+      "hubDescription": "Explorez des créations HTML open source, jeux interactifs, prototypes web, présentations et tableaux de bord. Importez un fichier HTML ou ZIP pour un hébergement cloud gratuit en un clic, des avis épinglés et le remix IA.",
+      "hubHeading": "OpenDesign Explore · Hébergement HTML gratuit & communauté",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "Par {author}",
+      "detailDescTemplate": "Création interactive ({category}) par {author}. Prévisualisez en direct, commentez par épingle ou remixez avec OpenDesign.",
+      "openSourceRepoLabel": "Dépôt open source",
+      "tagsLabel": "Tags",
+      "categoryPrefix": "Catégorie"
+    },
+    "ru": {
+      "hubTitle": "OpenDesign Explore — HTML-сообщество, бесплатный хостинг HTML и живой просмотр",
+      "hubDescription": "Изучайте open-source HTML-работы, браузерные игры, веб-прототипы, презентации и дашборды. Загрузите HTML или ZIP в один клик для бесплатного облачного хостинга, комментариев по точкам и ремикса с ИИ.",
+      "hubHeading": "OpenDesign Explore · Бесплатный HTML-хостинг и сообщество",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "Автор {author}",
+      "detailDescTemplate": "Интерактивный проект ({category}) от {author}. Живой предпросмотр, точечные комментарии и ремикс в OpenDesign.",
+      "openSourceRepoLabel": "Репозиторий с открытым исходным кодом",
+      "tagsLabel": "Теги",
+      "categoryPrefix": "Категория"
+    },
+    "es": {
+      "hubTitle": "OpenDesign Explore — Comunidad HTML, hosting HTML gratuito y vista previa en vivo",
+      "hubDescription": "Explora creaciones HTML de código abierto, juegos interactivos, prototipos web, presentaciones y paneles. Sube cualquier archivo HTML o ZIP para alojarlo gratis en un clic con vista previa, comentarios con pines y remix con IA.",
+      "hubHeading": "OpenDesign Explore · Hosting HTML gratuito y comunidad",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "Por {author}",
+      "detailDescTemplate": "Proyecto interactivo ({category}) creado por {author}. Previsualiza en vivo, deja pines de revisión o haz remix en OpenDesign.",
+      "openSourceRepoLabel": "Repositorio de código abierto",
+      "tagsLabel": "Etiquetas",
+      "categoryPrefix": "Categoría"
+    },
+    "pt-BR": {
+      "hubTitle": "OpenDesign Explore — Comunidade HTML, hospedagem HTML gratuita e prévia ao vivo",
+      "hubDescription": "Explore criações HTML open source, jogos interativos, protótipos web, apresentações e dashboards. Envie um arquivo HTML ou ZIP para hospedagem gratuita em um clique, revisão com pins e remix com IA.",
+      "hubHeading": "OpenDesign Explore · Hospedagem HTML gratuita e comunidade",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "Por {author}",
+      "detailDescTemplate": "Projeto interativo ({category}) criado por {author}. Visualize ao vivo, deixe pins de revisão ou faça remix no OpenDesign.",
+      "openSourceRepoLabel": "Repositório open source",
+      "tagsLabel": "Tags",
+      "categoryPrefix": "Categoria"
+    },
+    "it": {
+      "hubTitle": "OpenDesign Explore — Community HTML, hosting HTML gratuito e anteprima live",
+      "hubDescription": "Esplora creazioni HTML open source, giochi interattivi, prototipi web, presentazioni e dashboard. Carica file HTML o ZIP per hosting cloud gratuito in un clic, commenti con pin e remix con IA.",
+      "hubHeading": "OpenDesign Explore · Hosting HTML gratuito e community",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "Di {author}",
+      "detailDescTemplate": "Creazione interattiva ({category}) di {author}. Guarda l’anteprima live, lascia pin di revisione o fai remix su OpenDesign.",
+      "openSourceRepoLabel": "Repository open source",
+      "tagsLabel": "Tag",
+      "categoryPrefix": "Categoria"
+    },
+    "tr": {
+      "hubTitle": "OpenDesign Explore — HTML Topluluğu, Ücretsiz HTML Barındırma ve Canlı Önizleme",
+      "hubDescription": "Açık kaynak HTML çalışmalarını, etkileşimli oyunları, web prototiplerini, sunumları ve panoları keşfedin. HTML dosyası veya ZIP yükleyerek tek tıkla ücretsiz bulut barındırma, pinli yorum ve yapay zeka remixi kullanın.",
+      "hubHeading": "OpenDesign Explore · Ücretsiz HTML Barındırma ve Topluluk",
+      "brandSuffix": "OpenDesign Explore",
+      "byTemplate": "Geliştiren {author}",
+      "detailDescTemplate": "{author} tarafından oluşturulan etkileşimli {category}. Canlı önizleyin, inceleme pini bırakın veya OpenDesign ile remixleyin.",
+      "openSourceRepoLabel": "Açık kaynak deposu",
+      "tagsLabel": "Etiketler",
+      "categoryPrefix": "Kategori"
+    }
+  }
+}

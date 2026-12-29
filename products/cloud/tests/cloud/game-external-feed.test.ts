@@ -464,7 +464,7 @@ describe('Cloud guest public external playable routes, HTML auth hints, and auth
     assert.notEqual(switched.headers.get('etag'), guestTag);
     assert.equal(switched.headers.get('content-security-policy'), guestRes.headers.get('content-security-policy-report-only'));
     assert.ok(guestHtml.includes('<meta name="cloud-features" content="gameStudio">'));
-    assert.ok(guestHtml.includes('<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query">'));
+    assert.ok(guestHtml.includes('<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query" data-html-community-disabled="1">'));
     assert.ok(guestHtml.includes('<meta name="openmotion-auth" content="guest" data-one-tap="0" data-embedded-auth="0">'));
     assert.ok(!guestHtml.includes('data-editor-bootstrap'), 'guests must not receive authenticated editor fetch preloads');
 

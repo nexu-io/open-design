@@ -1,5 +1,5 @@
 import type { KernelToolDefinition } from '../../shared/opendesign-kernel-tools.ts';
-import { PILOT_RESERVED_MEDIA_TOOL_NAMES, pilotTurnKernelTools } from './pilot-game-kernel.ts';
+import { PILOT_RESERVED_MEDIA_TOOL_NAMES, htmlAgentPilotTools, pilotTurnKernelTools, standardPilotTools } from './pilot-game-kernel.ts';
 
 export { PILOT_RESERVED_MEDIA_TOOL_NAMES };
 
@@ -16,6 +16,7 @@ export const PILOT_TURN_TOOL_NAMES: ReadonlySet<string> = new Set(
  * Returns the pure `opendesign_*` Kernel v2 tool definitions for a cloud Pilot turn.
  * Accepts an optional registry argument for call-site compatibility with `createPerRequestMcpServer`.
  */
-export function pilotTurnTools(_registryTools?: readonly { readonly name: string }[]): KernelToolDefinition[] {
-  return [...pilotTurnKernelTools];
+export function pilotTurnTools(registryTools?: readonly { readonly name: string }[], community = true): KernelToolDefinition[] {
+  if (!community) return [...standardPilotTools];
+  return [...(registryTools?.some(tool => tool.name === 'opendesign_publish') ? htmlAgentPilotTools : pilotTurnKernelTools)];
 }

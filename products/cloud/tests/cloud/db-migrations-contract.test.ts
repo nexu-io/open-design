@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { getTableName } from 'drizzle-orm';
+import * as communitySchema from '../../src/db/schema/html-community.ts';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -7,7 +9,8 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { STUDIO_PRODUCT_LIMITS, type StudioProduct } from '../../shared/studio-products.ts';
 import type { CloudError } from '../../src/contracts/errors.ts';
-import { createDbHandle, createDbPool } from '../../src/db/client.ts';
+import { createPgHtmlCommunityStore } from '../../src/services/html-community/pg-store.ts';
+import { createDb, createDbHandle, createDbPool } from '../../src/db/client.ts';
 import { createMigrationPool, runMigrations } from '../../src/db/migrate.ts';
 import { createPgStudioProductStore } from '../../src/services/studio-products.ts';
 import { createBrowserSession, resolveBrowserSession, revokeSessionLineage } from '../../src/auth/session.ts';
@@ -43,6 +46,12 @@ const CORE_CLOUD_TABLES = [
   'studio_products',
   'workflow_apps',
   'workflow_app_runs',
+  'html_community_submissions',
+  'html_community_deployments',
+  'html_community_profiles',
+  'html_community_comments',
+  'html_community_stats',
+  'html_community_moderation_log',
 ];
 
 function stripSqlComments(sqlText: string): string {
@@ -53,6 +62,15 @@ function stripSqlComments(sqlText: string): string {
 }
 
 describe('Database migrations contract', () => {
+  it('matches community tables across the schema, migration and live contract', async () => {
+    const communityMigrations = ['0040_html_community.sql', '0041_html_community_deployments.sql'];
+    const sql = stripSqlComments((await Promise.all(communityMigrations.map(file => readFile(path.join(MIGRATIONS_DIR, file), 'utf8')))).join('\n'));
+    const created = [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?"(html_community_\w+)"/gi)].map(match => match[1]).sort();
+    const expected = Object.values(communitySchema).map(table => getTableName(table)).sort();
+    assert.deepEqual(created, expected);
+    assert.deepEqual(CORE_CLOUD_TABLES.filter(name => name.startsWith('html_community_')).sort(), expected);
+  });
+
   it('enforces strictly monotonic journal ordering, non-empty SQL, and rolling-deploy safety', async () => {
     const journalRaw = await readFile(JOURNAL_PATH, 'utf8');
     const journal = JSON.parse(journalRaw) as {
@@ -158,6 +176,30 @@ describe('Database migrations contract', () => {
           for (const table of CORE_CLOUD_TABLES) {
             assert.ok(present.has(table), `Expected core cloud table "${table}" to exist after migrations`);
           }
+          const store = createPgHtmlCommunityStore(createDb(checkPool));
+          const handle = randomUUID().slice(0, 12);
+          const save = (viewerId: string) => store.withUserLock(viewerId, async tx => {
+            const saved = await tx.saveProfile({
+              viewerId, handle, displayName: 'Orbit', bio: '', engagements: [], updatedAt: Date.now(),
+              follows: { categories: [], topics: [], authors: [] },
+              likedIds: [], bookmarkedIds: [], notInterestedIds: [], reactions: {},
+            });
+            await tx.recordDeployment(viewerId);
+            return saved.handle;
+          });
+          const users = [randomUUID(), randomUUID()];
+          const handles = await Promise.all(users.map(save));
+          assert.equal(new Set(handles).size, 2);
+          assert.ok(handles.includes(handle));
+          for (const id of users) {
+            assert.equal(await store.countAuthorDailyDeploys(id, 0), 1);
+            assert.equal(await store.countAuthorDailyDeploys(id, Date.now() + 60_000), 0);
+          }
+          await assert.rejects(store.withUserLock(users[0]!, async tx => {
+            await tx.recordDeployment(users[0]!);
+            throw new Error('Roll back deployment');
+          }), /Roll back deployment/);
+          assert.equal(await store.countAuthorDailyDeploys(users[0]!, 0), 1);
         } finally {
           await checkPool.end();
         }
