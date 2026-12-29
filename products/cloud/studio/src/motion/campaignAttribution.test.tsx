@@ -4,7 +4,7 @@ import { consumeExternalCheckoutPending } from './entitlementModalBus';
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { studioEvents } from '../../../tracking/events.ts';
 import { validProperties } from '../../../tracking/core.ts';
@@ -33,6 +33,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const tracked = () => vi.mocked(trackMotion).mock.calls.map(([event, properties]) => ({ event, properties: properties as Record<string, unknown> }));
 let root: Root;
 let container: HTMLDivElement;
+// Overlapping first loads can each build the mocked module, and events would then go to a second spy.
+beforeAll(async () => { await loadReportingTransport(); });
 beforeEach(() => {
   // Inside the campaign window unless a test moves the clock.
   accountSummaryHook.account = { state: 'signed-out' };
