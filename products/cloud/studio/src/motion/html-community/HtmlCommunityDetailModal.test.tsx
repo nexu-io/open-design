@@ -227,7 +227,7 @@ describe('HtmlCommunityDetailModal', () => {
     expect(SAMPLE_ITEMS.slice(1).map(entry => entry.title)).toContain(secondTitle);
     await move('previous');
     expect(title()).toBe(first.title);
-    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(first.id);
+    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(first.slug);
     await move('next');
     expect(title()).toBe(secondTitle);
     await move('previous');
@@ -317,7 +317,7 @@ describe('HtmlCommunityDetailModal', () => {
 
     await act(async () => { prevBtn().click(); });
     expect(getTitle()).toBe('Orbital Synth');
-    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(SAMPLE_ITEMS[0]!.id);
+    expect(htmlCommunityClient.fetchItem).toHaveBeenLastCalledWith(SAMPLE_ITEMS[0]!.slug);
     await act(async () => { nextBtn().click(); });
     expect(getTitle()).toBe(afterNext);
 
