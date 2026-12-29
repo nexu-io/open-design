@@ -67,3 +67,61 @@ test('only unconfirmed uploads expire and terminal cleanup survives storage fail
   assert.equal((await sweep()).swept, 0);
   assert.ok(storage.objects.has(queued.key));
 });
+
+for (const scenario of ['stale retry', 'stale failure', 'committed replay', 'stalled', 'missing'] as const) {
+  test(`upload delivery protects the current claim and settles once: ${scenario}`, { skip: !connectionString }, async t => {
+    await runMigrations({ connectionString });
+    const { db, pool, close } = createDbHandle({ connectionString: connectionString!, max: 1 });
+    t.after(close);
+    await pool.query('CREATE TEMP TABLE upload_tickets (LIKE public.upload_tickets INCLUDING DEFAULTS)');
+    await pool.query('CREATE TEMP TABLE jobs (LIKE public.jobs INCLUDING DEFAULTS)');
+    const jobId = randomUUID(), uploadId = randomUUID(), claim = randomUUID();
+    const key = uploadStagingKey(WID_A, uploadId);
+    const storage = new InMemoryStorage();
+    await storage.putObject(key, Buffer.from('image'), 'image/png');
+    const payload = { jobId, workspaceId: WID_A, uploadId, name: 'cover.png', purpose: 'library_asset' as const };
+    const committed = scenario === 'committed replay';
+    const missing = scenario === 'missing';
+    const result = { jobId, versionId: randomUUID() };
+    await pool.query(`INSERT INTO upload_tickets
+      (id, workspace_id, purpose, filename, max_bytes, s3_staging_key, state, expires_at, result_payload)
+      VALUES ($1, $2, 'library_asset', 'cover.png', 5, $3, $4, now(), $5)`,
+      [uploadId, WID_A, key, committed ? 'committed' : missing ? 'uploaded' : 'processing', result]);
+    await pool.query(`INSERT INTO jobs (id, workspace_id, kind, state, claim_token, input_payload)
+      VALUES ($1, $2, 'media_ingest', $3, $4, $5)`,
+      [jobId, WID_A, committed ? 'completed' : missing ? 'queued' : 'running', missing ? null : claim,
+        { operation: 'upload_commit', uploadId }]);
+    let notifications = 0;
+    let delivery: 'missing' | 'failed' | 'pending' = missing ? 'missing' : 'failed';
+    const deps = {
+      db, storage, logger: createLogger({ sink() {} }), eventBus: { async publish() { notifications++; return 1; } },
+      claimToken: randomUUID(), isFinalAttempt: scenario !== 'stale retry',
+      queues: { async uploadDeliveryState() { return delivery; } },
+    };
+    const state = async () => (await pool.query('SELECT state FROM jobs')).rows[0].state;
+    if (scenario === 'stalled' || missing) {
+      const sweep = () => sweepExpiredUploads(deps, { batchSize: 10 });
+      await sweep();
+      assert.ok(storage.objects.has(key), 'fresh claims and the dispatch window are protected');
+      await pool.query("UPDATE jobs SET updated_at = now() - interval '1 hour'");
+      await pool.query("UPDATE upload_tickets SET updated_at = now() - interval '1 hour'");
+      delivery = 'pending';
+      await sweep();
+      assert.ok(storage.objects.has(key), 'a live delivery wins even for an old claim');
+      delivery = missing ? 'missing' : 'failed';
+      await pool.query("UPDATE upload_tickets SET updated_at = now() - interval '1 hour'");
+      await sweep();
+      await sweep();
+      assert.equal(await state(), 'failed');
+      assert.equal(notifications, 1);
+      assert.ok(!storage.objects.has(key));
+      return;
+    }
+    const failure = failMediaImport(deps, payload, new CloudError('SERVICE_UNAVAILABLE', 'late', { status: 503 }));
+    if (committed) assert.deepEqual(await failure, result);
+    else await failure.catch(() => {});
+    assert.equal(await state(), committed ? 'completed' : 'running');
+    assert.equal(notifications, 0);
+    assert.ok(storage.objects.has(key));
+  });
+}

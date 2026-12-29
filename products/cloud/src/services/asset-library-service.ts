@@ -1492,6 +1492,13 @@ export class AssetLibraryService {
       };
     }
 
+    if (ticket.state === 'failed') {
+      throw new CloudError('INVALID_ARGUMENT', ticket.error ?? 'Upload ticket has already failed', {
+        status: 400,
+        applied: false,
+      });
+    }
+
     if (ticket.state === 'expired' || ticket.expiresAt.getTime() <= Date.now()) {
       await this.db
         .update(uploadTickets)
@@ -1504,13 +1511,6 @@ export class AssetLibraryService {
           ),
         );
       throw new CloudError('INVALID_ARGUMENT', 'Upload ticket has expired', { status: 410, applied: false });
-    }
-
-    if (ticket.state === 'failed') {
-      throw new CloudError('INVALID_ARGUMENT', ticket.error ?? 'Upload ticket has already failed', {
-        status: 400,
-        applied: false,
-      });
     }
 
     assertTenantScopedKey(ctx.workspaceId, ticket.s3StagingKey);

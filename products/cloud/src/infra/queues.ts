@@ -557,6 +557,19 @@ export class QueueService {
     return (await job.waitUntilFinished(this.mediaIngestEvents.events, ttlMs)) as T;
   }
 
+  // Older producers placed MCP uploads on media-ingest. A live delivery on
+  // either queue protects the staged object, including during a rolling upgrade.
+  async uploadDeliveryState(jobId: string): Promise<'pending' | 'failed' | 'missing'> {
+    let failed = false;
+    for (const queue of [this.mediaIngest, this.mcpImageIngest]) {
+      const job = await queue.getJob(jobId);
+      if (!job) continue;
+      if (job.name !== 'upload_commit' || await job.getState() !== 'failed') return 'pending';
+      failed = true;
+    }
+    return failed ? 'failed' : 'missing';
+  }
+
   async shelfIndexPayload(jobId: string): Promise<MediaIngestPayloadMap['shelf_index'] | undefined> {
     const job = await this.mediaIngest.getJob(jobId);
     if (job?.name !== 'shelf_index') return undefined;

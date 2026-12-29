@@ -1,3 +1,4 @@
+import { reconcileUploadDeliveries, type UploadDeliveryDeps } from './upload-delivery.ts';
 import { cleanupTerminalUpload } from './upload-cleanup.ts';
 import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import {
@@ -44,6 +45,8 @@ export interface BlobGcDeps {
   readonly storage: Pick<StoragePort, 'deleteObject' | 'deletePrefix' | 'ensureTextCheckpoint'>;
   readonly logger: Logger;
   readonly casOps?: BlobGcCasOps;
+  readonly queues?: UploadDeliveryDeps['queues'];
+  readonly eventBus?: UploadDeliveryDeps['eventBus'];
 }
 
 export interface SweepUnreferencedBlobsResult {
@@ -216,6 +219,9 @@ export async function sweepExpiredUploads(
     }
   }
 
+  if (deps.queues && deps.eventBus) {
+    await reconcileUploadDeliveries({ ...deps, queues: deps.queues, eventBus: deps.eventBus });
+  }
   return { swept, failed };
 }
 

@@ -1,3 +1,4 @@
+import { reconcileUploadDeliveries, type UploadDeliveryDeps } from './upload-delivery.ts';
 import type { NodeLensClient } from '@powerformer/lens/node';
 import { DelayedError, type Job, type Worker } from 'bullmq';
 import { sanitizeV2UpstreamErrorCode } from '../../tracking/v2/contract.ts';
@@ -80,6 +81,8 @@ export function runWorkerJobWithLens<T>(
 
 export function attachMediaWorkerFailureHandlers(params: {
   readonly workers: readonly Worker[];
+  readonly storage: UploadDeliveryDeps['storage'];
+  readonly queues: UploadDeliveryDeps['queues'];
   readonly db: Database;
   readonly eventBus: RedisEventBus;
   readonly cloudTracking?: CloudTrackingHandle;
@@ -92,19 +95,22 @@ export function attachMediaWorkerFailureHandlers(params: {
     instrumentBullMqWorker(worker.name, worker);
     worker.on('failed', (job, error) => {
       if (error instanceof DelayedError) return;
-      if (worker.name === QUEUE_NAMES.mediaGenerate && job?.finishedOn) {
+      const upload = (worker.name === QUEUE_NAMES.mediaIngest || worker.name === QUEUE_NAMES.mcpImageIngest)
+        && job?.name === 'upload_commit' && job.id;
+      if (job?.finishedOn && (worker.name === QUEUE_NAMES.mediaGenerate || upload)) {
         const raw = extractTraceCarrier(job.data).payload as { jobId?: unknown; workspaceId?: unknown } | null;
         const failedJobId = typeof raw?.jobId === 'string' ? raw.jobId : '';
         const failedWorkspaceId = typeof raw?.workspaceId === 'string' ? raw.workspaceId : '';
-        const finalizeStalledRow = finalizeStalledMediaGenerateRow({
+        const finalizeStalledRow = (upload ? reconcileUploadDeliveries(params, upload) : finalizeStalledMediaGenerateRow({
           db,
           eventBus,
           cloudTracking,
           jobId: failedJobId,
           workspaceId: failedWorkspaceId,
           error,
-        }).catch((settleErr) => {
-          logger.error('Failed to finalize terminal BullMQ media-generate failure in PG', {
+        })).catch((settleErr) => {
+          logger.error('Failed to finalize terminal BullMQ media failure in PG', {
+            queue: worker.name,
             bullJobId: job.id,
             error: settleErr,
           });

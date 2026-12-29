@@ -120,7 +120,7 @@ import {
 } from '../services/shelf-asset-store.ts';
 import { runMediaDecoder } from './media-decoder.ts';
 import { isInvalidMedia, isLibraryLimit, isPermanentArchiveFailure, rejectInvalidMedia, TerminalMediaJobError } from './media-job-failure.ts';
-import { failMediaImport, isTransientStatus } from './media-import-failure.ts';
+import { activeUploadJob, failMediaImport, isTransientStatus } from './media-import-failure.ts';
 export { TerminalMediaImportError } from './media-import-failure.ts';
 export const DEFAULT_MAX_REDIRECTS = 3;
 export const DEFAULT_FETCH_IDLE_TIMEOUT_MS = 60_000;
@@ -1145,6 +1145,7 @@ async function promoteFileToLibraryOrProject(
     requestId?: string;
     expectedModality?: AssetModality;
     uploadId?: string;
+    claimToken?: string;
     licenseBuffer?: Buffer | null;
     licenseFilename?: string | null;
     sourceSha256?: string;
@@ -1758,25 +1759,7 @@ async function promoteFileToLibraryOrProject(
           : {}),
       };
 
-      if (params.uploadId) {
-        await tx
-          .update(uploadTickets)
-          .set(
-            asUpdate(uploadTickets, {
-              state: 'committed',
-              resultPayload,
-              updatedAt: now,
-            }),
-          )
-          .where(
-            and(
-              eq(uploadTickets.id, params.uploadId),
-              eq(uploadTickets.workspaceId, params.workspaceId),
-            ),
-          );
-      }
-
-      await tx
+      const completed = await tx
         .update(jobs)
         .set(
           asUpdate(jobs, {
@@ -1788,7 +1771,17 @@ async function promoteFileToLibraryOrProject(
             updatedAt: now,
           }),
         )
-        .where(and(eq(jobs.id, params.jobId), eq(jobs.workspaceId, params.workspaceId)));
+        .where(params.uploadId
+          ? activeUploadJob({ ...params, uploadId: params.uploadId }, params.claimToken ?? null)
+          : and(eq(jobs.id, params.jobId), eq(jobs.workspaceId, params.workspaceId)));
+
+      if (params.uploadId) {
+        // Roll back the whole version transaction if a redelivery took over.
+        if (completed.rowCount === 0) throw new Error('Upload claim superseded');
+        await tx.update(uploadTickets)
+          .set(asUpdate(uploadTickets, { state: 'committed', resultPayload, updatedAt: now }))
+          .where(and(eq(uploadTickets.id, params.uploadId), eq(uploadTickets.workspaceId, params.workspaceId)));
+      }
 
       return {
         assetId: createdAssetId,
@@ -1907,11 +1900,11 @@ export async function handleUploadCommitJob(
   deps: MediaIngestDeps,
   payload: MediaIngestPayloadMap['upload_commit'],
 ): Promise<Record<string, unknown>> {
-  const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-ingest-${payload.jobId}`);
+  const claimToken = randomUUID();
+  const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-ingest-${payload.jobId}-${claimToken}`);
   const stagingKey = uploadStagingKey(payload.workspaceId, payload.uploadId);
   let licenseKey: string | null = null;
   let licenseFilename: string | null = null;
-  const claimToken = randomUUID();
 
   try {
     await mkdir(workDir, { recursive: true, mode: 0o700 });
@@ -1936,29 +1929,26 @@ export async function handleUploadCommitJob(
     licenseFilename = ticket.licenseFilename ?? null;
 
     const now = new Date();
-    await deps.db
-      .update(uploadTickets)
+    const claimed = await deps.db.update(jobs).set(asUpdate(jobs, {
+      state: 'running', stage: 'probing', progress: 20, workerId: deps.workerId,
+      claimToken, startedAt: now, updatedAt: now,
+    })).where(activeUploadJob(payload, undefined));
+    if (claimed.rowCount === 0) throw new CloudError('INVALID_ARGUMENT', 'Upload is no longer active', { status: 400 });
+    await deps.db.update(uploadTickets)
       .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: now }))
-      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId)));
-
-    await deps.db
-      .update(jobs)
-      .set(
-        asUpdate(jobs, {
-          state: 'running',
-          stage: 'probing',
-          progress: 20,
-          workerId: deps.workerId,
-          claimToken,
-          startedAt: now,
-          updatedAt: now,
-        }),
-      )
-      .where(and(eq(jobs.id, payload.jobId), eq(jobs.workspaceId, payload.workspaceId)));
+      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId),
+        eq(uploadTickets.state, 'uploaded'),
+        sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${payload.jobId} AND claim_token = ${claimToken} AND state = 'running')`));
 
     const stagedFilePath = path.join(workDir, 'staged.bin');
     const maxBytes = Math.min(Number(ticket.maxBytes), MAX_ASSET_BYTES);
     const streamed = await streamS3ObjectToFile(deps.storage, stagingKey, stagedFilePath, maxBytes);
+
+    // A read can outlive the worker lock. Avoid repeating Shelf writes or
+    // progress events if a newer delivery has already taken over.
+    const owner = await deps.db.update(jobs).set(asUpdate(jobs, { progress: 45, updatedAt: new Date() }))
+      .where(activeUploadJob(payload, claimToken));
+    if (owner.rowCount === 0) throw new Error('Upload claim superseded');
 
     const expectedSha = payload.expectedSha256 ?? ticket.expectedSha256 ?? undefined;
     if (expectedSha && streamed.sha256 !== expectedSha) {
@@ -2018,6 +2008,7 @@ export async function handleUploadCommitJob(
       requestId: payload.requestId ?? ticket.requestId ?? undefined,
       expectedModality: payload.expectedModality ?? ticket.expectedModality ?? undefined,
       uploadId: ticket.id,
+      claimToken,
       licenseBuffer,
       licenseFilename,
       sourceSha256: streamed.sha256,
@@ -2033,7 +2024,7 @@ export async function handleUploadCommitJob(
 
     return promoted;
   } catch (error) {
-    return await failMediaImport(deps, payload, error);
+    return await failMediaImport({ ...deps, claimToken }, payload, error);
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

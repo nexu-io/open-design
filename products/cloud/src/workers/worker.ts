@@ -460,7 +460,7 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
       runWorkerJobWithLens(lens, QUEUE_NAMES.blobGc, job, () =>
         runWithBullMqJobDuration(QUEUE_NAMES.blobGc, async () => {
           const name = job.name as BlobGcJobName;
-          return processBlobGcJob({ db, storage, logger: logger.child({ queue: QUEUE_NAMES.blobGc, bullJobId: job.id, jobName: name }) }, name, validateBlobGcPayload(name, job.data));
+          return processBlobGcJob({ db, storage, queues, eventBus, logger: logger.child({ queue: QUEUE_NAMES.blobGc, bullJobId: job.id, jobName: name }) }, name, validateBlobGcPayload(name, job.data));
         }),
       ),
     {
@@ -473,6 +473,8 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
   const allWorkers = [mediaIngestWorker, mcpImageWorker, mediaGenerateWorker, blobGcWorker];
   const pendingMediaFailures = attachMediaWorkerFailureHandlers({
     workers: allWorkers,
+    storage,
+    queues,
     db,
     eventBus,
     cloudTracking,

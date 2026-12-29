@@ -256,3 +256,16 @@ test('four in-flight bodies exhaust the process budget until storage finishes', 
     await Promise.allSettled(pending);
   }
 });
+
+test('consent and hosted tool guidance state both GIF limits and exclude animated WebP', async () => {
+  const { imageUploadGuide } = await import('../../shared/mcp-image-upload.ts');
+  const { readFile } = await import('node:fs/promises');
+  const translations = JSON.parse(await readFile(new URL('../../studio/src/i18n/mcp-image-upload.json', import.meta.url), 'utf8'));
+  for (const locale of ['en', ...NON_ENGLISH_LOCALES]) {
+    const detail = imageUploadConsent(locale).detail;
+    assert.match(detail, /WebP.*GIF.*120.*64/);
+    if (locale !== 'en') assert.match(Object.values(translations[locale]).join(' '), /WebP.*GIF.*120.*64/);
+  }
+  assert.match(imageUploadGuide, /Animated WebP is unsupported/);
+  assert.match(imageUploadGuide, /120 frames.*64 million total pixels/);
+});
