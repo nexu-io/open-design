@@ -1,4 +1,4 @@
-import { classifyRenderFailure } from '../../../../shared/render-failure.ts';
+import { classifyRenderFailure, INVALID_PROJECT_MESSAGE } from '../../../../shared/render-failure.ts';
 import { useEmptyPreview } from "../nle/useEmptyPreview";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useOptionalWorkspaceChrome } from "../../motion/WorkspaceChromeContext";
@@ -13,7 +13,7 @@ import { readServerError } from "./serverError";
 import { ffmpegInstallMessage, useFfmpegStatus } from "./useFfmpegStatus";
 import { requestStudioFeedback, type FeedbackContext } from "../feedback/feedbackTrigger";
 import { studioApiFetch, studioProjectUrl } from "../../utils/studioApiFetch";
-import { blocksNewExport, blocksProjectWork, isPendingRender, mergeRenderHistory, mergeRenderJobs, readRenderStatus, serverRenderJobs, type RenderArchive } from "./renderQueueState";
+import { blocksNewExport, blocksProjectWork, isInvalidProject, isPendingRender, mergeRenderHistory, mergeRenderJobs, readRenderStatus, serverRenderJobs, type RenderArchive } from "./renderQueueState";
 import { useCloudDisklessMode } from "../../utils/cloudRuntime";
 import { useRenderProgress } from "./useRenderProgress";
 import { RENDER_ARCHIVE_UPDATED_EVENT } from "./RenderArchiveStatus";
@@ -31,6 +31,9 @@ import { getBrowserExportEnabled } from "./renderSettings";
 import { durationBucket, exportRejection, exportSettings, openTemplateFields, projectScaleFields, projectFields,
   reportExportRequest, reportExportResult, type ExportOrigin } from "../../motion/editorTracking";
 
+const GIF_CLICK_INTERVAL_MS = 1_000;
+const INVALID_GIF_COOLDOWN_MS = 5_000;
+
 export interface RenderJob {
   id: string;
   nativeJobId?: string;
@@ -44,6 +47,7 @@ export interface RenderJob {
   progress: number;
   stage?: string;
   error?: string;
+  errorCode?: string;
   filename: string;
   createdAt: number;
   durationMs?: number;
@@ -153,6 +157,7 @@ export function useRenderQueue(
   const closeActiveEventSource = useRenderProgress(projectId, jobs, setJobs);
   const browserExportsRef = useRef(new Map<string, AbortController>());
   const blobUrlsRef = useRef(new Set<string>());
+  const gifCooldowns = useRef(new Map<string, number>());
   const startingRef = useRef<string | null>(null);
   const [startingProject, setStartingProject] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -187,6 +192,7 @@ export function useRenderQueue(
   const trackedExports = useRef(new Map<string, {
     exportId: string;
     reported: boolean;
+    gifKey?: string;
     settings: ReturnType<typeof exportSettings> & { video_duration_bucket: ReturnType<typeof durationBucket>; template_id?: string };
   }>());
 
@@ -212,6 +218,7 @@ export function useRenderQueue(
     promptedJobIds.current.clear();
     requestSettings.current.clear();
     trackedExports.current.clear();
+    gifCooldowns.current.clear();
     setLoadError(null);
     setActionError(null);
     visibleChecksRef.current = 0;
@@ -350,6 +357,13 @@ export function useRenderQueue(
         setActionError("No content to export. Add media first.");
         return;
       }
+      // The in-flight lock ends at receipt time. Coalesce rapid identical GIF
+      // clicks even after a fast receipt, without blocking other cloud exports.
+      const gifKey = opts.format === "gif" && parallelServerExportsRef.current
+        ? JSON.stringify([opts.composition ?? activeCompPathRef.current ?? "index.html",
+            opts.fps ?? 30, opts.quality ?? "standard", opts.resolution ?? "auto", opts.gifLoop, opts.variables])
+        : undefined;
+      if (gifKey && (gifCooldowns.current.get(gifKey) ?? 0) > Date.now()) return;
       const exportId = generateId();
       const player = usePlayerStore.getState();
       const openComposition =
@@ -436,7 +450,12 @@ export function useRenderQueue(
       }
       const requestId = generateId();
       requestKey = requestId;
-      trackedExports.current.set(requestId, { exportId, reported: false, settings: tracked });
+      if (gifKey) {
+        const now = Date.now();
+        for (const [key, until] of gifCooldowns.current) if (until <= now) gifCooldowns.current.delete(key);
+        gifCooldowns.current.set(gifKey, now + GIF_CLICK_INTERVAL_MS);
+      }
+      trackedExports.current.set(requestId, { exportId, reported: false, settings: tracked, gifKey });
       const fps = opts.fps ?? 30;
       const quality = opts.quality ?? "standard";
       const format = opts.format ?? "mp4";
@@ -658,6 +677,13 @@ export function useRenderQueue(
       if (currentProject.current !== projectId) return;
       if (!res.ok) {
         const refusal = await res.clone().json().catch(() => null);
+        if (currentProject.current !== projectId) return;
+        if (isInvalidProject(refusal?.code ?? refusal?.errorCode)) {
+          requestResult("rejected", "REQUEST_REJECTED");
+          if (gifKey) gifCooldowns.current.set(gifKey, Date.now() + INVALID_GIF_COOLDOWN_MS);
+          setActionError(INVALID_PROJECT_MESSAGE);
+          return;
+        }
         if (["EXPORT_BUSY", "RENDER_BUSY"].includes(refusal?.code)) {
           requestResult("rejected", "REQUEST_REJECTED");
           await loadRenders();
@@ -688,7 +714,7 @@ export function useRenderQueue(
         addSessionJob(failedJob, settings);
         return;
       }
-      let receipt: { jobId?: unknown; filename?: string; createdAt?: number };
+      let receipt: { jobId?: unknown; filename?: string; createdAt?: number; status?: string; errorCode?: string; error?: string };
       try {
         receipt = await res.json();
         if (typeof receipt?.jobId !== "string" || !receipt.jobId) throw new Error("Export receipt has no task identity");
@@ -703,7 +729,9 @@ export function useRenderQueue(
         nativeJobId,
         requestId,
         id: nativeJobId,
-        status: "rendering",
+        status: readRenderStatus(receipt.status, receipt.errorCode) === "failed" ? "failed" : "rendering",
+        errorCode: typeof receipt.errorCode === "string" ? receipt.errorCode : undefined,
+        error: typeof receipt.error === "string" ? receipt.error : undefined,
         progress: 0,
         filename: filename ?? `${nativeJobId}.${format}`,
         createdAt: createdAt ?? startTime,
@@ -829,6 +857,9 @@ export function useRenderQueue(
       const started = job.requestId && trackedExports.current.get(job.requestId);
       if (!started || !started.reported || !job.requestId) continue;
       trackedExports.current.delete(job.requestId);
+      if (started.gifKey && isInvalidProject(job.errorCode)) {
+        gifCooldowns.current.set(started.gifKey, Date.now() + INVALID_GIF_COOLDOWN_MS);
+      }
       reportExportResult({ export_id: started.exportId,
         job_state: job.status === "complete" ? "completed" : job.status === "cancelled" ? "cancelled" : "failed",
         duration_ms: Math.min(86_400_000, Math.max(0, Math.round(job.durationMs ?? Date.now() - job.createdAt))),

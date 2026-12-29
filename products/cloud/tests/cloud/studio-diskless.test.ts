@@ -3148,6 +3148,41 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     }
   });
 
+  it('rejects repeat GIF submissions for an invalid snapshot and accepts a repaired project', async () => {
+    const env = createStudioTestEnv();
+    const { projectId } = await env.workspace.createProject(env.auth, {
+      title: 'GIF recovery', initialFiles: [{ path: 'index.html', content: '<div>broken</div>' }],
+    });
+    const studioPath = (...segments: string[]) => path.posix.join('/', 'api', ...segments.map(encodeURIComponent));
+    const submit = (requestId: string, composition = 'index.html') =>
+      env.studioApp.request(studioPath('projects', projectId, 'render'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId, composition, format: 'gif', fps: 15 }),
+      });
+    const first = await submit('first');
+    assert.equal(first.status, 200);
+    const { jobId } = await first.json() as { jobId: string };
+    const row = env.pgClient.rows('jobs').find(job => job.id === jobId)!;
+    Object.assign(row, { state: 'failed', error_code: 'INVALID_PROJECT', deleted_at: null });
+    const replay = await submit('first');
+    assert.equal((await replay.json() as { errorCode: string }).errorCode, 'INVALID_PROJECT');
+    const progress = await env.studioApp.request(studioPath('render', jobId, 'progress'));
+    assert.match(await progress.text(), /"errorCode":"INVALID_PROJECT"/);
+    const duplicate = await submit('another-click');
+    assert.equal(duplicate.status, 422);
+    const rejection = await duplicate.json() as { code: string; retryable: boolean };
+    assert.equal(rejection.code, 'INVALID_PROJECT');
+    assert.equal(rejection.retryable, false);
+    assert.equal(env.enqueued.filter(job => job.name === 'export_render').length, 1);
+
+    assert.equal((await submit('different', 'other.html')).status, 200);
+    await env.files.commitChanges(env.auth, {
+      projectId, ops: [{ op: 'upsert_text', path: 'index.html', content: '<div>fixed</div>' }],
+    });
+    assert.equal((await submit('repaired')).status, 200);
+    assert.equal(env.enqueued.filter(job => job.name === 'export_render').length, 3);
+  });
+
   it('keeps a running export active across /renders, /render, and /cancel while its owning worker is draining', async () => {
     const env = createStudioTestEnv();
     const created = await env.workspace.createProject(env.auth, {

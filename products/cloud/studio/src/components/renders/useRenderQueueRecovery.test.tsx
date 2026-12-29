@@ -304,6 +304,55 @@ describe("render progress reconnection", () => {
 
   const snapshot = { status: "rendering", progress: 37, stage: "encoding" };
 
+  it.each(["stream", "poll", "history", "receipt"])("stops an invalid GIF once via %s and throttles repeated clicks", async via => {
+    queue = mountRenderQueue(useRenderQueue);
+    await act(async () => {});
+    const submit = () => act(async () => { await queue!.api().startRender({ format: "gif" }); });
+    const failure = { status: "failed", errorCode: "INVALID_PROJECT" };
+    if (via === "receipt") fetchMock.mockResolvedValueOnce(json({ jobId: "native-1", ...failure }));
+    await submit();
+    await submit();
+    if (via !== "receipt") {
+      await advance(2_000);
+      if (via === "poll") {
+        fetchMock.mockResolvedValueOnce(json({ job: { id: "native-1", state: "failed", errorCode: "INVALID_PROJECT" } }));
+        await disconnect();
+      } else if (via === "history") {
+        fetchMock.mockResolvedValueOnce(json({ renders: [{ ...history[0], ...failure }] }));
+        await act(async () => { await queue!.api().reloadRenders(); });
+      } else {
+        act(() => latest().progress({ errorCode: failure.errorCode }));
+      }
+      expect(latest().closed).toBe(true);
+      act(() => latest().progress(failure));
+      await disconnect();
+    }
+    await submit();
+    await advance(60_000);
+    expect(queue.api().jobs).toMatchObject([failure]);
+    expect(requestStudioFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason: "render_failed" }));
+    expect(ProgressStream.instances).toHaveLength(via === "receipt" ? 0 : 1);
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes("/exports/"))).toHaveLength(via === "poll" ? 1 : 0);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
+
+  it("shows a rejected invalid GIF without adding an attempt and allows a different composition", async () => {
+    queue = mountRenderQueue(useRenderQueue);
+    await act(async () => {});
+    fetchMock.mockResolvedValueOnce(json({ code: "INVALID_PROJECT", applied: false }, 422));
+    await act(async () => { await queue!.api().startRender({ format: "gif" }); });
+    expect(queue.api().actionError).toContain("Fix the composition");
+    expect(queue.api().jobs).toEqual([]);
+    await act(async () => { await queue!.api().startRender({ format: "gif" }); });
+    expect(ProgressStream.instances).toHaveLength(0);
+    await act(async () => { await queue!.api().startRender({ format: "gif", composition: "other.html" }); });
+    expect(ProgressStream.instances).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+    await advance(5_000);
+    await act(async () => { await queue!.api().startRender({ format: "gif" }); });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(3);
+  });
+
   it.each(["no event", "unchanged replay", "local snapshots every 500 ms"])("backs off for five retries with %s, then lets Recheck resume the original job", async mode => {
     const local = mode === "local snapshots every 500 ms";
     if (local) setCachedCloudDisklessMode(false);
