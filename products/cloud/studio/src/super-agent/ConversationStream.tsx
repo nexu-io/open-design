@@ -191,6 +191,7 @@ import {
 } from './useGuestSendDraft';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
+import { deletedChatIds } from './deletedChats';
 import { clearRecoveredWorkspaceDraft, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
 import { handleDraftOwnerTransition, resolveDraftAccountUserId, useRecoveredWorkspaceDraft } from './useRecoveredWorkspaceDraft';
 import { hasManualComposerDraft, hasUntouchedExample, manualDraft, type ComposerExample } from './composerExample';
@@ -235,7 +236,6 @@ export function isExplicitNoCreateAdvisoryPrompt(text: string | null | undefined
 
 export function ConversationStream({
   catalogComposerRef,
-  deletedChatIds,
   active = true,
   chat,
   externalPendingSubmission = null,
@@ -338,8 +338,6 @@ export function ConversationStream({
 }: {
   onHasDraftChange?: (hasDraft: boolean) => void; active?: boolean;
   catalogComposerRef?: Ref<(conversationId: string, prompt: string) => void>;
-  /** Conversations deleted in this workspace. Their unsent text went with them. */
-  deletedChatIds?: ReadonlySet<string>;
   chat: SuperAgentChat | null;
   externalPendingSubmission?: SuperAgentPendingSubmission | null;
   /** Route-selected chat ID; changes before `chat` finishes loading when switching conversations. */
@@ -1207,7 +1205,7 @@ export function ConversationStream({
     firstSend: typeof firstSendRef.current;
   }>());
   const parkedDrafts = () => Array.from(studioDrafts.current)
-    .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds?.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
+    .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
     .map(([, draft]) => draft);
   const parkedDraftsRef = useRef(parkedDrafts);
   parkedDraftsRef.current = parkedDrafts;

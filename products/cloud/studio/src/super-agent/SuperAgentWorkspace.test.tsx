@@ -6,6 +6,7 @@ import { describe, onTestFinished, afterEach, beforeEach, expect, it, vi } from 
 import type { GameCard } from '../../../shared/game-contract';
 import { collectDirtyWorkspaceDrafts } from '../../../shared/workspace-switch-guard';
 import { UnsentContent } from '../motion/unsentContent';
+import { AgentTasksProvider, useOptionalAgentTasks } from './AgentTasksContext';
 import type { SuperAgentArtifact, SuperAgentChat, SuperAgentChatSummary, SuperAgentResourceCatalog } from '../../../shared/super-agent';
 import { createSampleResources } from './fixtures/workspaceResources';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
@@ -642,14 +643,20 @@ describe('project conversation drafts', () => {
     expect(getComposerEditor().textContent).toBe('Keep this revision');
   });
 
-  it('asks before discarding text waiting in another conversation, until that conversation is deleted', async () => {
+  it.each(['own list', 'shared sidebar'])('asks before discarding text waiting in another conversation, until it is deleted from the %s', async list => {
+    let tasks: ReturnType<typeof useOptionalAgentTasks> = null;
+    const Tasks = () => { tasks = useOptionalAgentTasks(); return null; };
     const unsent = { checks: new Set<() => boolean>(), request: vi.fn() };
     const asksOnSignout = () => [...unsent.checks].some(check => check());
+    const workspace = (chatId: string | null, active: boolean) => (
+      <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    );
     const open = async (chatId: string | null, active = true) => {
       await act(async () => root.render(<UnsentContent.Provider value={unsent}><I18nProvider initialLocale="en">
-        <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
-          onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
-          onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+        {list === 'own list' ? workspace(chatId, active)
+          : <AgentTasksProvider activeChatId={chatId}><Tasks />{workspace(chatId, active)}</AgentTasksProvider>}
       </I18nProvider></UnsentContent.Provider>));
       await flush();
     };
@@ -663,14 +670,17 @@ describe('project conversation drafts', () => {
     expect(asksOnSignout()).toBe(true);
     expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: 'Waiting revision' })]);
 
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Conversation actions"]')!.click());
-    await flush();
-    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find(item => item.textContent?.includes('Delete conversation'))!.click());
-    await flush();
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
-      .find(button => button.textContent?.trim() === 'Delete')!.click());
-    await flush();
+    if (list === 'shared sidebar') await act(async () => { await tasks!.remove(CHAT_ID); });
+    else {
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Conversation actions"]')!.click());
+      await flush();
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .find(item => item.textContent?.includes('Delete conversation'))!.click());
+      await flush();
+      await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+        .find(button => button.textContent?.trim() === 'Delete')!.click());
+      await flush();
+    }
     expect(asksOnSignout()).toBe(false);
     expect(collectDirtyWorkspaceDrafts()).toEqual([]);
   });
