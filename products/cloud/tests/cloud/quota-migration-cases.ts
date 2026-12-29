@@ -88,6 +88,7 @@ export function registerQuotaMigrationTests(base: string | undefined) {
       Number(complete[expectedEntries.findIndex(entry => entry.tag === '0037_channels')].created_at),
       expectedEntries.find(entry => entry.tag === '0037_channels').when,
     );
+    assert.deepEqual(complete.map(row => Number(row.created_at)), expectedEntries.map(entry => entry.when));
   });
 
   test('a second migration process waits beyond the DDL lock timeout and exits without replaying SQL', { skip: !base }, async t => {

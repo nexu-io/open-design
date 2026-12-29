@@ -299,7 +299,7 @@ export const V2_ELEMENTS = [
   'modal',
   'cta_primary',
   'cta_secondary',
-  'sign_in',
+  'sign_in', 'open_sign_in_modal',
   'sign_up',
   'upgrade',
   'recharge',

@@ -25,7 +25,6 @@ type PersonalAgentHeaderProps = {
   alertItems: AlertItem[];
   pendingApprovalTotal: number;
   error: string | null;
-  onAvatarActivate: () => void;
   onToggleDrawer: () => void;
   onManageChannels: () => void;
   onAlertsOpenChange: (open: boolean) => void;
@@ -47,7 +46,6 @@ export function PersonalAgentHeader({
   alertItems,
   pendingApprovalTotal,
   error,
-  onAvatarActivate,
   onToggleDrawer,
   onManageChannels,
   onAlertsOpenChange,
@@ -63,7 +61,6 @@ export function PersonalAgentHeader({
             <PersonalAgentAvatar
               name={displayName}
               expression={avatarExpression}
-              onActivate={onAvatarActivate}
             />
             <div className="om-pa-identity-info">
               <span className="om-pa-state-dot" data-state={statusDot} aria-hidden="true" />
