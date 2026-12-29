@@ -84,7 +84,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@opendesignai/contracts": "0.1.0-alpha.4",
     "@opendesignai/shell-sdk": "0.1.0-alpha.4",
-    "@powerformer/lens": "^0.1.11",
+    "@powerformer/lens": "^0.1.12",
     "@powerformer/prism-client": "^1.0.1",
     "@powerformer/vela-cli": "0.1.14",
     "@xyflow/react": "^12.10.2",

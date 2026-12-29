@@ -3,7 +3,7 @@ import { act, type RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
-import { I18nProvider } from '../i18n/I18n';
+import { I18nProvider, useI18n, type Locale } from '../i18n/I18n';
 import {
   buildHomeGameCategories,
   buildHomeGameTags,
@@ -12,6 +12,9 @@ import {
   sortHomeGames,
 } from './HomeGameShelf';
 import { gameApi } from './game/gameCatalog';
+import { ExploreGameTemplates } from './ExploreStories';
+import { clearPrivateSwrCache, setPrivateSwrIdentity } from './swrCache';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import * as tracking from './trackingV2';
 import type { ExploreViewState } from './exploreViewState';
 
@@ -185,6 +188,8 @@ describe('HomeGameShelf component', () => {
   });
 
   afterEach(async () => {
+    setCachedCloudDisklessMode(false);
+    setPrivateSwrIdentity(null);
     vi.restoreAllMocks();
     await act(async () => root.unmount());
     container.remove();
@@ -366,5 +371,331 @@ describe('HomeGameShelf component', () => {
 
     const allPill = container.querySelector<HTMLButtonElement>('.om-filter-pill')!;
     expect(allPill.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('recovers official leaderboard games when initial account hydration aborts the first cloud catalog fetch', async () => {
+    setCachedCloudDisklessMode(true);
+    setPrivateSwrIdentity(null);
+    const portraitEarner = makeGame({
+      id: 'portrait-earner-1',
+      title: 'Tile Stack Hit',
+      orientation: 'portrait',
+      badges: ['hot', 'top-earning'],
+      tags: ['TOP赚钱'],
+    });
+    const privateMine = makeGame({
+      id: 'my-private-draft',
+      title: 'Private Draft',
+      source: 'mine',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstCatalog = new Promise<{ games: GameCard[]; templateSource?: 'prism' }>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const catalogSpy = vi.spyOn(gameApi, 'catalog')
+      .mockImplementationOnce(() => firstCatalog)
+      .mockResolvedValueOnce({ games: [portraitEarner, privateMine], templateSource: 'prism' });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+
+    // Simulate initial account hydration bumping the private cache epoch and aborting the in-flight /games request.
+    await act(async () => {
+      setPrivateSwrIdentity({ userId: 'u-explore', workspaceId: 'ws-explore' });
+      rejectFirst(new DOMException('The active workspace changed.', 'AbortError'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(catalogSpy).toHaveBeenCalledTimes(2);
+    const board = container.querySelector('.om-home-game-board')!;
+    expect(board.textContent).toContain('Tile Stack Hit');
+    expect(board.textContent).not.toContain('No games yet');
+    expect(board.textContent).not.toContain('Private Draft');
+
+    // Subsequent sign-out must not redundantly refetch or leak private user games.
+    await act(async () => {
+      setPrivateSwrIdentity(null);
+      await Promise.resolve();
+    });
+    expect(catalogSpy).toHaveBeenCalledTimes(2);
+    expect(board.textContent).toContain('Tile Stack Hit');
+    expect(board.textContent).not.toContain('Private Draft');
+  });
+
+  it('falls back cleanly on non-abort cloud errors and retries when the shelf becomes active again', async () => {
+    setCachedCloudDisklessMode(true);
+    const portraitEarner = makeGame({
+      id: 'portrait-recovered',
+      title: 'Recovered Top Earner',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+    const catalogSpy = vi.spyOn(gameApi, 'catalog')
+      .mockRejectedValueOnce(new Error('503 upstream unavailable'))
+      .mockResolvedValueOnce({ games: [portraitEarner], templateSource: 'prism' });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf active={true} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => { await Promise.resolve(); });
+
+    // Non-abort failures settle cleanly instead of hanging on skeleton forever.
+    const board = container.querySelector('.om-home-game-board')!;
+    expect(board.textContent).toContain('No games yet');
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+
+    // Returning to Explore retries and restores the official leaderboard.
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf active={false} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf active={true} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+    });
+
+    expect(catalogSpy).toHaveBeenCalledTimes(2);
+    expect(board.textContent).toContain('Recovered Top Earner');
+    expect(board.textContent).not.toContain('No games yet');
+  });
+
+  it('recovers ExploreGameTemplates leaderboards after an account-epoch abort', async () => {
+    setCachedCloudDisklessMode(true);
+    const portraitEarner = makeGame({
+      id: 'portrait-story-earner',
+      title: 'Story Top Earner',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstCatalog = new Promise<{ games: GameCard[]; templateSource?: 'prism' }>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const catalogSpy = vi.spyOn(gameApi, 'catalog')
+      .mockImplementationOnce(() => firstCatalog)
+      .mockResolvedValueOnce({ games: [portraitEarner], templateSource: 'prism' });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <ExploreGameTemplates onOpenGame={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      clearPrivateSwrCache();
+      rejectFirst(new DOMException('The active workspace changed.', 'AbortError'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(catalogSpy).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('Story Top Earner');
+    expect(container.textContent).not.toContain('No games yet');
+  });
+
+  it('bounds retries on repeated /games 401 responses and recovers after a real sign-in', async () => {
+    setCachedCloudDisklessMode(true);
+    const portraitEarner = makeGame({
+      id: 'portrait-after-login',
+      title: 'Signed-In Earner',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+    let signedIn = false;
+    const catalogSpy = vi.spyOn(gameApi, 'catalog').mockImplementation(async () => {
+      if (!signedIn) {
+        // Mirror motionApi's 401 handling, which clears the private SWR cache and increments its epoch.
+        clearPrivateSwrCache();
+        const error = Object.assign(new Error('Unauthorized'), { status: 401 });
+        throw error;
+      }
+      return { games: [portraitEarner], templateSource: 'prism' };
+    });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Must settle cleanly on fallback without looping on its own 401 epoch bump.
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+    const board = container.querySelector('.om-home-game-board')!;
+    expect(board.textContent).toContain('No games yet');
+
+    // A genuine sign-in advances the epoch again and recovers official templates.
+    signedIn = true;
+    await act(async () => {
+      setPrivateSwrIdentity({ userId: 'u-signed-in', workspaceId: 'ws-signed-in' });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(catalogSpy).toHaveBeenCalledTimes(2);
+    expect(board.textContent).toContain('Signed-In Earner');
+    expect(board.textContent).not.toContain('No games yet');
+  });
+
+  it('refetches English templates after switching en -> empty fr -> en', async () => {
+    setCachedCloudDisklessMode(true);
+    const enEarner = makeGame({
+      id: 'en-earner-1',
+      title: 'English Top Earner',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+    const gamesByLocale: Record<string, GameCard[]> = { en: [enEarner], fr: [] };
+    const catalogSpy = vi.spyOn(gameApi, 'catalog').mockImplementation(async loc => ({
+      games: gamesByLocale[loc ?? 'en'] ?? [enEarner],
+      templateSource: 'prism',
+    }));
+
+    let switchLocale!: (next: Locale) => void;
+    function LocaleHarness() {
+      const { setLocale } = useI18n();
+      switchLocale = setLocale;
+      return <HomeGameShelf onOpenGame={vi.fn()} onOpenAll={vi.fn()} />;
+    }
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <LocaleHarness />
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+    });
+    const board = container.querySelector('.om-home-game-board')!;
+    expect(board.textContent).toContain('English Top Earner');
+
+    await act(async () => {
+      switchLocale('fr');
+      await Promise.resolve();
+    });
+    expect(board.textContent).not.toContain('English Top Earner');
+
+    await act(async () => {
+      switchLocale('en');
+      await Promise.resolve();
+    });
+    expect(catalogSpy).toHaveBeenCalledTimes(3);
+    expect(board.textContent).toContain('English Top Earner');
+  });
+
+  it('replaces English templates on local fallback for another locale and refetches when returning to en', async () => {
+    setCachedCloudDisklessMode(false);
+    const enEarner = makeGame({
+      id: 'local-en-earner',
+      title: 'Local English Earner',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+    const gamesByLocale: Record<string, GameCard[]> = { en: [enEarner], fr: [] };
+    const catalogSpy = vi.spyOn(gameApi, 'catalog').mockImplementation(async loc => ({
+      games: gamesByLocale[loc ?? 'en'] ?? [enEarner],
+    }));
+
+    let switchLocale!: (next: Locale) => void;
+    function LocalLocaleHarness() {
+      const { setLocale } = useI18n();
+      switchLocale = setLocale;
+      return <HomeGameShelf onOpenGame={vi.fn()} onOpenAll={vi.fn()} />;
+    }
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <LocalLocaleHarness />
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+    });
+    const board = container.querySelector('.om-home-game-board')!;
+    expect(board.textContent).toContain('Local English Earner');
+
+    await act(async () => {
+      switchLocale('fr');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(board.textContent).not.toContain('Local English Earner');
+
+    await act(async () => {
+      switchLocale('en');
+      await Promise.resolve();
+    });
+    expect(catalogSpy).toHaveBeenCalledTimes(3);
+    expect(board.textContent).toContain('Local English Earner');
+  });
+
+  it('does not launch a duplicate catalog request if reactivated while initial fetch is still in flight', async () => {
+    setCachedCloudDisklessMode(true);
+    const portraitEarner = makeGame({
+      id: 'inflight-earner',
+      title: 'Inflight Earner',
+      orientation: 'portrait',
+      badges: ['top-earning'],
+    });
+    let resolveCatalog!: (value: { games: GameCard[]; templateSource?: 'prism' }) => void;
+    const catalogSpy = vi.spyOn(gameApi, 'catalog').mockImplementation(
+      () => new Promise(resolve => { resolveCatalog = resolve; }),
+    );
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <HomeGameShelf active={true} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <HomeGameShelf active={false} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <HomeGameShelf active={true} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveCatalog({ games: [portraitEarner], templateSource: 'prism' });
+      await Promise.resolve();
+    });
+    const board = container.querySelector('.om-home-game-board')!;
+    expect(board.textContent).toContain('Inflight Earner');
   });
 });

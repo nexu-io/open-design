@@ -39,7 +39,7 @@ interface PopoverProps extends Omit<ComponentPropsWithoutRef<typeof BasePopover.
   children: ReactNode;
   side?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
-  sideOffset?: number;
+  sideOffset?: ComponentPropsWithoutRef<typeof BasePopover.Positioner>["sideOffset"];
   collisionBoundary?: ComponentPropsWithoutRef<typeof BasePopover.Positioner>["collisionBoundary"];
   /** Position against a larger surface while keeping the button as the trigger. */
   anchor?: ComponentPropsWithoutRef<typeof BasePopover.Positioner>["anchor"];

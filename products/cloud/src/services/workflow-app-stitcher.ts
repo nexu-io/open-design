@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { canStreamCopyConcat } from '../../packages/workflow-apps-contracts/src/index.ts';
 import { dramaFrameFilter, finishDramaVideo, prepareDramaFinish, resolveDramaCanvas, type DramaFinishingPlan } from './workflow-app-drama-finish.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import type { Logger } from '../infra/logger.ts';
@@ -375,24 +376,6 @@ async function probeVideoClip(filePath: string, env: Record<string, string>): Pr
     // fail-open: caller decides whether missing probe metadata requires failing or normalized re-encode.
     return null;
   }
-}
-
-function canStreamCopyConcat(probed: readonly ProbedClipMeta[]): boolean {
-  if (probed.length < 2) return false;
-  const first = probed[0];
-  if (!first?.videoCodec) return false;
-  return probed.every(
-    (m) =>
-      m.width === first.width &&
-      m.height === first.height &&
-      m.videoCodec === first.videoCodec &&
-      m.pixFmt === first.pixFmt &&
-      m.hasAudio === first.hasAudio &&
-      (!first.hasAudio ||
-        (m.audioCodec === first.audioCodec &&
-          m.audioSampleRate === first.audioSampleRate &&
-          m.audioChannels === first.audioChannels)),
-  );
 }
 
 const PREFERRED_CJK_FONT_PATTERNS: readonly RegExp[] = [

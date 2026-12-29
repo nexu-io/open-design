@@ -17,8 +17,46 @@ export const GAME_PIXEL_AVATAR_IDS = [
   'robo-duck',
   'star-fox',
   'mushroom',
+  'shiba',
+  'cool-penguin',
+  'frog-king',
+  'panda',
+  'alien-dj',
+  'wizard-owl',
+  'octo-captain',
+  'bunny-pop',
+  'tiger-cub',
+  'axolotl',
+  'corgi-pilot',
+  'koala',
 ] as const;
 export type GamePixelAvatarId = typeof GAME_PIXEL_AVATAR_IDS[number];
+
+/** Expressive character portraits prioritized for creator and community avatars (excludes inanimate objects). */
+export const PLAYFUL_CHARACTER_AVATAR_IDS: readonly GamePixelAvatarId[] = [
+  'shiba',
+  'cat-mage',
+  'astronaut',
+  'frog-king',
+  'cool-penguin',
+  'panda',
+  'alien-dj',
+  'star-fox',
+  'bunny-pop',
+  'tiger-cub',
+  'axolotl',
+  'corgi-pilot',
+  'octo-captain',
+  'wizard-owl',
+  'cyber-ninja',
+  'knight',
+  'robo-duck',
+  'dragon',
+  'koala',
+  'slime',
+  'ghost',
+  'mushroom',
+] as const;
 
 export const GAME_AVATAR_BACKDROPS = ['mint', 'sky', 'amber', 'rose', 'violet', 'slate'] as const;
 export type GameAvatarBackdrop = typeof GAME_AVATAR_BACKDROPS[number];
@@ -36,6 +74,18 @@ export const PIXEL_AVATAR_LABELS: Record<GamePixelAvatarId, string> = {
   'robo-duck': 'Robo Duck',
   'star-fox': 'Nebula Fox',
   mushroom: 'Spore Cap',
+  shiba: 'Shiba Pup',
+  'cool-penguin': 'Cool Penguin',
+  'frog-king': 'Crown Frog',
+  panda: 'Bamboo Panda',
+  'alien-dj': 'Neon Alien',
+  'wizard-owl': 'Owl Sage',
+  'octo-captain': 'Captain Octo',
+  'bunny-pop': 'Pixel Bunny',
+  'tiger-cub': 'Arcade Tiger',
+  axolotl: 'Pink Axolotl',
+  'corgi-pilot': 'Corgi Pilot',
+  koala: 'Chill Koala',
 };
 
 export type PixelSpriteSpec = {
@@ -298,6 +348,258 @@ export const PIXEL_SPRITES: Record<GamePixelAvatarId, PixelSpriteSpec> = {
       '................',
     ],
   },
+  shiba: {
+    palette: { y: '#f59e0b', l: '#fcd34d', w: '#fffbeb', k: '#1e1b18', r: '#ef4444', p: '#fb7185' },
+    rows: [
+      '..yy........yy..',
+      '..yly......yly..',
+      '..yyyyyyyyyyyy..',
+      '.yyyyyyyyyyyyyy.',
+      '.yylyyyyyyylyyy.',
+      '.yykyyyyyyykyyy.',
+      '.yywwwwwwwwwwyy.',
+      '..wwwwkwwkwwww..',
+      '..wwwwwwwwwwww..',
+      '...wwwwppwwww...',
+      '....wwwppwww....',
+      '...rrrrrrrrrr...',
+      '...yyywwwwyyy...',
+      '....yywwwwyy....',
+      '................',
+      '................',
+    ],
+  },
+  'cool-penguin': {
+    palette: { n: '#1e293b', s: '#475569', w: '#f8fafc', k: '#020617', c: '#38bdf8', o: '#f97316' },
+    rows: [
+      '....nnnnnnnn....',
+      '...nnssssssnn...',
+      '..nnnnnnnnnnnn..',
+      '..nnwwwwwwwwnn..',
+      '.nkkkkkkkkkkkkn.',
+      '.nkccckkkkccckn.',
+      '.nnkkkkkkkkkknn.',
+      '..nnwwwooowwnn..',
+      '..nnwwwoowwwnn..',
+      '..nnnnwwwwnnnn..',
+      '..snnnwwwwnnns..',
+      '..snnnwwwwnnns..',
+      '...nnnnnnnnnn...',
+      '....oo....oo....',
+      '................',
+      '................',
+    ],
+  },
+  'frog-king': {
+    palette: { g: '#22c55e', h: '#86efac', y: '#facc15', r: '#ef4444', e: '#0f172a', p: '#fb7185' },
+    rows: [
+      '....yy.yy.yy....',
+      '....yyyyyyyy....',
+      '....yyryyryy....',
+      '..gggghhhhgggg..',
+      '..ghghggggghgh..',
+      '.gggggggggggggg.',
+      '.ggegggggggeggg.',
+      '.ggpggggggggpgg.',
+      '.gggggggggggggg.',
+      '..ggghhhhhhggg..',
+      '..ggghhhhhhggg..',
+      '...gggggggggg...',
+      '....gg....gg....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  panda: {
+    palette: { w: '#f8fafc', k: '#0f172a', s: '#cbd5e1', p: '#fb7185', e: '#38bdf8', g: '#22c55e' },
+    rows: [
+      '..kkk......kkk..',
+      '..kkkwwwwwwkkk..',
+      '...wwwwwwwwww...',
+      '..wwwwwwwwwwww..',
+      '.wwwkkkwwkkkwww.',
+      '.wwkewkwwkewkww.',
+      '.wwwkkkwwkkkwww.',
+      '..wwwwwkkwwwww..',
+      '..wwpwwwwwwpww..',
+      '...wwwwwwwwww...',
+      '..ggssssssssgg..',
+      '..kkkkwwwwkkkk..',
+      '...kkkwwwwkkk...',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  'alien-dj': {
+    palette: { g: '#4ade80', d: '#16a34a', e: '#0f172a', w: '#ffffff', m: '#ec4899', c: '#22d3ee' },
+    rows: [
+      '.......cc.......',
+      '.......gg.......',
+      '....mmggggmm....',
+      '...mmggggggmm...',
+      '..mmggggggggmm..',
+      '.mmgeeggggeegmm.',
+      '.mmgewggggewgmm.',
+      '.mmgeeggggeegmm.',
+      '..mmggggggggmm..',
+      '...mggddddggm...',
+      '....dddddddd....',
+      '...ddddccdddd...',
+      '....dddddddd....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  'wizard-owl': {
+    palette: { p: '#7c3aed', l: '#c4b5fd', w: '#f8fafc', y: '#facc15', k: '#1e1b4b', o: '#f97316' },
+    rows: [
+      '..pp........pp..',
+      '..ppllllllllpp..',
+      '...pppppppppp...',
+      '..ppwwwwwwwwpp..',
+      '.ppwykwwwwkywpp.',
+      '.ppwyywwwwyywpp.',
+      '.ppwwwwookwwwpp.',
+      '..ppwwwoowwwpp..',
+      '..ppplllllllppp.',
+      '..ppppllllpppp..',
+      '...pppppppppp...',
+      '....oo....oo....',
+      '................',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  'octo-captain': {
+    palette: { c: '#fb7185', d: '#e11d48', w: '#f8fafc', n: '#1e293b', g: '#facc15', k: '#0f172a' },
+    rows: [
+      '....wwwwwwww....',
+      '...wwwwwgwwww...',
+      '...nnnnnnnnnn...',
+      '..cccccccccccc..',
+      '..cccccccccccc..',
+      '.ccckcccccckccc.',
+      '.cccccccccccccc.',
+      '.ccccddddddcccc.',
+      '..cccccccccccc..',
+      '..cc.cc..cc.cc..',
+      '.cc..cc..cc..cc.',
+      '.c...cc..cc...c.',
+      '................',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  'bunny-pop': {
+    palette: { w: '#fff1f2', s: '#fecdd3', p: '#f472b6', k: '#1e293b', y: '#facc15', c: '#38bdf8' },
+    rows: [
+      '...ww......ww...',
+      '...wp......pw...',
+      '...wp......pw...',
+      '...wp......pw...',
+      '...wwwyyyywww...',
+      '..wwwwwwwwwwww..',
+      '..wwkwwwwwwkww..',
+      '..sswwwppwwwss..',
+      '...wwwwwwwwww...',
+      '....cccccccc....',
+      '...wwccccccww...',
+      '...wwwwwwwwww...',
+      '....ss....ss....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  'tiger-cub': {
+    palette: { o: '#f97316', y: '#fdba74', k: '#1c1917', w: '#fff7ed', p: '#fb7185', g: '#22c55e' },
+    rows: [
+      '..kk........kk..',
+      '..koyyoooooyok..',
+      '..ookokkkkokoo..',
+      '.oooooooooooooo.',
+      '.okoooyyyyooook.',
+      '.oogkooooookgoo.',
+      '.ooowwwwwwwwooo.',
+      '..owwwkwwkwwwo..',
+      '..owwwwppwwwwo..',
+      '...ywwwwwwwwy...',
+      '..ooookkkkoooo..',
+      '...ooooyyoooo...',
+      '....oo....oo....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  axolotl: {
+    palette: { p: '#f472b6', l: '#fbcfe8', m: '#db2777', k: '#1e1b4b', w: '#ffffff', r: '#be185d' },
+    rows: [
+      '................',
+      '.m..pppppppp..m.',
+      'mm.pppppppppp.mm',
+      '.m.ppllllllpp.m.',
+      'mm.pkppppppkp.mm',
+      '.m.pwppppppwp.m.',
+      '...ppprrrrppp...',
+      '...ppllllllpp...',
+      '....pppppppp....',
+      '...pppppppppp...',
+      '...pppllllppp...',
+      '....pp....pp....',
+      '................',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  'corgi-pilot': {
+    palette: { o: '#ea580c', w: '#fef3c7', b: '#78350f', c: '#38bdf8', h: '#bae6fd', k: '#1c1917' },
+    rows: [
+      '..bb........bb..',
+      '..bbbbbbbbbbbb..',
+      '..bccccbbccccb..',
+      '.bbcchhbbhccbb..',
+      '.bboooooooooobb.',
+      '.oookooooookooo.',
+      '.ooowwwwwwwwooo.',
+      '..owwwkwwkwwwo..',
+      '..owwwwwwwwwwo..',
+      '...bbbbbbbbbb...',
+      '...oooowwoooo...',
+      '...oooowwoooo...',
+      '....oo....oo....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  koala: {
+    palette: { s: '#94a3b8', l: '#cbd5e1', w: '#f8fafc', k: '#1e293b', p: '#fda4af', g: '#4ade80' },
+    rows: [
+      '.sss........sss.',
+      'sllsssssssssslls',
+      'sllsssssssssslls',
+      '.ssssssssssssss.',
+      '..ssskssssksss..',
+      '..sswskkkkswss..',
+      '..ssspkkkkpsss..',
+      '...ssskkkksss...',
+      '....slllllls....',
+      '...gsssssssss...',
+      '..ggsssssssss...',
+      '...ssllllllss...',
+      '....ss....ss....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
 };
 
 function computeSpriteViewBox(spec: PixelSpriteSpec, pad: number): string {
@@ -332,13 +634,6 @@ const SPRITE_VIEWBOXES: Record<GamePixelAvatarId, string> = Object.fromEntries(
   (Object.entries(PIXEL_SPRITES) as Array<[GamePixelAvatarId, PixelSpriteSpec]>).map(([id, spec]) => [
     id,
     computeSpriteViewBox(spec, 1.5),
-  ]),
-) as Record<GamePixelAvatarId, string>;
-
-const VOXEL_VIEWBOXES: Record<GamePixelAvatarId, string> = Object.fromEntries(
-  (Object.entries(PIXEL_SPRITES) as Array<[GamePixelAvatarId, PixelSpriteSpec]>).map(([id, spec]) => [
-    id,
-    computeSpriteViewBox(spec, 2.4),
   ]),
 ) as Record<GamePixelAvatarId, string>;
 
@@ -407,43 +702,3 @@ export function pixelSpriteRects(avatarId: GamePixelAvatarId): readonly PixelSpr
 export function pixelSpriteViewBox(avatarId: GamePixelAvatarId): string {
   return SPRITE_VIEWBOXES[avatarId] ?? SPRITE_VIEWBOXES.slime;
 }
-
-/** Return a padded square SVG viewBox with room for 3D voxel extrusion depth layers. */
-export function pixelSpriteVoxelViewBox(avatarId: GamePixelAvatarId): string {
-  return VOXEL_VIEWBOXES[avatarId] ?? VOXEL_VIEWBOXES.slime;
-}
-
-const BACKDROP_COLORS: Record<GameAvatarBackdrop, string> = {
-  mint: '#143628',
-  sky: '#142b42',
-  amber: '#3b2811',
-  rose: '#3d1927',
-  violet: '#2a1d44',
-  slate: '#20242c',
-};
-
-/** Emit a standalone centered pixel-avatar SVG for static HTML public creator profile pages. */
-export function renderPixelAvatarSvg(
-  avatarId: GamePixelAvatarId,
-  backdrop: GameAvatarBackdrop = 'mint',
-  size = 88,
-): string {
-  const viewBox = pixelSpriteViewBox(avatarId);
-  const bg = BACKDROP_COLORS[backdrop] ?? BACKDROP_COLORS.mint;
-  const rects = pixelSpriteRects(avatarId).map(
-    rect => `<rect x="${rect.x}" y="${rect.y}" width="${rect.w}" height="1" fill="${rect.fill}" />`,
-  );
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${PIXEL_AVATAR_LABELS[avatarId] ?? 'Creator avatar'}"><rect width="${size}" height="${size}" rx="${Math.round(size * 0.2)}" fill="${bg}" /><svg x="0" y="0" width="${size}" height="${size}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges">${rects.join('')}</svg></svg>`;
-}
-
-/** Palette used by the pixel-art confetti celebration canvas. */
-export const PIXEL_CONFETTI_COLORS = [
-  '#00ff08',
-  '#38bdf8',
-  '#ffb86b',
-  '#ff781f',
-  '#c7afff',
-  '#fb7185',
-  '#fde047',
-  '#34d399',
-] as const;

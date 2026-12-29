@@ -1,13 +1,16 @@
 import type { NodeLensClient } from '@powerformer/lens/node';
 import { DelayedError, type Job, type Worker } from 'bullmq';
+import { and, eq, inArray } from 'drizzle-orm';
 import { sanitizeV2UpstreamErrorCode } from '../../tracking/v2/contract.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { isCloudError } from '../contracts/errors.ts';
 import { QUEUE_NAMES } from '../contracts/jobs.ts';
 import type { Database } from '../db/client.ts';
+import { asUpdate } from '../db/helpers.ts';
+import { jobs } from '../db/schema/jobs.ts';
 import type { Logger } from '../infra/logger.ts';
 import { extractTraceCarrier } from '../infra/queues.ts';
-import type { RedisEventBus } from '../infra/redis.ts';
+import { jobChannel, type RedisEventBus } from '../infra/redis.ts';
 import { instrumentBullMqWorker } from '../observability/metrics.ts';
 import { finalizeStalledMediaGenerateRow } from '../services/media-job-telemetry.ts';
 import { GatewayError } from '../services/model-gateway.ts';
@@ -78,6 +81,33 @@ export function runWorkerJobWithLens<T>(
   });
 }
 
+const publicLoudnessReasons = new Set(['FFmpeg did not report integrated loudness for this audio stream']);
+
+async function finalizeLoudnessFailure(
+  { db, eventBus, jobId, workspaceId, error }: Parameters<typeof finalizeStalledMediaGenerateRow>[0],
+): Promise<void> {
+  if (!jobId || !workspaceId) return;
+  const now = new Date();
+  const reason = error instanceof Error ? error.message : '';
+  const errorMessage = publicLoudnessReasons.has(reason) ? reason : 'Could not measure this clip';
+  const failure = {
+    state: 'failed', stage: 'failed', errorCode: 'LOUDNESS_MEASUREMENT_FAILED', errorMessage,
+  } as const;
+  // Unlike generation, loudness has no cooperative polling or save recovery to protect.
+  const [settled] = await db.update(jobs)
+    .set(asUpdate(jobs, { ...failure, terminalAt: now, updatedAt: now }))
+    .where(and(
+      eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId),
+      eq(jobs.kind, 'media_ingest'), eq(jobs.stage, 'loudness_normalize'),
+      inArray(jobs.state, ['queued', 'running']),
+    ))
+    .returning({ projectId: jobs.projectId });
+  if (!settled) return;
+  await eventBus.publish(jobChannel(jobId), {
+    ...failure, jobId, workspaceId, projectId: settled.projectId, kind: 'media_ingest', progress: 0, ts: now.getTime(),
+  });
+}
+
 export function attachMediaWorkerFailureHandlers(params: {
   readonly workers: readonly Worker[];
   readonly db: Database;
@@ -92,11 +122,13 @@ export function attachMediaWorkerFailureHandlers(params: {
     instrumentBullMqWorker(worker.name, worker);
     worker.on('failed', (job, error) => {
       if (error instanceof DelayedError) return;
-      if (worker.name === QUEUE_NAMES.mediaGenerate && job?.finishedOn) {
+      const loudness = worker.name === QUEUE_NAMES.mediaIngest && job?.name === 'loudness_normalize';
+      if (job?.finishedOn && (worker.name === QUEUE_NAMES.mediaGenerate || loudness)) {
         const raw = extractTraceCarrier(job.data).payload as { jobId?: unknown; workspaceId?: unknown } | null;
         const failedJobId = typeof raw?.jobId === 'string' ? raw.jobId : '';
         const failedWorkspaceId = typeof raw?.workspaceId === 'string' ? raw.workspaceId : '';
-        const finalizeStalledRow = finalizeStalledMediaGenerateRow({
+        const finalize = loudness ? finalizeLoudnessFailure : finalizeStalledMediaGenerateRow;
+        const settlement = finalize({
           db,
           eventBus,
           cloudTracking,
@@ -104,13 +136,16 @@ export function attachMediaWorkerFailureHandlers(params: {
           workspaceId: failedWorkspaceId,
           error,
         }).catch((settleErr) => {
-          logger.error('Failed to finalize terminal BullMQ media-generate failure in PG', {
+          const message = loudness
+            ? 'Failed to finalize terminal BullMQ loudness failure'
+            : 'Failed to finalize terminal BullMQ media-generate failure in PG';
+          logger.error(message, {
             bullJobId: job.id,
             error: settleErr,
           });
         });
-        pendingFailures.add(finalizeStalledRow);
-        void finalizeStalledRow.finally(() => pendingFailures.delete(finalizeStalledRow));
+        pendingFailures.add(settlement);
+        void settlement.finally(() => pendingFailures.delete(settlement));
       }
       const logFailure = () => logMediaWorkerFailure(logger, worker.name, job, error);
       if (lens) {

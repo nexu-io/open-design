@@ -1,4 +1,4 @@
-import { generationFailureCode, persistedGenerationRejection, type TerminalMediaJobError } from './media-job-failure.ts';
+import { generationFailureCode, isLibraryLimit, persistedGenerationRejection, type TerminalMediaJobError } from './media-job-failure.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -69,6 +69,7 @@ import {
 import { commitLocalFileToLibrary } from '../services/shelf-library-shards.ts';
 import {
   claimOrTakeOverMediaJob,
+  isLegacyMcpJob,
   parseMediaGenerationInput,
   tryCooperativeMediaBusyRequeue,
   yieldCooperativeMediaPoll,
@@ -922,6 +923,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             inputs: uploadedInputs,
           }).catch((error: unknown) => {
             submitRefused = error instanceof GatewayError && !error.outcomeUnknown;
+            if (spec.preserveVideoParameters && (spec.caller === 'external_client' || isLegacyMcpJob(rawInputRecord))
+              && error instanceof GatewayError && error.code === 'invalid_request' && error.status === 400 && error.invalidParams?.includes('ratio')) {
+              error.message += ' For a first-frame image, use adaptive or omit ratio. Request a new quote and confirm it with the user before resubmitting.';
+            }
             throw error;
           });
           remoteId = submitted.remoteTaskId;
@@ -1023,7 +1028,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         });
       } catch (pollErr) {
         if (abortController.signal.aborted) throw new MediaJobCancelledError();
-        if (transientErrors + 1 >= MAX_TRANSIENT_POLL_ERRORS) throw pollErr;
+        if (isLibraryLimit(pollErr) || transientErrors + 1 >= MAX_TRANSIENT_POLL_ERRORS) throw pollErr;
         pollResult = null;
       }
       // The video may already be paid for. Recheck only this remote task,

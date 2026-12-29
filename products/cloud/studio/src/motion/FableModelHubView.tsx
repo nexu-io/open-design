@@ -377,11 +377,11 @@ export function FableModelHubView({
   };
 
   return (
-    <main
-      className="om-explore om-model-hub-page om-fable-hub-page"
+    <main className="om-explore om-model-hub-page om-fable-hub-page"
       onKeyDown={event => {
         if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
         event.preventDefault();
+        event.currentTarget.scrollTop = 0;
         searchRef.current?.focus();
       }}
     >
