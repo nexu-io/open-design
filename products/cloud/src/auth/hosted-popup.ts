@@ -4,6 +4,8 @@ import { mergedSiteOrigins } from '../infra/merged-site.ts';
 import { renderAuthPopupCallbackResponse } from './browser-handoff.ts';
 import { mergedSiteCallbackUrl, requestAppOrigin } from './merged-site-auth.ts';
 import type { AuthMiddlewareDeps } from './middleware.ts';
+import { probe } from './journey.ts';
+import type { AuthRoutesDeps } from './routes.ts';
 import { finishOidcProbe, OidcAttempt } from './oidc-diagnostics.ts';
 import { OIDC_TX_TTL_SEC } from './oidc.ts';
 import { hasActiveBrowserSessionToken, OIDC_INTENT_COOKIE_NAME, OIDC_TX_COOKIE_NAME, parseCookies, readBrowserSessionToken, silentSessionBinding } from './session.ts';
@@ -80,7 +82,7 @@ export function hostedPopupError(deps: AuthMiddlewareDeps, c: Context) {
   });
 }
 
-export async function browserSessionStatus(deps: AuthMiddlewareDeps, c: Context) {
+export async function browserSessionStatus(deps: AuthRoutesDeps, c: Context) {
   c.header('Cache-Control', 'private, no-store');
   c.header('Vary', 'Cookie, Authorization');
   const authMode = deps.config.AUTH_MODE;
@@ -88,6 +90,7 @@ export async function browserSessionStatus(deps: AuthMiddlewareDeps, c: Context)
   const cookies = parseCookies(c.req.header('cookie'));
   const rawSession = readBrowserSessionToken(cookies);
   const authenticated = !!rawSession && await hasActiveBrowserSessionToken(deps.store, rawSession, { authMode, cache: deps.cache });
+  void probe(c, deps.cache, deps.cloudTracking, cookies, authenticated);
   const clearProbe = finishOidcProbe(deps.config, cookies, authenticated);
   if (clearProbe) c.header('Set-Cookie', clearProbe, { append: true });
   const id = c.req.header('x-studio-popup-id');

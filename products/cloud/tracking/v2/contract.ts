@@ -7,6 +7,9 @@ import { creationHooks } from './legacyHooks.ts';
 
 import { sha256Bytes } from './sha256.ts';
 import { isV2PlatformScopeConflict } from './attribution.ts';
+import { AUTH_JOURNEY_STAGE_EVENT_SPEC, type V2AuthJourneyStageProps } from './auth-journey.ts';
+import { type V2PageViewedProps } from './page-event.ts';
+export { type V2PageViewedProps } from './page-event.ts';
 export { normalizeWorkspaceType } from './attribution.ts';
 import {
   TRACKING_V2_PRODUCT,
@@ -168,25 +171,6 @@ export interface V2CommonEnvelope {
   device_type: V2DeviceType | null;
   os: string | null;
   browser: string | null;
-}
-
-export interface V2PageViewedProps {
-  page: V2Page;
-  scene?: V2PageScene;
-  work_id?: string;
-  template_id?: string;
-  share_id?: string;
-  is_owner_view?: boolean;
-  referrer_kind?: V2ReferrerKind;
-  utm_source?: string;
-  utm_medium?: string;
-  utm_campaign?: string;
-  utm_content?: string;
-  utm_term?: string;
-  ref_share_id?: string;
-  ref_work_id?: string;
-  referral_code?: string;
-  load_ms?: number;
 }
 
 export interface V2ElementViewedProps {
@@ -424,6 +408,7 @@ export interface V2EventPropertiesMap {
   element_viewed: V2ElementViewedProps;
   element_clicked: V2ElementClickedProps;
   signin_finished: V2SigninFinishedProps;
+  auth_journey_stage_reached: V2AuthJourneyStageProps;
   search_finished: V2SearchFinishedProps;
   work_created: V2WorkCreatedProps;
   work_usable_reached: V2WorkUsableReachedProps;
@@ -676,6 +661,7 @@ export const V2_EVENT_SPECS: Readonly<Record<V2EventName, V2EventSpec>> = {
       duration_ms: REQ_NONNEG_INT,
     },
   },
+  auth_journey_stage_reached: AUTH_JOURNEY_STAGE_EVENT_SPEC,
   search_finished: {
     name: 'search_finished',
     priority: 'P1',
