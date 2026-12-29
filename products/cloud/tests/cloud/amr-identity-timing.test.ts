@@ -36,6 +36,7 @@ test('successes at one second are always logged including time after headers', a
   now = 1000;
   finish();
   assert.equal(events[0].totalMs, 1000);
+  assert.equal(events[0].failed, false);
   assert.equal(events[0].sampled, false);
 });
 
@@ -47,7 +48,8 @@ test('non-2xx responses and timeouts after successful headers are always logged'
   const controller = new AbortController();
   const timeout = await recordTiming(200, () => 0.99, controller);
   controller.abort();
-  timeout.finish();
+  timeout.finish({ failed: true });
+  assert.equal(timeout.events[0].upstreamStatus, 200);
   assert.equal(timeout.events[0].outcome, 'timeout');
   assert.equal(timeout.events[0].sampled, false);
 });
@@ -63,6 +65,49 @@ test('invalid identity responses with HTTP 200 are always logged', async t => {
   await assert.rejects(client.lookupIdentity('private-subject'), { status: 503 });
   const row = lines.map(line => JSON.parse(line)).find(entry => entry.msg === 'AMR identity request timing');
   assert.equal(row.sampled, false);
+});
+
+test('identity normalization errors are logged once outside the success sample', async t => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const lines: string[] = [];
+  const client = new AmrIdentityClient({
+    apiUrl: 'https://identity.example.test', internalToken: randomUUID(),
+    logger: createLogger({ sink: (_, line) => lines.push(line) }),
+    fetcher: async () => Response.json({
+      active: true, authUserId: { toString: 'private-value' },
+      workspace: { workspaceId: 'private-workspace', workspaceMemberId: 'private-member' },
+    }),
+  });
+  await assert.rejects(client.lookupIdentity('private-subject'), TypeError);
+  const events = lines.map(line => JSON.parse(line)).filter(row => row.msg === 'AMR identity request timing');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].failed, true);
+  assert.equal(events[0].sampled, false);
+  assert.equal(events[0].upstreamStatus, 200);
+  assert.doesNotMatch(lines.join(''), /private|identity\.example/);
+});
+
+test('slow malformed and interrupted HTTP 200 bodies are marked as failures', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  for (const body of ['{', new ReadableStream({ start(controller) { controller.error(new Error('private')); } })]) {
+    const lines: string[] = [];
+    const client = new AmrIdentityClient({
+      apiUrl: 'https://identity.example.test', internalToken: randomUUID(),
+      logger: createLogger({ sink: (_, line) => lines.push(line) }),
+      fetcher: async () => {
+        now += 1200;
+        return new Response(body);
+      },
+    });
+    await assert.rejects(client.lookupIdentity('private-subject'), { status: 503 });
+    const row = lines.map(line => JSON.parse(line)).find(entry => entry.msg === 'AMR identity request timing');
+    assert.equal(row.outcome, 'http');
+    assert.equal(row.upstreamStatus, 200);
+    assert.equal(row.sampled, false);
+    assert.equal(row.failed, true);
+    assert.doesNotMatch(lines.join(''), /private|identity\.example/);
+  }
 });
 
 test('AMR timing follows the actual connection and never records request or response data', async t => {

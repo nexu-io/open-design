@@ -390,21 +390,26 @@ export class AmrIdentityClient {
     if (!ws || typeof ws.workspaceId !== 'string' || typeof ws.workspaceMemberId !== 'string') {
       throw this.unavailable('missing_workspace', 'AMR identity response missing workspace context.', timing.finish({ failed: true }));
     }
+    let data: AmrIdentityLookupResponse;
+    try {
+      data = {
+        active: true,
+        status: String(rawBody.status ?? 'active'),
+        authUserId: String(rawBody.authUserId ?? authUserId),
+        appUserId: String(rawBody.appUserId ?? ''),
+        email: typeof rawBody.email === 'string' ? rawBody.email : null,
+        name: typeof rawBody.name === 'string' ? rawBody.name : null,
+        image: typeof rawBody.image === 'string' ? rawBody.image : null,
+        workspace: ws,
+        workspaces: Array.isArray(rawBody.workspaces)
+          ? (rawBody.workspaces as AmrWorkspaceDirectoryEntry[])
+          : undefined,
+      };
+    } catch (error) {
+      timing.finish({ failed: true });
+      throw error;
+    }
     timing.finish();
-
-    const data: AmrIdentityLookupResponse = {
-      active: true,
-      status: String(rawBody.status ?? 'active'),
-      authUserId: String(rawBody.authUserId ?? authUserId),
-      appUserId: String(rawBody.appUserId ?? ''),
-      email: typeof rawBody.email === 'string' ? rawBody.email : null,
-      name: typeof rawBody.name === 'string' ? rawBody.name : null,
-      image: typeof rawBody.image === 'string' ? rawBody.image : null,
-      workspace: ws,
-      workspaces: Array.isArray(rawBody.workspaces)
-        ? (rawBody.workspaces as AmrWorkspaceDirectoryEntry[])
-        : undefined,
-    };
 
     if (this.cache && !options.strictGame) {
       await this.cache.set(cacheKey, JSON.stringify(data), this.cacheTtlSec);

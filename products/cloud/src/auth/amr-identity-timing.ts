@@ -54,6 +54,7 @@ export function startIdentityTiming(
       responseHeadersMs,
       totalMs,
       sampled,
+      failed: failed || signal.aborted || upstreamStatus === undefined,
       outcome: signal.aborted ? 'timeout' : upstreamStatus === undefined ? 'transport' : 'http',
       upstreamStatus,
     });
