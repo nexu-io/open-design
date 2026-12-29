@@ -1,3 +1,4 @@
+import { cloud } from "./cloud.js";
 import { previewPatterns } from "./project-route.js";
 import type { Session, WebContents } from "electron";
 import { fileURLToPath } from "node:url";
@@ -10,8 +11,14 @@ export function attachProfileScript(view: WebContents, name: string, matches?: s
   registrations.set(profile, scripts);
   let entry = scripts.get(name);
   if (!entry) {
+    const excludeMatches = previewPatterns();
+    // Electron globs include the port. Keep local previews and preload
+    // admission pinned to the same exact loopback authority as navigation.
+    const filters = cloud === "local"
+      ? { excludeGlobs: excludeMatches, ...(matches && { includeGlobs: matches }) }
+      : { excludeMatches, ...(matches && { matches }) };
     const id = profile.registerPreloadScript({
-      type: "frame", excludeMatches: previewPatterns, filePath: fileURLToPath(new URL(name, import.meta.url)), ...(matches && { matches }),
+      type: "frame", ...filters, filePath: fileURLToPath(new URL(name, import.meta.url)),
     });
     entry = { id, users: 0 };
     scripts.set(name, entry);

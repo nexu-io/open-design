@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { initializeCloud, readCloud, studio } from "../dist/cloud.js";
 import { registerHooks } from "node:module";
 import { it } from "node:test";
 
@@ -177,4 +181,35 @@ it("reports browser failures without including the URL or exception", async () =
   show({ linkURL: "https://open-design.ai/pricing?plan=plus" }).get("Open in Browser")!();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(errors, ["Could not open the browser. Please visit open-design.ai/pricing."]);
+});
+
+it("limits HTTP preview opening and image saves to the active loopback Studio", t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "context-cloud-")));
+  t.after(() => {
+    initializeCloud(root, true);
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { calls, view, navigate, show } = fixture();
+  const preview = "api/projects/a/raw?path=example.png";
+  const image = { mediaType: "image", hasImageContents: true };
+  for (const id of ["production", "test", "local"] as const) {
+    readCloud(root, false).save!(id);
+    initializeCloud(root, false);
+    navigate(studio);
+    view.mainFrame.url = studio;
+    for (const base of ["http://127.0.0.1:5173/", "http://127.0.0.1:5174/", "http://localhost:5173/",
+      "http://127.1:5173/", "http://user@127.0.0.1:5173/", "http://example.org/"]) {
+      const linkURL = base + preview + "&discard=1#discard";
+      const srcURL = base + "image.png";
+      const menu = show({ ...image, srcURL, linkURL });
+      const allowed = base === studio;
+      assert.equal(menu.has("Open in Browser"), allowed);
+      assert.equal(menu.has("Save Image As…"), allowed);
+      if (allowed) {
+        menu.get("Open in Browser")!();
+        menu.get("Save Image As…")!();
+        assert.deepEqual(calls, [studio + preview, srcURL]);
+      }
+    }
+  }
 });

@@ -1,3 +1,4 @@
+import { cloud } from "./cloud.js";
 import { isDeepStrictEqual } from "node:util";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import {
@@ -16,7 +17,7 @@ const command = (program: Program, key: Command): string =>
 export function attachLocalAgents(
   win: BrowserWindow, zh: boolean, runtime: DesktopShellRuntime, ready: () => boolean,
 ): MenuItemConstructorOptions[] {
-  if (runtime.getState().boot.safeModeActive) return [];
+  if (cloud !== "production" || runtime.getState().boot.safeModeActive) return [];
   const title = zh ? "连接本机 Agent" : "Connect a local agent";
   const cancel = zh ? "取消" : "Cancel";
   const { home, claude, codex } = agentPaths();

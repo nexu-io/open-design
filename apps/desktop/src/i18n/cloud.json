@@ -1,0 +1,18 @@
+{
+  "zh": {
+    "menu": "云端环境（重启生效）",
+    "names": { "production": "生产", "test": "测试", "staging": "预发（暂不可用）", "local": "本地" },
+    "restricted": "已停用支付和桌面任务通知",
+    "signInDisabled": "此环境已停用桌面登录。",
+    "restartFailed": "无法重启",
+    "reopen": "请重新打开应用并检查云端环境。"
+  },
+  "en": {
+    "menu": "Cloud environment (restarts app)",
+    "names": { "production": "Production", "test": "Test", "staging": "Staging (temporarily unavailable)", "local": "Local" },
+    "restricted": "Payments and desktop job notifications disabled",
+    "signInDisabled": "Desktop sign-in is disabled in this environment.",
+    "restartFailed": "Restart failed",
+    "reopen": "Reopen the app and check the cloud environment."
+  }
+}

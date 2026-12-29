@@ -1,3 +1,4 @@
+import { loginRoute, markCloudWindow, studioBases } from "./cloud.js";
 import { studioFailure, type StudioCause } from "@open-design/desktop-core";
 import hints from "./i18n/recovery.json" with { type: "json" };
 import { attachStudioRecovery, retryTarget, clearStudioRecovery } from "./studio-recovery.js";
@@ -175,12 +176,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     checkpoint();
     load(page);
   }
-  function isLogin(raw: string): boolean {
-    const url = URL.parse(raw);
-    return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
-      /^\/studio\/auth\/login\/?$/.test(url.pathname);
-  }
-  attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
+  attachProfileScript(view, "./payment-preload.cjs", studioBases().map(base => base + "*"));
   // window.open reaches the host synchronously between the two isolated
   // world callbacks. Never compare wall clocks from different processes.
   let documentId = 0;
@@ -255,16 +251,16 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
       return;
     }
     if (!isStudioSite(e.url)) e.preventDefault();
-    if (isLogin(e.url)) login();
+    if (loginRoute(e.url)) login();
     else if (e.isMainFrame && e.initiator === view.mainFrame) void openClicked(e.url);
   });
   view.on("will-redirect", e => {
     if (!e.isMainFrame || isStudioSite(e.url)) return;
     e.preventDefault();
-    if (isLogin(e.url)) login();
+    if (loginRoute(e.url)) login();
   });
   view.setWindowOpenHandler(({ url, postBody, referrer }) => {
-    if (isLogin(url)) login();
+    if (loginRoute(url)) login();
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
@@ -326,6 +322,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
           sandbox: true, contextIsolation: true, nodeIntegration: false,
         },
       });
+      markCloudWindow(panel, zh);
       offline = panel;
       panel.once("closed", () => { offline = undefined; });
       panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));

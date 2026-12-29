@@ -1,3 +1,5 @@
+import cloudCopy from "./i18n/cloud.json" with { type: "json" };
+import { cloud } from "./cloud.js";
 import { ensureEditorVisible, revealEditor } from "./editor-visibility.js";
 import { app, dialog, shell, type BrowserWindow } from "electron";
 import { GatewayError, verifyLogin, type VerifiedLogin } from "./login.js";
@@ -5,6 +7,10 @@ import { ChallengeError, LoginCancelled, useSystemBrowser } from "./login-window
 import { studio } from "./studio.js";
 
 export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: AbortSignal, switchAccount = false): Promise<VerifiedLogin | undefined> {
+  if (cloud === "local" || (!useSystemBrowser && cloud !== "production")) {
+    await dialog.showMessageBox(win, { message: cloudCopy[zh ? "zh" : "en"].signInDisabled });
+    return;
+  }
   function foreground(): void {
     if (!useSystemBrowser || cancel.aborted || win.isDestroyed()) return;
     revealEditor(win);

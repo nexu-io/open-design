@@ -1,3 +1,4 @@
+import { cloud } from "./cloud.js";
 import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
@@ -89,7 +90,7 @@ export async function openAccountWindows(
     const editors = group.editors;
     const bar = nativeProgress(win);
     jobs?.attach(win, bar);
-    editors.set(win, attachDownloads(win, runtime.manifest.storageOrigins, runtime, bar));
+    editors.set(win, attachDownloads(win, cloud === "production" ? runtime.manifest.storageOrigins : [], runtime, bar));
     const downloads = allDownloads(editors, runtime);
     const detachProjects = attachProjectWindows(win, zh, group.owners, () => ready() && !runtime.getState().boot.safeModeActive &&
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&

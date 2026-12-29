@@ -1,10 +1,11 @@
+import { cloudTitle, markCloudWindow } from "./cloud.js";
 import { app, BrowserWindow, dialog, net, session } from "electron";
 import {
   checkUpdateLocation, checkUpdateV2, exportDiagnosticBundle, installBudgetMs, prepareUpdate, readUpdateAttempt, startupUpdateStatus,
   type ClientSource, type UpdateRelease, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
-import { options, useChinese } from "./native-options.js";
+import { options, useChinese as chinese } from "./native-options.js";
 import { attachDownloads } from "./downloads.js";
 import { attachQuit } from "./quit.js";
 import { checkForUpdate, startupChecked, updateTarget } from "./updater.js";
@@ -60,13 +61,14 @@ export async function startupMinimum(
   if (!offered?.requiredAtStartup || opening.aborted || runtime.getState().boot.safeModeActive ||
       offered.notAfterMs <= Date.now() + quitBudgetMs + installBudgetMs) return false;
   startupChecked(runtime);
-  const zh = useChinese();
+  const zh = chinese();
   const { diagnostics, updating, failed } = copy.startup[zh ? "zh" : "en"];
   const win = new BrowserWindow({
     show: false, width: 580, height: 340, minWidth: 560, minHeight: 325, autoHideMenuBar: true,
     webPreferences: { session: session.fromPartition("startup-update", { cache: false }),
       sandbox: true, nodeIntegration: false, contextIsolation: true, navigateOnDragDrop: false },
   });
+  markCloudWindow(win, zh);
   const view = win.webContents;
   const stopped = new AbortController();
   const signal = AbortSignal.any([opening, stopped.signal]);
@@ -112,7 +114,7 @@ export async function startupMinimum(
           if (!signal.aborted) await dialog.showMessageBox(win, { message: failed });
         }
       } else {
-        win.setTitle(updating);
+        win.setTitle(cloudTitle(zh, updating));
         win.setProgressBar(2);
         const deadline = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
         let failure: string | undefined;
