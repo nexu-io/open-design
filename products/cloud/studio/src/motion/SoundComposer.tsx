@@ -1,3 +1,4 @@
+import { useGenerationSubmit } from './useStudioDraftBoundary';
 import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { CloudEmptyModelsNotice, isCloudEmptyCatalog, isUnifiedCloudGateway } from './ProviderSetupNotice';
 import { upgradePlan, useAccountSummary } from './AccountSettings';
@@ -158,12 +159,7 @@ export function SoundComposer({
   const minReferences = activeCapability?.input.minReferences ?? 0;
   const maxReferences = activeCapability?.input.maxReferences ?? 0;
   const promptRequired = activeCapability ? activeCapability.input.promptRequired : true;
-  const [busy, setBusy] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
+  const { busy, setBusy, mounted, submitRef, beginGeneration } = useGenerationSubmit();
 
   const cloudWeb = useCloudWebMode();
   const knownCloudGuest = useIsKnownCloudGuest();
@@ -262,10 +258,9 @@ export function SoundComposer({
   const tags = tabId === 'sfx' ? SOUND_SFX_TAGS : SOUND_MUSIC_TAGS;
   const showStarterChips = effectiveTab === 'music' || effectiveTab === 'sfx' || effectiveTab === 'speech';
 
-  const submitRef = useRef<(autoRetry?: boolean) => Promise<void>>(async () => {});
   const submit = async (autoRetry = false) => {
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
-    setBusy(true);
+    const { isCurrent, onRecovered, draftEpoch } = beginGeneration();
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
     try {
       const parsed = requestParameters(parameters, selected, draft.references.length > 0);
@@ -287,7 +282,7 @@ export function SoundComposer({
         ? buildCapabilityPrompt(activeCapability.id, draft.prompt, effectiveCapabilityOptions, runtimeCapabilities) || activeCapability.title
         : draft.prompt;
       const result = await assetRequest<{ job: GenerationJob }>({
-        action: 'generate',
+        action: 'generate', draftEpoch,
         requestId: crypto.randomUUID(),
         modality: 'audio',
         prompt: submittedPrompt,
@@ -298,12 +293,12 @@ export function SoundComposer({
         ...(Object.keys(effectiveCapabilityOptions).length ? { capabilityOptions: effectiveCapabilityOptions } : {}),
         references: draft.references.map(item => item.reference),
       });
-      if (mounted.current) {
-        setDraft(current => current === draft ? { ...current, model: selected.id, parameters: submitParams } : current);
-        onCreated(result.job);
-      }
+      if (!isCurrent()) return;
+      setDraft(current => current === draft ? { ...current, model: selected.id, parameters: submitParams } : current);
+      onCreated(result.job);
       tracking.reportAssetGenerationSubmit('audio', 'success', draft.references.length, false, studioContext);
     } catch (error) {
+      if (!isCurrent()) return;
       tracking.reportAssetGenerationSubmit('audio', 'failure', draft.references.length, false, studioContext);
       if (autoRetry) throw error;
       const gate = handleMonetizationGateError(
@@ -313,16 +308,12 @@ export function SoundComposer({
           studioId,
           modality: 'audio',
           provider: selected.provider,
-          onRecovered: () => {
-            if (!mounted.current) return;
-            return submitRef.current(true);
-          },
+          onRecovered,
         },
-        { openModal: mounted.current },
       );
-      if (!gate && mounted.current) onError((error as Error).message);
+      if (!gate) onError((error as Error).message);
     } finally {
-      if (mounted.current) setBusy(false);
+      if (isCurrent()) setBusy(false);
     }
   };
   submitRef.current = submit;

@@ -1,4 +1,4 @@
-import { AcceptedChatOutsideScope, captureChatResponseScope } from '../utils/chatResponseScope';
+import { AcceptedChatOutsideScope, assertChatDispatch, captureChatResponseScope } from '../utils/chatResponseScope';
 import type { NewChat } from './chatSend';
 import { captureChatSubmission } from '../motion/chatOwnerBinding';
 import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
@@ -204,7 +204,7 @@ async function saRequest<T>(path: string, method = 'GET', body?: unknown, signal
   const owner = synchronizeCacheOwner();
   const scope = submission && owner !== 'local' ? captureChatResponseScope(submission) : undefined;
   const headers = submission ? await chatHeaders(submission) : {};
-  if (submission?.canDispatch && !submission.canDispatch(submission)) throw new DOMException('The active workspace changed.', 'AbortError');
+  assertChatDispatch(method, path, submission);
   const response = await gameFetch(`${SUPER_AGENT_API}${path}`, {
     method,
     ...(signal ? { signal } : {}),
@@ -697,9 +697,11 @@ export async function uploadSuperAgentAnnotationImage(
   const endpoint = chatId
     ? `${SUPER_AGENT_API}/chats/${encodeURIComponent(chatId)}/annotations`
     : `${SUPER_AGENT_API}/preview-annotations/${encodeURIComponent(previewSessionId)}`;
+  const headers = await chatHeaders(submission);
+  assertChatDispatch('POST', '/uploads', submission);
   const response = await gameFetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...await chatHeaders(submission) },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify({ dataUrl }),
     signal,
   });
@@ -814,10 +816,12 @@ export async function uploadSuperAgentFile(
   }
   const chatId = options?.chatId?.trim();
   const submission = options?.submission ?? captureChatSubmission();
+  const headers = submission ? await chatHeaders(submission) : {};
+  assertChatDispatch('POST', '/uploads', submission);
   const response = await gameFetch(`${SUPER_AGENT_API}/uploads`, {
     method: 'POST',
     headers: {
-      ...(submission ? await chatHeaders(submission) : {}),
+      ...headers,
       'Content-Type': file.type || 'application/octet-stream',
       'X-File-Name': encodeURIComponent(file.name || 'uploaded-file.txt'),
       'X-File-Path': encodeURIComponent(relativePath || uploadPath(file)),

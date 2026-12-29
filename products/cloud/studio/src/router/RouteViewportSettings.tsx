@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Button } from 'open-design-ui/button';
+import { useI18n } from '../i18n/I18n';
 import { OpenDesignLoadingMark } from '../components/ui/OpenDesignLoadingMark';
 import { mediaEditorDestination, type StudioDestination } from '../motion/studioDestinations';
 import type { McpEntry } from '../motion/pageTracking';
@@ -10,7 +12,20 @@ import { LazyBrandKitPage, LazySettingsCenter } from './lazyPages';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import type { ProductDomain } from '@openmotion/observability/browser';
 
-export function RouteLoadingFallback() {
+export function RouteLoadingFallback({ retryVerification }: { retryVerification?: () => Promise<unknown> }) {
+  const { t } = useI18n();
+  const [retrying, setRetrying] = useState(false);
+  if (retryVerification) return (
+    <div className="motion-route-skeleton">
+      <div className="om-recovery-content">
+        <p role="alert">{t('Temporarily unable to verify your login status. Your session and drafts are preserved — please retry shortly.')}</p>
+        <Button type="button" variant="primary" disabled={retrying} onClick={async () => {
+          setRetrying(true);
+          try { await retryVerification(); } finally { setRetrying(false); }
+        }}>{t('Retry')}</Button>
+      </div>
+    </div>
+  );
   return (
     <div className="motion-route-skeleton" role="status" aria-busy="true">
       <OpenDesignLoadingMark height={32} />

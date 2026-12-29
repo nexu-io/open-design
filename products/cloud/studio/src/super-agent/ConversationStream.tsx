@@ -1,6 +1,6 @@
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
-import { expiredHandoff } from './composerDraft';
+import { expiredHandoff, useComposerDraftRestore } from './composerDraft';
 import { useGuestChatOwner } from './useGuestChatOwner';
 import type { ChatSend, ChatQueueEdit } from './chatSend';
 import { draftRoute, restoreRejectedChatDraft } from './rejectedChatDraft';
@@ -179,7 +179,7 @@ import {
 } from './ModeComposerControls';
 import { CreationHome } from './CreationHome';
 import { getCachedCloudDisklessMode, useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
-import { getPrivateSwrIdentity } from '../motion/swrCache';
+import { getPrivateSwrIdentity, isVerifyingPrivateOwner } from '../motion/swrCache';
 import { startAccountLogin } from '../motion/accountLogin';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
 import {
@@ -211,7 +211,7 @@ const COMPOSER_MODES = (['research', 'visualization', 'coding', 'motion', 'audio
 
 export type DraftStudio = 'create' | 'game' | 'motion' | 'design';
 
-type ComposerDraft = ComposerSnapshot & {
+export type ComposerDraft = ComposerSnapshot & {
   submission?: ChatSubmission;
   attachments: SuperAgentResourceAttachment[];
   hiddenInstructions?: string;
@@ -768,36 +768,33 @@ export function ConversationStream({
   // leaving an open conversation) does not clear the prefill. Reset after every commit's effects.
   const seededThisCommitRef = useRef(false);
   const restoredStudioRef = useRef(false);
-  const invalidatePendingUploads = useCallback(() => {
+  const abortPendingUploads = useCallback(() => {
     uploadSessionRef.current += 1;
     sampleAttachSeqRef.current += 1;
     uploadAbortRef.current?.abort();
     uploadAbortRef.current = null;
     sampleUploadAbortRef.current?.abort();
     sampleUploadAbortRef.current = null;
-    sampleReferenceCacheRef.current.clear();
     pendingSampleUploadRef.current = null;
     activeUploadIdRef.current = null;
     setUploading(false);
-    setLocalMotionFiles([]); clearStagedGuestFilesRef.current();
-    setUploadBatchItems([]);
-    if (uploadInputRef.current) uploadInputRef.current.value = '';
-    if (folderInputRef.current) folderInputRef.current.value = '';
   }, []);
+  const invalidatePendingUploads = useCallback(() => {
+    abortPendingUploads();
+    sampleReferenceCacheRef.current.clear();
+    setLocalMotionFiles([]);
+    clearStagedGuestFilesRef.current();
+    setUploadBatchItems([]);
+  }, [abortPendingUploads]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      uploadSessionRef.current += 1;
-      sampleAttachSeqRef.current += 1;
-      uploadAbortRef.current?.abort();
-      uploadAbortRef.current = null;
-      sampleUploadAbortRef.current?.abort();
-      sampleUploadAbortRef.current = null;
-      activeUploadIdRef.current = null;
+      // Activity preserves the draft and completed attachments when it hides the editor.
+      abortPendingUploads();
     };
-  }, []);
+  }, [abortPendingUploads]);
 
   const applySeed = useCallback((draftSeed: Omit<SuperAgentDraftSeed, 'id'>) => {
     if (draftSeed.attachments) onAttachmentsChange(draftSeed.attachments);
@@ -2090,10 +2087,7 @@ export function ConversationStream({
     }
   };
 
-  const restoreComposerDraft = (snapshot: ComposerDraft & { scopeKey: string; editingQueuedId?: string | null }) => {
-    if (snapshot.submission?.ownerMismatch || !mountedRef.current || effectiveScopeKeyRef.current !== snapshot.scopeKey) {
-      return;
-    }
+  const restoreComposerDraft = useComposerDraftRestore(mountedRef, effectiveScopeKeyRef, snapshot => {
     const currentSnap = composerRef.current?.getSnapshot();
     if (
       (currentSnap && (currentSnap.text.trim() || currentSnap.mentions.length > 0))
@@ -2105,10 +2099,10 @@ export function ConversationStream({
       setEditingQueuedId(snapshot.editingQueuedId);
     }
     applyComposerDraft(snapshot);
-  };
+  });
 
   const handleSubmit = async (overrideBehavior?: SuperAgentFollowUpMode, automatic = false, guestSubmission?: ChatSubmission) => {
-    if (!canSubmit || submittingRef.current) return;
+    if (!canSubmit || submittingRef.current || isVerifyingPrivateOwner()) return;
     submittingRef.current = true;
     const scopeAtStart = effectiveScopeKeyRef.current;
     const submission = (automatic ? guestSubmission ?? draftSubmission.current : undefined) ?? captureChatSubmission();
@@ -2126,8 +2120,9 @@ export function ConversationStream({
         if (!complete) return; // The upload report owns failed files and retries.
       }
       if (pendingSampleUploadRef.current) {
+        const session = uploadSessionRef.current;
         await pendingSampleUploadRef.current;
-        if (!mountedRef.current || effectiveScopeKeyRef.current !== scopeAtStart) return;
+        if (!mountedRef.current || uploadSessionRef.current !== session || effectiveScopeKeyRef.current !== scopeAtStart) return;
       }
       const homeDesign = starterTemplate?.kind === 'design-template' ? starterTemplate : null;
       const motionStarterTemplate = starterTemplate?.kind === 'motion-template' ? starterTemplate : null;
@@ -2394,7 +2389,10 @@ export function ConversationStream({
               );
           createdGameId = created.game.id;
           rememberInstruction(created.game.id, created.agentInstruction);
-          if (!mountedRef.current || effectiveScopeKeyRef.current !== scopeAtStart) return;
+          if (!mountedRef.current || effectiveScopeKeyRef.current !== scopeAtStart) {
+            if (pendingGameText) restoreComposerDraft(draftSnapshot);
+            return;
+          }
           const displayTitle = localizedGameTitle(created.game, locale);
           const ready = created.game.status === 'ready' || created.game.status === 'published' || isPlayableRemixDraft(created.game);
           const userVisiblePrompt = snapText.trim() || templatePrompt || buildGameUserPrompt(created.game, locale);
@@ -2949,8 +2947,8 @@ export function ConversationStream({
           composerRef.current?.insertMention(attachment, { replaceTrigger: false, handoffUpload: source === 'handoff' });
         },
       });
-      if (uploadedMedia && mountedRef.current && activeRef.current) onResourcesUploaded?.();
       if (uploadSessionRef.current !== sessionAtStart) return;
+      if (uploadedMedia && mountedRef.current && activeRef.current) onResourcesUploaded?.();
       const next = [...attachmentsRef.current];
       for (const item of added) {
         if (!next.some(existing => resourceKey(existing) === resourceKey(item))) next.push(item);
@@ -2981,14 +2979,14 @@ export function ConversationStream({
       if (activeUploadIdRef.current === id) {
         activeUploadIdRef.current = null;
         setUploading(false);
-        if (!retry) {
-          if (uploadInputRef.current) uploadInputRef.current.value = '';
-          if (folderInputRef.current) folderInputRef.current.value = '';
-        }
       }
     }
   };
 
+  const handleFileInput = (event: React.ChangeEvent<HTMLInputElement>) => {
+    void runUploads({ files: event.currentTarget.files });
+    event.currentTarget.value = '';
+  };
   const handleRetryFailedUploads = (targetKey?: string) => runUploads({ retry: uploadBatchItemsRef.current, targetKey });
 
   const isExternalHandoffReady = Boolean(chat && !chat.messages.length && !effectivePendingSubmission && chat.externalHandoff && !loading && !loadFailed);
@@ -4524,14 +4522,14 @@ export function ConversationStream({
             type="file"
             multiple
             hidden
-            onChange={event => void runUploads({ files: event.target.files })}
+            onChange={handleFileInput}
           />
           <input
             ref={folderInputRef}
             type="file"
             multiple
             hidden
-            onChange={event => void runUploads({ files: event.target.files })}
+            onChange={handleFileInput}
           />
 
           <div className="om-sa-composer-bar">

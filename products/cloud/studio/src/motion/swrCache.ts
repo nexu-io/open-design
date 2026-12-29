@@ -27,6 +27,7 @@ const accountChangeListeners = new Set<() => void>();
 const privateCacheListeners = new Set<() => void>();
 const privateStorageListeners = new Set<(leavingAccount: boolean) => void>();
 let privateStorageEpoch = 0;
+let verifyingOwner = false;
 let privateAccountLeaveEpoch = 0;
 let observedLogout: string | null | undefined;
 let lastAccountChange: string | null = null;
@@ -36,6 +37,17 @@ const remoteAccountListeners = new Set<(change: RemoteAccountChange) => void>();
 let privateCacheEpoch = 0;
 let signOutDispatchDepth = 0;
 const accountEvents = new WeakMap<Event, { remote: boolean; signedOut: boolean }>();
+
+export function isVerifyingPrivateOwner(): boolean {
+  return verifyingOwner;
+}
+
+/** The shared session changed before this tab could read the new account and workspace. */
+export function beginPrivateOwnerVerification(): void {
+  if (verifyingOwner || !getPrivateSwrIdentity()) return;
+  verifyingOwner = true;
+  notifyPrivateIdentityChanged();
+}
 
 export function getPrivateCacheEpoch(): number {
   return privateCacheEpoch;
@@ -69,7 +81,7 @@ export function subscribePrivateStorageInvalidation(listener: (leavingAccount: b
 
 /** Reject late writes, including in a tab that has not processed the scope storage event yet. */
 export function isCurrentPrivateStorageEpoch(epoch: number): boolean {
-  if (epoch !== privateStorageEpoch) return false;
+  if (verifyingOwner || epoch !== privateStorageEpoch) return false;
   try {
     const storage = getStorage();
     return !storage || (storage.getItem(PRIVATE_SCOPE_STORAGE_KEY)?.trim() || null) === getPrivateSwrIdentity();
@@ -105,6 +117,9 @@ function invalidatePrivateAccountCaches(
     clearSwrScope('private');
   }
   if (storageBoundary) {
+    // Remote storage can retire the old editor, but only a local summary can unlock the next one.
+    verifyingOwner = remote && leavingAccount && !!getPrivateSwrIdentity();
+    if (remote) scopeVerifiedInTab = false;
     if (remote || !getPrivateSwrIdentity()) retireWorkspaceRetry(getPrivateSwrIdentity());
     const revision = logoutRevision();
     const missedLogout = revision !== null && observedLogout !== undefined && observedLogout !== revision;
@@ -193,6 +208,11 @@ function getStorage(): Storage | null {
   }
 }
 
+/** A persisted scope alone cannot release a draft held after session expiry. */
+export function verifiedPrivateScope(): string | null {
+  return scopeVerifiedInTab && !verifyingOwner ? getPrivateSwrIdentity() : null;
+}
+
 function logoutRevision() {
   try {
     return getStorage()?.getItem(STUDIO_LOGOUT_REVISION) ?? null;
@@ -231,6 +251,8 @@ export function setPrivateSwrIdentity(
   const workspacePart = identity?.workspaceId?.trim() || '';
   const nextScope = userPart || workspacePart ? `${userPart}:${workspacePart}` : null;
   const currentScope = getPrivateSwrIdentity();
+  const wasChecking = verifyingOwner;
+  verifyingOwner = false;
   const wasVerified = scopeVerifiedInTab;
   // Mark verified before the no-op early return so a returning tab whose persisted
   // scope already matches the live account still retires drafts on a later sign-out.
@@ -241,6 +263,7 @@ export function setPrivateSwrIdentity(
   purgeRecoveredWorkspaceDraftForOwner(nextUser);
   retireWorkspaceRetry(nextScope, userPart);
   if (currentScope === nextScope) {
+    if (wasChecking || (!wasVerified && nextScope !== null)) notifyPrivateIdentityChanged();
     return false;
   }
   if (nextScope === null) scopeVerifiedInTab = false;
@@ -257,7 +280,7 @@ export function setPrivateSwrIdentity(
       // Ignore storage write failures.
     }
   }
-  invalidatePrivateAccountCaches(false, true, currentScope !== null, wasVerified && currentScope !== null, nextUser);
+  invalidatePrivateAccountCaches(false, true, currentScope !== null, (wasChecking || wasVerified) && currentScope !== null, nextUser);
   notifyPrivateIdentityChanged();
   return true;
 }
@@ -265,7 +288,7 @@ export function setPrivateSwrIdentity(
 function fullKey(scope: SwrCacheScope, key: string): string | null {
   if (scope === 'private') {
     const identity = getPrivateSwrIdentity();
-    if (!identity) return null;
+    if (verifyingOwner || !identity) return null;
     return `${STORAGE_PREFIX}private:${identity}:${key}`;
   }
   return `${STORAGE_PREFIX}${scope}:${key}`;
@@ -454,7 +477,10 @@ if (typeof window !== 'undefined') {
       // pair once, rather than reopening streams for an intermediate scope during logout.
       const nextScope = storage.getItem(PRIVATE_SCOPE_STORAGE_KEY)?.trim() || null;
       const previousScope = activePrivateScope;
-      const scopeChanged = previousScope !== nextScope;
+      // A queued A -> B -> A still retires callbacks and editor state from the first session.
+      const departed = event.key === PRIVATE_SCOPE_STORAGE_KEY && previousScope != null
+        && event.oldValue === previousScope && event.newValue !== previousScope;
+      const scopeChanged = previousScope !== nextScope || departed;
       const raw = storage.getItem(ACCOUNT_CHANGE_STORAGE_KEY);
       const accountChanged = raw !== null && raw !== lastAccountChange;
       lastAccountChange = raw;

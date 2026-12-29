@@ -9,10 +9,13 @@ function normalizeBalance(value: string | number | null | undefined): string | n
 }
 
 // Keep incomplete account summaries displayable without binding private data to an email.
-export function privateAccountIdentity(value: CloudAccountSummary) {
+export function privateAccountIdentity(value: CloudAccountSummary, previousScope: string | null | undefined) {
   const id = value.userId;
   if (value.state !== 'signed-in' || typeof id !== 'string' || !id.trim() || /@|%40/.test(id)) return null;
-  return { userId: id, workspaceId: value.activeWorkspace?.id ?? 'default' };
+  const workspaceId = value.activeWorkspace?.id?.trim();
+  // The default is only safe when this account has no known, more specific workspace.
+  if (!workspaceId && previousScope?.startsWith(`${id}:`) && previousScope !== `${id}:default`) return null;
+  return { userId: id, workspaceId: workspaceId || 'default' };
 }
 
 export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSummary {

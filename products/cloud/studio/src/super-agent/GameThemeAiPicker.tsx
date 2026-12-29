@@ -76,7 +76,13 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
     setJustDrawn(null);
   }), []);
   // Leaving also invalidates an account check still on its way, so nothing is drawn for a panel that is gone.
-  useEffect(() => () => { runRef.current += 1; abortRef.current?.abort(); }, []);
+  useEffect(() => () => {
+    runRef.current++;
+    abortRef.current?.abort();
+    partialRef.current = null;
+    setDrawing('idle');
+    setProgress(null);
+  }, []);
   // Moving to another game stops the drawing under way and forgets its card, error and pictures.
   useEffect(() => {
     if (shownGameRef.current === gameId) return;

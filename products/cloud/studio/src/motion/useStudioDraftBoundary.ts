@@ -1,11 +1,94 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { SkillParameters } from './skillCatalog';
 import type { AssetDraft } from './AssetComposer';
-import { getPrivateSwrIdentity } from './swrCache';
-import { clearGuestStudioAutoSubmit, retireUnclaimedStudioIntent } from './authRecoveryStore';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity } from './swrCache';
+import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
+import { clearGuestStudioAutoSubmit, matchesAuthReturnPath, retireUnclaimedStudioIntent, type AuthPendingDraft } from './authRecoveryStore';
 import { deferGuestLoginReturn, guestActionStore, verifyGuestLoginReturn } from './guestAction';
 import type { useAccountSummary } from './AccountSettings';
 import { subscribeStudioDraftReset } from './studioDraftSession';
+
+// Keep retries outside the hidden route. The session notice starts the initial coalesced read.
+export function useOwnerVerification(refresh: (billing: boolean, coalesce: boolean) => Promise<unknown>) {
+  const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner, () => false);
+  useVisibilityPolling(async () => {
+    if (!isVerifyingPrivateOwner()) return;
+    if (navigator.onLine === false) throw new Error('Offline');
+    await refresh(false, true);
+    // The summary hook reports transient failures as an empty result. Back off until verified.
+    if (isVerifyingPrivateOwner()) throw new Error('Account verification pending');
+  }, { enabled: checking, immediate: false, intervalMs: 2000 });
+  useEffect(() => {
+    if (!checking) return;
+    const reconnect = () => { if (isVerifyingPrivateOwner()) void refresh(false, true); };
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
+  }, [checking, refresh]);
+  return checking;
+}
+
+export function useAssetUploadSession() {
+  const uploadSession = useRef(0);
+  const pickerSession = useRef(0);
+  const uploadingRef = useRef(false);
+  const [uploading, setUploading] = useState(false);
+  const [extendingVideoId, setExtendingVideoId] = useState<string | null>(null);
+  const beginUpload = () => {
+    uploadingRef.current = true;
+    setUploading(true);
+    return uploadSession.current;
+  };
+  const endUpload = (session: number) => {
+    if (session !== uploadSession.current) return;
+    uploadingRef.current = false;
+    setUploading(false);
+  };
+  useEffect(() => () => {
+    uploadSession.current++;
+    pickerSession.current++;
+    uploadingRef.current = false;
+    setUploading(false);
+    setExtendingVideoId(null);
+  }, []);
+  return { uploading, uploadingRef, uploadSession, pickerSession, beginUpload, endUpload, extendingVideoId, setExtendingVideoId };
+}
+
+export function useGenerationSubmit() {
+  const draftEpoch = getPrivateStorageEpoch();
+  const submitRef = useRef<(autoRetry?: boolean) => Promise<void>>(async () => {});
+  const [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+  const generation = useRef<symbol | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      // Activity can reconnect the same editor. Retire its request before releasing the button.
+      mounted.current = false;
+      generation.current = null;
+      setBusy(false);
+    };
+  }, []);
+  const beginGeneration = () => {
+    const id = Symbol();
+    generation.current = id;
+    setBusy(true);
+    const isCurrent = () => mounted.current && generation.current === id;
+    const onRecovered = () => {
+      if (isCurrent() && isCurrentPrivateStorageEpoch(draftEpoch)) return submitRef.current(true);
+    };
+    return { isCurrent, onRecovered, draftEpoch };
+  };
+  return { busy, setBusy, mounted, submitRef, beginGeneration };
+}
+
+export function useOpeningDraft({ pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>) {
+  const [opening, setOpening] = useState<{ draft: AuthPendingDraft; epoch: number } | null>(null);
+  useEffect(() => subscribePrivateStorageInvalidation(() => setOpening(null)), []);
+  useEffect(() => {
+    if (opening && !matchesAuthReturnPath(opening.draft.returnTo)) setOpening(null);
+  }, [opening, pathname, search, hash]);
+  return [opening, setOpening] as const;
+}
 
 export function useGuestAction() {
   return useSyncExternalStore(guestActionStore.subscribe, guestActionStore.approved, () => null);
@@ -38,6 +121,13 @@ function leaveSignedInPage() {
 }
 
 export function useStudioDraftBoundary(pathname = window.location.pathname) {
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  // Replace the map on departure so callbacks on retired pages can never write into the new one.
+  const ownerDrafts = useMemo(() => ({
+    ownerEpoch,
+    studioDrafts: { current: new Map<string, AssetDraft>() },
+    skillBriefs: { current: new Map<string, SkillParameters>() },
+  }), [ownerEpoch]);
   const previousPath = useRef(pathname);
   useLayoutEffect(() => {
     if (previousPath.current !== pathname) leaveSignedInPage();
@@ -47,8 +137,7 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     window.addEventListener('pagehide', leaveSignedInPage);
     return () => window.removeEventListener('pagehide', leaveSignedInPage);
   }, []);
-  const skillBriefs = useRef(new Map<string, SkillParameters>());
-  const studioDrafts = useRef(new Map<string, AssetDraft>());
+  const { studioDrafts, skillBriefs } = ownerDrafts;
   const [studioVisit, setStudioVisit] = useState(0);
   // Opening a seeded Studio scene changes studioVisit but must preserve the library draft.
   const [assetLibraryEpoch, setAssetLibraryEpoch] = useState(0);
@@ -57,6 +146,6 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     skillBriefs.current.clear();
     setAssetLibraryEpoch(epoch => epoch + 1);
     setStudioVisit(visit => visit + 1);
-  }, retireUnclaimedStudioIntent), []);
-  return { studioDrafts, skillBriefs, studioVisit, setStudioVisit, assetLibraryEpoch };
+  }, retireUnclaimedStudioIntent), [studioDrafts, skillBriefs]);
+  return { ...ownerDrafts, studioVisit, setStudioVisit, assetLibraryEpoch };
 }
