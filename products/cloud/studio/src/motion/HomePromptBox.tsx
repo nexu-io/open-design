@@ -37,7 +37,8 @@ export function useRotatingIndex(length: number, ms = 2800) {
  * A studio's prompt box: type a brief and send it straight into a new Agent chat of that studio's mode.
  * Sending an empty box prefills the hint shown instead (never sends it).
  */
-export function StudioPromptBox({ hints, mode, onOpenAgent, label }: {
+export function StudioPromptBox({ active = true, hints, mode, onOpenAgent, label }: {
+  active?: boolean;
   hints: readonly string[];
   mode: NonNullable<SuperAgentHandoffPayload['mode']>;
   onOpenAgent: () => void;
@@ -70,6 +71,7 @@ export function StudioPromptBox({ hints, mode, onOpenAgent, label }: {
   dispatchBriefRef.current = dispatchBrief;
   usePendingBriefAutoResume({
     enabled: true, draft,
+    backup: { active, composer: `studio:${mode}`, setDraft },
     chrome,
     requireCloudMode: false,
     page: 'studio',
