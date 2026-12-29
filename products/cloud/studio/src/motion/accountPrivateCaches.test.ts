@@ -329,6 +329,23 @@ describe('private account cache invalidation', () => {
     expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBeNull();
   });
 
+  it.each([
+    ['another workspace', () => { setPrivateSwrIdentity({ userId: 'user-a', workspaceId: 'workspace-b' }); }],
+    ['an expired session', () => { setPrivateSwrIdentity(null); }],
+    ['a denied workspace read', () => { clearPrivateSwrCache(); }],
+  ])('keeps Film & Drama text of every workspace on %s, until the user signs out', (_, leave) => {
+    const saved = JSON.stringify([
+      ['homeDraft.["user-a","workspace-a"]', 'in A'], ['homeDraft.["user-a","workspace-b"]', 'in B'],
+    ]);
+    localStorage.setItem(TV_DRAFT_RECORD_KEY, saved);
+    leave();
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+    setPrivateSwrIdentity({ userId: 'user-a', workspaceId: 'workspace-a' });
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+    setPrivateSwrIdentity(null, true);
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBeNull();
+  });
+
   it('rejects unowned drafts and submission markers from an earlier client', () => {
     const key = 'assets/create';
     const storage = safeSessionStorage()!;

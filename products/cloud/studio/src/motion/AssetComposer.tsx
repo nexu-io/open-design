@@ -1,5 +1,6 @@
 import { captureChatSubmission, generationSubmission } from './chatOwner';
 import { useGenerationSubmit } from './useStudioDraftBoundary';
+import { ImageBillingNotice } from './ImageBillingNotice';
 import { studioDefaultValues } from './generationDefaults';
 import { applySubmittedDraft, useComposerGrant } from './useComposerGrant';
 import { useComposerUploads } from './useComposerUploads';
@@ -220,9 +221,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     ? 'expired' : nb3Provider?.signupGrantState;
   const giftDoesNotCoverLite = grantState === 'active' && nb3Provider?.signupGrantCoversLite === false;
   const refreshGift = grantState === 'none' || grantState === 'expired' || grantState === 'exhausted';
+  const uncertainGrant = grantState === 'unknown'
+    && !(hasFreeWalletMediaAccess(nb3Provider) && selected && scopedImageAccess(selected, gateway?.status.providers ?? []));
   const uncertainFunding = selected?.provider === 'opendesign' && selected.modality === 'image'
-    && (account?.billingUnavailable || nb3Provider?.mediaEntitlement === 'unknown'
-      || (grantState === 'unknown' && !(hasFreeWalletMediaAccess(nb3Provider) && scopedImageAccess(selected, gateway?.status.providers ?? []))));
+    && (account?.billingUnavailable || nb3Provider?.mediaEntitlement === 'unknown' || uncertainGrant);
   const nb3LiteCatalogUnavailable = nb3Blocked && grantState === 'unknown'
     && (modelId ?? preferred?.id) !== `opendesign:${NB3_FLAGSHIP_MODEL}`;
   const nb3GrantMessage = nb3Blocked && !nb3FlagshipLocked
@@ -1025,6 +1027,25 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       }
       catch { /* Keep invalid JSON or conflicting parameters in the local editor until corrected. */ }
     }} />;
+  const submitErrorNotice = submitError && (
+    <div className="om-composer-submit-error" role="alert">
+      <div className="om-composer-submit-error-head">
+        <RiErrorWarningLine size={16} />
+        <p>{submitError}</p>
+      </div>
+      <div className="om-composer-submit-error-actions">
+        <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
+        <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
+      </div>
+    </div>
+  );
+  const imageBillingNotice = imageWorkspace && selected?.modality === 'image' && !hostedGuest
+    && (selected.provider === 'account' || (cloudWeb && unifiedCloudOnly && selected.provider === 'opendesign'))
+    && !grantOnly && !currentGrantModel && !exhaustedGrant && !accountNotIncluded
+    && <ImageBillingNotice account={account} model={selected} draft={parameters} batchCount={showStudioBatch ? batchCount : 1}
+      canEstimate={active && cloudWeb && selected.provider === 'opendesign' && selected.source === 'live'
+        && (!uncertainGrant || (nb3Provider?.mediaEntitlement === 'unknown' && Boolean(nb3Provider.plan?.trim())))
+        && scene?.id === 'text-to-image' && !submittedReferences.length && !draft.target} />;
   const generateAction = guestGrantSignup && hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => {
         studio?.remember(draft, { persist: true });
@@ -1545,6 +1566,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               {generate}
             </div>
           </div>
+          {imageBillingNotice}
         </div>
       </div>
     </aside>;
@@ -1608,7 +1630,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               {!hostedGuest && setup}
               {modelNotice}
             </div>
-            <div className="om-media-submit">{generate}</div>
+            <div className="om-media-submit">{generate}{imageBillingNotice}</div>
           </>}
         </div>
       )}
