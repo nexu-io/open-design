@@ -1494,7 +1494,7 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     assert.equal(deletions[0].version, DELETED_VERSION);
   });
 
-  it('redirects preview GETs only, streams render downloads and cancels upstream on disconnect', async () => {
+  it('redirects GETs by default, streams explicit render downloads and cancels upstream on disconnect', async () => {
     const env = createStudioTestEnv();
     const created = await env.workspace.createProject(env.auth, { title: 'Media Preview' });
 
@@ -1588,7 +1588,11 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     assert.equal(retryLocation.searchParams.get('window'), '0');
     assert.notEqual(getRenderFrameRetry.headers.get('location'), getRenderFrame.headers.get('location'));
 
-    const url = `/api/render/${jobId}/download`;
+    const getRenderDownload = await env.studioApp.request(`/api/render/${jobId}/download`);
+    assert.equal(getRenderDownload.status, 302);
+    assert.ok(getRenderDownload.headers.get('location')?.includes('attachment'));
+
+    const url = `/api/render/${jobId}/download?delivery=stream`;
     for (const method of ['HEAD', 'GET']) {
       const missing = await env.studioApp.request(url, { method });
       assert.equal(missing.status, 404);
@@ -2347,8 +2351,14 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     const downloadByFilename = await env.studioApp.request(
       `/api/projects/${created.projectId}/renders/file/worker-out.mp4?download=1`,
     );
-    assert.equal(downloadByFilename.status, 200);
-    assert.ok(downloadByFilename.headers.get('content-disposition')?.includes('attachment'));
+    assert.equal(downloadByFilename.status, 302);
+    assert.ok(downloadByFilename.headers.get('location')?.includes('attachment'));
+
+    const streamDownloadByFilename = await env.studioApp.request(
+      `/api/projects/${created.projectId}/renders/file/worker-out.mp4?download=1&delivery=stream`,
+    );
+    assert.equal(streamDownloadByFilename.status, 200);
+    assert.ok(streamDownloadByFilename.headers.get('content-disposition')?.includes('attachment'));
 
     // 4. HEAD on /thumbnail and /image-thumbnail/* answered directly (200 on hit, 204 on ?cached=1 miss, NEVER 302).
     const imgBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

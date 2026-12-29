@@ -149,12 +149,12 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
       assert.equal(presignCalls.at(-1)?.options.disposition, 'inline');
     }
 
-    // GET /exports/:jobId/file?download=1 / true -> same-origin attachment
+    // GET /exports/:jobId/file?download=1 / true -> attachment 302
     for (const truthy of ['1', 'true']) {
       const res = await app.request(`http://localhost/exports/${JOB_ID}/file?download=${truthy}`);
-      assert.equal(res.status, 200);
-      assert.match(res.headers.get('content-disposition')!, /^attachment;/);
-      assert.equal(await res.text(), 'video');
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=attachment`);
+      assert.equal(presignCalls.at(-1)?.options.disposition, 'attachment');
     }
 
     // GET /render/:jobId/file -> inline 302
@@ -162,9 +162,8 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
     assert.equal(renderFileRes.status, 302);
     assert.equal(presignCalls.at(-1)?.options.disposition, 'inline');
 
-    // HEAD /exports/:jobId/file & ?download=1 -> 200 metadata, never 302
+    // HEAD /exports/:jobId/file & ?download=1 -> 200 PG metadata, never 302
     const beforePresignCount = presignCalls.length;
-    const beforeHeadCount = headCalls.length;
     for (const query of ['', '?download=1']) {
       const headRes = await app.request(`http://localhost/exports/${JOB_ID}/file${query}`, { method: 'HEAD' });
       assert.equal(headRes.status, 200);
@@ -173,7 +172,15 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
       assert.equal(headRes.headers.get('etag'), '"sha256:abc123"');
     }
     assert.equal(presignCalls.length, beforePresignCount, 'HEAD must never presign or redirect to S3');
-    assert.equal(headCalls.length - beforeHeadCount, 2);
+    assert.equal(headCalls.length, 2);
+
+    // GET /exports/:jobId/file?download=1 / true with delivery=stream -> same-origin attachment
+    for (const truthy of ['1', 'true']) {
+      const res = await app.request(`http://localhost/exports/${JOB_ID}/file?download=${truthy}&delivery=stream`);
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-disposition')!, /^attachment;/);
+      assert.equal(await res.text(), 'video');
+    }
 
     // exportsOnly: true skips /render/* aliases so /api compatibility mount never shadows Diskless Studio routes
     const exportsOnlyApp = createExportRoutes({
@@ -236,9 +243,13 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
     assert.equal(legacyPlay.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=inline`);
 
     const legacyDownload = await app.request(`/api/exports/${JOB_ID}/file?download=1`, { headers: ownerHeaders });
-    assert.equal(legacyDownload.status, 200);
-    assert.equal(legacyDownload.headers.get('location'), null);
-    assert.equal(await legacyDownload.text(), 'video');
+    assert.equal(legacyDownload.status, 302);
+    assert.equal(legacyDownload.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=attachment`);
+
+    const streamLegacyDownload = await app.request(`/api/exports/${JOB_ID}/file?download=1&delivery=stream`, { headers: ownerHeaders });
+    assert.equal(streamLegacyDownload.status, 200);
+    assert.equal(streamLegacyDownload.headers.get('location'), null);
+    assert.equal(await streamLegacyDownload.text(), 'video');
 
     const legacyHead = await app.request(`/api/exports/${JOB_ID}/file`, { method: 'HEAD', headers: ownerHeaders });
     assert.equal(legacyHead.status, 200);
@@ -250,21 +261,25 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
     assert.equal(motionView.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=inline`);
 
     const motionDownload = await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: ownerHeaders });
-    assert.equal(motionDownload.status, 200);
-    assert.equal(motionDownload.headers.get('location'), null);
-    assert.equal(await motionDownload.text(), 'video');
+    assert.equal(motionDownload.status, 302);
+    assert.equal(motionDownload.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=attachment`);
+
+    const streamMotionDownload = await app.request(`/motion-api/exports/${JOB_ID}/download?delivery=stream`, { headers: ownerHeaders });
+    assert.equal(streamMotionDownload.status, 200);
+    assert.equal(streamMotionDownload.headers.get('location'), null);
+    assert.equal(await streamMotionDownload.text(), 'video');
 
     const motionFile = await app.request(`/motion-api/exports/${JOB_ID}/file`, { headers: ownerHeaders });
     assert.equal(motionFile.status, 302);
     assert.equal(motionFile.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=inline`);
 
-    assert.equal((await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: otherTenantHeaders })).status, 404);
+    assert.equal((await app.request(`/motion-api/exports/${JOB_ID}/download?delivery=stream`, { headers: otherTenantHeaders })).status, 404);
     const open = t.mock.method(storage, 'getObjectStreamIfExists', async () => null);
-    const missing = await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: ownerHeaders });
+    const missing = await app.request(`/motion-api/exports/${JOB_ID}/download?delivery=stream`, { headers: ownerHeaders });
     assert.equal(missing.status, 404);
     assert.deepEqual(await missing.json(), { error: 'Export file not found' });
     open.mock.mockImplementation(async () => { throw new Error('https://storage.example/private'); });
-    const failed = await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: ownerHeaders });
+    const failed = await app.request(`/motion-api/exports/${JOB_ID}/download?delivery=stream`, { headers: ownerHeaders });
     assert.equal(failed.status, 502);
     assert.doesNotMatch(await failed.text(), /storage.example/);
 

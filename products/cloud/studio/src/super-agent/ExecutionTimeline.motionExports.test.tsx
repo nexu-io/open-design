@@ -119,7 +119,11 @@ describe('ExecutionTimeline motion exports', () => {
   });
 });
 
-it.each(['', '/studio/_api/site'])('reports a failed export HEAD with API prefix "%s" instead of navigating to storage', async prefix => {
+it.each([
+  { desktop: false, prefix: '' },
+  { desktop: true, prefix: '' },
+  { desktop: true, prefix: '/studio/_api/site' },
+])('selects export delivery for desktop=$desktop with API prefix "$prefix"', async ({ desktop, prefix }) => {
   const { resetPublicBaseCache } = await import('../../../shared/public-base');
   const meta = document.createElement('meta');
   meta.name = 'od-public-base';
@@ -133,6 +137,7 @@ it.each(['', '/studio/_api/site'])('reports a failed export HEAD with API prefix
   const root = createRoot(host);
   const notify = vi.fn();
   const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+  if (desktop) vi.stubGlobal('__OPENMOTION_DESKTOP__', { getChromeState: vi.fn() });
   try {
     act(() => root.render(<I18nProvider initialLocale="en">
       <ArtifactDeliverableCard artifact={{ id: 'e', kind: 'motion-export', title: 'Film', jobId: 'one', createdAt: 1, updatedAt: 1 }}
@@ -140,8 +145,14 @@ it.each(['', '/studio/_api/site'])('reports a failed export HEAD with API prefix
     </I18nProvider>));
     const event = new MouseEvent('click', { bubbles: true, cancelable: true });
     await act(async () => { host.querySelector('a[download]')!.dispatchEvent(event); });
+    if (!desktop) {
+      expect(event.defaultPrevented).toBe(false);
+      expect(host.querySelector('a[download]')!.getAttribute('href')).toBe('/motion-api/exports/one/download');
+      expect(fetch).not.toHaveBeenCalled();
+      return;
+    }
     expect(event.defaultPrevented).toBe(true);
-    const url = prefix + '/motion-api/exports/one/download';
+    const url = prefix + '/motion-api/exports/one/download?delivery=stream';
     expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
     expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
     fetch.mockResolvedValue(new Response(null));
@@ -155,6 +166,7 @@ it.each(['', '/studio/_api/site'])('reports a failed export HEAD with API prefix
     meta.remove();
     resetPublicBaseCache();
     setCachedCloudDisklessMode(null);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   }
 });
