@@ -68,6 +68,7 @@ function makeTrackingSpy() {
     allowsBrowserOrigin: () => true,
     acceptBrowserBatch: () => 0,
     trackWorkCreated: () => true,
+    trackAuthJourneyStage: () => true,
     trackWorkUsableReached: () => true,
     trackTurnFinished: () => true,
     trackToolCallFinished: (_actor: unknown, props: { tool_name: string; outcome: string }) => {
