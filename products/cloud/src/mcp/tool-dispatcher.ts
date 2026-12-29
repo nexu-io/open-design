@@ -1048,7 +1048,8 @@ export class McpToolDispatcher {
         throw new CloudError('INVALID_ARGUMENT', instructions, { status: 400, applied: false });
       }
 
-      const estimate = isMediaUseTool && argsObj.action === 'estimate' && ctx.auth.entry === 'mcp' && !pilotTurn;
+      const estimate = isMediaUseTool && argsObj.action === 'estimate' && ctx.auth.entry === 'mcp'
+        && this.config.APP_PRODUCT === 'opengame' && ctx.auth.authMethod !== 'pilot_turn';
       if (estimate) validateMediaQuote(argsObj);
       else validateInput(definition.inputSchema, argsObj);
       accepted = true;

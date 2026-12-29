@@ -21,7 +21,9 @@ const paidQuote = z.object({
   quote_expires_at: z.iso.datetime({ offset: true }).optional(),
   quote_id: z.string().trim().min(1).max(128).optional(),
 }).refine(quote => [quote.min_credits, quote.max_credits].every(bound => bound === undefined || bound === quote.credits))
-  .refine(quote => quote.exact || quote.is_estimate === true || (quote.is_estimate === undefined && quote.range === false));
+  .refine(quote => quote.exact
+    ? quote.is_estimate !== true
+    : quote.is_estimate === true || (quote.is_estimate === undefined && quote.range === false));
 
 // Only price fields represented by the estimate protocol or known to leave its units unchanged.
 // Validate resolved defaults too. In particular, raw asset IDs must never stand in for pinned inputs.
@@ -78,8 +80,15 @@ export function assertQuotableAudioToggle(model: Model, parameters: Record<strin
   }
 }
 
+export const modesByModality = {
+  image: ['text-to-image'],
+  video: ['text-to-video', 'image-to-video'],
+  audio: ['text-to-audio', 'text-to-speech'],
+};
+
 function pricingSpec(input: MediaQuoteInput, parameters: Record<string, unknown>) {
   const { model, references, prompt, mode } = input;
+  if (!modesByModality[model.modality].includes(mode)) throw quoteUnavailable();
   const spec: Record<string, unknown> = { model: model.modelId };
   if (model.modality === 'audio') {
     const kind = mode === 'text-to-speech' ? 'speech' : isSfxModel(model) ? 'sfx' : 'music';

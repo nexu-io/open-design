@@ -62,6 +62,7 @@ test('exact pricing uses the authenticated workspace gateway, strips user input 
 test('rejects incomplete, stale, mismatched, approximate, zero, unsafe and unscoped prices without guessing', async () => {
   const unavailable = (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable';
   for (const raw of [
+    { ...quote, is_estimate: true },
     {}, { credits: 55 }, { ...quote, exact: false }, { ...quote, range: true }, { ...quote, workspace_id: 'other' },
     { ...quote, model: 'other' }, { ...quote, quote_expires_at: '2020-01-01T00:00:00Z' }, { ...quote, quote_expires_at: 'bad' },
     ...[0, -1, 1.5, '12', null, Number.MAX_SAFE_INTEGER + 1].map(credits => ({ ...quote, credits })),
@@ -214,6 +215,7 @@ test('rejects unpriced defaults, nested options and ambiguous usage before prici
     input('mock-image-1', { web_search: 'true' }),
     { ...video, model: { ...video.model, defaults: { generate_audio: false }, nativeOptions: { supports_audio_toggle: false } } },
     { ...video, references: [{ modality: 'image' }, { modality: 'image' }] },
+    { ...video, mode: 'text-to-speech' },
     { ...sound, mode: 'text-to-speech' },
     { ...sfx, parameters: { duration_seconds: 1.5 } },
     { ...sfx, parameters: { duration_seconds: 3, loop: true } },

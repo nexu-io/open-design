@@ -247,6 +247,7 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     Object.assign(f.gateway, { estimateMedia });
     for (const input of [
       { ...image, prompt: '  ' }, { ...image, model: 'missing' }, { ...image, parameters: { aspect_ratio: '5:2' } },
+      { ...video, mode: 'text-to-speech' }, { ...image, mode: 'text-to-video' }, { ...audio, mode: 'text-to-image' },
       { ...video, parameters: { duration: 9 } }, { ...audio, parameters: { duration: -1 } },
       { ...image, references: [{ assetId: randomUUID(), versionId: randomUUID() }] },
       { ...image, references: [{ assetId: randomUUID(), versionId: randomUUID(), role: 'first_frame' }] },
@@ -260,6 +261,19 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     }
     assert.equal(estimateMedia.mock.callCount(), 0);
     assert.equal(f.pgClient.rows('jobs').length, 0);
+  });
+
+  it('MCP quote rejects direct estimates outside hosted OpenGame like any unsupported action', async t => {
+    const f = createFixture({ config: { APP_PRODUCT: 'openmotion', AUTH_MODE: 'oidc' } });
+    const actor = await connect(f, 'team-a');
+    const estimateMedia = t.mock.fn(async () => ({ exact: true, credits: 50 }));
+    Object.assign(f.gateway, { estimateMedia });
+    const unsupported = await actor.quote({ ...image, action: 'unknown' });
+    const result = await actor.quote(image);
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent.error.code, unsupported.structuredContent.error.code);
+    assert.match(result.structuredContent.error.message, /action/i);
+    assert.equal(estimateMedia.mock.callCount(), 0);
   });
 
   it('MCP quote enforces generation scopes, current membership, workspace binding and safe failure responses', async t => {

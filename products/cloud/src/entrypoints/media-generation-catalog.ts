@@ -2,7 +2,7 @@ import type { Model, Modality } from '../../shared/gateway.ts';
 import { modelCapabilities } from '../../shared/model-capabilities.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
-import { quoteUnavailable } from '../services/media-quote.ts';
+import { modesByModality, quoteUnavailable } from '../services/media-quote.ts';
 import { gatewayCallContextFromAuth, type PlatformModelGateway } from '../services/model-gateway.ts';
 import { resolveGenerationModeAndModel, type ResolvedGenerationMode } from './media-job-response.ts';
 
@@ -18,6 +18,11 @@ export async function resolveGenerationCatalog(input: {
   quoting: boolean;
 }) {
   const { gateway, auth, modality, requestedMode, modelId, resolvedRefs, parameters, hasVideoImageInputs, quoting } = input;
+  if (!modesByModality[modality].includes(requestedMode)) {
+    throw new CloudError('INVALID_ARGUMENT', `For ${modality}, use mode ${modesByModality[modality].join(' or ')}.`, {
+      status: 400, applied: false,
+    });
+  }
   let cachedCatalogModels: Model[] | null = null;
   const loadCatalogModels = async (propagateError = false): Promise<Model[]> => {
     if (cachedCatalogModels !== null) return cachedCatalogModels;
