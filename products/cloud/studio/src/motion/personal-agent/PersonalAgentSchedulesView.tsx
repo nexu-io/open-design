@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import {
@@ -13,6 +13,7 @@ import { Select } from '../../components/ui/Select';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { useVisibleDrawerTab } from './useVisibleDrawerTab';
 import { localizeScheduleTask } from './personalAgentHelpers';
 
 type ScheduleFilterTab = 'suggested' | 'active' | 'paused' | 'completed';
@@ -75,6 +76,9 @@ export function PersonalAgentSchedulesView({
   const [cadence, setCadence] = useState<PersonalAgentScheduleCadence>('daily');
   const [kind, setKind] = useState<PersonalAgentScheduleKind>('briefing');
   const [submitting, setSubmitting] = useState(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+
+  useVisibleDrawerTab(filtersRef, filterTab);
 
   const addedPresetIds = useMemo(
     () => new Set(schedules.map((s) => s.presetId).filter((x): x is string => Boolean(x))),
@@ -152,25 +156,44 @@ export function PersonalAgentSchedulesView({
   return (
     <div className="om-pa-view-scroll">
       <div className="om-pa-view-column">
+        {cloudNotice}
+
         <div className="om-pa-view-head">
-          <div className="om-pa-view-head-copy">
-            <h2 className="om-title om-pa-view-title">{t('Follow up')}</h2>
-            <p className="om-muted om-pa-view-sub">{t('Tell me what matters and I will keep track')}</p>
+          <div ref={filtersRef} className="om-pa-filter-pills" role="tablist" aria-label={t('Follow up')}>
+            {([
+              { id: 'suggested', label: t('Suggested'), count: RECOMMENDED_SCHEDULE_PRESETS.length },
+              { id: 'active', label: t('In progress'), count: activeCount },
+              { id: 'paused', label: t('Paused'), count: pausedCount },
+              { id: 'completed', label: t('Past runs'), count: completedCount },
+            ] as const).map((tab) => (
+              <Button
+                key={tab.id}
+                variant="plain"
+                type="button"
+                role="tab"
+                aria-selected={filterTab === tab.id}
+                className="om-pa-filter-pill"
+                data-active={filterTab === tab.id ? 'true' : undefined}
+                onClick={() => setFilterTab(tab.id)}
+              >
+                <span>{tab.label}</span>
+                {tab.count > 0 && <span className="om-pa-filter-count">{tab.count}</span>}
+              </Button>
+            ))}
           </div>
           <Tooltip label={t('New follow-up')} description={t('Create a recurring check-in, digest, or creative task')} side="bottom">
             <Button
               variant="plain"
               type="button"
               className="om-pa-banner-cta"
+              aria-expanded={createOpen}
               onClick={() => setCreateOpen(!createOpen)}
             >
               <RemixIcon name={createOpen ? 'close-line' : 'add-line'} size={14} />
-              <span>{t('New follow-up')}</span>
+              <span className="truncate">{t('New follow-up')}</span>
             </Button>
           </Tooltip>
         </div>
-
-        {cloudNotice}
 
         {createOpen && (
           <form className="om-pa-sched-sheet" onSubmit={(e) => void handleSubmit(e)}>
@@ -230,29 +253,6 @@ export function PersonalAgentSchedulesView({
             </div>
           </form>
         )}
-
-        <div className="om-pa-filter-pills" role="tablist">
-          {([
-            { id: 'suggested', label: t('Suggested'), count: RECOMMENDED_SCHEDULE_PRESETS.length },
-            { id: 'active', label: t('In progress'), count: activeCount },
-            { id: 'paused', label: t('Paused'), count: pausedCount },
-            { id: 'completed', label: t('Past runs'), count: completedCount },
-          ] as const).map((tab) => (
-            <Button
-              key={tab.id}
-              variant="plain"
-              type="button"
-              role="tab"
-              aria-selected={filterTab === tab.id}
-              className="om-pa-filter-pill"
-              data-active={filterTab === tab.id ? 'true' : undefined}
-              onClick={() => setFilterTab(tab.id)}
-            >
-              <span>{tab.label}</span>
-              {tab.count > 0 && <span className="om-pa-filter-count">{tab.count}</span>}
-            </Button>
-          ))}
-        </div>
 
         {filterTab === 'suggested' ? (
           <div className="om-pa-sched-list">

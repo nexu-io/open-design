@@ -1,5 +1,7 @@
 {
   "zh-CN": {
+    "Private preview unavailable.": "无法打开私密预览。",
+    "Allow pop-ups and try again.": "请允许弹出窗口后重试。",
     "About this HTML work & FAQ": "作品介绍与常见问题",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "可在 OpenDesign 中直接预览的交互式 HTML 作品。",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML 社区 — 免费 HTML 在线托管与互动作品广场",
@@ -352,6 +354,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "在 OpenDesign Explore 看看“{title}”"
   },
   "ja": {
+    "Private preview unavailable.": "非公開プレビューを開けません。",
+    "Allow pop-ups and try again.": "ポップアップを許可して再試行してください。",
     "About this HTML work & FAQ": "作品紹介とよくある質問",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "OpenDesign のブラウザー上ですぐにプレビューできるインタラクティブな HTML 作品です。",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML コミュニティ — 無料 HTML ホスティングとインタラクティブ作品",
@@ -704,6 +708,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "OpenDesign Explore の「{title}」をチェック"
   },
   "ko": {
+    "Private preview unavailable.": "비공개 미리보기를 열 수 없습니다.",
+    "Allow pop-ups and try again.": "팝업을 허용하고 다시 시도하세요.",
     "About this HTML work & FAQ": "작품 소개 및 자주 묻는 질문",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "OpenDesign에서 브라우저로 바로 미리 볼 수 있는 인터랙티브 HTML 작품입니다.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML 커뮤니티 — 무료 HTML 호스팅 및 인터랙티브 작품",
@@ -1056,6 +1062,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "OpenDesign Explore에서 \"{title}\" 확인하기"
   },
   "de": {
+    "Private preview unavailable.": "Private Vorschau nicht verfügbar.",
+    "Allow pop-ups and try again.": "Erlaube Pop-ups und versuche es erneut.",
     "About this HTML work & FAQ": "Über dieses HTML-Projekt und häufige Fragen",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Interaktives HTML-Projekt mit direkter Browservorschau auf OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML-Community — Kostenloses HTML-Hosting & interaktive Werke",
@@ -1408,6 +1416,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "Schau dir „{title}“ auf OpenDesign Explore an"
   },
   "fr": {
+    "Private preview unavailable.": "Aperçu privé indisponible.",
+    "Allow pop-ups and try again.": "Autorisez les fenêtres contextuelles et réessayez.",
     "About this HTML work & FAQ": "Présentation de cette création HTML et FAQ",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Création HTML interactive à prévisualiser directement dans le navigateur sur OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Communauté HTML OpenDesign — Hébergement HTML gratuit et créations interactives",
@@ -1760,6 +1770,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "Découvrez « {title} » sur OpenDesign Explore"
   },
   "ru": {
+    "Private preview unavailable.": "Приватный просмотр недоступен.",
+    "Allow pop-ups and try again.": "Разрешите всплывающие окна и повторите попытку.",
     "About this HTML work & FAQ": "Об этой HTML-работе и частые вопросы",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Интерактивная HTML-работа с мгновенным просмотром в браузере на OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "HTML-сообщество OpenDesign — Бесплатный хостинг HTML и интерактивные проекты",
@@ -2112,6 +2124,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "Посмотрите «{title}» на OpenDesign Explore"
   },
   "es": {
+    "Private preview unavailable.": "Vista previa privada no disponible.",
+    "Allow pop-ups and try again.": "Permite las ventanas emergentes e inténtalo de nuevo.",
     "About this HTML work & FAQ": "Acerca de esta obra HTML y preguntas frecuentes",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Creación HTML interactiva con vista previa instantánea en el navegador en OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Comunidad HTML de OpenDesign — Hosting HTML gratuito y creaciones interactivas",
@@ -2464,6 +2478,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "Descubre «{title}» en OpenDesign Explore"
   },
   "pt-BR": {
+    "Private preview unavailable.": "Prévia privada indisponível.",
+    "Allow pop-ups and try again.": "Permita pop-ups e tente novamente.",
     "About this HTML work & FAQ": "Sobre esta criação HTML e perguntas frequentes",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Criação HTML interativa com prévia instantânea no navegador pelo OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Comunidade HTML OpenDesign — Hospedagem HTML gratuita e criações interativas",
@@ -2816,6 +2832,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "Confira \"{title}\" no OpenDesign Explore"
   },
   "it": {
+    "Private preview unavailable.": "Anteprima privata non disponibile.",
+    "Allow pop-ups and try again.": "Consenti i popup e riprova.",
     "About this HTML work & FAQ": "Informazioni sul progetto HTML e domande frequenti",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Creazione HTML interattiva con anteprima immediata nel browser su OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Community HTML OpenDesign — Hosting HTML gratuito e creazioni interattive",
@@ -3168,6 +3186,8 @@
     "Check out \"{title}\" on OpenDesign Explore": "Scopri \"{title}\" su OpenDesign Explore"
   },
   "tr": {
+    "Private preview unavailable.": "Özel önizleme kullanılamıyor.",
+    "Allow pop-ups and try again.": "Açılır pencerelere izin verip tekrar deneyin.",
     "About this HTML work & FAQ": "Bu HTML çalışması ve sık sorulan sorular",
     "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "OpenDesign üzerinde tarayıcıda anında önizlenebilen etkileşimli HTML çalışması.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML Topluluğu — Ücretsiz HTML Barındırma ve Etkileşimli Çalışmalar",

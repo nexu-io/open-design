@@ -23,6 +23,7 @@ export const RESERVED_BACKEND_PREFIXES = [
   '/design-system',
   '/web',
   '/opentv-app',
+  '/workflow-apps-ui',
   '/.well-known',
   '/__hyperframes_config',
 ] as const;

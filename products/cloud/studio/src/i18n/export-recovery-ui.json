@@ -25,7 +25,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "原任务当前未运行。新导出会保留这条待核对记录。",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "未找到对应任务。请先复制诊断，再刷新编辑器后重新导出。",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "未找到对应任务。可复制诊断、移除该记录或直接发起新导出。",
-    "Reload editor": "刷新编辑器"
+    "Reload editor": "刷新编辑器",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "此版本多次导出失败。请修改并保存项目，或在 {time} 后重试。",
+    "Exports are temporarily paused. Try again after {time}.": "导出已暂时停用，请在 {time} 后重试。",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "请使用服务端导出 GIF，帧率设为 1–240 fps，循环次数设为 0 到 65535 的整数。"
   },
   "ja": {
     "Export completed": "書き出し完了",
@@ -53,7 +56,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "元のタスクは現在実行されていません。新しく書き出しても、この未確認の記録は保持されます。",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "対応するタスクが見つかりません。診断情報をコピーし、エディターを再読み込みしてから再度書き出してください。",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "対応するタスクが見つかりません。診断情報をコピーするか、この記録を削除して新しい書き出しを開始してください。",
-    "Reload editor": "エディターを再読み込み"
+    "Reload editor": "エディターを再読み込み",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "このバージョンの書き出しに何度も失敗しました。変更を保存するか、{time} 以降に再試行してください。",
+    "Exports are temporarily paused. Try again after {time}.": "書き出しを一時停止しています。{time} 以降に再試行してください。",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "GIF はサーバーで書き出してください。フレームレートは 1～240 fps、ループ回数は 0～65535 の整数にしてください。"
   },
   "ko": {
     "Export completed": "내보내기 완료",
@@ -81,7 +87,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "원래 작업은 현재 실행 중이 아닙니다. 새로 내보내도 이 미확인 기록은 유지됩니다.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "일치하는 작업을 찾지 못했습니다. 진단 정보를 복사한 다음 편집기를 새로고침하고 다시 내보내세요.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "일치하는 작업을 찾지 못했습니다. 진단 정보를 복사하거나 이 기록을 제거하고 새 내보내기를 시작하세요.",
-    "Reload editor": "편집기 새로고침"
+    "Reload editor": "편집기 새로고침",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "이 버전의 내보내기가 여러 번 실패했습니다. 변경 사항을 저장하거나 {time} 이후에 다시 시도하세요.",
+    "Exports are temporarily paused. Try again after {time}.": "내보내기가 일시 중지되었습니다. {time} 이후에 다시 시도하세요.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "GIF는 서버에서 내보내세요. 프레임 속도는 1~240fps, 반복 횟수는 0~65535 사이의 정수로 설정하세요."
   },
   "de": {
     "Export completed": "Export abgeschlossen",
@@ -109,7 +118,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "Der ursprüngliche Auftrag läuft derzeit nicht. Ein neuer Export behält diesen ungeklärten Eintrag bei.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "Kein passender Auftrag gefunden. Kopieren Sie die Diagnosedaten und laden Sie den Editor vor einem neuen Export neu.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "Kein passender Auftrag gefunden. Kopieren Sie die Diagnosedaten, entfernen Sie diesen Eintrag oder starten Sie einen neuen Export.",
-    "Reload editor": "Editor neu laden"
+    "Reload editor": "Editor neu laden",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "Der Export dieser Version ist mehrfach fehlgeschlagen. Speichere deine Änderungen oder versuche es nach {time} erneut.",
+    "Exports are temporarily paused. Try again after {time}.": "Exporte sind vorübergehend pausiert. Versuche es nach {time} erneut.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "Exportiere GIFs auf dem Server mit 1–240 fps und einer ganzzahligen Wiederholungszahl von 0 bis 65535."
   },
   "fr": {
     "Export completed": "Export terminé",
@@ -137,7 +149,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "La tâche initiale ne s’exécute plus. Une nouvelle exportation conserve cet enregistrement au résultat inconnu.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "Aucune tâche correspondante trouvée. Copiez les diagnostics, puis rechargez l’éditeur avant de réexporter.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "Aucune tâche correspondante trouvée. Copiez les diagnostics, supprimez cet enregistrement ou lancez une nouvelle exportation.",
-    "Reload editor": "Recharger l’éditeur"
+    "Reload editor": "Recharger l’éditeur",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "L’export de cette version a échoué plusieurs fois. Enregistrez vos modifications ou réessayez après {time}.",
+    "Exports are temporarily paused. Try again after {time}.": "Les exports sont temporairement suspendus. Réessayez après {time}.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "Exportez le GIF sur le serveur avec 1 à 240 images par seconde et un nombre entier de boucles entre 0 et 65535."
   },
   "ru": {
     "Export completed": "Экспорт завершён",
@@ -165,7 +180,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "Исходная задача сейчас не выполняется. Новый экспорт сохранит эту запись с неизвестным результатом.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "Соответствующая задача не найдена. Скопируйте диагностику и перезагрузите редактор перед повторным экспортом.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "Соответствующая задача не найдена. Скопируйте диагностику, удалите эту запись или запустите новый экспорт.",
-    "Reload editor": "Перезагрузить редактор"
+    "Reload editor": "Перезагрузить редактор",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "Не удалось экспортировать эту версию после нескольких попыток. Сохраните изменения или повторите попытку после {time}.",
+    "Exports are temporarily paused. Try again after {time}.": "Экспорт временно приостановлен. Повторите попытку после {time}.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "Экспортируйте GIF на сервере с частотой 1–240 кадров/с и целым числом повторов от 0 до 65535."
   },
   "es": {
     "Export completed": "Exportación completada",
@@ -193,7 +211,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "La tarea original no está en ejecución. Una nueva exportación conserva este registro de resultado desconocido.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "No se encontró la tarea correspondiente. Copia el diagnóstico y recarga el editor antes de volver a exportar.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "No se encontró la tarea correspondiente. Copia el diagnóstico, elimina este registro o inicia una nueva exportación.",
-    "Reload editor": "Recargar editor"
+    "Reload editor": "Recargar editor",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "La exportación de esta versión ha fallado varias veces. Guarda los cambios o vuelve a intentarlo después de las {time}.",
+    "Exports are temporarily paused. Try again after {time}.": "Las exportaciones están en pausa. Vuelve a intentarlo después de las {time}.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "Exporta el GIF en el servidor con 1–240 fps y un número entero de repeticiones de 0 a 65535."
   },
   "pt-BR": {
     "Export completed": "Exportação concluída",
@@ -221,7 +242,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "A tarefa original não está em execução. Uma nova exportação mantém este registro com resultado desconhecido.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "Nenhuma tarefa correspondente foi encontrada. Copie o diagnóstico e recarregue o editor antes de exportar novamente.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "Nenhuma tarefa correspondente foi encontrada. Copie o diagnóstico, remova este registro ou inicie uma nova exportação.",
-    "Reload editor": "Recarregar editor"
+    "Reload editor": "Recarregar editor",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "A exportação desta versão falhou várias vezes. Salve suas alterações ou tente novamente após {time}.",
+    "Exports are temporarily paused. Try again after {time}.": "As exportações estão temporariamente pausadas. Tente novamente após {time}.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "Exporte o GIF no servidor com 1–240 fps e um número inteiro de repetições entre 0 e 65535."
   },
   "it": {
     "Export completed": "Esportazione completata",
@@ -249,7 +273,10 @@
     "No active worker is attached. A new export keeps this unknown record.": "Il lavoro originale non è attualmente in esecuzione. Una nuova esportazione conserva questo risultato non confermato.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "Nessun lavoro corrispondente trovato. Copia la diagnostica e ricarica l’editor prima di esportare di nuovo.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "Nessun lavoro corrispondente trovato. Copia la diagnostica, rimuovi questo elemento o avvia una nuova esportazione.",
-    "Reload editor": "Ricarica editor"
+    "Reload editor": "Ricarica editor",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "L’esportazione di questa versione è fallita più volte. Salva le modifiche o riprova dopo le {time}.",
+    "Exports are temporarily paused. Try again after {time}.": "Le esportazioni sono temporaneamente sospese. Riprova dopo le {time}.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "Esporta la GIF sul server a 1–240 fps con un numero intero di ripetizioni tra 0 e 65535."
   },
   "tr": {
     "Export completed": "Dışa aktarma tamamlandı",
@@ -277,6 +304,9 @@
     "No active worker is attached. A new export keeps this unknown record.": "Önceki görev şu anda çalışmıyor. Yeni bir dışa aktarma, sonucu belirsiz bu kaydı korur.",
     "No matching task was found. Copy diagnostics, then reload the editor before exporting again.": "Eşleşen görev bulunamadı. Tanılama bilgilerini kopyalayın, ardından yeniden dışa aktarmadan önce düzenleyiciyi yenileyin.",
     "No matching task was found. Copy diagnostics, remove this record, or start a new export.": "Eşleşen görev bulunamadı. Tanılama bilgilerini kopyalayın, bu kaydı kaldırın veya yeni bir dışa aktarma başlatın.",
-    "Reload editor": "Düzenleyiciyi yenile"
+    "Reload editor": "Düzenleyiciyi yenile",
+    "This version failed repeatedly. Save your changes or retry after {time}.": "Bu sürümün dışa aktarımı birkaç kez başarısız oldu. Değişiklikleri kaydedin veya {time} sonrasında tekrar deneyin.",
+    "Exports are temporarily paused. Try again after {time}.": "Dışa aktarma geçici olarak duraklatıldı. {time} sonrasında tekrar deneyin.",
+    "Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.": "GIF dosyasını sunucuda 1–240 fps ve 0 ile 65535 arasında bir tam sayı döngü sayısıyla dışa aktarın."
   }
 }
