@@ -1,0 +1,153 @@
+name: opengame-checks
+
+# GitHub ignores workflows inside products/opengame/. This runs the parts of
+# products/opengame/.github/workflows/ci.yml that need no private packages.
+on:
+  push:
+    branches: [next]
+    paths: ["products/opengame/**", ".github/workflows/opengame-checks.yml"]
+  pull_request:
+    branches: [next]
+    paths: ["products/opengame/**", ".github/workflows/opengame-checks.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: opengame-checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: products/opengame
+
+jobs:
+  policy:
+    name: OpenGame source policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/opengame/.node-version
+          package-manager-cache: false
+      - name: Check templates, storage and the game SDK baseline
+        run: |
+          node scripts/game-template-publication.ts --check-edits
+          node scripts/check-game-template-sdk.ts
+          node --experimental-strip-types scripts/check-skills-v2.ts
+          npm run templates:check -- --final-tree
+          npm run storage:check -- --final-tree
+      - name: Test repository policy
+        run: |
+          node --test tests/repository-storage.test.ts tests/media-transfer.test.ts tests/repository-publication.test.ts
+          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/daily-policy.test.mjs
+          node --test tests/publish-template-catalog.test.mjs tests/publish-source-update.test.mjs
+          node --test --test-skip-pattern="^the scanner opens the nested application" tests/release-scan.test.mjs
+      - name: Scan tracked source for secrets
+        run: |
+          node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
+          node .github/scripts/motion-scan.mjs source . "$RUNNER_TEMP/source-scan.json" "$RUNNER_TEMP/scanner/gitleaks"
+
+  opentv:
+    name: OpenTV cloud checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/opengame/.node-version
+          package-manager-cache: false
+      - name: Check service and web types, then test
+        run: |
+          npm --prefix services/opentv-api ci --no-fund --no-audit --ignore-scripts
+          # As in deploy/Dockerfile.opentv: packages/opentv-shared finds zod without a root install.
+          ln -sfn "$PWD/services/opentv-api/node_modules" node_modules
+          npm run typecheck:opentv:cloud
+          npm run test:opentv:cloud
+          ./services/opentv-api/node_modules/.bin/tsc -p packages/opentv-studio/web/tsconfig.json --noEmit
+          node --experimental-strip-types --test packages/opentv-studio/tests/super-agent-handoff.test.ts packages/opentv-studio/tests/cloud-features-multicanvas.test.ts
+      - name: Lint icons and changed UI files
+        run: |
+          npm --prefix packages/opentv-studio ci --no-fund --no-audit --ignore-scripts
+          npm --prefix packages/opentv-studio run lint:icons
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            npm --prefix packages/opentv-studio run lint:ui -- --base "$(git rev-parse HEAD^1)" --head HEAD --github-annotations
+          fi
+
+  migrations:
+    name: Design and TV migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: atlas_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d atlas_dev"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            products/opengame/services/opendesign-api/migrations
+            products/opengame/services/opentv-api/server/db/migrations
+      - name: Validate and lint both SQL histories with Atlas v1.2.0
+        env:
+          ATLAS_NO_UPDATE_NOTIFIER: "true"
+          DEV_URL: postgres://postgres:postgres@127.0.0.1:5432/atlas_dev?sslmode=disable
+        run: |
+          atlas="$RUNNER_TEMP/atlas"
+          curl -fsSL --retry 3 https://atlasbinaries.com/atlas/atlas-community-linux-amd64-v1.2.0 -o "$atlas"
+          echo "19a1f09eaa5469011d2cfb07cd8bdcaa5bb39fbf7c31bd63a60ba9d9aa7f562d  $atlas" | sha256sum -c -
+          chmod 0555 "$atlas"
+          for dir in services/opendesign-api/migrations services/opentv-api/server/db/migrations; do
+            "$atlas" migrate validate --dir "file://$dir"
+            "$atlas" migrate lint --dir "file://$dir" --dev-url "$DEV_URL" --latest 1
+          done
+
+  windows-shim:
+    name: Windows cmd-shim check
+    runs-on: windows-2025
+    timeout-minutes: 7
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /products/opengame/gateway/
+            /products/opengame/shared/
+            /products/opengame/tracking/
+            /products/opengame/tests/agent-cmd-shim.test.ts
+            /products/opengame/.node-version
+            /products/opengame/package.json
+            /products/opengame/package-lock.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/opengame/.node-version
+          package-manager-cache: false
+      - name: Check real batch argument handling and shim resolution
+        run: node --experimental-strip-types --test tests/agent-cmd-shim.test.ts
