@@ -9,6 +9,7 @@ import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { claimHostedPopup } from '../utils/hostedPopup';
 import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { isDesktopApp } from '../utils/platformHost';
+import { localPreferences } from '../../../packages/opentv-studio/web/src/store/preferences';
 import { findScenario } from '../../../shared/scenarios';
 import { STUDIO_DRAFT_OWNER_KEY } from '../../../shared/draft-carry';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
@@ -870,6 +871,53 @@ it.each(otherInputs.flatMap(([path, selector]) => [false, true].map(desktop => (
     expect.soft(storedText(), 'next account storage').toEqual([]);
   },
 );
+
+const progressKey = 'homeDraft.interactive.story';
+it.each([false, true])('asks about saved Film & Drama text and removes it after sign-out (desktop=%s)', async desktop => {
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const drafts = localPreferences();
+  drafts.set('homeDraft', 'Work in progress');
+  drafts.set(progressKey, '{"scene":2}');
+  await mount(editors[0], desktop);
+  // Text typed before sign-in and playback progress are not this account's unsent content.
+  await expectSignout(false, false);
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  logout.mockClear();
+  account = ada;
+  setCloudAuthHint('authenticated');
+  resetAccountSummaryCacheForTest();
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const key = 'homeDraft.' + JSON.stringify(['ada', 'ws']);
+  drafts.set(key, 'Work in progress');
+  await mount(editors[0], desktop);
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  expect(drafts.get(key)).toBe('Work in progress');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  expect.soft(storedText()).toEqual([]);
+  expect.soft(drafts.get(progressKey)).toBe('{"scene":2}');
+});
+
+it.each([false, true])('replaces the Film & Drama page after sign-out (desktop=%s)', async desktop => {
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(() => {});
+  const frame = await mount(['/studios/tv', '.om-tv-studio-frame'], desktop) as HTMLIFrameElement;
+  await act(async () => window.dispatchEvent(new MessageEvent('message', {
+    source: frame.contentWindow, origin: location.origin, data: { type: 'opentv:draft', source: 'home', unsent: true },
+  })));
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  expect(host.querySelector('.om-tv-studio-frame')).toBe(frame);
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  expect(frame.isConnected).toBe(false);
+});
 
 it('retires queued prompts, saved workflow inputs and login drafts even when their pages are closed', async () => {
   setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });

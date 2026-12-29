@@ -529,6 +529,12 @@ export interface TvStudioAuthRequiredMessage {
   returnPath?: string;
 }
 
+export interface TvStudioDraftMessage {
+  type: 'opentv:draft';
+  source: 'home' | 'adapt';
+  unsent: boolean;
+}
+
 export interface TvStudioNavigateMessage {
   type: 'opentv:navigate';
   path: string;
@@ -554,6 +560,7 @@ export interface TvStudioSuperAgentLaunchMessage {
 export type TvStudioEmbedMessage =
   | TvStudioHostSyncMessage
   | TvStudioAuthRequiredMessage
+  | TvStudioDraftMessage
   | TvStudioNavigateMessage
   | TvStudioRouteMessage
   | TvStudioSuperAgentLaunchMessage;
