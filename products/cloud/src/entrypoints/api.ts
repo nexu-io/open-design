@@ -4094,7 +4094,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     app.route('/share/game', publicPreviewRoutes('game', publication, appOriginUrl.origin, { ...sharePreviewTrackingOptions, analyticsEndpoint: gameRuntimeAnalytics?.relayUrl }));
   }
 
-  if (htmlCommunityService.reviewerPreview && previewHostIsolationEnabled) {
+  if (htmlCommunityService.isolatedPreview && previewHostIsolationEnabled) {
     app.route(reviewPath, reviewerPreviewRoutes(htmlCommunityService, config.TRUST_PROXY_HOPS));
   }
 

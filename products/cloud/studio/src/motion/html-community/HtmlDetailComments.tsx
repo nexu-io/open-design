@@ -1,3 +1,4 @@
+import { isPrivateUpload } from './useAuthorPreview';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { Fragment, useEffect, useMemo, useState, type RefObject } from 'react';
@@ -116,7 +117,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
   const shareOnXTarget = activeItem && isVisibleInPublicHtmlCommunity(activeItem)
     ? `${window.location.origin}${localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id)}`
     : fullShareUrl;
-  const shareOnXHref = activeItem && /^https?:\/\//i.test(shareOnXTarget)
+  const shareOnXHref = !isPrivateUpload(activeItem) && activeItem && /^https?:\/\//i.test(shareOnXTarget)
     ? buildShareOnXUrl(shareOnXTarget, t('Check out "{title}" on OpenDesign Explore', { title: localizedTitle }))
     : null;
   const canDownloadHtml = Boolean(
@@ -272,13 +273,13 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                   onClick={pin.onTogglePinMode} icon={<RemixIcon name="chat-1-line" size={15} />}
                 />
               </Tooltip>
-              <Tooltip label={t(copied ? 'Copied' : 'Copy link')}>
+              {!isPrivateUpload(activeItem) && <Tooltip label={t(copied ? 'Copied' : 'Copy link')}>
                 <IconButton
                   type="button" size="sm" variant="plain" className="om-html-detail-icon-action"
                   data-active={copied || undefined} aria-label={t(copied ? 'Copied' : 'Copy link')}
                   onClick={onCopyShareUrl} icon={<RemixIcon name={copied ? 'check-line' : 'link'} size={15} />}
                 />
-              </Tooltip>
+              </Tooltip>}
             </div>
 
             {(shareOnXHref || canDownloadHtml || activeItem.sourceRepoUrl) && (
