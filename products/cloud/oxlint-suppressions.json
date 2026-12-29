@@ -11065,9 +11065,6 @@
     }
   },
   "studio/src/super-agent/HomeTemplateGallery.test.tsx": {
-    "od/no-api-path-literal": {
-      "count": 1
-    },
     "od/no-window-bus": {
       "count": 2
     }
@@ -11454,11 +11451,6 @@
     },
     "unicorn/no-useless-fallback-in-spread": {
       "count": 1
-    }
-  },
-  "studio/src/super-agent/homeFeaturedMedia.ts": {
-    "od/no-cjk-literal": {
-      "count": 4
     }
   },
   "studio/src/super-agent/launchHost.ts": {
@@ -12627,7 +12619,7 @@
   },
   "studio/vite.config.ts": {
     "od/no-process-env": {
-      "count": 3
+      "count": 2
     },
     "od/no-product-token": {
       "count": 19
