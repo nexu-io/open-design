@@ -54,7 +54,7 @@ for (const decision of ['approved', 'rejected', 'taken_down'] as const) {
 test('an old card never shows a title saved after the reviewed version', pgOnly, async t => {
   const rename = async (h: Awaited<ReturnType<typeof pgReview>>, id: string, title: string) => {
     const current = (await h.store.getSubmission(id))!;
-    await h.store.upsertSubmission({ ...current, title, visibility: 'private', updatedAt: current.updatedAt + 1 });
+    await h.store.upsertSubmission({ ...current, expected: current, title, visibility: 'private', updatedAt: current.updatedAt + 1 });
   };
   const hidden = 'Unreleased private name';
 
