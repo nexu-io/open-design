@@ -281,13 +281,15 @@ describe('Studio UI layout regressions', () => {
     expect(extras).toMatch(/\.om-pa-im-card\s*\{[^}]*var\(--om-pa-onboarding-max-width\)/);
   });
 
-  it('reserves only the group gap for hover actions and keeps touch controls in flow', () => {
+  it('aligns grouped actions with their bubbles and reserves space for reactions and touch controls', () => {
     const core = readStudioCss('./personal-agent/personalAgentCore.css');
     const grouped = core.match(
-      /@media \(hover: hover\)\s*\{\s*\.om-pa-msg-row\[data-grouped-next='true'\]\s*\{([^}]+)\}/,
+      /@media \(hover: hover\)\s*\{\s*\.om-pa-msg-row\[data-grouped-next='true'\]:not\(:has\(\.om-pa-msg-reactions\)\)\s*\{([^}]+)\}/,
     )?.[1];
     expect(grouped).toContain('grid-template-rows: auto auto var(--motion-space-8);');
     expect(grouped).toContain('row-gap: 0;');
+    expect(core).toMatch(/\.om-pa-msg-row\[data-grouped-next='true'\] \.om-pa-msg-rail\s*\{[^}]*justify-self: start;/);
+    expect(core).toMatch(/\.om-pa-msg-row\[data-grouped-next='true'\]\[data-role='user'\] \.om-pa-msg-rail\s*\{[^}]*justify-self: end;/);
     expect(core).toMatch(/@media \(hover: none\)[\s\S]*?\.om-pa-msg-rail\s*\{\s*pointer-events: auto;/);
   });
 
