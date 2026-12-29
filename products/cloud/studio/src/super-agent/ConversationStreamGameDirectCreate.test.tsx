@@ -14,6 +14,7 @@ import { bundledCommunityItems } from '../motion/game/gameCommunityFeedData';
 import * as trackingV2 from '../motion/trackingV2';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
+import { preloadConversationPromptEditor } from './DeferredPromptEditor';
 import { preloadModeResourceShowcase, ConversationStream } from './ConversationStream';
 
 const uploadFile = vi.hoisted(() => vi.fn());
@@ -31,7 +32,7 @@ const flush = async () => {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
 
-await preloadModeResourceShowcase();
+await Promise.all([preloadModeResourceShowcase(), preloadConversationPromptEditor()]);
 
 beforeEach(() => {
   uploadFile.mockReset();

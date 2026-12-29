@@ -21,7 +21,7 @@ import {
 } from '../../../../shared/external-playable-feed';
 import { apiUrl } from '../../../../shared/api-paths';
 import type { GameCard } from '../../../../shared/game-contract';
-import { genreCovers } from './gameCatalogRuntime';
+import { genreCovers } from './gameCardMeta';
 
 export {
   emptyExternalPlayableCatalog,

@@ -33,7 +33,7 @@ import { bindDesktopHost, notifyDesktopRendererReady } from './utils/platformHos
 import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
 import { loadStudioProviders } from './motion/studioProviders';
 import { ensureMessageIndex } from './i18n/messageIndex';
-import { getCachedCloudDisklessMode, warmCloudDisklessMode } from './utils/cloudRuntime';
+import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { setActiveLocale } from './i18n/messages';
 import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub';
@@ -194,6 +194,6 @@ preloadInitialRouteForLocation(studioPathname(), location.search, location.hash)
 void Promise.allSettled([
   ensureMessageIndex(initialLocale),
   ensureLocaleNamespaces(initialLocale, initialNamespaces).catch(() => ensureMessageIndex('en')),
-  loadStudioProviders(getCachedCloudDisklessMode()),
+  resolvePendingCloudDisklessMode().then(loadStudioProviders),
 ]).then(mountStudio);
 import './motion/channelSettings-overflow.css';

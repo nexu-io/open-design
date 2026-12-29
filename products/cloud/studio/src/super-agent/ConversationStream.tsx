@@ -81,8 +81,8 @@ import {
   type ComposerMentionMenuSource,
   type MentionMenuCategory,
 } from './ComposerMentionMenu';
+import { DeferredPromptEditor } from './DeferredPromptEditor';
 import {
-  ConversationPromptEditor,
   type ComposerMentionTrigger,
   type ConversationPromptEditorHandle,
   type ComposerSnapshot,
@@ -102,7 +102,8 @@ import {
 import { isInstantStarterChat, type InstantStarterHandoff, type InstantStarterMatch, type InstantStarterRunOrigin } from './instantStarterPool';
 import { buildInstantSignInDraftSnapshot, resolveEligibleInstantStarterMatch, resolveInstantSignInContext, restoreSavedGuestDraft, prepareComposerSignIn, trackRandomInspirationPick, trackStarterPromptTabAccept, tryRunInstantStarterSubmit, trySubmitInstantStarterChoiceCard, useStarterPromptViewTracking, type InstantHandoffExtras } from './instantStarterComposer';
 import guideHandUrl from '../motion/game/art/guide-hand.webp';
-import { communityRemixPrompt, composeBrief, gameApi, gameRemixIntent, firstSendRequestId, isPlayableRemixDraft, genreLabels, genrePlaceholders, rememberInstruction, settingLabels, styleLabels } from '../motion/game/gameCatalogRuntime';
+import { composeBrief, genreLabels, genrePlaceholders, settingLabels, styleLabels } from '../motion/game/gameCardMeta';
+import { gameRemixIntent } from '../motion/game/gameRemixIntent';
 import {
   buildGameBriefUserPrompt,
   buildGameContextTags,
@@ -2198,6 +2199,7 @@ export function ConversationStream({
       if (remixCopy) {
         let instruction = '';
         try {
+          const { gameApi, rememberInstruction } = await import('../motion/game/gameCatalogRuntime');
           instruction = (await gameApi.handoff(remixCopy.id)).agentInstruction;
           rememberInstruction(remixCopy.id, instruction);
         } catch {
@@ -2295,14 +2297,22 @@ export function ConversationStream({
       // game itself, with the composer's options in its turn context. Local agents also scaffold community remixes.
       const isLocalTemplateRemix = Boolean(selectedGameTemplate && !selectedGameTemplate.external);
       // A new game's first send keeps one request ID across retries and sign-in, so it starts one conversation.
+      let gameRuntime: typeof import('../motion/game/gameCatalogRuntime') | undefined;
       let gameFirstSendId: string | undefined;
       if (canScaffoldGame) {
+        try {
+          gameRuntime = await import('../motion/game/gameCatalogRuntime');
+        } catch {
+          if (mountedRef.current && effectiveScopeKeyRef.current === scopeAtStart) onError(t('Could not load games'));
+          return;
+        }
+        if (!mountedRef.current || effectiveScopeKeyRef.current !== scopeAtStart) return;
         const firstSendKey = JSON.stringify([snapText.trim(), activeModeOptions, outgoingSegments, cappedAttachments]);
         if (submittedBrief?.text === snapText.trim()) firstSendRef.current = { key: firstSendKey, id: submittedBrief.requestId };
-        gameFirstSendId = firstSendRequestId(firstSendRef, firstSendKey);
+        gameFirstSendId = gameRuntime.firstSendRequestId(firstSendRef, firstSendKey);
       }
       if (
-        canScaffoldGame
+        gameRuntime
         && !isExplicitNoCreateAdvisoryPrompt(snapText)
         && (getCachedCloudDisklessMode()
           ? isLocalTemplateRemix
@@ -2346,6 +2356,7 @@ export function ConversationStream({
             hasPrompt: Boolean(snapText.trim()),
           },
         };
+        const { gameApi, communityRemixPrompt, rememberInstruction, isPlayableRemixDraft } = gameRuntime;
         const createRoute = selectedTemplate ? 'remix' as const : 'brief' as const;
         try {
           const localRemixOverrides = selectedTemplate && !selectedTemplate.external
@@ -2554,8 +2565,8 @@ export function ConversationStream({
         .join('\n')
         || (hasBrowserAnnotation ? t('Update the page based on the attached browser preview annotations.') : '');
       // A community game is never copied: in the cloud its remix brief goes to the Agent with the user's message.
-      const communityRemix = canScaffoldGame && getCachedCloudDisklessMode() && selectedGameTemplate?.external
-        ? communityRemixPrompt(selectedGameTemplate)
+      const communityRemix = gameRuntime && getCachedCloudDisklessMode() && selectedGameTemplate?.external
+        ? gameRuntime.communityRemixPrompt(selectedGameTemplate)
         : '';
       const cloudGameFirstSendId = getCachedCloudDisklessMode() ? gameFirstSendId : undefined;
       const selectedSocialTemplate = findSocialTemplateAttachment(cappedAttachments);
@@ -3610,6 +3621,7 @@ export function ConversationStream({
             <CreationHome
               active={active}
               templates={homeTemplates}
+              onModeIntent={() => { void preloadModeResourceShowcase().catch(() => { /* fail-open: opening a mode retries the speculative load. */ }); }}
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (
@@ -4424,8 +4436,9 @@ export function ConversationStream({
             )}
             <div className="om-sa-prompt-row">
               {starterTemplateLabel && templateChip}
-              <ConversationPromptEditor
+              <DeferredPromptEditor
                 ref={composerRef}
+                eager={!isHomeComposer || attachments.length > 0 || dragging}
                 ariaLabel={t('Message Super Agent')}
                 placeholder={(() => {
                   if (hasPendingApproval) return t('Confirm or decline the pending action above to continue…');

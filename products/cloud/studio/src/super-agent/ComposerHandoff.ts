@@ -1,5 +1,5 @@
 import type { LexicalComposerContextWithEditor } from '@lexical/react/LexicalComposerContext';
-import { createEmptyHistoryState } from '@lexical/react/LexicalHistoryPlugin';
+import type { createEmptyHistoryState } from '@lexical/react/LexicalHistoryPlugin';
 import { createContext, useEffect, useEffectEvent, useState } from 'react';
 
 export const HANDOFF_UPLOAD_TAG = 'game-handoff-upload';
@@ -8,7 +8,7 @@ export const HANDOFF_UPLOAD_TAG = 'game-handoff-upload';
 export function createComposerHandoff() {
   return {
     editor: null as LexicalComposerContextWithEditor | null,
-    history: createEmptyHistoryState(),
+    history: undefined as ReturnType<typeof createEmptyHistoryState> | undefined,
     submit: null as string | null,
     attach: false,
     files: [] as File[],

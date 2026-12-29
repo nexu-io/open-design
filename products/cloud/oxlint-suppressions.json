@@ -8725,7 +8725,7 @@
   },
   "studio/src/motion/game/gameCatalogRuntime.ts": {
     "od/no-api-path-literal": {
-      "count": 5
+      "count": 2
     },
     "od/no-swallowed-catch": {
       "count": 6
@@ -10877,7 +10877,7 @@
   },
   "studio/src/super-agent/ComposerPromptEditor.tsx": {
     "od/no-product-token": {
-      "count": 2
+      "count": 1
     }
   },
   "studio/src/super-agent/ComposerSubmenu.tsx": {
@@ -11247,7 +11247,7 @@
       "count": 19
     },
     "od/no-swallowed-catch": {
-      "count": 25
+      "count": 23
     },
     "react-hooks/exhaustive-deps": {
       "count": 7

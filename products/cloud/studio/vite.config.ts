@@ -14,6 +14,7 @@ import path from 'node:path';
 import { resolveDesignSystemFile } from '../packages/design-system/index.js';
 import { isDisplayableCommunityItem, type CommunityFeedItem } from '../shared/game-community-feed.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
+import { communityGames } from '../shared/community-games.ts';
 import { isListedGameTemplate } from '../shared/game-contract.ts';
 import { resolveDevServerPrismVisualConfig } from '../shared/prism-visual-manifest.ts';
 import { resolveNodeProductId } from '../shared/product-identity.ts';
@@ -374,6 +375,7 @@ export default defineConfig({
     __STUDIO_PREVIEW_URLS__: JSON.stringify(skillPreviewUrls),
     __MODEL_HUB_PREVIEW_URLS__: JSON.stringify(modelHubPreviewUrls),
     __HOSTED_GAME_PREVIEW_URLS__: JSON.stringify(hostedGamePreviewUrls),
+    __COMMUNITY_GAME_IDS__: JSON.stringify(communityGames.map(game => game.id)),
     __BUNDLED_GAME_IDS__: JSON.stringify(bundledGameIds),
     __GAME_COMMUNITY_ITEM_IDS__: JSON.stringify(bundledCommunityItemIds),
     __OM_BUILD_PRODUCT__: JSON.stringify(resolveNodeProductId()),
@@ -391,15 +393,6 @@ export default defineConfig({
   build: {
     outDir: 'build',
     assetsDir: 'editor-assets',
-    modulePreload: {
-      // These dependencies belong to the live composer and game tools. Let their
-      // importing route request them without issuing additional speculative links.
-      resolveDependencies(_url, deps, { hostType }) {
-        return hostType === 'js'
-          ? deps.filter(file => !/^editor-assets\/(vendor-lexical|gameCatalogRuntime)-/.test(file))
-          : deps;
-      },
-    },
     emptyOutDir: true,
     sourcemap: resolveStudioSourcemapOption(process.env),
     chunkSizeWarningLimit: 4500,
