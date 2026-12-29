@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { beginGuestAction, claimGuestAction, revokeGuestAction } from '../motion/guestAction';
 import { studioSessionStorage } from '../motion/studioDraftSession';
-import { useGuestAction } from '../motion/useStudioDraftBoundary';
+import { useGuestAction, useGuestLoginStatus } from '../motion/useStudioDraftBoundary';
 
 export function canAccessGuestDraft() {
   return studioSessionStorage() !== null;
@@ -9,7 +9,8 @@ export function canAccessGuestDraft() {
 
 const actions = { begin: beginGuestAction, claim: claimGuestAction, revoke: revokeGuestAction };
 
-export function useGuestSendPermission(): (typeof actions & { approved: string | null }) | null {
+export function useGuestSendPermission(): (typeof actions & { approved: string | null; verifying: boolean }) | null {
   const approved = useGuestAction();
-  return useMemo(() => ({ ...actions, approved }), [approved]);
+  const verifying = Boolean(useGuestLoginStatus());
+  return useMemo(() => ({ ...actions, approved, verifying }), [approved, verifying]);
 }

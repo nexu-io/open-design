@@ -1,3 +1,5 @@
+import './gameSessionToolbar.css';
+import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { SessionActions } from '../contexts/SessionActions';
 import { embeddedEditors } from '../gameHostBoundary/editor';
 import { Button } from 'open-design-ui/button';
@@ -210,9 +212,11 @@ export function GameStudioTopbar({
     return merged.slice(0, 5);
   }, [quickOpenItems, remoteSuggestions, showAddressSuggestions, trimmedDraft]);
 
+  const gameTrigger = useOptionalWorkspaceChrome()?.setGameTriggerHost;
   return (
     <header className="om-sa-viewer-toolbar om-sa-game-studio-bar" data-game-studio>
       <div className="om-sa-game-studio-views">
+        {active && expanded && gameTrigger && <span ref={gameTrigger} className="om-sa-sidebar-trigger-host" />}
         <div className="om-sa-game-studio-tabs" role="tablist" aria-label={t('Game Studio views')}>
           {visibleTabs.map(tab => {
             const isActive = activeView === tab.id;
