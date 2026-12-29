@@ -28,17 +28,15 @@ export function hasTvDraft(storage: Pick<Storage, 'getItem'> | null): boolean {
 
 export function clearTvDrafts(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
   storage.removeItem(TV_GUEST_DRAFT_KEY);
-  let progress: DraftEntry[] = [];
   try {
-    progress = readEntries(storage).filter(isProgress);
+    const progress = readEntries(storage).filter(isProgress);
+    if (progress.length) {
+      const kept = JSON.stringify(progress);
+      if (storage.getItem(TV_DRAFT_RECORD_KEY) !== kept) storage.setItem(TV_DRAFT_RECORD_KEY, kept);
+      return;
+    }
   } catch {
-    // A damaged record may still contain readable text, so drop it entirely.
+    // Text in a damaged or unwritable record must still go, even at the cost of playback progress.
   }
-  // Remove first: a failed rewrite must not leave the text behind.
   storage.removeItem(TV_DRAFT_RECORD_KEY);
-  try {
-    if (progress.length) storage.setItem(TV_DRAFT_RECORD_KEY, JSON.stringify(progress));
-  } catch {
-    // Losing playback progress must not stop the rest of the sign-out cleanup.
-  }
 }

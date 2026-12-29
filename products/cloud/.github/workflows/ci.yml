@@ -808,7 +808,7 @@ jobs:
       - name: Workspace, wrapper and session regression
         if: matrix.suite == 'runtime'
         timeout-minutes: 10
-        run: node --experimental-strip-types --test --test-concurrency=1 tests/spa-routes.test.ts tests/server.test.ts tests/projects.test.ts tests/sessions.test.ts tests/multi-project.test.ts tests/asset-naming.test.ts tests/history.test.ts
+        run: node --experimental-strip-types --test --test-concurrency=1 tests/spa-routes.test.ts tests/server.test.ts tests/projects.test.ts tests/sessions.test.ts tests/multi-project.test.ts tests/asset-naming.test.ts tests/history.test.ts tests/tv-draft-storage.test.ts
       - name: Built-in template playback and export regression
         if: matrix.suite == 'runtime'
         run: node --experimental-strip-types --test tests/decision-tree.test.ts
