@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Hono } from 'hono';
 import {
   AmrIdentityClient,
+  amrIdentityClientFromAppConfig,
   InMemoryAuthCache,
   InMemoryAuthStore,
   buildOAuth21Config,
@@ -47,6 +48,38 @@ function oidcConfig(overrides: Record<string, string> = {}) {
   });
 }
 
+describe('AMR identity and billing origin', () => {
+  it('routes only the two account reads through the optional origin and restores defaults when cleared', async () => {
+    for (const override of [undefined, '', 'http://accounts.demo.svc/', '  ', 'https://accounts.demo.svc.cluster.local:8443']) {
+      const config = oidcConfig({
+        AMR_API_INTERNAL_URL: 'https://pilot.example.test',
+        OPENDESIGN_ONE_TAP_INTERNAL_URL: 'https://exchange.example.test',
+        OPENDESIGN_ONE_TAP_INTERNAL_TOKEN: 'test-exchange',
+        ...(override !== undefined && { AMR_IDENTITY_INTERNAL_URL: override }),
+      });
+      assert.equal(config.AMR_IDENTITY_INTERNAL_URL, override?.trim() || undefined);
+      const calls: string[] = [];
+      const fetcher: typeof fetch = async (input, init) => {
+        calls.push(String(input));
+        const headers = new Headers(init?.headers);
+        assert.equal(headers.get('x-internal-token'), config.OPENDESIGN_INTERNAL_API_TOKEN);
+        assert.equal(init?.redirect, override?.trim() ? 'error' : undefined);
+        return Response.json({ active: false, authUserId: 'alice', membershipTier: null });
+      };
+      const client = amrIdentityClientFromAppConfig(config, undefined, undefined, fetcher)!;
+      assert.equal((await client.lookupIdentity('alice', { externalWorkspaceId: 'team' })).kind, 'inactive');
+      assert.equal(await client.lookupBillingPlanTier('app/alice'), 'free');
+      const origin = override?.trim() ? new URL(override).origin : 'https://amr-api.example.test';
+      assert.deepEqual(calls, [
+        `${origin}/api/internal/identity/alice?workspaceId=team`,
+        `${origin}/api/internal/billing/summary/app%2Falice`,
+      ]);
+      assert.equal(config.AMR_API_INTERNAL_URL, 'https://pilot.example.test');
+      assert.equal(config.OPENDESIGN_API_URL, 'https://amr-api.example.test');
+    }
+  });
+});
+
 describe('AMR Identity Lookup, 60s Multi-Workspace Cache, Ban/503 Handling, DCR Anti-Abuse & Connected Apps', () => {
   it('correlates unavailable responses with a single classified diagnostic without logging identity or upstream content', async () => {
     const cases: Array<[string, number | undefined, typeof fetch]> = [
@@ -74,6 +107,7 @@ describe('AMR Identity Lookup, 60s Multi-Workspace Cache, Ban/503 Handling, DCR 
         ids.add(diagnosticId);
         assert.equal(error.status, 503);
         assert.equal(error.toJSON().errorCode, 'auth_unavailable');
+        assert.equal(error.cause, undefined);
         assert.deepEqual(warnings, [{ diagnosticId, reason, upstreamStatus }]);
         return true;
       });

@@ -249,3 +249,25 @@ export function lensRequestContextProvider(
     };
   };
 }
+
+/** Keep account paths, workspace queries and raw transport exceptions out of outbound spans. */
+export function createAmrIdentityFetch(lens: NodeLensClient, fetchImpl: typeof fetch = fetch): typeof fetch {
+  const spanNamePrefix = 'amr-identity';
+  const oneTapFetch = lens.createFetch({ spanNamePrefix, fetchImpl });
+  return (input, init) => {
+    if (init?.method === 'POST') return oneTapFetch(input, init);
+    const origin = new URL(input instanceof Request ? input.url : input).origin;
+    // Lens records its input URL. Only the underlying transport receives the actual lookup URL.
+    const traced = lens.createFetch({
+      spanNamePrefix,
+      fetchImpl: async (_origin, propagated) => {
+        try {
+          return await fetchImpl(input, propagated);
+        } catch {
+          throw new Error('Account service request failed.');
+        }
+      },
+    });
+    return traced(origin, init);
+  };
+}

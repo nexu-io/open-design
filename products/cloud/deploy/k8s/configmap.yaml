@@ -61,6 +61,9 @@ data:
   # Unified OpenDesign Model Gateway
   MODEL_GATEWAY_MODE: "opendesign"
   OPENDESIGN_API_URL: "https://amr-api.open-design.ai"
+  # Identity and billing tier reads only. Blank uses OPENDESIGN_API_URL.
+  # HTTP(S) only, with host <service>.<namespace>.svc or <service>.<namespace>.svc.cluster.local and optional port.
+  AMR_IDENTITY_INTERNAL_URL: ""
   OPENDESIGN_LINK_URL: "https://amr-link.open-design.ai"
   OPENDESIGN_CONSOLE_URL: "https://open-design.ai/cloud"
   OPENDESIGN_PRICING_URL: "https://open-design.ai/pricing"
