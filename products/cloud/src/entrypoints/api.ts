@@ -1,3 +1,5 @@
+import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../shared/api-paths.ts';
+import { serveStudioManifest } from './flow-capabilities.ts';
 import { installStudioShell, stripBridgeDeclarations } from './studio-shell.ts';
 import { STATIC_MIME_TYPES } from './static-mime-types.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
@@ -4493,11 +4495,10 @@ export function createApiApp(deps: CreateApiAppDeps): {
       report.ok ? 200 : 503,
     );
   });
+  app.on('GET', [LEGACY_API_PREFIX, CLOUD_API_PREFIX].map(prefix => `${prefix}/capabilities`),
+    () => serveStudioManifest(runtimeRoot));
 
-  // -------------------------------------------------------------------------
-  // 1b. Cutover Handoff Endpoint & Legacy Route Compatibility
-  // -------------------------------------------------------------------------
-
+  // Cutover handoff and legacy route compatibility.
   app.use('*', async (c, next) => {
     c.header(CUTOVER_GENERATION_HEADER, cloudGeneration);
     await next();

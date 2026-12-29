@@ -17,6 +17,7 @@ RUN --mount=type=secret,id=npm_registry,env=OPENGAME_NPM_REGISTRY,required=true 
     sh /cloud-npm-ci.sh
 
 COPY . .
+ARG APP_COMMIT=
 # Package all API defaults, but leave only static starter imports in Studio's game.json glob.
 RUN set -eu; mkdir -p /app/card-defaults; \
     cp --parents templates/games/*/game.json /app/card-defaults/; \
@@ -30,7 +31,7 @@ ARG SENTRY_DEBUG_IDS=
 RUN STUDIO_SOURCEMAP="${STUDIO_SOURCEMAP}" \
     SENTRY_DEBUG_IDS="${SENTRY_DEBUG_IDS}" \
     NODE_OPTIONS="--max-old-space-size=4096" \
-    npm run build:studio \
+    npm run build:studio -- "${APP_COMMIT}" \
   && rm -rf /app/studio-prod-build /app/studio-sourcemaps \
   && cp -a /app/studio/build /app/studio-prod-build \
   && find /app/studio-prod-build -type f -name '*.map' -delete \
