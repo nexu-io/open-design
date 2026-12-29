@@ -5,7 +5,7 @@ import { Popover } from '../../components/ui/Popover';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { ChannelPlatformIcon, ChannelsHubIcon } from '../ChannelPlatformIcon';
+import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { HelpMenu } from '../AppsCornerEntries';
 import { PersonalAgentAvatar, type AgentExpression } from '../PersonalAgentAvatar';
 import { navigateInternal, type AlertItem } from './personalAgentHelpers';
@@ -25,7 +25,6 @@ type PersonalAgentHeaderProps = {
   alertItems: AlertItem[];
   pendingApprovalTotal: number;
   error: string | null;
-  onAvatarActivate: () => void;
   onToggleDrawer: () => void;
   onManageChannels: () => void;
   onAlertsOpenChange: (open: boolean) => void;
@@ -47,7 +46,6 @@ export function PersonalAgentHeader({
   alertItems,
   pendingApprovalTotal,
   error,
-  onAvatarActivate,
   onToggleDrawer,
   onManageChannels,
   onAlertsOpenChange,
@@ -63,7 +61,6 @@ export function PersonalAgentHeader({
             <PersonalAgentAvatar
               name={displayName}
               expression={avatarExpression}
-              onActivate={onAvatarActivate}
             />
             <div className="om-pa-identity-info">
               <span className="om-pa-state-dot" data-state={statusDot} aria-hidden="true" />
@@ -97,7 +94,7 @@ export function PersonalAgentHeader({
                     ))}
                   </span>
                 ) : (
-                  <ChannelsHubIcon size={15} />
+                  <RemixIcon name="chat-1-line" size={16} />
                 )}
                 <span>
                   {enabledChannelCount > 0

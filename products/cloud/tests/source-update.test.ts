@@ -1401,23 +1401,23 @@ test('non-macOS backend shutdown stops matching idle preview service, defers whe
   assert.deepEqual(busyKills, []);
 });
 
-test('scripts/build-template-guide.mjs is hashed by source-build-state and triggers Studio rebuild classification', async t => {
-  const { sourceBuildCurrent, recordSourceBuild, SOURCE_BUILD_INPUTS } = await import('../scripts/source-build-state.mjs');
-  assert.ok(SOURCE_BUILD_INPUTS.includes('scripts/build-template-guide.mjs'));
-  assert.equal(classifyChangedFiles(['scripts/build-template-guide.mjs']).studioInputChanged, true);
-
-  const root = await mkdtemp(path.join(tmpdir(), 'om-guide-input-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await mkdir(path.join(root, 'studio/build'), { recursive: true });
-  await mkdir(path.join(root, 'scripts'), { recursive: true });
-  await writeFile(path.join(root, 'studio/build/index.html'), '<html>ok</html>');
-  await writeFile(path.join(root, 'scripts/build-template-guide.mjs'), 'export const v = 1;');
-  await recordSourceBuild(root);
-  assert.equal(await sourceBuildCurrent(root), true);
-
-  await writeFile(path.join(root, 'scripts/build-template-guide.mjs'), 'export const v = 2;');
-  assert.equal(await sourceBuildCurrent(root), false);
-});
+for (const input of ['scripts/build-template-guide.mjs', 'scripts/build-flow-capabilities.ts', 'src/entrypoints/flow-capabilities.ts']) {
+  test(`${input} is hashed by source-build-state and triggers Studio rebuild classification`, async t => {
+    const { sourceBuildCurrent, recordSourceBuild, SOURCE_BUILD_INPUTS } = await import('../scripts/source-build-state.mjs');
+    assert.ok(SOURCE_BUILD_INPUTS.includes(input));
+    assert.equal(classifyChangedFiles([input]).studioInputChanged, true);
+    const root = await mkdtemp(path.join(tmpdir(), 'om-guide-input-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(path.join(root, 'studio/build'), { recursive: true });
+    await mkdir(path.dirname(path.join(root, input)), { recursive: true });
+    await writeFile(path.join(root, 'studio/build/index.html'), '<html>ok</html>');
+    await writeFile(path.join(root, input), 'export const v = 1;');
+    await recordSourceBuild(root);
+    assert.equal(await sourceBuildCurrent(root), true);
+    await writeFile(path.join(root, input), 'export const v = 2;');
+    assert.equal(await sourceBuildCurrent(root), false);
+  });
+}
 
 test('syncInstalledHostSkills does not create missing host directories', async t => {
   const { checkout, fakeHome } = await createGitFixtures(t);

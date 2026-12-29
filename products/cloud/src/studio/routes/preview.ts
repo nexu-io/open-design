@@ -26,7 +26,7 @@ import {
   PRESIGNED_REDIRECT_HEADERS,
   formatFileVersion,
 } from '../etag.ts';
-import { PREVIEW_BRIDGE_SCRIPT, PREVIEW_BRIDGE_VERSION } from '../engine/preview-bridge.ts';
+import { PREVIEW_BRIDGE_SCRIPT, PREVIEW_BRIDGE_VERSION, previewBuildFailureScript } from '../engine/preview-bridge.ts';
 import { createPreviewBridgeAssets } from './preview-bridge-assets.ts';
 import { PreviewBuildBusy, PreviewDocumentCache } from '../engine/preview-document-cache.ts';
 import { previewSceneFragment } from '../engine/preview-scene-fragment.ts';
@@ -328,10 +328,15 @@ export function createStudioPreviewRoutes(deps: DisklessStudioDeps): Hono<{ Vari
         const script = assetBase ? previewTooLargeScript(projectId, error.message, studioOrigin) : undefined;
         return c.html(previewErrorHtml(error.message, script), 413);
       }
-      if (compPath !== undefined) throw error;
       c.header('Cache-Control', 'no-store');
-      c.header('Content-Type', 'text/html; charset=utf-8');
-      return c.body(previewErrorHtml(error instanceof Error ? error.message : 'Preview bundling failed'), 500);
+      if (assetBase && !sceneFile) {
+        const script = previewBuildFailureScript(projectId, studioOrigin);
+        return c.html(previewErrorHtml('Preview failed to load', script), 500);
+      }
+      if (compPath !== undefined) throw error;
+      const message = error instanceof TypeError || error instanceof RangeError ? 'Preview failed to load'
+        : error instanceof Error ? error.message : 'Preview bundling failed';
+      return c.html(previewErrorHtml(message), 500);
     }
   }
 

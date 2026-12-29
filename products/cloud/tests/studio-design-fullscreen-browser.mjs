@@ -164,6 +164,41 @@ test('Design preview fills the Studio window when native fullscreen is denied', 
       }
     }
   }
+  await t.test('interactive srcdoc keeps fragment navigation and slide reporting local', async scenario => {
+    const page = await browser.newPage({ locale: 'en-US' });
+    scenario.after(() => page.close());
+    const body = `<!doctype html><style>body{margin:0}.slide{height:100vh}</style>
+      <section class="slide"><a href="#menu"><span>Menu</span></a></section>
+      <section class="slide" id="menu">
+        <a href="other.html">Other</a><a href="https://example.com">External</a>
+      </section>
+      <script>addEventListener('hashchange', () => document.body.dataset.hash = location.hash)</script>`;
+    await page.route('**/*', route => {
+      const request = route.request();
+      if (request.isNavigationRequest() && request.url() !== origin + path) {
+        return route.fulfill({ contentType: 'text/html', body: 'Left the preview' });
+      }
+      if (new URL(request.url()).pathname.endsWith('/file')) return route.fulfill({ contentType: 'text/html', body });
+      return loadStudio(route, false);
+    });
+    await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
+    const frame = page.locator('iframe[data-preview-mode="interactive"]');
+    const content = frame.contentFrame();
+    await content.locator('a span').click();
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts');
+    const menu = content.locator('body[data-hash="#menu"] #menu:target');
+    await menu.waitFor();
+    assert.equal(await menu.evaluate(el => scrollY > 0 && Math.abs(el.getBoundingClientRect().top) < 1), true);
+    await page.getByTestId('cloud-slide-counter').filter({ hasText: '2 / 2' }).first().waitFor();
+    await menu.evaluate(() => scrollTo(0, 0));
+    assert.equal(await menu.evaluate(() => scrollY), 0);
+    await content.locator('a span').click();
+    assert.equal(await menu.evaluate(el => scrollY > 0 && Math.abs(el.getBoundingClientRect().top) < 1), true);
+    for (const link of ['Other', 'External']) {
+      await menu.getByText(link).click();
+      assert.equal(await menu.evaluate(() => location.href), 'about:srcdoc#menu');
+    }
+  });
   await t.test('Escape inside a static Markdown preview', async scenario => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });
     scenario.after(() => page.close());

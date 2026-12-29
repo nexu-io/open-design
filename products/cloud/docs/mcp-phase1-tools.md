@@ -64,10 +64,32 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_verify` | Run read-only TV Studio audits (`studio="tv"`, `verifier="canvas_audit"` or `"interactive_audit"`) before paid production. |
 | `opendesign_present` | Use `studio="game"` or `"design"`, `target="share"`, and `projectId` to manage a public link. Supply `versionId` only for `action="publish"`. The other actions are `status`, `stop`, and `resume`. |
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
-| `openmotion_media_use` | `inspect`, `reference`, `models` |
+| `openmotion_media_use` | `inspect`, `reference`, `models`, `estimate` (read-only) |
 | `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
 | `get_balance_and_plans` | Read-only check of current OpenDesign plan, spendable USD balance, multimodal entitlement, and available upgrade/top-up options (`assets:read`). |
 | `create_topup_checkout` | Mint a workspace-bound 15-minute signed checkout shortlink and localized USD billing card for plan upgrade or pay-as-you-go top-up (`assets:read`). |
+
+To check a price before generating an image, video or audio, select a live model with `action=models`. Use the same workspace, `media:generate` permission, prompt, parameters and pinned references as `openmotion_assets_use` generation. The read-only quote needs no `requestId`, submits no job and neither charges nor reserves quota.
+
+```text
+openmotion_media_use({"action":"estimate","model":"<live-video-model-id>","modality":"video","prompt":"Sunset","parameters":{"duration":5,"resolution":"720p"}})
+```
+
+Read `model`, `modality`, `mode`, normalized `parameters`, `quantity`, `totalUsd` and optional `expiresAt` and `quoteId`. When `exact=false`, only `estimatedUsd` is available. Label it as an estimate. Final charges depend on actual provider usage. The hosted MCP client limits quotes to one output, even when the upstream model supports multiple outputs. Multi-output requests, unpinned asset IDs, non-SDR video, unsupported audio toggles and unrecognized parameters return `quote_unavailable`.
+
+The quote accepts the following settings when supported by the selected model. The same limits apply to resolved defaults. Pin any image references by asset and version.
+
+| Request | Quotable `parameters` |
+| --- | --- |
+| Image | `n=1`, `quality`, `web_search`, `thinking_level` and either `size` or the pair `aspect_ratio` and `resolution` (also accepted together under `output`) |
+| Video | Positive whole seconds in `duration`, `resolution`, `ratio`, `dynamic_range="sdr"` and `generate_audio` only when the catalog explicitly sets `supports_audio_toggle=true` |
+| Speech | `voice`. The prompt supplies the character count. |
+| Music | Positive integer `duration` in seconds or `music_length_ms` in milliseconds |
+| Sound effects | Integer `duration_seconds` from 1 to 30 |
+
+Omit `generate_audio` when toggle support is unknown. Both explicit values require support. If a provider rejects video settings, external MCP generation stops without resubmitting different settings. Check the job with `openmotion_assets_use(action="status")` for the rejected field when available. Balance and checkout cards show general examples. Use the quote for the specific request.
+
+Before paid generation, show the user the price and settings and wait for explicit approval. Requote and ask again if the quote expires or the settings, prompt, model or references change. On `quote_unavailable`, explain that the price is unknown and stop. Never assume generation is free. Check the model catalog before trying another quote. The client follows this approval flow. The generation API does not enforce it.
 
 For media generation, use a stable `requestId` for each asset. A queued job only confirms submission. Poll `openmotion_assets_use` with `action=status` and the original `jobId` before starting another batch. Check `job.state` and `job.errorCode` even when the tool call succeeds. If `error.stopBatch` is true or `error.code` or `job.errorCode` is `insufficient_balance`, pause new submissions and ask the user to check available credits. Keep tracking jobs already submitted. Do not retry automatically. If the user explicitly asks to generate again after resolving the balance issue, use a new `requestId`. Reusing the original `requestId` returns the failed job.
 

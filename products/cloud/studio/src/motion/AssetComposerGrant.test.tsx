@@ -91,6 +91,7 @@ it.each([true, false])('uses the hosted public offer for one sign-in action and 
     }} />));
     const cta = container.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
     expect(cta.textContent).toContain('Sign in for free images');
+    expect(container.querySelector('.om-image-billing-notice')).toBeNull();
     expect(container.querySelectorAll('.om-creation-submit-button')).toHaveLength(1);
     const picker = container.querySelector<HTMLButtonElement>('button[aria-label="Generation model"]')!;
     expect(picker.textContent).toContain('signup-image');
@@ -171,6 +172,7 @@ it.each([
         } }, failed: false, retry: vi.fn(),
       },
     }} />));
+    if (active && (!withReference || referenceGrant)) expect(container.querySelector('.om-image-billing-notice')).toBeNull();
     expect(Boolean(container.querySelector('[data-testid="trial-low-upgrade-bar"]'))).toBe(showWarning);
     expect(Boolean(container.querySelector('[data-testid="picker-free-badge"]'))).toBe(active && (!withReference || referenceGrant));
     if (checkLocks) {
@@ -535,6 +537,69 @@ it.each(['free', 'go', 'pro'] as const)('keeps the Seedance 2.6 ratio for one re
   }
 });
 
+it.each([
+  ['ultra_400', 'unknown', true, '8K', 0.3402],
+  ['ultra_400', 'unknown', true, '4K', 0],
+  ['free', 'not-included', false, '8K', undefined],
+  [undefined, 'unknown', true, '8K', undefined],
+  ['free', 'not-included', true, '8K', 0.3402],
+] as const)('handles unknown grant image estimates for %s (%s, wallet %s) at %s', async (plan, mediaEntitlement, hasWalletBalance, resolution, costUsd) => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { setCloudFeatureOverridesForTest } = await import('../utils/cloudFeatures');
+  const { generationOptions } = await import('../../../shared/generation-options');
+  const image: Model = {
+    ...model, id: 'opendesign:nano-banana-3', provider: 'opendesign', modelId: 'nano-banana-3', label: 'Nano Banana 3', source: 'live',
+    nativeOptions: { profiles: { generations: {
+      profiles: [{ aspect_ratio: '1:1', resolution: '4K' }, { aspect_ratio: '1:1', resolution: '8K' }],
+      default: { aspect_ratio: '1:1', resolution: '4K' },
+    } } },
+  };
+  const billing = { plan, mediaEntitlement, hasBalance: hasWalletBalance, hasWalletBalance };
+  const provider: ProviderState = {
+    ...unifiedCloudProvider, ...billing, signupGrantState: 'unknown', signupGrantOnlyModelIds: [],
+    entitledModelIds: [image.id],
+  };
+  const destination = studioDestination(findMediaStudio('design')!, 'text-to-image');
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'estimate-user' }, activeWorkspace: { id: 'workspace' }, billing });
+  vi.useFakeTimers();
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ exact: true, waived: costUsd === 0, batchCount: 1, costUsd }));
+  translate.mockImplementation((text, values) => text.replace('{amount}', String(values?.amount)));
+  try {
+    await act(async () => root.render(<AssetComposer {...props} draft={{
+      modality: 'image', model: image.id, prompt: 'A blue cat', references: [], parameters: { aspect_ratio: '1:1', resolution },
+    }} studio={{
+      destination, remember: vi.fn(), chooseModel: vi.fn(), catalog: {
+        catalog: {
+          mode: 'opendesign', models: [{ ...image, generationOptions: generationOptions(image) }],
+          status: { routes: { image: image.id }, providers: [provider], capabilities: [], agents: [] },
+        },
+        failed: false, retry: vi.fn(),
+      },
+    }} />));
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    const notice = container.querySelector('.om-image-billing-notice');
+    if (costUsd === undefined) {
+      expect(request).not.toHaveBeenCalled();
+      expect(notice?.textContent).toBe('Resolutions outside your plan are billed per use.');
+    } else {
+      expect(request).toHaveBeenCalledWith('/api/opentv/models/estimate', expect.anything());
+      expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toMatchObject({ model: image.modelId, resolution });
+      expect(notice?.textContent).toContain(costUsd ? '$0.3402' : 'No extra charge for this generation.');
+    }
+  } finally {
+    translate.mockReset();
+    request.mockRestore();
+    vi.useRealTimers();
+    resetAccountSummaryCacheForTest();
+    setCloudFeatureOverridesForTest(null);
+    setCachedCloudDisklessMode(null);
+  }
+});
+
 it.each(['ineligible', 'exhausted', 'expired'] as const)('unlocks /create/text-to-image for Free workspace with spendable wallet balance ($1.70) when signup grant is %s (OPEND-8625)', async (grantStatus) => {
   const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
   const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
@@ -605,6 +670,9 @@ it.each(['ineligible', 'exhausted', 'expired'] as const)('unlocks /create/text-t
     expect(container.textContent).not.toContain('Your signup gift has expired.');
     expect(container.querySelector('[data-testid="grant-exhausted-topup"]')).toBeNull();
     expect(container.querySelector('[data-testid="trial-low-upgrade-bar"]')).toBeNull();
+
+    expect(container.querySelector('.om-image-billing-notice')?.textContent).toBe('Resolutions outside your plan are billed per use.');
+    expect(generate).not.toHaveBeenCalled();
 
     // Models in picker must not show Plus / Pro / Max locks when unlocked by wallet balance.
     await openImageSettings();
@@ -1076,5 +1144,61 @@ it.each(['text-only', 'reference-only', 'one-reference'] as const)('guards %s si
   } finally {
     resetAccountSummaryCacheForTest();
     setCachedCloudDisklessMode(false);
+  }
+});
+
+it.each([
+  ['text-to-video', 'free', 'personal'],
+  ['video-multi-shot', 'free', 'personal'],
+  ['music', 'free', 'personal'],
+  ['text-to-video', 'go', 'personal'],
+  ['music', 'go', 'personal'],
+  ['text-to-video', 'free', 'editor'],
+  ['video-multi-shot', 'free', 'editor'],
+  ['music', 'free', 'editor'],
+] as const)('explains the %s plan limit for %s (%s) with image-only access', async (scene, plan, role) => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { mediaEditorDestination } = await import('./creativeStudios');
+  const { SoundComposer } = await import('./SoundComposer');
+  const image: Model = { ...model, provider: 'opendesign', id: 'opendesign:image', source: 'live', imageAccess: plan === 'go' ? 'catalog' : 'grant' };
+  const provider: ProviderState = {
+    ...unifiedCloudProvider, plan, mediaEntitlement: 'not-included', hasBalance: true, hasWalletBalance: false,
+    entitledModelIds: [image.id],
+    ...(plan === 'free' && { signupGrantState: 'active' as const, signupGrantOnlyModelIds: [image.id] }),
+  };
+  const studio = {
+    destination: scene === 'music' ? studioDestination(findMediaStudio('sound')!, scene) : mediaEditorDestination(scene),
+    remember: vi.fn(), chooseModel: vi.fn(),
+    catalog: { catalog: { mode: 'opendesign' as const, models: [image], status: { routes: {}, providers: [provider], capabilities: [], agents: [] } }, failed: false, retry: vi.fn() },
+  };
+  vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+  setCachedCloudDisklessMode(true);
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'grant-user' },
+    activeWorkspace: role === 'editor' ? { id: 'team', workspaceType: 'team', role } : undefined,
+    billing: {
+      plan, mediaEntitlement: 'not-included', hasWalletBalance: false,
+      signupGrantUsage: plan === 'free' ? { ...hostedSignupOffer, status: 'active', balanceUsd: '0.1', expiresAt: null } : undefined,
+    },
+  });
+  try {
+    await act(async () => root.render(scene === 'music'
+      ? <SoundComposer {...props} tabId="music" studio={studio} draft={{ modality: 'audio', prompt: '', references: [] }}
+          parameterDrafts={{}} setParameterDrafts={vi.fn()} promptRef={{ current: null }} />
+      : <AssetComposer {...props} studio={studio} draft={{ modality: 'video', prompt: '', references: [] }} />));
+    if (role === 'editor') {
+      expect(container.textContent).toContain('Only the workspace owner can upgrade the plan or manage billing.');
+      expect(container.querySelector('[data-testid="studio-free-gate"] :is(a, button)')).toBeNull();
+    } else {
+      expect(container.textContent).toContain('Available with Plus or higher');
+      expect(container.querySelector('[data-testid="studio-free-gate"] a[href]')).toBeTruthy();
+    }
+    expect(container.textContent).not.toContain('does not include OpenDesign hosted image');
+    expect(container.textContent).not.toMatch(/Configure a provider|Sync models|No models available/);
+  } finally {
+    vi.unstubAllGlobals();
+    setCachedCloudDisklessMode(null);
+    resetAccountSummaryCacheForTest();
   }
 });

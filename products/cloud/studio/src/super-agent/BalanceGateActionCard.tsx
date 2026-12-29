@@ -86,7 +86,12 @@ export function BalanceGateActionCard({
   const isUltra = isUltraPlanTier(signedInPlan);
   const upgradePrimary = isSignedInWithBilling && !isPaid;
   const recommendedPlan: 'plus' | 'pro' | 'max' | undefined = isPaid ? nextHigherPlanForSubscriber(signedInPlan) : 'plus';
-  const billingCycle = isPaid ? undefined : 'monthly' as const;
+  const billingCycle: 'monthly' | 'yearly' | undefined = recommendedPlan
+    ? (isPaid
+      ? (account?.billingInterval === 'month' ? 'monthly' : 'yearly')
+      : 'monthly')
+    : undefined;
+  const accountContext = account ? { account } : {};
   const showCampaignPromo = campaign && !isUltra;
 
   const balanceText = account?.state === 'signed-in' && account.balance != null
@@ -115,6 +120,7 @@ export function BalanceGateActionCard({
     studioId: resolvedStudio,
     modality: 'all',
     placementId: morePlansPlacementId,
+    ...accountContext,
     ...(recommendedPlan ? { recommendedPlan } : {}),
     ...(billingCycle ? { billingCycle } : {}),
   });
@@ -123,6 +129,7 @@ export function BalanceGateActionCard({
     studioId: resolvedStudio,
     modality: 'all',
     placementId: topUpPlacementId,
+    ...accountContext,
   });
 
   function reportClick(
@@ -156,7 +163,7 @@ export function BalanceGateActionCard({
   }
 
   const plansTarget = recommendedPlan
-    ? { tier: recommendedPlan, ...(billingCycle ? { interval: 'month' as const } : {}) }
+    ? { tier: recommendedPlan, ...(billingCycle ? { interval: billingCycle === 'monthly' ? 'month' as const : 'year' as const } : {}) }
     : undefined;
 
   const { armRecovery } = useCloudBalanceRecovery({
@@ -190,6 +197,7 @@ export function BalanceGateActionCard({
       studioId: resolvedStudio,
       modality: 'all',
       placementId: morePlansPlacementId,
+      ...accountContext,
       ...(recommendedPlan ? { recommendedPlan } : {}),
       ...(billingCycle ? { billingCycle } : {}),
       persistAuthContext: true,
@@ -230,6 +238,7 @@ export function BalanceGateActionCard({
       studioId: resolvedStudio,
       modality: 'all',
       placementId: topUpPlacementId,
+      ...accountContext,
       persistAuthContext: true,
     });
     event.currentTarget.href = targetHref;

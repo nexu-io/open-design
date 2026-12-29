@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
-import { communityGames, loadBundledGames } from '../motion/game/gameCatalogRuntime';
+import { isCommunityGameId } from '../motion/game/bundledGameIds';
 import { lookupGameForPlay } from './gamePlayDetails';
 import { fetchExternalPlayableCatalog, getExternalPlayableGameById } from '../motion/game/externalPlayableGames';
 import { getCachedCloudDisklessMode, getCloudAuthHint } from '../utils/cloudRuntime';
@@ -45,14 +45,19 @@ export function useRequestedGameDeepLink({ active, gameId, publicationId, owner,
     const open = (game: GameCard | undefined) => {
       if (!cancelled) resolve(game, gameId, pin);
     };
-    const local = !pin && (getExternalPlayableGameById(gameId) ?? communityGames.find(item => item.id === gameId));
+    const local = !pin && (getExternalPlayableGameById(gameId));
     if (local) open(local);
-    else if (!pin && gameId.startsWith('ext-')) {
+    else if (!pin && isCommunityGameId(gameId)) {
+      void import('../motion/game/gameCatalogRuntime').then(
+        ({ communityGames }) => open(communityGames.find(item => item.id === gameId)),
+        () => open(undefined),
+      );
+    } else if (!pin && gameId.startsWith('ext-')) {
       void fetchExternalPlayableCatalog().then(() => open(getExternalPlayableGameById(gameId)), () => open(undefined));
     } else {
       const resolveFallback = (): Promise<GameCard | undefined> =>
         !pin && !getCachedCloudDisklessMode()
-          ? loadBundledGames().then(
+          ? import('../motion/game/gameCatalogRuntime').then(runtime => runtime.loadBundledGames()).then(
               list => list.find(item => item.id === gameId),
               () => {
                 // fail-open: offline bundled catalog chunk failure falls back to undefined.

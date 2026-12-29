@@ -37,6 +37,7 @@ async function mountWithLint(response: () => Promise<unknown>) {
 }
 
 const lintResponse = (findings: Array<{ severity: string; message: string }>) => async () => ({
+  ok: true,
   json: async () => ({ findings }),
 });
 
@@ -60,6 +61,16 @@ describe("useLintModal hasLintError", () => {
     expect(latest?.hasLintError).toBe(true);
   });
 
+  it("shows a failed project check instead of reporting zero findings", async () => {
+    const error = "The project HTML is nested too deeply. Reduce the nesting and try again.";
+    await mountWithLint(async () => Response.json({ code: "INVALID_ARGUMENT", error }, { status: 400 }));
+    expect(latest?.lintModal).toEqual([{ severity: "error", message: error }]);
+    act(() => latest?.closeLintModal());
+    expect(latest?.lintFindingCount).toBe(1);
+    expect(latest?.hasLintError).toBe(true);
+    expect(latest?.linting).toBe(false);
+  });
+
   it("is true when the manual lint itself fails, matching the badge count", async () => {
     await mountWithLint(async () => {
       throw new Error("offline");
@@ -76,7 +87,7 @@ describe("useLintModal lintFindingCount", () => {
       message,
       file: "index.html",
     }));
-    await mountWithLint(async () => ({ json: async () => ({ findings }) }));
+    await mountWithLint(lintResponse(findings));
     expect(latest?.lintFindingCount).toBe(3);
     act(() => latest?.closeLintModal());
     expect(latest?.findingsByFile.size).toBe(1);

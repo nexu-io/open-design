@@ -18,7 +18,7 @@ import { detectGameAssetPreview } from '../../../shared/game-asset-preview';
 import { computeMotionExportVersionMeta, isMediaArtifact } from './assetPresentation';
 import { ImageArtifactView } from './ImageArtifactView';
 import { isUncommittedMidTurnPilotMedia, resolveViewerMediaUrl } from './imagePreviewReadiness';
-import { resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
+import { handleMotionExportDownload, resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import { brandCatalogFile, type BrandCatalogEntry } from '../../../shared/brand-catalog';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import type { BrandKit } from '../../../shared/brand-kit';
@@ -4717,7 +4717,12 @@ export function ArtifactBrowserPane({
             download
             role="menuitem"
             className="om-sa-browser-menu-item"
-            onClick={() => setBrowserMenuOpen(false)}
+            onClick={event => {
+              if (activeArtifact.kind === 'motion-export') {
+                void handleMotionExportDownload(event, cloud, activeArtifact.title, () => onNotify?.(t('Download failed'), 'error'));
+              }
+              setBrowserMenuOpen(false);
+            }}
           >
             <RiDownload2Line size={14} />
             <span>{t('Download')}</span>
