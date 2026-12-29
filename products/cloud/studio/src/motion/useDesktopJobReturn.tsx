@@ -24,9 +24,9 @@ function typing() {
     || (focused instanceof HTMLElement && focused.isContentEditable));
 }
 
-// Selecting a job closes the version editor and the preview. A focused composer keeps its text, so it does not block.
+// Selecting a job closes asset details and discards open edits. A focused composer keeps its text, so it does not block.
 function returnBlocked(node: HTMLElement) {
-  return node.parentElement?.querySelector('.om-asset-workspace[data-editing="true"]')
+  return node.parentElement?.querySelector('[data-asset-editing="true"]')
     || document.querySelector('dialog[open], :is([role="dialog"], [role="alertdialog"], [aria-modal="true"]):not(dialog, [hidden], [aria-hidden="true"])');
 }
 
@@ -35,7 +35,7 @@ function waitForReturn(signal: AbortSignal, resume: () => void) {
   const observer = new MutationObserver(resume);
   observer.observe(document.body, {
     subtree: true, childList: true,
-    attributeFilter: ['data-editing', 'open', 'role', 'aria-modal', 'aria-hidden', 'hidden'],
+    attributeFilter: ['data-asset-editing', 'open', 'role', 'aria-modal', 'aria-hidden', 'hidden'],
   });
   signal.addEventListener('abort', () => observer.disconnect());
 }

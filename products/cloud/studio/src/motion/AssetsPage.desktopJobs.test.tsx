@@ -263,8 +263,16 @@ it.each([['Chrome/130 Safari/537.36', 0], ['Firefox/128', 0], ['unspecified', 1]
   },
 );
 
-it.each(['version editor', 'lightbox'])('waits for the user to close the %s before returning to a generation', async surface => {
+it.each([
+  ['version editor', 'Close creator'],
+  ['lightbox', 'Close'],
+  ['rename', 'Enter'],
+  ['rename', 'Escape'],
+  ['IME rename', 'Enter'],
+  ['IME rename', 'Escape'],
+] as const)('waits for the user to close the %s with %s before returning to a generation', async (surface, action) => {
   vi.useFakeTimers();
+  vi.clearAllMocks();
   const original = location.href;
   const state = history.state;
   history.replaceState(null, '', '/create/text-to-image');
@@ -277,6 +285,9 @@ it.each(['version editor', 'lightbox'])('waits for the user to close the %s befo
     model: { id: 'codex:image', provider: 'codex', modelId: 'image', label: 'Image', modality: 'image', source: 'builtin', mode: 'text-to-image' },
     parameters: {}, requestHash: '', assets: [] };
   const saved: GenerationJob = { ...job, state: 'completed', updatedAt: 2, libraryAssets: [{ assetId: 'a', versionId: 'v' }] };
+  const ime = surface === 'IME rename';
+  const draft = ime ? '新的素材名称' : 'Renamed tree';
+  const updates = () => vi.mocked(assetRequest).mock.calls.map(([args]) => args).filter(args => args.action === 'update');
   const onSelectStudioTab = vi.fn();
   vi.stubGlobal('odJobsV1', { report: vi.fn().mockResolvedValue({ ok: true, data: null }) });
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
@@ -284,6 +295,7 @@ it.each(['version editor', 'lightbox'])('waits for the user to close the %s befo
     if (args.action === 'jobs') return { jobs: [saved] };
     if (args.action === 'list') return { assets: [asset], total: 1, nextOffset: null };
     if (args.action === 'get') return { asset };
+    if (args.action === 'update') return { asset: { ...asset, name: draft, updatedAt: 3 } };
     throw Error(String(args.action));
   });
   vi.mocked(gatewayRequest).mockImplementation(async route => route === 'phase1/call' ? { job: saved } : { conversations: [] });
@@ -303,8 +315,17 @@ it.each(['version editor', 'lightbox'])('waits for the user to close the %s befo
     await act(async () => container.querySelector<HTMLButtonElement>('.om-gen-open')!.click());
     const lightbox = container.querySelector('dialog.om-gen-lightbox[open]');
     expect(lightbox).not.toBeNull();
-    if (surface === 'version editor') {
-      await click('Asset details');
+    const notify = async () => {
+      const target = container.querySelector('[data-od-job-id="opengame/image/tree"]')!;
+      await act(async () => { simulateBrowserEvent(target, new Event('od-desktop-job-return', { bubbles: true })); });
+      expect(onSelectStudioTab).not.toHaveBeenCalled();
+    };
+    if (surface !== 'lightbox') await click('Asset details');
+    if (surface === 'lightbox') {
+      await notify();
+      expect(container.querySelector('dialog.om-gen-lightbox[open]')).toBe(lightbox);
+      await click(action);
+    } else if (surface === 'version editor') {
       await click('Edit as new version');
       const prompt = container.querySelector<HTMLTextAreaElement>('.om-asset-workspace textarea')!;
       await act(async () => {
@@ -313,16 +334,31 @@ it.each(['version editor', 'lightbox'])('waits for the user to close the %s befo
         simulateBrowserEvent(prompt, new Event('input', { bubbles: true }));
       });
       await act(async () => prompt.blur());
-    }
-    const target = container.querySelector('[data-od-job-id="opengame/image/tree"]')!;
-    await act(async () => { simulateBrowserEvent(target, new Event('od-desktop-job-return', { bubbles: true })); });
-    if (surface === 'version editor') {
+      await notify();
       expect(container.querySelector<HTMLTextAreaElement>('.om-asset-workspace textarea')?.value).toBe('Unfinished edit');
+      await click(action);
     } else {
-      expect(container.querySelector('dialog.om-gen-lightbox[open]')).toBe(lightbox);
+      await click('Rename');
+      const input = container.querySelector<HTMLInputElement>('input[aria-label="Asset name"]')!;
+      await act(async () => {
+        if (ime) simulateBrowserEvent(input, new Event('compositionstart', { bubbles: true }));
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, draft);
+        simulateBrowserEvent(input, new Event('input', { bubbles: true }));
+      });
+      await notify();
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe(draft);
+      if (ime) {
+        await act(async () => { simulateBrowserEvent(input, new Event('compositionend', { bubbles: true })); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        expect(onSelectStudioTab).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(input);
+        expect(input.value).toBe(draft);
+      }
+      expect(updates()).toEqual([]);
+      await act(async () => { simulateBrowserEvent(input, new KeyboardEvent('keydown', { key: action, bubbles: true })); });
+      expect(updates()).toEqual(action === 'Enter' ? [{ action: 'update', assetId: asset.id, changes: { name: draft } }] : []);
     }
-    expect(onSelectStudioTab).not.toHaveBeenCalled();
-    await click(surface === 'version editor' ? 'Close creator' : 'Close');
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(onSelectStudioTab).toHaveBeenCalledExactlyOnceWith('library', null, true);
     expect(container.querySelector('[aria-current="true"] > .om-creation-job')?.textContent).toContain('A tree');
