@@ -612,8 +612,11 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(trigger).toBeDefined();
     await act(async () => trigger!.click());
     const text = copy.mock.calls.at(-1)?.[0];
-    expect(text).toBe(translate(locale, examples[4][1]));
-    if (locale !== 'en') expect(text).not.toEqual(examples[4][1]);
+    const generation = examples.find(([title]) => title === 'Generate visual assets');
+    expect(generation).toBeDefined();
+    const prompt = generation![1];
+    expect(text).toBe(translate(locale, prompt));
+    if (locale !== 'en') expect(text).not.toEqual(prompt);
     expect(text).toMatch(/action=estimate.*quote_unavailable/);
     expect(document.querySelector('#mcp-faq')?.textContent).toContain('quote_unavailable');
   });
