@@ -54,6 +54,8 @@ import { createPersonalAgentRuntime, type PersonalAgentRuntime } from '../person
 import { getPatPilotCaller } from '../personal-agent/security.ts';
 import type { PersonalAgentBrainPort, PersonalAgentStorePort } from '../personal-agent/types.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
+import type { ExportService } from '../services/export-service.ts';
+import type { StoragePort } from '../contracts/storage.ts';
 import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import { amrPilotSession } from '../auth/cloud-pilot-session.ts';
 import { amrPilotPatSessionKey, PAT_PILOT_SESSION_PREFIX } from '../auth/session.ts';
@@ -139,6 +141,8 @@ export type CreateChannelsAndOdiWiringInput = {
   authStore: Pick<AuthStore, 'findMembership'> & Partial<Pick<AuthStore, 'findActivePatById' | 'findWorkspaceById'>>;
   assets: Pick<AssetLibraryService, 'openAssetVersionFile'>
     & Partial<Pick<AssetLibraryService, 'getAssetVersionMetadata' | 'openAssetThumbnail'>>;
+  exports?: Pick<ExportService, 'getExport' | 'getExportFileMetadata'>;
+  storage?: Pick<StoragePort, 'getObjectStream'>;
   publishApprovals: CloudPublishApprovalPort;
   appOrigin: string;
   publication?: CloudPublicationPort;
@@ -274,6 +278,8 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
     authStore: input.authStore,
     authMode: config.AUTH_MODE,
     assets: input.assets,
+    exports: input.exports,
+    storage: input.storage,
     publishApprovals: input.publishApprovals,
     appOrigin: input.appOrigin,
     publication: input.publication,

@@ -370,6 +370,8 @@ export type ManagedSessionSummary = {
   latestProjectKind?: ManagedSessionProjectKind;
   latestProjectId?: string;
   previewText?: string;
+  /** True when the latest user turn triggered a motion export job with no completed export artifact yet. */
+  hasPendingExport?: boolean;
 };
 
 export type ManagedSessionArtifact = {

@@ -27,8 +27,10 @@ import {
   isChineseFeishuText,
   sanitizeFeishuCardMarkdown,
   sendFeishuFiles,
+  sendFeishuMediaFailureFollowUp,
   shouldUseFeishuCard,
   uploadFeishuMedia,
+  withFeishuUploadFailureNotice,
 } from './feishu-cards.ts';
 
 export { buildFeishuCardPayload, feishuBaseUrl, sanitizeFeishuCardMarkdown, shouldUseFeishuCard };
@@ -537,15 +539,16 @@ export const feishuAdapter: ChannelAdapter = {
       ? `${base}/open-apis/im/v1/messages/${encodeURIComponent(message.replyToMessageId!)}/reply`
       : `${base}/open-apis/im/v1/messages?receive_id_type=${receiveIdType}`;
 
-    const { uploadedImages, uploadedFiles } = await uploadFeishuMedia(channel, token, message, fetchImpl);
+    const { uploadedImages, uploadedFiles, failedUploads } = await uploadFeishuMedia(channel, token, message, fetchImpl);
+    const effectiveMessage = withFeishuUploadFailureNotice(message, failedUploads);
     let lastMessageId: string | undefined;
 
-    const useCard = shouldUseFeishuCard(message, uploadedImages.length);
+    const useCard = shouldUseFeishuCard(effectiveMessage, uploadedImages.length);
     if (useCard) {
-      const card = buildFeishuCardPayload(message, uploadedImages);
+      const card = buildFeishuCardPayload(effectiveMessage, uploadedImages);
       const body = useReply
         ? { msg_type: 'interactive', content: JSON.stringify(card), ...(replyInThread ? { reply_in_thread: true } : {}) }
-        : { receive_id: message.chatId, msg_type: 'interactive', content: JSON.stringify(card) };
+        : { receive_id: effectiveMessage.chatId, msg_type: 'interactive', content: JSON.stringify(card) };
       const res = await fetchWithRetryAfter(fetchImpl, endpoint, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -556,7 +559,10 @@ export const feishuAdapter: ChannelAdapter = {
         return {};
       })) as { code?: number; msg?: string; data?: { message_id?: string } };
       if (res.ok && data.code === 0) {
-        await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        const failedSends = await sendFeishuFiles(endpoint, useReply, effectiveMessage.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        if (failedSends.length > 0) {
+          await sendFeishuMediaFailureFollowUp(endpoint, useReply, effectiveMessage.chatId, token, effectiveMessage, failedSends, fetchImpl, replyInThread);
+        }
         return { messageId: data.data?.message_id };
       }
       if (res.status === 429) {
@@ -570,7 +576,7 @@ export const feishuAdapter: ChannelAdapter = {
               content: JSON.stringify({ image_key: img.imageKey }),
               ...(replyInThread ? { reply_in_thread: true } : {}),
             }
-          : { receive_id: message.chatId, msg_type: 'image', content: JSON.stringify({ image_key: img.imageKey }) };
+          : { receive_id: effectiveMessage.chatId, msg_type: 'image', content: JSON.stringify({ image_key: img.imageKey }) };
         await fetchImpl(endpoint, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -579,20 +585,21 @@ export const feishuAdapter: ChannelAdapter = {
           /* fail-open: fallback standalone image post is best-effort */
         });
       }
-      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+      const fallbackFailedSends = await sendFeishuFiles(endpoint, useReply, effectiveMessage.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+      const fallbackMessage = withFeishuUploadFailureNotice(effectiveMessage, fallbackFailedSends);
 
       const fallbackLines: string[] = [];
-      if (message.title) fallbackLines.push(message.title);
-      if (message.subtitle) fallbackLines.push(message.subtitle);
-      const safeBody = sanitizeFeishuCardMarkdown(message.text, { hasUploadedImages: uploadedImages.length > 0 });
+      if (fallbackMessage.title) fallbackLines.push(fallbackMessage.title);
+      if (fallbackMessage.subtitle) fallbackLines.push(fallbackMessage.subtitle);
+      const safeBody = sanitizeFeishuCardMarkdown(fallbackMessage.text, { hasUploadedImages: uploadedImages.length > 0 });
       if (safeBody) fallbackLines.push(safeBody);
-      const safeFallbackLinks = (message.links ?? []).filter((link) => /^https?:\/\//i.test(link.url));
+      const safeFallbackLinks = (fallbackMessage.links ?? []).filter((link) => /^https?:\/\//i.test(link.url));
       if (safeFallbackLinks.length > 0) {
         fallbackLines.push(safeFallbackLinks.map((link) => `🔗 ${link.label}: ${link.url}`).join('\n'));
       }
-      if (message.actions && message.actions.length > 0) {
-        const kinds = new Set(message.actions.map((a) => a.kind));
-        const isZh = isChineseFeishuText(`${message.title ?? ''} ${message.text}`);
+      if (fallbackMessage.actions && fallbackMessage.actions.length > 0) {
+        const kinds = new Set(fallbackMessage.actions.map((a) => a.kind));
+        const isZh = isChineseFeishuText(`${fallbackMessage.title ?? ''} ${fallbackMessage.text}`);
         const copy = channelMessages(isZh);
         if (kinds.has('approve') && kinds.has('reject')) {
           fallbackLines.push(copy.feishuFallbackApprove);
@@ -600,8 +607,8 @@ export const feishuAdapter: ChannelAdapter = {
           fallbackLines.push(copy.feishuFallbackDeploy);
         }
       }
-      if (message.footer?.trim()) fallbackLines.push(message.footer.trim());
-      const safeFallbackPortals = (message.brandPortals ?? [])
+      if (fallbackMessage.footer?.trim()) fallbackLines.push(fallbackMessage.footer.trim());
+      const safeFallbackPortals = (fallbackMessage.brandPortals ?? [])
         .filter((portal) => /^https?:\/\//i.test(portal.url) && !safeFallbackLinks.some((l) => l.url === portal.url))
         .slice(0, 4);
       if (safeFallbackPortals.length > 0) {
@@ -614,7 +621,7 @@ export const feishuAdapter: ChannelAdapter = {
       for (const chunk of textChunks) {
         const textBody = useReply
           ? { msg_type: 'text', content: JSON.stringify({ text: chunk }), ...(replyInThread ? { reply_in_thread: true } : {}) }
-          : { receive_id: message.chatId, msg_type: 'text', content: JSON.stringify({ text: chunk }) };
+          : { receive_id: fallbackMessage.chatId, msg_type: 'text', content: JSON.stringify({ text: chunk }) };
         const fbRes = await fetchWithRetryAfter(fetchImpl, endpoint, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -632,9 +639,10 @@ export const feishuAdapter: ChannelAdapter = {
       return { messageId: lastMessageId };
     }
 
-    await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+    const textFailedSends = await sendFeishuFiles(endpoint, useReply, effectiveMessage.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+    const textMessage = withFeishuUploadFailureNotice(effectiveMessage, textFailedSends);
 
-    const chunks = chunkChannelText(message.text, 4000);
+    const chunks = chunkChannelText(textMessage.text, 4000);
     for (const chunk of chunks) {
       const body = useReply
         ? { msg_type: 'text', content: JSON.stringify({ text: chunk }), ...(replyInThread ? { reply_in_thread: true } : {}) }
@@ -664,8 +672,9 @@ export const feishuAdapter: ChannelAdapter = {
   ): Promise<void> {
     const token = await getFeishuTenantToken(channel, fetchImpl);
     const base = feishuBaseUrl(channel.config.domain);
-    const { uploadedImages, uploadedFiles } = await uploadFeishuMedia(channel, token, message, fetchImpl);
-    const card = buildFeishuCardPayload(message, uploadedImages);
+    const { uploadedImages, uploadedFiles, failedUploads } = await uploadFeishuMedia(channel, token, message, fetchImpl);
+    const effectiveMessage = withFeishuUploadFailureNotice(message, failedUploads);
+    const card = buildFeishuCardPayload(effectiveMessage, uploadedImages);
     const res = await fetchWithRetryAfter(fetchImpl, `${base}/open-apis/im/v1/messages/${encodeURIComponent(messageId)}`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -681,10 +690,14 @@ export const feishuAdapter: ChannelAdapter = {
     if (uploadedFiles.length > 0) {
       const useReply = Boolean(message.replyToMessageId);
       const replyInThread = useReply && Boolean(message.threadId?.startsWith('omt_'));
+      const receiveIdType = message.contextMeta?.receiveIdType === 'open_id' ? 'open_id' : 'chat_id';
       const endpoint = useReply
         ? `${base}/open-apis/im/v1/messages/${encodeURIComponent(message.replyToMessageId!)}/reply`
-        : `${base}/open-apis/im/v1/messages?receive_id_type=chat_id`;
-      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        : `${base}/open-apis/im/v1/messages?receive_id_type=${receiveIdType}`;
+      const failedSends = await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+      if (failedSends.length > 0) {
+        await sendFeishuMediaFailureFollowUp(endpoint, useReply, message.chatId, token, effectiveMessage, failedSends, fetchImpl, replyInThread);
+      }
     }
   },
 

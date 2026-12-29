@@ -26,10 +26,25 @@ import {
   canonicalizeLibraryAssetUrl,
   deduplicateMotionExportArtifacts,
   disambiguateRepeatedLinkLabels,
-  isImageFileArtifact,
   isInternalWorkspaceFileContentUrl,
 } from './motion-export-dedup.ts';
 import type { PersonalAgentChannelPort } from './personal-agent-port.ts';
+import {
+  buildMediaDeliveryNoticeText,
+  evaluateVideoDeliverableGate,
+  explicitlyRequestsAudioDeliverable,
+  extractExportJobIdFromArtifact,
+  inferOutboundMediaKind,
+  isAudioArtifact,
+  isUsableVideoArtifact,
+  isVideoTaskContext,
+  MAX_CHANNEL_MEDIA_BYTES,
+  mergeChannelArtifacts,
+  resolveVideoDownloadUrl,
+  scopeArtifactsToCurrentTurn,
+  selectReplyMediaArtifacts,
+  type ChannelMediaDeliveryNotice,
+} from './video-delivery.ts';
 import type {
   ChannelAdapter,
   ChannelArtifactSummary,
@@ -49,8 +64,7 @@ import type {
   OutboundMediaItem,
 } from './types.ts';
 
-const MAX_MEDIA_BYTES = 15 * 1024 * 1024;
-const MAX_MEDIA_COUNT = 3;
+const MAX_MEDIA_BYTES = MAX_CHANNEL_MEDIA_BYTES;
 
 export type ChannelActorAction = 'read' | 'write' | 'invite' | 'deploy_read' | 'deploy_write';
 
@@ -190,15 +204,53 @@ export function buildHiddenInstructions(channel: DecryptedChannel): string {
   ].join(' ');
 }
 
+export type FormatArtifactsLinksOptions = {
+  promptText?: string;
+  isVideoContext?: boolean;
+  mergedSiteBase?: PublicBase | null;
+};
+
+function isPublicBaseValue(value: unknown): value is PublicBase {
+  return Boolean(
+    value
+    && typeof value === 'object'
+    && 'origin' in value
+    && 'pagePrefix' in value
+    && typeof (value as PublicBase).origin === 'string'
+    && typeof (value as PublicBase).pagePrefix === 'string',
+  );
+}
+
 export function formatArtifactsLinks(
   result: ChannelSuperAgentTurnResult,
   publicOrigin: string,
   previewOrigin?: string,
   isZh = false,
-  mergedSiteBase?: PublicBase | null,
+  optsOrMergedSiteBase?: FormatArtifactsLinksOptions | PublicBase | null,
 ): OutboundLinkItem[] {
+  const opts: FormatArtifactsLinksOptions | undefined = isPublicBaseValue(optsOrMergedSiteBase)
+    ? { mergedSiteBase: optsOrMergedSiteBase }
+    : optsOrMergedSiteBase ?? undefined;
+  const mergedSiteBase = opts?.mergedSiteBase;
   const copy = channelMessages(isZh);
   const artifacts = deduplicateMotionExportArtifacts(result.artifacts);
+  const promptText = opts?.promptText ?? '';
+  const videoContext = opts?.isVideoContext ?? isVideoTaskContext(
+    promptText,
+    artifacts,
+    result.turnMotionExportJobIds,
+    result.turnExports,
+  );
+  const keepAudioLinks = !videoContext || explicitlyRequestsAudioDeliverable(promptText);
+  // Put final videos first, then projects/other deliverables, so video playback/download links
+  // are never evicted by intermediate images or audio assets under button caps.
+  const orderedArtifacts = videoContext
+    ? [
+        ...artifacts.filter(isUsableVideoArtifact),
+        ...artifacts.filter((art) => !isUsableVideoArtifact(art) && (keepAudioLinks || !isAudioArtifact(art))),
+      ]
+    : artifacts;
+
   const links: OutboundLinkItem[] = [];
   const seen = new Set<string>();
   const add = (label: string, url: string | undefined) => {
@@ -207,7 +259,7 @@ export function formatArtifactsLinks(
     links.push({ label: humanizeChannelLinkLabel(label, url, isZh), url });
   };
 
-  for (const art of artifacts) {
+  for (const art of orderedArtifacts) {
     if (art.kind === 'game-project' && art.projectId) {
       add(
         art.title ? `Play ${art.title}` : CHANNEL_STATIC_COPY.fallbackGameStudioLabel,
@@ -226,11 +278,19 @@ export function formatArtifactsLinks(
         `${publicOrigin.replace(/\/+$/, '')}/editor/${encodeURIComponent(art.projectId)}${sessionQuery}`,
       );
     } else if (art.kind === 'motion-export') {
-      const rawUrl = canonicalizeLibraryAssetUrl(art.downloadUrl ?? art.url, publicOrigin);
+      if (art.exportAvailable === false) continue;
+      const exportJobId = extractExportJobIdFromArtifact(art, publicOrigin);
+      const rawUrl = canonicalizeLibraryAssetUrl(
+        art.downloadUrl
+          ?? art.url
+          ?? (exportJobId ? `/motion-api/exports/${encodeURIComponent(exportJobId)}/download` : undefined),
+        publicOrigin,
+      );
       if (!isInternalWorkspaceFileContentUrl(rawUrl)) {
         add('Download Video', absoluteUrl(rawUrl, publicOrigin, previewOrigin));
       }
     } else if (art.kind === 'asset-image' || art.kind === 'asset-video' || art.kind === 'asset-audio') {
+      if (art.kind === 'asset-audio' && !keepAudioLinks) continue;
       const assetPath = art.assetId && art.versionId
         ? `${assetMediaUrl(art.assetId, art.versionId)}?download=1`
         : undefined;
@@ -254,52 +314,63 @@ export function formatArtifactsLinks(
     }
   }
 
+  const maxButtons = orderedArtifacts.length === 0 ? 3 : 4;
   const numberedLinks = disambiguateRepeatedLinkLabels(links);
-  numberedLinks.push({
-    label: humanizeChannelLinkLabel(copy.linkViewOpenDesignTasks, `${publicOrigin.replace(/\/+$/, '')}/agent/${encodeURIComponent(result.chatId)}`, isZh),
-    url: `${publicOrigin.replace(/\/+$/, '')}/agent/${encodeURIComponent(result.chatId)}`,
-  });
-  return buildOpenDesignCtaLinks(publicOrigin, isZh, numberedLinks, {
-    includeCloud: artifacts.length === 0,
-    maxButtons: artifacts.length === 0 ? 3 : 4,
+  const taskUrl = `${publicOrigin.replace(/\/+$/, '')}/agent/${encodeURIComponent(result.chatId)}`;
+  const taskLink: OutboundLinkItem = {
+    label: humanizeChannelLinkLabel(copy.linkViewOpenDesignTasks, taskUrl, isZh),
+    url: taskUrl,
+  };
+  // Reserve a slot for the task link when deliverables exceed the button cap so `/agent/:chatId`
+  // is never evicted alongside the top video/project links.
+  const primaryForCta = numberedLinks.length >= maxButtons
+    ? [...numberedLinks.slice(0, maxButtons - 1), taskLink]
+    : [...numberedLinks, taskLink];
+  return buildOpenDesignCtaLinks(publicOrigin, isZh, primaryForCta, {
+    includeCloud: orderedArtifacts.length === 0,
+    maxButtons,
     mergedSiteBase,
   });
 }
 
-export async function resolveMediaForReply(
+export async function resolveMediaDeliveryForReply(
   deps: ChannelRouterDeps,
   owner: ChannelOwner,
   chatId: string,
   artifacts: readonly ChannelArtifactSummary[],
-): Promise<OutboundMediaItem[]> {
-  if (!deps.runner.readArtifactBytes || !chatId) return [];
-  const normalizedArtifacts = deduplicateMotionExportArtifacts(artifacts);
+  opts?: { promptText?: string; isVideoContext?: boolean },
+): Promise<{ media: OutboundMediaItem[]; notices: ChannelMediaDeliveryNotice[] }> {
+  if (!deps.runner.readArtifactBytes || !chatId) return { media: [], notices: [] };
+  const selected = selectReplyMediaArtifacts(artifacts, opts);
   const media: OutboundMediaItem[] = [];
-  const seen = new Set<string>();
-  const deduped = normalizedArtifacts.filter((a) => {
-    const key = a.assetId && a.versionId ? `${a.assetId}:${a.versionId}` : a.id;
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return (
-      a.kind === 'asset-image'
-      || a.kind === 'asset-video'
-      || a.kind === 'asset-audio'
-      || a.kind === 'motion-export'
-      || ((a.kind === 'presentation-deck' || a.kind === 'file') && Boolean(a.assetId && a.versionId))
-      || (a.kind === 'file' && isImageFileArtifact(a))
-    );
-  });
-  for (const art of deduped.slice(-MAX_MEDIA_COUNT)) {
+  const notices: ChannelMediaDeliveryNotice[] = [];
+  for (const art of selected) {
+    const inferredKind: OutboundMediaItem['kind'] = inferOutboundMediaKind(art);
     try {
       const loaded = await deps.runner.readArtifactBytes(owner, chatId, art);
-      if (!loaded || loaded.bytes.byteLength === 0 || loaded.bytes.byteLength > MAX_MEDIA_BYTES) continue;
-      const kind: OutboundMediaItem['kind'] = art.kind === 'asset-video' || art.kind === 'motion-export'
-        ? 'video'
-        : art.kind === 'asset-audio'
-          ? 'audio'
-          : art.kind === 'asset-image' || /^image\/(?!svg\+xml)/i.test(loaded.mimeType)
-            ? 'image'
-            : 'file';
+      if (!loaded) continue;
+      if (loaded.skippedReason === 'oversize') {
+        notices.push({
+          reason: 'oversize',
+          kind: inferredKind,
+          filename: loaded.filename || art.title || 'video.mp4',
+          ...(loaded.sizeBytes !== undefined ? { sizeBytes: loaded.sizeBytes } : {}),
+          maxBytes: loaded.maxBytes ?? MAX_MEDIA_BYTES,
+        });
+        continue;
+      }
+      if (!loaded.bytes || loaded.bytes.byteLength === 0) continue;
+      if (loaded.bytes.byteLength > MAX_MEDIA_BYTES) {
+        notices.push({
+          reason: 'oversize',
+          kind: inferredKind,
+          filename: loaded.filename || art.title || 'video.mp4',
+          sizeBytes: loaded.bytes.byteLength,
+          maxBytes: MAX_MEDIA_BYTES,
+        });
+        continue;
+      }
+      const kind: OutboundMediaItem['kind'] = inferOutboundMediaKind(art, loaded.mimeType);
       media.push({
         kind,
         filename: loaded.filename,
@@ -310,6 +381,17 @@ export async function resolveMediaForReply(
       // fail-open: skip unreadable artifacts without failing the text reply
     }
   }
+  return { media, notices };
+}
+
+export async function resolveMediaForReply(
+  deps: ChannelRouterDeps,
+  owner: ChannelOwner,
+  chatId: string,
+  artifacts: readonly ChannelArtifactSummary[],
+  opts?: { promptText?: string; isVideoContext?: boolean },
+): Promise<OutboundMediaItem[]> {
+  const { media } = await resolveMediaDeliveryForReply(deps, owner, chatId, artifacts, opts);
   return media;
 }
 
@@ -469,14 +551,89 @@ export async function formatDirectTurnResult(
   }
 
   const dedupedArtifacts = deduplicateMotionExportArtifacts(result.artifacts);
-  const links = formatArtifactsLinks({ ...result, artifacts: dedupedArtifacts }, publicOrigin, previewOrigin, isZh, mergedSiteBase);
-  const media = dryRun ? [] : await resolveMediaForReply(deps, owner, result.chatId, dedupedArtifacts);
-  const text = result.assistantText.trim() || copy.turnDoneDefaultText;
-  const hasArtifacts = dedupedArtifacts.length > 0;
-  const hasDeployableProject = dedupedArtifacts.some(
+  const turnScopedArtifacts = scopeArtifactsToCurrentTurn(result, dedupedArtifacts);
+  const videoGate = evaluateVideoDeliverableGate({
+    promptText: event.text,
+    result,
+    artifacts: dedupedArtifacts,
+  });
+  const videoContext = videoGate.status !== 'not_video';
+  const links = formatArtifactsLinks(
+    { ...result, artifacts: turnScopedArtifacts },
+    publicOrigin,
+    previewOrigin,
+    isZh,
+    { promptText: event.text, isVideoContext: videoContext, mergedSiteBase },
+  );
+
+  if (videoGate.status === 'export_running') {
+    return finalize({
+      chatId: event.chatId,
+      threadId: event.threadId,
+      replyToMessageId: event.messageId,
+      title: copy.turnVideoRenderingTitle,
+      statusLabel: copy.statusRendering,
+      cardTone: 'working',
+      text: result.assistantText.trim()
+        ? `${result.assistantText.trim()}\n\n${copy.turnVideoRenderingText}`
+        : copy.turnVideoRenderingText,
+      footer: copy.turnVideoRenderingFooter,
+      links,
+      contextMeta: baseMeta,
+    });
+  }
+
+  if (videoGate.status === 'export_failed') {
+    const baseFailText = videoGate.errorMessage
+      ? `${copy.turnVideoExportFailedText}\n\n${videoGate.errorMessage}`
+      : copy.turnVideoExportFailedText;
+    return finalize({
+      chatId: event.chatId,
+      threadId: event.threadId,
+      replyToMessageId: event.messageId,
+      title: copy.turnVideoExportFailedTitle,
+      statusLabel: copy.statusAttention,
+      cardTone: 'error',
+      text: baseFailText,
+      footer: copy.turnVideoExportFailedFooter,
+      links,
+      contextMeta: baseMeta,
+    });
+  }
+
+  if (videoGate.status === 'missing_video') {
+    const rawAssistant = result.assistantText.trim();
+    const bodyText = rawAssistant
+      ? `${rawAssistant}\n\n${copy.turnVideoNotExportedText}`
+      : copy.turnVideoNotExportedText;
+    return finalize({
+      chatId: event.chatId,
+      threadId: event.threadId,
+      replyToMessageId: event.messageId,
+      title: copy.turnVideoNotExportedTitle,
+      statusLabel: copy.statusPendingExport,
+      cardTone: 'info',
+      text: bodyText,
+      footer: copy.turnVideoNotExportedFooter,
+      links,
+      contextMeta: baseMeta,
+    });
+  }
+
+  const mediaDelivery = dryRun
+    ? { media: [], notices: [] }
+    : await resolveMediaDeliveryForReply(deps, owner, result.chatId, turnScopedArtifacts, {
+        promptText: event.text,
+        isVideoContext: videoContext,
+      });
+  const noticeText = buildMediaDeliveryNoticeText(mediaDelivery.notices, isZh);
+  const baseText = result.assistantText.trim() || copy.turnDoneDefaultText;
+  const text = noticeText ? `${baseText}\n\n${noticeText}` : baseText;
+  const hasArtifacts = turnScopedArtifacts.length > 0;
+  const hasDeployableProject = turnScopedArtifacts.some(
     (a) => (a.kind === 'game-project' || a.kind === 'design-project' || a.kind === 'motion-project') && Boolean(a.projectId),
   );
-  const countTemplate = dedupedArtifacts.length === 1 ? copy.outputsReadyOne : copy.outputsReadyMany;
+  const countTemplate = turnScopedArtifacts.length === 1 ? copy.outputsReadyOne : copy.outputsReadyMany;
   return finalize({
     chatId: event.chatId,
     threadId: event.threadId,
@@ -485,13 +642,13 @@ export async function formatDirectTurnResult(
     statusLabel: hasArtifacts ? copy.statusReady : copy.statusOpenSource,
     cardTone: hasArtifacts ? 'done' : 'info',
     subtitle: hasArtifacts
-      ? formatChannelTemplate(countTemplate, { count: dedupedArtifacts.length })
+      ? formatChannelTemplate(countTemplate, { count: turnScopedArtifacts.length })
       : `${OPENDESIGN_BRAND.slogan} · ${copy.brandTagline}`,
     ...(hasDeployableProject ? { footer: copy.deployHintFooter } : {}),
     text,
     links,
     brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, mergedSiteBase),
-    ...(media.length > 0 ? { media } : {}),
+    ...(mediaDelivery.media.length > 0 ? { media: mediaDelivery.media } : {}),
     ...(hasDeployableProject ? { actions: [{ id: result.chatId, sessionId: result.chatId, label: copy.btnPublishLive, kind: 'deploy' }] } : {}),
     contextMeta: baseMeta,
   });
@@ -546,25 +703,100 @@ export async function buildPersonalAgentOutboundMessage(params: {
   const isWorkerFailed = workerState === 'failed';
   const isWorkerCancelled = workerState === 'cancelled';
   const taskContext = isWorkerRunning || isWorkerWaiting || isWorkerFailed || isWorkerCancelled;
-  const mergedArtifactsRaw: ChannelArtifactSummary[] = [
-    ...(paRes.artifacts ?? []),
-    ...(paRes.workerResult?.artifacts ?? []),
-  ];
+  const mergedArtifactsRaw: ChannelArtifactSummary[] = mergeChannelArtifacts(
+    paRes.workerResult?.artifacts,
+    paRes.artifacts,
+  );
   const mergedArtifacts = deduplicateMotionExportArtifacts(mergedArtifactsRaw);
+  const paTurnScopedArtifacts = paRes.workerResult
+    ? scopeArtifactsToCurrentTurn(paRes.workerResult, mergedArtifacts)
+    : mergedArtifacts;
+  const paVideoGate = !taskContext && (paRes.workerResult || mergedArtifacts.length > 0)
+    ? evaluateVideoDeliverableGate({
+        promptText: event.text,
+        result: paRes.workerResult,
+        artifacts: mergedArtifacts,
+      })
+    : { status: 'not_video' as const };
+  const isVideoContext = paVideoGate.status !== 'not_video';
+  const keepAudioLinks = !isVideoContext || explicitlyRequestsAudioDeliverable(event.text);
   const { artifactKindByUrl, supersededExportUrls } = buildArtifactLinkIndex(
     mergedArtifactsRaw,
-    mergedArtifacts,
+    paTurnScopedArtifacts,
     publicOrigin,
     previewOrigin,
   );
+  const collectDerivedArtifactUrls = (art: ChannelArtifactSummary): string[] => {
+    const derived: string[] = [];
+    if (originBase && art.projectId) {
+      const encoded = encodeURIComponent(art.projectId);
+      if (art.kind === 'motion-project') {
+        derived.push(`${originBase}/editor/${encoded}`);
+        if (art.sessionId) derived.push(`${originBase}/editor/${encoded}?session=${encodeURIComponent(art.sessionId)}`);
+      } else if (art.kind === 'game-project') {
+        derived.push(`${originBase}/studios/game?game=${encoded}`);
+      } else if (art.kind === 'design-project') {
+        derived.push(`${originBase}/design/projects/${encoded}`);
+      }
+    }
+    if (art.kind === 'motion-export' && originBase) {
+      const exportJobId = extractExportJobIdFromArtifact(art, publicOrigin);
+      if (exportJobId) {
+        const encJob = encodeURIComponent(exportJobId);
+        derived.push(`${originBase}/motion-api/exports/${encJob}/download`);
+        derived.push(`${originBase}/motion-api/exports/${encJob}/view`);
+      }
+    }
+    const vidUrl = resolveVideoDownloadUrl(art, publicOrigin);
+    if (vidUrl) derived.push(vidUrl);
+    return derived;
+  };
+  const currentTurnArtifactSet = new Set(paTurnScopedArtifacts);
+  const currentTurnDerivedUrls = new Set<string>();
+  for (const art of paTurnScopedArtifacts) {
+    for (const u of collectDerivedArtifactUrls(art)) currentTurnDerivedUrls.add(u);
+  }
+  const staleTurnArtifactUrls = new Set<string>(supersededExportUrls);
+  for (const art of mergedArtifactsRaw) {
+    if (currentTurnArtifactSet.has(art)) continue;
+    for (const u of collectDerivedArtifactUrls(art)) {
+      if (!artifactKindByUrl.has(u) && !currentTurnDerivedUrls.has(u)) {
+        staleTurnArtifactUrls.add(u);
+      }
+    }
+  }
+  const isAgentTaskLink = (url: string) => /\/agent\/[^/?#]+/i.test(url);
   const seenBaseUrls = new Set<string>();
-  const rawBaseLinks: OutboundLinkItem[] = [];
+  const collectedLinks: OutboundLinkItem[] = [];
+  // Ensure usable video deliverables appear first in link buttons so oversize/upload-failed
+  // videos always keep an auth-checked playback/download link.
+  if (paVideoGate.status === 'ready') {
+    for (const vidArt of paVideoGate.videoArtifacts) {
+      const vidUrl = resolveVideoDownloadUrl(vidArt, publicOrigin);
+      if (vidUrl && !seenBaseUrls.has(vidUrl)) {
+        seenBaseUrls.add(vidUrl);
+        collectedLinks.push({
+          label: humanizeChannelLinkLabel('Download Video', vidUrl, isZh, { taskContext }),
+          url: vidUrl,
+        });
+      }
+    }
+  }
   for (const l of paRes.links) {
     const normalizedLink = canonicalizeLibraryAssetUrl(l.url, publicOrigin) ?? l.url;
     const url = absoluteUrl(normalizedLink, publicOrigin, previewOrigin) ?? normalizedLink;
-    if (!/^https?:\/\//i.test(url) || isInternalWorkspaceFileContentUrl(url) || seenBaseUrls.has(url) || supersededExportUrls.has(url)) continue;
-    seenBaseUrls.add(url);
+    if (!/^https?:\/\//i.test(url) || isInternalWorkspaceFileContentUrl(url) || seenBaseUrls.has(url) || staleTurnArtifactUrls.has(url)) continue;
+    if (isAgentTaskLink(url)) {
+      seenBaseUrls.add(url);
+      collectedLinks.push({
+        label: humanizeChannelLinkLabel(l.label, url, isZh, { taskContext }),
+        url,
+      });
+      continue;
+    }
     const artKind = artifactKindByUrl.get(url);
+    if (artKind === 'asset-audio' && !keepAudioLinks) continue;
+    seenBaseUrls.add(url);
     const modalityLabel = artKind === 'asset-image'
       ? 'Download Image'
       : artKind === 'asset-video' || artKind === 'motion-export'
@@ -572,12 +804,18 @@ export async function buildPersonalAgentOutboundMessage(params: {
         : artKind === 'asset-audio'
           ? 'Download Audio'
           : l.label;
-    rawBaseLinks.push({
+    collectedLinks.push({
       label: humanizeChannelLinkLabel(modalityLabel, url, isZh, { taskContext }),
       url,
     });
-    if (rawBaseLinks.length >= 4) break;
   }
+  const topFourLinks = collectedLinks.slice(0, 4);
+  const overflowTaskLink = topFourLinks.some((item) => isAgentTaskLink(item.url))
+    ? undefined
+    : collectedLinks.slice(4).find((item) => isAgentTaskLink(item.url));
+  const rawBaseLinks: OutboundLinkItem[] = overflowTaskLink
+    ? [...collectedLinks.slice(0, 3), overflowTaskLink]
+    : topFourLinks;
   const baseLinks = disambiguateRepeatedLinkLabels(rawBaseLinks);
   const actions = paRes.actions
     .filter((a): a is typeof a & { kind: 'approve' | 'reject' | 'deploy' } =>
@@ -590,11 +828,39 @@ export async function buildPersonalAgentOutboundMessage(params: {
     }))
     .slice(0, 3);
   const targetChatId = paRes.workerResult?.chatId ?? paRes.activeWorkerChatId ?? '';
-  const media = !dryRun && !isWorkerRunning && !isWorkerCancelled && mergedArtifacts.length > 0 && targetChatId
-    ? await resolveMediaForReply(deps, owner, targetChatId, mergedArtifacts)
-    : [];
+  const skipMediaForVideoGate =
+    paVideoGate.status === 'export_running'
+    || paVideoGate.status === 'export_failed'
+    || paVideoGate.status === 'missing_video';
+  const mediaDelivery = !dryRun && !isWorkerRunning && !isWorkerCancelled && !skipMediaForVideoGate && paTurnScopedArtifacts.length > 0 && targetChatId
+    ? await resolveMediaDeliveryForReply(
+        deps,
+        owner,
+        targetChatId,
+        paTurnScopedArtifacts,
+        { promptText: event.text, isVideoContext },
+      )
+    : { media: [], notices: [] };
+  const mediaNoticeText = buildMediaDeliveryNoticeText(mediaDelivery.notices, isZh);
+  let finalText = resolvedText;
+  if (paVideoGate.status === 'export_running') {
+    finalText = resolvedText.trim()
+      ? `${resolvedText.trim()}\n\n${copy.turnVideoRenderingText}`
+      : copy.turnVideoRenderingText;
+  } else if (paVideoGate.status === 'export_failed') {
+    finalText = paVideoGate.errorMessage
+      ? `${copy.turnVideoExportFailedText}\n\n${paVideoGate.errorMessage}`
+      : copy.turnVideoExportFailedText;
+  } else if (paVideoGate.status === 'missing_video') {
+    finalText = resolvedText.trim()
+      ? `${resolvedText.trim()}\n\n${copy.turnVideoNotExportedText}`
+      : copy.turnVideoNotExportedText;
+  } else if (mediaNoticeText) {
+    finalText = `${resolvedText.trim()}\n\n${mediaNoticeText}`;
+  }
+  const hasCurrentTurnArtifacts = paTurnScopedArtifacts.length > 0;
   const isIntroOrHelp = isGreetingOrCapabilityPrompt(event.text) || cmd === 'help';
-  const isIntroOrDeliverable = isIntroOrHelp || mergedArtifacts.length > 0 || baseLinks.length > 0;
+  const isIntroOrDeliverable = isIntroOrHelp || hasCurrentTurnArtifacts || baseLinks.length > 0;
   const isRichCardPlatform = channel.platform === 'feishu'
     || channel.platform === 'discord'
     || channel.platform === 'slack';
@@ -604,13 +870,31 @@ export async function buildPersonalAgentOutboundMessage(params: {
     if (!odiUrl || items.some((l) => /\/odi(?:[/?#]|$)/i.test(l.url))) return items;
     const odiLink: OutboundLinkItem = { label: copy.linkOpenOdi, url: odiUrl };
     if (items.length < maxCount) return [...items, odiLink];
-    return [...items.slice(0, maxCount - 1), odiLink];
+    const isProtected = (item: OutboundLinkItem) =>
+      /\/(?:exports\/[^/]+\/(?:download|view|file)|agent\/)/i.test(item.url)
+      || /下载视频|download video/i.test(item.label);
+    const kept = [...items];
+    for (let i = kept.length - 1; i >= 0; i -= 1) {
+      if (!isProtected(kept[i]!)) {
+        kept.splice(i, 1);
+        return [...kept.slice(0, maxCount - 1), odiLink];
+      }
+    }
+    return [...kept.slice(0, maxCount - 1), odiLink];
   };
   const primaryWithOdi = odiUrl && !baseLinks.some((l) => /\/odi(?:[/?#]|$)/i.test(l.url))
     ? [...baseLinks, { label: copy.linkOpenOdi, url: odiUrl }]
     : baseLinks;
-  const links = taskContext
-    ? ensureOdiLink(baseLinks.slice(0, 2), 3)
+  const effectiveTaskContext = taskContext || skipMediaForVideoGate;
+  const sliceWithTaskLink = (items: OutboundLinkItem[], limit: number): OutboundLinkItem[] => {
+    if (items.length <= limit) return items;
+    const taskItem = items.find((item) => isAgentTaskLink(item.url));
+    if (!taskItem) return items.slice(0, limit);
+    const others = items.filter((item) => item !== taskItem);
+    return [...others.slice(0, Math.max(0, limit - 1)), taskItem];
+  };
+  const links = effectiveTaskContext
+    ? ensureOdiLink(sliceWithTaskLink(baseLinks, 3), 4)
     : (isRichCardPlatform && (isIntroOrHelp || baseLinks.length === 0)) || isIntroOrHelp
       ? ensureOdiLink(
           buildOpenDesignCtaLinks(publicOrigin, isZh, primaryWithOdi, {
@@ -621,51 +905,71 @@ export async function buildPersonalAgentOutboundMessage(params: {
           4,
         )
       : ensureOdiLink(baseLinks, 4);
-  const rawTitle = paRes.title?.trim();
+  const rawTitle = paVideoGate.status === 'export_running'
+    ? copy.turnVideoRenderingTitle
+    : paVideoGate.status === 'export_failed'
+      ? copy.turnVideoExportFailedTitle
+      : paVideoGate.status === 'missing_video'
+        ? copy.turnVideoNotExportedTitle
+        : paRes.title?.trim();
   const brandedTitle = rawTitle
     ? (rawTitle.toLowerCase().includes('opendesign') ? rawTitle : `${OPENDESIGN_BRAND.name} · ${rawTitle}`)
     : (shouldBrandCard ? `${OPENDESIGN_BRAND.name} · ${assistantName}` : undefined);
   const subtitle = isIntroOrHelp
     ? `${OPENDESIGN_BRAND.slogan} · ${copy.brandTagline}`
     : undefined;
-  const portals = taskContext
+  const footer = paVideoGate.status === 'export_running'
+    ? copy.turnVideoRenderingFooter
+    : paVideoGate.status === 'export_failed'
+      ? copy.turnVideoExportFailedFooter
+      : paVideoGate.status === 'missing_video'
+        ? copy.turnVideoNotExportedFooter
+        : undefined;
+  const portals = effectiveTaskContext
     ? undefined
-    : isIntroOrHelp || mergedArtifacts.length > 0
+    : isIntroOrHelp || hasCurrentTurnArtifacts
       ? buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase)
       : isRichCardPlatform
         ? buildOpenDesignMinimalPortals(isZh, deps.mergedSiteBase)
         : undefined;
-  const statusLabel = isWorkerFailed
+  const statusLabel = isWorkerFailed || paVideoGate.status === 'export_failed'
     ? copy.statusAttention
     : isWorkerWaiting
       ? copy.statusConfirm
       : isWorkerRunning
         ? copy.statusWorking
-        : isWorkerCancelled
-          ? copy.statusStopped
-          : mergedArtifacts.length > 0
-            ? copy.statusReady
-            : copy.statusOpenSource;
-  const cardTone: OutboundChannelMessage['cardTone'] = isWorkerFailed || isWorkerCancelled
+        : paVideoGate.status === 'export_running'
+          ? copy.statusRendering
+          : paVideoGate.status === 'missing_video'
+            ? copy.statusPendingExport
+            : isWorkerCancelled
+              ? copy.statusStopped
+              : hasCurrentTurnArtifacts
+                ? copy.statusReady
+                : copy.statusOpenSource;
+  const cardTone: OutboundChannelMessage['cardTone'] = isWorkerFailed || isWorkerCancelled || paVideoGate.status === 'export_failed'
     ? 'error'
     : isWorkerWaiting
       ? 'approval'
-      : isWorkerRunning
+      : isWorkerRunning || paVideoGate.status === 'export_running'
         ? 'working'
-        : mergedArtifacts.length > 0
-          ? 'done'
-          : 'info';
+        : paVideoGate.status === 'missing_video'
+          ? 'info'
+          : hasCurrentTurnArtifacts
+            ? 'done'
+            : 'info';
   return rewriteOutboundChannelMessageForMergedSite({
     chatId: event.chatId,
     threadId: event.threadId,
     replyToMessageId: event.messageId,
     ...(brandedTitle ? { title: brandedTitle } : {}),
     ...(subtitle ? { subtitle } : {}),
+    ...(footer ? { footer } : {}),
     ...(shouldBrandCard ? { cardTone, statusLabel } : {}),
-    text: resolvedText,
+    text: finalText,
     links,
     ...(portals ? { brandPortals: portals } : {}),
-    ...(media.length > 0 ? { media } : {}),
+    ...(mediaDelivery.media.length > 0 ? { media: mediaDelivery.media } : {}),
     ...(actions.length > 0 ? { actions } : {}),
     contextMeta: event.contextMeta,
   }, deps.mergedSiteBase, publicOrigin);

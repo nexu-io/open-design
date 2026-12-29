@@ -274,8 +274,24 @@ export function ensureOdiWorkspaceLinkForOrigin(
   if (existingLinks.some((l) => /\/odi(?:[/?#]|$)/i.test(l.url))) return outbound;
   const copy = channelMessages(isChinesePrompt(eventText) || isChinesePrompt(outbound.text));
   const odiLink = { label: copy.linkOpenOdi, url: `${originBase}/odi` };
-  const links = existingLinks.length < 4
-    ? [...existingLinks, odiLink]
-    : [...existingLinks.slice(0, 3), odiLink];
-  return { ...outbound, links };
+  if (existingLinks.length < 4) {
+    return { ...outbound, links: [...existingLinks, odiLink] };
+  }
+  // Preserve primary video download/playback links and `/agent/` task links when making room for Open Odi.
+  const isProtected = (item: { label: string; url: string }) =>
+    /\/(?:exports\/[^/]+\/(?:download|view|file)|agent\/)/i.test(item.url)
+    || /下载视频|download video/i.test(item.label);
+  const kept = [...existingLinks];
+  let dropIdx = -1;
+  for (let i = kept.length - 1; i >= 0; i -= 1) {
+    if (!isProtected(kept[i]!)) {
+      dropIdx = i;
+      break;
+    }
+  }
+  if (dropIdx >= 0) {
+    kept.splice(dropIdx, 1);
+    return { ...outbound, links: [...kept.slice(0, 3), odiLink] };
+  }
+  return { ...outbound, links: [...kept.slice(0, 3), odiLink] };
 }
