@@ -29,6 +29,7 @@ let privateAccountLeaveEpoch = 0;
 let observedLogout: string | null | undefined;
 let lastAccountChange: string | null = null;
 let scopeVerifiedInTab = false;
+let verifiedPrivateScope: string | null = null;
 type RemoteAccountChange = 'account-changed' | 'signed-out' | 'scope-cleared' | 'scope-changed';
 const remoteAccountListeners = new Set<(change: RemoteAccountChange) => void>();
 let privateCacheEpoch = 0;
@@ -187,7 +188,9 @@ function logoutRevision() {
   }
 }
 
-export function getPrivateSwrIdentity(): string | null {
+export function getPrivateSwrIdentity(verifiedOnly = false): string | null {
+  // A cold cache or a remote storage event cannot verify the active user in this tab.
+  if (verifiedOnly && (!scopeVerifiedInTab || activePrivateScope !== verifiedPrivateScope)) return null;
   if (activePrivateScope !== undefined) {
     return activePrivateScope;
   }
@@ -219,6 +222,7 @@ export function setPrivateSwrIdentity(
   const wasVerified = scopeVerifiedInTab;
   // Mark verified before the no-op early return so a returning tab whose persisted
   // scope already matches the live account still retires drafts on a later sign-out.
+  verifiedPrivateScope = nextScope;
   if (nextScope !== null) scopeVerifiedInTab = true;
   const nextUser = extractPrivateScopeUserId(nextScope);
   // Purge any recovered draft not owned by the verified target user even if the persisted

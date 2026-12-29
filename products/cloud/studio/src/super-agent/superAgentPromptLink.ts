@@ -1,4 +1,5 @@
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
+import { LANDING_HOME_QUERY_PARAMS } from './landingHomeHandoff';
 
 /**
  * `/agent?prompt=…[&mode=game]` opens a new Super Agent chat with the
@@ -6,7 +7,7 @@ import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
  * reviews it and presses send. External Agents use this to hand a task (for
  * example a game Remix from an Open Design Cloud share) to Super Agent.
  */
-export const SUPER_AGENT_PROMPT_PARAMS = ['prompt', 'mode'] as const;
+export const SUPER_AGENT_PROMPT_PARAMS = ['prompt', 'mode', ...LANDING_HOME_QUERY_PARAMS] as const;
 const MAX_PROMPT = 8000;
 const MODES = new Set<NonNullable<SuperAgentHandoffPayload['mode']>>(['game', 'website', 'motion', 'deck', 'image', 'media', 'audio']);
 

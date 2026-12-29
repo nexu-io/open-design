@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accountGatewayRequest, currentReturnToPath, matchesAuthReturnPath, reportAuthFailure } from './index.ts';
-import { getCloudAuthHint, isKnownCloudGuest } from './runtime.ts';
+import { getCloudAuthHint, isKnownCloudGuest, readHostedAccountSummary } from './runtime.ts';
 import { requestInteractionSignIn, resumeGameInteraction } from './prompt.ts';
 import { openEntitlementModal } from '../billing/upgrade.ts';
 import { mount, ok, settle, signedIn, unsupported } from './fixture.mjs';
+
+test('the shell session cannot establish the hosted landing draft owner', async t => {
+  const { host, state } = await mount(t, signedIn());
+  const reads = host.session.getAccount.mock.callCount();
+  for (const guest of [false, true]) {
+    assert.deepEqual(await readHostedAccountSummary(false, false, guest), {
+      state: 'unavailable', consoleUrl: host.basePath,
+    });
+  }
+  assert.equal(host.session.getAccount.mock.callCount(), reads);
+  assert.deepEqual(state.calls, []);
+});
 
 test('gateway reads, sign-in, cancellation and auth failure stay inside the shell', async t => {
   const { state, account } = await mount(t);
