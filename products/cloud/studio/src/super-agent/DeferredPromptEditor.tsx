@@ -1,7 +1,9 @@
 import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
-import { ComposerHandoff } from './ComposerHandoff';
-import { COMPOSER_FRAGMENT_MIME, composerInput, extractClipboardFiles } from './composerInput';
+import { loadOptionalModule } from '../utils/chunkLoadRecovery';
+import { nativeSelection, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
+import { ComposerHandoff, createComposerHandoff } from './ComposerHandoff';
+import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles } from './composerInput';
 import type { ComposerSnapshot, ConversationPromptEditor, ConversationPromptEditorHandle } from './ConversationPromptEditor';
 
 type Editor = typeof ConversationPromptEditor;
@@ -24,17 +26,32 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
   const handoff = useContext(ComposerHandoff);
   const [Editor, setEditor] = useState(() => loaded);
   const [composing, setComposing] = useState(false);
-  const [empty, setEmpty] = useState(true);
+  const [local] = useState(createComposerHandoff);
+  const draft = (handoff ?? local).native;
+  const [empty, setEmpty] = useState(() => !draft.current.text);
   const pending = useRef(false);
   const field = useRef<HTMLDivElement>(null);
-  const focused = useRef(false);
-  const draft = useRef(plain(''));
-  const actions = useRef<((editor: Handle) => void)[]>([]);
+  const bindField = useCallback((node: HTMLDivElement | null) => {
+    if (node) {
+      node.textContent = draft.current.text;
+      if (draft.focused) {
+        node.focus({ preventScroll: true });
+        const range = draft.selection;
+        if (node.firstChild && range) {
+          window.getSelection()?.setBaseAndExtent(node.firstChild, range.backward ? range.end : range.start,
+            node.firstChild, range.backward ? range.start : range.end);
+        }
+      }
+    } else if (field.current && draft.focused) {
+      draft.selection = nativeSelection(field.current);
+    }
+    field.current = node;
+  }, [draft]);
   const real = useRef<Handle>(null);
   const activate = useCallback(() => {
     if (pending.current || real.current) return;
     pending.current = true;
-    void preloadConversationPromptEditor().then(component => {
+    void loadOptionalModule(preloadConversationPromptEditor).then(component => {
       setEditor(() => component);
     }, () => {
       // Keep the native draft available and retry on the next interaction.
@@ -42,29 +59,48 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
     });
   }, []);
   useEffect(() => {
-    if (eager || handoff?.editor) activate();
-  }, [activate, eager, handoff]);
+    if (eager || handoff?.editor || draft.current.text) activate();
+  }, [activate, draft, eager, handoff]);
 
   const ready = Boolean(Editor && !composing);
   useLayoutEffect(() => {
     const editor = real.current;
     if (!editor) return;
     const { text, segments, mentions } = draft.current;
-    if (focused.current) editor.focus();
-    if (text || segments.length) editor.setStructuredContent(text, segments, mentions, { resetHistory: true });
-    for (const action of actions.current.splice(0)) action(editor);
+    if (draft.focused) editor.focus();
+    if (text || segments.length) editor.setStructuredContent(text, segments, mentions, { resetHistory: true, selection: draft.selection });
     draft.current = plain('');
-  }, [ready]);
+    draft.focused = false;
+    draft.selection = undefined;
+  }, [ready, draft]);
 
-  function replace(snapshot: ComposerSnapshot) {
+  function replace(snapshot: ComposerSnapshot, caret = snapshot.text.length) {
     draft.current = snapshot;
     setEmpty(!snapshot.text && !snapshot.mentions.length);
-    if (field.current) field.current.textContent = snapshot.text;
-    actions.current = [];
+    const node = field.current;
+    if (node) {
+      node.textContent = snapshot.text;
+      if (draft.focused && node.firstChild) window.getSelection()?.collapse(node.firstChild, caret);
+    }
+    props.onChange(snapshot);
   }
-  function enqueue(action: (editor: Handle) => void) {
-    actions.current.push(action);
-    activate();
+  function cursor() {
+    const end = draft.current.text.length;
+    return nativeSelection(field.current) ?? { start: end, end };
+  }
+  function trigger() {
+    const { start, end } = cursor();
+    if (start !== end) return null;
+    let offset = 0;
+    let afterMention = 0;
+    for (const segment of draft.current.segments) {
+      if (offset >= start) break;
+      if (segment.type === 'mention') {
+        offset += 1 + segment.label.length;
+        afterMention = offset;
+      } else offset += segment.text.length;
+    }
+    return composerTrigger(draft.current.text.slice(afterMention, start));
   }
   useImperativeHandle(ref, (): Handle => real.current ?? {
     focus() { field.current?.focus(); activate(); },
@@ -72,14 +108,45 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
     clear() { replace(plain('')); },
     setPlainText(text) { replace(plain(text)); if (text) activate(); },
     setStructuredContent(text, segments, attachments = []) {
-      const keys = new Set(segments?.flatMap(segment => segment.type === 'mention' ? [segment.attachmentKey] : []));
-      replace({ ...plain(text), ...(segments?.length ? { segments } : {}), mentions: attachments.filter(item => keys.has(resourceAttachmentKey(item))) });
+      replace(segments?.length ? snapshotFromSegments(segments, attachments) : plain(text));
       if (text || segments?.length || attachments.length) activate();
     },
-    appendPrompt(prompt) { enqueue(editor => editor.appendPrompt(prompt)); },
-    insertMention(item, options) { enqueue(editor => editor.insertMention(item, options)); },
-    removeMentionByKey(key) { enqueue(editor => editor.removeMentionByKey(key)); },
-    clearTrigger() { enqueue(editor => editor.clearTrigger()); },
+    appendPrompt(prompt) {
+      if (props.disabled) return;
+      field.current?.focus();
+      const { text, segments, mentions } = draft.current;
+      if (!text.includes(prompt)) {
+        replace(snapshotFromSegments([...segments, { type: 'text', text: (text ? '\n\n' : '') + prompt }], mentions));
+      }
+      activate();
+    },
+    insertMention(item, options) {
+      const { start, end } = cursor();
+      const match = options?.replaceTrigger && trigger();
+      const from = match && match.kind === 'at' ? start - 1 - match.query.length : start;
+      const space = from < start && draft.current.text[end] === ' ' ? '' : ' ';
+      const snapshot = spliceDraft(draft.current, from, end, [
+        { type: 'mention', attachmentKey: resourceAttachmentKey(item), label: item.title, kind: item.kind },
+        { type: 'text', text: space },
+      ], [...draft.current.mentions, item]);
+      if (options?.handoffUpload && handoff?.submit != null && !handoff.consumed) handoff.submit = snapshot.text;
+      replace(snapshot, from + 1 + item.title.length + space.length);
+      props.onTriggerChange(null);
+      activate();
+    },
+    removeMentionByKey(key) {
+      const { segments, mentions } = draft.current;
+      const kept = segments.filter(segment => segment.type !== 'mention' || segment.attachmentKey !== key);
+      if (kept.length !== segments.length) replace(snapshotFromSegments(kept, mentions));
+    },
+    clearTrigger() {
+      const match = trigger();
+      if (!match) return;
+      const { end } = cursor();
+      const start = end - match.query.length - 1;
+      replace(spliceDraft(draft.current, start, end, []), start);
+      props.onTriggerChange(null);
+    },
   });
 
   if (Editor && ready) return <Editor {...props} ref={real} />;
@@ -88,11 +155,11 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
     <div className="om-sa-composer-editor-shell" data-empty={empty || undefined} data-disabled={props.disabled || undefined}>
       <div
         {...input.attributes}
-        ref={field}
+        ref={bindField}
         role="textbox"
         contentEditable={props.disabled ? false : 'plaintext-only'}
-        onFocus={() => { focused.current = true; activate(); props.onFocus?.(); }}
-        onBlur={() => { focused.current = false; props.onBlur?.(); }}
+        onFocus={() => { draft.focused = true; activate(); props.onFocus?.(); }}
+        onBlur={() => { draft.focused = false; props.onBlur?.(); }}
         onClick={activate}
         onDragOver={event => {
           if (!event.dataTransfer.types.includes('Files')) event.stopPropagation();
@@ -108,11 +175,13 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
           activate();
           const node = event.currentTarget;
           const native = event.nativeEvent as InputEvent;
-          const text = node.innerText ?? node.textContent ?? '';
-          const snapshot = plain(text || (native.inputType === 'insertText' ? native.data ?? '' : ''));
+          const text = node.childElementCount ? node.innerText : node.textContent ?? '';
+          const next = text || (native.inputType === 'insertText' ? native.data ?? '' : '');
+          const snapshot = reconcileInput(draft.current, next, nativeSelection(node)?.end ?? next.length);
           draft.current = snapshot;
           setEmpty(!snapshot.text);
           props.onChange(snapshot);
+          if (!native.isComposing) props.onTriggerChange(trigger());
         }}
         onPaste={event => {
           activate();
@@ -122,11 +191,10 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
             try {
               const { segments, mentions } = JSON.parse(fragment) as ComposerSnapshot;
               if (Array.isArray(segments) && Array.isArray(mentions) && mentions.length) {
-                const text = segments.map(item => item.type === 'mention' ? '@' + item.label : item.text).join('');
+                const snapshot = snapshotFromSegments(segments, mentions);
                 event.preventDefault();
-                replace({ text, segments, mentions });
-                props.onRestoreMentions?.(mentions);
-                props.onChange(draft.current);
+                props.onRestoreMentions?.(snapshot.mentions);
+                replace(snapshot);
                 return;
               }
             } catch {
@@ -142,14 +210,17 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
         onKeyDown={event => {
           if (props.disabled || event.nativeEvent.isComposing || event.keyCode === 229) return;
           activate();
-          if (event.key === 'Enter' && !event.shiftKey) {
+          if (props.mentionMenuOpen && ['ArrowUp', 'ArrowDown', 'Escape', 'Enter', 'Tab'].includes(event.key)) {
             event.preventDefault();
-            if (props.mentionMenuOpen) props.onMenuKey?.('confirm');
+            props.onMenuKey?.(event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : event.key === 'Escape' ? 'escape' : 'confirm');
+          } else if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            const match = trigger();
+            if (match) props.onTriggerChange(match);
             else props.onSubmit?.(event.metaKey || event.ctrlKey);
           } else if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && empty && props.example && !props.mentionMenuOpen) {
             event.preventDefault();
             replace(plain(props.example.text));
-            props.onChange(draft.current);
             props.example.onAccept?.();
           }
         }}

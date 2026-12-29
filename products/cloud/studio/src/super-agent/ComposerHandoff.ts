@@ -1,12 +1,19 @@
 import type { LexicalComposerContextWithEditor } from '@lexical/react/LexicalComposerContext';
 import type { createEmptyHistoryState } from '@lexical/react/LexicalHistoryPlugin';
 import { createContext, useEffect, useEffectEvent, useState } from 'react';
+import type { ComposerSnapshot } from './composerSnapshot';
+import type { nativeSelection } from './nativeComposerDraft';
 
 export const HANDOFF_UPLOAD_TAG = 'game-handoff-upload';
 
 /** One mount's editor, retained while the full conversation surface loads. */
 export function createComposerHandoff() {
   return {
+    native: {
+      current: { text: '', segments: [], mentions: [] } as ComposerSnapshot,
+      selection: undefined as ReturnType<typeof nativeSelection>,
+      focused: false,
+    },
     editor: null as LexicalComposerContextWithEditor | null,
     history: undefined as ReturnType<typeof createEmptyHistoryState> | undefined,
     submit: null as string | null,

@@ -136,6 +136,7 @@ import { hostAppLabel } from '../../../shared/host-default-agent';
 import { compactDirLabel, isInternalManagedStorageDir } from './changedFilePaths';
 import type { AccountHandoffResume } from './useAccountHandoff';
 import type { SuperAgentTurnFeedbackSubmit } from './ExecutionTimeline';
+import { warmModule } from '../utils/chunkLoadRecovery';
 import { lazyWithChunkReload, preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { loadApprovalCardComponent, loadExecutionTimelineComponent } from './executionTimelinePreload';
 import { buildOptimisticDisplayChat, type SuperAgentPendingSubmission } from './optimisticHandoff';
@@ -886,8 +887,27 @@ export function ConversationStream({
     host.className = 'om-sa-composer-placement';
     return host;
   });
+  const restorePlacement = useRef<(() => void) | null>(null);
   const mountComposer = useCallback((node: HTMLDivElement | null) => {
-    if (node) node.appendChild(composerHost);
+    if (node) {
+      node.appendChild(composerHost);
+      restorePlacement.current?.();
+      restorePlacement.current = null;
+      return;
+    }
+    // React detaches the fallback slot before mounting the loaded showcase.
+    // Moving a portal host disconnects its selection even though the editor survives.
+    const field = document.activeElement;
+    if (!(field instanceof HTMLElement) || !composerHost.contains(field)) return;
+    const selection = window.getSelection();
+    const { anchorNode, anchorOffset = 0, focusNode, focusOffset = 0 } = selection ?? {};
+    restorePlacement.current = () => {
+      if (!field.isConnected || (document.activeElement !== document.body && document.activeElement !== field)) return;
+      field.focus({ preventScroll: true });
+      if (anchorNode && focusNode && field.contains(anchorNode) && field.contains(focusNode)) {
+        selection?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+      }
+    };
   }, [composerHost]);
   useEffect(() => () => composerHost.remove(), [composerHost]);
   const focusEditor = useCallback(() => composerRef.current?.focus(), []);
@@ -3624,7 +3644,7 @@ export function ConversationStream({
             <CreationHome
               active={active}
               templates={homeTemplates}
-              onModeIntent={() => { void preloadModeResourceShowcase().catch(() => { /* fail-open: opening a mode retries the speculative load. */ }); }}
+              onModeIntent={() => { void warmModule(() => import('./ModeResourceShowcase')); }}
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (

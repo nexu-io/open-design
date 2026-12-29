@@ -133,11 +133,17 @@ const warmFailures = new WeakSet<object>();
 export async function warmModule(load: () => Promise<unknown>): Promise<void> {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (connection?.saveData) return;
+  await loadOptionalModule(load).catch(() => { /* fail-open: the required import handles recovery. */ });
+}
+
+/** A working native fallback must survive a failed Vite import, even on data saver. */
+export async function loadOptionalModule<T>(load: () => Promise<T>): Promise<T> {
   warming++;
   try {
-    await load();
+    return await load();
   } catch (error) {
     if (error && typeof error === "object") warmFailures.add(error);
+    throw error;
   } finally {
     warming--;
   }

@@ -195,6 +195,11 @@ preloadInitialRouteForLocation(studioPathname(), location.search, location.hash)
 void Promise.allSettled([
   ensureMessageIndex(initialLocale),
   ensureLocaleNamespaces(initialLocale, initialNamespaces).catch(() => ensureMessageIndex('en')),
-  resolvePendingCloudDisklessMode().then(loadStudioProviders),
+  // A stalled legacy probe must not hold the splash indefinitely. Keep the
+  // probe alive so only a confirmed local shell imports the preset catalog.
+  Promise.race([
+    resolvePendingCloudDisklessMode().then(loadStudioProviders),
+    new Promise<void>(resolve => window.setTimeout(resolve, 1200)),
+  ]),
 ]).then(mountStudio);
 import './motion/channelSettings-overflow.css';

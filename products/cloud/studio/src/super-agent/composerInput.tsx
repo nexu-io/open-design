@@ -1,5 +1,5 @@
 import { LEGACY_STORAGE_NAMESPACE } from '../../../shared/product-identity';
-import type { ComposerPromptEditorProps } from './ComposerPromptEditor';
+import type { ComposerMentionTrigger, ComposerPromptEditorProps } from './ComposerPromptEditor';
 
 export const COMPOSER_FRAGMENT_MIME = `application/x-${LEGACY_STORAGE_NAMESPACE}-mention-fragment+json`;
 
@@ -56,4 +56,19 @@ export function composerInput({ ariaLabel, placeholder, example, disabled, menti
       </div>
     ),
   };
+}
+
+const TRIGGER_RE = /(?:^|[^A-Za-z0-9_])@([^\s@]{0,64})$/;
+const SLASH_TRIGGER_RE = /(?:^|\s)\/([^\s/]{0,40})$/;
+
+export function composerTrigger(textBefore: string): ComposerMentionTrigger {
+  const atMatched = TRIGGER_RE.exec(textBefore);
+  if (atMatched) {
+    return { active: true, kind: 'at', query: atMatched[1] ?? '' };
+  }
+  const slashMatched = SLASH_TRIGGER_RE.exec(textBefore);
+  if (slashMatched) {
+    return { active: true, kind: 'slash', query: slashMatched[1] ?? '' };
+  }
+  return null;
 }

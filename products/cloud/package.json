@@ -39,6 +39,7 @@
     "design:lint:ci": "odui-lint --base origin/cloud/opendesign --head HEAD",
     "pretest": "npm run build:studio",
     "prepackage:plugin": "npm run build:studio",
+    "test:cold-home": "node studio/tests/e2e/cold-home.mjs",
     "test:studio": "vitest run --config studio/vitest.config.ts",
     "verify:export": "node --experimental-strip-types scripts/verify-export.ts",
     "catalog:import": "node --experimental-strip-types scripts/import-hyperframes.ts",

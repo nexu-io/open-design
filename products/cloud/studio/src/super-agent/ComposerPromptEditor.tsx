@@ -26,7 +26,7 @@ import {
 import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { $createMentionNode, MentionNode } from './ComposerMention';
-import { composerInput, COMPOSER_FRAGMENT_MIME, extractClipboardFiles } from './composerInput';
+import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
 export { COMPOSER_FRAGMENT_MIME } from './composerInput';
 
@@ -38,24 +38,13 @@ export type ComposerMentionTrigger = {
 
 type MenuKeyAction = 'up' | 'down' | 'confirm' | 'escape';
 
-const TRIGGER_RE = /(?:^|[^A-Za-z0-9_])@([^\s@]{0,64})$/;
-const SLASH_TRIGGER_RE = /(?:^|\s)\/([^\s/]{0,40})$/;
-
 function detectTriggerInSelection(): ComposerMentionTrigger {
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
   const anchorNode = selection.anchor.getNode();
   if (!$isTextNode(anchorNode)) return null;
   const textBefore = anchorNode.getTextContent().slice(0, selection.anchor.offset);
-  const atMatched = TRIGGER_RE.exec(textBefore);
-  if (atMatched) {
-    return { active: true, kind: 'at', query: atMatched[1] ?? '' };
-  }
-  const slashMatched = SLASH_TRIGGER_RE.exec(textBefore);
-  if (slashMatched) {
-    return { active: true, kind: 'slash', query: slashMatched[1] ?? '' };
-  }
-  return null;
+  return composerTrigger(textBefore);
 }
 
 function EditorPlugins({

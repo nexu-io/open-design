@@ -2689,6 +2689,19 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
     expect(events.find(event => event.event_name === 'page_viewed')?.properties.load_ms).toBe(422);
   });
 
+  it('omits the original load time after a project switch before activation', async () => {
+    const { events } = stubTrackingFetch();
+    window.history.replaceState({}, '', '/editor');
+    await renderWorkspaceFrame({ projectId: 'first' });
+    await renderWorkspaceFrame({ projectId: 'second' });
+    configureTrackingV2(v2RuntimeConfig());
+    await flushTrackingV2();
+    const views = events.filter(event => event.event_name === 'page_viewed');
+    expect(views).toHaveLength(1);
+    expect(views[0]!.properties.work_id).toBe('second');
+    expect(views[0]!.properties).not.toHaveProperty('load_ms');
+  });
+
   it.each(['before boot', 'during hydration'])('keeps page_viewed without load_ms when hidden %s', async when => {
     const { events } = stubTrackingFetch();
     window.history.replaceState({}, '', '/editor');
