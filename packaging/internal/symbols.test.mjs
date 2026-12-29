@@ -52,7 +52,7 @@ test('matches a staged exception to the original TypeScript with no message, loc
   } finally { Error.stackTraceLimit = limit; }
 
   const instance = { root: dir.path, target: 'a'.repeat(64), platform: 'win32', arch: 'x64', chip: 'x64',
-    channel: 'test', version: '1.0.0-beta.5', hourlyLimit: 10 };
+    channel: 'test', version: '1.0.0-beta.6', hourlyLimit: 10 };
   const run = createJournal(instance);
   run('allow', 1);
   run({ fault: 'main.crashed', frames }, 2);
