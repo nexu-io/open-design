@@ -12,6 +12,7 @@ on:
     #          slip — people forget to label before merging). The `if` below skips still-open
     #          PRs, so labelling an open PR does nothing until it actually merges.
     types: [closed, labeled]
+    branches-ignore: ['next', 'release/v1.*']
 
 permissions:
   contents: read

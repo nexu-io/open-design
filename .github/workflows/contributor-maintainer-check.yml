@@ -3,6 +3,7 @@ name: Contributor maintainer check
 on:
   pull_request_target:
     types: [opened, reopened, synchronize]
+    branches-ignore: ['next', 'release/v1.*']
 
 permissions:
   issues: write

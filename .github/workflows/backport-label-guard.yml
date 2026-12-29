@@ -9,6 +9,7 @@ name: backport-label-guard
 on:
   pull_request_target:
     types: [labeled]
+    branches-ignore: ['next', 'release/v1.*']
 
 permissions:
   contents: read

@@ -9,6 +9,7 @@ name: fork-pr-workflow-approval
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, edited]
+    branches-ignore: ['next', 'release/v1.*']
   workflow_dispatch:
     inputs:
       pr_number:
