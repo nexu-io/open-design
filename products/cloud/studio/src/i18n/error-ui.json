@@ -87,7 +87,9 @@
     "Queued · waiting for slot…": "并发排队中，等待空闲槽位…",
     "{active} running · {queued} queued on current plan": "当前套餐 {active} 个运行中，{queued} 个排队等待中",
     "{queued} queued for an available plan slot": "当前套餐并发已满，{queued} 个任务正在排队等待",
-    "Upgrade for parallel speed": "升级套餐并行提速"
+    "Upgrade for parallel speed": "升级套餐并行提速",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "该资产超过对话附件 100 MB 上限，移除后再发送。",
+    "Workspace asset exceeds the 100 MB attachment limit": "工作区资产超过 100 MB 附件上限。"
   },
   "ja": {
     "This model is no longer available. Choose another model.": "このモデルは利用できなくなりました。別のモデルを選んでください。",
@@ -177,7 +179,9 @@
     "Queued · waiting for slot…": "順番待ち中・空き枠を待機しています…",
     "{active} running · {queued} queued on current plan": "現在のプランで {active} 件実行中 · {queued} 件が順番待ち",
     "{queued} queued for an available plan slot": "現在のプラン上限に達したため {queued} 件が順番待ち中",
-    "Upgrade for parallel speed": "プランをアップグレードして並列高速化"
+    "Upgrade for parallel speed": "プランをアップグレードして並列高速化",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "このアセットはチャット添付の 100 MB 上限を超えています。外してからもう一度送信してください。",
+    "Workspace asset exceeds the 100 MB attachment limit": "ワークスペースのアセットが 100 MB の添付上限を超えています。"
   },
   "ko": {
     "This model is no longer available. Choose another model.": "이 모델은 더 이상 사용할 수 없습니다. 다른 모델을 선택하세요.",
@@ -267,7 +271,9 @@
     "Queued · waiting for slot…": "동시 실행 대기 중 · 빈 슬롯 기다리는 중…",
     "{active} running · {queued} queued on current plan": "현재 플랜에서 {active}개 실행 중 · {queued}개 대기 중",
     "{queued} queued for an available plan slot": "현재 플랜 동시 한도로 {queued}개 작업이 대기 중입니다",
-    "Upgrade for parallel speed": "플랜 업그레이드로 병렬 가속"
+    "Upgrade for parallel speed": "플랜 업그레이드로 병렬 가속",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "이 에셋은 채팅 첨부 100 MB 한도를 초과합니다. 제거한 뒤 다시 보내세요.",
+    "Workspace asset exceeds the 100 MB attachment limit": "워크스페이스 에셋이 100 MB 첨부 한도를 초과했습니다."
   },
   "de": {
     "This model is no longer available. Choose another model.": "Dieses Modell ist nicht mehr verfügbar. Bitte wähle ein anderes Modell.",
@@ -357,7 +363,9 @@
     "Queued · waiting for slot…": "In Warteschlange · wartet auf freien Slot…",
     "{active} running · {queued} queued on current plan": "{active} aktiv · {queued} im aktuellen Tarif in Warteschlange",
     "{queued} queued for an available plan slot": "{queued} warten auf einen freien Tarif-Slot",
-    "Upgrade for parallel speed": "Tarif upgraden für mehr Parallelität"
+    "Upgrade for parallel speed": "Tarif upgraden für mehr Parallelität",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "Dieses Asset überschreitet das Limit von 100 MB für Chat-Anhänge. Entferne es und sende erneut.",
+    "Workspace asset exceeds the 100 MB attachment limit": "Das Workspace-Asset überschreitet das Anhangslimit von 100 MB."
   },
   "fr": {
     "This model is no longer available. Choose another model.": "Ce modèle n’est plus disponible. Choisissez un autre modèle.",
@@ -447,7 +455,9 @@
     "Queued · waiting for slot…": "En file d’attente · en attente d’un créneau…",
     "{active} running · {queued} queued on current plan": "{active} en cours · {queued} en file sur votre forfait",
     "{queued} queued for an available plan slot": "{queued} en attente d’un créneau disponible",
-    "Upgrade for parallel speed": "Mettre à niveau pour paralléliser"
+    "Upgrade for parallel speed": "Mettre à niveau pour paralléliser",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "Cette ressource dépasse la limite de 100 Mo pour les pièces jointes du chat. Retirez-la et renvoyez.",
+    "Workspace asset exceeds the 100 MB attachment limit": "La ressource de l’espace de travail dépasse la limite de pièce jointe de 100 Mo."
   },
   "es": {
     "This model is no longer available. Choose another model.": "Este modelo ya no está disponible. Elige otro modelo.",
@@ -537,7 +547,9 @@
     "Queued · waiting for slot…": "En cola · esperando un espacio libre…",
     "{active} running · {queued} queued on current plan": "{active} en curso · {queued} en cola en tu plan actual",
     "{queued} queued for an available plan slot": "{queued} en cola esperando un espacio de tu plan",
-    "Upgrade for parallel speed": "Mejorar plan para mayor velocidad paralela"
+    "Upgrade for parallel speed": "Mejorar plan para mayor velocidad paralela",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "Este recurso supera el límite de 100 MB para adjuntos del chat. Quítalo y vuelve a enviar.",
+    "Workspace asset exceeds the 100 MB attachment limit": "El recurso del espacio de trabajo supera el límite de adjunto de 100 MB."
   },
   "pt-BR": {
     "This model is no longer available. Choose another model.": "Este modelo não está mais disponível. Escolha outro modelo.",
@@ -627,7 +639,9 @@
     "Queued · waiting for slot…": "Na fila · aguardando vaga disponível…",
     "{active} running · {queued} queued on current plan": "{active} em execução · {queued} na fila no plano atual",
     "{queued} queued for an available plan slot": "{queued} na fila aguardando vaga do plano",
-    "Upgrade for parallel speed": "Fazer upgrade para acelerar em paralelo"
+    "Upgrade for parallel speed": "Fazer upgrade para acelerar em paralelo",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "Este recurso excede o limite de 100 MB para anexos no chat. Remova-o e envie novamente.",
+    "Workspace asset exceeds the 100 MB attachment limit": "O recurso do espaço de trabalho excede o limite de anexo de 100 MB."
   },
   "it": {
     "This model is no longer available. Choose another model.": "Questo modello non è più disponibile. Scegli un altro modello.",
@@ -717,7 +731,9 @@
     "Queued · waiting for slot…": "In coda · in attesa di uno slot libero…",
     "{active} running · {queued} queued on current plan": "{active} in corso · {queued} in coda nel piano attuale",
     "{queued} queued for an available plan slot": "{queued} in coda in attesa di uno slot del piano",
-    "Upgrade for parallel speed": "Aggiorna il piano per velocizzare in parallelo"
+    "Upgrade for parallel speed": "Aggiorna il piano per velocizzare in parallelo",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "Questa risorsa supera il limite di 100 MB per gli allegati in chat. Rimuovila e invia di nuovo.",
+    "Workspace asset exceeds the 100 MB attachment limit": "La risorsa dell’area di lavoro supera il limite di allegato di 100 MB."
   },
   "ru": {
     "This model is no longer available. Choose another model.": "Эта модель больше недоступна. Выберите другую модель.",
@@ -807,7 +823,9 @@
     "Queued · waiting for slot…": "В очереди · ожидание свободного слота…",
     "{active} running · {queued} queued on current plan": "{active} выполняется · {queued} в очереди по текущему тарифу",
     "{queued} queued for an available plan slot": "{queued} в очереди на свободный слот тарифа",
-    "Upgrade for parallel speed": "Обновить тариф для параллельного ускорения"
+    "Upgrade for parallel speed": "Обновить тариф для параллельного ускорения",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "Этот ресурс превышает лимит 100 МБ для вложений в чате. Удалите его и отправьте снова.",
+    "Workspace asset exceeds the 100 MB attachment limit": "Ресурс рабочего пространства превышает лимит вложения 100 МБ."
   },
   "tr": {
     "This model is no longer available. Choose another model.": "Bu model artık kullanılamıyor. Başka bir model seçin.",
@@ -897,6 +915,8 @@
     "Queued · waiting for slot…": "Sırada · boş yuva bekleniyor…",
     "{active} running · {queued} queued on current plan": "Mevcut planda {active} çalışıyor · {queued} sırada",
     "{queued} queued for an available plan slot": "{queued} görev boş plan yuvası için sırada",
-    "Upgrade for parallel speed": "Paralel hız için planı yükselt"
+    "Upgrade for parallel speed": "Paralel hız için planı yükselt",
+    "This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.": "Bu varlık sohbet ekleri için 100 MB sınırını aşıyor. Kaldırıp yeniden gönderin.",
+    "Workspace asset exceeds the 100 MB attachment limit": "Çalışma alanı varlığı 100 MB ek sınırını aşıyor."
   }
 }

@@ -116,12 +116,17 @@ it('OPEND-6653: translates cloud agent turn-start failures without collapsing in
     'This message is too long for the cloud Agent. Shorten it and try again.',
     'The cloud Agent could not accept this message. Try again.',
     'The cloud Agent is not configured.',
+    'This asset exceeds the 100 MB limit for chat attachments. Remove it and send again.',
+    'Workspace asset exceeds the 100 MB attachment limit',
   ];
   for (const key of cloudMessages) {
     expect(toastErrorMessage(key)).toBe(key);
     for (const { locale } of languages) {
       const localized = systemMessage(key, (source, values) => translate(locale, source, values));
-      if (locale !== 'en') expect(localized).not.toBe(key);
+      if (locale !== 'en') {
+        expect(localized).not.toBe(key);
+        expect(toastErrorMessage(localized)).toBe(key);
+      }
     }
   }
 });
