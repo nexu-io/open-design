@@ -12,12 +12,19 @@ export function setEditorFullScreen(win: Electron.BaseWindow, full: boolean): vo
 export function revealEditor(win: BrowserWindow, reason?: "login"): void {
   hiding.delete(win);
   if (win.isMinimized()) win.restore();
-  win.show();
   const returning = reason === "login" && process.platform === "win32";
-  // Windows may deny foreground activation after the browser took focus.
-  if (returning) win.moveTop();
-  win.focus();
-  if (returning && !win.isFocused()) {
+  // Windows can deny foreground activation. Raise the owner in Z order
+  // without keeping it pinned while the consent dialog is open.
+  const temporarilyOnTop = returning && !win.isAlwaysOnTop();
+  try {
+    if (temporarilyOnTop) win.setAlwaysOnTop(true);
+    win.show();
+    if (returning) win.moveTop();
+    win.focus();
+  } finally {
+    if (temporarilyOnTop && !win.isDestroyed()) win.setAlwaysOnTop(false);
+  }
+  if (returning && !win.isDestroyed() && !win.isFocused()) {
     win.flashFrame(true);
     win.once("focus", () => win.flashFrame(false));
   }
