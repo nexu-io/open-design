@@ -13,7 +13,7 @@ import { mergeSeededOptionTags } from './mergeSeededOptionTags';
 import { ComposerHandoff, useComposerHandoff } from './ComposerHandoff';
 import { gameOptionsDifferFrom } from './gameRemixOptions';
 import { createPortal } from 'react-dom';
-import { useGameDraftGuard, useGameDraftReady, useGameSessionRetry } from '../gameHostBoundary/availability';
+import { useGameDraftGuard, useGameDraftReady, useGameSessionRetry, useUnsentContent } from '../gameHostBoundary/availability';
 import { gameFetch } from '../gameHostBoundary/api';
 import { getGameRoot } from '../gameHostBoundary/chrome';
 import { captureStorageScope } from '../gameHostBoundary/storage';
@@ -218,6 +218,13 @@ type ComposerDraft = ComposerSnapshot & {
   starter: string | MotionGallerySelection | null;
   example: ComposerExample | null;
 };
+
+// A generated brief can come entirely from default options. Only count composer content.
+function hasUnsentDraft(draft: ComposerDraft): boolean {
+  return Boolean(draft.text.trim() || draft.mentions.length || draft.attachments.length
+    || draft.starter || draft.modeOptions.gameTemplate || draft.modeOptions.webReferenceUrl.trim());
+}
+
 
 export type AgentSelection = {
   runtimeId?: string;
@@ -1413,6 +1420,9 @@ export function ConversationStream({
   const hasMotionMedia = motionTabs && (localMotionFiles.length > 0 || attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
+  useUnsentContent(() => uploading || hasBrowserAnnotation || localMotionFiles.length > 0
+    || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
+    || Array.from(studioDrafts.current.values()).some(hasUnsentDraft));
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
   useReportKeepAliveState(Boolean(scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);

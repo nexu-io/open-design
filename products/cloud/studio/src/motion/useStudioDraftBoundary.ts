@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { SkillParameters } from './skillCatalog';
 import type { AssetDraft } from './AssetComposer';
 import { getPrivateSwrIdentity } from './swrCache';
 import { clearGuestStudioAutoSubmit, retireUnclaimedStudioIntent } from './authRecoveryStore';
@@ -46,14 +47,16 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     window.addEventListener('pagehide', leaveSignedInPage);
     return () => window.removeEventListener('pagehide', leaveSignedInPage);
   }, []);
+  const skillBriefs = useRef(new Map<string, SkillParameters>());
   const studioDrafts = useRef(new Map<string, AssetDraft>());
   const [studioVisit, setStudioVisit] = useState(0);
   // Opening a seeded Studio scene changes studioVisit but must preserve the library draft.
   const [assetLibraryEpoch, setAssetLibraryEpoch] = useState(0);
   useEffect(() => subscribeStudioDraftReset(() => {
     studioDrafts.current.clear();
+    skillBriefs.current.clear();
     setAssetLibraryEpoch(epoch => epoch + 1);
     setStudioVisit(visit => visit + 1);
   }, retireUnclaimedStudioIntent), []);
-  return { studioDrafts, studioVisit, setStudioVisit, assetLibraryEpoch };
+  return { studioDrafts, skillBriefs, studioVisit, setStudioVisit, assetLibraryEpoch };
 }
