@@ -1,15 +1,23 @@
-# OpenDesign 1.0.0-beta.5
+# OpenDesign 1.0.0-beta.6
 
 ## What’s new
 
-- **Better groundwork for Windows updates.** We changed how OpenDesign restarts to install an update on Windows. The full in-app update hasn’t been verified in a signed build, so you may need to run the next installer yourself.
-- **You can check where your installer came from.** GitHub now provides a build record for each download. See the verification steps below.
+**Crash and stability reports are optional and off by default.** To share reports, open the following menu and choose **Allow** in the **Share stability reports?** dialog.
 
-## Crash and stability reports
+- **Mac** — OpenDesign → Desktop Options → Share crash and stability reports
+- **Windows** — File → Desktop Options → Share crash and stability reports
 
-Reporting isn’t available in this beta. OpenDesign doesn’t send crash or stability reports.
+If you opt in, OpenDesign sends reports to Sentry. Reports include the app version, release channel, operating system, processor architecture, timestamps, random IDs, error counts and crash categories. App errors can include up to eight locations in OpenDesign’s own code, with package file names, function names, line and column numbers and build IDs.
+
+OpenDesign also reports the results of update downloads and upgrades. Starting with your next launch, it reports whether the app opened successfully and how each session ended.
+
+Desktop reports exclude text you type, file contents, local file paths and account details. Sentry can see your IP address. To stop sharing, uncheck **Share crash and stability reports** in the same menu. Reports already sent can’t be recalled.
+
+**Web diagnostics are separate.** Web pages inside OpenDesign may still send diagnostics to Sentry, including your account ID and IP address. The desktop reporting setting doesn’t control these diagnostics.
 
 ## Install or update
+
+**If you’re using beta.5 or earlier, quit OpenDesign and install beta.6 manually from this release page.** **Help → Check for updates…** may say that the update manifest or package is missing from the server. You can close the message and keep using the app.
 
 Download the installer for your computer and `SHA256SUMS` from this release. Replace `FILE` with the installer’s filename. Run `shasum -a 256 FILE` on Mac or `Get-FileHash -Algorithm SHA256 FILE` in Windows PowerShell. Compare the result with the line for your file in `SHA256SUMS`.
 
@@ -25,20 +33,18 @@ If the checksum differs or GitHub can’t verify the file, stop before installin
 
 On macOS 13 or later, check **About This Mac** to choose your download.
 
-- Apple silicon — `OpenDesign-1.0.0-beta.5-darwin-arm64.dmg`
-- Intel — `OpenDesign-1.0.0-beta.5-darwin-x64.dmg`
+- Apple silicon — `OpenDesign-1.0.0-beta.6-darwin-arm64.dmg`
+- Intel — `OpenDesign-1.0.0-beta.6-darwin-x64.dmg`
 
 Drag OpenDesign to Applications, eject the disk image and open the installed app. If you’re unsure which copy is already there, use a separate folder inside Applications.
 
-On an earlier beta, quit OpenDesign and replace only this beta using the DMG. Beta.5 isn’t offered through **Help → Check for updates…** yet.
+If you’re upgrading, replace only your existing beta copy.
 
 ### Windows 11 x64
 
-**On Windows beta.3 or beta.4, in-app updates don’t work.** Quit OpenDesign and run the beta.5 installer manually once. Your projects and settings are preserved. The next update after beta.5 may also need a manual install.
+Download `OpenDesign-1.0.0-beta.6-win32-x64.exe`.
 
-Download `OpenDesign-1.0.0-beta.5-win32-x64.exe`.
-
-- SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.5/packaging/rehearsal/public.json).
+- SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.6/packaging/rehearsal/public.json).
 - If the signature is missing or invalid, the signer differs, or **Run anyway** is unavailable, stop and contact support. Keep system protections enabled.
 - Setup installs **OpenDesign** for the current user only. If the name is taken in Start or on the desktop, both shortcuts use **OpenDesign (Desktop)**, possibly with a number.
 - To update, quit OpenDesign and run the newer installer. Setup won’t reinstall the same version or downgrade.
@@ -47,17 +53,12 @@ Download `OpenDesign-1.0.0-beta.5-win32-x64.exe`.
 
 ## Test coverage
 
-Checked with the signed beta.5 installers before release:
-
-- Signatures on all three downloads, plus Apple notarization on Mac.
-- Installing, opening and quitting on Apple silicon and Windows 11 x64, and keeping settings when installing over beta.4.
-
-Not tested:
+The following haven’t been tested in beta.6.
 
 - Signing in, switching accounts, and creating, editing and exporting your work.
 - Updating from within the app, including staged rollout and withdrawal. On Windows, restarting to install an update hasn’t been verified end to end.
 - Intel Mac on a physical computer.
-- Physical Windows computers. Windows checks used a virtual machine.
+- Physical Windows computers.
 
 ## Known limitations
 
