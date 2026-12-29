@@ -76,10 +76,8 @@ export async function createHarness(options?: {
   const authenticate: MiddlewareHandler<AuthEnv> = async (c, next) => {
     const uid = c.req.header('x-test-user');
     if (!uid) return c.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, 401);
-    const role = (c.req.header('x-test-role') as 'viewer' | 'editor' | 'owner') || 'editor';
-    const access = c.req.header('x-test-write-access') as AuthContext['effectiveWriteAccess'];
-    const scopes = c.req.header('x-test-scopes')?.split(',') as AuthContext['scopes'] | undefined;
-    c.set('auth', makeAuth({ userId: uid, appUserId: uid, role, ...(access && { effectiveWriteAccess: access }), ...(scopes && { scopes }) }));
+    const role = (c.req.header('x-test-role') as 'viewer' | 'editor' | 'owner') || 'viewer';
+    c.set('auth', makeAuth({ userId: uid, appUserId: uid, role }));
     return next();
   };
 
