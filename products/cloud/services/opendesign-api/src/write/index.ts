@@ -101,11 +101,11 @@ function conflict(headRevision: string): never {
   throw new CloudError('REVISION_CONFLICT', 'Project revision changed', { details: { headRevision } });
 }
 
-export async function manifest(shelf: Pick<ShelfClient, 'listFiles'>, projectId: string, revision: string) {
+export async function manifest(shelf: Pick<ShelfClient, 'listFiles'>, projectId: string, revision: string, signal?: AbortSignal) {
   const files: ManifestFileEntry[] = [];
   let cursor: string | undefined;
   do {
-    const page = await shelf.listFiles({ projectId, revision, recursive: true, ...(cursor && { cursor }) });
+    const page = await shelf.listFiles({ projectId, revision, recursive: true, ...(cursor && { cursor }), ...(signal && { signal }) });
     if (page.revision !== revision) throw new CloudError('SHELF_UNAVAILABLE', 'Unexpected Shelf revision');
     for (const file of page.files) files.push(file);
     cursor = page.nextCursor;

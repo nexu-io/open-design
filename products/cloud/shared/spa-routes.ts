@@ -1,6 +1,7 @@
 import { findTechniqueStudio } from './studio-catalog.ts';
 import type { CapabilityDefinition } from './capability-registry.ts';
 import { MODEL_HUB_LOCALES, legacyLocalizedModelHubSlug, parseLocalizedModelHubPath } from './localized-model-hub.ts';
+import { parseLocalizedHtmlCommunityPath } from './localized-html-community.ts';
 import { copyPresentationParams, isWorkspaceSettingsPage } from './workspace-url.ts';
 
 /**
@@ -22,6 +23,7 @@ export const RESERVED_BACKEND_PREFIXES = [
   '/design-system',
   '/web',
   '/opentv-app',
+  '/workflow-apps-ui',
   '/.well-known',
   '/__hyperframes_config',
 ] as const;
@@ -36,6 +38,9 @@ export const MOTION_RUNTIME_CONFIG_ROUTE = '/api/motion/runtime-config';
 export const SPA_ROUTE_PREFIXES = [
   '/',
   '/explore',
+  '/html-explore',
+  '/html',
+  '/profile',
   '/create',
   '/motion',
   '/short-drama',
@@ -150,7 +155,7 @@ export function openTemplateTarget(search: string) {
 }
 
 // Preview, share and asset URLs belong to their services.
-function gameBookmark(pathname: string): { path: string; slug?: string } | null {
+function gameBookmark(pathname: string): { path: string; slug?: string; omit?: string[] } | null {
   if (!/^\/(?:studios\/)?game(?:\/|$)/.test(pathname)) return null;
   const path = normalizePathname(pathname);
   if (/^\/(?:studios\/)?game(?:\/app)?$/.test(path)) return { path: gameHome };
@@ -160,14 +165,15 @@ function gameBookmark(pathname: string): { path: string; slug?: string } | null 
   const id = decodeSegment(match[1]);
   if (!id.trim() || id === '.' || id === '..' || /[\\/%]|^[a-z]:/i.test(id)
     || Array.from(id).some(char => char.charCodeAt(0) < 32) || NON_SPA_FILE_EXTENSION.test(id)) return null;
-  return path.includes('/play/') ? { path: gameHome, slug: id } : { path: '/editor/' + encodeURIComponent(id) };
+  // An editor ID owns the destination, including on refresh where the mounted Game can restore a chat.
+  return { path: gameHome, slug: id, omit: path.includes('/editor/') ? ['scene', 'templates', 'template', 'chat'] : undefined };
 }
 
 export function gameBookmarkRedirect(pathname: string, search: string, hash = ''): string | null {
   const query = new URLSearchParams(search);
   const root = pathname === '/' && query.get('page') === 'game';
   if (root && findTechniqueStudio('game')?.scenes.some(id => id === query.get('scene'))) return null;
-  const bookmark = root ? { path: gameHome, slug: undefined } : gameBookmark(pathname);
+  const bookmark = gameBookmark(root ? gameHome : pathname);
   if (!bookmark) return null;
   const home = bookmark.path === gameHome;
   const game = bookmark.slug || query.get('game') || query.get('id');
@@ -176,7 +182,7 @@ export function gameBookmarkRedirect(pathname: string, search: string, hash = ''
   const fields = search.replace(/^\?/, '').split('&').filter(field => {
     if (!field) return false;
     const key = new URLSearchParams(field).keys().next().value;
-    if (key === 'project' && bookmark.path.startsWith('/editor/')) return false;
+    if (key && bookmark.omit?.includes(key)) return false;
     return key !== 'page' && (!home || (key !== 'id' && key !== 'game'));
   });
   if (home && game) fields.push(new URLSearchParams({ game }).toString());
@@ -240,7 +246,14 @@ export function isReservedBackendPath(pathname: string): boolean {
   return RESERVED_BACKEND_PREFIXES.some(prefix => matchesPrefix(normalized, prefix));
 }
 
-export function isSpaRoutePath(pathname: string): boolean {
+function isCommunityDestination(pathname: string, search = '') {
+  if (pathname === '/') return ['html', 'profile'].includes(new URLSearchParams(search).get('page') ?? '');
+  return matchesPrefix(pathname, '/profile') || matchesPrefix(pathname, '/html') || matchesPrefix(pathname, '/html-explore')
+    || parseLocalizedHtmlCommunityPath(pathname) !== null;
+}
+
+export function isSpaRoutePath(pathname: string, htmlCommunityEnabled = true): boolean {
+  if (!htmlCommunityEnabled && isCommunityDestination(normalizePathname(pathname))) return false;
   const normalized = normalizePathname(pathname);
   if (normalized === '/') return true;
   if (isReservedBackendPath(normalized)) return false;
@@ -248,6 +261,7 @@ export function isSpaRoutePath(pathname: string): boolean {
   if (normalized.startsWith('/pricing/')) return false;
   if (parseLocalizedModelHubPath(pathname)) return true;
   if (isPricingRedirectPath(normalized) || isLocalizedStudioRedirectPath(normalized)) return true;
+  if (parseLocalizedHtmlCommunityPath(pathname)) return true;
   if (isWorkflowAppsSpaPath(normalized)) return true;
   return SPA_ROUTE_PREFIXES.some(prefix => prefix !== '/' && matchesPrefix(normalized, prefix));
 }
@@ -261,21 +275,23 @@ export function isStandaloneSpaPath(
   search = '',
   hash = '',
   capabilities?: readonly CapabilityDefinition[],
+  htmlCommunityEnabled = true,
 ): boolean {
   const normalized = normalizePathname(pathname);
+  if (!htmlCommunityEnabled && isCommunityDestination(normalized, search)) return false;
   if (normalized === '/') return isWorkspaceSettingsPage(search, hash, capabilities);
   if (NON_SPA_FILE_EXTENSION.test(normalized)) return false;
   if (parseLocalizedModelHubPath(pathname)) return true;
+  if (parseLocalizedHtmlCommunityPath(pathname)) return true;
   if (isPricingRedirectPath(normalized)) return true;
   const localizedStudioPath = stripLocalizedStudioPrefix(normalized);
   if (localizedStudioPath) {
-    return isStandaloneSpaPath(localizedStudioPath, search, hash, capabilities)
+    return isStandaloneSpaPath(localizedStudioPath, search, hash, capabilities, htmlCommunityEnabled)
       || isEditorSpaPath(localizedStudioPath, search, hash);
   }
   if (isWorkflowAppsSpaPath(normalized)) return true;
   if (matchesPrefix(normalized, '/editor')) return false;
-  const bookmark = gameBookmark(pathname);
-  if (bookmark) return !bookmark.path.startsWith('/editor/');
+  if (gameBookmark(pathname)) return true;
   if (/^\/(?:studios\/)?game\//.test(pathname)) {
     const scene = /^\/studios\/game\/([^/]+)$/.exec(normalized)?.[1];
     return Boolean(scene && findTechniqueStudio('game')?.scenes.some(id => id === scene));
@@ -293,7 +309,7 @@ export function isStandaloneSpaPath(
 
 /** Extract the project ID from `/editor/:projectId`, if present. */
 export function editorProjectIdFromPath(pathname: string): string | null {
-  const path = gameBookmark(pathname)?.path ?? normalizePathname(pathname);
+  const path = normalizePathname(pathname);
   const match = path.match(/^\/editor\/([^/]+)$/);
   if (!match) return null;
   return decodeSegment(match[1]);
@@ -325,11 +341,11 @@ export function isEditorSpaPath(pathname: string, search = '', hash = ''): boole
  * True for `/404`, `/?page=404`, and any unrecognized or incomplete SPA route
  * that is neither a valid standalone page nor an explicit editor URL.
  */
-export function isNotFoundSpaPath(pathname: string, search = '', hash = ''): boolean {
+export function isNotFoundSpaPath(pathname: string, search = '', hash = '', htmlCommunityEnabled = true): boolean {
   const normalized = normalizePathname(pathname);
   if (normalized === '/404') return true;
   if (normalized === '/' && new URLSearchParams(search).get('page') === '404') return true;
-  return !isStandaloneSpaPath(pathname, search, hash) && !isEditorSpaPath(pathname, search, hash);
+  return !isStandaloneSpaPath(pathname, search, hash, undefined, htmlCommunityEnabled) && !isEditorSpaPath(pathname, search, hash);
 }
 
 /**
@@ -348,8 +364,8 @@ export function spaPathnameToSearch(pathname: string, search = ''): string {
   const query = new URLSearchParams(search);
   if (bookmark) {
     query.delete('page');
+    for (const key of bookmark.omit ?? []) query.delete(key);
     if (bookmark.slug) query.set('game', bookmark.slug);
-    if (bookmark.path.startsWith('/editor/')) query.delete('project');
   }
   // The dedicated editorial pathname owns its destination even when old query
   // selectors are retained verbatim during a redirect.
@@ -357,6 +373,14 @@ export function spaPathnameToSearch(pathname: string, search = ''): string {
   if (localizedHub) {
     query.set('page', 'model-hub');
     query.set('hub', localizedHub);
+    return `?${query.toString()}`;
+  }
+  const localizedHtml = parseLocalizedHtmlCommunityPath(pathname);
+  if (localizedHtml) {
+    query.set('page', 'html');
+    if (localizedHtml.slug && !query.has('item')) query.set('item', localizedHtml.slug);
+    if (localizedHtml.tag) query.set('topic', localizedHtml.tag);
+    if (localizedHtml.category && !query.has('category')) query.set('category', localizedHtml.category);
     return `?${query.toString()}`;
   }
   const parts = normalized.slice(1).split('/').map(decodeSegment);
@@ -367,6 +391,10 @@ export function spaPathnameToSearch(pathname: string, search = ''): string {
       case 'explore':
         query.set('page', 'explore');
         if (second && !query.has('community')) query.set('community', second);
+        break;
+      case 'profile':
+        query.set('page', 'profile');
+        if (second && !query.has('tab')) query.set('tab', second);
         break;
       case 'create':
         query.set('page', 'create');

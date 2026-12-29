@@ -24,6 +24,7 @@ import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
+import { chosenParameterKeys, withCapabilityChoice } from './studioDraftChoices';
 import type { AssetDraft } from './AssetComposer';
 import { assetRequest } from './assetClient';
 import { findPreferredTemplateModel } from './creationModels';
@@ -174,7 +175,8 @@ export function SoundComposer({
   const cloudProvider = unifiedCloudOnly ? gateway?.status.providers[0] : undefined;
   const cloudMediaLocked = needsUnifiedCloudMediaUpgrade(gateway?.status.providers);
   const cloudUpgradeNeeded = cloudMediaLocked && !failed && !studio.guestPreview && !cloudGuestSubmit;
-  const hostedPlanUpgrade = cloudWeb && cloudProvider && !selected && !cloudMediaLocked && !hasFreeWalletMediaAccess(cloudProvider) && cloudProvider.mediaEntitlement !== 'included'
+  const hostedPlanUpgrade = cloudWeb && !cloudGuestSubmit && !failed && !available.length
+    && cloudProvider?.mediaEntitlement === 'not-included' && !hasFreeWalletMediaAccess(cloudProvider)
     ? upgradePlan(account)
     : undefined;
   const entitlementGate = hostedPlanUpgrade
@@ -183,6 +185,7 @@ export function SoundComposer({
         pageName="creative_studio"
         studioId={studio.destination.studio.id}
         modality="audio"
+        planRestricted
       />
     )
     : null;
@@ -390,7 +393,7 @@ export function SoundComposer({
     setParameterDrafts(current => ({ ...current, [model.id]: value }));
     try {
       const parsed = requestParameters(value, model, false);
-      setDraft(current => ({ ...current, model: model.id, parameters: parsed }));
+      setDraft(current => ({ ...current, model: model.id, parameters: parsed, chosenParameterKeys: chosenParameterKeys(requestParameters(value), model) }));
     } catch {
       /* Retain incomplete parameters in the local editor until corrected. */
     }
@@ -485,10 +488,7 @@ export function SoundComposer({
                   label={t(control.label)}
                   value={capabilityOptions[control.key] ?? defaultCapabilityControlChoice(control).value}
                   options={control.choices.map(choice => ({ value: choice.value, label: t(choice.label) }))}
-                  onCommit={value => setDraft(current => ({
-                    ...current,
-                    capabilityOptions: { ...current.capabilityOptions, [control.key]: value },
-                  }))}
+                  onCommit={value => setDraft(current => withCapabilityChoice(current, control.key, value))}
                 />
               </div>
             ))}
@@ -682,7 +682,10 @@ export function SoundComposer({
                 providerHeading={providerHeading}
                 modelHeading={<span className="om-eyebrow">{t('Model')}</span>}
                 disabled={busy}
-                onChoose={model => studio.chooseModel(model)}
+                onChoose={model => {
+                  setDraft(current => ({ ...current, chosenModel: model, chosenParameterKeys: [] }));
+                  studio.chooseModel(model);
+                }}
                 onLockedModelClick={() => {
                   const entryId = tracking.newTrackingId();
                   trackV2ElementClicked(
@@ -711,7 +714,7 @@ export function SoundComposer({
               />
             ) : (
               <>
-                {!(cloudEmptyCatalog && hostedPlanUpgrade) && fallbackModelHeading}
+                {!hostedPlanUpgrade && fallbackModelHeading}
                 {cloudGuestSubmit && (failed || cloudEmptyCatalog || cloudMediaLocked) ? (
                   <div className="om-creation-setup" role="status" data-guest-model-guide="true">
                     <RiLockLine size={18} />
@@ -746,13 +749,11 @@ export function SoundComposer({
                   </Button>
                 ) : !gateway ? (
                   <Skeleton className="om-asset-model-skeleton" />
-                ) : cloudEmptyCatalog ? (
-                  hostedPlanUpgrade ? null : (
-                    <CloudEmptyModelsNotice
-                      consoleUrl={gateway.status.consoleUrl}
-                      onOpenSubscription={openSubscription}
-                    />
-                  )
+                ) : hostedPlanUpgrade ? null : cloudEmptyCatalog ? (
+                  <CloudEmptyModelsNotice
+                    consoleUrl={gateway.status.consoleUrl}
+                    onOpenSubscription={openSubscription}
+                  />
                 ) : unifiedCloudOnly ? (
                   <div className="om-creation-setup" role="status">
                     <RiInformationLine size={18} />
@@ -898,7 +899,7 @@ export function SoundComposer({
             </div>
           )}
 
-          {!studio.guestPreview && gateway && modelId && !selected && !unconfiguredPreferred && !cloudEmptyCatalog && !cloudMediaLocked && (
+          {!studio.guestPreview && !hostedPlanUpgrade && gateway && modelId && !selected && !unconfiguredPreferred && !cloudEmptyCatalog && !cloudMediaLocked && (
             <p className="om-muted" role="status">
               <strong>{gateway.models.find(model => model.id === modelId)?.label ?? modelId} · </strong>
               {t('This task’s model is unavailable. Choose a model to continue.')}
@@ -918,7 +919,7 @@ export function SoundComposer({
       </div>
 
       <div className="om-creation-submit om-sound-submit">
-        {!accountNotIncluded && entitlementGate}
+        {entitlementGate}
         <Button
           type="button"
           variant="plain"

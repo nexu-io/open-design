@@ -7,7 +7,7 @@ import { updateAccountSwitch, type AccountSwitchAction } from '../../shared/acco
 import { redirectWithAccountSwitch, renderAuthPopupCallbackResponse, serializeScriptJson, studioLoginScript } from './browser-handoff.ts';
 import { isPublicPricingTargetPath, normalizePricingTicket } from './pricing-ticket.ts';
 import { canonicalPricingHref, LOCALIZED_PRICING_PREFIXES } from '../../shared/pricing-locales.ts';
-import { LANDING_ATTRIBUTION_KEYS, sanitizeLandingAttributionValue } from '../../tracking/landing-attribution.ts';
+import { LANDING_ATTRIBUTION_KEYS, readLoginInvitation, sanitizeLandingAttributionValue } from '../../tracking/landing-attribution.ts';
 import { createHmac, randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
@@ -90,10 +90,15 @@ import {
 } from './pilot-turn-grants.ts';
 import { resolvePreviewTokenSecret } from './preview-token.ts';
 import {
+  resolveMcpBillingDestination,
+  resolveMcpBillingToken,
+} from '../services/mcp-billing.ts';
+import {
   DEFAULT_SESSION_TTL_SEC,
   DESKTOP_OIDC_CTX_COOKIE_NAME,
   OIDC_INTENT_COOKIE_NAME,
   OIDC_TX_COOKIE_NAME,
+  ONETAP_BINDING_MAX_TTL_SEC,
   ONETAP_CTX_COOKIE_NAME,
   ONETAP_CTX_COOKIE_PREFIX,
   ONETAP_CTX_TTL_SEC,
@@ -105,6 +110,7 @@ import {
   oidcEndSessionOnLogoutCacheKey,
   oidcIdTokenCacheKey,
   amrPilotSessionCacheKey,
+  oneTapBindingTtlSec,
   oneTapChallengeCookieName,
   oneTapRevokedBindingCacheKey,
   oneTapSessionBindingCacheKey,
@@ -135,6 +141,7 @@ const UPGRADE_ALLOWED_TARGET_PREFIXES = ['/dashboard', '/cloud/dashboard', '/pri
 // `od_placement_id`, so the allowlist must carry it or placement attribution survives the direct console URL only.
 const UPGRADE_ATTRIBUTION_QUERY_KEYS = [
   'billing',
+  'rechargeAmount',
   'surface',
   'device_id',
   'hook_id',
@@ -150,6 +157,7 @@ const UPGRADE_ATTRIBUTION_QUERY_KEYS = [
   'ref',
   'test_run_id',
   'od_placement_id', 'od_campaign_id',
+  'od_mcp_client',
   'game_id',
   'template_id', 'hub_id',
   'plan', 'plan_id', 'billing_cycle', 'interval', 'billing_interval', 'checkout',
@@ -182,6 +190,7 @@ function resolveGuestPricingRedirectUrl(targetPath: string, config: AppConfig): 
 const RECOMMENDED_PLAN_VALUES = new Set(['go', 'plus', 'pro', 'max', 'ultra']), BILLING_CYCLE_VALUES = new Set(['monthly', 'yearly']);
 function sanitizeUpgradeAttributionValue(key: string, value: string | null): string | undefined {
   if (key === 'plan' || key === 'plan_id') return value && RECOMMENDED_PLAN_VALUES.has(value.trim()) ? value.trim() : undefined;
+  if (key === 'interval' && (value === 'month' || value === 'year')) return value;
   if (key === 'billing_cycle' || key === 'interval' || key === 'billing_interval') return value && BILLING_CYCLE_VALUES.has(value.trim()) ? value.trim() : undefined;
   if (key === 'checkout') return value?.trim() === 'auto' ? 'auto' : undefined;
   const landingKey = LANDING_ATTRIBUTION_KEYS.find(candidate => candidate === key);
@@ -454,7 +463,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   };
   const localRevokedBindings = new Map<string, number>();
   const localUserLogoutEpochs = new Map<string, number>();
-  const loginBarrierTtlSec = embeddedAuthConfigured(deps.config) ? Math.max(600, ONETAP_CTX_TTL_SEC) : ONETAP_CTX_TTL_SEC;
+  const loginBarrierTtlSec = Math.max(ONETAP_BINDING_MAX_TTL_SEC, ONETAP_CTX_TTL_SEC);
   const revokedBindingCacheKey = oneTapRevokedBindingCacheKey;
   const userLogoutEpochCacheKey = oneTapUserLogoutEpochCacheKey;
 
@@ -591,7 +600,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const silent = prompt === 'none' && !switchAccount && !popup && !parseDesktopStartReturnTo(returnTo);
 
     // Build Tracking v2 login handoff parameters forwarded to AMR (AMR owns `signin_finished`).
-    const v2Handoff: Record<string, string> = { surface: 'cloud_web' };
+    const v2Handoff: Record<string, string> = { surface: 'cloud_web', ...(!dntSuppressed && readLoginInvitation(new URL(c.req.url).searchParams)) };
     if (deviceId) v2Handoff.device_id = deviceId;
     if (hookId && entryId) {
       v2Handoff.hook_id = hookId;
@@ -604,7 +613,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const rawWorkType = c.req.query('work_type') ?? c.req.header(V2_HEADER_NAMES.workType);
     if (rawWorkType) v2Handoff.work_type = normalizeWorkType(rawWorkType);
     if (!dntSuppressed) {
-      for (const key of ['od_ref_share', 'od_ref_work', 'ref'] as const) {
+      for (const key of ['od_ref_share', 'od_ref_work'] as const) {
         const val = sanitizeV2EntityId(c.req.query(key));
         if (val) v2Handoff[key] = val;
       }
@@ -1352,23 +1361,19 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           browserBindingHash,
         });
 
-        if (explicit) {
-          await rememberExplicitOneTapChallenge(
-            deps.cache,
-            browserBindingHash,
-            ONETAP_CTX_TTL_SEC,
-          );
+        const issuedAt = Date.now();
+        const bindingTtlSec = oneTapBindingTtlSec(challenge.expiresAt, issuedAt);
+        if (bindingTtlSec === null) {
+          return c.json({ code: 'CHALLENGE_INVALID', message: 'Invalid One Tap challenge expiry.' }, 400);
         }
-        await rememberIssuedOneTapBinding(
-          deps.cache,
-          challenge.challengeId,
-          browserBindingHash,
-          ONETAP_CTX_TTL_SEC,
-        );
+        // Keep explicit intent for the same window as the binding, until exchange.
+        if (explicit) await rememberExplicitOneTapChallenge(deps.cache, browserBindingHash, bindingTtlSec);
+        await rememberIssuedOneTapBinding(deps.cache, challenge.challengeId, browserBindingHash, bindingTtlSec);
         const cookieName = oneTapChallengeCookieName(challenge.challengeId);
         const headers = new Headers({
           'content-type': 'application/json; charset=utf-8',
           'cache-control': 'no-store',
+          date: new Date(issuedAt).toUTCString(),
           pragma: 'no-cache',
         });
         headers.append(
@@ -1378,7 +1383,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
             secure: secureCookie,
             sameSite: 'Lax',
             path: '/auth',
-            maxAgeSec: ONETAP_CTX_TTL_SEC,
+            maxAgeSec: bindingTtlSec,
           }),
         );
         return new Response(
@@ -1542,9 +1547,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           mutableBase.odDeviceIdConsent = effectiveDeviceIdConsent;
         }
       }
-      const referralCode = dntSuppressed
-        ? undefined
-        : sanitizeV2EntityId(typeof rawBody.referralCode === 'string' ? rawBody.referralCode : undefined);
+      const { ref: referralCode, ...invitationTags } = (dntSuppressed ? undefined : readLoginInvitation({
+        referral_code: rawBody.referralCode, shareId: rawBody.shareId, channel: rawBody.channel,
+      })) ?? {};
       const v2DeviceId = deviceIdSuppressed
         ? undefined
         : (baseAttribution?.deviceId ??
@@ -1591,7 +1596,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           parseJsonCookieRecord(cookies[V2_COOKIE_NAMES.lastTouch]));
 
       const enrichedAttribution: AmrOneTapAttribution = {
-        ...(baseAttribution ?? {}),
+        ...(baseAttribution ?? {}), ...invitationTags,
         ...(v2DeviceId ? { deviceId: v2DeviceId } : {}),
         ...(effectiveDeviceIdConsent !== undefined ? { odDeviceIdConsent: effectiveDeviceIdConsent } : {}),
         ...(explicitV2HookId ? { hookId: explicitV2HookId } : {}),
@@ -2181,6 +2186,13 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const billingReturnTo = externalWorkspaceId && ['/dashboard', '/wallet', '/subscription'].includes(ticketTarget.pathname)
         ? publicBillingReturn(deps.config, c.req.raw, returnPage)
         : undefined;
+      // Preserve first-touch MCP client attribution when an MCP user later upgrades via Cloud Web.
+      if (!ticketTarget.searchParams.get('od_mcp_client') && localUserId) {
+        const userRecord = await deps.store.findUserById(localUserId).catch(() => null);
+        if (userRecord?.firstMcpClient) {
+          ticketTarget.searchParams.set('od_mcp_client', userRecord.firstMcpClient);
+        }
+      }
       try {
         const ticket = await amrIdentity.createOneTapHandoffTicket({
           authUserId,
@@ -2465,6 +2477,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (deps.cache) await storeOAuthConsentToken(deps.cache, consentToken, userId, workspaceId, validated, OAUTH_CONSENT_TTL_SEC);
 
     const html = renderOAuthConsentHtml({
+      language: c.req.header('accept-language'),
       productName: deps.config.APP_PRODUCT === 'opengame' ? 'OpenDesign' : 'OpenMotion',
       clientName: validated.client.clientName,
       redirectUri: validated.redirectUri,
@@ -2759,6 +2772,73 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       await deps.onPatRevoked(tokenId).catch(() => {});
     }
     return c.json({ ok: true, id: tokenId });
+  });
+
+  // -------------------------------------------------------------------------
+  // Signed MCP Billing Shortlink Handoff (`GET /auth/mcp-billing?t=...`)
+  // -------------------------------------------------------------------------
+
+  app.get('/auth/mcp-billing', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    c.header('Pragma', 'no-cache');
+
+    const rawToken = c.req.query('t');
+    const payload = await resolveMcpBillingToken(rawToken, deps.config, deps.cache);
+    if (!payload) {
+      const acceptLang = (c.req.header('accept-language') ?? '').toLowerCase();
+      const isZh = acceptLang.startsWith('zh') || acceptLang.includes(',zh');
+      return c.html(
+        isZh
+          ? `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenDesign · 支付链接已过期</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0c0e;color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;padding:24px}.card{max-width:440px;width:100%;background:#14171c;border:1px solid #262b35;border-radius:16px;padding:28px 26px;box-sizing:border-box;text-align:left}.badge{display:inline-block;font-size:12px;font-weight:600;color:#fca5a5;background:#450a0a;border:1px solid #7f1d1d;border-radius:999px;padding:3px 10px;margin-bottom:14px}h1{margin:0 0 10px;font-size:20px;line-height:1.35;color:#ffffff}p{margin:0 0 20px;font-size:14px;line-height:1.65;color:#94a3b8}code{background:#0f1318;border:1px solid #262b35;border-radius:6px;padding:1px 6px;color:#e2e8f0;font-size:13px}.btn{display:inline-block;background:#63fe13;color:#0a0c0e;text-decoration:none;font-weight:700;font-size:14px;padding:10px 18px;border-radius:10px}.btn:hover{opacity:.92}</style></head><body><div class="card"><div class="badge">410 · 链接已过期</div><h1>该 MCP 支付短链已失效</h1><p>为保障账号安全，签名短链有效期为 15 分钟。请在对话中让 Agent 重新调用 <code>create_topup_checkout</code> 获取新链接，或直接前往 MCP 配置页充值。</p><a class="btn" href="/mcp-setup">前往 MCP 配置页</a></div></body></html>`
+          : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenDesign · Checkout Link Expired</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0c0e;color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px}.card{max-width:440px;width:100%;background:#14171c;border:1px solid #262b35;border-radius:16px;padding:28px 26px;box-sizing:border-box;text-align:left}.badge{display:inline-block;font-size:12px;font-weight:600;color:#fca5a5;background:#450a0a;border:1px solid #7f1d1d;border-radius:999px;padding:3px 10px;margin-bottom:14px}h1{margin:0 0 10px;font-size:20px;line-height:1.35;color:#ffffff}p{margin:0 0 20px;font-size:14px;line-height:1.65;color:#94a3b8}code{background:#0f1318;border:1px solid #262b35;border-radius:6px;padding:1px 6px;color:#e2e8f0;font-size:13px}.btn{display:inline-block;background:#63fe13;color:#0a0c0e;text-decoration:none;font-weight:700;font-size:14px;padding:10px 18px;border-radius:10px}.btn:hover{opacity:.92}</style></head><body><div class="card"><div class="badge">410 · Link Expired</div><h1>Checkout link expired or invalid</h1><p>For security, signed MCP checkout links expire after 15 minutes. Ask your Agent to run <code>create_topup_checkout</code> for a fresh link, or top up directly from MCP Setup.</p><a class="btn" href="/mcp-setup">Open MCP Setup</a></div></body></html>`,
+        410,
+      );
+    }
+
+    const product = deps.config.APP_PRODUCT === 'openmotion' ? 'openmotion' : 'opengame';
+    const dest = resolveMcpBillingDestination(payload, product, deps.config.OPENDESIGN_CONSOLE_URL);
+
+    deps.cloudTracking?.trackMcpBillingEvent?.(
+      'mcp_billing_link_clicked',
+      {
+        accountId: payload.aid ?? payload.uid,
+        workspaceId: payload.ewid ?? null,
+        workspaceType: payload.wt ?? 'personal',
+        surface: 'external_mcp',
+      },
+      {
+        entry_id: payload.eid,
+        hook_id: payload.hk,
+        entry_source: payload.src,
+        mcp_client: payload.cl,
+        placement_id: dest.placementId,
+        target_kind: payload.k,
+        ...(payload.amt ? { amount_usd: payload.amt } : {}),
+        ...(payload.plan ? { plan: payload.plan } : {}),
+        modality: payload.mod,
+        studio: payload.st,
+      },
+    );
+
+    // If the browser already holds an active Cloud session for this exact user and AMR handoff is enabled,
+    // route via /auth/upgrade-handoff for zero-login One-Tap workspace-bound checkout.
+    const rawSession = readBrowserSessionToken(parseCookies(c.req.header('cookie')));
+    if (rawSession && deps.amrIdentity) {
+      const resolved = await resolveBrowserSession(deps.store, rawSession, {
+        authMode: deps.config.AUTH_MODE,
+        cache: deps.cache,
+      }).catch(() => null);
+      if (resolved && resolved.auth.userId === payload.uid) {
+        const handoffUrl = new URL('/auth/upgrade-handoff', deps.config.APP_PUBLIC_ORIGIN);
+        handoffUrl.searchParams.set('targetPath', dest.handoffTargetPath);
+        handoffUrl.searchParams.set('requireAuth', '1');
+        if (payload.aid) handoffUrl.searchParams.set('expectedAppUserId', payload.aid);
+        if (payload.ewid) handoffUrl.searchParams.set('expectedExternalWorkspaceId', payload.ewid);
+        return c.redirect(`${handoffUrl.pathname}${handoffUrl.search}`, 302);
+      }
+    }
+
+    return c.redirect(dest.directUrl, 302);
   });
 
   // -------------------------------------------------------------------------

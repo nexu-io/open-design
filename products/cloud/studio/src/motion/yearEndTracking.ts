@@ -124,7 +124,7 @@ export const interactionMethod = (event: { detail: number }) => (event.detail ==
  * Every value is in the v2 dictionary (`tracking/v2/enums.ts`); the dictionary test checks them.
  * - Header Pricing pill (02), sidebar card (04) and account-menu row (06) keep the area / element their v2 click
  *   already reported on cloud/main, so the exposure pairs with it.
- * - Model pickers (05) sit in the creation composer: page `studio` for the media pickers, `chat` for the Agent picker.
+ * - Model pickers (05) use `studio` for media pickers and the current workspace route for the Agent picker.
  *   The Year-End footer / bar is a Pricing CTA (`pricing_cta`); the locked Plus / Pro rows are a plan gate.
  * - The resolution hint (08) sits in the generation settings of the asset creation form and opens the resolution gate
  *   (no Pricing navigation of its own).

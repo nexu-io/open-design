@@ -139,10 +139,20 @@ for (const [routePath, theme, otherLogin] of [
   ['/agent', 'dark', 'revisit'], ['/agent', 'light', 'back'],
   ['/studios/game', 'dark', 'back'],
   ['/agent', 'dark', 'missed logout'], ['/agent', 'light', 'different owner'],
+  ['/agent', 'light', 'original login'], ['/studios/game', 'dark', 'original login'],
+  ['/agent', 'light', 'second send'], ['/studios/game', 'dark', 'wrong account after second send'],
+  ['/agent', 'dark', 'slow account'], ['/studios/game', 'light', 'reload during verification'],
+  ['/agent', 'light', 'temporary summary error'],
+  ['/agent', 'dark', 'header login'], ['/studios/game', 'light', 'wrong header account'],
+  ['/agent', 'light', 'header without receipt'],
   ['/agent', 'dark'], ['/studios/game', 'light'],
 ]) {
-  const differentOwner = otherLogin === 'missed logout' || otherLogin === 'different owner';
-  const scenario = differentOwner ? 'hides the previous draft and does not send (' + otherLogin + ')' : otherLogin
+  const secondSend = otherLogin?.endsWith('second send');
+  const header = otherLogin?.includes('header');
+  const noReceipt = otherLogin === 'header without receipt';
+  const verifyReturn = secondSend || header || ['original login', 'slow account', 'reload during verification', 'temporary summary error'].includes(otherLogin);
+  const differentOwner = ['missed logout', 'different owner', 'wrong account after second send', 'wrong header account'].includes(otherLogin);
+  const scenario = differentOwner || noReceipt ? 'hides the previous draft and does not send (' + otherLogin + ')' : otherLogin
     ? 'restores text without submitting after login in another tab (' + otherLogin + ')'
     : 'submits once on login return and does not repeat on refresh';
   test(routePath + ' ' + scenario, { timeout: 60_000 }, async () => {
@@ -155,6 +165,11 @@ for (const [routePath, theme, otherLogin] of [
       const returning = deferred();
       const loginResponse = deferred();
       const loginStarted = deferred();
+      const releaseAccount = deferred();
+      let originalReturned = false;
+      let originalSummarySent = false;
+      let lateWorkspace = false;
+      let failedSummary = false;
       let signedIn = false;
       let userId = 'test-user';
       let loginRequested = false;
@@ -188,6 +203,10 @@ for (const [routePath, theme, otherLogin] of [
             // The real HTTP redirect must be followed by the browser, not a
             // synthetic route handler that skips intercepted redirect targets.
             if (signedIn && /\.(js|css)$/.test(pathname)) await returnAssets.promise;
+            if (header && originalReturned && /SuperAgentWorkspace-.*\.js$/.test(pathname)) {
+              await new Promise(resolve => setTimeout(resolve, 1100));
+              lateWorkspace = originalSummarySent;
+            }
             try {
               return send(await readFile(new URL('.' + pathname, build)), types[path.extname(pathname)] || 'application/octet-stream');
             } catch { return send('', 'text/plain', 404); }
@@ -202,9 +221,11 @@ for (const [routePath, theme, otherLogin] of [
             loginRequested = true;
             loginStarted.resolve();
             invalidLogin = req.headers['sec-fetch-site'] !== 'same-origin' || url.searchParams.get('surface') !== 'cloud_web'
-              || (url.searchParams.get('hook_id') !== 'onboarding_signin' && url.searchParams.get('tracking') !== 'off')
+              || (header ? (noReceipt ? url.searchParams.get('hook_id') !== 'header_signin' : url.searchParams.get('tracking') !== 'off')
+                : url.searchParams.get('hook_id') !== 'onboarding_signin' && url.searchParams.get('tracking') !== 'off')
               || url.searchParams.has('popup') || url.searchParams.has('popup_id') || url.searchParams.get('returnTo') !== returnTo;
             await loginResponse.promise;
+            if (noReceipt) { res.writeHead(302, { location: idp + '/login' }); return res.end(); }
             return invalidLogin ? send('Incorrect return path', 'text/plain', 400) : redirect(idp + '/login');
           }
           if (pathname === '/other-login') {
@@ -214,6 +235,9 @@ for (const [routePath, theme, otherLogin] of [
           }
           if (pathname === '/auth/callback') {
             signedIn = true;
+            originalReturned = true;
+            if (verifyReturn && !differentOwner) userId = 'test-user';
+            if (noReceipt) { res.writeHead(302, { location: origin + returnTo }); return res.end(); }
             return redirect(origin + returnTo, 'test-user:test-workspace');
           }
           if (pathname === '/auth/logout' && req.method === 'POST') {
@@ -228,7 +252,15 @@ for (const [routePath, theme, otherLogin] of [
           }
           if (pathname.endsWith('/games') || pathname.includes('/games/')) return json({ games: [], items: [], counts: {}, total: 0, nextOffset: null });
           if (!signedIn) return json({ code: 'UNAUTHORIZED', errorCode: 'auth_required', sessionExpired: false, error: 'Authentication required' }, 401);
-          if (pathname.endsWith('/account/summary')) return json({ authenticated: true, user: { id: userId }, activeWorkspace: { id: 'test-workspace' }, billing: { plan: 'free' } });
+          if (pathname.endsWith('/account/summary')) {
+            if (originalReturned && ['slow account', 'reload during verification'].includes(otherLogin)) await releaseAccount.promise;
+            if (originalReturned && otherLogin === 'temporary summary error' && !failedSummary) {
+              failedSummary = true;
+              return json({ error: 'Try again' }, 503);
+            }
+            if (originalReturned) originalSummarySent = true;
+            return json({ authenticated: true, user: { id: userId }, activeWorkspace: { id: 'test-workspace' }, billing: { plan: 'free' } });
+          }
           if (pathname.endsWith('/settings/agents')) return json({ agents: [agent] });
           if (pathname.endsWith('/agent-runtimes')) return json({ deploymentMode: 'cloud', defaultRuntimeId: PILOT_RUNTIME_ID, localDirectAvailable: false, runtimes: [{ id: PILOT_RUNTIME_ID, kind: 'remote-service', name: 'Cloud', status: 'online', agents: [agent], runnableAgentIds: ['pilot'] }] });
           if (pathname.endsWith('/projects')) return json({ projects: [], sessions: [] });
@@ -258,6 +290,7 @@ for (const [routePath, theme, otherLogin] of [
           localStorage.setItem('hf-studio-ui-preferences', JSON.stringify({ theme: preference }));
         }, theme);
         const page = await context.newPage();
+        if (header && !noReceipt) await page.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }));
         await page.goto(origin + returnTo);
         const home = routePath === '/agent';
         const input = page.locator('.om-sa-composer-editor');
@@ -269,17 +302,17 @@ for (const [routePath, theme, otherLogin] of [
         let mainNavigations = 0;
         cdp.on('Page.frameNavigated', event => { if (!event.frame.parentId) fullNavigations++; });
         page.on('framenavigated', frame => { if (frame === page.mainFrame()) mainNavigations++; });
-        await page.getByRole('button', { name: 'Sign in to send', exact: true }).first().click({ noWaitAfter: true });
+        await page.getByRole('button', { name: header ? 'Sign in' : 'Sign in to send', exact: true }).first().click({ noWaitAfter: true });
         assert.equal(writes.length, 0);
         await loginStarted.promise;
-        await assertDepartingLoading(cdp, routePath + ' departing');
+        if (!header) await assertDepartingLoading(cdp, routePath + ' departing');
         assert.equal(loginRequested, true);
         assert.equal(invalidLogin, false);
         assert.equal(context.pages().length, 1);
         if (otherLogin !== 'before notice') {
           loginResponse.resolve();
           await page.waitForURL(idp + '/login');
-          assert.equal(fullNavigations, 2, 'same-origin handoff then identity provider');
+          assert.equal(fullNavigations, noReceipt ? 1 : 2, 'same-origin handoff then identity provider');
         }
 
         if (otherLogin) {
@@ -296,9 +329,48 @@ for (const [routePath, theme, otherLogin] of [
             await page.getByRole('link', { name: 'Complete test login' }).click({ noWaitAfter: true });
             await returning.promise;
           }
-          await second.goto(idp + '/login');
+          if (secondSend) {
+            await second.goto(origin + returnTo);
+            await second.locator('.om-sa-composer-editor').fill('Second tab draft');
+            await second.getByRole('button', { name: 'Sign in to send', exact: true }).first().click();
+            await second.waitForURL(idp + '/login');
+          } else await second.goto(idp + '/login');
           await second.getByRole('link', { name: 'Sign in as B' }).click();
           await second.waitForURL(origin + '/other-login');
+          if (verifyReturn) {
+            returnAssets.resolve();
+            const summary = tab => tab.waitForResponse(result => new URL(result.url()).pathname.endsWith('/account/summary')
+              && (otherLogin !== 'temporary summary error' || result.ok()));
+            const [other] = await Promise.all([summary(second), second.goto(origin + returnTo)]);
+            assert.equal((await other.json()).user.id, 'account-B');
+            const otherInput = second.locator('.om-sa-composer-editor');
+            await otherInput.waitFor({ state: 'visible' });
+            assert.equal(await otherInput.textContent(), secondSend ? 'Second tab draft' : '');
+            const accountReady = summary(page);
+            const accountRequest = page.waitForRequest(req => new URL(req.url()).pathname.endsWith('/account/summary'));
+            await page.getByRole('link', { name: 'Complete test login' }).click();
+            await accountRequest;
+            if (otherLogin === 'slow account') {
+              await page.waitForTimeout(10_800);
+              assert.equal(await input.textContent(), '', 'a timed-out account read must not reveal the held prompt');
+            }
+            if (otherLogin === 'reload during verification') await page.reload({ waitUntil: 'commit' });
+            releaseAccount.resolve();
+            const original = await accountReady;
+            if (otherLogin === 'temporary summary error') assert.ok(failedSummary);
+            assert.equal((await original.json()).user.id, differentOwner ? 'account-B' : 'test-user');
+            await page.waitForURL(origin + returnTo);
+            await input.waitFor({ state: 'visible' });
+            await page.waitForTimeout(500);
+            if (header) assert.ok(lateWorkspace, 'the account responded before the delayed workspace script arrived');
+            assert.equal(await input.textContent(), differentOwner || noReceipt ? '' : prompt);
+            assert.deepEqual(writes, [], 'the intervening account change disarms automatic submission');
+            await page.reload();
+            await input.waitFor({ state: 'visible' });
+            assert.equal(await input.textContent(), '');
+            assert.deepEqual(writes, []);
+            return;
+          }
           const returnAsB = async () => {
             returnAssets.resolve();
             if (otherLogin === 'different owner') return;
@@ -375,6 +447,7 @@ for (const [routePath, theme, otherLogin] of [
           await otherTab.close();
         }
       } finally {
+        releaseAccount.resolve();
         loginResponse.resolve();
         returnAssets.resolve();
         await context.close();

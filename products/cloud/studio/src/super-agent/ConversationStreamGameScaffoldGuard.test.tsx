@@ -19,7 +19,8 @@ import { I18nProvider } from '../i18n/I18n';
 import * as gameCatalog from '../motion/game/gameCatalog';
 import * as gameCatalogRuntime from '../motion/game/gameCatalogRuntime';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { canPreScaffoldForEngine, ConversationStream, isExplicitNoCreateAdvisoryPrompt } from './ConversationStream';
+import { preloadConversationPromptEditor } from './DeferredPromptEditor';
+import { preloadModeResourceShowcase, canPreScaffoldForEngine, ConversationStream, isExplicitNoCreateAdvisoryPrompt } from './ConversationStream';
 import type { SuperAgentCreationModeId } from './ModeComposerControls';
 import { getStudioRandomInspirations } from './studioPromptStarters';
 
@@ -40,6 +41,8 @@ let root: Root | null = null;
 const flush = async () => {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
+
+await Promise.all([preloadModeResourceShowcase(), preloadConversationPromptEditor()]);
 
 beforeEach(() => {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;

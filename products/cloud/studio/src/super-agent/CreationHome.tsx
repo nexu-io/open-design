@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentDesignModuleId } from '../../../shared/super-agent';
+import { prioritizeVisibleCovers } from './prioritizeVisibleCovers';
 import { useI18n } from '../i18n/I18n';
 import type { ModeComposerOptions } from './ModeComposerControls';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
@@ -48,16 +49,44 @@ const FEATURED_STARTERS: (Starter & { art: string; description: string })[] = [
   { key: 'prototype', id: 'design', designModule: 'prototype', art: prototypeArt, title: 'Interactive Prototype', description: 'Create clickable prototypes' },
 ];
 
-export function CreationHome({ active, composer, examples, templates, onHomePrompt, onEnterMode, onOpenModelHub }: {
+export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
   active: boolean;
   composer: ReactNode;
   examples: ReactNode;
   templates: ReactNode;
+  onModeIntent?: () => void;
   onHomePrompt: (prompt: string) => void;
   onOpenModelHub?: (id: string) => void;
   onEnterMode: (mode: SuperAgentCreationModeId, designModule?: SuperAgentDesignModuleId, patch?: Partial<ModeComposerOptions>) => void;
 }) {
   const { t } = useI18n();
+  const [previewReady, setPreviewReady] = useState(false);
+  useEffect(() => {
+    if (!active || previewReady) return;
+    let frame = 0;
+    let cancel = () => {};
+    const enable = () => setPreviewReady(true);
+    const schedule = () => {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          if (typeof window.requestIdleCallback === 'function') {
+            const id = window.requestIdleCallback(enable, { timeout: 1500 });
+            cancel = () => window.cancelIdleCallback(id);
+          } else {
+            const id = window.setTimeout(enable, 100);
+            cancel = () => window.clearTimeout(id);
+          }
+        });
+      });
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+    return () => {
+      window.removeEventListener('load', schedule);
+      cancelAnimationFrame(frame);
+      cancel();
+    };
+  }, [active, previewReady]);
   const [gameTitleStart, gameTitleAccent, gameTitleEnd] = t('One sentence.\n{highlightStart}One mini-game.{highlightEnd}')
     .split(/\{highlightStart\}|\{highlightEnd\}/);
   useEffect(() => {
@@ -91,8 +120,8 @@ export function CreationHome({ active, composer, examples, templates, onHomeProm
       <h1 className="om-sa-home-hero">{t('What would you like to create today?')}</h1>
       {composer}
       {examples}
-      <div className="om-sa-starter-grid">
-        <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onClick={() => openStarter(GAME_STARTER, 1)}>
+      <div ref={prioritizeVisibleCovers} className="om-sa-starter-grid">
+        <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onPointerEnter={onModeIntent} onClick={() => openStarter(GAME_STARTER, 1)}>
           <span className="om-sa-starter-surface">
             <span className="om-sa-game-copy">
               <strong>{gameTitleStart}<span className="om-sa-game-title-accent">{gameTitleAccent}</span>{gameTitleEnd}</strong>
@@ -109,15 +138,16 @@ export function CreationHome({ active, composer, examples, templates, onHomeProm
             aria-label={card.hub === 'seedance-2-6' ? card.title : undefined}
             data-starter={card.key}
             data-hub={card.hub}
+            onPointerEnter={card.hub || card.homePrompt ? undefined : onModeIntent}
             onClick={() => openStarter(card, index + 2)}
           >
             {card.hub === 'seedance-2-6' ? (
               <span className="om-sa-seedance-cover om-home-model-seedance">
-                <SeedanceCover compactBrand={false} active={active} poster={card.art} src={seedanceVideo} wordmark={seedanceWordmark} />
+                <SeedanceCover compactBrand={false} active={active && previewReady} poster={card.art} src={seedanceVideo} wordmark={seedanceWordmark} />
               </span>
             ) : (
               <span className="om-sa-starter-surface">
-                <img className="om-sa-tile-art" src={card.art} alt="" draggable={false} />
+                <img className="om-sa-tile-art" src={card.art} alt="" loading="lazy" decoding="async" draggable={false} />
                 <span className="om-sa-tile-copy">
                   <strong>{card.hub ? card.title : t(card.title)}</strong>
                   <small>{t(card.description)}</small>

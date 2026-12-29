@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/super-agent';
 import { landingLocaleToStudioLocale, normalizeStudioLocale } from '../../../../shared/studio-locale';
 import { translate, type Locale, type Translate } from '../../i18n/messages';
-import { composeBrief, coverUrl, gameTrialPath, genreLabels, settingLabels, styleLabels, worldSettingLabels } from './gameCatalogRuntime';
+import { composeBrief, coverUrl, gameTrialPath, genreLabels, settingLabels, styleLabels, worldSettingLabels } from './gameCardMeta';
 
 export function gamePlayPath(id: string): string {
   return gameTrialPath(id);
@@ -56,7 +56,7 @@ function findGameI18nEntry(
   return undefined;
 }
 
-export function localizedGameTitle(game: GameCard, locale: string): string {
+export function localizedGameTitle(game: Pick<GameCard, 'title' | 'i18n'>, locale: string): string {
   return findGameI18nEntry(game, locale)?.title || game.title;
 }
 

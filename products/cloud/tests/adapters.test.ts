@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exportAdapters } from '../scripts/export-adapters.ts';
+import { withRelativeImports } from './with-relative-imports.ts';
 
 const source = fileURLToPath(new URL('../', import.meta.url));
 
@@ -120,9 +121,13 @@ test('bundled runtime adapters preserve the Node preload and launch with a minim
     await cp(process.execPath, node);
     await mkdir(path.join(runtime, 'docs'));
     for (const name of ['AGENTS.md', 'CLAUDE.md']) await writeFile(path.join(runtime, name), '# Fixture');
-    for (const filename of ['scripts/export-adapters.ts', 'scripts/package.ts', 'scripts/zip.mjs', 'scripts/distribution.ts', 'shared/onboarding-templates.ts', 'packages/design-system/index.js', 'packages/design-system/provider-icons.js', 'packages/design-system/platform-icons.js', 'shared/entry.ts', 'shared/integration.ts', 'shared/external-media-mcp.ts', 'shared/external-game-mcp.ts', 'shared/external-social-catalog-mcp.ts', 'shared/runtime-env.ts', 'shared/capability-tools.ts', 'shared/mcp-tool-annotations.ts', 'shared/brand-kit-tool.ts', 'shared/template-attribution.ts', 'shared/project-file-guide.ts', 'shared/clip-move-guide.ts', 'shared/review-comments.ts', 'shared/template-guide.ts', 'shared/transcript-workflow.ts', 'shared/template-locale.ts', 'shared/template-prompts.ts', 'shared/workflow.ts', 'shared/font-catalog.ts', 'shared/workflow-entry.js', 'shared/public-names.mjs', 'shared/product-identity.ts', 'packages/design-system/icons.svg', 'packages/design-system/remix-icon-LICENSE.txt', 'packages/design-system/remix-icon-NOTICE.txt']) {
+    // Copy these with everything they import, so a new shared import cannot leave the fixture incomplete.
+    for (const filename of await withRelativeImports(['scripts/export-adapters.ts', 'scripts/package.ts', 'scripts/zip.mjs', 'scripts/distribution.ts', 'shared/onboarding-templates.ts', 'packages/design-system/index.js', 'packages/design-system/provider-icons.js', 'packages/design-system/platform-icons.js', 'shared/entry.ts', 'shared/integration.ts', 'shared/external-media-mcp.ts', 'shared/external-game-mcp.ts', 'shared/external-social-catalog-mcp.ts', 'shared/runtime-env.ts', 'shared/capability-tools.ts', 'shared/mcp-tool-annotations.ts', 'shared/brand-kit-tool.ts', 'shared/template-attribution.ts', 'shared/project-file-guide.ts', 'shared/clip-move-guide.ts', 'shared/review-comments.ts', 'shared/template-guide.ts', 'shared/transcript-workflow.ts', 'shared/template-locale.ts', 'shared/template-prompts.ts', 'shared/workflow.ts', 'shared/font-catalog.ts', 'shared/workflow-entry.js', 'shared/public-names.mjs', 'shared/product-identity.ts', 'packages/design-system/icons.svg', 'packages/design-system/remix-icon-LICENSE.txt', 'packages/design-system/remix-icon-NOTICE.txt'])) {
       await mkdir(path.dirname(path.join(runtime, filename)), { recursive: true });
       await cp(path.join(source, filename), path.join(runtime, filename));
+    }
+    for (const file of ['integration-template.ts', 'integration-info.ts', 'integration-defaults.json']) {
+      await cp(path.join(source, 'shared', file), path.join(runtime, 'shared', file));
     }
     await writeFile(path.join(runtime, 'package.json'), JSON.stringify({ type: 'module', version: '0.6.0' }));
     await writeFile(path.join(runtime, 'bootstrap.mjs'), 'process.env.ADAPTER_PRELOAD_TEST = "loaded";');

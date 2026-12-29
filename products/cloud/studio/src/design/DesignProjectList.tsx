@@ -4,7 +4,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Button } from 'open-design-ui/button';
 import { RemixIcon } from '../icons/RemixIcons';
 import {
-  designPreviewHref, designPreviewRenewAfterMs, designScenarios, findDesignScenario,
+  designPreviewHref, designPreviewRenewAfterMs, findDesignScenario,
   type DesignEditorApp, type DesignProject, type DesignScenarioId,
 } from '../../../shared/design-project';
 import { Input } from 'open-design-ui/input';
@@ -13,7 +13,6 @@ import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useI18n } from '../i18n/I18n';
-import { rankSearchResults } from '../../../shared/fuzzy-search';
 import {
   computeGridColumns,
   DEFAULT_VIRTUALIZE_THRESHOLD,
@@ -22,11 +21,19 @@ import {
 } from '../hooks/useVirtualGridRows';
 import { designClient } from './designClient';
 import { ScaledPreviewThumb } from './ScaledPreviewThumb';
-import { trackV2ElementClicked } from '../motion/trackingV2';
+import { newTrackingId } from '../motion/reporting';
+import { trackV2ElementClicked, trackV2SearchFinished } from '../motion/trackingV2';
 import { designScenarioToV2WorkType } from '../../../shared/cloud-tracking-bridge';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../tracking/v2/contract.ts';
+import {
+  DesignProjectListToolbar,
+  filterAndSortDesignProjects,
+  mapDesignScenarioToV2FilterCategory,
+  type DesignProjectSortKey,
+  type DesignProjectSourceFilter,
+} from './DesignProjectListToolbar';
 import './design.css';
-import { RiAddLine, RiDeleteBinLine, RiDownload2Line, RiEditLine, RiFileCopyLine, RiMoreLine, RiTimeLine, RiUpload2Line } from 'open-design-ui/icons';
+import { RiDeleteBinLine, RiDownload2Line, RiEditLine, RiFileCopyLine, RiMoreLine, RiTimeLine } from 'open-design-ui/icons';
 
 const DESIGN_GRID_MIN_COL = 276;
 const DESIGN_GRID_GAP = 16;
@@ -43,6 +50,8 @@ type RenamingState = { id: string; draft: string; original: string } | null;
  */
 const DesignProjectGrid = memo(function DesignProjectGrid({
   filtered,
+  totalCount,
+  hasActiveFilters,
   compact,
   loading,
   trashed,
@@ -50,6 +59,7 @@ const DesignProjectGrid = memo(function DesignProjectGrid({
   openActionsId,
   actionsHandle,
   onOpen,
+  onClearFilters,
   onRenameDraftChange,
   onCommitRename,
   onCancelRename,
@@ -58,6 +68,8 @@ const DesignProjectGrid = memo(function DesignProjectGrid({
   onThumbAuthExpired,
 }: {
   filtered: DesignProject[];
+  totalCount: number;
+  hasActiveFilters: boolean;
   compact: boolean;
   loading: boolean;
   trashed: boolean;
@@ -65,6 +77,7 @@ const DesignProjectGrid = memo(function DesignProjectGrid({
   openActionsId: string | null;
   actionsHandle: ReturnType<typeof Popover.createHandle<DesignProject>>;
   onOpen: (projectId: string) => void;
+  onClearFilters: () => void;
   onRenameDraftChange: (draft: string) => void;
   onCommitRename: () => void;
   onCancelRename: () => void;
@@ -179,11 +192,21 @@ const DesignProjectGrid = memo(function DesignProjectGrid({
     return <div className="om-design-muted">{t('Loading design projects…')}</div>;
   }
   if (filtered.length === 0) {
+    const filteredOut = !trashed && totalCount > 0 && hasActiveFilters;
     return (
-      <div className="om-design-item-card" style={{ padding: 28, alignItems: 'center', textAlign: 'center' }}>
+      <div className="om-design-item-card om-design-empty-state">
         <p className="om-design-muted" style={{ margin: 0 }}>
-          {trashed ? t('Trash is empty.') : t('No design projects yet. Create one, import an Open Design ZIP, or send a brief to your MCP Agent.')}
+          {filteredOut
+            ? t('No design projects match your current search or filters.')
+            : trashed
+              ? t('Trash is empty.')
+              : t('No design projects yet. Create one, import an Open Design ZIP, or send a brief to your MCP Agent.')}
         </p>
+        {filteredOut && (
+          <Button type="button" size="sm" variant="secondary" icon={<RemixIcon name="close-line" size={14} />} onClick={onClearFilters}>
+            {t('Clear filters')}
+          </Button>
+        )}
       </div>
     );
   }
@@ -247,15 +270,16 @@ export function DesignProjectList({
   const [deferred, setDeferred] = useState(false);
   const [query, setQuery] = useState('');
   const [filterScenario, setFilterScenario] = useState<string>(scenario ?? 'all');
+  const [filterSource, setFilterSource] = useState<DesignProjectSourceFilter>('all');
+  const [sortBy, setSortBy] = useState<DesignProjectSortKey>('updated_desc');
+  const [sortExplicit, setSortExplicit] = useState(false);
   const [trashed, setTrashed] = useState(false);
-  const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; original: string; draft: string } | null>(null);
   const [confirmProjectAction, setConfirmProjectAction] = useState<{ kind: 'trash' | 'delete'; project: DesignProject } | null>(null);
   const [confirmingProjectAction, setConfirmingProjectAction] = useState(false);
   const [openActionsId, setOpenActionsId] = useState<string | null>(null);
   const actionsHandle = useMemo(() => Popover.createHandle<DesignProject>(), []);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Only the newest request's answer is shown, so a slower earlier one (a background refresh, or the list before a
   // filter changed) never replaces it. A user-started load is never skipped; a background refresh waits for it.
@@ -335,7 +359,6 @@ export function DesignProjectList({
   }, []);
 
   const handleCreate = async (scen: DesignScenarioId) => {
-    setNewMenuOpen(false);
     try {
       const { project } = await designClient.createProject({ scenario: scen });
       if (onCreate) onCreate(project.id); else onOpen(project.id);
@@ -486,22 +509,97 @@ export function DesignProjectList({
 
   const deferredQuery = useDeferredValue(query);
   const deferredScenario = useDeferredValue(filterScenario);
+  const deferredSource = useDeferredValue(filterSource);
 
-  const filtered = useMemo(() => {
-    const byScenario = projects.filter(p => scenario || deferredScenario === 'all' || p.scenario === deferredScenario);
-    const ranked = deferredQuery.trim()
-      ? rankSearchResults(byScenario, deferredQuery, p => {
-          const scenarioDef = findDesignScenario(p.scenario);
-          return {
-            id: p.id,
-            title: p.title,
-            subtitle: scenarioDef ? t(scenarioDef.label) : p.scenario,
-            aliases: [p.scenario, scenarioDef?.label ?? ''],
-          };
-        }).map(r => r.item)
-      : byScenario;
-    return ranked.slice(0, compact ? 6 : 200);
-  }, [projects, deferredQuery, deferredScenario, scenario, compact, t]);
+  const labelForScenario = useCallback(
+    (scenarioId: DesignScenarioId) => {
+      const def = findDesignScenario(scenarioId);
+      return def ? t(def.label) : scenarioId;
+    },
+    [t],
+  );
+
+  const filtered = useMemo(() => filterAndSortDesignProjects(projects, {
+    query: deferredQuery,
+    scenario,
+    filterScenario: deferredScenario,
+    filterSource: deferredSource,
+    sortBy,
+    sortExplicit,
+    compact,
+    labelForScenario,
+  }), [projects, deferredQuery, deferredScenario, deferredSource, scenario, sortBy, sortExplicit, compact, labelForScenario]);
+
+  const hasActiveFilters = Boolean(
+    query.trim()
+    || (!scenario && filterScenario !== 'all')
+    || filterSource !== 'all'
+    || sortBy !== 'updated_desc',
+  );
+
+  const handleSelectScenario = (nextScenario: string) => {
+    setFilterScenario(nextScenario);
+    trackV2ElementClicked(
+      { page: 'studio', scene: 'design', area: 'design_studio', element: 'filter', option_value: sanitizeSnakeEnum(nextScenario) },
+      { studio: 'design' },
+    );
+  };
+
+  const handleSelectSource = (nextSource: DesignProjectSourceFilter) => {
+    setFilterSource(nextSource);
+    trackV2ElementClicked(
+      { page: 'studio', scene: 'design', area: 'design_studio', element: 'filter', option_value: sanitizeSnakeEnum(`source_${nextSource}`) },
+      { studio: 'design' },
+    );
+  };
+
+  const handleSelectSort = (nextSort: DesignProjectSortKey) => {
+    setSortBy(nextSort);
+    setSortExplicit(true);
+    trackV2ElementClicked(
+      { page: 'studio', scene: 'design', area: 'design_studio', element: 'sort', option_value: sanitizeSnakeEnum(nextSort) },
+      { studio: 'design' },
+    );
+  };
+
+  const handleClearFilters = useCallback(() => {
+    setQuery('');
+    if (!scenario) setFilterScenario('all');
+    setFilterSource('all');
+    setSortBy('updated_desc');
+    setSortExplicit(false);
+    trackV2ElementClicked(
+      { page: 'studio', scene: 'design', area: 'design_studio', element: 'filter_clear' },
+      { studio: 'design' },
+    );
+  }, [scenario]);
+
+  const lastTrackedSearchRef = useRef('');
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (compact || loading || !trimmed) {
+      if (!trimmed) lastTrackedSearchRef.current = '';
+      return;
+    }
+    const activeScenario = scenario ?? filterScenario;
+    const signature = `${trimmed}|${activeScenario}|${filterSource}|${filtered.length}`;
+    if (signature === lastTrackedSearchRef.current) return;
+    const timer = window.setTimeout(() => {
+      lastTrackedSearchRef.current = signature;
+      trackV2SearchFinished(
+        {
+          search_id: newTrackingId(),
+          search_scope: 'work',
+          query_text: trimmed,
+          result_count: filtered.length,
+          duration_ms: 0,
+          filter_category: mapDesignScenarioToV2FilterCategory(activeScenario),
+        },
+        { studio: 'design' },
+      );
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [compact, loading, query, scenario, filterScenario, filterSource, filtered.length]);
 
   useEffect(() => {
     if (trashed && openActionsId) {
@@ -520,58 +618,27 @@ export function DesignProjectList({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {!compact && (
-        <div className="om-design-section-head">
-          <div className="om-design-header-group">
-            <Input
-              type="search"
-              size="default"
-              className="om-design-input w-auto"
-              inputClassName="px-0"
-              placeholder={t('Search design projects…')}
-              aria-label={t('Search design projects…')}
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-            />
-            {!scenario && (
-              <div className="om-design-segmented">
-                <Button type="button" size="xs" variant={filterScenario === 'all' ? 'secondary' : 'ghost'} onClick={() => setFilterScenario('all')}>{t('All')}</Button>
-                {designScenarios.map(s => (
-                  <Button key={s.id} type="button" size="xs" variant={filterScenario === s.id ? 'secondary' : 'ghost'} onClick={() => setFilterScenario(s.id)}>
-                    {t(s.label)}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="om-design-header-group">
-            <Button type="button" size="xs" variant={trashed ? 'secondary' : 'ghost'} disabled={deferred} icon={<RiDeleteBinLine size={14} />} onClick={() => setTrashed(v => !v)}>
-              {trashed ? t('Viewing Trash') : t('Trash')}
-            </Button>
-            <input ref={fileInputRef} type="file" accept=".zip" style={{ display: 'none' }} onChange={handleImportFile} />
-            <Button type="button" size="xs" variant="secondary" loading={importing} disabled={deferred} icon={<RiUpload2Line size={14} />} onClick={() => fileInputRef.current?.click()}>
-              {t('Import ZIP')}
-            </Button>
-            <Popover.Root modal={false} open={!deferred && newMenuOpen} onOpenChange={open => { if (!deferred) setNewMenuOpen(open); }}>
-              <Popover.Trigger render={
-                <Button type="button" size="xs" variant="primary" disabled={deferred} icon={<RiAddLine size={14} />}>
-                  {t('New project')}
-                </Button>
-              } />
-              <Popover.Portal>
-                <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-150">
-                  <Popover.Popup className="om-design-popover">
-                    {designScenarios.map(s => (
-                      <Button key={s.id} type="button" size="xs" variant="ghost" icon={<RemixIcon name={s.icon} size={14} />} style={{ justifyContent: 'flex-start' }} onClick={() => void handleCreate(s.id)}>
-                        {t(s.label)}
-                      </Button>
-                    ))}
-                  </Popover.Popup>
-                </Popover.Positioner>
-              </Popover.Portal>
-            </Popover.Root>
-          </div>
-        </div>
+        <DesignProjectListToolbar
+          scenario={scenario}
+          query={query}
+          filterScenario={filterScenario}
+          filterSource={filterSource}
+          sortBy={sortBy}
+          hasActiveFilters={hasActiveFilters}
+          shownCount={filtered.length}
+          totalCount={projects.length}
+          trashed={trashed}
+          deferred={deferred}
+          importing={importing}
+          onQueryChange={setQuery}
+          onSelectScenario={handleSelectScenario}
+          onSelectSource={handleSelectSource}
+          onSelectSort={handleSelectSort}
+          onClearFilters={handleClearFilters}
+          onToggleTrashed={() => setTrashed(v => !v)}
+          onImportFile={handleImportFile}
+          onCreateScenario={scen => void handleCreate(scen)}
+        />
       )}
 
       {deferred ? (
@@ -584,6 +651,8 @@ export function DesignProjectList({
         </div>
       ) : <DesignProjectGrid
         filtered={filtered}
+        totalCount={projects.length}
+        hasActiveFilters={hasActiveFilters}
         compact={compact}
         loading={loading}
         trashed={trashed}
@@ -591,6 +660,7 @@ export function DesignProjectList({
         openActionsId={openActionsId}
         actionsHandle={actionsHandle}
         onOpen={onOpen}
+        onClearFilters={handleClearFilters}
         onRenameDraftChange={handleRenameDraftChange}
         onCommitRename={handleCommitRename}
         onCancelRename={handleCancelRename}

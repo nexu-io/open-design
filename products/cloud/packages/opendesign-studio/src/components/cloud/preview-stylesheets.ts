@@ -902,6 +902,18 @@ function injectPreviewStyleAndSingleCsp(
     headPrefix += `<script>addEventListener('keydown', event => {
       if (event.key === 'Escape' && !event.isComposing) parent.postMessage({ type: 'od:preview-escape' }, '*');
     });</script>`;
+    // srcdoc inherits Studio's base URL. Use the frame's own location for fragments.
+    headPrefix += `<script>addEventListener('click', event => {
+      if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.('a');
+      if (!link || link.hasAttribute('download')) return;
+      const href = (link.getAttribute('href') ?? link.getAttribute('xlink:href'))?.trim();
+      if (href == null || /^javascript:/i.test(href)) return;
+      const target = link.getAttribute('target');
+      if (target && target.toLowerCase() !== '_self') return;
+      event.preventDefault();
+      if (href.startsWith('#')) location.href = location.href.split('#')[0] + href;
+    });</script>`;
     if (options?.dataFiles?.size) {
       headPrefix += buildInlinedDataFetchShimScript(options.dataFiles, options.entryPath);
     }

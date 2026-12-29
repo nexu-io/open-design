@@ -1,3 +1,4 @@
+import { resetFailedImport } from '../utils/chunkReload';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { captureStudioRenderCrash, rememberStudioCrashFrame } from '@openmotion/observability/browser';
 import { Button } from 'open-design-ui/button';
@@ -24,6 +25,7 @@ export class SectionErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
+    resetFailedImport(error);
     captureStudioRenderCrash(error, 'SectionErrorBoundary', {
       surface: this.props.section,
       componentStack: info?.componentStack,

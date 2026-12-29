@@ -57,7 +57,8 @@ export function useWorkspaceBlocker({
   latestTranslate.current = t;
   const pendingProceedKey = useRef<string | null>(null);
   const attemptRef = useRef(0);
-  const lastLocationKey = useRef(locationKey(routerLocation));
+  const lastLocationKey = useRef(routerLocation.key);
+  const blockerSourceKey = useRef<string | null>(null);
 
   function externalTarget(next: LocationLike) {
     return motionLaneEnabled()
@@ -67,6 +68,7 @@ export function useWorkspaceBlocker({
 
   const gameAction = useRef<NavigationType | null>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    blockerSourceKey.current = currentLocation.key;
     if (gameShellTarget(nextLocation)) {
       gameAction.current = historyAction;
       return true;
@@ -82,11 +84,13 @@ export function useWorkspaceBlocker({
 
   // Invalidate any older pending save-flush guard if another navigation commits first.
   useEffect(() => {
-    const currentKey = locationKey(routerLocation);
+    const currentKey = routerLocation.key;
     if (currentKey === lastLocationKey.current) return;
     lastLocationKey.current = currentKey;
     attemptRef.current += 1;
-    if (blocker.state === 'blocked') {
+    // A push and an immediate Back can reach React in the same render.
+    // Keep a guard that started from the newly committed entry.
+    if (blocker.state === 'blocked' && blockerSourceKey.current !== currentKey) {
       pendingProceedKey.current = null;
       blocker.reset();
     }

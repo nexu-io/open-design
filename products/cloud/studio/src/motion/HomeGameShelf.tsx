@@ -1,47 +1,41 @@
+import { HomeGameCard, hasGamePreview, markPortraitCover } from './game/HomeGameCard';
+export { HomeGameCard };
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useMemo, type RefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import { gameBadge, gameTag, gameTagLabel } from '../../../shared/game-tags';
 import { isHomepageEligibleGame } from '../../../shared/template-display-policy';
-import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { ensureLocaleNamespaces, useI18n } from '../i18n/I18n';
 import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Tab, TabPanel, Tabs, TabsList } from '../components/ui/Tabs';
-import { AssetHoverVideo } from './AssetHoverVideo';
 import { ExploreShelf } from './ExploreShelf';
 import { useExploreViewField, type ExploreViewState } from './exploreViewState';
-import { TemplateUsageBadge } from './TemplateUsageBadge';
-import { recordTemplateUsage } from './templateUsageCount';
 import {
-  communityGames,
   communityPostViews,
   coverUrl,
-  gameApi,
   genreLabels,
   isMarketGame,
   isTopEarningGame,
-  loadBundledGames,
   styleLabels,
+  useExploreMarketGameCatalog,
 } from './game/gameCatalogRuntime';
 import { buildGameLeaderboards, LEADERBOARD_IP_EXCLUDED } from './game/gameLeaderboardData';
 import type { ExploreGameLeaderboardConfig } from './explorePageClient';
 import { clearCommunityTabRequest } from './game/gameCommunityNavigation';
 import leaderboardTrophy from './game/art/leaderboard-trophy.webp';
 import { bundledMarketTrendsSnapshot, detectDefaultTrendRegion, type MarketTrendRegion } from './game/gameMarketTrends';
-import { gamePreviewUrl } from './game/gamePreviewUrl';
 import { localizedGameTitle } from './game/gameSuperAgent';
 import { trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../tracking/v2/contract';
 import { send, slugField } from './reporting';
 import './homeLanding.css';
-import { RiArrowRightSLine, RiGamepadLine } from 'open-design-ui/icons';
+import { RiArrowRightSLine } from 'open-design-ui/icons';
 
 /** One screen on home: three rows of the four-column 4:3 card grid (with left-side 2x2 leaderboard on All). */
 const PAGE = 8;
 const HOT_COMMUNITY_VIEWS_THRESHOLD = 300_000;
 const MAX_HOT_BADGES = 4;
-const HOVER_VIDEO_DELAY_MS = 150;
 
 export type HomeGameCategoryId = 'all' | string;
 
@@ -146,7 +140,7 @@ export function sortHomeGames(
     const rankA = trendRank.get(a.id) ?? Number.MAX_SAFE_INTEGER;
     const rankB = trendRank.get(b.id) ?? Number.MAX_SAFE_INTEGER;
     if (rankA !== rankB) return rankA - rankB;
-    const previewDiff = Number(Boolean(gamePreviewUrl(b.id))) - Number(Boolean(gamePreviewUrl(a.id)));
+    const previewDiff = Number(hasGamePreview(b.id)) - Number(hasGamePreview(a.id));
     if (previewDiff !== 0) return previewDiff;
     const earnDiff = Number(isTopEarningGame(b)) - Number(isTopEarningGame(a));
     if (earnDiff !== 0) return earnDiff;
@@ -236,12 +230,6 @@ export function buildHomeGameCategories(
   return categories;
 }
 
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 const LEADERBOARD_TABS = [
   { id: 'money', label: 'Money-making games' },
   { id: 'play', label: 'For players' },
@@ -250,12 +238,6 @@ const LEADERBOARD_TABS = [
 const LEADERBOARD_LIMIT = 9;
 const LOADING_PODIUM_CARDS = [0, 1, 2];
 const LOADING_RANK_ROWS = [3, 4, 5, 6, 7, 8];
-
-function markPortraitCover(img: HTMLImageElement | null) {
-  if (!img || !img.complete || img.naturalWidth === 0) return;
-  if (img.naturalHeight > img.naturalWidth) img.setAttribute('data-portrait', 'true');
-  else img.removeAttribute('data-portrait');
-}
 
 function applyPinnedOrder(games: readonly GameCard[], pinnedIds: readonly string[] | undefined, catalogById: ReadonlyMap<string, GameCard>, excluded: ReadonlySet<string>): GameCard[] {
   if (!pinnedIds?.length) return games.slice(0, LEADERBOARD_LIMIT);
@@ -500,114 +482,6 @@ function HomeGameLeaderboardCard({
   );
 }
 
-export function HomeGameCard({
-  game,
-  locale,
-  onOpen,
-}: {
-  game: GameCard;
-  locale: string;
-  onOpen: () => void;
-}) {
-  const { t } = useI18n();
-  const cardRef = useRef<HTMLElement>(null);
-  const playCue = useRef<HTMLSpanElement>(null);
-  const cueTilt = useRef<Animation | null>(null);
-  const previewTimer = useRef<number | undefined>(undefined);
-  const [hoverPreviewActive, setHoverPreviewActive] = useState(false);
-  const previewSrc = game.source !== 'mine' ? gamePreviewUrl(game.id) : undefined;
-
-  useEffect(() => () => window.clearTimeout(previewTimer.current), []);
-
-  function startHoverPreview(event: PointerEvent<HTMLButtonElement>) {
-    if (event.pointerType !== 'mouse' || !previewSrc || prefersReducedMotion()) return;
-    window.clearTimeout(previewTimer.current);
-    previewTimer.current = window.setTimeout(() => setHoverPreviewActive(true), HOVER_VIDEO_DELAY_MS);
-  }
-
-  function stopHoverPreview() {
-    window.clearTimeout(previewTimer.current);
-    previewTimer.current = undefined;
-    setHoverPreviewActive(false);
-  }
-
-  function followPointer(event: PointerEvent<HTMLButtonElement>) {
-    const cue = playCue.current;
-    const card = cardRef.current;
-    if (event.pointerType !== 'mouse' || !cue || !card) return;
-    const bounds = card.getBoundingClientRect();
-    const offset = 12;
-    const isMoving = event.type === 'pointermove';
-    cue.toggleAttribute('data-following', isMoving);
-    cue.style.translate = `${event.clientX - bounds.left + offset}px ${event.clientY - bounds.top + offset}px`;
-    if (!isMoving) {
-      cueTilt.current?.cancel();
-      return;
-    }
-    const angle = Math.max(-5, Math.min(5, event.movementX * 0.14 + event.movementY * 0.18));
-    if (
-      Math.abs(angle) >= 1
-      && cueTilt.current?.playState !== 'running'
-      && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: no-preference)').matches
-    ) {
-      cueTilt.current = cue.animate(
-        [{ rotate: '0deg' }, { rotate: `${angle}deg`, offset: 0.22 }, { rotate: '0deg' }],
-        { duration: 180, easing: 'cubic-bezier(.2, .8, .2, 1)' },
-      );
-    }
-  }
-
-  return (
-    <article ref={cardRef} className="om-gallery-card om-home-game-card">
-      <div className="om-gallery-card-media">
-        <Button
-          variant="plain"
-          className="motion-gallery-card-cover om-gallery-cover"
-          style={{ aspectRatio: '4 / 3' }}
-          aria-label={localizedGameTitle(game, locale)}
-          onPointerEnter={event => {
-            followPointer(event);
-            startHoverPreview(event);
-          }}
-          onPointerMove={followPointer}
-          onPointerLeave={stopHoverPreview}
-          onPointerCancel={stopHoverPreview}
-          onClick={() => {
-            stopHoverPreview();
-            recordTemplateUsage(game.id);
-            onOpen();
-          }}
-        >
-          {coverUrl(game) ? <img
-            src={coverUrl(game)!}
-            alt=""
-            loading="lazy"
-            className="om-home-game-cover"
-            ref={markPortraitCover}
-            onLoad={event => markPortraitCover(event.currentTarget)}
-          /> : <CoverPlaceholder fill />}
-          {hoverPreviewActive && previewSrc && (
-            <AssetHoverVideo src={previewSrc} className="om-home-game-preview-video" />
-          )}
-          <span className="om-gallery-card-shade" />
-          <span className="om-gallery-card-bottom">
-            <span className="om-gallery-card-caption"><strong>{localizedGameTitle(game, locale)}</strong></span>
-          </span>
-        </Button>
-      </div>
-      <div className="om-template-card-meta">
-        <span className="om-template-card-meta-title" title={localizedGameTitle(game, locale)}>{localizedGameTitle(game, locale)}</span>
-        <TemplateUsageBadge templateId={game.id} />
-      </div>
-      <span className="om-home-game-play-cue" ref={playCue} aria-hidden="true">
-        <RiGamepadLine size={15} />
-        {t('Play now', undefined, 'Explore game')}
-      </span>
-    </article>
-  );
-}
-
 /**
  * Game templates on home, in the same shelf as Motion templates: title + "View all",
  * fine-grained genre chips, and a four-column 4:3 grid with the embedded left-side 2x2 game leaderboard.
@@ -621,38 +495,9 @@ export function HomeGameShelf({ active = true, leaderboardConfig, viewStateRef, 
   onOpenAll: () => void;
 }) {
   const { t, locale, formatNumber } = useI18n();
-  const [catalog, setCatalog] = useState<GameCard[] | null>(null);
+  const catalog = useExploreMarketGameCatalog(locale, { active });
   const [category, setCategory] = useExploreViewField(viewStateRef, 'gameCategory', 'all');
   const limit = PAGE;
-  useEffect(() => {
-    let active = true;
-    const updateCatalog = (entries: GameCard[]) => {
-      if (!active) return;
-      const byId = new Map<string, GameCard>();
-      for (const game of entries) {
-        if (!byId.has(game.id)) byId.set(game.id, game);
-      }
-      setCatalog([...byId.values()]);
-    };
-    const applyFallback = () => {
-      if (getCachedCloudDisklessMode()) {
-        updateCatalog(communityGames);
-        return;
-      }
-      void loadBundledGames()
-        .then(bundled => updateCatalog([...communityGames, ...bundled]))
-        .catch(() => updateCatalog(communityGames));
-    };
-    void gameApi.catalog(locale).then(({ games, templateSource }) => {
-      if (games.length || templateSource === 'prism') {
-        updateCatalog([...communityGames, ...games]);
-      } else {
-        applyFallback();
-      }
-    })
-      .catch(() => applyFallback());
-    return () => { active = false; };
-  }, [locale]);
 
   const region = useMemo(() => detectDefaultTrendRegion(locale), [locale]);
   const eligible = useMemo(

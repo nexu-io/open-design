@@ -13,6 +13,7 @@ import { createDbHandle } from '../../src/db/client.ts';
 import type { Database } from '../../src/db/client.ts';
 import type { StoragePort } from '../../src/contracts/storage.ts';
 import { createApiApp, type ApiEventBusPort, type ApiQueuesPort } from '../../src/entrypoints/api.ts';
+import { createLogger } from '../../src/infra/logger.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { HotTextCache, RateLimiter, RedisEventBus } from '../../src/infra/redis.ts';
 import { StorageService } from '../../src/infra/storage.ts';
@@ -176,7 +177,9 @@ describe('OPEND-6492 Prometheus observability metrics', () => {
       }),
     );
 
+    const logs: Record<string, unknown>[] = [];
     const { app } = createApiApp({
+      logger: createLogger({ sink: (_, line) => logs.push(JSON.parse(line)) }),
       config,
       db: {} as unknown as Database,
       storage: {} as unknown as StoragePort,
@@ -192,6 +195,28 @@ describe('OPEND-6492 Prometheus observability metrics', () => {
       runtimeRoot,
       disableWelcomeBootstrap: true,
     });
+
+    const cspUrl = 'https://opengame.example.com/api/security/csp-report';
+    const headers = { 'content-type': 'application/csp-report' };
+    logs.length = 0;
+    const oversized = await app.request(cspUrl, { method: 'POST', headers, body: 'x'.repeat(32769) });
+    assert.equal(oversized.status, 413);
+    assert.deepEqual(logs.map(log => log.level), ['warn', 'info']);
+    logs.length = 0;
+    const expected = await app.request(cspUrl, {
+      method: 'POST', headers,
+      body: JSON.stringify({ 'csp-report': {
+        'effective-directive': 'script-src', 'blocked-uri': 'https://static.cloudflareinsights.com',
+      } }),
+    });
+    assert.equal(expected.status, 204);
+    assert.equal(logs.length, 0);
+    const violation = await app.request(cspUrl, {
+      method: 'POST', headers,
+      body: JSON.stringify({ 'csp-report': { 'effective-directive': 'script-src', 'blocked-uri': 'inline' } }),
+    });
+    assert.equal(violation.status, 204);
+    assert.deepEqual(logs.map(log => log.msg), ['Studio CSP violation', 'HTTP request completed']);
 
     const liveRes = await app.request('http://opengame.example.com/api/health/live');
     assert.equal(liveRes.status, 200);
@@ -232,6 +257,7 @@ describe('OPEND-6492 Prometheus observability metrics', () => {
 
     const body = await loopbackMetricsRes.text();
     assert.ok(body.includes('process_cpu_'), 'expected default Node.js process metrics');
+    assert.match(body, /^opengame_csp_cloudflare_script_reports_total 1$/m);
     assert.ok(body.includes('opengame_http_requests_total'));
     assert.ok(body.includes('opengame_http_request_duration_seconds'));
     assert.ok(body.includes('opengame_http_in_flight'));
@@ -1158,6 +1184,7 @@ describe('OPEND-8245 multimodal asset persistence & savePending retry metrics', 
   it('tracks consecutive exhausted failures per (product, surface) and resets to 0 on success or retry recovery', async () => {
     recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'storage_failed', product: 'opendesign', surface: 'cloud' });
     recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'timeout', product: 'opendesign', surface: 'cloud' });
+    recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'entitlement_required', product: 'opendesign', surface: 'cloud' });
     recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'storage_failed', product: 'opentv', surface: 'cloud' });
 
     assert.equal(

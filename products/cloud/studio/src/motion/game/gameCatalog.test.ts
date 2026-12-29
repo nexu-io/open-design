@@ -4,6 +4,7 @@ import { buildBrowserTrackingRuntimeConfig } from '../../../../shared/tracking-r
 import { gamesByDate } from './gameCatalogValidation';
 import {
   clearGamePreviewOriginCache,
+  loadBundledGames,
   gameApi,
   gameRemixIntent,
   getCachedGameFrameUrl,
@@ -15,6 +16,11 @@ import {
 } from './gameCatalog';
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { configureTrackingV2, resetTrackingV2ForTests, setTrackingV2Enabled } from '../trackingV2';
+
+it('resolves the local fallback catalog through the development module graph', async () => {
+  const games = await loadBundledGames();
+  expect(games.some(game => game.id === 'gate-legion')).toBe(true);
+});
 
 function setPreviewOriginMeta(origin: string | null) {
   document.head.querySelector('meta[name="openmotion-preview-origin"]')?.remove();
