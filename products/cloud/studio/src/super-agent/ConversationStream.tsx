@@ -977,8 +977,8 @@ export function ConversationStream({
   const runtimeOnline = !activeRuntime || (activeRuntime.status !== 'offline' && activeRuntime.status !== 'disabled');
 
   const runnableEngines = useMemo(
-    () => (runtimeOnline ? effectiveAgents.filter(item => item.installed && item.auth !== 'signed-out') : []),
-    [effectiveAgents, runtimeOnline],
+    () => (runtimeOnline && !activeRuntime?.emptyModelGrant ? effectiveAgents.filter(item => item.installed && item.auth !== 'signed-out') : []),
+    [activeRuntime?.emptyModelGrant, effectiveAgents, runtimeOnline],
   );
   const activeAgent = effectiveAgents.find(item => item.id === selection.engine) ?? effectiveAgents[0];
   // In the cloud there is one Agent, so the model is what tells conversations apart (OPEND-5964).
