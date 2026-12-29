@@ -5,9 +5,12 @@ import { parseHTMLContent } from '@hyperframes/core/compiler/html-document';
 import { PREVIEW_BRIDGE_ASSET } from '../../src/studio/engine/preview-bridge.ts';
 import { MERGED_SITE_ORIGIN_HEADER } from '../../src/infra/merged-site.ts';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
+import { registerArchiveOpenCases } from './archive-open-cases.ts';
 import type { createApiFixture } from './api-integration.test.ts';
 
 export function registerMergedPreviewOriginCases(fixture: typeof createApiFixture) {
+  registerArchiveOpenCases(fixture);
+
   it('pins isolated preview messages to the authorized Studio across cached documents and navigation', async () => {
     const legacy = 'https://legacy.test';
     const preview = 'https://preview.test';
