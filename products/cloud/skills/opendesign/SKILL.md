@@ -31,6 +31,7 @@ Read the single matching domain reference below (either the local file in `refer
 | Create, edit, annotate, version-restore, or export interactive HTML prototypes, 16:9 slide decks, documents, website clones, live dashboards, or WebGL2 scenes | [design/start.md](references/design/start.md) | `opendesign://workflow/design/start` |
 | Plan, create, locally edit, template-adapt, recreate, preview, lint, or export editable Hyperframes motion videos and templates | [motion/start.md](references/motion/start.md) | `opendesign://workflow/motion/start` (direct sub-routes: `director`, `production`, `template`, `recreate`, `video-to-template` `/start`) |
 | Discover or run atomic multimodal capabilities (`remove-background`, `relight`, `speech`, `music`, `sound-effects`, `3d-asset`, `asr-transcribe`) or standalone image/video/audio generation and billing quotes | [media/start.md](references/media/start.md) | `opendesign://workflow/media/start` |
+| Prepare HTML for Studio publishing or browse Explore in Pilot | [html-community/start.md](references/html-community/start.md) | Use the local reference for hosted clients |
 
 ## Cross-studio sessions
 

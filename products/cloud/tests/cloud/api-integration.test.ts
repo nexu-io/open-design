@@ -1,5 +1,6 @@
 import { projectSessionRequest, verifyProjectSessionSwitch } from './session-recovery-api-cases.ts';
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
+import { assertStudioFeatureMeta } from './studio-feature-meta.ts';
 import { registerMergedPreviewOriginCases } from './merged-preview-origin-cases.ts';
 import { registerPrismReadinessCases } from './prism-readiness-api-cases.ts';
 import { connectMcp, registerAccountApiCases } from './signup-grant-api-cases.ts';
@@ -117,8 +118,8 @@ class ApiTestPgClient {
       'session_messages',
       'projects',
       'project_grants',
-      'community_follows',
-      'community_marks',
+      'community_follows', 'community_marks',
+      'html_community_submissions', 'html_community_stats',
       'game_web_publications',
       'wechat_credentials',
       'wechat_publish_states',
@@ -3856,11 +3857,7 @@ describe('Cloud API Entrypoint — Static Assets, Read-Only GSAP & API 404 vs SP
       assert.match(zhHtml, /<meta property="og:locale" content="zh_CN" \/>/);
       assert.match(zhHtml, /<meta property="og:description" content="AI 游戏与视频创作工作室/);
       assert.match(spaHtml, /<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin>/);
-      assert.doesNotMatch(spaHtml, /cloud-features|data-game-shell/);
-      const withGames = createApiFixture({ config: { APP_DATA_DIR: '/tmp/workspace-data', APP_GAME_SHELL_ENABLED: 'true' } });
-      const withGamesHtml = await (await withGames.app.request('/editor/client-route')).text();
-      assert.match(withGamesHtml, /<meta name="cloud-features" content="gameStudio">/);
-      assert.match(withGamesHtml, /<meta name="openmotion-runtime" [^>]*data-game-shell="1">/);
+      await assertStudioFeatureMeta(spaHtml, createApiFixture);
       const withTv = createApiFixture({ config: {
         APP_DATA_DIR: '/tmp/workspace-data',
         APP_GAME_SHELL_ENABLED: 'true',

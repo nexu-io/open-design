@@ -1,6 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { z } from 'zod';
 import { isMain } from '../../shared/entry.ts';
+import type { PublicBase } from '../../shared/public-base.ts';
 import { RuntimeEnv, runtimeEnv, type EnvSource } from '../../shared/runtime-env.ts';
 import { VERSION } from '../../shared/version.ts';
 import { AmrIdentityClient } from '../auth/amr-identity.ts';
@@ -20,6 +22,7 @@ import {
   isChinesePrompt,
   markProgressMessageFinalized,
 } from '../channels/interaction.ts';
+import { rewriteOutboundChannelMessageForMergedSite } from '../channels/merged-site-urls.ts';
 import { logChannelStructured } from '../channels/observability.ts';
 import { createChannelRouter } from '../channels/router.ts';
 import { createPgChannelStore } from '../channels/stores/pg-store.ts';
@@ -48,6 +51,7 @@ import type {
 import { createCloudTracking, type V2ServerActorContext } from '../cloud-tracking.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import { createDbHandle } from '../db/client.ts';
+import { configuredMergedSiteBase, mergedSiteEnvSchema } from '../infra/merged-site.ts';
 import { createRedisClient, RedisEventBus } from '../infra/redis.ts';
 import {
   METRICS_CONTENT_TYPE,
@@ -63,6 +67,51 @@ import { createPgPersonalAgentStore } from '../personal-agent/pg-store.ts';
 import { createPersonalAgentRuntime } from '../personal-agent/runtime.ts';
 
 const LEGACY_INTERNAL_TOKEN_ENV = ['OPEN', 'GAME_INTERNAL_API_TOKEN'].join('');
+
+const workerMergedSiteEnvSchema = z.object({
+  ...mergedSiteEnvSchema,
+  APP_MERGED_SITE_PASSTHROUGH: z.preprocess((value) => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value !== 'string') return false;
+    const normalized = value.trim().toLowerCase();
+    return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on';
+  }, z.boolean()).default(false),
+  TRUST_PROXY_HOPS: z.preprocess(
+    (value) => (value === undefined || (typeof value === 'string' && value.trim() === '') ? undefined : value),
+    z.coerce.number().int().min(0).max(10).default(1),
+  ),
+  APP_COMMIT: z.string().trim().optional(),
+});
+
+/**
+ * Resolves the configured merged-site public base for standalone `worker-channels`
+ * outbound links. Fails open to `null` when `APP_MERGED_SITE_ORIGIN` is unset or invalid.
+ */
+export function resolveChannelsWorkerMergedSiteBase(
+  env: EnvSource,
+  appOrigin: string,
+): PublicBase | null {
+  if (!env.APP_MERGED_SITE_ORIGIN?.trim()) return null;
+  const parsed = workerMergedSiteEnvSchema.safeParse({
+    APP_MERGED_SITE_ORIGIN: env.APP_MERGED_SITE_ORIGIN,
+    APP_MERGED_SITE_GATEWAY_HOST: env.APP_MERGED_SITE_GATEWAY_HOST,
+    APP_MERGED_SITE_PAGE_PREFIX: env.APP_MERGED_SITE_PAGE_PREFIX,
+    APP_MERGED_SITE_API_PREFIX: env.APP_MERGED_SITE_API_PREFIX,
+    APP_MERGED_SITE_AUTH_PREFIX: env.APP_MERGED_SITE_AUTH_PREFIX,
+    APP_MERGED_SITE_ASSET_PREFIX: env.APP_MERGED_SITE_ASSET_PREFIX,
+    APP_MERGED_SITE_SESSION_PATH: env.APP_MERGED_SITE_SESSION_PATH,
+    APP_MERGED_SITE_AMR_SIGNOUT: env.APP_MERGED_SITE_AMR_SIGNOUT,
+    APP_MERGED_SITE_PASSTHROUGH: env.APP_MERGED_SITE_PASSTHROUGH,
+    TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS,
+    APP_COMMIT: env.APP_COMMIT,
+  });
+  if (!parsed.success) return null;
+  return configuredMergedSiteBase({
+    ...parsed.data,
+    TRUST_PROXY_HOPS: parsed.data.TRUST_PROXY_HOPS ?? 1,
+    APP_PUBLIC_ORIGIN: appOrigin,
+  });
+}
 
 export type ChannelsWorkerReadiness = {
   gateway: string;
@@ -260,6 +309,8 @@ export type DeliverChannelCallbackDeps = {
   store: Pick<ChannelStorePort, 'getByIdPublic'> & Partial<Pick<ChannelStorePort, 'recordMessage'>>;
   workerId: string;
   callbackWebhookUrl?: string;
+  mergedSiteBase?: PublicBase | null;
+  appOrigin?: string;
   fetchImpl?: typeof fetch;
   maxAttempts?: number;
   retryBaseMs?: number;
@@ -368,6 +419,13 @@ export async function deliverChannelCallback(
       : deps.callbackWebhookUrl;
     if (targetUrl) {
       usedWebhookTarget = true;
+      const webhookPayload = cb.payload && typeof cb.payload === 'object' && !Array.isArray(cb.payload)
+        ? rewriteOutboundChannelMessageForMergedSite(
+            cb.payload as OutboundChannelMessage,
+            deps.mergedSiteBase,
+            deps.appOrigin,
+          )
+        : cb.payload;
       const res = await fetchImpl(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -376,7 +434,7 @@ export async function deliverChannelCallback(
           jobId: cb.jobId,
           channelId: cb.channelId,
           workerId: deps.workerId,
-          payload: cb.payload,
+          payload: webhookPayload,
         }),
       });
       if (!res.ok) {
@@ -418,7 +476,11 @@ export async function deliverChannelCallback(
         return 'failed';
       }
       const adapter = getChannelAdapter(channel.platform);
-      const outbound = cb.payload as OutboundChannelMessage;
+      const outbound = rewriteOutboundChannelMessageForMergedSite(
+        cb.payload as OutboundChannelMessage,
+        deps.mergedSiteBase,
+        deps.appOrigin,
+      );
       const progressMessageId = typeof outbound.progressMessageId === 'string' && outbound.progressMessageId.trim()
         ? outbound.progressMessageId.trim()
         : undefined;
@@ -630,6 +692,7 @@ export async function bootstrapChannelsWorkerFromEnv(
 
   const publicOrigin = vars.get('publicOrigin') || 'https://cloud.opendesign.local';
   const previewOrigin = env.PREVIEW_PUBLIC_ORIGIN?.trim() || undefined;
+  const mergedSiteBase = resolveChannelsWorkerMergedSiteBase(env, publicOrigin);
   const personalAgentStore = createPgPersonalAgentStore(dbHandle.db);
   const ownerIdentityResolver = amrIdentity
     ? createOwnerAmrIdentityResolver({
@@ -695,6 +758,7 @@ export async function bootstrapChannelsWorkerFromEnv(
     authorizeActor,
     publicOrigin,
     previewOrigin,
+    mergedSiteBase,
     fetchImpl: workerFetch,
     cloudTracking,
     resolveTrackingActor,
@@ -727,6 +791,8 @@ export async function bootstrapChannelsWorkerFromEnv(
       store,
       workerId: coordinator.instanceId,
       callbackWebhookUrl,
+      mergedSiteBase,
+      appOrigin: publicOrigin,
       fetchImpl: workerFetch,
       maxAttempts: callbackMaxAttempts,
       retryBaseMs: callbackRetryBaseMs,

@@ -36,6 +36,7 @@ export interface StartGuestStudioSignInRequest {
   studioId?: string;
   modality?: 'image' | 'video' | 'audio';
   workType: string;
+  onStart?: (opensModal: boolean) => void;
 }
 
 export function useGuestStudioSignIn({
@@ -131,7 +132,7 @@ export function useGuestStudioSignIn({
     signInInFlightRef.current = true;
     setBusy(true);
     try {
-      await startAccountLogin({
+      const login = {
         hookId: request.hookId,
         entryId: request.entryId,
         studioId: request.studioId,
@@ -145,7 +146,9 @@ export function useGuestStudioSignIn({
           if (request.draftKey) clearGuestStudioAutoSubmit(request.draftKey);
           if (mountedRef.current) setBusy(false);
         },
-      });
+      };
+      if (request.onStart) await startAccountLogin(login, request.onStart);
+      else await startAccountLogin(login);
       keepLocked = cloudWeb && !isDesktopApp();
       if (keepLocked && typeof window !== 'undefined') {
         clearSignInUnlockTimer();
