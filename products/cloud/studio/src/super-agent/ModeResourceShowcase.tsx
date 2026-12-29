@@ -19,6 +19,7 @@ import { galleryGenreId, galleryGenres } from '../../../shared/game-gallery';
 import { gameTagLabel } from '../../../shared/game-tags';
 import { type GameCard } from '../../../shared/game-contract';
 import type { SuperAgentModeId, SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { EmptyState } from '../components/ui/EmptyState';
 import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Tab, TabPanel, Tabs, TabsList } from '../components/ui/Tabs';
@@ -2657,9 +2658,12 @@ export function ModeResourceShowcase({
                 )}
               </div>
             ) : (
-              <div className="om-sa-showcase-empty">
-                <p className="om-muted">{t(pagedGames && gallery.error ? 'Failed to load templates' : 'No matching games')}</p>
-              </div>
+              <EmptyState
+                className="om-sa-showcase-empty"
+                icon={pagedGames && gallery.error ? 'error-warning-line' : 'gamepad-line'}
+                tone={pagedGames && gallery.error ? 'error' : 'neutral'}
+                title={t(pagedGames && gallery.error ? 'Failed to load templates' : 'No matching games')}
+              />
             )
           ) : (
             <GameMasonry
@@ -2709,18 +2713,12 @@ export function ModeResourceShowcase({
               </Button>
             ))
           ) : visibleCurated ? (
-            <div className="om-sa-showcase-empty">
-              <p className="om-muted">{t('No matching resources found')}</p>
-              {designQuery && (
-                <Button size="sm"
-                  variant="ghost"
-                  className="om-button h-auto"
-                  onClick={() => setDesignQuery('')}
-                >
-                  {t('Clear')}
-                </Button>
-              )}
-            </div>
+            <EmptyState
+              className="om-sa-showcase-empty"
+              icon={designQuery ? 'search-line' : 'layout-grid-line'}
+              title={t('No matching resources found')}
+              actions={designQuery ? [{ label: t('Clear'), onClick: () => setDesignQuery('') }] : undefined}
+            />
           ) : isLoading ? (
             Array.from({ length: 10 }, (_, idx) => (
               <div key={idx} className="om-sa-showcase-skeleton">
@@ -2728,54 +2726,48 @@ export function ModeResourceShowcase({
               </div>
             ))
           ) : activeResourceList?.state.status === 'error' ? (
-            <div className="om-sa-showcase-empty">
-              <p className="om-muted" role="status">{t('Could not load workspace resources')}</p>
-              <Button size="sm" variant="ghost" type="button" className="om-button h-auto" onClick={activeResourceList.retry}>
-                {t('Retry')}
-              </Button>
-            </div>
+            <EmptyState
+              className="om-sa-showcase-empty"
+              icon="error-warning-line"
+              tone="error"
+              role="status"
+              title={t('Could not load workspace resources')}
+              actions={[{ label: t('Retry'), icon: 'refresh-line', onClick: activeResourceList.retry }]}
+            />
           ) : isMotionGraphicsView && searchingMotion && !visibleResources.length ? (
-            <div className="om-sa-showcase-empty om-game-search-fallback">
-              <p className="om-muted" role="status">{t('No matching Motion templates')}</p>
-              <div className="om-game-search-fallback-actions">
-                <Button variant="primary" size="sm" type="button" onClick={() => {
-                  const query = motionQuery.trim();
-                  const prompt = t('Create an editable motion video about “{query}”.', { query });
-                  onPickPrompt(prompt, { autoSend: canCreateFromQuery });
-                  onApplyTemplate();
-                  onFocusComposer?.();
-                }}>
-                  <RemixIcon name="sparkling-line" size={14} />
-                  {canCreateFromQuery
-                    ? t('Create with AI')
-                    : t('Add to prompt')}
-                </Button>
-                <Button variant="plain" type="button" onClick={() => setMotionQuery('')}>
-                  {t('Clear')}
-                </Button>
-              </div>
-            </div>
+            <EmptyState
+              className="om-sa-showcase-empty"
+              icon="search-line"
+              role="status"
+              title={t('No matching Motion templates')}
+              actions={[
+                {
+                  label: canCreateFromQuery ? t('Create with AI') : t('Add to prompt'),
+                  icon: 'sparkling-line',
+                  emphasis: 'primary',
+                  onClick: () => {
+                    const query = motionQuery.trim();
+                    const prompt = t('Create an editable motion video about “{query}”.', { query });
+                    onPickPrompt(prompt, { autoSend: canCreateFromQuery });
+                    onApplyTemplate();
+                    onFocusComposer?.();
+                  },
+                },
+                { label: t('Clear'), emphasis: 'quiet', onClick: () => setMotionQuery('') },
+              ]}
+            />
           ) : !visibleResources.length ? (
-            <div className="om-sa-showcase-empty">
-              <p className="om-muted">{t('No matching resources found')}</p>
-              {designQuery ? (
-                <Button size="sm"
-                  variant="ghost"
-                  className="om-button h-auto"
-                  onClick={() => setDesignQuery('')}
-                >
-                  {t('Clear')}
-                </Button>
-              ) : (
-                <Button size="sm"
-                  variant="ghost"
-                  className="om-button h-auto"
-                  onClick={() => onOpenAllResources(activeFilter === 'asset' || activeFilter === 'brand-kit' ? activeFilter : mode.pickerCategory)}
-                >
-                  {t('Browse workspace resources')}
-                </Button>
-              )}
-            </div>
+            <EmptyState
+              className="om-sa-showcase-empty"
+              icon={designQuery || motionQuery ? 'search-line' : 'layout-grid-line'}
+              title={t('No matching resources found')}
+              actions={designQuery
+                ? [{ label: t('Clear'), onClick: () => setDesignQuery('') }]
+                : [{
+                    label: t('Browse workspace resources'),
+                    onClick: () => onOpenAllResources(activeFilter === 'asset' || activeFilter === 'brand-kit' ? activeFilter : mode.pickerCategory),
+                  }]}
+            />
           ) : (
             visibleResources.map(item => {
               const isSelected = !item.prompt && selectedKeys.has(resourceKey(item));
