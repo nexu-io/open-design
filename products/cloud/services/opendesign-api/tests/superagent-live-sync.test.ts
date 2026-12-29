@@ -534,3 +534,86 @@ test('a failed version insert cannot rebind a Shelf write to different input', a
   assert.equal(retry.json.revision, '2');
   assert.equal(retry.json.inputHash, input.inputHash);
 });
+
+async function pilotAheadOfSql(t: TestContext) {
+  const fixture = await startFixture(t);
+  const projectId = randomUUID();
+  const files = [{ path: 'index.html', contentBase64: 'YQ==' }];
+  const created = await fixture.callInternal('projects/create', { actor: ACTOR, project: { id: projectId }, files });
+  const shelfId = (created.json.project as { shelfProjectId: string }).shelfProjectId;
+  await fixture.shelf.commit({
+    projectId: shelfId, requestId: 'pilot', baseRevision: '1', puts: [{ path: 'pilot.txt', data: 'Pilot' }],
+  });
+  const snapshot = await fixture.callInternal('projects/files/snapshot', { actor: ACTOR, projectId });
+  assert.equal(snapshot.json.revision, '2');
+  const input = { actor: ACTOR, projectId, basis: snapshot.json.revision, requestKey: 'od-mcp:edit',
+    puts: [{ path: 'a.txt', contentBase64: 'QQ==' }] };
+  return { ...fixture, input, shelfId };
+}
+
+test('legacy MCP writes and replays against the live Pilot revision before versions/add', async t => {
+  const { callInternal, input, shelf, shelfId } = await pilotAheadOfSql(t);
+  const saved = await callInternal('projects/commit', input);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.revision, '3');
+  assert.deepEqual((await callInternal('projects/commit', input)).json, saved.json);
+  const changed = { ...input, puts: [{ path: 'a.txt', contentBase64: 'Qg==' }] };
+  assert.equal((await callInternal('projects/commit', changed)).status, 409);
+  const detail = await callInternal('projects/get', { actor: ACTOR, projectId: input.projectId });
+  assert.deepEqual((detail.json.versions as Array<{ revision: string }>).map(v => v.revision), ['1', '3']);
+  const live = await shelf.listFiles({ projectId: shelfId });
+  assert.equal(live.revision, '3');
+  assert.deepEqual(live.files.map(file => file.path), ['a.txt', 'index.html', 'pilot.txt']);
+});
+
+test('legacy MCP aborts before committing if the pinned Pilot manifest is unavailable', async t => {
+  const { callInternal, input, shelf, shelfId } = await pilotAheadOfSql(t);
+  const list = shelf.listFiles.bind(shelf);
+  shelf.listFiles = async request => {
+    if (request.revision === '2') throw new Error('Missing baseline');
+    return list(request);
+  };
+  const commits = t.mock.method(shelf, 'commit');
+  assert.equal((await callInternal('projects/commit', input)).status, 503);
+  assert.equal(commits.mock.callCount(), 0);
+  assert.equal((await list({ projectId: shelfId })).revision, '2');
+});
+
+test('ordinary project reads, commits and replays work before the MCP receipt migration', async t => {
+  const { callInternal, db, input } = await pilotAheadOfSql(t);
+  await db.query('DROP TABLE design_commit_inputs');
+  const project = { actor: ACTOR, projectId: input.projectId };
+  assert.equal((await callInternal('projects/get', project)).status, 200);
+  const ordinary = { ...input, requestKey: 'apply-system-after-pilot' };
+  const saved = await callInternal('projects/commit', ordinary);
+  assert.equal(saved.status, 200);
+  assert.deepEqual((await callInternal('projects/commit', ordinary)).json, saved.json);
+  assert.ok((await callInternal('projects/get', { ...project, commitRequestKeys: [input.requestKey] })).status >= 500);
+});
+
+test('a missing result manifest retries the pinned read and never commits twice', async t => {
+  const { callInternal, input, shelf } = await pilotAheadOfSql(t);
+  const list = shelf.listFiles.bind(shelf);
+  let misses = 0;
+  shelf.listFiles = async request => {
+    if (request.revision === '3' && !misses++) throw new Error('Result not visible yet');
+    return list(request);
+  };
+  const commits = t.mock.method(shelf, 'commit');
+  assert.equal((await callInternal('projects/commit', input)).json.revision, '3');
+  assert.equal(commits.mock.callCount(), 1);
+});
+
+test('persistent result lookup failure leaves the commit uncertain until replay', async t => {
+  const { callInternal, input, shelf } = await pilotAheadOfSql(t);
+  const list = shelf.listFiles.bind(shelf);
+  shelf.listFiles = async request => {
+    if (request.revision === '3') return list({ ...request, revision: '999' });
+    return list(request);
+  };
+  const failed = await callInternal('projects/commit', input);
+  assert.equal(failed.status, 503);
+  assert.equal((failed.json.error as { applied: string }).applied, 'unknown');
+  shelf.listFiles = list;
+  assert.equal((await callInternal('projects/commit', input)).json.revision, '3');
+});

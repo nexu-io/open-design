@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { InternalDesignCommitReceipt } from '@open-design/contracts';
 import { CloudError } from '../contracts/errors.js';
+import type { ShelfClient } from '../shelf/client.js';
+import { manifest } from '../write/index.js';
 import { manifestDigest } from '../shelf/digest.js';
-import type { DesignVersionRecord, Queryable } from '../db/types.js';
+import type { DesignProjectRecord, DesignVersionRecord, ManifestFileEntry, Queryable } from '../db/types.js';
 
 export function shelfIdempotencyKey(prefix: string, raw: string): string {
   return `${prefix}-${createHash('sha256').update(raw).digest('hex').slice(0, 40)}`;
@@ -14,6 +16,7 @@ export function commitRequestId(workspaceId: string, projectId: string, key: str
 
 export type CommitVersion = DesignVersionRecord & { input_hash: string | null; import_path: string | null };
 
+export const versionsOnly = 'SELECT v.*, NULL AS input_hash, NULL AS import_path FROM design_project_versions v';
 export const versionsWithInputs = `SELECT v.*, i.input_hash, i.import_path
   FROM design_project_versions v LEFT JOIN design_commit_inputs i ON i.version_id = v.version_id`;
 
@@ -41,25 +44,33 @@ export function lookupCommitVersions(
   }));
 }
 
-// Legacy handlers accept every 200. Verify the saved result even when Shelf outlived a failed transaction.
-export async function verifyLegacyText(
+// Pilot may have advanced Shelf without registering its version yet. Pin the evidence
+// before a legacy write, since older clients accept every successful response.
+export async function prepareLegacyTextCheck(
   tx: Queryable,
-  prior: CommitVersion,
+  shelf: ShelfClient,
+  project: DesignProjectRecord,
   basis: string,
   puts: Array<{ path: string; data: Buffer }>,
-): Promise<void> {
-  if (prior.import_path || !/^[1-9]\d*$/.test(basis) || BigInt(basis) + 1n !== BigInt(prior.shelf_revision)) {
+  prior: CommitVersion | undefined,
+) {
+  if (!/^[1-9]\d*$/.test(basis) || prior?.import_path ||
+      (prior && BigInt(basis) + 1n !== BigInt(prior.shelf_revision))) {
     throw new CloudError('CONFLICT', 'The saved write used a different action or revision');
   }
   const { rows: [base] } = await tx.query<DesignVersionRecord>(
-    'SELECT * FROM design_project_versions WHERE project_id = $1 AND shelf_revision = $2',
-    [prior.project_id, basis],
+    'SELECT files_manifest FROM design_project_versions WHERE project_id = $1 AND shelf_revision = $2',
+    [project.project_id, basis],
   );
-  if (!base) throw new CloudError('SERVICE_UNAVAILABLE', 'Cannot verify the saved write');
-  const expected = new Map(base.files_manifest.map(file => [file.path, manifestDigest(file.blobSha256)]));
+  const files = base?.files_manifest ?? await manifest(shelf, project.shelf_project_id, basis).catch(() => {
+    throw new CloudError('SERVICE_UNAVAILABLE', 'Cannot verify the base revision');
+  });
+  const expected = new Map(files.map(file => [file.path, manifestDigest(file.blobSha256)]));
   for (const put of puts) expected.set(put.path, createHash('sha256').update(put.data).digest('hex'));
-  if (expected.size !== prior.files_manifest.length ||
-      prior.files_manifest.some(file => expected.get(file.path) !== manifestDigest(file.blobSha256))) {
-    throw new CloudError('CONFLICT', 'The saved write produced different files');
-  }
+  return (revision: string, actual: ManifestFileEntry[]) => {
+    if (BigInt(basis) + 1n !== BigInt(revision) || expected.size !== actual.length ||
+        actual.some(file => expected.get(file.path) !== manifestDigest(file.blobSha256))) {
+      throw new CloudError('CONFLICT', 'The saved write produced different files');
+    }
+  };
 }
