@@ -20,13 +20,14 @@ import type { AuthContext } from '../contracts/auth.ts';
 import type { DesignOwner, DesignReceipt } from '../contracts/design-store.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { DesignWebPublishService } from './design-web-publish.ts';
+import { assetTooLarge, prepareDesignAsset, type DesignAssetLibrary } from './external-design-asset.ts';
 import type { ExternalGameToolMeta } from './external-game-projects.ts';
 
 type Args = Record<string, unknown>;
 
 export interface ExternalDesignClientPort {
   listExternalProjects(owner: DesignOwner): Promise<InternalDesignProjectDto[]>;
-  getExternalProjectDetail(owner: DesignOwner, projectId: string): Promise<InternalDesignGetResponse>;
+  getExternalProjectDetail(owner: DesignOwner, projectId: string, commitRequestKeys?: string[]): Promise<InternalDesignGetResponse>;
   createExternalProject(
     owner: DesignOwner,
     input: {
@@ -76,6 +77,7 @@ export interface ExternalDesignProjectHandler {
 
 export interface ExternalDesignToolOptions {
   client: ExternalDesignClientPort;
+  assets?: DesignAssetLibrary;
   publication?: Pick<DesignWebPublishService, 'status' | 'change'>;
   appOrigin: string;
 }
@@ -258,8 +260,46 @@ function resolveProjectRevision(
   throw new CloudError('NOT_FOUND', 'Design project version not found.');
 }
 
-function mapDesignError(error: unknown, name: ExternalGameToolName): never {
-  if (error instanceof CloudError) throw error;
+function unconfirmedWrite(cause?: unknown): CloudError {
+  return new CloudError('SERVICE_UNAVAILABLE', 'Could not confirm the Design write. Retry the original request.', {
+    status: 503, applied: 'unknown', cause,
+  });
+}
+
+function conflictingWrite(): CloudError {
+  return new CloudError('REQUEST_ID_CONFLICT', 'Use a fresh requestId for a different Design write.', { applied: false });
+}
+
+function textSummary(count: number): string {
+  return `External MCP write (${count} file${count === 1 ? '' : 's'})`;
+}
+
+// Pre-claim writes recorded a full manifest, the batch size and the Shelf revision, but no input hash.
+function verifyLegacyWrite(
+  versions: InternalDesignGetResponse['versions'],
+  saved: InternalDesignGetResponse['versions'][number],
+  expected: string,
+  files: Array<{ path: string; body: string }>,
+): void {
+  const basis = versions.find(v => v.id === expected || v.revision === expected);
+  if (!basis?.revision || !saved.revision) throw unconfirmedWrite();
+  if (BigInt(basis.revision) + 1n !== BigInt(saved.revision) || saved.summary !== textSummary(files.length)) {
+    throw conflictingWrite();
+  }
+  const manifest = new Map(basis.files.map(file => [file.path, file.sha256]));
+  for (const file of files) manifest.set(file.path, createHash('sha256').update(file.body).digest('hex'));
+  if (manifest.size !== saved.files.length || saved.files.some(file => manifest.get(file.path) !== file.sha256)) {
+    throw conflictingWrite();
+  }
+}
+
+function mapDesignError(error: unknown, name: ExternalGameToolName, action: unknown): never {
+  if (error instanceof CloudError) {
+    if (name === 'opendesign_file_write' && error.status >= 500 && error.applied === undefined) {
+      throw unconfirmedWrite(error);
+    }
+    throw error;
+  }
   const issue = error as { code?: string; status?: number; message?: string; retryAfterMs?: number } | null;
   if (issue?.status === 409 || issue?.code === 'VERSION_CONFLICT' || issue?.code === 'REVISION_CONFLICT' || issue?.code === 'conflict') {
     if (name === 'opendesign_project_write') {
@@ -284,7 +324,7 @@ function mapDesignError(error: unknown, name: ExternalGameToolName): never {
   if (issue?.status === 403 || issue?.code === 'FORBIDDEN') {
     throw new CloudError('FORBIDDEN', issue?.message || 'Design project access denied.', { status: 403, applied: false });
   }
-  if (issue?.status === 413) throw tooLarge();
+  if (issue?.status === 413) throw action === 'import_asset' ? assetTooLarge() : tooLarge();
   if (issue?.status === 400 || issue?.code === 'INVALID_ARGUMENT' || issue?.code === 'INVALID_PATH') {
     throw new CloudError('INVALID_ARGUMENT', issue?.message || 'Invalid Design project request.', { status: 400, applied: false });
   }
@@ -502,7 +542,7 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
             entry: result.entry,
           },
         }).catch(() => {
-          // Receipt write failure should not discard an already committed project creation.
+          console.warn('Could not persist the external Design project creation receipt.');
         });
         return result;
       }
@@ -582,11 +622,19 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
         };
       }
 
-      if (name === 'opendesign_file_write' && args.action === 'write') {
-        const puts = validateFileBatch(args.files);
+      if (name === 'opendesign_file_write' && (args.action === undefined || args.action === 'write' || args.action === 'import_asset')) {
+        const importing = args.action === 'import_asset';
+        const files = importing ? [] : validateFileBatch(args.files);
+        if (importing && args.path !== undefined && !visibleDesignPath(args.path)) {
+          throw new CloudError('INVALID_PATH', 'Use a relative Design asset path.');
+        }
         const rawExpected = requireVersion(args.expectedVersionId);
         const rawRequestId = requireRequestId(args.requestId);
-        const detail = await client.getExternalProjectDetail(auth, projectId);
+        const textKey = 'od-mcp:' + requestDigest([projectId, rawRequestId]);
+        const requestKey = importing
+          ? 'od-mcp-import:' + requestDigest([cloudDataKey(auth), projectId, rawRequestId])
+          : textKey;
+        const detail = await client.getExternalProjectDetail(auth, projectId, importing ? [textKey, requestKey] : [textKey]);
         const project = detail.project;
         if (!project || project.trashedAt) {
           throw new CloudError('PROJECT_NOT_FOUND', 'Design project not found.', { status: 404, applied: false });
@@ -594,29 +642,63 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
         if (project.writable === false) {
           throw new CloudError('FORBIDDEN', 'This Design project is read-only.', { status: 403, applied: false });
         }
-        // Accept either a Shelf revision ("1", "2") or a version UUID mapped to its Shelf revision.
-        const matchedVersion = (detail.versions ?? []).find(v => v.id === rawExpected);
-        const basis = matchedVersion?.revision ? String(matchedVersion.revision) : rawExpected;
-        const requestKey = 'od-mcp:' + requestDigest([projectId, rawRequestId]);
-        const saved = await client.commitExternalProjectFiles(auth, {
-          projectId,
-          basis,
-          requestKey,
-          puts: puts.map(file => ({
-            path: file.path,
-            contentBase64: Buffer.from(file.body, 'utf8').toString('base64'),
-          })),
-          entry: project.entry,
-          title: project.title,
-          summary: `External MCP write (${puts.length} file${puts.length === 1 ? '' : 's'})`,
-        });
-        return {
-          studio: 'design',
-          projectId,
-          versionId: String(saved.revision),
-          files: puts.map(file => file.path),
-          studioUrl: designStudioUrl(appOrigin, projectId, clientName),
+        const inputHash = sha256Json([projectId, rawExpected, importing
+          ? ['import_asset', args.assetId, args.versionId, args.path ?? null]
+          : ['write', files]]);
+        const receiptKey = 'od-mcp-file:' + requestDigest([cloudDataKey(auth), rawRequestId]);
+        const readClaim = async () => {
+          const claim = await client.readExternalReceipt(auth, receiptKey).catch(error => { throw unconfirmedWrite(error); });
+          if (claim && claim.inputHash !== inputHash) throw conflictingWrite();
+          return claim;
         };
+        const result = (versionId: string, path?: string) => ({
+          studio: 'design', projectId, versionId,
+          files: path ? [path] : files.map(file => file.path),
+          ...(path ? { path } : {}),
+          studioUrl: designStudioUrl(appOrigin, projectId, clientName),
+        });
+
+        const claim = await readClaim();
+        const ids = detail.commitVersionIds;
+        if (ids?.[textKey] === undefined || ids[requestKey] === undefined) throw unconfirmedWrite();
+        if (importing && ids[textKey]) throw conflictingWrite();
+        const committed = ids[requestKey];
+        if (committed !== null) {
+          const saved = detail.versions.find(v => v.id === committed);
+          if (!saved?.revision) throw unconfirmedWrite();
+          if (!importing) {
+            if (!claim) verifyLegacyWrite(detail.versions, saved, rawExpected, files);
+            return result(saved.revision);
+          }
+          // A claim alone does not prove the commit succeeded. Older claims only stored the input hash.
+          const path = (claim?.result as { path?: string } | null)?.path ?? saved.summary?.match(/^Imported (.+)$/)?.[1];
+          if (!claim || !path || !saved.files.some(file => file.path === path)) throw unconfirmedWrite();
+          return result(saved.revision, path);
+        }
+
+        const basis = importing
+          ? resolveProjectRevision(detail, rawExpected).revision
+          : String(detail.versions.find(v => v.id === rawExpected)?.revision || rawExpected);
+        const asset = importing ? await prepareDesignAsset(options.assets, auth, args).catch(error => {
+          if (claim) throw unconfirmedWrite(error);
+          throw error;
+        }) : undefined;
+        // Insert-only claims bind concurrent writers to one input before the key-only commit replay.
+        if (!claim) {
+          await client.writeExternalReceipt(auth, receiptKey, { inputHash, result: asset ? { path: asset.path } : null });
+          if (!await readClaim()) throw unconfirmedWrite();
+        }
+        const puts = asset ? [asset] : files.map(file => ({
+          path: file.path,
+          contentBase64: Buffer.from(file.body, 'utf8').toString('base64'),
+        }));
+        const saved = await client.commitExternalProjectFiles(auth, {
+          projectId, basis, requestKey, puts,
+          ...(asset ? { summary: `Imported ${asset.path}` } : {
+            entry: project.entry, title: project.title, summary: textSummary(puts.length),
+          }),
+        });
+        return result(String(saved.revision), asset?.path);
       }
 
       if (name === 'opendesign_present') {
@@ -653,7 +735,7 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
 
       throw new CloudError('INVALID_ARGUMENT', 'Unknown Design project operation.', { status: 400, applied: false });
     } catch (error) {
-      return mapDesignError(error, name);
+      return mapDesignError(error, name, args.action);
     }
   }
 

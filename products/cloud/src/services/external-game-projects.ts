@@ -182,6 +182,9 @@ export function requireExternalGameAccess(auth: AuthContext, name: ExternalGameT
   const write = isExternalGameWrite(name, args.action, args);
   const scope = write ? 'projects:write' : 'projects:read';
   if (!hasScope(auth, scope)) throw new CloudError('INSUFFICIENT_SCOPE', `Missing required scope '${scope}'`, { applied: false, details: { requiredScope: scope } });
+  if (name === 'opendesign_file_write' && args.action === 'import_asset' && !hasScope(auth, 'assets:read')) {
+    throw new CloudError('INSUFFICIENT_SCOPE', "Missing required scope 'assets:read'", { applied: false, details: { requiredScope: 'assets:read' } });
+  }
   if (write && !canWriteExternalGame(auth)) throw new CloudError('FORBIDDEN', 'This workspace is read-only.', { applied: false });
 }
 
@@ -282,7 +285,7 @@ export function createExternalGameTool(options: Options): ExternalGameProjectToo
       if (name === 'opendesign_project_read' && args.action === 'get') {
         return { studio: 'game', ...projectSummary(project), versionId: (await shelf.getRevision(location)).revision, studioUrl: studioUrl(options.appOrigin, projectId, clientName) };
       }
-      if (name === 'opendesign_file_write' && args.action === 'write') {
+      if (name === 'opendesign_file_write' && (args.action === undefined || args.action === 'write')) {
         const puts = fileBatch(args.files);
         const baseRevision = version(args.expectedVersionId);
         const requestId = requestKey(args.requestId, location.projectId);

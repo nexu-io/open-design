@@ -393,6 +393,8 @@ The Studio page also registers the twenty-six public `openmotion_*` domain names
 
 ## Design Studio (HTML design projects)
 
+On hosted OpenDesign, external MCP clients can copy a pinned workspace asset into a writable Design project with `opendesign_file_write(action="import_asset")`. The asset library checks access to that version. The Design service binds the request ID to the write inputs and commits the bytes against the selected project revision. The Agent uses the returned relative path and new revision in a separate HTML edit. Later library changes leave the saved copy intact.
+
 The Design Studio entry opens `/design/prototype` with a banner and the HTML template gallery, defaulting to `prototype`. A category is shareable via `/design/<scene>`: `prototype`, `mobile-app`, `deck`, `document`, `web-clone`, `live-artifact` or `webgl`. Template cards open the Design template detail. The image workflows remain available from Image (`/create/text-to-image` and `/create/image-edit`). `/design/projects` and `/design/projects/<uuid>` open the project manager and editor. Motion design and HyperFrames link directly to Motion Studio; Video and Audio link to Cinema and Sound Studio.
 
 OpenMotion runs no built-in design agent. External coding Agents (Codex, Claude Code or any MCP client) discover scenarios, templates, design systems, Skills and craft rules under `library/design/` via `openmotion_design_catalog` and create, edit, version, annotate, import and export projects through `openmotion_design_project`, `openmotion_design_edit` and `openmotion_design_comments` (guided by `skills/openmotion-design` at `openmotion://workflow/design/start`).

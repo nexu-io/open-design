@@ -57,6 +57,7 @@ import {
   type DesignBackendMetrics,
 } from '../observability/metrics.js';
 import { manifest } from '../write/index.js';
+import { commitRequestId, lookupCommitVersions, shelfIdempotencyKey } from './commit-receipts.js';
 
 export interface SuperAgentHttpDeps {
   db: TransactionalDb;
@@ -345,10 +346,6 @@ function decodeBase64Files(files: readonly { path: string; contentBase64: string
   });
 }
 
-function shelfIdempotencyKey(prefix: string, raw: string): string {
-  return `${prefix}-${createHash('sha256').update(raw).digest('hex').slice(0, 40)}`;
-}
-
 /**
  * Contract 2 internal HTTP router (`/api/internal/design/*`).
  *
@@ -449,6 +446,9 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
             versions: versionsRes.rows.map((v, idx) => rowToVersionDto(v, idx, row.entry_path)),
             comments: commentsRes.rows.map(rowToCommentDto),
           };
+          if (payload.commitRequestKeys && canEditProject(row, actor) && !row.deleted_at) {
+            response.commitVersionIds = lookupCommitVersions(actor.workspaceId, projectId, versionsRes.rows, payload.commitRequestKeys);
+          }
           sendJson(res, 200, response);
           return true;
         }
@@ -713,7 +713,7 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const deletes = Array.isArray(payload.deletes)
             ? payload.deletes.filter((p): p is string => typeof p === 'string' && Boolean(p.trim()))
             : [];
-          const shelfRequestId = shelfIdempotencyKey('sa-commit', `${actor.workspaceId}:${projectId}:${requestKey}`);
+          const shelfRequestId = commitRequestId(actor.workspaceId, projectId, requestKey);
 
           const committed = await deps.db.withTransaction(async tx => {
             const { rows: [locked] } = await tx.query<DesignProjectRecord>(

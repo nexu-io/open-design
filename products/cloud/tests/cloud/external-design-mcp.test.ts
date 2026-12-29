@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { requestDigest } from '../../gateway/request-uuid.ts';
 import { Hono } from 'hono';
-import type {
-  InternalDesignCommitResponse,
-  InternalDesignCreateResponse,
-  InternalDesignGetResponse,
-  InternalDesignProjectDto,
-  InternalDesignReadFileResponse,
-  InternalDesignSnapshotResponse,
-} from '../../packages/opendesign-contracts/src/index.ts';
+import { makeFakeDesignClient } from './external-design.fixture.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import {
   buildCloudIntegrationInfo,
@@ -18,7 +12,6 @@ import {
 } from '../../shared/integration.ts';
 import { validateInput } from '../../shared/phase1-tools.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
-import type { DesignReceipt } from '../../src/contracts/design-store.ts';
 import { CloudError } from '../../src/contracts/errors.ts';
 import { createMcpBearerAuthMiddleware } from '../../src/auth/middleware.ts';
 import { applyOAuthConsentSecurityHeaders } from '../../src/auth/oauth-consent-security.ts';
@@ -31,7 +24,6 @@ import {
 } from '../../src/mcp/index.ts';
 import {
   createExternalDesignTool,
-  type ExternalDesignClientPort,
 } from '../../src/services/external-design-projects.ts';
 import {
   createExternalGameTool,
@@ -55,137 +47,6 @@ function makeAuth(overrides: Partial<AuthContext> = {}): AuthContext {
     effectiveWriteAccess: 'writable',
     ...overrides,
   };
-}
-
-function makeFakeDesignClient() {
-  const projects = new Map<string, InternalDesignProjectDto>();
-  const revisions = new Map<string, Map<string, Map<string, Buffer>>>();
-  const versions = new Map<string, Array<{ id: string; revision: string; files: Array<{ path: string; sha256: string; size: number }> }>>();
-  const commitKeys = new Map<string, { revision: string; files: Array<{ path: string; size: number }> }>();
-  const receipts = new Map<string, DesignReceipt>();
-
-  const client: ExternalDesignClientPort = {
-    async listExternalProjects() {
-      return [...projects.values()];
-    },
-    async getExternalProjectDetail(_owner, projectId): Promise<InternalDesignGetResponse> {
-      const project = projects.get(projectId) ?? null;
-      if (!project) {
-        return { project: null, currentVersionId: null, versions: [], comments: [] };
-      }
-      const verList = versions.get(projectId) ?? [];
-      return {
-        project,
-        currentVersionId: project.currentVersionId ?? null,
-        versions: verList.map((v, idx) => ({
-          id: v.id,
-          number: idx + 1,
-          label: `v${idx + 1}`,
-          source: 'agent',
-          createdAt: project.createdAt,
-          summary: null,
-          prompt: null,
-          restoredFrom: null,
-          entry: project.entry,
-          revision: v.revision,
-          files: v.files,
-        })),
-        comments: [],
-      };
-    },
-    async createExternalProject(_owner, input): Promise<InternalDesignCreateResponse> {
-      const existing = projects.get(input.project.id);
-      if (existing) {
-        return {
-          project: existing,
-          revision: String(existing.headRevision ?? '1'),
-          versionId: existing.currentVersionId ?? 'ver-1',
-        };
-      }
-      const fileMap = new Map<string, Buffer>();
-      const manifest: Array<{ path: string; sha256: string; size: number }> = [];
-      for (const f of input.files) {
-        const buf = Buffer.from(f.contentBase64, 'base64');
-        fileMap.set(f.path, buf);
-        manifest.push({ path: f.path, sha256: 'sha-' + f.path, size: buf.byteLength });
-      }
-      const stored: InternalDesignProjectDto = {
-        ...input.project,
-        headRevision: '1',
-        currentVersionId: 'ver-1',
-        writable: true,
-      };
-      projects.set(stored.id, stored);
-      revisions.set(stored.id, new Map([['1', fileMap]]));
-      versions.set(stored.id, [{ id: 'ver-1', revision: '1', files: manifest }]);
-      return { project: stored, revision: '1', versionId: 'ver-1' };
-    },
-    async snapshotExternalProjectFiles(_owner, projectId): Promise<InternalDesignSnapshotResponse> {
-      const project = projects.get(projectId);
-      if (!project) throw new CloudError('PROJECT_NOT_FOUND', 'Project not found', { status: 404 });
-      const rev = String(project.headRevision ?? '1');
-      const files = revisions.get(projectId)?.get(rev) ?? new Map<string, Buffer>();
-      return {
-        revision: rev,
-        files: [...files.entries()].map(([p, buf]) => ({ path: p, sha256: 'sha-' + p, size: buf.byteLength, mime: 'text/plain' })),
-      };
-    },
-    async readExternalProjectFile(_owner, projectId, filePath, revision): Promise<InternalDesignReadFileResponse> {
-      const project = projects.get(projectId);
-      if (!project) throw new CloudError('PROJECT_NOT_FOUND', 'Project not found', { status: 404 });
-      const rev = revision ?? String(project.headRevision ?? '1');
-      const buf = revisions.get(projectId)?.get(rev)?.get(filePath);
-      if (!buf) return { found: false };
-      return { found: true, contentBase64: buf.toString('base64'), contentType: 'text/plain' };
-    },
-    async commitExternalProjectFiles(_owner, input): Promise<InternalDesignCommitResponse> {
-      const project = projects.get(input.projectId);
-      if (!project) throw new CloudError('PROJECT_NOT_FOUND', 'Project not found', { status: 404 });
-      const replay = commitKeys.get(`${input.projectId}:${input.requestKey}`);
-      if (replay) {
-        return {
-          revision: replay.revision,
-          files: replay.files.map(f => ({ path: f.path, sha256: 'sha-' + f.path, size: f.size, mime: 'text/plain' })),
-          versionId: `ver-${replay.revision}`,
-        };
-      }
-      const head = String(project.headRevision ?? '1');
-      if (input.basis !== head) {
-        const err = new Error('Project revision changed') as Error & { code: string; status: number };
-        err.code = 'VERSION_CONFLICT';
-        err.status = 409;
-        throw err;
-      }
-      const nextRev = String(Number(head) + 1);
-      const prevMap = revisions.get(input.projectId)?.get(head) ?? new Map<string, Buffer>();
-      const nextMap = new Map(prevMap);
-      for (const put of input.puts) {
-        nextMap.set(put.path, Buffer.from(put.contentBase64, 'base64'));
-      }
-      revisions.get(input.projectId)!.set(nextRev, nextMap);
-      const manifest = [...nextMap.entries()].map(([p, buf]) => ({ path: p, sha256: 'sha-' + p, size: buf.byteLength, mime: 'text/plain' }));
-      versions.get(input.projectId)!.push({ id: `ver-${nextRev}`, revision: nextRev, files: manifest.map(({ path, sha256, size }) => ({ path, sha256, size })) });
-      projects.set(input.projectId, {
-        ...project,
-        headRevision: nextRev,
-        currentVersionId: `ver-${nextRev}`,
-        updatedAt: Date.now(),
-      });
-      commitKeys.set(`${input.projectId}:${input.requestKey}`, {
-        revision: nextRev,
-        files: manifest.map(f => ({ path: f.path, size: f.size })),
-      });
-      return { revision: nextRev, files: manifest, versionId: `ver-${nextRev}` };
-    },
-    async readExternalReceipt(_owner, key) {
-      return receipts.get(key) ?? null;
-    },
-    async writeExternalReceipt(_owner, key, receipt) {
-      receipts.set(key, receipt);
-    },
-  };
-
-  return { client, projects, revisions };
 }
 
 describe('External Design Streamable HTTP MCP (OPEND-8205)', () => {
@@ -491,7 +352,11 @@ describe('External Design Streamable HTTP MCP (OPEND-8205)', () => {
     // target="artifact" hint echoes studio="design" when called for Design.
     assert.throws(
       () => requireExternalGameAccess(auth, 'opendesign_present', { studio: 'design', target: 'artifact', projectId: readOnlyTeamPid }),
-      (err: unknown) => err instanceof CloudError && err.message.includes('studio="design"'),
+      (err: unknown) => {
+        assert.ok(err instanceof CloudError);
+        assert.match(err.message, /studio="design"/);
+        return true;
+      },
     );
 
     // Invalid Design scenario fails against the design oneOf branch rather than blaming studio="game".
@@ -504,7 +369,12 @@ describe('External Design Streamable HTTP MCP (OPEND-8205)', () => {
         scenario: 'nonexistent_xyz',
         requestId: 'req-bad-scen',
       }),
-      (err: unknown) => err instanceof Error && err.message.includes('scenario') && !err.message.includes('must be one of [game]'),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.match(err.message, /scenario/);
+        assert.doesNotMatch(err.message, /must be one of \[game\]/);
+        return true;
+      },
     );
 
     // Trashed Design project with an active publication remains visible via status() so it can be inspected & stopped (OPEND-8292).
@@ -634,5 +504,168 @@ describe('External Design Streamable HTTP MCP (OPEND-8205)', () => {
     assert.equal(integrationConfig(info, 'codex').filename, 'opendesign-codex.toml');
     assert.match(integrationConfig(info, 'codex').text, /\[mcp_servers\.opendesign\]/);
     assert.match(cloudMcpPostAuthorizationInstructions(origin, 'codex', 'zh-CN', 'opengame'), /OpenDesign 工具/);
+  });
+});
+
+describe('Hosted Design asset imports', () => {
+  const name = 'opendesign_file_write';
+  const assetId = 'a1234567-2222-4333-8444-555555555555';
+  const versionId = 'b1234567-2222-4333-8444-555555555555';
+  const input = {
+    studio: 'design', action: 'import_asset', assetId, versionId, projectId: 'page',
+    requestId: 'import', expectedVersionId: 'ver-1', path: 'images/banner.png',
+  };
+
+  it('keeps destructive confirmation and separates optional-action text batches from pinned Design imports', () => {
+    const tool = externalGameTools.find(tool => tool.name === name)!;
+    assert.equal(tool.annotations.destructiveHint, true);
+    assert.equal(tool.annotations.readOnlyHint, false);
+    validateInput(tool.inputSchema, input);
+    const files = [{ path: 'index.html', content: 'hello' }];
+    for (const studio of ['design', 'game']) {
+      const text = { studio, projectId: 'page', requestId: 'edit', expectedVersionId: '1', files };
+      validateInput(tool.inputSchema, text);
+      validateInput(tool.inputSchema, { ...text, action: 'write' });
+    }
+    for (const extra of [{ files }, { studio: 'game' }, { studio: 'tv' }, { studio: 'motion' },
+      { sourcePath: '/local.png' }, { workspaceId: 'other' }, { action: 'write' }, { assetId: 'bad' }]) {
+      assert.throws(() => validateInput(tool.inputSchema, { ...input, ...extra }));
+    }
+    for (const field of ['assetId', 'versionId', 'requestId', 'expectedVersionId', 'projectId', 'action']) {
+      const args = Object.fromEntries(Object.entries(input).filter(([key]) => key !== field));
+      assert.throws(() => validateInput(tool.inputSchema, args));
+    }
+  });
+
+  async function setupImport() {
+    const { client, projects, revisions } = makeFakeDesignClient();
+    const auth = makeAuth();
+    await client.createExternalProject(auth, {
+      project: { id: 'page', title: 'Page', entry: 'index.html', scenario: 'prototype', createdAt: 1, updatedAt: 1 },
+      files: [{ path: 'existing.txt', contentBase64: Buffer.from('old').toString('base64') }],
+    });
+    const source = { reads: 0, removed: false, mimeType: 'image/png' };
+    const design = createExternalDesignTool({ client, appOrigin: 'https://design.example.test', assets: {
+      async getAsset() { throw new Error('Unexpected metadata fallback'); },
+      async readAssetVersionBytes() {
+        source.reads++;
+        if (source.removed) throw new CloudError('ASSET_NOT_FOUND', 'Removed', { applied: false });
+        return { assetId, versionId, filename: 'Banner.png', mimeType: source.mimeType,
+          bytes: Buffer.from('image'), sizeBytes: 5, sha256: 'hash' };
+      },
+    } });
+    const write = (args: Record<string, unknown>) => design.call(auth, name, args);
+    return { client, projects, revisions, auth, source, write };
+  }
+
+  it('replays a lost import response after source removal only while the project remains writable', async () => {
+    const { client, projects, revisions, source, write } = await setupImport();
+    const commit = client.commitExternalProjectFiles;
+    client.commitExternalProjectFiles = async (...args) => {
+      await commit(...args);
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Lost response', { status: 503 });
+    };
+    const request = { ...input, path: undefined };
+    await assert.rejects(write(request), { applied: 'unknown' });
+    source.removed = true;
+    const project = projects.get('page')!;
+    projects.set('page', { ...project, writable: false });
+    await assert.rejects(write(request), { code: 'FORBIDDEN' });
+    projects.set('page', project);
+    const replay = await write(request);
+    assert.equal(replay.path, 'assets/banner-b1234567.png');
+    assert.equal(replay.versionId, '2');
+    await assert.rejects(write(input), { code: 'REQUEST_ID_CONFLICT' });
+    assert.equal(source.reads, 1);
+    assert.equal(revisions.get('page')!.size, 2);
+  });
+
+  it('reports an unknown outcome if the Design service cannot confirm a commit', async () => {
+    const { client, write, source } = await setupImport();
+    await write(input);
+    const detail = client.getExternalProjectDetail;
+    client.getExternalProjectDetail = (owner, projectId) => detail(owner, projectId);
+    source.removed = true;
+    await assert.rejects(write(input), { code: 'SERVICE_UNAVAILABLE', applied: 'unknown' });
+    assert.equal(source.reads, 1);
+  });
+
+  it('reports an internal import 413 as an asset error', async () => {
+    const { client, write } = await setupImport();
+    client.commitExternalProjectFiles = async () => { throw Object.assign(new Error('Too large'), { status: 413 }); };
+    await assert.rejects(write(input), { code: 'ASSET_TOO_LARGE', status: 413, message: /16 MiB/ });
+  });
+
+  it('checks pre-upgrade text commits before binding changed arguments to an old requestId', async () => {
+    const { client, auth, revisions, write } = await setupImport();
+    const request = { studio: 'design', projectId: 'page', requestId: 'edit1', expectedVersionId: '1',
+      files: [{ path: 'index.html', content: 'first' }] };
+    await client.commitExternalProjectFiles(auth, {
+      projectId: 'page', basis: '1', requestKey: 'od-mcp:' + requestDigest(['page', 'edit1']),
+      puts: [{ path: 'index.html', contentBase64: Buffer.from('first').toString('base64') }],
+      summary: 'External MCP write (1 file)',
+    });
+    for (const change of [
+      { files: [{ path: 'index.html', content: 'other' }] },
+      { files: [{ path: 'existing.txt', content: 'old' }] },
+      { expectedVersionId: '2' },
+      { ...input, requestId: 'edit1' },
+    ]) {
+      await assert.rejects(write({ ...request, ...change }), { code: 'REQUEST_ID_CONFLICT' });
+    }
+    assert.equal((await write(request)).versionId, '2');
+    assert.equal(revisions.get('page')!.size, 2);
+  });
+
+  it('rejects a mismatched asset MIME type and extension before committing', async () => {
+    const { source, write, revisions } = await setupImport();
+    source.mimeType = 'image/jpeg';
+    await assert.rejects(write(input), { code: 'INVALID_ARGUMENT', message: /MIME.*extension/i });
+    assert.equal(revisions.get('page')!.size, 1);
+  });
+
+  it('checks both scopes, the workspace role, project access and safe paths before committing', async () => {
+    const { client, projects, revisions } = makeFakeDesignClient();
+    const auth = makeAuth();
+    const appOrigin = 'https://design.example.test';
+    await client.createExternalProject(auth, {
+      project: { id: 'page', title: 'Page', entry: 'index.html', scenario: 'prototype', createdAt: 1, updatedAt: 1 },
+      files: [],
+    });
+    const design = createExternalDesignTool({ client, appOrigin, assets: {
+      async getAsset() { throw new Error('Unexpected metadata fallback'); },
+      async readAssetVersionBytes(actor, ref, limits) {
+        assert.equal(actor.workspaceId, auth.workspaceId);
+        assert.equal(limits?.maxBytes, 16 * 1024 * 1024);
+        return { assetId: ref.assetId, versionId: ref.versionId!, filename: 'banner.png',
+          mimeType: 'image/png', bytes: Buffer.from('image'), sizeBytes: 5, sha256: 'hash' };
+      },
+    } });
+    const call = createExternalGameTool({ appOrigin, design });
+    for (const scopes of [['projects:write'], ['assets:read']] as const) {
+      await assert.rejects(call(makeAuth({ scopes: [...scopes] }), name, input), { code: 'INSUFFICIENT_SCOPE', status: 403 });
+    }
+    for (const actor of [makeAuth({ role: 'viewer' }), makeAuth({ effectiveWriteAccess: 'read_only' })]) {
+      await assert.rejects(call(actor, name, input), { code: 'FORBIDDEN', status: 403 });
+    }
+    await assert.rejects(call(auth, name, { ...input, projectId: 'foreign' }), { code: 'PROJECT_NOT_FOUND' });
+    await assert.rejects(call(auth, name, { ...input, expectedVersionId: 'unknown' }), { code: 'NOT_FOUND' });
+    const project = projects.get('page')!;
+    projects.set('page', { ...project, writable: false });
+    await assert.rejects(call(auth, name, input), { code: 'FORBIDDEN' });
+    projects.set('page', project);
+    for (const path of ['../banner.png', '/banner.png', 'a\\b.png', '.git/x.png', 'a/node_modules/x.png',
+      'dist/x.png', 'index.html', 'banner.svg', 'a?b.png', 'a#b.png', 'x'.repeat(240) + '.png']) {
+      await assert.rejects(call(auth, name, { ...input, path }), { code: 'INVALID_PATH' });
+    }
+    assert.equal(revisions.get('page')!.size, 1);
+    const saved = await call(auth, name, input);
+    assert.equal(saved.path, input.path);
+    assert.equal(saved.versionId, '2');
+    for (const change of [{ expectedVersionId: '2' }, { assetId: versionId }, { versionId: assetId },
+      { action: 'write', files: [{ path: 'index.html', content: 'changed' }] }]) {
+      await assert.rejects(call(auth, name, { ...input, ...change }), { code: 'REQUEST_ID_CONFLICT' });
+    }
+    assert.equal(revisions.get('page')!.size, 2);
   });
 });

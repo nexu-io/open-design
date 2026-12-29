@@ -710,11 +710,11 @@ export class OpenDesignHttpClient {
     return res.projects ?? [];
   }
 
-  async getExternalProjectDetail(owner: DesignOwner, projectId: string): Promise<InternalDesignGetResponse> {
-    const actor = await this.resolveActor(owner);
+  async getExternalProjectDetail(owner: DesignOwner, projectId: string, commitRequestKeys?: string[]): Promise<InternalDesignGetResponse> {
     return this.post<InternalDesignGetRequest, InternalDesignGetResponse>('projects/get', {
-      actor,
+      actor: await this.resolveActor(owner),
       projectId,
+      commitRequestKeys,
     });
   }
 

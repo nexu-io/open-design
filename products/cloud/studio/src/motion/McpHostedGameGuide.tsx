@@ -1,11 +1,13 @@
 import { Button } from 'open-design-ui/button';
 import { useState, type ReactNode } from 'react';
+import { hostedDesignImport } from '../../../shared/external-game-mcp';
 import { hostedOpenGameTools } from '../../../shared/integration';
 import { useI18n } from '../i18n/I18n';
 import { RiArrowDownSLine, RiFileCopyLine } from 'open-design-ui/icons';
 
 const starters = [
   { capability: 'private-design', tools: ['opendesign_project_write', 'opendesign_project_read', 'opendesign_file_write'], title: 'Build and preview a design', prompt: 'Create a clean product launch landing page in Design Studio. Save it and open its private preview. If you can’t open my browser, give me a clickable Studio link.' },
+  hostedDesignImport,
   { capability: 'private-game', tools: ['opendesign_project_write', 'opendesign_project_read', 'opendesign_file_write'], title: 'Build and preview a playable game', prompt: 'Make a game where I catch falling stars. Save it and open its private preview in Game Studio. If you can’t open my browser, give me a clickable Studio link.' },
   { capability: 'share-project', tools: ['opendesign_project_read', 'opendesign_present'], title: 'Share a saved project', prompt: 'Publish the saved design or game version I selected and give me a public link anyone can view without signing in.' },
   { capability: 'openmotion_assets_use', tools: ['openmotion_media_use', 'openmotion_assets_use'], title: 'Generate visual assets', prompt: 'List available image models, then generate a clean editorial hero visual and save it to my workspace Assets.' },
@@ -60,6 +62,7 @@ export function McpHostedGameFaq({ tools, onOpen }: { tools: Set<string>; onOpen
             <summary onClick={event => { if (!event.currentTarget.closest('details')?.open) onOpen(1); }}>{t('What can my Agent do here?')}<RiArrowDownSLine size={18} aria-hidden="true" /></summary>
             <p className="om-mcp-faq-ans">{t('Your Agent can list, create, and edit design projects and playable games in your workspace. Ask for a preview to open your project in OpenDesign Studio and review the current save on the right. If your Agent cannot open a browser, it gives you a clickable Studio link. Saving and previewing are private.')}</p>
             <p className="om-mcp-faq-ans">{t('Your Agent can find image, video, and audio models, generate media, and check or retrieve saved results in Assets.')}</p>
+            <p className="om-mcp-faq-ans">{t(hostedDesignImport.help)}</p>
           </details>
           <details className="om-mcp-faq-acc" onToggle={event => { if (event.currentTarget.open) onOpen(2); }}>
             <summary>{t('What if my Agent cannot connect?')}<RiArrowDownSLine size={18} aria-hidden="true" /></summary>

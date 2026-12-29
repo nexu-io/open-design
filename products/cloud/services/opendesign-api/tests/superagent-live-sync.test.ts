@@ -335,6 +335,9 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   });
   assert.equal(midTurnCommit.status, 200);
   assert.equal(midTurnCommit.json.revision, '6');
+  const commitRequestKeys = ['apply-system-after-pilot', 'missing'];
+  const lookup = await callInternal('projects/get', { actor: ACTOR, projectId, commitRequestKeys });
+  assert.deepEqual(lookup.json.commitVersionIds, { 'apply-system-after-pilot': midTurnCommit.json.versionId, missing: null });
 
   // Out-of-order addVersion for an older revision must never regress current_version_id.
   const afterRev6 = await req('GET', `/api/design/projects/${projectId}?workspaceId=${ACTOR.workspaceId}`);
@@ -394,7 +397,8 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
     displayName: 'Teammate Two',
   };
 
-  const teammateGet = await callInternal('projects/get', { actor: TEAMMATE, projectId });
+  const teammateGet = await callInternal('projects/get', { actor: TEAMMATE, projectId, commitRequestKeys });
+  assert.equal(teammateGet.json.commitVersionIds, undefined);
   assert.equal(teammateGet.status, 200);
   assert.equal((teammateGet.json.project as { id: string; shelfProjectId: string; writable?: boolean } | null)?.id, projectId);
   assert.equal((teammateGet.json.project as { shelfProjectId: string } | null)?.shelfProjectId, shelfProjectId);
@@ -469,4 +473,20 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   assert.equal(privateShareSource.status, 200);
   assert.equal(privateShareSource.json.found, false);
   assert.equal(privateShareSource.json.forbidden, undefined);
+});
+
+test('a 16 MiB Design import fits the internal commit body after Base64 encoding', async t => {
+  const { callInternal } = await startFixture(t);
+  const projectId = randomUUID();
+  const created = await callInternal('projects/create', {
+    actor: ACTOR, project: { id: projectId, entry: 'index.html' },
+    files: [{ path: 'index.html', contentBase64: Buffer.from('Page').toString('base64') }],
+  });
+  assert.equal(created.status, 200);
+  const saved = await callInternal('projects/commit', {
+    actor: ACTOR, projectId, requestKey: 'boundary', basis: '1',
+    puts: [{ path: 'assets/hero.png', contentBase64: Buffer.alloc(16 * 1024 * 1024).toString('base64') }],
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.revision, '2');
 });

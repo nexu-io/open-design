@@ -3791,7 +3791,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
   const externalDesignHandler = externalOpenDesignClient
     ? createExternalDesignTool({
-        client: externalOpenDesignClient,
+        client: externalOpenDesignClient, assets,
         publication: designPublication,
         appOrigin: appOriginUrl.origin,
       })

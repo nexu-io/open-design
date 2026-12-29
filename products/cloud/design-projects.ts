@@ -16,6 +16,7 @@ import type { Browser, Page } from 'puppeteer-core';
 import { atomicJson, jsonFile } from './phase1-versions.ts';
 import { withProcessLock } from './shared/process-lock.ts';
 import type { DesignExportRecord, DesignExportStore, DesignFileStore, DesignReceipt, DesignRecordStore, DesignSnapshot, StoredDesignProject } from './src/contracts/design-store.ts';
+import { BINARY_IMPORT_EXTS, IGNORED_DIRS, MAX_IMPORT_FILE_BYTES, slugifyAssetName } from './shared/design-asset-import.ts';
 import { readProjectZip } from './shared/project-zip.ts';
 import { attachmentDisposition } from './shared/http-header.ts';
 import { zip } from './scripts/zip.mjs';
@@ -80,7 +81,6 @@ const MAX_WRITE_FILES = 100;
 const READ_CONCURRENCY = 8;
 const MAX_WRITE_BYTES = 8 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 100 * 1024 * 1024;
-const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_COMMENTS = 2000;
 const MAX_COMMENT_PREVIEW_CACHE = 48;
 const MAX_PENDING_COMMENT_PREVIEWS = 24;
@@ -93,7 +93,6 @@ const MAX_BLOCKED_EXTERNAL_RESOURCES = 20;
 const MAX_BLOCKED_EXTERNAL_RESOURCE_COUNT = 500;
 const MAX_VISUAL_EXPORT_SUBFRAME_NAVIGATIONS = 16;
 const READ_LIMIT_DEFAULT = 200_000;
-const IGNORED_DIRS = new Set(['node_modules', '.git', '__MACOSX', 'dist', 'build', '.next']);
 const DESIGN_HEADLESS_BASE_ARGS = [
   '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
   '--disable-background-networking',
@@ -104,7 +103,6 @@ const VISUAL_EXPORT_BLOB_RESOURCE_TYPES = new Set(['image', 'media']);
 const BLOCKED_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'ws:', 'wss:', 'file:', 'ftp:']);
 
 const TEXT_EXTS = new Set(['html', 'htm', 'css', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'json', 'md', 'markdown', 'txt', 'svg', 'xml', 'csv', 'yaml', 'yml', 'glsl', 'vert', 'frag']);
-const BINARY_IMPORT_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'ico', 'bmp', 'svg', 'woff', 'woff2', 'ttf', 'otf', 'mp3', 'wav', 'ogg', 'mp4', 'webm']);
 const IMPORT_EXTS = new Set([...TEXT_EXTS, 'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'ico', 'bmp', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'mp3', 'wav', 'ogg', 'mp4', 'webm', 'wasm', 'map', 'webmanifest']);
 
 /**
@@ -127,16 +125,6 @@ export type DesignAssetResolver = (ref: { assetId: string; versionId: string }) 
   version: { id: string; filename: string; name?: string; mimeType: string; bytes: number; sha256: string };
   filename: string;
 }>;
-
-function slugifyAssetName(raw: string): string {
-  const slug = raw
-    .toLowerCase()
-    .replace(/\.[^.]+$/, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  return slug || 'asset';
-}
 
 const WINDOWS_RESERVED_EXPORT_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 const MAX_DIAGNOSTIC_RUNS_PER_PROJECT = 5;
