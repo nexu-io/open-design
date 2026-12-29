@@ -4,7 +4,6 @@ import {
   CARRY_STUDIO_DRAFTS_KEY,
   STUDIO_DRAFT_OWNER_KEY as ownerKey,
 } from '../../../shared/draft-carry';
-import { clearTvDrafts } from '../../../shared/tv-draft-storage';
 import { clearAdsHeroGuestDraft, clearAdsStudioSeed, RUN_VISUAL_PREFIX } from '../scenario/adsStudioSeed';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
@@ -105,8 +104,6 @@ export function retireStudioDrafts() {
   try {
     clearAdsHeroGuestDraft();
     clearAdsStudioSeed();
-    const shared = safeLocalStorage();
-    if (shared) clearTvDrafts(shared);
     const storage = safeSessionStorage();
     if (storage) {
       discardSession(storage);
