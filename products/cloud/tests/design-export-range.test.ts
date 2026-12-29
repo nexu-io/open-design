@@ -59,6 +59,51 @@ test('inlineDesignHtml inlines reversed link attrs, nested @import, relative CSS
   assert(html.includes('src="data:image/png;base64,'), 'source src should be inlined as data URI');
 });
 
+test('inlineDesignHtml relocates deferred/async classic scripts to end of body in order and preserves nonce and module semantics', () => {
+  const files = new Map<string, Buffer>([
+    ['scripts/sync.js', Buffer.from('window.ORDER.push("sync");', 'utf8')],
+    ['scripts/first.js', Buffer.from('window.ORDER.push("first"); const x = "</script >";', 'utf8')],
+    ['scripts/second.js', Buffer.from('window.ORDER.push("second");', 'utf8')],
+    ['scripts/mod.js', Buffer.from('export const ready = true;', 'utf8')],
+    [
+      'index.html',
+      Buffer.from(
+        [
+          '<!doctype html><html><head>',
+          '<script defer src="scripts/first.js" nonce="csp-1"></script>',
+          '<script src="scripts/sync.js" nonce="csp-sync"></script>',
+          '<script async src="scripts/second.js" nonce="csp-2"></script>',
+          '<script type="module" src="scripts/mod.js" nonce="csp-mod"></script>',
+          '</head><body>',
+          '<main id="app">Hello</main>',
+          '</body></html>',
+        ].join('\n'),
+        'utf8',
+      ),
+    ],
+  ]);
+
+  const html = inlineDesignHtml('index.html', files, () => 'application/javascript');
+  assert.ok(html);
+
+  const headEnd = html.indexOf('</head>');
+  const appEl = html.indexOf('<main id="app">');
+  const bodyClose = html.indexOf('</body>');
+  const syncIdx = html.indexOf('window.ORDER.push("sync")');
+  const modIdx = html.indexOf('export const ready = true;');
+  const firstIdx = html.indexOf('window.ORDER.push("first")');
+  const secondIdx = html.indexOf('window.ORDER.push("second")');
+
+  assert(syncIdx > -1 && syncIdx < headEnd, 'synchronous classic script stays in <head>');
+  assert(modIdx > -1 && modIdx < headEnd, 'module script stays inline with native deferral');
+  assert(firstIdx > appEl && firstIdx < bodyClose, 'deferred classic script moves after body content before </body>');
+  assert(secondIdx > firstIdx && secondIdx < bodyClose, 'relocated scripts preserve source order before </body>');
+  assert(html.includes('nonce="csp-1"'), 'deferred script preserves nonce');
+  assert(html.includes('nonce="csp-2"'), 'async script preserves nonce');
+  assert(html.includes('nonce="csp-mod"'), 'module script preserves nonce');
+  assert(!html.includes('</script >'), 'closing script tag with trailing space is escaped');
+});
+
 test('sliceBufferByRange and designHttp raw preview support HTTP Range / 206 Partial Content for video seeking (#9713)', async () => {
   const sample = Buffer.from('0123456789abcdefghijklmnopqrstuvwxyz');
   const r206 = sliceBufferByRange(sample, 'bytes=2-5', { 'Content-Type': 'video/mp4' });

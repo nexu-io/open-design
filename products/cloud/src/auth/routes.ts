@@ -98,6 +98,7 @@ import {
   DESKTOP_OIDC_CTX_COOKIE_NAME,
   OIDC_INTENT_COOKIE_NAME,
   OIDC_TX_COOKIE_NAME,
+  ONETAP_BINDING_MAX_TTL_SEC,
   ONETAP_CTX_COOKIE_NAME,
   ONETAP_CTX_COOKIE_PREFIX,
   ONETAP_CTX_TTL_SEC,
@@ -462,7 +463,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   };
   const localRevokedBindings = new Map<string, number>();
   const localUserLogoutEpochs = new Map<string, number>();
-  const loginBarrierTtlSec = embeddedAuthConfigured(deps.config) ? Math.max(600, ONETAP_CTX_TTL_SEC) : ONETAP_CTX_TTL_SEC;
+  const loginBarrierTtlSec = Math.max(ONETAP_BINDING_MAX_TTL_SEC, ONETAP_CTX_TTL_SEC);
   const revokedBindingCacheKey = oneTapRevokedBindingCacheKey;
   const userLogoutEpochCacheKey = oneTapUserLogoutEpochCacheKey;
 

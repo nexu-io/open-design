@@ -110,7 +110,7 @@ export function registerOneTapBindingTests(
       const otherCookie = otherName + '=' + extractCookieValue(other.headers.getSetCookie(), otherName);
       assert.equal((await post('/auth/logout', {}, `${SESSION_COOKIE_NAME}=${session}; ${otherCookie}`)).status, 200);
       const barrier = writes.mock.calls.find(call => call.arguments[0].startsWith('om:onetap:logout-user:'));
-      assert.equal(barrier?.arguments[2], 300);
+      assert.equal(barrier?.arguments[2], 900);
       t.mock.timers.tick(360_000);
       assert.equal((await post('/auth/one-tap', { challengeId: otherId, idToken: 'fixture' }, otherCookie)).status, 409);
       assert.equal(consumed.size, 1);
