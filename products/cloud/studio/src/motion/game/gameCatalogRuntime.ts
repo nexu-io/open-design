@@ -1,3 +1,5 @@
+import { readLocale } from '../../i18n/I18n';
+import { loadBundledCatalog } from './loadBundledCatalog';
 import { normalizeGameCatalog } from './gameCatalogValidation';
 import type { GameTrialRequest } from '../../../../shared/game-trial-request';
 import type { SelectRandomGameFeedResult } from '../../../../shared/game-trial-selection';
@@ -47,9 +49,8 @@ export function composeBrief({ prompt, genre, style, setting, multiplayer }: Gam
   return [parts.join(', '), prompt.trim()].filter(Boolean).join('. ');
 }
 
-// Bundled templates live in `./gameBundledCatalog` and are loaded on demand by offline fallbacks.
-export const loadBundledGames = (): Promise<GameCard[]> =>
-  import('./gameBundledCatalog').then(module => module.bundledGames);
+export { loadBundledGames } from './loadBundledCatalog';
+
 // Original browser games shared publicly by their creators. They open on the creator's page and are not
 // copied into OpenMotion; covers are frames from the creators' own posts, credited on each card.
 const communityCovers = import.meta.glob('./community/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -562,7 +563,7 @@ export const isPlayableRemixDraft = (game: GameCard) => game.source === 'mine' &
 export async function playableUrl(game: GameCard) {
   if (game.external) return game.external.url;
   if (game.playUrl.startsWith('bundled:')) {
-    const { loadBundledGameHtml } = await import('./gameBundledCatalog');
+    const { loadBundledGameHtml } = await loadBundledCatalog();
     const html = await loadBundledGameHtml(game.id);
     if (!html) throw new Error('Start the local game service to play this template.');
     if (needsGameService(html)) throw new Error('Start the local game service to play this template.');
@@ -575,7 +576,7 @@ export async function playableUrl(game: GameCard) {
 /** The game's entry HTML, shown in the project view's code tab. */
 export async function gameSource(game: GameCard) {
   if (game.playUrl.startsWith('bundled:')) {
-    const { loadBundledGameHtml } = await import('./gameBundledCatalog');
+    const { loadBundledGameHtml } = await loadBundledCatalog();
     return (await loadBundledGameHtml(game.id)) ?? '';
   }
   const response = await gameFetch(game.playUrl.replace(/^\/api\//, '/motion-api/'));
@@ -842,18 +843,17 @@ export function gameRemixIntent(game: Pick<GameCard, 'id' | 'templatePublication
     },
   };
 }
+export { useExploreMarketGameCatalog } from './useExploreMarketGameCatalog';
 const inflightGameCatalog = new Map<string, Promise<GameCatalog>>();
 
 export const gameApi = {
   randomTrial: (request: GameTrialRequest) => motionApi<SelectRandomGameFeedResult>('/games/random-trial', json(request)),
-  catalog: async (locale?: string) => {
+  catalog: async (locale?: string, view: 'cards' | 'search' = 'cards') => {
     const cloud = getCachedCloudDisklessMode();
-    const localeKey = locale?.trim() || '';
-    if (!cloud) {
-      const existing = inflightGameCatalog.get(localeKey);
-      if (existing) return existing;
-    }
-    const path = localeKey ? `/games?locale=${encodeURIComponent(localeKey)}` : '/games';
+    const localeKey = locale?.trim() || (cloud ? readLocale() : '');
+    const key = `${getPrivateCacheEpoch()}:${localeKey}`;
+    if (!cloud && inflightGameCatalog.has(key)) return inflightGameCatalog.get(key)!;
+    const path = localeKey ? `/games?locale=${encodeURIComponent(localeKey)}${cloud && view === 'cards' ? '&view=cards' : ''}` : '/games';
     const run = retryOnTimeout(
       () => runWithRequestTimeout(
         signal => motionApi<GameCatalog>(path, { signal }),
@@ -862,16 +862,14 @@ export const gameApi = {
       { retries: 1 },
     ).then(normalizeGameCatalog);
     if (cloud) return run;
-    inflightGameCatalog.set(localeKey, run);
-    return run.finally(() => {
-      if (inflightGameCatalog.get(localeKey) === run) inflightGameCatalog.delete(localeKey);
-    });
+    inflightGameCatalog.set(key, run);
+    return run.finally(() => { if (inflightGameCatalog.get(key) === run) inflightGameCatalog.delete(key); });
   },
-  cloudCard: (id: string, signal?: AbortSignal) =>
-    motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card`, { signal }),
+  cloudCard: (id: string, signal?: AbortSignal, playDetails = false) =>
+    motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card${playDetails ? '?details=play' : ''}`, { signal }),
   lookup: async (id: string, templatePublicationId?: string, playDetails = false) => {
     if (templatePublicationId) return motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card?templatePublicationId=${encodeURIComponent(templatePublicationId)}${playDetails ? '&details=play' : ''}`);
-    if (getCachedCloudDisklessMode()) return gameApi.cloudCard(id);
+    if (getCachedCloudDisklessMode()) return gameApi.cloudCard(id, undefined, playDetails);
     return (await gameApi.catalog()).games.find(game => game.id === id);
   },
   search: (

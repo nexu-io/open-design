@@ -18,11 +18,12 @@ import { detectGameAssetPreview } from '../../../shared/game-asset-preview';
 import { computeMotionExportVersionMeta, isMediaArtifact } from './assetPresentation';
 import { ImageArtifactView } from './ImageArtifactView';
 import { isUncommittedMidTurnPilotMedia, resolveViewerMediaUrl } from './imagePreviewReadiness';
-import { resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
+import { handleMotionExportDownload, resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import { brandCatalogFile, type BrandCatalogEntry } from '../../../shared/brand-catalog';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import type { BrandKit } from '../../../shared/brand-kit';
 import type { GameCard } from '../../../shared/game-contract';
+import { hasPlayDetails, lookupGameForPlay } from './gamePlayDetails';
 import type {
   BrowserColorScheme,
   BrowserConsoleEntry,
@@ -1525,7 +1526,7 @@ function GameProjectArtifactView({
   const lastMetaProjectIdRef = useRef(metaIdentity);
 
   useEffect(() => {
-    const instantMeta = deliveryCard ?? matchCurrentFeedGame(artifact, gameFeed?.currentGame) ?? bundledMatch ?? communityMatch ?? null;
+    const instantMeta = deliveryCard ?? matchCurrentFeedGame(artifact, trialPublication ? gameMeta : gameFeed?.currentGame) ?? bundledMatch ?? communityMatch ?? null;
     const switchedProject = lastMetaProjectIdRef.current !== metaIdentity;
     lastMetaProjectIdRef.current = metaIdentity;
     if (switchedProject) {
@@ -1560,12 +1561,11 @@ function GameProjectArtifactView({
         coverUrl: resolvePublishCoverUrl(instantMeta),
       });
       if (deliveryCard) return;
-      // A pinned gallery card and the detail route both represent the same published template.
-      if (trialPublication && instantMeta.source === 'template' && instantMeta.templatePublicationId === trialPublication) return;
+      if (trialPublication && instantMeta.templatePublicationId === trialPublication && hasPlayDetails(instantMeta)) return;
     }
     let cancelled = false;
     let revoked: string | null = null;
-    void gameApi.lookup(projectId, trialPublication, true)
+    void lookupGameForPlay(projectId, trialPublication)
       .then(found => {
         if (cancelled) return;
         const trailerUrl = found?.trailer?.status === 'ready' && found.trailer.videoUrl
@@ -3910,7 +3910,7 @@ export function ArtifactBrowserPane({
   const sourceCredit = communityMatch?.external;
   const gameSnapshot = deliveryCard ?? gameMeta?.game ?? bundledMatch ?? communityMatch ?? matchingFeedGame;
   const previewBuild = getGamePreviewBuildState(activeArtifact, gameSnapshot, chatId, chatRunning);
-  const trialFeedGame = matchingFeedGame ?? gameSnapshot;
+  const trialFeedGame = requestedPublication ? gameSnapshot : matchingFeedGame ?? gameSnapshot;
   const toolbarGameAction = isGameTrial && !isMultiplayerGame && !trialFeedGame?.multiplayer && !isPlayOnlyExternalGame && onUseGameInAgent
     ? (artifact: SuperAgentArtifact, overrides?: GameRemixOverrides, firstPrompt?: string) => {
       if (overrides || firstPrompt) return onUseGameInAgent(artifact, trialPin, overrides, firstPrompt);
@@ -4717,7 +4717,12 @@ export function ArtifactBrowserPane({
             download
             role="menuitem"
             className="om-sa-browser-menu-item"
-            onClick={() => setBrowserMenuOpen(false)}
+            onClick={event => {
+              if (activeArtifact.kind === 'motion-export') {
+                void handleMotionExportDownload(event, cloud, activeArtifact.title, () => onNotify?.(t('Download failed'), 'error'));
+              }
+              setBrowserMenuOpen(false);
+            }}
           >
             <RiDownload2Line size={14} />
             <span>{t('Download')}</span>

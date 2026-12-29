@@ -62,6 +62,7 @@ For restrained frontend page, modal, motion, and bundle performance reviews or b
 When starting local Studio development, debugging against a staging/cloud backend, or guiding product/ops UI edits safely into `cloud/main`, follow [studio-local-dev](.agents/skills/studio-local-dev/SKILL.md).
 When creating, upgrading, or auditing Game Studio template covers (for either `templates/games/<id>/cover.webp` or standalone CMS/CDN uploads), follow [opengame-template-cover](.agents/skills/opengame-template-cover/SKILL.md).
 When creating, compiling, validating, or contributing built-in 3D white-box prop kits under `templates/game-kits/props/` with Forma, follow [opengame-prop-kit](.agents/skills/opengame-prop-kit/SKILL.md).
+When adding, modifying, retiring, or re-theming any Cloud Studio monetization touchpoint (upgrade CTA, paywall, tier lock, balance gate, promo banner, or campaign skin), follow [od-monetization-ui](.agents/skills/od-monetization-ui/SKILL.md) to reuse canonical primitives, enforce tier/Team non-Owner/AMR-routing/2.0-attribution guardrails, and sync campaign skins across Dark and Paper Light themes.
 
 ## Shared design system — required for every Agent
 
@@ -147,6 +148,8 @@ Follow [the shared design system](docs/design-system.md#interaction-and-feedback
 - Use the existing status label to indicate when a gallery card is playing or selected for reuse. Reserve focus outlines for keyboard navigation. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
 - Use neutral selected surfaces, borders and text for adjacent game composer option pills. Keep the current value visible and leading icons aligned, recognizable and consistent in size. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
 - Keep compact model pickers visually quiet. Use standalone provider marks consistently in the trigger and menu, adapting monochrome marks to both themes. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
+- Center radial appearance options on their trigger where space permits. Keep headings clear and give each smaller swatch a generous hit area and an accessible name. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
+- Check the contrast of interior details on filled navigation marks in both themes, including during hover animations. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
 - Keep waiting-state helper copy to one short, muted line that names the next useful event. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
 - **Authentication provider labels.** Match the hosted sign-in provider names and order for configured methods, keep button labels on one line, and convey hosted navigation through an accessible description or a small external-link icon rather than parenthetical copy. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).
 - Use neutral secondary color for menu disclosure chevrons and allow standalone labels to fill the row. Follow the [UI craft checklist](docs/design-system.md#ui-craft-and-anti-patterns-checklist).

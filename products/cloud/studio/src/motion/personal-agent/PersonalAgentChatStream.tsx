@@ -35,7 +35,6 @@ type PersonalAgentChatStreamProps = {
   avatarExpression: AgentExpression;
   statusText: string;
   statusDot: string;
-  onAvatarActivate: () => void;
   highlightedMsgId: string | null;
   copiedMsgId: string | null;
   savedMsgId: string | null;
@@ -74,7 +73,6 @@ export function PersonalAgentChatStream({
   avatarExpression,
   statusText,
   statusDot,
-  onAvatarActivate,
   highlightedMsgId,
   copiedMsgId,
   savedMsgId,
@@ -107,6 +105,8 @@ export function PersonalAgentChatStream({
         .some((m) => m.role === 'user' && m.text.trim() === pendingUserText.trim()),
   );
 
+  const showTyping = sending && !!pendingUserText;
+  const latestReply = showTyping ? -1 : messages.findLastIndex(message => message.role === 'assistant');
   const isEmpty = !(loading && !hasState) && messages.length === 0 && !pendingUserText;
 
   return (
@@ -124,9 +124,9 @@ export function PersonalAgentChatStream({
           <div className="om-pa-empty">
             <div className="om-pa-empty-identity">
               <PersonalAgentAvatar
+                greeting
                 name={displayName}
                 expression={avatarExpression}
-                onActivate={onAvatarActivate}
               />
               <div className="om-pa-identity-info">
                 <span className="om-pa-state-dot" data-state={statusDot} aria-hidden="true" />
@@ -233,6 +233,7 @@ export function PersonalAgentChatStream({
                   <PersonalAgentMessageBubble
                     msg={msg}
                     assistantName={displayName}
+                    showAvatar={idx === latestReply}
                     groupedPrev={groupedPrev}
                     groupedNext={groupedNext}
                     highlighted={highlightedMsgId === msg.id}
@@ -260,7 +261,7 @@ export function PersonalAgentChatStream({
             })}
           </>
         )}
-        {sending && pendingUserText && (
+        {showTyping && (
           <>
             {!pendingAlreadyPersisted && (
               <div className="om-pa-msg-row om-pa-msg-pending" data-role="user">

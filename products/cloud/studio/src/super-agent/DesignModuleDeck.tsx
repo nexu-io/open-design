@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
-import { useEffect } from 'react';
+import { useStudioCardViews } from './studioEntryTracking';
+import { useEffect, useRef } from 'react';
 import { designScenarios, type DesignScenarioId } from '../../../shared/design-project';
 import { ensureActiveLocaleNamespaces, useI18n } from '../i18n/I18n';
 import { useV2RouteContext } from '../router/V2RouteContext';
@@ -136,12 +137,14 @@ export function DesignDeckArtwork({ id }: { id: DesignDeckModuleId }) {
 }
 
 export function DesignModuleDeck({
+  active = true,
   isHtml,
   activeScenario,
   onSelectImage,
   onSelectScenario,
   showSweep = false,
 }: {
+  active?: boolean;
   isHtml: boolean;
   activeScenario: DesignScenarioId;
   onSelectImage: () => void;
@@ -151,12 +154,15 @@ export function DesignModuleDeck({
   const { t, locale } = useI18n();
   const routeCtx = useV2RouteContext({ page: 'home', scene: 'design', studio: 'super_agent', workType: 'design' });
 
+  const deck = useRef<HTMLDivElement>(null);
+  useStudioCardViews(deck, routeCtx, 'design', active);
   useEffect(() => {
     void ensureActiveLocaleNamespaces(['design', 'assets']).catch(() => {});
   }, [locale]);
 
   return (
     <div
+      ref={deck}
       className="om-sa-design-module-strip om-sa-design-deck"
       data-sweep={showSweep || undefined}
       role="group"
@@ -171,6 +177,7 @@ export function DesignModuleDeck({
             type="button"
             className="om-sa-design-module-card om-sa-design-deck-card"
             data-slot={index}
+            data-studio-position={index + 1}
             aria-pressed={selected}
             data-active={selected || undefined}
             onClick={() => {

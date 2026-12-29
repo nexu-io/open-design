@@ -11,6 +11,7 @@ import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Popover } from '../components/ui/Popover';
 import { Tabs, TabsList, Tab, TabPanel } from '../components/ui/Tabs';
+import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
@@ -314,8 +315,21 @@ export function useProjectArchives(
           )}
           <div className="om-project-manager-list" aria-label={t(tab === 'trash' ? 'Trash' : 'Project list')} aria-busy={loading || Boolean(busy)}>
             {loading && [0, 1, 2].map(id => <Skeleton key={id} style={{ height: 'var(--motion-control)' }} />)}
-            {workspace.error && !catalog.length && !workspace.status ? <div className="om-empty"><p className="om-muted">{t('Check your connection and try again.')}</p><Button size="sm" variant="ghost" className="om-button h-auto" onClick={workspace.retryConnection}>{t('Retry')}</Button></div>
-              : !loading && !visible.length && <p className="om-muted">{t(filter ? 'No matching projects' : tab === 'trash' ? 'Trash is empty' : 'Create a project with your Agent to start editing.')}</p>}
+            {workspace.error && !catalog.length && !workspace.status ? (
+              <EmptyState
+                size="sm"
+                icon="error-warning-line"
+                tone="error"
+                title={t('Check your connection and try again.')}
+                actions={[{ label: t('Retry'), icon: 'refresh-line', onClick: workspace.retryConnection }]}
+              />
+            ) : !loading && !visible.length && (
+              <EmptyState
+                size="sm"
+                icon={filter ? 'search-line' : tab === 'trash' ? 'delete-bin-line' : 'folder-line'}
+                title={t(filter ? 'No matching projects' : tab === 'trash' ? 'Trash is empty' : 'Create a project with your Agent to start editing.')}
+              />
+            )}
             {visible.map(project => <div className="om-project-manager-row om-nav-row" key={project.id} data-active={tab === 'projects' && workspace.status?.projectId === project.id}>
               <Checkbox aria-label={t('Select {title}', { title: project.title })} checked={selection.has(project.id)} disabled={locked} onCheckedChange={checked => toggleSelection([project.id], checked)} />
               {tab === 'projects'

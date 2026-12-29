@@ -17,6 +17,7 @@ export default [
   { from: "studio/src/gameHostBoundary/briefs.ts", to: "./briefs.ts", exports: ["prepareCommunityBriefs"] },
   { from: "packages/design-system/index.js", to: "./designAssets.ts", exports: ["designSystemAsset", "brand", "platformIcons", "providerIcons", "modelBrandId"] },
   { from: "shared/community-game-briefs.json", to: "./briefs.ts", exports: ["default"] },
+  { from: "studio/src/motion/game/loadBundledCatalog.ts", to: "./catalog.ts", exports: ["loadBundledCatalog", "loadBundledGames"] },
   { from: "studio/src/motion/game/gameBundledCatalog.ts", to: "./catalog.ts", exports: ["bundledGames", "loadBundledGameHtml"] },
   { from: "studio/src/utils/chunkReload.ts", to: "./chunks.ts", exports: ["lazyWithChunkReload", "preloadableLazyWithChunkReload"] },
   { from: "studio/src/components/StudioToastLayer.tsx", to: "./feedback.tsx", exports: ["StudioToastLayer"] },
