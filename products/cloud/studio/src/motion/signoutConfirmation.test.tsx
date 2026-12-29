@@ -164,6 +164,12 @@ async function type(editor: HTMLElement, value = 'Work in progress') {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(editor), 'value')!.set!.call(editor, value);
       editor.dispatchEvent(new Event('input', { bubbles: true }));
     });
+  } else if (!getNearestEditorFromDOMNode(editor)) {
+    await act(async () => {
+      editor.textContent = value;
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+    });
+    editor = await waitFor(() => host.querySelector<HTMLElement>('.om-sa-composer-editor[data-lexical-editor]'), 'active editor');
   } else {
     await act(async () => {
       getNearestEditorFromDOMNode(editor)!.update(() => { $getRoot().selectEnd().insertText(value); });

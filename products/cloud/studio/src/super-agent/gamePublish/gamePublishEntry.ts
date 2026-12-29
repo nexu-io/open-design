@@ -1,8 +1,8 @@
 import { selectedGameRevision } from '../../../../shared/taptap-publish';
 import type { GameCard } from '../../../../shared/game-contract';
 import type { SuperAgentArtifact } from '../../../../shared/super-agent';
-import { isBundledGameId } from '../../motion/game/bundledGameIds';
-import { communityGames, coverUrl, gameTrialPublication } from '../../motion/game/gameCatalogRuntime';
+import { isBundledGameId, isCommunityGameId } from '../../motion/game/bundledGameIds';
+import { coverUrl, gameTrialPublication } from '../../motion/game/gameCardMeta';
 import type { GamePublishLinkTarget } from './gamePublishAdapter';
 import type { GamePublishOpenInput } from './gamePublishStore';
 
@@ -21,7 +21,7 @@ export function isTrialGameArtifact(
   if (gameTrialPublication(artifact.url)) return true;
   if (catalogSource === 'template' || catalogSource === 'community') return true;
   return isBundledGameId(projectId)
-    || communityGames.some(game => game.id === projectId);
+    || isCommunityGameId(projectId);
 }
 
 /** Returns the local workspace game ID when the artifact is eligible for the publish wizard. */

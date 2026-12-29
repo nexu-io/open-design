@@ -1,3 +1,4 @@
+import { ImageBillingNotice } from './ImageBillingNotice';
 import { studioDefaultValues } from './generationDefaults';
 import { applySubmittedDraft, useComposerGrant } from './useComposerGrant';
 import { useComposerUploads } from './useComposerUploads';
@@ -218,9 +219,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     ? 'expired' : nb3Provider?.signupGrantState;
   const giftDoesNotCoverLite = grantState === 'active' && nb3Provider?.signupGrantCoversLite === false;
   const refreshGift = grantState === 'none' || grantState === 'expired' || grantState === 'exhausted';
+  const uncertainGrant = grantState === 'unknown'
+    && !(hasFreeWalletMediaAccess(nb3Provider) && selected && scopedImageAccess(selected, gateway?.status.providers ?? []));
   const uncertainFunding = selected?.provider === 'opendesign' && selected.modality === 'image'
-    && (account?.billingUnavailable || nb3Provider?.mediaEntitlement === 'unknown'
-      || (grantState === 'unknown' && !(hasFreeWalletMediaAccess(nb3Provider) && scopedImageAccess(selected, gateway?.status.providers ?? []))));
+    && (account?.billingUnavailable || nb3Provider?.mediaEntitlement === 'unknown' || uncertainGrant);
   const nb3LiteCatalogUnavailable = nb3Blocked && grantState === 'unknown'
     && (modelId ?? preferred?.id) !== `opendesign:${NB3_FLAGSHIP_MODEL}`;
   const nb3GrantMessage = nb3Blocked && !nb3FlagshipLocked
@@ -597,8 +599,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     const entryId = signInGateEntryIdRef.current ?? tracking.newTrackingId();
     const workType = draft.modality === 'video' ? 'motion' : draft.modality === 'image' ? 'design' : 'none';
     send('ui_click', { page_name: trackingPage, area: 'asset_create', element: 'sign_in', hook_id: hookId, entry_id: entryId, studio_id: effectiveStudioId, modality: draft.modality });
-    trackV2ElementClicked({ page: v2Page, scene: v2Scene, area: 'composer', element: 'sign_in', hook_id: 'onboarding_signin', entry_id: entryId }, { studio: effectiveStudioId, workType });
     await runGuestSignIn({
+      onStart: opensModal => trackV2ElementClicked({ page: v2Page, scene: v2Scene, area: 'composer', element: opensModal ? 'open_sign_in_modal' : 'sign_in', hook_id: 'onboarding_signin', entry_id: entryId }, { studio: effectiveStudioId, workType }),
       draftKey, shouldArm: promptReady && draft.references.length >= minimumReferences,
       armModelId: modelId || parameterModel?.id, hookId, entryId,
       studioId: effectiveStudioId, modality: draft.modality, workType,
@@ -752,7 +754,9 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   </div>;
 
   // Keep the fallback notice when there is no compatible catalog to browse.
-  const showInlineSubscriptionNotice = !mediaWorkspace || (isVideoSidebar && cloudUpgradeNeeded && !(previewCatalog && compatible.length));
+  const videoPlanRestricted = isVideoSidebar && cloudUpgradeNeeded && !failed && account?.state === 'signed-in'
+    && !account.billingUnavailable && cloudProvider?.mediaEntitlement === 'not-included' && !available.length;
+  const showInlineSubscriptionNotice = !mediaWorkspace || videoPlanRestricted || (isVideoSidebar && cloudUpgradeNeeded && !(previewCatalog && compatible.length));
   const hasNb3Notice = Boolean((nb3FlagshipLocked && showInlineSubscriptionNotice) || nb3GrantMessage);
   const openDesignSignInVisible = Boolean(
     !studio?.guestPreview && !failed && gateway && !hasNb3Notice && !cloudUpgradeNeeded && !cloudFeatureUnavailable && openDesignMissing,
@@ -845,6 +849,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     studioId={effectiveStudioId}
     modality={draft.modality}
     cloudCheckout={cloudWeb ? { modality: draft.modality, userPlan: cloudProvider?.plan } : undefined}
+    planRestricted={videoPlanRestricted}
     onUpgrade={rememberAccountModel}
     onManageSubscription={() => (openSubscriptionSettings ?? openAccountSettings ?? openModelSettings)()}
   /> : null;
@@ -1028,6 +1033,25 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       }
       catch { /* Keep invalid JSON or conflicting parameters in the local editor until corrected. */ }
     }} />;
+  const submitErrorNotice = submitError && (
+    <div className="om-composer-submit-error" role="alert">
+      <div className="om-composer-submit-error-head">
+        <RiErrorWarningLine size={16} />
+        <p>{submitError}</p>
+      </div>
+      <div className="om-composer-submit-error-actions">
+        <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
+        <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
+      </div>
+    </div>
+  );
+  const imageBillingNotice = imageWorkspace && selected?.modality === 'image' && !hostedGuest
+    && (selected.provider === 'account' || (cloudWeb && unifiedCloudOnly && selected.provider === 'opendesign'))
+    && !grantOnly && !currentGrantModel && !exhaustedGrant && !accountNotIncluded
+    && <ImageBillingNotice account={account} model={selected} draft={parameters} batchCount={showStudioBatch ? batchCount : 1}
+      canEstimate={active && cloudWeb && selected.provider === 'opendesign' && selected.source === 'live'
+        && (!uncertainGrant || (nb3Provider?.mediaEntitlement === 'unknown' && Boolean(nb3Provider.plan?.trim())))
+        && scene?.id === 'text-to-image' && !submittedReferences.length && !draft.target} />;
   const generateAction = guestGrantSignup && hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => {
         studio?.remember(draft, { persist: true });
@@ -1456,18 +1480,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           {hasDockCapabilityControls && <div className="om-dock-capability-bar">{renderCapabilityControls()}</div>}
           {!hostedGuest && hasSetupContent && setup}
           {!hostedGuest && (unknownReferences || cloudModelMissing) && modelNotice}
-          {!hostedGuest && submitError && (
-            <div className="om-composer-submit-error" role="alert">
-              <div className="om-composer-submit-error-head">
-                <RiErrorWarningLine size={16} />
-                <p>{submitError}</p>
-              </div>
-              <div className="om-composer-submit-error-actions">
-                <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
-                <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
-              </div>
-            </div>
-          )}
+          {!hostedGuest && submitErrorNotice}
         </div>
       )}
       <div ref={dockCardRef} className="om-image-dock-card" data-dragging={draggingFiles || undefined}>
@@ -1544,6 +1557,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               {generate}
             </div>
           </div>
+          {imageBillingNotice}
         </div>
       </div>
     </aside>;
@@ -1569,20 +1583,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         <>
           <div ref={directScrollRef} className="om-asset-direct-scroll">
             {showCurrentJob && latest && <div className="om-asset-current-job"><AssetGenerationCard job={latest} pageName={trackingPage} studioId={effectiveStudioId} onCancel={onCancel} onView={onView} onRetrySave={onRetrySave} onResume={onResume} onRetryJob={onRetryJob} /><GenerationWaitUpsellBar jobs={jobs} job={latest} pageName={trackingPage} studioId={effectiveStudioId} /></div>}
-            {submitError && (
-              <div className="om-composer-submit-error" role="alert">
-                <div className="om-composer-submit-error-head">
-                  <RiErrorWarningLine size={16} />
-                  <p>{submitError}</p>
-                </div>
-                <div className="om-composer-submit-error-actions">
-                  <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
-                  <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
-                </div>
-              </div>
-            )}
+            {submitErrorNotice}
             <div className="om-asset-direct om-video-sidebar-stack">
               <div className="om-creation-model">{modelPicker}</div>
+              {videoPlanRestricted && previewCatalog && compatible.length > 0 && subscriptionNotice}
               {renderReferenceSection()}
               {renderCapabilityControls()}
               {promptField}
@@ -1597,18 +1601,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       ) : (
         <div ref={directScrollRef} className="om-asset-direct-scroll">
           {showCurrentJob && latest && <div className="om-asset-current-job"><AssetGenerationCard job={latest} pageName={trackingPage} studioId={effectiveStudioId} onCancel={onCancel} onView={onView} onRetrySave={onRetrySave} onResume={onResume} onRetryJob={onRetryJob} /><GenerationWaitUpsellBar jobs={jobs} job={latest} pageName={trackingPage} studioId={effectiveStudioId} /></div>}
-          {submitError && (
-            <div className="om-composer-submit-error" role="alert">
-              <div className="om-composer-submit-error-head">
-                <RiErrorWarningLine size={16} />
-                <p>{submitError}</p>
-              </div>
-              <div className="om-composer-submit-error-actions">
-                <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
-                <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
-              </div>
-            </div>
-          )}
+          {submitErrorNotice}
           <div className="om-asset-direct">
             {draft.target && <div className="om-card om-asset-edit-target"><span><RiHistoryLine size={16} />{draft.target.asset.name} · V{draft.target.asset.versions.findIndex(v => v.id === draft.target!.versionId) + 1}</span><Button variant="plain" className="om-nav-item" onClick={() => setDraft({ ...draft, target: undefined })}>{t('Create separately')}</Button></div>}
             {!scene && <div className="om-creation-types" role="group" aria-label={t('Media type')}>{creationKinds.map(item => <Button variant="plain" key={item.id} className="om-creation-type" data-tone={item.id} aria-pressed={draft.modality === item.id} disabled={Boolean(draft.target) && item.id !== draft.modality} onClick={() => setDraft({ ...draft, modality: item.id, model: undefined, parameters: undefined, chosenParameterKeys: undefined, ...(item.id === 'audio' ? { references: [] } : {}) })}><span className="om-creation-icon" data-tone={item.id}><RemixIcon name={item.icon} size={20} /></span><span>{t(item.label)}</span>{draft.modality === item.id && <RiCheckLine size={13} />}</Button>)}</div>}
@@ -1627,7 +1620,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               {!hostedGuest && setup}
               {modelNotice}
             </div>
-            <div className="om-media-submit">{generate}</div>
+            <div className="om-media-submit">{generate}{imageBillingNotice}</div>
           </>}
         </div>
       )}

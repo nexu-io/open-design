@@ -7,6 +7,7 @@ import { useI18n as useHostI18n } from '../i18n/I18n';
 import { useShownStudioTheme } from '../utils/studioTheme';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { queueSuperAgentHandoff } from '../motion/superAgentHandoff';
+import { buildLoginUrl, navigateToHostedLogin } from '../motion/accountLogin';
 import { startDirectAccountSignIn } from '../motion/directSignIn';
 import { reportEditorSaveFailed, type EditorSaveMode } from '../motion/editorStability';
 import { trackV2ElementClicked } from '../motion/trackingV2';
@@ -346,9 +347,9 @@ export default function OpenDesignStudioSurface({
       signIn: () => {
         if (onRequestSignInRef.current) onRequestSignInRef.current();
         else {
-          const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}` || '/studios/design';
           void startDirectAccountSignIn('header_signin', () => {
-            window.location.assign(`/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
+            const hookId = 'header_signin';
+            void navigateToHostedLogin(buildLoginUrl(undefined, { hookId, studioId: 'design' }), { hookId });
           });
         }
       },

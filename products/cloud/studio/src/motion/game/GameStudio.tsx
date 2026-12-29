@@ -27,9 +27,9 @@ import { useCloudDisklessMode } from '../../utils/cloudRuntime';
 import { useDeferredIframeSource } from '../../utils/useDeferredIframeSource';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { openEntitlementModal, useCloudWebMode, type EntitlementHookId } from '../entitlementModalBus';
-import { currentReturnToPath } from '../authRecoveryStore';
 import { usePendingGameRemix, type CloudGameSignInModalRequest } from './usePendingGameRemix';
-import { markHostedAccountSignedOut, upgradePlan, useAccountSignIn, useAccountSummary } from '../AccountSettings';
+import { markHostedAccountSignedOut, upgradePlan, useAccountSummary } from '../AccountSettings';
+import { useAccountSignIn } from '../AccountSettingsPanel';
 import { ProjectPresenceBar, ProjectVisibilityControl } from '../ProjectCollabControls';
 import {
   YEAR_END_CAMPAIGN,

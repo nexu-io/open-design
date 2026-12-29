@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { resumableJob, type GenerationJob, type Modality } from '../../../shared/gateway';
+import { resumableJob, settledCloudAudio, type GenerationJob, type Modality } from '../../../shared/gateway';
 import type { AssetKind, useAssetBrowser } from './AssetBrowser';
 import { externalBalanceCards, hasSavedGeneration, isExternalBalanceFailure, matchesGenerationQuery } from './assetTasks';
 
@@ -28,7 +28,7 @@ export function useGenerationPlaceholders(
       if (browser.source === 'upload' || !matchesGenerationQuery(job, browser.query)) return false;
       if (job.state === 'queued' || job.state === 'running') return true;
       if (isExternalBalanceFailure(job)) return balanceCards.has(job.id);
-      if (job.savePending || resumableJob(job)) return true;
+      if (job.savePending || resumableJob(job) || settledCloudAudio(job)) return true;
       return sessionSet.has(job.id);
     }).sort((a, b) => {
       const aWorking = a.state === 'queued' || a.state === 'running';

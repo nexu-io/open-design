@@ -67,6 +67,7 @@ import { assertRetryEpoch, buildRetryAssetRequest } from './videoSubmissionDefau
 import { AssetComposer, type AssetDraft } from './AssetComposer';
 import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
 import { MediaGenerationHistory } from './MediaGenerationHistory';
+import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
@@ -420,6 +421,10 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   );
   const knownConversations = useRef<AssetChatSummary[]>(initialHistory?.conversations ?? []);
   knownConversations.current = conversations;
+  const { cancelJob, resumeJob } = useAssetJobRecovery({
+    jobs, onInfo, onError, refreshHistory: () => setHistoryRetry(value => value + 1),
+    updateJob: job => updateJobs(mergeAssetJobs(knownJobs.current, [job])),
+  });
   useEffect(() => subscribePrivateCacheInvalidation(() => {
     mediaReporter?.reset();
     knownJobs.current = [];
@@ -586,20 +591,12 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       return true;
     } catch (error) { tracking.reportAssetUpdate(changes, 'failure', modality); onError((error as Error).message); return false; }
   };
-  const cancelJob = (job: GenerationJob) => { tracking.reportAssetsClick('asset_tasks', 'cancel_task', { modality: job.modality }); void assetRequest({ action: 'cancel', jobId: job.id }).then(() => setHistoryRetry(value => value + 1)).catch(error => onError(error.message)); };
   const retrySave = async (job: GenerationJob) => {
     tracking.reportAssetsClick('asset_tasks', 'retry_save', { modality: job.modality });
     try {
       const { job: next } = await assetRequest<{ job: GenerationJob }>({ action: 'retry_save', jobId: job.id, requestId: `save-${job.id}` });
       updateJobs(mergeAssetJobs(knownJobs.current, [next]));
     } catch (error) { onError((error as Error).message.startsWith('SAVE_NOT_AVAILABLE:') ? t('The retained files are missing, changed or unreadable. Saving cannot be retried. No new generation was requested.') : (error as Error).message); }
-  };
-  const resumeJob = async (job: GenerationJob) => {
-    tracking.reportAssetsClick('asset_tasks', 'resume_task', { modality: job.modality });
-    try {
-      const { job: next } = await assetRequest<{ job: GenerationJob }>({ action: 'resume', jobId: job.id, requestId: `resume-${job.id}` });
-      updateJobs(mergeAssetJobs(knownJobs.current, [next]));
-    } catch (error) { onError((error as Error).message); }
   };
   const registerGeneratedJob = (job: GenerationJob, { announce = true } = {}) => {
     updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));

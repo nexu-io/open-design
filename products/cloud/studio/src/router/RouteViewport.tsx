@@ -1,3 +1,4 @@
+import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DeferredHomeTemplateGallery } from './DeferredHomeTemplateGallery';
@@ -67,6 +68,7 @@ import {
 import { KeepAliveSlot } from './KeepAliveOutlet';
 import { useWorkspaceKeepAlive } from './useKeepAliveRetain';
 import { RouteLoadingFallback, RouteSurface, RouteViewportSettings } from './RouteViewportSettings';
+import { HtmlCommunityRoutes } from './HtmlCommunityRoutes';
 import { resolveActiveWorkspaceRoute } from './routeRegistry';
 import type { ProductDomain } from '@openmotion/observability/browser';
 import { useCloudFeatureEnabled, useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
@@ -128,6 +130,7 @@ export type RouteViewportProps = {
   returnToExplore: () => void;
   returnToSuperAgent: () => void;
   selectAssetRoute: (assetId: string | null, assetVersion: string | null) => void;
+  onNotify?: (message: string, variant?: 'info' | 'error') => void;
 };
 
 export function RouteViewport({
@@ -179,6 +182,7 @@ export function RouteViewport({
   returnToExplore,
   returnToSuperAgent,
   selectAssetRoute,
+  onNotify,
 }: RouteViewportProps) {
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
@@ -300,7 +304,9 @@ export function RouteViewport({
     prevSkillBriefEpoch.current = accountEpoch;
     skillBriefs.current.clear();
   }
-  const homeBriefRef = useMemo(() => ({ current: '' }), [accountEpoch]);
+  // In-place sign-in refreshes private caches without leaving the guest's workspace.
+  const homeDraftOwner = getPrivateAccountLeaveEpoch();
+  const homeBriefRef = useMemo(() => ({ current: '' }), [homeDraftOwner]);
   const adsDraft = useMemo<AdsStudioDraft>(() => ({
     brief: { current: null }, template: { current: null },
   }), [accountEpoch]);
@@ -429,6 +435,9 @@ export function RouteViewport({
         </RouteSurface>
       </KeepAliveSlot>
 
+      {htmlCommunityAvailable() && (page.htmlCommunity || page.profile) && !templatesPage && !settings && (
+        <HtmlCommunityRoutes page={page} locale={locale} navigatePage={navigatePage} openMcp={openMcp} onNotify={onNotify} />
+      )}
       {((workflowsEnabled && page.scenarioHub) || adsStudioActive) && !templatesPage && !settings && (
         <div className="om-explore-host om-route-surface">
           <RouteSurface surface="scenario_hub">

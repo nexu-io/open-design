@@ -171,7 +171,7 @@ export async function handleJoinOrClaimCommand(params: {
     cardTone: 'done',
     text: copy.joinSuccessText,
     footer: copy.joinSuccessFooter,
-    brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh),
+    brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase),
     contextMeta: event.contextMeta,
   }], dryRun, adapter);
   return { handled: true, command: parsed.command, replies };
@@ -289,10 +289,15 @@ export async function handleChannelSlashCommand(params: {
       footer: copy.helpFooter,
       links: [
         { label: copy.linkViewOpenDesignTasks, url: `${origin}/agent` },
-        { label: copy.portalCloudFull, url: OPENDESIGN_BRAND.cloudAppUrl },
+        {
+          label: copy.portalCloudFull,
+          url: deps.mergedSiteBase
+            ? `${deps.mergedSiteBase.origin}${deps.mergedSiteBase.pagePrefix}/`
+            : OPENDESIGN_BRAND.cloudAppUrl,
+        },
         { label: copy.portalGithub, url: OPENDESIGN_BRAND.githubOpenDesignUrl },
       ],
-      brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh),
+      brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase),
       contextMeta: event.contextMeta,
     }], dryRun, adapter);
     return { handled: true, command: 'help', replies };
@@ -308,7 +313,7 @@ export async function handleChannelSlashCommand(params: {
         statusLabel: copy.statusIdle,
         cardTone: 'info',
         text: copy.statusIdleText,
-        brandPortals: buildOpenDesignMinimalPortals(isZh),
+        brandPortals: buildOpenDesignMinimalPortals(isZh, deps.mergedSiteBase),
         contextMeta: event.contextMeta,
       }], dryRun, adapter);
       return { handled: true, command: 'status', replies };
@@ -335,9 +340,9 @@ export async function handleChannelSlashCommand(params: {
       cardTone: chat?.state === 'waiting' ? 'approval' : chat?.state === 'failed' ? 'error' : 'info',
       text,
       links: chat
-        ? formatArtifactsLinks(chat, publicOrigin, previewOrigin, isZh)
+        ? formatArtifactsLinks(chat, publicOrigin, previewOrigin, isZh, deps.mergedSiteBase)
         : undefined,
-      brandPortals: buildOpenDesignMinimalPortals(isZh),
+      brandPortals: buildOpenDesignMinimalPortals(isZh, deps.mergedSiteBase),
       contextMeta: event.contextMeta,
     }], dryRun, adapter, existingSession.superAgentChatId);
     return { handled: true, command: 'status', superAgentChatId: existingSession.superAgentChatId, replies };
@@ -518,7 +523,7 @@ export async function handleChannelSlashCommand(params: {
       text: lines.join('\n'),
       footer: copy.inviteFooter,
       links,
-      brandPortals: buildOpenDesignMinimalPortals(isZh),
+      brandPortals: buildOpenDesignMinimalPortals(isZh, deps.mergedSiteBase),
       contextMeta: event.contextMeta,
     }], dryRun, adapter, existingSession?.superAgentChatId);
     return { handled: true, command: 'invite', superAgentChatId: existingSession?.superAgentChatId, replies };
@@ -700,7 +705,7 @@ export async function handleChannelSlashCommand(params: {
       text,
       ...(footer ? { footer } : {}),
       links,
-      ...(deployRes.status === 'published' ? { brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh) } : {}),
+      ...(deployRes.status === 'published' ? { brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase) } : {}),
       cardTone,
       forceCard: true,
       contextMeta: event.contextMeta,
