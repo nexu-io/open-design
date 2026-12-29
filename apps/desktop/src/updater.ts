@@ -3,7 +3,7 @@ import hints from "./i18n/recovery.json" with { type: "json" };
 import copy from "./update-messages.json" with { type: "json" };
 import { stageResult, updateOutcome, type UpdateFact } from "@open-design/desktop-core";
 import { isStudioSite } from "./project-route.js";
-import { options, useChinese } from "./native-options.js";
+import { options, useChinese as chinese } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
   MissingUpdateError, installBudgetMs, requireUpdateTime, UpdateExpiredError, checkUpdateManifest,
@@ -16,7 +16,7 @@ import type { DesktopShellRuntime } from "./main.js";
 import { appId } from "./next-identity.js";
 import { packagedSource } from "./update-source.js";
 import { readUpdate, UpdateTransportError } from "./update-network.js";
-import { hasPreviewRisk, quitBudgetMs, type QuitForUpdate } from "./update-restart.js";
+import { hasPreviewRisk, quitBudgetMs, restartContext, type QuitForUpdate } from "./update-restart.js";
 import { scheduleUpdates } from "./update-schedule.js";
 
 const messages = { ...copy, date: { zh: hints.updateDate[0]!, en: hints.updateDate[1]! } };
@@ -118,7 +118,7 @@ export function attachUpdater(
 }
 
 export async function reportInstallFailure(error: unknown): Promise<void> {
-  const zh = useChinese();
+  const zh = chinese();
   if (error instanceof UpdateExpiredError || (error instanceof UpdateInstallFailure && error.cause instanceof UpdateExpiredError)) {
     app.relaunch({ args: [] });
     dialog.showErrorBox("OpenDesign", zh ? messages.reopen.zh : messages.reopen.en);
@@ -139,7 +139,7 @@ export async function startupUpdate(
     return check(false);
   }
   if (win.isDestroyed()) return;
-  const zh = useChinese();
+  const zh = chinese();
   if (safeMode()) {
     await dialog.showMessageBox(ensureEditorVisible(win), {
       type: "warning", buttons: [zh ? "好" : "OK"],
@@ -189,9 +189,9 @@ export async function checkForUpdate(
       !runtime.policy.disableAutoUpdates && !runtime.policy.primaryRootRevoked;
   }
   const notice = async (cn: string, en: string) => {
-    if (startup) return startup.explain(useChinese() ? cn : en);
+    if (startup) return startup.explain(chinese() ? cn : en);
     if (manual && !abort.signal.aborted && !win.isDestroyed() && win.isEnabled()) {
-      await dialog.showMessageBox(ensureEditorVisible(win), { signal: abort.signal, message: useChinese() ? cn : en });
+      await dialog.showMessageBox(ensureEditorVisible(win), { signal: abort.signal, message: chinese() ? cn : en });
     }
   };
   const unavailable = () => console.warn("Desktop update notice unavailable");
@@ -257,8 +257,8 @@ export async function checkForUpdate(
     }, abort.signal);
     if (!available()) return;
     phase = undefined;
-    const zh = useChinese();
-    const preview = await hasPreviewRisk(runtime, abort.signal);
+    const zh = chinese();
+    let preview = !prepared.start && await hasPreviewRisk(runtime, abort.signal);
     if (!available()) return;
     const choice = startup ? { response: 1 } : await dialog.showMessageBox(ensureEditorVisible(win), {
       ...(staged.item.requiredAtStartup && options().automaticUpdates ?
@@ -271,12 +271,37 @@ export async function checkForUpdate(
     });
     if (!available()) return;
     if (choice.response !== 1) return settle(preview ? "upgrade-cancelled" : "upgrade-later");
+    manual = true;
+    // Windows can spend 30s starting PowerShell. Keep editors usable and
+    // reserve the separate restart budget for the final checks and flush.
+    let assertReady: (() => void) | undefined;
+    if (prepared.start) {
+      const current = restartContext(runtime);
+      const title = win.getTitle();
+      const updating = messages.startup[zh ? "zh" : "en"].updating;
+      win.setTitle(updating);
+      phase = "update.prepare";
+      try { assertReady = await prepared.start(); }
+      finally {
+        if (!win.isDestroyed() && win.getTitle() === updating) win.setTitle(title);
+      }
+      phase = undefined;
+      if (!available() || !current()) return;
+      preview = await hasPreviewRisk(runtime, abort.signal);
+      if (!available() || !current()) return;
+      if (preview) {
+        const consent = await dialog.showMessageBox(ensureEditorVisible(win), {
+          ...messages.preview[zh ? "zh" : "en"], type: "warning", signal: abort.signal, defaultId: 0, cancelId: 0,
+        });
+        if (consent.response !== 1 || !available() || !current()) return settle("upgrade-cancelled");
+      }
+      assertReady();
+    }
     // Committing a restart destroys the editor before running install().
     win.off("closed", cancel);
     win.once("closed", abortOnClose);
     const { item } = staged;
     const candidate = prepared;
-    manual = true;
     let expires = item.notAfterMs;
     let validFrom = item.notBeforeMs;
     const stillFresh = (reserve = 0) => {
@@ -309,6 +334,7 @@ export async function checkForUpdate(
       return () => {
         startup?.signal.throwIfAborted();
         stillFresh(quitBudgetMs + installBudgetMs);
+        assertReady?.();
         if (client && fresh.requiredAtStartup) armStartupRecovery(parent, client.source.channel, target);
       };
     }, preview, () => { busyNotice = true; });
@@ -340,7 +366,7 @@ export async function checkForUpdate(
       return await notice(cn, en).catch(unavailable);
     }
     if (error instanceof UpdateLocationError && available()) {
-      const message = useChinese()
+      const message = chinese()
         ? "当前位置无法更新。请退出应用，把这版 OpenDesign 移到「应用程序」后重新打开。若有同名应用，请放进单独的文件夹，不要覆盖。"
         : "Cannot update here. Quit and move this copy of OpenDesign to Applications, then reopen it. Use a separate folder if another app has the same name.";
       await dialog.showMessageBox(ensureEditorVisible(win), { signal: abort.signal, message }).catch(unavailable);
@@ -351,7 +377,7 @@ export async function checkForUpdate(
     if (!manual && !startup) return;
     const kind = updateFailureKind(error);
     if (startup && kind === "other") {
-      const key = useChinese() ? "zh" : "en";
+      const key = chinese() ? "zh" : "en";
       return startup.explain(phase === "update.prepare" ? messages.startup[key].prepare : messages.network[key]);
     }
     const { zh: cn, en } = messages[kind];
