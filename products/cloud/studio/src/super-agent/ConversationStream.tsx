@@ -1164,13 +1164,16 @@ export function ConversationStream({
     editedOptionKeys.current = new Set(snapshot.editedKeys);
   };
 
-  const studioDrafts = useRef(new Map<DraftStudio, ComposerDraft & {
+  // Route IDs survive a round trip. Scope keys only identify a single visit.
+  type DraftKey = DraftStudio | `chat:${string}`;
+  const draftKey: DraftKey | null = activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+  const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
     sampleKey: string | null;
     request: typeof pendingDraftRequestIdRef.current;
     firstSend: typeof firstSendRef.current;
   }>());
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  const previousDraft = useRef({ draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
+  const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
     enterMode(mode, designModule, options, [
@@ -1201,7 +1204,7 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
+    previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
     const expired = expiredHandoff(draftSubmission.current);
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner && !expired) return;
     const drafts = studioDrafts.current;
@@ -1221,21 +1224,22 @@ export function ConversationStream({
       });
       drafts.clear();
     } else if (expired) {
-      if (previous.draftStudio) drafts.delete(previous.draftStudio);
-    } else if (previous.draftStudio === draftStudio) {
+      if (previous.draftKey) drafts.delete(previous.draftKey);
+    } else if (previous.draftKey === draftKey) {
       return;
-    } else if (previous.draftStudio) {
+    } else if (previous.draftKey) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-      drafts.set(previous.draftStudio, {
-        ...captureComposerDraft(content, previous.attachments),
+      const snapshot = captureComposerDraft(content, previous.attachments);
+      if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
+        ...snapshot,
         sampleKey: autoSampleKeyRef.current,
         request: pendingDraftRequestIdRef.current,
         firstSend: firstSendRef.current,
       });
     }
-    const parked = draftStudio ? drafts.get(draftStudio) : undefined;
+    const parked = draftKey ? drafts.get(draftKey) : undefined;
     const saved = expiredHandoff(parked?.submission) ? undefined : parked;
-    if (draftStudio) drafts.delete(draftStudio);
+    if (draftKey) drafts.delete(draftKey);
     pendingGameBrief.current = null;
     pendingDraftRequestIdRef.current = null;
     firstSendRef.current = null;
@@ -1244,7 +1248,7 @@ export function ConversationStream({
     setMentionMenuOpen(false);
     dismissRemixGlow();
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
-    if ((!draftStudio && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    if ((!draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
