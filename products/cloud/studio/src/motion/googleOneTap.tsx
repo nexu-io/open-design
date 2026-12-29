@@ -1,4 +1,4 @@
-import type { GoogleAccountsIdApi, GoogleCredentialResponse, GooglePromptMomentNotification } from './googleIdentityTypes';
+import type { GoogleCredentialResponse, GooglePromptMomentNotification } from './googleIdentityTypes';
 export type { GoogleAccountsIdApi, GoogleAccountsIdInitializeConfig, GoogleCredentialResponse, GooglePromptMomentNotification } from './googleIdentityTypes';
 import { normalizeLoginErrorCode, sanitizeTelemetryCode, type RegisteredLoginErrorCode } from './oneTapErrors';
 export type { RegisteredLoginErrorCode } from './oneTapErrors';
@@ -17,8 +17,12 @@ export { ONETAP_ANCHOR_ID, ONETAP_DESKTOP_MIN_WIDTH, removeOneTapAnchor, syncOne
 import { clearPrivateSwrCache } from './swrCache';
 import { clearGuestStudioAutoSubmit } from './authRecoveryStore';
 import { trackMotion } from './tracking';
+import { readLoginCampaign } from './loginReferral';
 import { syncMotionTrackingIdentity } from './trackingIdentity';
-import { buildV2RequestHeaders, getOrCreateV2DeviceId, getV2ActivePageContext, isTrackingV2Active, readV2FirstTouch, readV2LastTouch, trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
+import {
+  buildV2RequestHeaders, captureVisitCampaign, getOrCreateV2DeviceId, getV2ActivePageContext, isTrackingV2Active,
+  isV2AttributionSuppressed, readV2FirstTouch, readV2LastTouch, readV2LoginAttribution, trackV2ElementClicked, trackV2ElementViewed,
+} from './trackingV2';
 import { readWorkspacePage } from './workspacePageRouting';
 import { ENTITLEMENT_MODAL_OPEN_EVENT, isEntitlementModalOpen } from './entitlementModalBus';
 import { resolveV2PageArrival } from '../router/routeRegistry';
@@ -26,8 +30,8 @@ import { startAmrSessionSync } from './amrSessionSync';
 import { runWithRequestTimeout } from './requestTimeout';
 import { publicUrl } from '../utils/publicBase';
 
-export const GOOGLE_GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client' as const;
-export const GOOGLE_GIS_LOAD_TIMEOUT_MS = 5000;
+import { GOOGLE_GIS_LOAD_TIMEOUT_MS, loadGoogleGisScript } from './googleIdentityScript';
+export { GOOGLE_GIS_LOAD_TIMEOUT_MS, GOOGLE_GIS_SCRIPT_URL, loadGoogleGisScript } from './googleIdentityScript';
 export const MOTION_ONETAP_DELAY_MS = 2000;
 export const ONETAP_EXCHANGE_TIMEOUT_MS = 15_000;
 export const ONETAP_SUPPRESSED_ONCE_KEY = 'od_onetap_suppressed_once' as const;
@@ -66,7 +70,6 @@ type StoredAttribution = {
   utmCampaign?: string;
   utmContent?: string;
   utmTerm?: string;
-  referralCode?: string;
   landingPath?: string;
   odOrigin?: string;
   odEntryId?: string;
@@ -206,70 +209,6 @@ export function consumeOneTapLogoutSuppression(): boolean {
   return suppressed;
 }
 
-export function loadGoogleGisScript(timeoutMs = GOOGLE_GIS_LOAD_TIMEOUT_MS): Promise<GoogleAccountsIdApi> {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return Promise.reject(new Error('script_load_failed'));
-  }
-  const existingApi = window.google?.accounts?.id;
-  if (existingApi) {
-    return Promise.resolve(existingApi);
-  }
-
-  return new Promise<GoogleAccountsIdApi>((resolve, reject) => {
-    let settled = false;
-    let scriptEl = document.querySelector<HTMLScriptElement>(
-      `script[src="${GOOGLE_GIS_SCRIPT_URL}"]`,
-    );
-
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      scriptEl?.removeEventListener('load', onLoad);
-      scriptEl?.removeEventListener('error', onError);
-    };
-
-    const fail = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error('script_load_failed'));
-    };
-
-    const onLoad = () => {
-      if (settled) return;
-      const api = window.google?.accounts?.id;
-      if (!api) {
-        fail();
-        return;
-      }
-      settled = true;
-      cleanup();
-      resolve(api);
-    };
-
-    const onError = () => {
-      fail();
-    };
-
-    const timer = window.setTimeout(fail, timeoutMs);
-
-    if (!scriptEl) {
-      scriptEl = document.createElement('script');
-      scriptEl.src = GOOGLE_GIS_SCRIPT_URL;
-      scriptEl.async = true;
-      scriptEl.defer = true;
-      scriptEl.addEventListener('load', onLoad);
-      scriptEl.addEventListener('error', onError);
-      document.head.appendChild(scriptEl);
-    } else {
-      scriptEl.addEventListener('load', onLoad);
-      scriptEl.addEventListener('error', onError);
-      if (window.google?.accounts?.id) {
-        onLoad();
-      }
-    }
-  });
-}
-
 function readCleanString(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim();
@@ -282,12 +221,6 @@ function parseStoredAttribution(raw: string | null): StoredAttribution {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     return {
-      utmSource: readCleanString(parsed.utmSource ?? parsed.utm_source),
-      utmMedium: readCleanString(parsed.utmMedium ?? parsed.utm_medium),
-      utmCampaign: readCleanString(parsed.utmCampaign ?? parsed.utm_campaign),
-      utmContent: readCleanString(parsed.utmContent ?? parsed.utm_content),
-      utmTerm: readCleanString(parsed.utmTerm ?? parsed.utm_term),
-      referralCode: readCleanString(parsed.referralCode ?? parsed.ref),
       landingPath: readCleanString(parsed.landingPath ?? parsed.landing_path),
       odOrigin: readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct),
       odEntryId: readCleanString(parsed.odEntryId ?? parsed.od_entry_id ?? parsed.entryId),
@@ -331,8 +264,6 @@ function parseOdAttrCookie(raw: string | null): StoredAttribution {
       ...(utmContent ? { utmContent } : {}),
       ...(utmTerm ? { utmTerm } : {}),
       ...(landingPath ? { landingPath } : {}),
-      // Only honor explicit referralCode in cookie (never `ref`, which is organic referrer host).
-      ...(readCleanString(parsed.referralCode) ? { referralCode: readCleanString(parsed.referralCode) } : {}),
       ...(readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct)
         ? { odOrigin: readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct) }
         : {}),
@@ -384,12 +315,7 @@ function readOdAttrCookie(): StoredAttribution {
 function readUrlAttribution(): StoredAttribution {
   if (typeof window === 'undefined') return {};
   const params = new URLSearchParams(window.location.search);
-  const utmSource = readCleanString(params.get('utm_source'));
-  const utmMedium = readCleanString(params.get('utm_medium'));
-  const utmCampaign = readCleanString(params.get('utm_campaign'));
-  const utmContent = readCleanString(params.get('utm_content'));
-  const utmTerm = readCleanString(params.get('utm_term'));
-  const referralCode = readCleanString(params.get('ref'));
+  const landing = readLoginCampaign(params);
   const odOrigin = readCleanString(params.get('od_origin'));
   const odEntryId = readCleanString(params.get('od_entry_id'));
   const odEntrySource = readCleanString(params.get('od_entry_source'));
@@ -398,12 +324,7 @@ function readUrlAttribution(): StoredAttribution {
   const odPlacementId = readCleanString(params.get('od_placement_id'));
   const odConversionSource = readCleanString(params.get('od_conversion_source'));
   const hasAny = Boolean(
-    utmSource ||
-      utmMedium ||
-      utmCampaign ||
-      utmContent ||
-      utmTerm ||
-      referralCode ||
+    landing ||
       odOrigin ||
       odEntryId ||
       odEntrySource ||
@@ -413,12 +334,6 @@ function readUrlAttribution(): StoredAttribution {
       odConversionSource,
   );
   return {
-    ...(utmSource ? { utmSource } : {}),
-    ...(utmMedium ? { utmMedium } : {}),
-    ...(utmCampaign ? { utmCampaign } : {}),
-    ...(utmContent ? { utmContent } : {}),
-    ...(utmTerm ? { utmTerm } : {}),
-    ...(referralCode ? { referralCode } : {}),
     ...(odOrigin ? { odOrigin } : {}),
     ...(odEntryId ? { odEntryId } : {}),
     ...(odEntrySource ? { odEntrySource } : {}),
@@ -430,52 +345,48 @@ function readUrlAttribution(): StoredAttribution {
   };
 }
 
-/**
- * Captures UTM / `ref` / `od_*` params from the current URL into localStorage so
- * subsequent in-app navigation before One Tap fires does not lose landing attribution.
- * The OpenDesign device ID (`od_device_id`) is never read or stored.
- */
+// Keep product entry metadata separate from the tab-local campaign used by all login methods.
 export function persistOneTapLandingAttribution(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || isV2AttributionSuppressed()) return;
+  const landing = readLoginCampaign(new URLSearchParams(window.location.search));
+  if (landing) captureVisitCampaign(landing);
   const fromUrl = readUrlAttribution();
   if (Object.values(fromUrl).every(v => v === undefined)) return;
   try {
     const existing = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
-    const merged: StoredAttribution = { ...existing, ...fromUrl };
-    window.localStorage.setItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY, JSON.stringify(merged));
+    window.localStorage.setItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY, JSON.stringify({ ...existing, ...fromUrl }));
   } catch {
     // Ignore storage unavailability.
   }
 }
 
-/**
- * Resolves attribution using strict priority:
- * 1. Current URL query parameters
- * 2. Persisted localStorage (`om_onetap_attribution_v1` / `od_attr`)
- * 3. `od_attr` cookie
- * No device ID is ever included.
- */
 export function collectOneTapAttribution() {
-  const fromUrl = readUrlAttribution();
+  const suppressed = isV2AttributionSuppressed();
+  const fromUrl = suppressed ? {} : readUrlAttribution();
   let fromStorage: StoredAttribution = {};
   let fromOdAttrStorage: StoredAttribution = {};
-  try {
-    fromStorage = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
-    fromOdAttrStorage = parseStoredAttribution(window.localStorage.getItem('od_attr'));
-  } catch {
-    // Ignore storage unavailability.
+  if (!suppressed) {
+    try {
+      fromStorage = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
+      fromOdAttrStorage = parseStoredAttribution(window.localStorage.getItem('od_attr'));
+    } catch {
+      // Ignore storage unavailability.
+    }
   }
-  const fromOdAttrCookie = readOdAttrCookie();
+  const fromOdAttrCookie = suppressed ? {} : readOdAttrCookie();
 
   const pick = <K extends keyof StoredAttribution>(key: K): string | undefined =>
     fromUrl[key] ?? fromStorage[key] ?? fromOdAttrStorage[key] ?? fromOdAttrCookie[key];
 
-  const utmSource = pick('utmSource');
-  const utmMedium = pick('utmMedium');
-  const utmCampaign = pick('utmCampaign');
-  const utmContent = pick('utmContent');
-  const utmTerm = pick('utmTerm');
-  const referralCode = pick('referralCode');
+  const campaign = suppressed ? {} : readV2LoginAttribution().campaign;
+  // Compact website cookies may describe an organic referrer. They never supply an invitation.
+  const fallback = !campaign && typeof window !== 'undefined' && !/^\/(?:studio\/)?agent\/?$/.test(window.location.pathname)
+    ? readLoginCampaign({
+        utm_source: fromOdAttrCookie.utmSource, utm_medium: fromOdAttrCookie.utmMedium,
+        utm_campaign: fromOdAttrCookie.utmCampaign, utm_content: fromOdAttrCookie.utmContent, utm_term: fromOdAttrCookie.utmTerm,
+      }) : undefined;
+  const { utm_source: utmSource, utm_medium: utmMedium, utm_campaign: utmCampaign,
+    utm_content: utmContent, utm_term: utmTerm, referral_code: referralCode, shareId, channel } = campaign ?? fallback ?? {};
   const landingPath =
     fromUrl.landingPath ??
     fromStorage.landingPath ??
@@ -520,7 +431,7 @@ export function collectOneTapAttribution() {
     ...(odEntry ? { odEntry } : {}),
   };
 
-  return { attribution, referralCode, utmSource, utmMedium, utmCampaign, utmContent, utmTerm };
+  return { attribution, referralCode, shareId, channel, utmSource, utmMedium, utmCampaign, utmContent, utmTerm };
 }
 
 export interface UseMotionGoogleOneTapOptions {
@@ -766,11 +677,13 @@ export function useMotionGoogleOneTap({
     const generationAtStart = oneTapGeneration;
     let disposed = false;
     let timerId: number | null = null;
+    let expiryTimer: number | undefined;
     const abortController = new AbortController();
 
     const cancelRun = () => {
       if (disposed) return;
       disposed = true;
+      window.clearTimeout(expiryTimer);
       if (timerId !== null) {
         window.clearTimeout(timerId);
         timerId = null;
@@ -806,8 +719,7 @@ export function useMotionGoogleOneTap({
     const postOneTap = (path: string, init: RequestInit, onHeaders?: (ok: boolean) => void) => runWithRequestTimeout(async signal => {
       const response = await fetch(path, { ...init, signal });
       if (!signal.aborted) onHeaders?.(response.ok);
-      const body: unknown = response.status === 404 && path === '/auth/one-tap/challenge'
-        ? null : await response.json().catch(() => null);
+      const body: unknown = await response.json().catch(() => null);
       return { response, body };
     }, exchangeTimeoutMs, abortController.signal);
     // Business pages prompt no earlier than `delayMs` after the page was entered (an explicit retry prompts at
@@ -816,8 +728,14 @@ export function useMotionGoogleOneTap({
     const promptNotBefore = Date.now() + (isExplicitRetry ? 0 : Math.max(0, delayMs - pageAgeRef.current()));
 
     void (async () => {
+      // Let the account effect start its silent check before requesting a binding.
+      await Promise.resolve();
+      if (!stillGuest()) return;
+      const startedAt = Date.now();
+      const startedMono = performance.now();
+      let lifetimeMs: number;
       // Acquire a one-time anti-replay challenge bound to a same-origin HttpOnly cookie.
-      let challenge: { challengeId: string; nonce: string; clientId: string; expiresAt: string };
+      let challenge: { challengeId: string; nonce: string; clientId: string };
       try {
         const { response: challengeRes, body } = await postOneTap('/auth/one-tap/challenge', {
           method: 'POST',
@@ -826,7 +744,7 @@ export function useMotionGoogleOneTap({
           body: JSON.stringify({ attemptId, ...(explicitButton ? { explicit: true } : {}) }),
         });
         if (!challengeRes.ok) {
-          if (challengeRes.status !== 404 && !isStale()) {
+          if (!isStale()) {
             const errData = body as {
               code?: string;
               message?: string;
@@ -847,8 +765,14 @@ export function useMotionGoogleOneTap({
           settleWithoutSignIn();
           return;
         }
-        const payload = body as Partial<typeof challenge> | null;
-        if (!payload?.challengeId || !payload.nonce || !payload.clientId) {
+        const payload = body as (Partial<typeof challenge> & { expiresAt?: string }) | null;
+        // HTTP Date has second precision. Count network time against the lifetime
+        // and use the earlier of wall and monotonic deadlines after a clock change.
+        const serverDate = Date.parse(challengeRes.headers.get('date') ?? '');
+        const issuedAt = Number.isFinite(serverDate) ? serverDate + 1000 : startedAt;
+        const expiry = typeof payload?.expiresAt === 'string' ? Date.parse(payload.expiresAt) : NaN;
+        lifetimeMs = Math.min(900_000, expiry - issuedAt);
+        if (!payload?.challengeId || !payload.nonce || !payload.clientId || !Number.isFinite(lifetimeMs) || lifetimeMs <= 0) {
           if (!isStale()) {
             void trackMotion('onetap_prompt_observed', {
               surface: 'motion_web',
@@ -864,7 +788,6 @@ export function useMotionGoogleOneTap({
           challengeId: payload.challengeId,
           nonce: payload.nonce,
           clientId: payload.clientId,
-          expiresAt: payload.expiresAt ?? '',
         };
       } catch (err) {
         if (!isStale()) {
@@ -881,10 +804,21 @@ export function useMotionGoogleOneTap({
       }
 
       if (isStale()) return;
+      const remainingMs = () => lifetimeMs - Math.max(Date.now() - startedAt, performance.now() - startedMono);
+      const expired = () => {
+        if (remainingMs() > 0) return false;
+        if (!isStale()) {
+          settleWithoutSignIn();
+          cancelRun();
+          if (explicitButton) onErrorRef.current?.('Sign-in expired. Please try again.', 'CHALLENGE_INVALID');
+        }
+        return true;
+      };
+      if (expired()) return;
       if (explicitButton) challengeReadyRef.current?.(challenge.challengeId);
 
       // Contact Google only once a valid challenge shows One Tap is available here (5000ms load timeout).
-      const gis = await loadGoogleGisScript(loadTimeoutMs).then(
+      const gis = await loadGoogleGisScript(loadTimeoutMs, abortController.signal).then(
         api => api,
         () => null,
       );
@@ -961,6 +895,13 @@ export function useMotionGoogleOneTap({
         }
       };
 
+      const scheduleExpiry = () => {
+        if (isStale() || expired()) return;
+        expiryTimer = window.setTimeout(scheduleExpiry, Math.max(1, Math.ceil(remainingMs())));
+      };
+      scheduleExpiry();
+      if (isStale()) return;
+
       // Initialize GIS (no deprecated use_fedcm_for_prompt; auto_select=false; cancel_on_tap_outside=false).
       promptOwner?.();
       gis.initialize({
@@ -971,7 +912,7 @@ export function useMotionGoogleOneTap({
         cancel_on_tap_outside: false,
         ...(isDesktopViewport ? { prompt_parent_id: ONETAP_ANCHOR_ID } : {}),
         callback: (credentialResponse: GoogleCredentialResponse) => {
-          if (!stillGuest()) return;
+          if (credentialReceived || !stillGuest() || expired()) return;
           const idToken = credentialResponse?.credential?.trim();
           if (!idToken) { settleWithoutSignIn(); return; }
           credentialReceived = true;
@@ -984,7 +925,7 @@ export function useMotionGoogleOneTap({
           });
 
           void (async () => {
-            const { attribution, referralCode, utmSource, utmMedium, utmCampaign, utmContent, utmTerm } =
+            const { attribution, referralCode, shareId, channel, utmSource, utmMedium, utmCampaign, utmContent, utmTerm } =
               collectOneTapAttribution();
 
             let exchangeOk: boolean;
@@ -1008,6 +949,10 @@ export function useMotionGoogleOneTap({
                 if (state === 'authenticated') return syncExistingSession();
                 if (state !== 'guest') return settleWithoutSignIn();
               }
+              if (expired()) return;
+              // The server owns an exchange once submitted. Do not abort a valid
+              // sign-in or its account confirmation when the prompt deadline passes.
+              window.clearTimeout(expiryTimer);
               let accepted: boolean | undefined;
               const exchange = await postOneTap('/auth/one-tap', {
                 method: 'POST',
@@ -1017,7 +962,7 @@ export function useMotionGoogleOneTap({
                   challengeId: challenge.challengeId,
                   idToken,
                   attribution,
-                  ...(referralCode ? { referralCode } : {}),
+                  ...(referralCode ? { referralCode, shareId, channel } : {}),
                   ...(v2Active
                     ? {
                         ...(v2DeviceId ? { deviceId: v2DeviceId } : {}),

@@ -1,3 +1,5 @@
+import type { PublicBase } from '../../shared/public-base.ts';
+import { publicLocation } from '../infra/merged-site.ts';
 import {
   CHANNEL_LINK_ALIASES,
   CHANNEL_MESSAGES_EN,
@@ -133,16 +135,26 @@ export function humanizeChannelLinkLabel(
 export function buildOpenDesignStudioPortals(
   publicOrigin: string,
   isZh: boolean,
+  mergedSiteBase?: PublicBase | null,
 ): OutboundLinkItem[] {
   const origin = safeOriginBase(publicOrigin);
+  const normalizedOrigin = (() => {
+    try {
+      return new URL(origin).origin;
+    } catch {
+      return origin;
+    }
+  })();
   const copy = channelMessages(isZh);
+  const target = (path: string) =>
+    mergedSiteBase ? publicLocation(`${origin}${path}`, mergedSiteBase, normalizedOrigin) : `${origin}${path}`;
   const portals: OutboundLinkItem[] = [
-    { label: copy.portalStudio, url: `${origin}/explore` },
-    { label: copy.portalGame, url: `${origin}/game` },
-    { label: copy.portalDesign, url: `${origin}/design` },
-    { label: copy.portalMotion, url: `${origin}/motion` },
+    { label: copy.portalStudio, url: target('/explore') },
+    { label: copy.portalGame, url: target('/game') },
+    { label: copy.portalDesign, url: target('/design') },
+    { label: copy.portalMotion, url: target('/motion') },
   ];
-  if (origin !== OPENDESIGN_BRAND.cloudAppUrl) {
+  if (!mergedSiteBase && origin !== OPENDESIGN_BRAND.cloudAppUrl) {
     portals.push({
       label: copy.portalCloudShort,
       url: OPENDESIGN_BRAND.cloudAppUrl,
@@ -159,10 +171,16 @@ export function buildOpenDesignStudioPortals(
  * Subtle 2-link signature for mid-thread conversational replies so cards stay
  * unmistakably OpenDesign without feeling promotional or noisy.
  */
-export function buildOpenDesignMinimalPortals(isZh: boolean): OutboundLinkItem[] {
+export function buildOpenDesignMinimalPortals(
+  isZh: boolean,
+  mergedSiteBase?: PublicBase | null,
+): OutboundLinkItem[] {
   const copy = channelMessages(isZh);
+  const cloudUrl = mergedSiteBase
+    ? `${mergedSiteBase.origin}${mergedSiteBase.pagePrefix}/agent`
+    : OPENDESIGN_BRAND.cloudAppUrl;
   return [
-    { label: copy.portalCloudMinimal, url: OPENDESIGN_BRAND.cloudAppUrl },
+    { label: copy.portalCloudMinimal, url: cloudUrl },
     { label: 'GitHub', url: OPENDESIGN_BRAND.githubOpenDesignUrl },
   ];
 }
@@ -175,7 +193,7 @@ export function buildOpenDesignCtaLinks(
   publicOrigin: string,
   isZh: boolean,
   primaryLinks: readonly OutboundLinkItem[],
-  opts?: { includeCloud?: boolean; maxButtons?: number },
+  opts?: { includeCloud?: boolean; maxButtons?: number; mergedSiteBase?: PublicBase | null },
 ): OutboundLinkItem[] {
   const origin = safeOriginBase(publicOrigin);
   const copy = channelMessages(isZh);
@@ -191,7 +209,7 @@ export function buildOpenDesignCtaLinks(
   for (const link of primaryLinks) {
     add(link.label, link.url);
   }
-  if (opts?.includeCloud !== false && origin !== OPENDESIGN_BRAND.cloudAppUrl) {
+  if (opts?.includeCloud !== false && !opts?.mergedSiteBase && origin !== OPENDESIGN_BRAND.cloudAppUrl) {
     add(copy.portalCloudFull, OPENDESIGN_BRAND.cloudAppUrl);
   }
   add(

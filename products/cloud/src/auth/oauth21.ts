@@ -8,6 +8,7 @@ import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { recordOAuthTokenRevocation } from '../observability/metrics.ts';
 import { verifyPkceS256 } from './oidc.ts';
+import { normalizeMcpClientSegment } from '../services/mcp-billing.ts';
 import {
   intersectScopesWithRole,
   isValidPatScope,
@@ -19,6 +20,7 @@ import {
   type AuthStore,
   type OAuthAuthMethod,
   type OAuthClientRecord,
+  type OAuthTokenRecord,
 } from './store.ts';
 
 export const OAUTH_ACCESS_TOKEN_PREFIX = 'om_oat_';
@@ -171,38 +173,7 @@ export function buildOAuth21Config(
   };
 }
 
-/**
- * RFC 9728 OAuth 2.0 Protected Resource Metadata document.
- */
-export function buildProtectedResourceMetadata(cfg: OAuth21Config): Record<string, unknown> {
-  return {
-    resource: cfg.resourceUrl,
-    authorization_servers: [cfg.issuer],
-    bearer_methods_supported: ['header'],
-    scopes_supported: [...cfg.supportedScopes],
-    resource_name: 'OpenDesign Workbench MCP',
-  };
-}
-
-/**
- * RFC 8414 OAuth 2.0 Authorization Server Metadata document (proxy mode).
- */
-export function buildAuthorizationServerMetadata(cfg: OAuth21Config): Record<string, unknown> {
-  const base = cfg.publicOrigin;
-  return {
-    issuer: cfg.issuer,
-    authorization_endpoint: `${base}/oauth/authorize`,
-    token_endpoint: `${base}/oauth/token`,
-    registration_endpoint: `${base}/oauth/register`,
-    revocation_endpoint: `${base}/oauth/revoke`,
-    response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code', 'refresh_token'],
-    code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
-    authorization_response_iss_parameter_supported: true,
-    scopes_supported: [...cfg.supportedScopes],
-  };
-}
+export { buildProtectedResourceMetadata, buildAuthorizationServerMetadata } from './oauth-metadata.ts';
 
 export function normalizeResourceUrl(value: string): string | null {
   try {
@@ -527,6 +498,9 @@ export async function issueAuthorizationCode(
     resource: validated.resource,
     expiresAt,
   });
+  await store
+    .recordFirstMcpClient?.(auth.userId, normalizeMcpClientSegment(validated.client.clientName))
+    .catch(() => {});
 
   const redirect = new URL(validated.redirectUri);
   redirect.searchParams.set('code', code);
@@ -742,6 +716,14 @@ export async function verifyOAuthAccessToken(
   const row = await store.findActiveOAuthTokenByAccessHash(computedHash);
   if (!row) return null;
   if (!timingSafeStringEqual(computedHash, row.accessTokenHash)) return null;
+  return activeOAuthContext(store, row, options);
+}
+
+/** Resolve current access from a live record after authenticating the request. */
+export async function activeOAuthContext(
+  store: AuthStore, row: OAuthTokenRecord,
+  options: { authMode: AuthMode; expectedResource: string; cache?: AuthKeyValueCache },
+): Promise<AuthContext | null> {
 
   if (row.resource) {
     const expected = normalizeResourceUrl(options.expectedResource);

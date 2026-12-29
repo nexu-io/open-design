@@ -1,0 +1,54 @@
+/* Reserve the actions before fitting the game selector, with or without a feed rail. */
+@container sa-viewer (min-width: 481px) {
+  .om-sa-viewer .om-sa-game-studio-bar[data-game-studio]:has(.om-session-actions) {
+    grid-template-columns: auto minmax(0, 1fr) max-content;
+  }
+
+  .om-sa-viewer .om-sa-game-studio-bar[data-game-studio]:has(.om-session-actions) .om-sa-game-studio-actions {
+    grid-column: 3;
+  }
+}
+
+/* Owned games also need space for share, publish and browser controls. */
+@container sa-viewer (max-width: 680px) {
+  .om-sa-game-studio-bar:has(.om-sa-publish-trigger, .om-sa-share-trigger) .om-session-actions .om-header-action.om-game-mcp {
+    display: none;
+  }
+}
+
+@container sa-viewer (max-width: 620px) {
+  .om-sa-game-studio-bar:has(.om-sa-publish-trigger, .om-sa-share-trigger) .om-session-actions a[data-layout="header"] {
+    display: none;
+  }
+}
+
+@container sa-viewer (max-width: 460px) {
+  .om-sa-game-studio-bar .om-session-actions .om-header-action.om-game-mcp {
+    display: none;
+  }
+}
+
+@container sa-viewer (max-width: 400px) {
+  .om-sa-game-studio-bar .om-session-actions a[data-layout="header"] {
+    display: none;
+  }
+}
+
+/* Let the actual controls (including localized labels) determine when to wrap.
+   Reserve room for the device picker, title and tab count before fitting actions. */
+.om-sa-viewer .om-sa-game-studio-bar[data-game-studio]:has(.om-session-actions):has(.om-sa-publish-trigger) {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.om-sa-game-studio-bar:has(.om-session-actions):has(.om-sa-publish-trigger) .om-sa-game-studio-center {
+  flex: 1 1 min(220px, 40%);
+}
+
+.om-sa-game-studio-bar:has(.om-session-actions):has(.om-sa-publish-trigger) .om-sa-game-studio-actions {
+  margin-inline-start: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

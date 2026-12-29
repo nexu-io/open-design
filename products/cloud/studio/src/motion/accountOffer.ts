@@ -97,6 +97,7 @@ export interface HostedSubscriptionAccount {
   authMode?: 'oidc' | 'dev';
   appUserId?: string | null;
   consoleUrl?: string | null;
+  billingInterval?: 'month' | 'year';
   activeWorkspace?: {
     id?: string;
     name?: string;
@@ -160,9 +161,14 @@ export function buildCloudSubscriptionUrl(
     recommendedPlan?: 'plus' | 'pro' | 'max' | 'ultra';
     billingCycle?: 'monthly' | 'yearly';
     placementId?: string;
+    plan?: 'plus' | 'pro' | 'max';
+    interval?: 'month' | 'year';
+    rechargeAmount?: number;
+    placementOverride?: string;
+    mcpClient?: string;
   },
 ): string {
-  const rawCustomPlacement = options?.placementId?.trim() || attribution.placementId?.trim();
+  const rawCustomPlacement = options?.placementOverride?.trim() || options?.placementId?.trim() || attribution.placementId?.trim();
   const placementId =
     rawCustomPlacement && /^[A-Za-z0-9_-]{1,128}$/.test(rawCustomPlacement)
       ? rawCustomPlacement
@@ -181,6 +187,12 @@ export function buildCloudSubscriptionUrl(
         );
   const params = new URLSearchParams({
     billing: options?.billing ?? 'plan',
+    ...(options?.billing === 'plan' && options.plan
+      ? { plan: options.plan, interval: options.interval ?? 'month' }
+      : {}),
+    ...(options?.billing === 'recharge' && options.rechargeAmount
+      ? { rechargeAmount: String(options.rechargeAmount) }
+      : {}),
     od_origin: currentProductId(),
     od_entry_source: attribution.hookId,
     od_entry_id: attributedEntryId(attribution.entryId),
@@ -189,6 +201,7 @@ export function buildCloudSubscriptionUrl(
     ...(options?.recommendedPlan ? { plan: options.recommendedPlan, plan_id: options.recommendedPlan } : {}),
     ...(options?.billingCycle ? { interval: options.billingCycle, billing_interval: options.billingCycle, billing_cycle: options.billingCycle } : {}),
     ...(attribution.campaignId ? { od_campaign_id: attribution.campaignId } : {}),
+    ...(options?.mcpClient ? { od_mcp_client: options.mcpClient } : {}),
     ...(attribution.gameId ? { game_id: attribution.gameId } : {}),
     ...(attribution.templateId ? { template_id: attribution.templateId } : {}),
     ...(attribution.hubId ? { hub_id: attribution.hubId } : {}),
@@ -201,7 +214,8 @@ export function buildCloudSubscriptionUrl(
     workType: attribution.gameId ? 'game' : attribution.templateId || attribution.modality === 'video' ? 'motion' : attribution.studioId === 'game' ? 'game' : undefined,
     persistAuthContext: options?.persistAuthContext ?? true,
   });
-  const useUpgradeHandoff = !isDesktopApp() && account?.authMode !== 'dev';
+  const resolvedAccount = account ?? hostedSubscriptionAccount;
+  const useUpgradeHandoff = !isDesktopApp() && resolvedAccount?.authMode !== 'dev';
   if (useUpgradeHandoff) {
     const baseOrigin =
       typeof window !== 'undefined' && window.location?.origin
@@ -209,28 +223,33 @@ export function buildCloudSubscriptionUrl(
         : DEFAULT_CONSOLE_URL;
     const handoff = subscriptionHandoff(baseOrigin);
     handoff.searchParams.set('targetPath', '/dashboard');
-    const freshSignIn = account?.state !== 'signed-in' && isOdSilentSignInOptedOut();
-    if (options?.requireAuth || account?.state === 'signed-in' || freshSignIn) {
+    const freshSignIn = resolvedAccount?.state !== 'signed-in' && isOdSilentSignInOptedOut();
+    if (options?.requireAuth || resolvedAccount?.state === 'signed-in' || freshSignIn) {
       handoff.searchParams.set('requireAuth', '1');
-      if (account?.appUserId && !freshSignIn) {
-        handoff.searchParams.set('expectedAppUserId', account.appUserId);
+      if (resolvedAccount?.appUserId && !freshSignIn) {
+        handoff.searchParams.set('expectedAppUserId', resolvedAccount.appUserId);
       }
-      if (account?.state === 'signed-in' && account.activeWorkspace?.externalWorkspaceId) {
-        handoff.searchParams.set('expectedExternalWorkspaceId', account.activeWorkspace.externalWorkspaceId);
+      if (resolvedAccount?.state === 'signed-in' && resolvedAccount.activeWorkspace?.externalWorkspaceId) {
+        handoff.searchParams.set('expectedExternalWorkspaceId', resolvedAccount.activeWorkspace.externalWorkspaceId);
       }
     }
     for (const [key, value] of params.entries()) {
       handoff.searchParams.set(key, value);
     }
-    // Guests must authenticate before a workspace-bound recharge/subscription handoff instead of hitting 401.
-    if (freshSignIn || (account?.state !== 'signed-in' && options?.loginForGuest)) {
+    // Known guests must authenticate before a workspace-bound recharge/subscription handoff instead of hitting 401.
+    // While account summary is still loading (`resolvedAccount === null`), route through `/auth/upgrade-handoff?requireAuth=1`
+    // so an active browser session cookie binds directly without forcing an unnecessary `/auth/login` hop.
+    if (freshSignIn || (resolvedAccount?.state === 'signed-out' && options?.loginForGuest)) {
       if (freshSignIn) handoff.searchParams.set('prompt', 'login');
       return new URL(buildLoginUrl(handoff.pathname + handoff.search, attribution), baseOrigin).href;
     }
     return handoff.href;
   }
-  const consoleBase = (account?.consoleUrl || DEFAULT_CONSOLE_URL).replace(/\/+$/, '');
+  const consoleBase = (resolvedAccount?.consoleUrl || DEFAULT_CONSOLE_URL).replace(/\/+$/, '');
   const url = new URL(`${consoleBase}/dashboard`);
+  if (options?.mcpClient && account?.activeWorkspace?.externalWorkspaceId) {
+    params.set('workspaceId', account.activeWorkspace.externalWorkspaceId);
+  }
   url.search = params.toString();
   return url.href;
 }
@@ -238,4 +257,19 @@ export function buildCloudSubscriptionUrl(
 export function activeAccountOffer(now = Date.now(), offer = ACCOUNT_OFFER) {
   if (!offer || now < Date.parse(offer.startsAt)) return null;
   return offer.endsAt === undefined || now <= Date.parse(offer.endsAt) ? offer : null;
+}
+
+export function buildAccountSettingsBillingUrl(
+  billing: 'plan' | 'recharge',
+  plan: string | undefined,
+  account: HostedSubscriptionAccount | null | undefined,
+  entryId: string,
+): string {
+  const hookId = billing === 'plan' ? 'settings_subscription' : 'balance_gate_topup';
+  const liveAccount = account ?? getHostedSubscriptionAccount();
+  const recommendPlus = billing === 'plan' && (plan === 'free' || plan === 'go');
+  const billingCycle = recommendPlus ? (liveAccount?.billingInterval === 'month' ? 'monthly' : 'yearly') : undefined;
+  return buildCloudSubscriptionUrl({ hookId, entryId, studioId: 'account' }, liveAccount, {
+    requireAuth: true, loginForGuest: true, billing, ...(recommendPlus ? { recommendedPlan: 'plus', billingCycle } : {}),
+  });
 }

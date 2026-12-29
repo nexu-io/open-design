@@ -1,4 +1,5 @@
 import { readLocale } from '../../i18n/I18n';
+import { loadBundledCatalog } from './loadBundledCatalog';
 import { normalizeGameCatalog } from './gameCatalogValidation';
 import type { GameTrialRequest } from '../../../../shared/game-trial-request';
 import type { SelectRandomGameFeedResult } from '../../../../shared/game-trial-selection';
@@ -48,9 +49,8 @@ export function composeBrief({ prompt, genre, style, setting, multiplayer }: Gam
   return [parts.join(', '), prompt.trim()].filter(Boolean).join('. ');
 }
 
-// Bundled templates live in `./gameBundledCatalog` and are loaded on demand by offline fallbacks.
-export const loadBundledGames = (): Promise<GameCard[]> =>
-  import('./gameBundledCatalog').then(module => module.bundledGames);
+export { loadBundledGames } from './loadBundledCatalog';
+
 // Original browser games shared publicly by their creators. They open on the creator's page and are not
 // copied into OpenMotion; covers are frames from the creators' own posts, credited on each card.
 const communityCovers = import.meta.glob('./community/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -563,7 +563,7 @@ export const isPlayableRemixDraft = (game: GameCard) => game.source === 'mine' &
 export async function playableUrl(game: GameCard) {
   if (game.external) return game.external.url;
   if (game.playUrl.startsWith('bundled:')) {
-    const { loadBundledGameHtml } = await import('./gameBundledCatalog');
+    const { loadBundledGameHtml } = await loadBundledCatalog();
     const html = await loadBundledGameHtml(game.id);
     if (!html) throw new Error('Start the local game service to play this template.');
     if (needsGameService(html)) throw new Error('Start the local game service to play this template.');
@@ -576,7 +576,7 @@ export async function playableUrl(game: GameCard) {
 /** The game's entry HTML, shown in the project view's code tab. */
 export async function gameSource(game: GameCard) {
   if (game.playUrl.startsWith('bundled:')) {
-    const { loadBundledGameHtml } = await import('./gameBundledCatalog');
+    const { loadBundledGameHtml } = await loadBundledCatalog();
     return (await loadBundledGameHtml(game.id)) ?? '';
   }
   const response = await gameFetch(game.playUrl.replace(/^\/api\//, '/motion-api/'));

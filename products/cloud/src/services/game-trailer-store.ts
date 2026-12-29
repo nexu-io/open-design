@@ -132,18 +132,33 @@ export function createPgGameTrailerStores(db: Database, options: { workerId?: st
             await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`game-trailer:${owner.workspaceId}:${owner.userId}:${gameId}`}, 0))`);
             await tx.select({ id: jobs.id }).from(jobs).where(gameRows(gameId)).for('update');
             const ended = { runId: jobs.requestId, stage: jobs.stage };
-            const scoped = await tx.update(jobs).set(asUpdate(jobs, {
-              deletedAt: dbNow, terminalAt: dbNow, state: 'cancelled',
-            })).where(and(gameRows(gameId), sql`${jobs.inputPayload}->'trailerStage'->>'phase' <> 'cleaned'`)).returning(ended);
+            // Scoped rows remain as cleanup journals until their staging broker marks them cleaned. Hide every such row
+            // with a deleted timestamp, while preserving the terminal state and its timestamps that were already
+            // recorded. A later remove must not rewrite a hidden cleanup journal.
+            await tx.update(jobs).set(asUpdate(jobs, { deletedAt: dbNow })).where(and(
+              gameRows(gameId),
+              sql`${jobs.inputPayload}->'trailerStage' is not null`,
+              sql`coalesce(${jobs.inputPayload}->'trailerStage'->>'phase', '') <> 'cleaned'`,
+              sql`${jobs.state} <> 'running'`,
+            ));
             // A run still going ends as cancelled instead of vanishing, so worker-render and operators can tell why it
-            // never finished. The row is hidden like the game's other trailer rows; nothing composes or renews it.
+            // never finished. Keep the terminal state in both columns consumed by job status readers. The row is hidden
+            // like the game's other trailer rows; nothing composes or renews it.
             const running = await tx.update(jobs).set(asUpdate(jobs, {
-              deletedAt: dbNow, terminalAt: dbNow, updatedAt: dbNow, state: 'cancelled', errorMessage: GAME_DELETED_TRAILER_ERROR,
-            })).where(and(gameRows(gameId), sql`${jobs.inputPayload}->'trailerStage' is null`, eq(jobs.state, 'running'))).returning(ended);
+              deletedAt: dbNow,
+              terminalAt: dbNow,
+              updatedAt: dbNow,
+              state: 'cancelled',
+              errorMessage: GAME_DELETED_TRAILER_ERROR,
+              resultJson: sql`coalesce(${jobs.resultJson}, '{}'::jsonb) || ${jsonb({ status: 'cancelled', error: GAME_DELETED_TRAILER_ERROR })}`,
+            })).where(and(
+              gameRows(gameId),
+              eq(jobs.state, 'running'),
+            )).returning(ended);
             await tx.delete(jobs).where(and(gameRows(gameId),
               sql`coalesce(${jobs.inputPayload}->'trailerStage'->>'phase', 'cleaned') = 'cleaned'`));
             // `stage` keeps the step a run was on; only runs that were still going are worth a line.
-            return [...running, ...scoped].filter((row): row is { runId: string; stage: CancelledGameTrailer['stage'] } =>
+            return running.filter((row): row is { runId: string; stage: CancelledGameTrailer['stage'] } =>
               row.stage === 'recording' || row.stage === 'composing' || row.stage === 'rendering');
           });
           for (const run of cancelled) {
