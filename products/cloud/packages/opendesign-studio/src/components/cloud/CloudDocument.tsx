@@ -2,6 +2,8 @@ import {
   createContext, forwardRef, useCallback, useContext, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties,
 } from 'react';
+import { INTERACTIVE_PREVIEW_POLICY } from '../../../../../shared/design-preview-runner';
+import { useDesignPreviewRunner } from './useDesignPreviewRunner';
 import { getCloudVisualEditCopy } from './visual-edit-copy';
 import { useCloudToolbar } from './CloudToolbarButton';
 import { Button } from 'open-design-ui/button';
@@ -1913,9 +1915,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
   // - interactivePreview: opaque `null` origin (`allow-scripts` only) with a single authoritative CSP
   //   allowing inline/inlined project scripts while blocking network egress and host access.
   // - static DOM-inspect mode: scriptless `allow-same-origin` for Visual Edit, Annotate and Comments.
-  const policy = interactivePreview
-    ? "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'"
-    : STATIC_PREVIEW_POLICY;
+  const policy = interactivePreview ? INTERACTIVE_PREVIEW_POLICY : STATIC_PREVIEW_POLICY;
   const runtimeAssetUrls = useMemo(() => {
     const merged = new Map<string, string>();
     if (loaded?.urls) {
@@ -2006,35 +2006,43 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     };
   }, [hasPreview, inspect, visualEdit, interactivePreview, reloadSeq]);
 
+  function interactiveLoaded() {
+    setFrameLoaded(true);
+    if (slideCountRef.current > 1 && activeSlideIndexRef.current > 0) {
+      try {
+        iframeRef.current?.contentWindow?.postMessage({
+          type: 'od:preview-step-slide',
+          index: activeSlideIndexRef.current,
+          delta: 0,
+        }, '*');
+      } catch {
+        restoringSlide.current = false;
+      }
+    }
+  }
+  const { runner, failed } = useDesignPreviewRunner(
+    iframeRef, interactivePreview ? effectiveSrcDoc : undefined, reloadSeq, interactiveLoaded,
+  );
+  if (failed) return <div role="alert">{t('fileViewer.versions.previewFailed')}</div>;
   if (effectiveSrcDoc === undefined) {
     return <div className={styles.previewLoading} data-preview-loading="true" role="status" aria-busy="true" />;
   }
 
   return (
     <iframe
-      key={`${reloadSeq}:${interactivePreview ? 'interactive' : 'static'}`}
+      key={runner?.id ?? `${reloadSeq}:${interactivePreview ? 'interactive' : 'static'}`}
       ref={iframeRef}
       title={t('common.preview')}
       data-preview-mode={interactivePreview ? 'interactive' : 'static'}
       sandbox={interactivePreview ? 'allow-scripts' : 'allow-same-origin'}
       referrerPolicy="no-referrer"
-      srcDoc={effectiveSrcDoc}
+      src={runner?.src}
+      srcDoc={runner ? undefined : effectiveSrcDoc}
       onErrorCapture={() => setFrameLoaded(false)}
       onLoad={event => {
         if (event.currentTarget !== iframeRef.current) return;
         if (interactivePreview) {
-          setFrameLoaded(true);
-          if (slideCountRef.current > 1 && activeSlideIndexRef.current > 0) {
-            try {
-              event.currentTarget.contentWindow?.postMessage({
-                type: 'od:preview-step-slide',
-                index: activeSlideIndexRef.current,
-                delta: 0,
-              }, '*');
-            } catch {
-              restoringSlide.current = false;
-            }
-          }
+          if (!runner) interactiveLoaded();
           return;
         }
         const iframe = event.currentTarget;

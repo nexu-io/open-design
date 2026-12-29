@@ -24,6 +24,8 @@ import { createTrailerDispatch, startTrailerCleanup } from '../services/trailer-
 import { createTrailerBroker, type ScopedRecording } from '../services/trailer-broker.ts';
 import { pgTrailerJournal } from '../services/trailer-journal.ts';
 import { TRAILER_ENDPOINT } from '../contracts/trailer-recording.ts';
+import { DESIGN_RUNNER_PATH } from '../../shared/design-preview-runner.ts';
+import { designPreviewRunner } from '../routes/design-preview-runner.ts';
 import { HTML_PASTE_PREVIEW_PATH } from '../../shared/html-paste-preview.ts';
 import { htmlPastePreview } from '../routes/html-community/paste-preview.ts';
 import { motionGuidePreview } from '../routes/motion-guide-preview.ts';
@@ -4165,6 +4167,14 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
     if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
       return rejectIsolated(`Method ${method} is blocked on the isolated preview origin.`);
+    }
+
+    if (pathname === DESIGN_RUNNER_PATH && method !== 'OPTIONS') {
+      const studios = [appOriginUrl.origin, ...mergedSiteOrigins(config.APP_MERGED_SITE_ORIGIN)];
+      return applyIsolatedPreviewHeaders(
+        designPreviewRunner(studios, method === 'HEAD'),
+        appOriginUrl.origin, corsAllowedOriginSet, requestOrigin,
+      );
     }
 
     if (htmlCommunityEnabled && pathname === HTML_PASTE_PREVIEW_PATH && method !== 'OPTIONS') {
