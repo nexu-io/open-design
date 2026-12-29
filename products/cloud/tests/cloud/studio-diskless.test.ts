@@ -1,3 +1,4 @@
+import { registerProjectCreationCases, type StudioTestOptions } from './studio-project-creation-cases.ts';
 import assert from 'node:assert/strict';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
 import { registerPreviewMemoryCases } from './preview-memory-cases.ts';
@@ -573,12 +574,7 @@ class MockStorage implements StoragePort {
   async ensureBucketAndCors(): Promise<void> {}
 }
 
-export function createStudioTestEnv(options?: {
-  renderProgressKeepaliveMs?: number;
-  programmatic?: boolean;
-  fontCatalog?: Parameters<typeof createDisklessStudioApp>[0]['fontCatalog'];
-  cloudTracking?: Parameters<typeof createDisklessStudioApp>[0]['cloudTracking'];
-}) {
+export function createStudioTestEnv(options?: StudioTestOptions) {
   const pgClient = new StudioTestPgClient();
   const db = drizzle({ client: pgClient as never, schema }) as unknown as Database;
   const storage = new MockStorage();
@@ -670,6 +666,7 @@ export function createStudioTestEnv(options?: {
   });
 
   const projectsApp = createProjectsRouter({
+    catalog: options?.catalog,
     workspace,
     files,
     history,
@@ -945,6 +942,8 @@ describe('Pure In-Memory Hyperframes Engines (Bundle, Lint, Info, Timeline)', ()
 });
 
 describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSAP mutations, Render, Media)', () => {
+  registerProjectCreationCases(createStudioTestEnv);
+
   it('acknowledges the project event stream after its subscriptions are ready', async () => {
     const env = createStudioTestEnv();
     const project = await env.workspace.createProject(env.auth, { title: 'History stream' });
