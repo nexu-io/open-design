@@ -36,7 +36,12 @@ import { mediaEditorDestination } from './creativeStudios';
 import { gptImageStory, storyModels } from './exploreModelStories';
 import { I18nProvider } from '../i18n/I18n';
 import { ensureLocaleNamespaces } from '../i18n/messages';
-import modelHubUi from '../i18n/model-hub-ui.json';
+import { NON_ENGLISH_LOCALES } from '../i18n/manifest';
+
+const modelHubUiModules = import.meta.glob('../i18n/model-hub-ui/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>;
+const modelHubUi: Record<string, Record<string, string>> = Object.fromEntries(
+  NON_ENGLISH_LOCALES.map(locale => [locale, modelHubUiModules[`../i18n/model-hub-ui/${locale}.json`] ?? {}]),
+);
 
 declare const __MODEL_HUB_PREVIEW_URLS__: Record<string, string>;
 
