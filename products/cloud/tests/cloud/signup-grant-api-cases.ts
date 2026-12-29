@@ -1,3 +1,4 @@
+import { registerMediaQuoteCases } from './media-quote-api-cases.ts';
 import { externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
@@ -48,6 +49,7 @@ export async function connectMcp(app: ReturnType<typeof createFixture>['app'], h
 export function registerAccountApiCases(createApiFixture: typeof createFixture, logger: ReturnType<typeof createLogger>, product: string) {
   registerAuthCacheCases(createApiFixture, product);
   registerSignupGrantCases(createApiFixture, logger, product);
+  registerMediaQuoteCases(createApiFixture, product, connectMcp);
 }
 
 function registerSignupGrantCases(createApiFixture: typeof createFixture, logger: ReturnType<typeof createLogger>, product: string) {

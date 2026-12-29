@@ -251,6 +251,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     url: string,
     init: RequestInit,
     timeoutMs = this.requestTimeoutMs,
+    preserveVideoParameters = false,
   ): Promise<{ body: Record<string, unknown>; headers: Headers }> {
     const callerSignal = init.signal;
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -289,7 +290,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         if (pending) return { body: { task_id: pending }, headers: response.headers };
       }
       const retryAfterHeader = typeof response.headers?.get === 'function' ? response.headers.get('retry-after') : null;
-      throw httpGatewayError(response.status, body, parseGatewayRetryAfterMs(retryAfterHeader));
+      throw httpGatewayError(response.status, body, parseGatewayRetryAfterMs(retryAfterHeader), preserveVideoParameters);
     }
 
     if (!rawText.trim()) return { body: {}, headers: response.headers };
@@ -308,6 +309,15 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
   private async requestJson(url: string, init: RequestInit, timeoutMs = this.requestTimeoutMs): Promise<Record<string, unknown>> {
     return (await this.requestJsonWithHeaders(url, init, timeoutMs)).body;
+  }
+
+  async estimateMedia(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.requestJson(`${this.apiUrl}/api/v1/media/pricing/estimate`, {
+      method: 'POST',
+      headers: this.buildHeaders(ctx, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ ...spec, mode: 'exact' }),
+      signal: ctx.signal,
+    }, Math.min(3_000, this.requestTimeoutMs));
   }
 
   async listMediaModels(
@@ -748,14 +758,14 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         return { remoteTaskId };
       }
       const path = imageSubmissionPath(endpoint, input.requireSignupGrant === true);
-      submitted = await this.requestJson(`${mediaApi}${path}`, {
+      submitted = (await this.requestJsonWithHeaders(`${mediaApi}${path}`, {
         method: 'POST',
         headers: this.buildHeaders(ctx, {
           'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey, ...headers,
         }),
         body: JSON.stringify(prepared?.request ?? payload),
         signal: ctx.signal,
-      });
+      }, this.requestTimeoutMs, input.preserveVideoParameters)).body;
     } catch (err) {
       if (err instanceof MissingSignupOptionsError) {
         err.message = signupRestrictionMessage(signupGrantImageModel(await this.getSignupGrantOffer(ctx.signal), input.modelId)?.parameters);

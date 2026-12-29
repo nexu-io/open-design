@@ -54,7 +54,9 @@ export function readErrorDetails(body: Record<string, unknown>, headerRetryAfter
   };
 }
 
-export function httpGatewayError(status: number, body: Record<string, unknown> = {}, headerRetryAfterMs?: number): GatewayError {
+export function httpGatewayError(
+  status: number, body: Record<string, unknown> = {}, headerRetryAfterMs?: number, preserveVideoParameters = false,
+): GatewayError {
   const restriction = signupRestrictionError(status, body);
   if (restriction) return restriction;
   const details = readErrorDetails(body, headerRetryAfterMs);
@@ -63,6 +65,11 @@ export function httpGatewayError(status: number, body: Record<string, unknown> =
     status,
     retryable: details.retryable ?? (status === 408 || status === 429 || status >= 500),
   });
+  if (preserveVideoParameters && status === 400 && error.code === 'invalid_request') {
+    const fields = details.invalidParams?.join(', ');
+    const message = fields ? `The selected video model rejected these parameters: ${fields}. Review the settings before resubmitting.` : error.message;
+    return new GatewayError(error.code, message, { ...error, status, retryable: false, invalidParams: details.invalidParams, invalidReason: details.invalidReason });
+  }
   return new GatewayError(error.code, error.message, { ...error, status, invalidParams: details.invalidParams, invalidReason: details.invalidReason });
 }
 

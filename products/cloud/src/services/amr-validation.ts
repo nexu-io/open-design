@@ -5,7 +5,8 @@ const FIELDS = new Set([
   'ratio', 'resolution', 'duration', 'generate_audio', 'images', 'videos', 'seed',
   'watermark', 'output_format', 'omni_reference_task_type', 'references', 'voice',
   'voice_id', 'speed', 'format', 'audio', 'image_asset_ids', 'pending_assets',
-  'draft_task_id', 'mask_asset_id', 'markup_asset_id', 'web_search', 'thinking_level',
+  'audios', 'dynamic_range', 'enhance_prompt', 'return_last_frame', 'negative_prompt',
+  'prompt_extend', 'draft', 'callback_url', 'draft_task_id', 'mask_asset_id', 'markup_asset_id', 'web_search', 'thinking_level',
 ]);
 
 function fieldName(raw: unknown): string | undefined {

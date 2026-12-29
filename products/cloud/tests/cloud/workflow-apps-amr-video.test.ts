@@ -70,3 +70,56 @@ test('ordinary video rejections keep the requested reference and never start a s
   );
   assert.deepEqual(calls, ['ordinary']);
 });
+
+for (const [source, caller, locked] of [
+  ['web', 'user', false],
+  ['Super Agent', 'own_agent', false],
+  ['ordinary drama', 'user', false],
+  ['template drama', 'user', true],
+  ['legacy external MCP', 'external_client', true],
+] as const) {
+  test(source + ' keeps its video policy on a recovered attempt', async () => {
+    const parsed = parseMediaGenerationInput({
+      ...job, caller, attemptNo: 2,
+      ...(source === 'template drama' ? { preserveVideoParameters: true } : {}),
+    });
+    const calls: Record<string, unknown>[] = [];
+    const gateway = new OpenDesignModelGateway({
+      apiUrl: 'https://amr.example.test', linkUrl: 'https://link.example.test',
+      fetcher: async (_, init) => {
+        calls.push(JSON.parse(String(init?.body)));
+        return calls.length === 1
+          ? Response.json({ error: 'invalid_request', issues: [{ path: 'generate_audio' }] }, { status: 400 })
+          : Response.json({ task_id: 'adapted' });
+      },
+    });
+    const submit = gateway.submitTask({ workspaceId: 'ws' }, {
+      ...job, inputs: [], preserveVideoParameters: parsed.preserveVideoParameters,
+    });
+    assert.equal(parsed.preserveVideoParameters, locked ? true : undefined);
+    // Neither a recovered job nor a new one may retry a different paid payload.
+    await assert.rejects(submit, { code: 'invalid_request', status: 400, invalidParams: ['generate_audio'] });
+    const base = { model: job.modelId, prompt: job.prompt };
+    assert.deepEqual(calls, [{ ...base, ...job.parameters }]);
+  });
+}
+
+test('locked video diagnostics expose only known fields from nested AMR issues', async () => {
+  const gateway = new OpenDesignModelGateway({
+    apiUrl: 'https://amr.example.test', linkUrl: 'https://link.example.test',
+    fetcher: async () => Response.json({
+      error: { code: 'invalid_request', issues: [
+        { path: 'images.0.asset_id' }, { path: ['duration'] }, { path: 'dynamic_range' },
+        { path: 'private', message: 'private' },
+      ] },
+    }, { status: 400 }),
+  });
+  await assert.rejects(
+    gateway.submitTask({ workspaceId: 'ws' }, { ...job, preserveVideoParameters: true }),
+    (error: Error) => {
+      assert.match(error.message, /images, duration, dynamic_range/);
+      assert.doesNotMatch(error.message, /private|asset_id/);
+      return true;
+    },
+  );
+});

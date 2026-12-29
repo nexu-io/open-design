@@ -160,6 +160,7 @@ export interface PlatformModelGateway {
   readonly mode: 'opendesign' | 'mock';
   resolveMediaSdk?(ctx: GatewayCallContext): Promise<boolean>;
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
+  estimateMedia?(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
   preflightReferences?(ctx: GatewayCallContext, input: GatewaySubmitInput, cachedCount?: number): Promise<void>;
   uploadReference(

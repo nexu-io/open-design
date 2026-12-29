@@ -637,6 +637,21 @@ export function runMediaGenerationPreflight(input: {
     let parameters = normalizeImagePixelSize(
       modelForValidation, input.parameters, hasInputRefs, !input.preserveExplicitParameters,
     );
+    let explicitParameters = input.parameters;
+    const nativeParameters = matchedCatalogModel?.nativeOptions?.parameters;
+    if (modelForValidation.modality === 'image' && parameters.n !== undefined
+      && isRecord(nativeParameters) && !Object.hasOwn(nativeParameters, 'n')) {
+      if (parameters.n !== 1) {
+        throw new CloudError('INVALID_ARGUMENT',
+          'This model supports one image per request. Omit parameters.n and request a new quote.', {
+            status: 400, applied: false, retryable: false, details: { invalidField: 'n' },
+          });
+      }
+      parameters = { ...parameters };
+      delete parameters.n;
+      explicitParameters = { ...input.parameters };
+      delete explicitParameters.n;
+    }
     function applyGrantLimits(candidate: Record<string, unknown>): Record<string, unknown> {
       if (!input.signup) return candidate;
       const { rule, consoleUrl } = input.signup;
@@ -664,7 +679,7 @@ export function runMediaGenerationPreflight(input: {
       && !/^(?:gpt-image-2\.6-|seedream-5\.(?:0(?:-(?:flash|pro))?|5)$)/.test(modelForValidation.modelId);
     if (isProfileDependentUnmatchedImage) {
       assertOpenDesignMediaRequestParameters(modelForValidation, parameters, prompt);
-      return preserveExplicit ? input.parameters : parameters;
+      return preserveExplicit ? explicitParameters : parameters;
     }
     const normalizedParameters = completeImageOutputProfile(modelForValidation, parameters, hasInputRefs);
     validateImageProfileWithGuidance({
@@ -679,7 +694,7 @@ export function runMediaGenerationPreflight(input: {
     applyGrantLimits(resolvedParams);
     validateGenerationOptions(modelForValidation, resolvedParams, hasInputRefs);
     assertOpenDesignMediaRequestParameters(modelForValidation, resolvedParams, prompt);
-    return preserveExplicit ? input.parameters : normalizedParameters;
+    return preserveExplicit ? explicitParameters : normalizedParameters;
   } catch (error) {
     emitPreflightFailure(tracking, error);
     if (isCloudError(error)) throw error;

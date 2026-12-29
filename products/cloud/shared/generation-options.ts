@@ -242,7 +242,7 @@ function parseProfileEnvelope(raw: unknown): PublishedImageProfiles | undefined 
   return { profiles, ...(def ? { default: def } : {}), ...(legacyAliases ? { legacyAliases } : {}) };
 }
 
-function exactOperationImageProfiles(model: Model, isEdit = false): PublishedImageProfiles | undefined {
+export function exactOperationImageProfiles(model: Model, isEdit = false): PublishedImageProfiles | undefined {
   if (!isOpenDesignMedia(model) || model.modality !== 'image' || !isRecord(model.nativeOptions?.profiles)) return undefined;
   const profiles = model.nativeOptions.profiles;
   return isEdit ? parseProfileEnvelope(profiles.edits) : parseProfileEnvelope(profiles.generations);
