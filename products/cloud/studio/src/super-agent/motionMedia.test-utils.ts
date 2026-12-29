@@ -1,3 +1,4 @@
+import * as v2 from '../motion/trackingV2';
 import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
@@ -5,6 +6,8 @@ import type { MediaTestHarness } from './ConversationStreamGameScaffoldGuard.tes
 
 export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, getContainer }: MediaTestHarness) {
   it('adds multiple library assets to the Motion media stack without duplicating an attached version or editing the prompt', async () => {
+    const clicks = vi.spyOn(v2, 'trackV2ElementClicked');
+    const views = vi.spyOn(v2, 'trackV2ElementViewed');
     const assets = ['cover', 'product', 'detail'].map(id => ({
       id, name: id + '.png', modality: 'image', currentVersionId: id + '-v1',
       versions: [{ id: id + '-v1', source: 'upload', mimeType: 'image/png', filename: id + '.png' }],
@@ -31,6 +34,14 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
       corner.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse', relatedTarget: list }));
     });
     expect(picker.hasAttribute('data-open')).toBe(false);
+    const tabs = getContainer().querySelectorAll<HTMLButtonElement>('.om-sa-motion-tab');
+    await act(async () => tabs[1].click());
+    const launch = clicks.mock.calls.find(([p]) => p.element === 'category_select');
+    expect(launch?.[0]).toMatchObject({ option_value: 'launch', position: 2 });
+    const traceId = launch?.[1]?.traceId;
+    expect(traceId).toBeTruthy();
+    expect(views.mock.calls.filter(([p]) => p.element === 'prompt' && p.template_id)).toHaveLength(4);
+    expect(views.mock.calls.some(([p]) => p.element === 'motion_media_preview')).toBe(false);
     await act(async () => corner.click());
     expect(picker.hasAttribute('data-open')).toBe(false);
     const choices = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
@@ -50,13 +61,29 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
     await act(async () => add.click());
     expect(picker.querySelectorAll('.om-sa-motion-media-thumb')).toHaveLength(3);
     expect(getContainer().querySelector('.om-sa-composer-editor')?.textContent).toBe(query);
+    expect(clicks.mock.calls.filter(([p]) => p.element === 'motion_media_add')).toHaveLength(1);
+    expect(clicks.mock.calls.find(([p]) => p.element === 'motion_media_source')?.[0].option_value).toBe('asset_library');
+    const previews = views.mock.calls.filter(([p]) => p.element === 'motion_media_preview');
+    expect(previews).toHaveLength(1);
+    expect(previews[0][1]?.traceId).toBe(traceId);
+    expect(previews[0][0].area).toBe('motion_media_asset_library');
+    await act(async () => tabs[2].click());
     await clickSend();
+    const submit = clicks.mock.calls.find(([p]) => p.element === 'motion_submit');
+    expect(submit?.[0]).toMatchObject({ option_value: 'social', area: 'motion_with_media' });
+    expect(submit?.[1]?.traceId).not.toBe(traceId);
+    expect(submit?.[1]?.clickId).toBeTruthy();
+    expect(sends[0].meta?.turnRequestId).toBe(submit?.[1]?.clickId);
+    clicks.mockRestore();
+    views.mockRestore();
     expect(sends[0].meta?.overrideAttachments).toEqual(assets.map(asset =>
       expect.objectContaining({ id: asset.id, kind: 'asset', versionId: asset.currentVersionId }),
     ));
   });
 
   it.each([false, true])('keeps Motion uploads out of the prompt and sends only retained media (guest preview: %s)', async guest => {
+    const views = vi.spyOn(v2, 'trackV2ElementViewed');
+    const previews = () => views.mock.calls.filter(([p]) => p.element === 'motion_media_preview');
     const uploaded: string[] = [];
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation(file => 'blob:' + (file as File).name);
     const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -90,6 +117,7 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
       const upload = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Upload files')!;
       await act(async () => upload.click());
       expect(chooseFiles).toHaveBeenCalledOnce();
+      expect(previews()).toHaveLength(0);
       Object.defineProperty(input, 'files', { value: files });
       await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
       await flush();
@@ -107,6 +135,9 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
       }
       await clickSend();
       expect(uploaded).toEqual(guest ? ['second.png'] : ['first.png', 'second.png']);
+      expect(previews()).toHaveLength(1);
+      expect(previews()[0][0].area).toBe('motion_media_local_upload');
+      expect(JSON.stringify(previews())).not.toContain('.png');
       expect(sends[0].text).toBe(query);
       expect(sends[0].meta?.overrideAttachments).toEqual([expect.objectContaining({ title: 'second.png' })]);
     } finally {
@@ -116,6 +147,7 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
           setCachedCloudDisklessMode(null);
         });
       }
+      views.mockRestore();
       createUrl.mockRestore();
       revokeUrl.mockRestore();
     }

@@ -1114,7 +1114,7 @@ export function trackV2ElementViewedWithEntryId(
 
 export function trackV2ElementClicked(
   props: V2ElementClickedProps,
-  ctx?: V2ClientEventContext,
+  ctx?: V2ClientEventContext & { clickId?: string },
 ): V2TrackStatus {
   if (!isTrackingV2Active()) return 'disabled';
   const resolvedScene = props.scene ?? (props.page === activePage ? activePageScene : undefined);
@@ -1142,7 +1142,7 @@ export function trackV2ElementClicked(
   } else if (props.entry_id) {
     clean.entry_id = sanitizeV2EntityId(props.entry_id);
   }
-  return enqueueV2Event('element_clicked', clean, { ctx });
+  return enqueueV2Event('element_clicked', clean, { ctx, eventId: sanitizeV2Uuid(ctx?.clickId) });
 }
 
 export function trackV2SearchFinished(
