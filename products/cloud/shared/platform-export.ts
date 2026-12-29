@@ -1,4 +1,5 @@
-import { agentConnectionGuideUrl, isCloudIntegration, isStreamableHttpTransport, setupGuideUrl, type IntegrationInfo, type PartialIntegrationHint } from './integration.ts';
+import type { IntegrationInfo } from './integration.ts';
+import { agentConnectionGuideUrl, isCloudIntegration, isStreamableHttpTransport, setupGuideUrl, type PartialIntegrationHint } from './integration-info.ts';
 import { projectAgentContext, type ProjectAgentInfo } from './project-agent-prompt.ts';
 
 /** Editorial starting points, not platform upload limits or encoder presets. */

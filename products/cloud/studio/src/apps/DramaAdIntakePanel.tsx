@@ -10,6 +10,7 @@ import { MAX_BATCH_ITEMS, type DramaAdCostEstimate, type WorkflowAppRunMode } fr
 import { Select, type SelectOption } from '../components/ui/Select';
 import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
 import { Tooltip } from '../components/ui/Tooltip';
+import { useUnsentContent } from '../motion/unsentContent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import type { CloudAccountSummary } from '../motion/AccountSettings';
@@ -238,6 +239,7 @@ export function DramaAdIntakePanel({
 }: DramaAdIntakePanelProps) {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  useUnsentContent(() => Boolean(adaptationNote.trim()) || drafts.some(item => item.script.trim() || item.title.trim()));
   const noteAreaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const summaryId = useId();

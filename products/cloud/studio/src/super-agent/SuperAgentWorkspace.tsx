@@ -151,7 +151,7 @@ import { notifyAgentsChanged, useLocalAgents } from '../motion/useLocalAgents';
 import type { FableAgentSelectionMatch } from '../motion/model-hubs/fableCollection';
 import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { useInstantStarterPreview } from './useInstantStarterPreview';
-import { loadLastCloudModel, saveLastCloudModel, savedPermissionMode, savePermissionMode, useFollowUpBehavior } from '../utils/superAgentPreferences';
+import { loadLastCloudModel, saveLastCloudModel, useFollowUpBehavior } from '../utils/superAgentPreferences';
 import { useBackgroundTasksPolling, useOptionalAgentTasks } from './AgentTasksContext';
 import { upsertChatSummary } from './chatSummaryHelpers';
 import { ConversationSidebar } from './ConversationSidebar';
@@ -722,7 +722,6 @@ export function SuperAgentWorkspace({
   onOpenModelSettings,
   onOpenProviderSettings,
   onOpenAccountSettings,
-  onOpenMcp,
   externalGameRemixSeed = null,
   externalSelectionSeed = null,
 }: {
@@ -765,7 +764,7 @@ export function SuperAgentWorkspace({
   onOpenModelSettings?: () => void;
   onOpenProviderSettings?: (provider?: string, entryFrom?: ProviderSetupEntry) => void;
   onOpenAccountSettings?: () => void;
-  onOpenMcp: () => void;
+  onOpenMcp?: () => void;
   externalGameRemixSeed?: { id: number; game: GameCard } | null;
   externalSelectionSeed?: {
     id: number;
@@ -944,10 +943,9 @@ export function SuperAgentWorkspace({
     showToast(outcome.message, 'info', 'feedback');
   }, [active, externalSelectionSeed, agentDir, agents, showToast, t]);
   const preflightCheckedRef = useRef(false);
-  const [permissionMode, setPermissionMode] = useState<SuperAgentPermissionMode>(() => savedPermissionMode());
   const [followUpBehavior] = useFollowUpBehavior();
   const isCloudMode = useCloudDisklessMode();
-  const effectivePermissionMode: SuperAgentPermissionMode = (isCloudMode || selection.runtimeId === PILOT_RUNTIME_ID) ? 'auto' : permissionMode;
+  const effectivePermissionMode: SuperAgentPermissionMode = 'auto';
 
   const [narrowWindow, setNarrow] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -1568,7 +1566,6 @@ export function SuperAgentWorkspace({
     } else {
       setConversations(prev => upsertChatSummary(prev, next));
     }
-    setPermissionMode(next.permissionMode);
 
     if (isInitialLoad && next.messages.length > 0) {
       setSelection({
@@ -2062,7 +2059,7 @@ export function SuperAgentWorkspace({
       ...(runtimeId ? { runtimeId } : {}),
       engine,
       model: createModel,
-      permissionMode: init?.permissionMode ?? ((isCloudMode || runtimeId === PILOT_RUNTIME_ID) ? 'auto' : permissionMode),
+      permissionMode: init?.permissionMode ?? effectivePermissionMode,
       ...(init?.intent ? { intent: init.intent } : {}),
       ...(init?.title ? { title: init.title } : {}),
       ...(init?.initialArtifact ? { initialArtifact: init.initialArtifact } : {}),
@@ -2081,7 +2078,7 @@ export function SuperAgentWorkspace({
     markMaterializedInPlace(conversation.id);
     onChatIdChangeRef.current(conversation.id, true);
     return conversation;
-  }, [selection.runtimeId, selection.engine, turnModel, permissionMode, isCloudMode, applyChatSnapshot, upsertGlobalConversation, setConversations]);
+  }, [selection.runtimeId, selection.engine, turnModel, effectivePermissionMode, applyChatSnapshot, upsertGlobalConversation, setConversations]);
 
   const applyPendingHandoff = useCallback(() => {
     if (!active || handoffDeferred) return;
@@ -2195,7 +2192,7 @@ export function SuperAgentWorkspace({
     if (!payload.gameBriefRequestId && (payload.prompt.trim() || payload.mode || mergedAttachments.length > 0 || payload.initialArtifact)) {
       showToast(t('Loaded into Super Agent'), 'info', 'feedback');
     }
-  }, [active, handoffDeferred, chatId, composerScopeKey, attachments, requestedDesignProjectId, requestedTvCanvas, opentvCloudEnabled, selection.runtimeId, selection.engine, selection.model, permissionMode, applyChatSnapshot, cancelPendingVisualPreviewProbe, createChat, showToast, t]);
+  }, [active, handoffDeferred, chatId, composerScopeKey, attachments, requestedDesignProjectId, requestedTvCanvas, opentvCloudEnabled, selection.runtimeId, selection.engine, selection.model, effectivePermissionMode, applyChatSnapshot, cancelPendingVisualPreviewProbe, createChat, showToast, t]);
 
   // `/agent?prompt=…` (from an external Agent or a share page): queue it as a
   // new-chat handoff, prefilled but not sent, and drop it from the address bar.
@@ -2241,7 +2238,6 @@ export function SuperAgentWorkspace({
     setBlankResetSeq(seq => seq + 1);
     resetViewerState((activeChat?.artifacts ?? []).filter(item => item.kind === 'game-project').map(item => item.id));
     setActiveChat(null);
-    setPermissionMode(savedPermissionMode());
     // A new cloud conversation starts on the user's last pick, not the model of the conversation just viewed.
     const pilot = selection.runtimeId === PILOT_RUNTIME_ID ? availableRuntimes.find(item => item.id === PILOT_RUNTIME_ID) : undefined;
     const cloudModel = pilot ? preferredCloudModel(pilot, selection.engine, lastCloudModel) : undefined;
@@ -2308,19 +2304,6 @@ export function SuperAgentWorkspace({
       showToast(t('Conversation deleted'), 'info', 'feedback');
     } catch (error) {
       showToast(error instanceof Error ? error.message : t('Could not delete conversation'));
-    }
-  };
-
-  const handleChangePermissionMode = async (nextMode: SuperAgentPermissionMode) => {
-    setPermissionMode(nextMode);
-    savePermissionMode(nextMode);
-    if (!activeChat) return;
-    const targetId = activeChat.id;
-    try {
-      const updated = await updateSuperAgentChat(targetId, { permissionMode: nextMode });
-      applyChatUpdate(updated.conversation);
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : t('Could not update approval mode'));
     }
   };
 
@@ -2571,9 +2554,6 @@ export function SuperAgentWorkspace({
     beginSending();
     try {
       const result = await approveSuperAgentAction(activeChat.id, approvalId, accepted, alwaysAllow);
-      if (accepted && alwaysAllow) {
-        setPermissionMode('auto');
-      }
       applyChatSnapshot(result.conversation, false);
     } catch (error) {
       showToast(error instanceof Error ? error.message : t('Approval failed'));
@@ -5110,8 +5090,7 @@ export function SuperAgentWorkspace({
           if (onOpenGameStudio) {
             onOpenGameStudio(projectId);
           } else {
-            void gameApi.catalog().then(res => {
-              const found = res.games?.find(item => item.id === projectId);
+            void gameApi.lookup(projectId).then(found => {
               if (found) void handlePlayGame(found);
             }).catch(() => {});
           }
@@ -5261,7 +5240,6 @@ export function SuperAgentWorkspace({
             }}
             onRenameChat={title => (activeChat ? handleRename(activeChat.id, title) : undefined)}
             onChangeSelection={handleChangeSelection}
-            onChangePermissionMode={mode => void handleChangePermissionMode(mode)}
             onSend={handleSend}
             {...instant.streamProps}
             onUpdateQueued={handleUpdateQueued}
@@ -5298,7 +5276,6 @@ export function SuperAgentWorkspace({
             onOpenGameStudio={onOpenGameStudio ? () => onOpenGameStudio() : undefined}
             onOpenModelHub={onOpenModelHub}
             homeTemplates={homeTemplates && <SectionErrorBoundary section="super-agent-home-templates">{homeTemplates}</SectionErrorBoundary>}
-            onOpenMcp={onOpenMcp}
             onError={message => showToast(message)}
           />
         </div>

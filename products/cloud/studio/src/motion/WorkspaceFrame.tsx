@@ -96,6 +96,7 @@ import { isWorkspacePageOpen, resolveNavTrackingPage, resolveRouteArrival, resol
 import { V2RouteContext, type V2RouteContextValue } from '../router/V2RouteContext';
 import { RouteViewport } from '../router/RouteViewport';
 import { OverlayLayer } from '../router/OverlayLayer';
+import { SignoutConfirmation } from './SignoutConfirmation';
 import { EntitlementModalHost } from './EntitlementModalHost';
 import { SourceUpdateNotice } from './SourceUpdateNotice';
 import { hasEntitlementModalListeners, openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
@@ -180,6 +181,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const editorRoute = !settings && !pageOpen;
   const lastExplore = useRef({ community: page.community, medium: page.medium });
   if (page.explore) lastExplore.current = { community: page.community, medium: page.medium };
+  // Keep the hidden composer in its conversation scope while Settings has no chat ID.
   const lastAgentChat = useRef<string | null>(page.superAgentChat);
   if (page.superAgent) lastAgentChat.current = page.superAgentChat ?? null;
   const agentRouteSnapshot = useRef({ page, templatesPage, gameStudioEnabled, designStudioEnabled, opendesignCloudEnabled, opentvCloudEnabled });
@@ -1356,15 +1358,13 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   return <AgentTasksProvider activeChatId={page.superAgent ? page.superAgentChat : null}>
     <V2RouteContext.Provider value={v2RouteContextValue}>
     <WorkspaceChromeContext.Provider value={value}>
+    <SignoutConfirmation>
     {cloudWeb && <WorkspaceGoogleOneTap
-      bfBannerVisible={bfBannerVisible}
-      hostChrome={hostChrome}
+      bfBannerVisible={bfBannerVisible} hostChrome={hostChrome}
       stayOnPage={() => Boolean(editorActive || page.motion || page.shortDrama || page.gameId || page.superAgent || page.studio || page.designScene || page.designProject || page.specialty || page.cinemaLanding || page.scenario || page.scenarioHub || page.workflowApps || (page.explore && hasPreservedUnsavedDraft(null, readAuthPendingDraft())))}
       onPromptSettled={setOneTapSettled}
-      showToast={navigationToast.showToast}
-      dismissToast={navigationToast.dismissToast}
+      showToast={navigationToast.showToast} dismissToast={navigationToast.dismissToast}
     />}
-
     <StudioToastViewport {...navigationToast} />
     <StudioConnectionToast reconnecting={reconnecting} />
     {isDesktopApp() && <Suspense fallback={null}><LazyDesktopUpdatePrompt /></Suspense>}
@@ -1492,7 +1492,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       ) : null}>
       <MediaTabsHost.Provider value={mediaTabsHost}>
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
-        page={page}
+        page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}
         projectId={projectId}
         source={source}
@@ -1566,6 +1566,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         </Suspense>
       </OptionalModalErrorBoundary>
     )}
+  </SignoutConfirmation>
   </WorkspaceChromeContext.Provider>
   </V2RouteContext.Provider>
   </AgentTasksProvider>;

@@ -28,11 +28,13 @@ function gameBookmark(id: string, lookup: (publication: string | null) => Respon
     vi.unstubAllGlobals();
   });
   const reads: (string | null)[] = [];
+  const details: (string | null)[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), location.href);
     if (url.pathname === `/cloud-api/games/${id}/card`) {
       const publication = url.searchParams.get('templatePublicationId');
       reads.push(publication);
+      details.push(url.searchParams.get('details'));
       return lookup(publication);
     }
     if (url.pathname === '/cloud-api/games') return Response.json({ games: [card(id, latest)], counts: { all: 1 }, total: 1, nextOffset: null });
@@ -46,7 +48,7 @@ function gameBookmark(id: string, lookup: (publication: string | null) => Respon
         onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
     </I18nProvider>);
   });
-  return { render, reads, frame: () => container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe') };
+  return { render, reads, details, frame: () => container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe') };
 }
 
 function card(id: string, publication: string) {
@@ -75,7 +77,7 @@ it.each(['unknown slug', 'missing publication', 'wrong publication', 'wrong game
 
 it('loads the latest publication when the same game loses its bookmark pin', async () => {
   const id = 'trial-lantern';
-  const { render, reads, frame } = gameBookmark(id, publication => Response.json(card(id, publication ?? latest)));
+  const { render, reads, details, frame } = gameBookmark(id, publication => Response.json({ ...card(id, publication ?? latest), playDetails: true }));
   await render(true, pin);
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(frame()?.src).toContain(`templatePublicationId=${pin}`);
@@ -84,5 +86,19 @@ it('loads the latest publication when the same game loses its bookmark pin', asy
   expect(reads).toEqual([pin]);
   await render(true);
   expect(reads).toEqual([pin, null]);
+  expect(details).toEqual(['play', 'play']);
   expect(frame()?.src).toContain(`templatePublicationId=${latest}`);
+});
+
+it.each([false, true])('avoids repeated lookups for a bundle without remix (confirmed: %s)', async confirmed => {
+  const id = 'trial-lantern';
+  const { render, reads } = gameBookmark(id, publication => Response.json({
+    ...card(id, publication ?? latest), remix: undefined, description: 'CMS', controls: 'Tap',
+    playDetails: confirmed || undefined,
+  }));
+  await render(true);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  await render(false);
+  await render(true);
+  expect(reads).toEqual(confirmed ? [null] : [null, latest]);
 });

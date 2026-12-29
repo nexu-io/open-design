@@ -1,5 +1,6 @@
 import type { GalleryTemplate } from '../../../shared/catalog';
-import { templatePrompt, type IntegrationInfo } from '../../../shared/integration';
+import type { IntegrationInfo } from '../../../shared/integration';
+import { templatePrompt } from '../../../shared/integration-template';
 import { withTemplateAttribution } from '../../../shared/template-prompts';
 import type { Locale, useI18n } from '../i18n/I18n';
 import { copyTextWithMethod } from '../utils/clipboard';
