@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import {
@@ -75,6 +75,18 @@ export function PersonalAgentSchedulesView({
   const [cadence, setCadence] = useState<PersonalAgentScheduleCadence>('daily');
   const [kind, setKind] = useState<PersonalAgentScheduleKind>('briefing');
   const [submitting, setSubmitting] = useState(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const filters = filtersRef.current;
+    if (!filters || filters.scrollWidth <= filters.clientWidth) return;
+    const selected = filters.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!selected) return;
+    const bounds = filters.getBoundingClientRect();
+    const tab = selected.getBoundingClientRect();
+    if (tab.left < bounds.left) filters.scrollLeft += tab.left - bounds.left;
+    else if (tab.right > bounds.right) filters.scrollLeft += tab.right - bounds.right;
+  }, [filterTab, activeCount, pausedCount, completedCount]);
 
   const addedPresetIds = useMemo(
     () => new Set(schedules.map((s) => s.presetId).filter((x): x is string => Boolean(x))),
@@ -155,7 +167,7 @@ export function PersonalAgentSchedulesView({
         {cloudNotice}
 
         <div className="om-pa-view-head">
-          <div className="om-pa-filter-pills" role="tablist" aria-label={t('Follow up')}>
+          <div ref={filtersRef} className="om-pa-filter-pills" role="tablist" aria-label={t('Follow up')}>
             {([
               { id: 'suggested', label: t('Suggested'), count: RECOMMENDED_SCHEDULE_PRESETS.length },
               { id: 'active', label: t('In progress'), count: activeCount },

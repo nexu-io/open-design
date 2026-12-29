@@ -13,6 +13,7 @@
 }
 
 .om-pa-stage {
+  --om-pa-composer-max-width: 620px;
   position: relative;
   container-type: inline-size;
   display: flex;
@@ -448,10 +449,6 @@
 
 .om-pa-msg:has(.om-sa-md-table-wrap, .om-pa-artifacts) {
   width: 100%;
-}
-
-.om-pa-msg[data-role='assistant'] {
-  padding-inline-start: 0;
 }
 
 .om-pa-msg[data-role='assistant'][data-grouped-prev='true'],
@@ -1256,7 +1253,7 @@
 .om-pa-composer-anchor {
   position: relative;
   width: 100%;
-  max-width: min(880px, 100%);
+  max-width: var(--om-pa-composer-max-width);
   margin: 0 auto;
   pointer-events: auto;
 }

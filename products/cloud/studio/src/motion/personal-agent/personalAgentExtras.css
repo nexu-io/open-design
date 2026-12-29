@@ -868,7 +868,7 @@
   font-size: var(--motion-text-md);
   line-height: 1.35;
   color: var(--motion-muted);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 @keyframes om-pa-bubble-enter {
@@ -1215,7 +1215,7 @@
   flex-direction: column;
   gap: var(--motion-space-8);
   width: 100%;
-  max-width: 620px;
+  max-width: var(--om-pa-composer-max-width);
   padding: var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-xl);
