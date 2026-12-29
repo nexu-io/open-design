@@ -379,6 +379,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     ['Check the price before generating', 'Use openmotion_media_use action=models to pick a video model. With action=estimate, price a 5-second sunset clip at 720p. Show the settings, quantity, USD total and any expiry. Do not generate.'],
     ['Generate visual assets', 'List image models and use action=estimate for one editorial hero image. Show me the price and wait for my approval before generating and saving it to Assets. If it expires or settings change, quote again and ask again. On quote_unavailable, tell me and stop. Never assume it is free.'],
     [hostedDesignImport.title, hostedDesignImport.prompt],
+    ['Upload a local image', 'Upload my local cover.png to workspace Assets and return its assetId and versionId.'],
   ] as const;
 
   beforeEach(() => {
@@ -575,6 +576,9 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(faq?.textContent).toContain('open your project in OpenDesign Studio and review the current save on the right');
     expect(faq?.textContent).toContain('If your Agent cannot open a browser, it gives you a clickable Studio link');
     expect(faq?.textContent).toContain('Saving and previewing are private');
+    expect(faq?.textContent).toContain('assets:write');
+    expect(faq?.textContent).toContain('16 MiB');
+    expect(faq?.textContent).toContain('confirm_upload');
     expect(faq?.textContent).toContain('check or retrieve saved results in Assets');
     expect(faq?.textContent).toContain(hostedDesignImport.help);
     expect(faq?.textContent).not.toContain('pause the batch');

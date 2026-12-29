@@ -176,6 +176,7 @@ export interface CompleteMultipartTicketResponse {
 }
 
 export interface ConfirmUploadTicketInput {
+  mcpImage?: boolean;
   name?: string;
   parentVersionId?: string;
   requestId?: string;
@@ -1393,6 +1394,9 @@ export class AssetLibraryService {
     if (!ticket) {
       throw new CloudError('NOT_FOUND', 'Upload ticket not found', { status: 404, applied: false });
     }
+    if (ticket.resultPayload?.mcpImage === true) {
+      throw new CloudError('FORBIDDEN', 'Abort this upload through MCP.', { status: 403 });
+    }
     if (
       ticket.userId &&
       ticket.userId !== ctx.userId &&
@@ -1404,21 +1408,19 @@ export class AssetLibraryService {
         applied: false,
       });
     }
-    if (ticket.state === 'committed') {
-      return { uploadId: ticket.id, aborted: false };
-    }
-
     assertTenantScopedKey(ctx.workspaceId, ticket.s3StagingKey);
+    const [aborted] = await this.db.update(uploadTickets)
+      .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
+      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, ctx.workspaceId),
+        eq(uploadTickets.state, 'issued')))
+      .returning({ id: uploadTickets.id });
+    if (!aborted) return { uploadId: ticket.id, aborted: false };
+
     const mp = ticket.resultPayload as { mode?: string; s3UploadId?: string } | null;
     if (mp?.mode === 'multipart' && typeof mp.s3UploadId === 'string' && this.storage.abortMultipartUpload) {
       await this.storage.abortMultipartUpload(ticket.s3StagingKey, mp.s3UploadId).catch(() => {});
     }
     await this.storage.deleteObject(ticket.s3StagingKey).catch(() => {});
-
-    await this.db
-      .update(uploadTickets)
-      .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
-      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, ctx.workspaceId)));
 
     return { uploadId: ticket.id, aborted: true };
   }
@@ -1454,6 +1456,11 @@ export class AssetLibraryService {
     }
     const ticket = initialRows[0];
 
+    if (ticket.resultPayload?.mcpImage === true && (!input.mcpImage || ticket.userId !== ctx.userId ||
+        (ticket.state === 'issued' && ticket.resultPayload.phase !== 'ready'))) {
+      throw new CloudError('FORBIDDEN', 'Only the issuing MCP user can confirm a completed image upload.', { status: 403 });
+    }
+
     // Enforce ticket creator ownership unless caller is a workspace admin/owner.
     if (
       ticket.userId &&
@@ -1487,6 +1494,13 @@ export class AssetLibraryService {
       };
     }
 
+    if (ticket.state === 'failed') {
+      throw new CloudError('INVALID_ARGUMENT', ticket.error ?? 'Upload ticket has already failed', {
+        status: 400,
+        applied: false,
+      });
+    }
+
     if (ticket.state === 'expired' || ticket.expiresAt.getTime() <= Date.now()) {
       await this.db
         .update(uploadTickets)
@@ -1501,13 +1515,6 @@ export class AssetLibraryService {
       throw new CloudError('INVALID_ARGUMENT', 'Upload ticket has expired', { status: 410, applied: false });
     }
 
-    if (ticket.state === 'failed') {
-      throw new CloudError('INVALID_ARGUMENT', ticket.error ?? 'Upload ticket has already failed', {
-        status: 400,
-        applied: false,
-      });
-    }
-
     assertTenantScopedKey(ctx.workspaceId, ticket.s3StagingKey);
     const stagedHead = await this.storage.headObject(ticket.s3StagingKey);
     if (!stagedHead || stagedHead.contentLength <= 0) {
@@ -1515,6 +1522,10 @@ export class AssetLibraryService {
         status: 400,
         applied: false,
       });
+    }
+    if (input.mcpImage && (stagedHead.contentLength !== Number(ticket.maxBytes) ||
+        stagedHead.contentType !== ticket.expectedMimeType)) {
+      throw new CloudError('INVALID_ARGUMENT', 'Staged image size or content type changed.', { status: 400 });
     }
     if (stagedHead.contentLength > Number(ticket.maxBytes) || stagedHead.contentLength > MAX_ASSET_BYTES) {
       throw new CloudError('INVALID_ARGUMENT', 'Staged upload object exceeds declared byte limit', {
@@ -1638,6 +1649,7 @@ export class AssetLibraryService {
         jobId: txOutcome.jobId,
         workspaceId: ctx.workspaceId,
         uploadId: txOutcome.ticket.id,
+        ...(txOutcome.ticket.resultPayload?.mcpImage === true ? { mcpImage: true as const } : {}),
         userId: ctx.userId,
         ...(ctx.amrWorkspaceMemberId ? { ownerMemberId: ctx.amrWorkspaceMemberId } : {}),
         purpose: txOutcome.ticket.purpose,
@@ -1667,7 +1679,7 @@ export class AssetLibraryService {
         .where(and(eq(jobs.id, txOutcome.jobId), eq(jobs.workspaceId, ctx.workspaceId)));
       await this.db
         .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'issued', resultPayload: null, updatedAt: new Date() }))
+        .set(asUpdate(uploadTickets, { state: 'issued', resultPayload: input.mcpImage ? ticket.resultPayload : null, updatedAt: new Date() }))
         .where(and(eq(uploadTickets.id, uploadId), eq(uploadTickets.workspaceId, ctx.workspaceId)));
       throw error;
     }

@@ -52,7 +52,7 @@ Use the same management credential with `GET /motion-api/mcp/tokens` to list tok
 
 ### Hosted OpenGame
 
-Open **MCP · Connect Agent** in Studio to connect an external client to the hosted `/mcp` endpoint using Streamable HTTP. The public `/connect/integration` route provides connection metadata. Authorize the client in your workspace. OAuth uses `mcp:tools` for the connection, `projects:read` and `projects:write` for project access, and `assets:read` and `media:generate` for media. If you connected before game access was available, authorize again to grant the project scopes. Run `tools/list` to see the tools available to your client.
+Open **MCP · Connect Agent** in Studio to connect an external client to the hosted `/mcp` endpoint using Streamable HTTP. The public `/connect/integration` route provides connection metadata. Authorize the client in your workspace. OAuth uses `mcp:tools` for the connection, `projects:read` and `projects:write` for project access, and `assets:read` and `media:generate` for media, plus `assets:write` for local image uploads. If you connected before game access was available, authorize again to grant the project scopes. Run `tools/list` to see the tools available to your client.
 
 | Tool | Supported actions |
 | --- | --- |
@@ -65,7 +65,7 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_present` | Use `studio="game"` or `"design"`, `target="share"`, and `projectId` to manage a public link. Supply `versionId` only for `action="publish"`. The other actions are `status`, `stop`, and `resume`. |
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
 | `openmotion_media_use` | `inspect`, `reference`, `models`, `estimate` (read-only) |
-| `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
+| `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume`, `prepare_upload`, `confirm_upload`, `abort_upload` |
 | `get_balance_and_plans` | Read-only check of current OpenDesign plan, spendable USD balance, multimodal entitlement, and available upgrade/top-up options (`assets:read`). |
 | `create_topup_checkout` | Mint a workspace-bound 15-minute signed checkout shortlink and localized USD billing card for plan upgrade or pay-as-you-go top-up (`assets:read`). |
 
@@ -90,6 +90,14 @@ The quote accepts the following settings when supported by the selected model. T
 Omit `generate_audio` when toggle support is unknown. Both explicit values require support. If a provider rejects video settings, external MCP generation stops without resubmitting different settings. Check the job with `openmotion_assets_use(action="status")` for the rejected field when available. Balance and checkout cards show general examples. Use the quote for the specific request.
 
 Before paid generation, show the user the price and settings and wait for explicit approval. Requote and ask again if the quote expires or the settings, prompt, model or references change. On `quote_unavailable`, explain that the price is unknown and stop. Never assume generation is free. Check the model catalog before trying another quote. The client follows this approval flow. The generation API does not enforce it.
+
+To upload a local image, ask “Upload my local cover.png to workspace Assets and return its assetId and versionId.” An editor or higher needs a writable workspace and `mcp:tools` plus `assets:write`. Existing connections keep their scopes. Authorize again for uploads. Use PNG, JPEG, static WebP or GIF (up to 120 frames), with at most 64 million pixels across all frames and 16 MiB per file. Images in team workspaces are visible to the team by default. Uploads use workspace storage and cost no generation credits.
+
+1. Call `openmotion_assets_use` with `action=prepare_upload`, a stable `requestId`, the basename `filename`, `mimeType`, exact `sizeBytes` and lowercase hex `sha256`. Changed parameters require a new ID.
+2. For `issued`, PUT raw bytes to `uploadUrl` with the returned headers within five minutes. Finish sending the body in 60 seconds. On HTTP 429, retry the same PUT before expiry. Keep the one-time authorization header private. Never forward the MCP token. If a sandbox blocks networking, ask for permission for this upload only or upload in Studio Assets. Preparing again replaces an unused credential without extending expiry.
+3. For `ready`, call `confirm_upload` with `uploadId` and the original `requestId`. Repeat while queued or processing. Only `committed` returns the saved `assetId` and `versionId`. This does not edit a project. If interrupted before confirmation, call `abort_upload` with both IDs. After failure, abort or expiry, start with a fresh request ID.
+
+Each API process can buffer four image PUTs at once (64 MiB of raw image data). HTTP 429 here signals local memory pressure before the upload ticket is claimed. The same credential remains usable until claimed or expired. Retry with backoff before expiry. This limit provides no per-user fairness or shared quota across replicas. PostgreSQL coordinates the single-use ticket across replicas.
 
 For media generation, use a stable `requestId` for each asset. A queued job only confirms submission. Poll `openmotion_assets_use` with `action=status` and the original `jobId` before starting another batch. Check `job.state` and `job.errorCode` even when the tool call succeeds. If `error.stopBatch` is true or `error.code` or `job.errorCode` is `insufficient_balance`, pause new submissions and ask the user to check available credits. Keep tracking jobs already submitted. Do not retry automatically. If the user explicitly asks to generate again after resolving the balance issue, use a new `requestId`. Reusing the original `requestId` returns the failed job.
 

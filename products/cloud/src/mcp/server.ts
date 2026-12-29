@@ -3,6 +3,7 @@ import { htmlPublishTool, htmlWorkflow } from '../../shared/html-community-mcp.t
 import { isHtmlCommunityPublishCall } from './html-community-tools.ts';
 import { publicToolName } from '../../shared/public-names.mjs';
 import { publishApprovalMcpResult, publishApprovalRetry } from '../../shared/mcp-publish-approval.ts';
+import { imageUploadBranches, imageUploadFields } from '../../shared/mcp-image-upload.ts';
 import { externalBillingTools, externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
@@ -120,9 +121,9 @@ const mediaToolDefinitions = externalMediaTools.map(({ name, description, action
     .filter(([key]) => fields.includes(key)));
   const inputSchema = {
     type: 'object', required: ['action'], additionalProperties: false,
-    properties: { action: { enum: actions }, ...properties },
+    properties: { action: { enum: actions }, ...properties, ...(name === assetUseTool.name ? imageUploadFields : {}) },
     ...(name === assetUseTool.name ? {
-      oneOf: assetUseTool.inputSchema.oneOf.filter(branch => actions.includes(branch.properties.action.enum[0])),
+      oneOf: [...assetUseTool.inputSchema.oneOf.filter(branch => actions.includes(branch.properties.action.enum[0])), ...imageUploadBranches],
     } : {}),
   };
   const annotations = name === 'openmotion_media_use'
@@ -136,7 +137,7 @@ function discoverExternalTools(auth: AuthContext, htmlAgent: boolean) {
   const assetsRead = hasScope(auth, 'assets:read');
   return [
     ...mediaToolDefinitions.filter(tool => assetsRead
-      || (tool.name === assetUseTool.name && hasScope(auth, 'media:generate'))),
+      || (tool.name === assetUseTool.name && (hasScope(auth, 'media:generate') || hasScope(auth, 'assets:write')))),
     ...(assetsRead ? externalBillingTools : []),
     ...externalGameTools.filter(tool => canDiscoverExternalGameTool(auth, tool.name)),
     ...(canDiscoverExternalSocialCatalogTool(auth) ? [externalSocialCatalogTool] : []),

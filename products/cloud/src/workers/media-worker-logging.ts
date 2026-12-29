@@ -1,3 +1,4 @@
+import { reconcileUploadDeliveries, type UploadDeliveryDeps } from './upload-delivery.ts';
 import type { NodeLensClient } from '@powerformer/lens/node';
 import { DelayedError, type Job, type Worker } from 'bullmq';
 import { sanitizeV2UpstreamErrorCode } from '../../tracking/v2/contract.ts';
@@ -6,11 +7,11 @@ import { isCloudError } from '../contracts/errors.ts';
 import { QUEUE_NAMES } from '../contracts/jobs.ts';
 import type { Database } from '../db/client.ts';
 import type { Logger } from '../infra/logger.ts';
-import { extractTraceCarrier } from '../infra/queues.ts';
-import type { RedisEventBus } from '../infra/redis.ts';
+import { extractTraceCarrier, trackUploadDelivery, uploadDelivery, validateMediaIngestPayload } from '../infra/queues.ts';
 import { instrumentBullMqWorker } from '../observability/metrics.ts';
 import { finalizeStalledMediaGenerateRow } from '../services/media-job-telemetry.ts';
 import { GatewayError } from '../services/model-gateway.ts';
+import { settleMediaImportFailure } from './media-import-failure.ts';
 import { TerminalMediaJobError } from './media-job-failure.ts';
 
 type FailedJob = Pick<Job, 'id' | 'name'> & { data?: unknown };
@@ -78,10 +79,21 @@ export function runWorkerJobWithLens<T>(
   });
 }
 
+// BullMQ emits active before the processor runs and failed only after the
+// token-checked moveToFailed. A stalled job may never have run the processor.
+async function finalizeUploadFailure(deps: UploadDeliveryDeps, job: Job, error: Error) {
+  const claimToken = uploadDelivery(job.data)?.claimToken;
+  if (!claimToken) return reconcileUploadDeliveries(deps, job.id);
+  const cause = error instanceof TerminalMediaJobError && error.cause instanceof Error ? error.cause : error;
+  await settleMediaImportFailure({ ...deps, claimToken }, validateMediaIngestPayload('upload_commit', job.data), cause);
+}
+
 export function attachMediaWorkerFailureHandlers(params: {
   readonly workers: readonly Worker[];
+  readonly storage: UploadDeliveryDeps['storage'];
+  readonly queues: UploadDeliveryDeps['queues'];
   readonly db: Database;
-  readonly eventBus: RedisEventBus;
+  readonly eventBus: UploadDeliveryDeps['eventBus'];
   readonly cloudTracking?: CloudTrackingHandle;
   readonly logger: Logger;
   readonly lens?: NodeLensClient;
@@ -90,21 +102,25 @@ export function attachMediaWorkerFailureHandlers(params: {
   const pendingFailures = new Set<Promise<void>>();
   for (const worker of workers) {
     instrumentBullMqWorker(worker.name, worker);
+    const ingest = worker.name === QUEUE_NAMES.mediaIngest || worker.name === QUEUE_NAMES.mcpImageIngest;
+    if (ingest) worker.on('active', job => trackUploadDelivery(job, worker.opts.lockDuration));
     worker.on('failed', (job, error) => {
       if (error instanceof DelayedError) return;
-      if (worker.name === QUEUE_NAMES.mediaGenerate && job?.finishedOn) {
+      const upload = ingest && job?.name === 'upload_commit' && job.id;
+      if (job?.finishedOn && (worker.name === QUEUE_NAMES.mediaGenerate || upload)) {
         const raw = extractTraceCarrier(job.data).payload as { jobId?: unknown; workspaceId?: unknown } | null;
         const failedJobId = typeof raw?.jobId === 'string' ? raw.jobId : '';
         const failedWorkspaceId = typeof raw?.workspaceId === 'string' ? raw.workspaceId : '';
-        const finalizeStalledRow = finalizeStalledMediaGenerateRow({
+        const finalizeStalledRow = (upload ? finalizeUploadFailure(params, job, error) : finalizeStalledMediaGenerateRow({
           db,
           eventBus,
           cloudTracking,
           jobId: failedJobId,
           workspaceId: failedWorkspaceId,
           error,
-        }).catch((settleErr) => {
-          logger.error('Failed to finalize terminal BullMQ media-generate failure in PG', {
+        })).catch((settleErr) => {
+          logger.error('Failed to finalize terminal BullMQ media failure in PG', {
+            queue: worker.name,
             bullJobId: job.id,
             error: settleErr,
           });
