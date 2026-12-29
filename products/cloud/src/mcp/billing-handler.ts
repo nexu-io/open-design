@@ -20,7 +20,7 @@ import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import {
   MCP_BILLING_EXAMPLE,
-  MCP_BILLING_EXAMPLE_INSTRUCTION,
+  mcpBillingExampleInstruction,
   MCP_BILLING_TOKEN_TTL_SECONDS,
   MCP_PLAN_OPTIONS,
   MCP_TOPUP_PACKS,
@@ -240,7 +240,7 @@ export class McpBillingHandler {
             recommended: !nextPlan && pack.amountUsd === DEFAULT_MCP_TOPUP_AMOUNT_USD,
           }))
         : [],
-      nextStep: `${nextStep} ${MCP_BILLING_EXAMPLE_INSTRUCTION}`,
+      nextStep: `${nextStep} ${mcpBillingExampleInstruction(this.config.APP_PRODUCT, auth)}`,
     };
 
     const [title, balance, cost, plans, recharge, unavailable, unavailableNotice, teamNotice, lockedNotice] = {

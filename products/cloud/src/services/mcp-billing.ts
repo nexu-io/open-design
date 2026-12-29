@@ -159,8 +159,12 @@ export const MCP_BILLING_EXAMPLE: Record<McpBillingLocale, string> = {
   ko: '일반적인 예시이며 이번 요청의 가격이 아닙니다.',
 };
 
-export const MCP_BILLING_EXAMPLE_INSTRUCTION =
-  'Label the cost and shortfall as a general example. Use openmotion_media_use(action=estimate) for request pricing.';
+export function mcpBillingExampleInstruction(product: ProductId | undefined, auth: AuthContext) {
+  const example = 'Label the cost and shortfall as a general example.';
+  return product === 'opengame' && auth.authMethod !== 'pilot_turn'
+    ? `${example} Use openmotion_media_use(action=estimate) for request pricing.`
+    : example;
+}
 
 const ESTIMATED_COST_USD_BY_MODALITY: Readonly<Record<MonetizationModality, number>> = {
   image: 0.08,
@@ -619,7 +623,7 @@ function formatUsd(value: number): string {
 }
 
 export interface BuildMcpBillingGuidanceInput {
-  readonly config: Pick<AppConfig, 'APP_PUBLIC_ORIGIN'> & McpBillingSecretConfig;
+  readonly config: Pick<AppConfig, 'APP_PUBLIC_ORIGIN'> & Partial<Pick<AppConfig, 'APP_PRODUCT'>> & McpBillingSecretConfig;
   readonly auth: AuthContext;
   readonly reason: McpBillingReason;
   readonly billing: GatewayBillingSummary | null;
@@ -726,6 +730,7 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
     currentBalanceUsd,
     estimatedCostUsd,
     isExample: !hasExplicitCost(input.estimatedCostUsd),
+    exampleInstruction: mcpBillingExampleInstruction(input.config.APP_PRODUCT, input.auth),
     shortfallUsd,
     recommendedKind,
     recommendedAmountUsd,
@@ -1034,7 +1039,7 @@ function assembleMcpBillingGuidance(
     placementId: primary.placementId,
     mcpClient: primary.mcpClient,
     expiresAt: primary.expiresAt,
-    instruction: ctx.isExample ? `${instruction} ${MCP_BILLING_EXAMPLE_INSTRUCTION}` : instruction,
+    instruction: ctx.isExample ? `${instruction} ${ctx.exampleInstruction}` : instruction,
     cardText,
   };
 }

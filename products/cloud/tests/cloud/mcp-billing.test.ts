@@ -859,3 +859,22 @@ for (const [locale, example] of [
     assert.match(guidance.instruction, /general example/i);
   });
 }
+
+for (const [product, authMethod, advertised] of [
+  ['opengame', 'oauth_bearer', true],
+  ['openmotion', 'oauth_bearer', false],
+  ['opengame', 'pilot_turn', false],
+] as const) {
+  test(`billing guidance follows estimate discovery for ${product} ${authMethod}`, async () => {
+    const config = { ...TEST_CONFIG, APP_PRODUCT: product };
+    const auth = makeMcpAuth({ authMethod });
+    const billing = { plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' } as const;
+    const dispatcher = new McpToolDispatcher(config, { gateway: makeGatewayStub(billing) });
+    const result = await dispatcher.dispatch('get_balance_and_plans', {}, { auth, supportsMcpAppsUi: false });
+    const guidance = buildMcpBillingGuidance({ config, auth, billing, reason: 'insufficient_balance' });
+    for (const instruction of [String(result.structuredContent?.nextStep), guidance.instruction]) {
+      assert.match(instruction, /general example/i);
+      assert.equal(instruction.includes('openmotion_media_use(action=estimate)'), advertised);
+    }
+  });
+}

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Model } from '../../shared/gateway.ts';
 import { isSfxModel } from '../../shared/audio-kind.ts';
-import { musicWireParameters, resolveGenerationParameters } from '../../shared/generation-options.ts';
+import { exactOperationImageProfiles, musicWireParameters, resolveGenerationParameters } from '../../shared/generation-options.ts';
 import { CloudError } from '../contracts/errors.ts';
 import { buildImageWireParameters } from './amr-image-parameters.ts';
 import { GatewayError, type GatewayCallContext, type PlatformModelGateway } from './model-gateway.ts';
@@ -20,7 +20,8 @@ const paidQuote = z.object({
   model: z.string().optional(),
   quote_expires_at: z.iso.datetime({ offset: true }).optional(),
   quote_id: z.string().trim().min(1).max(128).optional(),
-}).refine(quote => [quote.min_credits, quote.max_credits].every(bound => bound === undefined || bound === quote.credits));
+}).refine(quote => [quote.min_credits, quote.max_credits].every(bound => bound === undefined || bound === quote.credits))
+  .refine(quote => quote.exact || quote.is_estimate === true || (quote.is_estimate === undefined && quote.range === false));
 
 // Only price fields represented by the estimate protocol or known to leave its units unchanged.
 // Validate resolved defaults too. In particular, raw asset IDs must never stand in for pinned inputs.
@@ -109,10 +110,18 @@ function pricingSpec(input: MediaQuoteInput, parameters: Record<string, unknown>
   } else {
     const wire = quoteParameters.image.safeParse(buildImageWireParameters(parameters)).data;
     if (!wire) throw quoteUnavailable();
-    const resolution = wire.output?.resolution ?? wire.size;
-    spec.operation = references.length ? 'edits' : 'generations';
-    if (resolution !== undefined) Object.assign(spec, { resolution, size: resolution });
-    if (wire.output) spec.ratio = wire.output.aspect_ratio;
+    const edit = references.length > 0;
+    spec.operation = edit ? 'edits' : 'generations';
+    // AMR's image worker uses the operation's route-filtered default. Link's
+    // estimate can otherwise fall back to the unfiltered catalog profile.
+    let output = wire.output;
+    if (!output && !wire.size && model.nativeOptions?.profiles !== undefined) {
+      output = exactOperationImageProfiles(model, edit)?.default;
+      if (!output) throw quoteUnavailable();
+    }
+    // Without a profile, Link normalizes a missing generation size to 1K.
+    spec.size = spec.resolution = output?.resolution ?? wire.size ?? '1K';
+    if (output) spec.ratio = output.aspect_ratio;
     if (wire.quality !== undefined) spec.quality = wire.quality;
     if (wire.web_search === true) spec.web_search = true;
     if (wire.thinking_level === 'high') spec.high_thinking = true;
@@ -150,8 +159,7 @@ export async function quoteMediaGeneration(
   const quote = paidQuote.safeParse(raw).data;
   if (!quote || (quote.workspace_id !== undefined && quote.workspace_id !== ctx.externalWorkspaceId)
     || (quote.model !== undefined && quote.model !== model.modelId)
-    || (quote.quote_expires_at && Date.parse(quote.quote_expires_at) <= Date.now())
-    || (!quote.exact && quote.is_estimate !== true)) throw quoteUnavailable();
+    || (quote.quote_expires_at && Date.parse(quote.quote_expires_at) <= Date.now())) throw quoteUnavailable();
 
   return {
     model: model.id, modality: model.modality, mode, parameters, quantity,

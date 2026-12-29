@@ -216,3 +216,68 @@ test('pricing cases alone do not prove that a model accepts audio controls', asy
     ctx, { ...video, model }), (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
   assert.equal(calls, 0);
 });
+
+test('prices the route-filtered default for the requested image operation without overriding explicit settings', async () => {
+  const generation = { aspect_ratio: '16:9', resolution: '2K' };
+  const edit = { aspect_ratio: '1:1', resolution: '1K' };
+  const profiles = {
+    generations: { profiles: [generation, edit], default: generation },
+    edits: { profiles: [edit], default: edit },
+  };
+  const data = input('mock-image-1');
+  const model = { ...data.model, nativeOptions: { profiles } };
+  const specs: Record<string, unknown>[] = [];
+  const gateway = { estimateMedia: async (_ctx: unknown, spec: Record<string, unknown>) => {
+    specs.push(spec);
+    return quote;
+  } };
+  await quoteMediaGeneration(gateway, ctx, { ...data, model });
+  await quoteMediaGeneration(gateway, ctx, { ...data, model, references: [{ modality: 'image' }] });
+  await quoteMediaGeneration(gateway, ctx, { ...data, model, parameters: { output: edit } });
+  assert.deepEqual(specs.map(({ operation, ratio, resolution, size }) => [operation, ratio, resolution, size]), [
+    ['generations', '16:9', '2K', '2K'], ['edits', '1:1', '1K', '1K'], ['generations', '1:1', '1K', '1K'],
+  ]);
+});
+
+test('never prices an edit using a generation-only profile or an invalid operation default', async () => {
+  const profile = { aspect_ratio: '16:9', resolution: '2K' };
+  const generations = { profiles: [profile], default: profile };
+  const data = input('mock-image-1');
+  const gateway = { estimateMedia: async () => quote };
+  for (const profiles of [{ generations }, { generations, edits: { profiles: [profile], default: { ...profile, resolution: '4K' } } }]) {
+    await assert.rejects(quoteMediaGeneration(gateway, ctx, {
+      ...data, model: { ...data.model, nativeOptions: { profiles } }, references: [{ modality: 'image' }],
+    }), (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
+  }
+});
+
+test('accepts a single metered price without is_estimate only with an explicit false range', async () => {
+  const price = { ...quote, exact: false, range: false };
+  const result = await quoteMediaGeneration({ estimateMedia: async () => price }, ctx, image);
+  assert.equal(result.exact, false);
+  assert.equal(result.estimatedUsd, 0.0123);
+  assert.equal('totalUsd' in result, false);
+  assert.match(result.warning ?? '', /actual provider usage/);
+  for (const raw of [{ ...price, is_estimate: false }, { ...price, range: true, is_estimate: true }, { ...price, max_credits: 124 }]) {
+    await assert.rejects(quoteMediaGeneration({ estimateMedia: async () => raw }, ctx, image),
+      (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
+  }
+});
+
+test('flat image models price the AMR 1K fallback and preserve saved generation quality', async () => {
+  const specs: unknown[] = [];
+  const gateway = new OpenDesignModelGateway({ apiUrl: origin, linkUrl: origin, fetcher: async (url, init) => {
+    specs.push([String(url).split('/media/')[1], JSON.parse(String(init?.body))]);
+    return Response.json(String(url).endsWith('/pricing/estimate') ? { exact: true, credits: 50 } : { task_id: 'task-1' });
+  } });
+  for (const [modelId, defaults] of [['seedream-5.5', {}], ['gpt-image-2.6-flare', { quality: 'medium' }]] as const) {
+    const model = { ...image.model, id: 'opendesign:' + modelId, modelId, nativeOptions: {}, defaults };
+    const data = { ...image, model, parameters: {} };
+    await quoteMediaGeneration(gateway, ctx, data);
+    await gateway.submitTask(ctx, { ...data, jobId: 'job', inputs: [], modelId, modality: 'image', mode: 'text-to-image' });
+    assert.deepEqual(specs.splice(0), [
+      ['pricing/estimate', { mode: 'exact', model: modelId, operation: 'generations', input_images: 0, resolution: '1K', size: '1K', ...defaults }],
+      ['images/generations', { model: modelId, prompt: data.prompt, ...defaults }],
+    ]);
+  }
+});
