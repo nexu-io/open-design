@@ -634,6 +634,24 @@ test('legacy MCP rechecks the deadline after blob preparation before the Shelf P
   assert.equal(result.status, 503);
 });
 
+test('an MCP import with an input digest can finish a 16 second blob upload', async t => {
+  const { callInternal, input, shelf, shelfId } = await pilotAheadOfSql(t);
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => elapsed);
+  const upload = shelf.uploadBlob.bind(shelf);
+  shelf.uploadBlob = async blob => {
+    await upload(blob);
+    elapsed += 16_000;
+  };
+  const importPath = 'banner.png';
+  const puts = [{ path: importPath, contentBase64: Buffer.alloc(2 * 1024 ** 2 + 8).toString('base64') }];
+  const result = await callInternal('projects/commit', { ...input, puts, importPath, inputHash: 'a'.repeat(64) });
+  assert.equal(elapsed, 16_000);
+  assert.equal(result.status, 200);
+  assert.equal(result.json.revision, '3');
+  assert.equal((await shelf.listFiles({ projectId: shelfId })).revision, '3');
+});
+
 test('ordinary project reads, commits and replays work before the MCP receipt migration', async t => {
   const { callInternal, db, input } = await pilotAheadOfSql(t);
   await db.query('DROP TABLE design_commit_inputs');

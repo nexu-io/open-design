@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { createApp } from '../src/app.js';
 import { createOpenGameIdentityResolver } from '../src/auth/opengame-resolver.js';
@@ -520,6 +521,18 @@ test('Contract 2 atomic SuperAgent HTTP API & Two-Phase Offline Legacy Migration
       assert.equal(commitReplay.status, 200);
       assert.equal(commitReplay.json.revision, '2');
       assert.equal(commitReplay.json.versionId, commit1.json.versionId);
+
+      // A browser save still needs a pool connection for its session recheck.
+      await db.withTransaction(async tx => {
+        await tx.query('SELECT project_id FROM design_projects WHERE project_id = $1 FOR UPDATE', [projectId]);
+        const lookup = await Promise.race([
+          callInternal('projects/get', { actor, projectId, commitRequestKeys: [commitPayload.requestKey] }),
+          delay(1000, null, { ref: false }),
+        ]);
+        assert.ok(lookup, 'receipt lookup waited for the writer');
+        assert.equal(lookup.status, 503);
+        assert.equal((lookup.json.error as { applied: string }).applied, 'unknown');
+      });
 
       // Optimistic concurrency conflict on stale basis
       const conflict = await callInternal('projects/commit', {

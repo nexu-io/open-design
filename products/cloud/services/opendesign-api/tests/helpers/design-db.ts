@@ -90,7 +90,7 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
       const args: unknown[] = [];
       const statement = text
         .replaceAll('clock_timestamp()', "strftime('%Y-%m-%dT%H:%M:%fZ','now')")
-        .replace(/\s+FOR\s+(UPDATE|SHARE)\b/gi, '')
+        .replace(/\s+FOR\s+(UPDATE|SHARE)(?:\s+NOWAIT)?\b/gi, '')
         .replaceAll('::jsonb', '')
         .replaceAll('NOW()', 'CURRENT_TIMESTAMP')
         .replace(/\$(\d+)/g, (_, n) => {

@@ -263,7 +263,7 @@ function resolveProjectRevision(
 }
 
 function unconfirmedWrite(cause?: unknown): CloudError {
-  return new CloudError('SERVICE_UNAVAILABLE', 'Could not confirm the Design write. Read the live project files first, then retry with identical arguments.', {
+  return new CloudError('SERVICE_UNAVAILABLE', 'Could not confirm the Design write. Read the live project files first or retry later with the same request_id and identical arguments.', {
     status: 503, applied: 'unknown', cause,
   });
 }

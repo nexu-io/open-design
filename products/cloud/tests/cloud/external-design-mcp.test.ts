@@ -574,6 +574,15 @@ describe('Hosted Design asset imports', () => {
     assert.equal(revisions.get('page')!.get('3')!.get('pilot.txt')!.toString(), 'Pilot');
   });
 
+  it('reports a busy receipt lookup as unknown before reading the source again', async () => {
+    const { client, source, write } = await setupImport();
+    client.getExternalProjectDetail = async () => {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Project busy', { status: 503 });
+    };
+    await assert.rejects(write(input), { applied: 'unknown', message: /live project files.*same request_id/i });
+    assert.equal(source.reads, 0);
+  });
+
   for (const fault of ['removed source', 'registered snapshot']) {
     it('keeps the outcome unknown after SQL rollback and ' + fault, async () => {
       const { client, source, write } = await setupImport();

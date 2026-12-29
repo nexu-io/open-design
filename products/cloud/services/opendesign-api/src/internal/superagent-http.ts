@@ -414,10 +414,10 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const projectId = typeof payload.projectId === 'string' ? payload.projectId.trim() : '';
           if (!projectId) throw new CloudError('INVALID_ARGUMENT', 'projectId is required');
 
-          // Wait for any active commit's FOR UPDATE before reading its receipt in a fresh statement.
+          // A writer may need another pool connection to recheck its session. Never queue receipt reads behind it.
           const { rows } = await deps.db.query<DesignProjectRecord>(
             'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2' +
-              (payload.commitRequestKeys?.length ? ' FOR SHARE' : ''),
+              (payload.commitRequestKeys?.length ? ' FOR SHARE NOWAIT' : ''),
             [actor.workspaceId, projectId],
           );
           const row = rows[0];
@@ -734,13 +734,13 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const mcpWrite = legacyText || inputHash !== undefined;
           const remainingMs = () => {
             const ms = Math.floor(dispatchDeadline - performance.now());
-            if (res.destroyed || req.socket.destroyed || ms <= 0) {
+            if (res.destroyed || req.socket.destroyed || (legacyText && ms <= 0)) {
               throw new CloudError('SERVICE_UNAVAILABLE', 'Design write expired before dispatch');
             }
             return ms;
           };
           const committed = await deps.db.withTransaction(async tx => {
-            if (mcpWrite) await tx.query(`SET LOCAL lock_timeout = '${remainingMs()}ms'`);
+            if (legacyText) await tx.query(`SET LOCAL lock_timeout = '${remainingMs()}ms'`);
             const { rows: [locked] } = await tx.query<DesignProjectRecord>(
               'SELECT * FROM design_projects WHERE project_id = $1 AND workspace_id = $2 AND deleted_at IS NULL FOR UPDATE',
               [projectId, actor.workspaceId],
@@ -1524,10 +1524,11 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           });
         }
       }
-      if (shelfCommitted && !(error instanceof CloudError && error.code === 'CONFLICT')) {
+      const receiptBusy = action === 'projects/get' && error instanceof Error && 'code' in error && error.code === '55P03';
+      if (receiptBusy || (shelfCommitted && !(error instanceof CloudError && error.code === 'CONFLICT'))) {
         sendJson(res, 503, { error: {
           code: 'SERVICE_UNAVAILABLE', applied: 'unknown', retryable: true,
-          message: 'Cannot confirm the write. Read the live project files first.',
+          message: 'Cannot confirm the write. Read the live project files first or retry later with the same request_id and arguments.',
         } });
         return true;
       }
