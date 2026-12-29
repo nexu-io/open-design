@@ -196,7 +196,14 @@ export function MonetizationGateModal() {
   const cloudWeb = useCloudWebMode();
   const gate = useMonetizationGate();
   const openSubscriptionSettings = useOptionalWorkspaceChrome()?.openSubscriptionSettings;
-  const { account: summaryAccount, refresh } = useAccountSummary({ eager: false });
+  // Consume one settled read per opening, even if another subscriber replaces our request.
+  const pendingBaseline = useRef<((summary: AccountSummary | null) => void) | null>(null);
+  const settleBaseline = useCallback((summary: AccountSummary | null) => {
+    const apply = pendingBaseline.current;
+    pendingBaseline.current = null;
+    apply?.(summary);
+  }, []);
+  const { account: summaryAccount, refresh } = useAccountSummary({ eager: false, onRefreshSettled: settleBaseline });
   const [refreshedGate, setRefreshedGate] = useState<MonetizationGateRequest | null>(null);
   const hosted = cloudWeb && !isDesktopApp();
   const campaignActive = useBlackFridayActive();
@@ -263,6 +270,7 @@ export function MonetizationGateModal() {
   useEffect(() => {
     if (!gate) {
       initializedGateRef.current = null;
+      pendingBaseline.current = null;
       setRefreshedGate(null);
       checkoutOpenedRef.current = false;
       setCheckoutOpened(false);
@@ -297,7 +305,7 @@ export function MonetizationGateModal() {
         }
       : { plan: undefined, balance: null, quota: null };
 
-    void refresh(true).then(summary => {
+    pendingBaseline.current = summary => {
       if (activeGateRef.current !== gate || recoveredNotifiedRef.current) return;
       setRefreshedGate(gate);
       if (!summary || summary.state !== 'signed-in' || summary.billingUnavailable) return;
@@ -327,7 +335,8 @@ export function MonetizationGateModal() {
               ? Math.min(prev.quota, nextQuota)
               : prev.quota,
       };
-    });
+    };
+    void refresh(true);
   }, [gate, summaryAccount, refresh]);
 
   const exposedGate = useRef<MonetizationGateRequest | null>(null);
@@ -584,7 +593,7 @@ export function MonetizationGateModal() {
           : undefined);
     const billingCycle = !current.ready ? undefined : gate.billingCycle
       ?? (recommendedPlan ? upgradeBillingCycle(target) : undefined);
-    const selection = { recommendedPlan, billingCycle, campaign: current.campaign };
+    const selection = { recommendedPlan, billingCycle, campaign: current.campaign, neutral: !current.ready };
     const context = { ...planContext, ...extras, ...selection };
     const href = hosted
       ? buildCloudSubscriptionUrl(campaignPlansAttribution(source, entryId, context), target, { ...auth, ...selection })
@@ -705,6 +714,7 @@ export function MonetizationGateModal() {
       return;
     }
     routeUpgradeClick(event, source, activeEntryId, {
+      signedIn: live.readiness === 'reauth' ? false : undefined,
       context: checkout.context,
       report: destination => reportEntitlementModalClick(pageName, 'open_pricing', hookId, {
         ...(gate?.studioId ? { studio_id: gate.studioId } : {}),
@@ -852,7 +862,7 @@ export function MonetizationGateModal() {
     }
   }
 
-  const primaryLabel = !ready ? t('View plans') : isPastDue
+  const primaryLabel = readiness === 'reauth' ? t('Sign in again') : !ready ? t('View plans') : isPastDue
     ? t('Update payment')
     : isUltraTopUpOnly || isMediaTopUp
       ? t('Top up credits')

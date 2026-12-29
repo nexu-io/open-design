@@ -299,6 +299,7 @@ export type CampaignPricingContext = {
   utmContent?: string;
   at?: Date;
   campaign?: boolean;
+  neutral?: boolean;
   campaignId?: string;
   persistAuthContext?: boolean;
   /**
@@ -416,7 +417,7 @@ function publicCampaignPricingUrl(
     ...(templateId ? { template_id: templateId } : {}),
     ...(hubId ? { hub_id: hubId } : {}),
   });
-  appendPricingAttribution(searchParams, explicitCampaign);
+  appendPricingAttribution(searchParams, context?.neutral);
   if (context?.utmContent?.trim() && !searchParams.has('utm_content')) {
     searchParams.set('utm_content', context.utmContent.trim());
   }
@@ -500,7 +501,7 @@ export function campaignPricingHref(
   entryId: string,
   useUpgradeHandoff: boolean,
   signedInBinding?: PricingHandoffBinding & Pick<CampaignPricingContext,
-    'hookId' | 'persistAuthContext' | 'studioId' | 'campaign' | 'placementId' | 'recommendedPlan' | 'billingCycle'>,
+    'hookId' | 'persistAuthContext' | 'studioId' | 'campaign' | 'neutral' | 'placementId' | 'recommendedPlan' | 'billingCycle'>,
 ): string {
   const direct = publicCampaignPricingUrl(locale, source, entryId, signedInBinding);
   return useUpgradeHandoff ? pricingHandoffUrl(locale, direct, signedInBinding) : direct;

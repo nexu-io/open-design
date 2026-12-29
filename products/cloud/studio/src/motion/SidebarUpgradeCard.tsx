@@ -116,7 +116,7 @@ export function SidebarUpgradeCard({
   const isYearEndActive = campaign && ready;
 
   const pricingHref = (persistAuthContext = false) => {
-    const context = { studioId: 'sidebar', campaign: isYearEndActive, persistAuthContext };
+    const context = { studioId: 'sidebar', campaign: isYearEndActive, neutral: !ready, persistAuthContext };
     return handoff
       ? campaignPricingHref(locale, source, entryId, true, { ...hostedPricingBinding(account), ...context })
       : campaignPricingUrl(locale, source, entryId, { ...context, modality: 'all', account });
@@ -143,19 +143,8 @@ export function SidebarUpgradeCard({
   });
   if (hidden) return null;
   const href = pricingHref();
-  if (!ready) {
-    return (
-      <section className={styles.card} data-upgrade-state="generic">
-        <a className={styles.cta} data-layout="sidebar" data-sidebar-upgrade-control="true" href={href}
-          {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
-          onClick={open} onAuxClick={event => { if (event.button === 1) open(event); }}>
-          {t('View plans')}
-        </a>
-      </section>
-    );
-  }
-
-  const heading = (() => {
+  const neutralLabel = readiness === 'reauth' ? t('Sign in again') : t('View plans');
+  const heading = !ready ? t('Upgrade plan') : (() => {
     switch (strategy) {
       case 'annual-max':
         return t('Upgrade to Annual Ultra');
@@ -171,7 +160,7 @@ export function SidebarUpgradeCard({
     }
   })();
 
-  const perks = (() => {
+  const perks = !ready ? [] : (() => {
     switch (strategy) {
       case 'annual-max':
         return isYearEndActive
@@ -231,7 +220,7 @@ export function SidebarUpgradeCard({
     }
   })();
 
-  const ctaLabel = (() => {
+  const ctaLabel = !ready ? neutralLabel : (() => {
     switch (strategy) {
       case 'annual-max':
         return t('Upgrade to Annual Ultra');
@@ -255,7 +244,7 @@ export function SidebarUpgradeCard({
     return t('Up to 60% off');
   })();
 
-  const ariaLabel = `${heading} · ${ctaLabel}`;
+  const ariaLabel = !ready ? neutralLabel : `${heading} · ${ctaLabel}`;
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
     const clickedEntryId = entryId;
@@ -281,7 +270,11 @@ export function SidebarUpgradeCard({
         interaction_method: method,
       });
     if (cloudWeb) report('landing_pricing');
-    else routeUpgradeClick(event, source, clickedEntryId, { context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution() }, report });
+    else routeUpgradeClick(event, source, clickedEntryId, {
+      signedIn: readiness === 'reauth' ? false : undefined,
+      context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution() },
+      report,
+    });
     // The next visible entry receives its own exposure and click id.
     window.setTimeout(() => afterExposure(() => setEntryId(newCampaignEntryId())), 0);
   }
@@ -292,7 +285,7 @@ export function SidebarUpgradeCard({
     saveCollapsed(!collapsed);
   }
 
-  const metaBadge = badgeText ? (
+  const metaBadge = !ready ? null : badgeText ? (
     <span className={styles.discountBadge}>{badgeText}</span>
   ) : !signedIn || normalizedPlan === 'free' ? (
     <span className={styles.price}>{t('From $7/mo')}</span>
@@ -302,13 +295,16 @@ export function SidebarUpgradeCard({
     ? `${styles.cta} ${styles.ctaYearEnd}`
     : styles.cta;
 
+  const cardData = ready
+    ? { 'data-plan': normalizedPlan ?? (signedIn ? 'signed-in' : 'guest'), 'data-strategy': strategy }
+    : { 'data-upgrade-state': 'generic' };
+
   if (collapsed) {
     return (
       <section
         className={`${styles.card} ${styles.cardCollapsed}`}
         data-campaign={isYearEndActive ? 'year-end' : 'standard'}
-        data-plan={normalizedPlan ?? (signedIn ? 'signed-in' : 'guest')}
-        data-strategy={strategy}
+        {...cardData}
         data-collapsed="true"
         aria-label={t('Upgrade plan')}
       >
@@ -326,7 +322,7 @@ export function SidebarUpgradeCard({
           <span className={styles.icon} aria-hidden="true">
             <RiFlashlightFill size={12} />
           </span>
-          <span className={styles.title}>{heading}</span>
+          <span className={styles.title}>{ready ? heading : neutralLabel}</span>
           {metaBadge}
         </a>
         <Button
@@ -349,8 +345,7 @@ export function SidebarUpgradeCard({
     <section
       className={styles.card}
       data-campaign={isYearEndActive ? 'year-end' : 'standard'}
-      data-plan={normalizedPlan ?? (signedIn ? 'signed-in' : 'guest')}
-      data-strategy={strategy}
+      {...cardData}
       data-collapsed="false"
       aria-label={t('Upgrade plan')}
     >
@@ -378,7 +373,7 @@ export function SidebarUpgradeCard({
         </div>
       </div>
 
-      <ul className={styles.perks}>
+      {ready && <ul className={styles.perks}>
         {perks.map((perk, index) => (
           <li key={index} className={styles.perk}>
             <span className={styles.dot} aria-hidden="true" />
@@ -387,7 +382,7 @@ export function SidebarUpgradeCard({
             </span>
           </li>
         ))}
-      </ul>
+      </ul>}
 
       <a
         className={ctaClassName}

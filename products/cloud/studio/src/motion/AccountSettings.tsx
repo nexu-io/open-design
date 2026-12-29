@@ -233,8 +233,9 @@ let hostedAccountSummary: CloudAccountSummary | null = null;
 let hostedAccountChange = 0;
 function advanceHostedAccount(login = false) { releaseHostedSignout(login); return ++hostedAccountChange; }
 let pendingMergedSessionSignOut: { source: MergedSessionSource | null; consumed: boolean } | null = null;
-const hostedAccountListeners = new Set<(initialReadFailed?: boolean) => void>();
-function publishHostedAccount(value: CloudAccountSummary | null, guest?: boolean) {
+type HostedAccountListener = (outcome?: 'applied' | 'failed') => void;
+const hostedAccountListeners = new Set<HostedAccountListener>();
+function publishHostedAccount(value: CloudAccountSummary | null, guest?: boolean, refreshed = true) {
   if (value !== null) pendingMergedSessionSignOut = null;
   if (value !== null) bindStudioSignoutOwner(value.state === 'signed-in' ? value.appUserId : null);
   if (value?.state === 'signed-in') {
@@ -245,9 +246,9 @@ function publishHostedAccount(value: CloudAccountSummary | null, guest?: boolean
   hostedAccountSummary = value;
   publishOneTapAccount(value?.state !== 'signed-out' || guest === undefined ? 'unknown' : guest ? 'guest' : 'invalid');
   setHostedSubscriptionAccount(value);
-  for (const listener of hostedAccountListeners) listener();
+  for (const listener of hostedAccountListeners) listener(value && refreshed ? 'applied' : undefined);
 }
-function subscribeHostedAccount(listener: (initialReadFailed?: boolean) => void) {
+function subscribeHostedAccount(listener: HostedAccountListener) {
   hostedAccountListeners.add(listener);
   return () => {
     hostedAccountListeners.delete(listener);
@@ -563,7 +564,8 @@ export function syncHostedActiveWorkspace(activeWorkspace: CloudWorkspaceSummary
   };
   const identity = privateAccountIdentity(updated);
   if (identity) setPrivateSwrIdentity(identity);
-  publishHostedAccount(updated);
+  // The workspace is current but its billing summary is still in flight.
+  publishHostedAccount(updated, undefined, false);
 }
 
 /** Rejects summary reads from the previous account generation and makes the mounted hooks read the session again. */
@@ -683,17 +685,29 @@ export async function probeHostedAccountAfterSignIn(): Promise<CloudAccountSumma
   return syncHostedAccountAfterSignIn();
 }
 
-export function useAccountSummary(options?: { eager?: boolean; enabled?: boolean }) {
+export function useAccountSummary(options?: {
+  eager?: boolean;
+  enabled?: boolean;
+  /** Includes a newer read that superseded this hook's own request. */
+  onRefreshSettled?: (summary: AccountSummary | null) => void;
+}) {
+  const onRefreshSettled = options?.onRefreshSettled;
   const cloud = useCloudDisklessMode();
   const cloudGuest = useIsKnownCloudGuest();
   const enabled = options?.enabled ?? true;
   const eager = options?.eager ?? true;
   const [localAccount, setLocalAccount] = useState<CloudAccountSummary | null>(null), [error, setError] = useState(false);
   const hostedAccount = useSyncExternalStore(
-    useCallback((notify: () => void) => subscribeHostedAccount(initialReadFailed => {
-      if (cloud && (initialReadFailed || hostedAccountSummary)) setError(Boolean(initialReadFailed));
+    useCallback((notify: () => void) => subscribeHostedAccount(outcome => {
+      if (cloud && outcome === 'failed') {
+        if (!hostedAccountSummary) setError(true);
+        onRefreshSettled?.(null);
+      } else if (cloud && hostedAccountSummary) {
+        setError(false);
+        if (outcome === 'applied') onRefreshSettled?.(hostedAccountSummary);
+      }
       notify();
-    }), [cloud]),
+    }), [cloud, onRefreshSettled]),
     () => hostedAccountSummary ?? (cloud && cloudGuest ? DEFAULT_CLOUD_GUEST_ACCOUNT : null),
     () => null,
   );
@@ -725,7 +739,7 @@ export function useAccountSummary(options?: { eager?: boolean; enabled?: boolean
       if (result) {
         if (superseded()) return;
         if (checkingLogout && result.account.state === 'signed-out') {
-          if (!result.confirmedGuest) { setError(true); return; }
+          if (!result.confirmedGuest) { setError(true); onRefreshSettled?.(null); return; }
           confirmHostedLogout();
           setError(false);
           return result.account;
@@ -755,7 +769,10 @@ export function useAccountSummary(options?: { eager?: boolean; enabled?: boolean
         identityChanged = setPrivateSwrIdentity(privateAccountIdentity(value));
       }
       if (cloud) publishHostedAccount(value, result?.confirmedGuest);
-      else setLocalAccount(value);
+      else {
+        setLocalAccount(value);
+        onRefreshSettled?.(value);
+      }
       setError(false);
       if (identityChanged) {
         if (motionLaneEnabled() && value.state === 'signed-in' && rawForCache?.authenticated === true) {
@@ -786,17 +803,18 @@ export function useAccountSummary(options?: { eager?: boolean; enabled?: boolean
         return DEFAULT_CLOUD_GUEST_ACCOUNT;
       }
       if (cloud) publishOneTapAccount('invalid');
-      // A gate billing read can supersede the initial chrome request. Its failure
-      // must also settle mounted subscribers that are still waiting for identity.
-      if (cloud && !hostedAccountSummary && stamp.isBilling) {
-        for (const listener of hostedAccountListeners) listener(true);
+      // A billing read can replace another subscriber's in-flight request.
+      if (cloud && stamp.isBilling) {
+        for (const listener of hostedAccountListeners) listener('failed');
+      } else {
+        onRefreshSettled?.(null);
       }
       setError(true);
     } finally {
       stamp.resumeOneTap?.();
       if (cloud && checkingLogout === pendingMergedSessionSignOut && !superseded()) pendingMergedSessionSignOut = null;
     }
-  }, [cloud, setAccount]);
+  }, [cloud, setAccount, onRefreshSettled]);
   useEffect(() => {
     if (!enabled) return;
     if (eager) {

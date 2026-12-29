@@ -4,6 +4,7 @@ import { normalizePlanTier, resolveBillingInterval } from './yearEndFlagships';
 
 /** Use the live summary for both the offer and its checkout binding. */
 export function upgradeReadiness(account: HostedAccountSummary | null, hosted: boolean, options?: { annualOffer: boolean }) {
+  if (!hosted && account?.state === 'reauth-required') return 'reauth';
   if (account?.state === 'signed-out') return 'ready';
   if (account?.state !== 'signed-in') return 'pending';
   if (hosted && account.authMode !== 'dev' && (!account.appUserId?.trim() || !account.activeWorkspace?.externalWorkspaceId?.trim())) {

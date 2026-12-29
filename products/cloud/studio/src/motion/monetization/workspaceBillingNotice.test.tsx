@@ -36,10 +36,13 @@ vi.mock('../AccountSettings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../AccountSettings')>();
   return {
     ...actual,
-    useAccountSummary: () => ({
+    useAccountSummary: (options?: Parameters<typeof actual.useAccountSummary>[0]) => ({
       account: accountMock.current,
       error: false,
-      refresh: vi.fn(async () => accountMock.current),
+      refresh: vi.fn(async () => {
+        options?.onRefreshSettled?.(accountMock.current);
+        return accountMock.current;
+      }),
       setAccount: vi.fn(),
     }),
   };

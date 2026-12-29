@@ -162,7 +162,7 @@ export function buildCloudSubscriptionUrl(
     loginForGuest?: boolean;
     persistAuthContext?: boolean;
     billing?: 'plan' | 'recharge';
-    campaign?: boolean;
+    neutral?: boolean;
     recommendedPlan?: 'plus' | 'pro' | 'max' | 'ultra';
     billingCycle?: 'monthly' | 'yearly';
     placementId?: string;
@@ -211,7 +211,7 @@ export function buildCloudSubscriptionUrl(
     ...(attribution.templateId ? { template_id: attribution.templateId } : {}),
     ...(attribution.hubId ? { hub_id: attribution.hubId } : {}),
   });
-  appendPricingAttribution(params, options?.campaign);
+  appendPricingAttribution(params, options?.neutral);
   appendV2CheckoutParams(params, {
     hookId: attribution.hookId,
     entryId: attribution.entryId,

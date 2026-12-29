@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, createRef, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
-import { safeLocalStorage } from '../utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { dispatchPrivateAccountChanged } from './swrCache';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import * as yearEndTracking from './yearEndTracking';
-import { resetAccountSummaryCacheForTest, useAccountSummary } from './AccountSettings';
+import { resetAccountSummaryCacheForTest, syncHostedActiveWorkspace, useAccountSummary } from './AccountSettings';
 import { BlackFridayTopBanner, resetBlackFridayImpression } from './BlackFridayTopBanner';
+import { BLACK_FRIDAY_ENDS_AT, blackFridayActive } from './campaignAttribution';
 import { PricingEntry } from './PricingEntry';
 import { SidebarUpgradeCard } from './SidebarUpgradeCard';
 import { MonetizationGateModal } from './monetization/MonetizationGateModal';
@@ -16,6 +17,7 @@ import { closeMonetizationGate, openBalanceGate, openConcurrencyGate } from './m
 import { PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { loadReportingTransport } from './reporting';
 import { trackMotion } from './tracking';
+import { setMotionSignedIn } from './trackingContext';
 
 vi.mock('./tracking', () => ({ trackMotion: vi.fn(async () => 'queued'), isBrowserTrackingSuppressed: () => false }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,15 +56,27 @@ function expectBound(user: string, workspace: string) {
   }
 }
 
+const refreshSibling = createRef<ReturnType<typeof useAccountSummary>['refresh']>();
 function AccountObserver() {
-  const { account, error } = useAccountSummary({ enabled: false });
+  const { account, error, refresh } = useAccountSummary({ enabled: false });
+  useImperativeHandle(refreshSibling, () => refresh, [refresh]);
   return <output>{error ? 'failed' : account?.state ?? 'waiting'}</output>;
+}
+
+function renderSurfaces(key = 'default') {
+  root.render(<I18nProvider key={key} initialLocale="en">
+    <AccountObserver />
+    <SidebarUpgradeCard trackingPage="explore" />
+    <PricingEntry trackingPage="explore" />
+    {blackFridayActive() && <BlackFridayTopBanner trackingPage="explore" onClose={() => {}} />}
+    <MonetizationGateModal />
+  </I18nProvider>);
 }
 
 beforeEach(async () => {
   await loadReportingTransport();
   storage.clear();
-  window.sessionStorage.clear();
+  safeSessionStorage()!.clear();
   // OpenGame binds both IDs on pricing handoffs. OpenMotion has a separate return contract.
   vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
   setCachedCloudDisklessMode(true);
@@ -79,13 +93,7 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () => {
     openConcurrencyGate();
-    root.render(<I18nProvider initialLocale="en">
-      <AccountObserver />
-      <SidebarUpgradeCard trackingPage="explore" />
-      <PricingEntry trackingPage="explore" />
-      <BlackFridayTopBanner trackingPage="explore" onClose={() => {}} />
-      <MonetizationGateModal />
-    </I18nProvider>);
+    renderSurfaces();
   });
 });
 
@@ -93,6 +101,8 @@ afterEach(() => {
   act(() => root.unmount());
   closeMonetizationGate();
   host.remove();
+  window.history.replaceState(null, '', '/');
+  setMotionSignedIn(undefined);
   resetAccountSummaryCacheForTest();
   setCachedCloudDisklessMode(null);
   vi.useRealTimers();
@@ -249,6 +259,64 @@ it('dismisses a pending gate without emitting an orphan click', async () => {
     (fields as { touchpoint_id?: string }).touchpoint_id === 'ye_11')).toEqual([]);
 });
 
+it('keeps incoming attribution outside Year-End only while billing is complete', async () => {
+  vi.setSystemTime(BLACK_FRIDAY_ENDS_AT + 60_000);
+  window.history.replaceState(null, '', '/explore?od_campaign_id=incoming&utm_campaign=ad');
+  await act(async () => {
+    renderSurfaces('standard');
+  });
+  await resolve(summary());
+  expect(links()).toHaveLength(3);
+  expect(links().map(link => new URL(link.href).searchParams.get('od_campaign_id')))
+    .toEqual(['incoming', 'incoming', 'incoming']);
+  window.history.replaceState(null, '', '/explore');
+  await refresh();
+  await resolve(summary('pro', 'one', 'first', true));
+  expect(links()).toHaveLength(3);
+  for (const link of links()) {
+    const params = new URL(link.href).searchParams;
+    expect(params.has('od_campaign_id')).toBe(false);
+    expect(params.get('utm_campaign')).toBe('ad');
+  }
+});
+
+it.each(['a[data-layout="sidebar"]', 'a[data-layout="header"]', '[data-testid="monetization-gate-cta"]'])(
+  'offers sign-in at %s after local credentials expire and waits for a fresh account before checkout', async selector => {
+    const login = Promise.withResolvers<Response>();
+    let account = { state: 'reauth-required', plan: 'max', billingInterval: 'year' };
+    const requests: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input).split('settings/account')[1];
+      if (path === undefined) return Response.json({});
+      requests.push(path);
+      if (path === '/login') return login.promise;
+      if (path === '/subscription') return Response.json({ opened: true });
+      return Response.json(account);
+    }));
+    await act(async () => {
+      setCachedCloudDisklessMode(false);
+      openConcurrencyGate({ recommendedPlan: 'ultra', billingCycle: 'yearly' });
+      renderSurfaces('local');
+    });
+    expect(requests).toContain('?refresh=true');
+    expect(links().map(link => link.textContent)).toEqual(['Sign in again', 'Sign in again', 'Sign in again']);
+    expect(currentPlan()).toBe('—');
+    expect(host.querySelector('[data-bf-top-banner]')).toBeNull();
+    for (const link of links()) {
+      const params = new URL(link.href).searchParams;
+      for (const key of ['plan', 'interval', 'od_campaign_id']) expect(params.has(key)).toBe(false);
+    }
+    // A different surface may still remember the expired session as signed in.
+    setMotionSignedIn(true);
+    await act(async () => { document.querySelector<HTMLAnchorElement>(selector)!.click(); });
+    expect(requests).toContain('/login');
+    expect(requests).not.toContain('/subscription');
+    account = { state: 'signed-in', plan: 'free', billingInterval: 'month' };
+    await act(async () => { login.resolve(Response.json(account)); });
+    expect(requests.filter(path => path === '/subscription')).toHaveLength(1);
+  },
+);
+
 it.each(['cloud', 'unknown'])('pairs generic %s clicks with neutral impressions and links', async plan => {
   window.history.replaceState(null, '', '/explore?od_campaign_id=incoming&utm_campaign=ad&utm_source=qa');
   await resolve(summary(plan, 'one', 'first', plan === 'cloud'));
@@ -296,6 +364,45 @@ it('waits for the gate refresh even when a bound account is already visible', as
   expectBound('two', 'second');
   expect(gateViews()).toHaveLength(2);
   expect(gateViews()[1][1]).toMatchObject({ plan_tier: 'pro' });
+});
+
+it.each(['account', 'workspace', 'billing'])('waits for the replacement %s read when a gate refresh is superseded', async change => {
+  await resolve(summary('max'));
+  await act(async () => { closeMonetizationGate(); });
+  response = Promise.withResolvers<Response>();
+  const stale = response;
+  await act(async () => { openConcurrencyGate(); });
+  if (change === 'workspace') {
+    await act(async () => {
+      syncHostedActiveWorkspace({ id: 'second', slug: 'second', name: 'Second', role: 'owner', externalWorkspaceId: 'second' });
+    });
+  }
+  if (change === 'billing') {
+    response = Promise.withResolvers<Response>();
+    await act(async () => { void refreshSibling.current!(true); });
+  } else {
+    await refresh();
+  }
+  await act(async () => { stale.resolve(summary('free')); });
+  expect(currentPlan()).toBe('—');
+  expect(document.querySelector('[data-testid="monetization-gate-cta"]')).toBeNull();
+  const workspace = change === 'workspace' ? 'second' : 'first';
+  await resolve(summary('pro', 'one', workspace));
+  expectBound('one', workspace);
+  expect(currentPlan()).toContain('Pro');
+});
+
+it('allows the cached offer when the current gate refresh fails', async () => {
+  await resolve(summary('max'));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await act(async () => { closeMonetizationGate(); });
+    response = Promise.withResolvers<Response>();
+    await act(async () => { openConcurrencyGate(); });
+    expect(currentPlan()).toBe('—');
+    await resolve(new Response(null, { status: 503 }));
+    expectBound('one', 'first');
+    expect(currentPlan()).toContain('Max');
+  }
 });
 
 it('drops the plan and billing cycle from every link while billing is unavailable', async () => {

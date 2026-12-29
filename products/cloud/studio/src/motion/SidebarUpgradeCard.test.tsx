@@ -161,6 +161,25 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   expect(container.querySelector('section')).toBeNull();
 });
 
+it('respects and updates the saved collapse preference while billing is unavailable', async () => {
+  const key = 'openmotion.sidebar-upgrade.collapsed';
+  safeLocalStorage()!.setItem(key, '1');
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'max', billingUnavailable: true })));
+  await render(<SidebarUpgradeCard trackingPage="explore" />, 'en');
+
+  const card = () => container.querySelector('[data-upgrade-state="generic"]');
+  expect(card()?.getAttribute('data-collapsed')).toBe('true');
+  expect(card()?.textContent).toBe('View plans');
+  await act(async () => { card()!.querySelector<HTMLButtonElement>('button[aria-label="Expand"]')!.click(); });
+  expect(card()?.getAttribute('data-collapsed')).toBe('false');
+  expect(safeLocalStorage()!.getItem(key)).toBe('0');
+  expect(card()?.querySelector('a')?.textContent).toBe('View plans');
+  expect(card()?.querySelector('li')).toBeNull();
+  await act(async () => { card()!.querySelector<HTMLButtonElement>('button[aria-label="Collapse"]')!.click(); });
+  expect(safeLocalStorage()!.getItem(key)).toBe('1');
+  expect(vi.mocked(trackMotion).mock.calls.some(([event]) => event === 'ui_click')).toBe(false);
+});
+
 it('collapses into a single-row bar and expands back while persisting preference', async () => {
   await render(<SidebarUpgradeCard trackingPage="explore" />);
 

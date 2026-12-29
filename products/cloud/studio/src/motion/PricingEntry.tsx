@@ -47,12 +47,14 @@ export function PricingEntry({
       : {};
     const pricingHref = (persistAuthContext: boolean) => campaignPricingHref(
       locale, productCampaignSource('header_pricing'), entryId, hosted && account?.authMode !== 'dev',
-      { ...hostedPricingBinding(account), ...selection, campaign: showCampaignOffer, persistAuthContext },
+      { ...hostedPricingBinding(account), ...selection, campaign: showCampaignOffer, neutral: readiness !== 'ready', persistAuthContext },
     );
     return { account, readiness, signedIn, hidden, isMax, showCampaignOffer, pricingHref, selection };
   }
   const { account, readiness, signedIn, hidden, isMax, showCampaignOffer, pricingHref } = readEntry();
-  const label = readiness === 'generic' ? t('View plans') : t(showCampaignOffer && signedIn ? 'Upgrade' : 'Pricing');
+  const label = readiness === 'reauth' ? t('Sign in again')
+    : readiness === 'generic' ? t('View plans')
+    : t(showCampaignOffer && signedIn ? 'Upgrade' : 'Pricing');
   const aria = showCampaignOffer
     ? (isMax
       ? `${t('Upgrade to Ultra')} · ${t('Up to 60% Off')}`
@@ -106,7 +108,11 @@ export function PricingEntry({
       interaction_method: interactionMethod,
     });
     if (cloudWeb) report('landing_pricing');
-    else routeUpgradeClick(event, productCampaignSource('header_pricing'), clickedEntryId, { context: { studioId: 'header', modality: 'all', ...readActiveTemplateAttribution(), ...live.selection }, report });
+    else routeUpgradeClick(event, productCampaignSource('header_pricing'), clickedEntryId, {
+      signedIn: live.readiness === 'reauth' ? false : undefined,
+      context: { studioId: 'header', modality: 'all', ...readActiveTemplateAttribution(), ...live.selection },
+      report,
+    });
     // Rotate once this entry's exposure is reported, so both carry one id.
     window.setTimeout(() => afterExposure(() => setEntryId(newCampaignEntryId())), 0);
   }

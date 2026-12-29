@@ -58,10 +58,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../AccountSettings', () => ({
-  useAccountSummary: () => ({
+  useAccountSummary: (options?: Parameters<typeof import('../AccountSettings').useAccountSummary>[0]) => ({
     account: mocks.account,
     loading: false,
-    refresh: vi.fn(async () => {}),
+    refresh: vi.fn(async () => {
+      options?.onRefreshSettled?.(mocks.account);
+      return mocks.account;
+    }),
   }),
 }));
 
