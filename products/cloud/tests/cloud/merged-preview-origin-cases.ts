@@ -8,6 +8,7 @@ import { it } from 'node:test';
 import { parseHTMLContent } from '@hyperframes/core/compiler/html-document';
 import { PREVIEW_BRIDGE_ASSET } from '../../src/studio/engine/preview-bridge.ts';
 import { MERGED_SITE_ORIGIN_HEADER } from '../../src/infra/merged-site.ts';
+import { HTML_DEMO_FRAME_ORIGINS } from '../../shared/html-community-frames.ts';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
 import type { createApiFixture } from './api-integration.test.ts';
 
@@ -46,7 +47,11 @@ export function registerMergedPreviewOriginCases(fixture: typeof createApiFixtur
       (await app.request(studio + '/editor/client-route')).headers.get('content-security-policy');
     const policyBefore = await studioCsp(disabled);
     assert.match(policyBefore!, /script-src 'self'/);
-    assert.equal(await studioCsp(enabled), policyBefore);
+    // Enabling HTML Explore adds its demo hosts to frame-src. The paste preview must add nothing else.
+    const demoFrames = new Set<string>(HTML_DEMO_FRAME_ORIGINS);
+    const withoutDemoFrames = (await studioCsp(enabled))!.split('; ').map(directive => directive.startsWith('frame-src ')
+      ? directive.split(' ').filter(source => !demoFrames.has(source)).join(' ') : directive).join('; ');
+    assert.equal(withoutDemoFrames, policyBefore);
   });
 
   it('pins isolated preview messages to the authorized Studio across cached documents and navigation', async () => {
