@@ -330,6 +330,11 @@
   opacity: 1;
 }
 
+/* The localized example cannot be scrolled like a draft. */
+.om-pa-composer-anchor[data-empty='true'] textarea:placeholder-shown {
+  max-height: none;
+}
+
 :root[data-motion-ui][data-motion-studio] .om-pa-composer textarea:focus,
 :root[data-motion-ui][data-motion-studio] .om-pa-composer textarea:focus-visible {
   outline: none;
@@ -723,6 +728,10 @@
 }
 
 @container pa-drawer (max-width: 360px) {
+  .om-pa-drawer .om-pa-view-scroll {
+    padding-inline: var(--motion-space-12);
+  }
+
   .om-pa-drawer-header {
     padding: var(--motion-space-16) var(--motion-space-14) var(--motion-space-12);
     gap: var(--motion-space-12);
