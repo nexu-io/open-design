@@ -1071,3 +1071,150 @@ it.each(['remove', 'replace', 'same metadata', 'add', 'redirect', 'unchanged'])(
     }
   },
 );
+
+const cloudSend = {
+  runtimes: [readyRuntime],
+  selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' } satisfies AgentSelection,
+};
+
+it.each(['confirmed', 'insufficient balance', 'dismissed', 'edited', 'workspace', 'account', 'reload', 'attached', 'lost attachment', 'blocked attachment', 'catalog attachment'])(
+  'resumes the original Agent send only after a confirmed popup (%s)', async outcome => {
+    const popup = await import('../utils/hostedPopup');
+    const api = vi.spyOn(popup, 'hostedPopupApi', 'get').mockReturnValue('https://accounts.example.test');
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    const attachments: SuperAgentResourceAttachment[] = [{ id: 'asset', title: 'Image', kind: 'asset' }];
+    if (outcome === 'catalog attachment') attachments.splice(0, 1, catalogKit);
+    const settings = await import('../motion/AccountSettings');
+    const gates = await import('../motion/monetization/monetizationGateBus');
+    using balance = vi.spyOn(gates, 'openBalanceGate').mockImplementation(() => {});
+    using _summary = vi.spyOn(settings, 'useAccountSummary').mockReturnValue({
+      account: { state: 'signed-in', userId: 'user', activeWorkspace: { id: 'ws' }, hasBalance: outcome !== 'insufficient balance' },
+    } as ReturnType<typeof settings.useAccountSummary>);
+    try {
+      setCachedCloudDisklessMode(true);
+      bindChatAccount(null);
+      const attachment = outcome.includes('attach');
+      render('A small garden', undefined, { key: 90, mode: null, attachments: attachment ? attachments : [] });
+      await flush();
+      await act(async () => sendButton()!.click());
+      const request = requests[0];
+      expect(request.resumeNotice).toBe('message');
+      if (outcome === 'blocked attachment' || outcome === 'catalog attachment') {
+        // The saved draft carries catalog attachments through a full-page login.
+        expect(request.canRedirect?.()).toBe(outcome === 'catalog attachment');
+        expect(container!.textContent).toContain('A small garden');
+        return;
+      }
+      if (outcome === 'dismissed') request.onAuthCancel?.();
+      if (outcome === 'edited') render('Another prompt', undefined, { key: 90, mode: null });
+      await act(async () => {
+        bindChatAccount({ state: 'signed-in', userId: 'user', activeWorkspace: { id: 'ws' } } as Parameters<typeof bindChatAccount>[0]);
+        setPrivateSwrIdentity({ userId: 'user', workspaceId: 'ws' });
+        await request.onAuthSuccess?.();
+        await request.onAuthSuccess?.();
+        if (outcome === 'workspace') setPrivateSwrIdentity({ userId: 'user', workspaceId: 'another' });
+        if (outcome === 'account') setPrivateSwrIdentity({ userId: 'other', workspaceId: 'ws' });
+      });
+      cloudState.guest = false;
+      const options = {
+        key: outcome === 'reload' ? 91 : 90, mode: null, attachments: outcome === 'attached' ? attachments : [],
+        ...cloudSend,
+      };
+      const { onSend } = render(undefined, undefined, options);
+      await flush();
+      expect(onSend).toHaveBeenCalledTimes(outcome === 'confirmed' || outcome === 'attached' ? 1 : 0);
+      expect(balance).toHaveBeenCalledTimes(outcome === 'insufficient balance' ? 1 : 0);
+      if (outcome === 'attached') expect(onSend).toHaveBeenCalledWith('A small garden', expect.objectContaining({
+        overrideAttachments: [expect.objectContaining({ id: 'asset' })],
+      }));
+      if (outcome === 'confirmed') expect(onSend).toHaveBeenCalledWith('A small garden', expect.objectContaining({ requestId: request.entryId, submission: expect.objectContaining({ binding: { owner: { user: 'user', workspace: 'ws' } }, canDispatch: expect.any(Function) }) }));
+      const next = render(undefined, undefined, options);
+      await flush();
+      expect(next.onSend).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+      api.mockRestore();
+      bindChatAccount(null);
+      setCachedCloudDisklessMode(null);
+      setPrivateSwrIdentity(null);
+    }
+  },
+);
+
+const editorText = () => container!.querySelector('.om-sa-composer-editor')?.textContent ?? '';
+const leavePage = () => { document.body.dispatchEvent(new PageTransitionEvent('pagehide', { bubbles: true })); };
+const reload = () => {
+  act(() => { root!.unmount(); });
+  root = createRoot(container!);
+};
+it('keeps the prompt when a guest refreshes repeatedly behind the sign-in dialog', async () => {
+  const requests: EntitlementModalRequest[] = [];
+  const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+  try {
+    render('Keep this prompt after a refresh');
+    await flush();
+    await act(async () => { sendButton()!.click(); });
+    expect(requests).toHaveLength(1);
+
+    // No pagehide here: a crashed tab still has the copy saved when the dialog opened.
+    reload();
+    const first = render();
+    await flush();
+    expect(editorText()).toContain('Keep this prompt after a refresh');
+    expect(first.onSend).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+
+    leavePage();
+    reload();
+    const second = render();
+    await flush();
+    expect(editorText()).toContain('Keep this prompt after a refresh');
+    expect(second.onSend).not.toHaveBeenCalled();
+  } finally {
+    unsubscribe();
+  }
+});
+
+it('restores but never sends when sign-in finishes while the page reloads', async () => {
+  render('Review me after signing in');
+  await flush();
+  leavePage();
+  reload();
+  cloudState.guest = false;
+  const { onSend } = render(undefined, undefined, cloudSend);
+  await flush();
+  expect(editorText()).toContain('Review me after signing in');
+  expect(onSend).not.toHaveBeenCalled();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+});
+
+it('drops a refresh draft after an account sign-out', async () => {
+  render('Text from the previous visitor');
+  await flush();
+  leavePage();
+  expect(readStorage('session', DRAFT_KEY)).not.toBeNull();
+  reload();
+  writeStorage('local', 'om:studio-logout-revision', 'signed-out');
+  render();
+  await flush();
+  expect(editorText()).not.toContain('previous visitor');
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+});
+
+it('does not back up text still on screen after an account signs out', async () => {
+  render('Typed while signed in');
+  await flush();
+  writeStorage('local', 'om:studio-logout-revision', 'signed-out-in-place');
+  leavePage();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+});
+
+it('does not replace a sign-in draft when the page unloads', async () => {
+  render('A later edit');
+  await flush();
+  const pending = JSON.stringify({ text: 'Sent with sign-in', autoSend: true, idempotencyKey: 'pending', returnTo: '/' });
+  writeStorage('session', DRAFT_KEY, pending);
+  leavePage();
+  expect(readStorage('session', DRAFT_KEY)).toBe(pending);
+});

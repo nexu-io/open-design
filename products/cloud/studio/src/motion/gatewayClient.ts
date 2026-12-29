@@ -137,7 +137,7 @@ export async function gatewayRequest<T>(
       getCachedCloudDisklessMode() && authRecovery &&
       (authRecovery.kind === 'auth_unavailable' || (isMutating && !options?.suppressAuthRecovery))
     ) {
-      notifyAuthRecovery(authRecovery);
+      notifyAuthRecovery(path.split('?')[0] === 'account/summary' ? { ...authRecovery, accountSummary: true } : authRecovery);
     }
     throw error;
   }

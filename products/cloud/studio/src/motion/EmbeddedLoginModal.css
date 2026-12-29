@@ -75,6 +75,23 @@
   .om-embedded-auth-showcase { display: none; }
 }
 
+@media (width < 640px) {
+  [data-motion-studio] .om-embedded-auth[data-hosted-login] {
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: calc(100dvh - var(--om-desktop-safe-top, 0px));
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding: max(var(--motion-space-16), env(safe-area-inset-top))
+      max(var(--motion-space-16), env(safe-area-inset-right))
+      max(var(--motion-space-16), env(safe-area-inset-bottom))
+      max(var(--motion-space-16), env(safe-area-inset-left));
+  }
+  [data-hosted-login] .om-embedded-auth-layout { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100%; }
+}
+
 @media (width >= 960px) {
   /* Keep the title clear of Close. Give up the bottom gutter before scrolling. */
   .om-embedded-auth-form-pane { padding-bottom: 0; }

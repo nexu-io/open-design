@@ -19,9 +19,10 @@ interface Options {
   onExchanging?: () => void;
   /** Keep an active explicit send/generate/remix auto-submit intent across this login attempt. */
   preserveAutoSubmit?: boolean;
+  requireWorkspace?: boolean;
   disconnect: (providerFailed: boolean | 'github_email_unverified') => void;
-  beforeRedirect: () => void;
-  complete: (result: { method: 'provider' } | { method: 'email'; ownerEpoch?: number }) => void;
+  beforeRedirect: (blocked: boolean) => void | false;
+  complete: (result: { method: 'provider' | 'email'; ownerEpoch?: number }) => void;
   cancel: () => void;
 }
 
@@ -42,12 +43,13 @@ export function beginStudioLogin(options: Options) {
   };
   let current = () => !signal.aborted;
   let emailSelected = false;
-  const fallback = () => {
+  const redirect = (blocked: boolean) => {
     if (!current()) return;
     abort();
     // An interrupted email exchange or unrelated header sign-in must never auto-resume on fallback.
     if (!options.preserveAutoSubmit || emailSelected) cancelAuthPendingIntent();
-    options.beforeRedirect();
+    // Stay on this page when a redirect would discard local attachments.
+    if (options.beforeRedirect(blocked) === false) return options.cancel();
     beginGuestRecoveryLogin();
     const login = new URL(buildLoginUrl(options.returnTo, attribution), location.origin);
     // An interrupted email exchange must never silently adopt a different browser account.
@@ -55,6 +57,7 @@ export function beginStudioLogin(options: Options) {
     recordAuthReturnExpectation({ returnTo: options.returnTo, hookId: options.hookId });
     window.location.assign(publicUrl(login.href));
   };
+  const fallback = () => redirect(false);
   try {
     if (!api) throw new Error('Login unavailable');
     current = claimHostedPopup(cancel, signal);
@@ -119,14 +122,13 @@ export function beginStudioLogin(options: Options) {
       if (!current()) return;
       // A confirmed login can close the dialog even if there is insufficient
       // evidence to carry a guest action into the signed-in workspace.
-      const emailOwnerEpoch = expectedEmail && confirmed.userId && typeof confirmed.user?.email === 'string'
-        && confirmed.user.email.trim().toLowerCase() === expectedEmail.trim().toLowerCase()
-        ? getPrivateStorageEpoch() : undefined;
+      const matchesEmail = expectedEmail === undefined || confirmed.user?.email?.trim().toLowerCase() === expectedEmail.trim().toLowerCase();
+      const ownerEpoch = matchesEmail && confirmed.userId && (!options.requireWorkspace || confirmed.activeWorkspace?.id) ? getPrivateStorageEpoch() : undefined;
       readAuthPendingDraft(); // Bind a manual guest recovery before retiring this popup.
       abort();
       if (!options.preserveAutoSubmit) cancelAuthPendingIntent();
       dispatchPrivateAccountChanged(false);
-      options.complete(expectedEmail === undefined ? { method: 'provider' } : { method: 'email', ownerEpoch: emailOwnerEpoch });
+      options.complete({ method: expectedEmail === undefined ? 'provider' : 'email', ownerEpoch });
     } catch {
       fallback();
     } finally {
@@ -177,7 +179,7 @@ export function beginStudioLogin(options: Options) {
         unlock();
         return;
       }
-      if (outcome.kind !== 'success') return fallback();
+      if (outcome.kind !== 'success') return redirect(outcome.kind === 'blocked');
       const confirmed = outcome.verifiedViaSession || await ready();
       if (!owns()) return;
       if (!confirmed) return fallback();

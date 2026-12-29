@@ -31,10 +31,10 @@ import {
   currentReturnToPath,
   savePersistedStudioDraft,
 } from './authRecoveryStore';
-import { useGuestStudioAutoSubmit, useGuestStudioSignIn } from './useGuestStudioSignIn';
+import { trackStudioResume, useGuestStudioAutoSubmit, useGuestStudioSignIn, useStudioGeneration, type InterruptedBatch } from './useGuestStudioSignIn';
 import { startSignupGrantLogin } from './accountLogin';
+import { GenerationAccountRetry } from './GenerationAccountRetry';
 import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
-import { useAccountSummary } from './AccountSettings';
 import { nanoBananaAvailabilityMessage } from './nanoBananaHubNotice';
 import { exceedsResolutionCap, imageResolutionCap, imageResolutionCapForModel } from '../../../shared/image-resolution-cap';
 import { AssetConversation } from './AssetConversation';
@@ -67,7 +67,7 @@ import { hubIdForModelSpec, isModelHubId, matchesModelHubText, modelHubLatestMod
 import { registeredProvider } from '../../../shared/provider-registry';
 import { ProviderSetupNotice } from './ProviderSetupNotice';
 import { setPendingAttribution } from './entitlementAttribution';
-import { detectMonetizationGateFromError, handleMonetizationGateError, openResolutionGate, requiredPlanForResolution } from './monetization/monetizationGateBus';
+import { openBalanceGate, detectMonetizationGateFromError, handleMonetizationGateError, openResolutionGate, requiredPlanForResolution } from './monetization/monetizationGateBus';
 import { openModelPickerPricing } from './ModelPickerMenu';
 import { newCampaignEntryId } from './campaignAttribution';
 import { saveUpgradeIntent } from './upgradeIntent';
@@ -75,7 +75,7 @@ import { useV2RouteContext } from '../router/V2RouteContext';
 import { StudioFreeGateCard } from './monetization/StudioFreeGateCard';
 import { send } from './reporting';
 import { generationSource, reportSeedanceRequests, type RemixSource } from './seedanceTracking';
-import { trackV2ElementClicked, trackV2ElementViewed, trackV2ElementViewedWithEntryId } from './trackingV2';
+import { trackV2ElementClicked, trackV2ElementViewedWithEntryId } from './trackingV2';
 import { normalizeHookId, sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene } from '../../../tracking/v2/enums.ts';
 import { getStudioRandomInspirations, pickNextRandomInspiration } from '../super-agent/studioPromptStarters';
@@ -102,7 +102,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   const effectiveStudioId = studioId ?? 'assets';
   const cloudWeb = useCloudWebMode();
   const knownCloudGuest = useIsKnownCloudGuest();
-  const { account, refresh: refreshAccount } = useAccountSummary({ eager: cloudWeb });
+  const generation = useStudioGeneration(cloudWeb, draft.modality);
+  const { account, refresh: refreshAccount } = generation;
   const hostedGuest = cloudWeb && (knownCloudGuest || studio?.guestPreview || account?.state === 'signed-out');
   const scene = studio?.destination.scene;
   const imageWorkspace = studio?.destination.studio.id === 'design' && scene?.modality === 'image';
@@ -193,7 +194,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   const featureMode = isFeatureScene(scene);
   const modelId = studio?.destination.model ?? draft.model;
   const [agentSending, setAgentSending] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; batch?: InterruptedBatch } | null>(null);
   const directScrollRef = useRef<HTMLDivElement>(null);
   const lastScrolledJobIdRef = useRef<string | undefined>(undefined);
   const [parameterDrafts, setParameterDrafts] = useState<Record<string, ParameterDraft>>({});
@@ -414,7 +415,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   const kind = creationKinds.find(k => k.id === draft.modality)!;
   const latest = jobs.find(job => job.id === taskIds.direct);
   useEffect(() => {
-    setSubmitError(null);
+    setFailure(null);
   }, [draft.prompt, draft.model, draft.target?.asset.id, draft.target?.versionId, scene?.id]);
   useEffect(() => {
     if (!showCurrentJob || !latest?.id) {
@@ -435,7 +436,12 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   }, [grantJob, refreshAccount]);
   const promptOptional = Boolean(featureRule?.promptOptional || (activeCapability && !activeCapability.input.promptRequired));
   const promptReady = Boolean(draft.prompt.trim() || promptOptional);
-  const submit = async (autoRetry = false) => {
+  // Recording an accepted job is not an edit. It must keep an interrupted batch retryable.
+  const snapshot = JSON.stringify([draft.target ? null : { ...draft, submittedContentKey: undefined }, mode, scene?.id, modelId, batchCount, parameterDrafts, videoMediaMode]);
+  const batch = failure?.batch;
+  const submitError = batch && (batch.snapshot !== snapshot || !batch.canDispatch()) ? null : failure;
+  const submit = async (autoRetry = false, resumed = false, retryBatch?: InterruptedBatch) => {
+    if (generation.blocked || (retryBatch && !retryBatch.canDispatch())) return;
     if (exhaustedGrant) { openGrantPricing('quota_exhausted'); return; }
     if (!selected || accountNotIncluded || !promptReady || busy || uploadingReferences || invalidReferences || capabilityBlocked) return;
     // Recheck the absolute expiry at click time even when an idle tab hasn't rerendered.
@@ -443,13 +449,14 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       void refreshAccount(true).then(() => notifyProvidersChanged());
       return;
     }
-    setSubmitError(null);
+    setFailure(null);
     const { isCurrent, onRecovered, draftEpoch } = beginGeneration();
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
       ? { studio: studio.destination.studio.id, scene: studio.destination.scene.id, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) }
       : undefined;
     const sourceContext = generationSource(draft.source, draft.prompt);
+    let interrupted = retryBatch;
     try {
       const parsed = requestParameters(parameters, selected, submittedReferences, studioDefaultValues(selected, currentGrantModel));
       const outputRecord = parsed.output && typeof parsed.output === 'object' && !Array.isArray(parsed.output)
@@ -511,11 +518,11 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         ...(draft.target ? { assetId: draft.target.asset.id, parentVersionId: draft.target.versionId } : {}),
         references: submittedReferences,
       };
-      const requestIds = Array.from({ length: runCount }, () => crypto.randomUUID());
+      const requestIds = retryBatch?.ids ?? Array.from({ length: runCount }, () => crypto.randomUUID());
       if (!autoRetry && draft.modality === 'video') reportSeedanceRequests(requestIds, selected.modelId, sourceContext, v2Page, v2Scene, v2StudioCtx);
       if (!autoRetry && coveredByGrant && !submittedReferences.length) trackFreeGenerateClick(selected.modelId);
-      const submission = captureChatSubmission();
-      const createJob = (requestId: string) => assetRequest<{ job: GenerationJob }>({ ...baseRequest, requestId, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) });
+      const submission = generation.args[0] ?? captureChatSubmission();
+      const createJob = (requestId: string) => assetRequest<{ job: GenerationJob }>({ ...baseRequest, requestId, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) }, ...generation.args);
       if (runCount <= 1) {
         const result = await createJob(requestIds[0]);
         if (!isCurrent()) return;
@@ -529,22 +536,17 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         }
         tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       } else {
-        const settled = await Promise.allSettled(requestIds.map(createJob));
+        const { createdJobs, rejectedReasons, pending } = await generation.batch(requestIds, createJob, resumed, snapshot);
         if (!isCurrent()) return;
-        const createdJobs = settled
-          .filter((item): item is PromiseFulfilledResult<{ job: GenerationJob }> => item.status === 'fulfilled')
-          .map(item => item.value.job);
-        const rejectedReasons = settled
-          .filter((item): item is PromiseRejectedResult => item.status === 'rejected')
-          .map(item => item.reason);
+        interrupted = pending;
         const primaryFailure = rejectedReasons.find(reason => Boolean(detectMonetizationGateFromError(reason, { provider: selected.provider }))) ?? rejectedReasons[0];
         if (createdJobs.length > 0) {
           for (const job of createdJobs) trackNb3GiftJob(job.id, jobScope);
           if (mounted.current) {
             const anyAccepted = createdJobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
-            setDraft(current => applySubmittedDraft(current, draft, { model: selected.id, parameters: { ...parameters.values, ...parsed } }, imageWorkspace && !draft.target && rejectedReasons.length === 0 && anyAccepted));
+            if (!pending) setDraft(current => applySubmittedDraft(current, draft, { model: selected.id, parameters: { ...parameters.values, ...parsed } }, imageWorkspace && !draft.target && rejectedReasons.length === 0 && anyAccepted));
             for (const job of createdJobs) onCreated(job);
-            if (primaryFailure) {
+            if (primaryFailure && !resumed) {
               const gate = handleMonetizationGateError(
                 primaryFailure,
                 { pageName: trackingPage, studioId: effectiveStudioId, modality: draft.modality, provider: selected.provider },
@@ -552,10 +554,9 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               if (!gate) onError((primaryFailure as Error).message);
             }
           }
-          tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
-        } else if (primaryFailure) {
-          throw primaryFailure;
         }
+        if (primaryFailure && (resumed || !createdJobs.length)) throw primaryFailure;
+        tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       }
     } catch (error) {
       if (!isCurrent()) return;
@@ -568,12 +569,12 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           studioId: effectiveStudioId,
           modality: draft.modality,
           provider: selected.provider,
-          onRecovered,
+          onRecovered: resumed ? undefined : onRecovered,
         },
       );
       if (!gate) {
         const message = (error as Error).message;
-        setSubmitError(message);
+        setFailure({ message, batch: interrupted });
         onError(message);
       }
     } finally { if (isCurrent()) setBusy(false); }
@@ -621,16 +622,12 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     && !(modelId && gateway && !gateway.models.some(model => model.id === modelId)),
   );
   useGuestStudioAutoSubmit({
-    draftKey: autoSubmitDraftKey, snapshot: JSON.stringify([draft.target ? null : draft, mode, scene?.id, modelId, batchCount, parameterDrafts, videoMediaMode]),
-    ready: assetAutoSubmitReady,
+    draftKey: autoSubmitDraftKey, snapshot,
+    ready: !generation.blocked && assetAutoSubmitReady,
     modelId: selected?.id,
-    onTrack: (key, selectedId) => {
-      if (routeCtx.suppressed) return;
-      trackV2ElementViewed({
-        page: v2Page, scene: v2Scene, area: 'onboarding', element: 'handoff', hook_id: 'onboarding_signin',
-      }, { ...v2StudioCtx, viewKey: `guest_studio_autosubmit:${key}:${selectedId}` });
-    },
-    onSubmit: () => submitRef.current(),
+    onTrack: trackStudioResume('studio', routeCtx.suppressed ? undefined : { page: v2Page, scene: v2Scene }, v2StudioCtx),
+    onSubmit: () => generation.resume(gateway?.status.providers.find(provider => provider.id === selected?.provider)?.hasBalance === false,
+      () => openBalanceGate({ reason: 'insufficient_balance', pageName: trackingPage, studioId: effectiveStudioId, modality: draft.modality }), submit),
   });
   const referenceControls = (items: AssetDraft['references'], update: (references: AssetDraft['references']) => void, maximum = Infinity) => <div className="om-asset-references"><Button variant="plain" className="om-nav-item om-creation-reference" onClick={() => onReference()} disabled={items.length >= maximum}><RiAddLine size={16} />{t('Reference asset')}</Button>{items.map(item => <Button variant="plain" key={`${item.reference.assetId}/${item.reference.versionId}/${item.reference.role ?? ''}`} className="om-badge om-nav-item" onClick={() => update(items.filter(r => r !== item))} aria-label={t('Remove reference: {name}', { name: item.name })}><RiImageLine size={14} /><span>{item.name}</span><RiCloseLine size={14} /></Button>)}</div>;
   const references = referenceControls(draft.references, references => setDraft({ ...draft, references }), maximumReferences);
@@ -1036,7 +1033,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     : exhaustedGrant ? { disabled: busy, onClick: () => openGrantPricing('quota_exhausted') }
     : hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => void signInToGenerate() }
-    : { disabled: busy || uploadingReferences || !selected || accountNotIncluded || !promptReady || invalidReferences || capabilityBlocked, onClick: () => void submit() };
+    : { disabled: generation.blocked || busy || uploadingReferences || !selected || accountNotIncluded || !promptReady || invalidReferences || capabilityBlocked, onClick: () => void submit() };
   const generateLabel = t(guestGrantSignup && hostedGuest ? 'Sign in for free images'
     : hostedGuest ? 'Sign in to generate'
     : exhaustedGrant ? 'Upgrade to Plus'
@@ -1404,6 +1401,20 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     </section>}
   </>;
 
+  const accountRetry = active && !hostedGuest && generation.retryAccount && <GenerationAccountRetry refresh={generation.retryAccount} />;
+  const submitErrorNotice = submitError && (
+    <div className="om-composer-submit-error" role="alert">
+      <div className="om-composer-submit-error-head">
+        <RiErrorWarningLine size={16} />
+        <p>{submitError.message}</p>
+      </div>
+      <div className="om-composer-submit-error-actions">
+        <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit(false, Boolean(batch), batch)}>{t('Retry')}</Button>
+        <Button variant="plain" className="om-nav-item" onClick={() => setFailure(null)}>{t('Dismiss')}</Button>
+      </div>
+    </div>
+  );
+
   if (isDock) {
     if (dockCollapsed) {
       const pillPreview = draft.prompt.trim() || t(scene?.label ?? 'Create image');
@@ -1446,7 +1457,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       || (showInlineSubscriptionNotice && accountNotIncluded)
       || (gateway && modelId && !selected && !unconfiguredPreferred && !featureWithoutModels && !accountNotIncluded && !cloudModelsUnavailable),
     );
-    const hasDockNotices = !hostedGuest && Boolean(hasSetupContent || unknownReferences || cloudModelMissing || submitError);
+    const hasDockNotices = !hostedGuest && Boolean(hasSetupContent || unknownReferences || cloudModelMissing || submitError || accountRetry);
     const showCollapseHandle = Boolean(canCollapseDock && onDockCollapsedChange);
     return <aside className="om-asset-composer om-creation-surface om-image-dock-composer" data-active={active} data-mode={mode} data-layout="dock"
       data-form-surface="subtle" aria-label={t('Create asset')}
@@ -1456,18 +1467,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           {hasDockCapabilityControls && <div className="om-dock-capability-bar">{renderCapabilityControls()}</div>}
           {!hostedGuest && hasSetupContent && setup}
           {!hostedGuest && (unknownReferences || cloudModelMissing) && modelNotice}
-          {!hostedGuest && submitError && (
-            <div className="om-composer-submit-error" role="alert">
-              <div className="om-composer-submit-error-head">
-                <RiErrorWarningLine size={16} />
-                <p>{submitError}</p>
-              </div>
-              <div className="om-composer-submit-error-actions">
-                <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
-                <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
-              </div>
-            </div>
-          )}
+          {accountRetry}
+          {!hostedGuest && submitErrorNotice}
         </div>
       )}
       <div ref={dockCardRef} className="om-image-dock-card" data-dragging={draggingFiles || undefined}>
@@ -1569,18 +1570,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         <>
           <div ref={directScrollRef} className="om-asset-direct-scroll">
             {showCurrentJob && latest && <div className="om-asset-current-job"><AssetGenerationCard job={latest} pageName={trackingPage} studioId={effectiveStudioId} onCancel={onCancel} onView={onView} onRetrySave={onRetrySave} onResume={onResume} onRetryJob={onRetryJob} /><GenerationWaitUpsellBar jobs={jobs} job={latest} pageName={trackingPage} studioId={effectiveStudioId} /></div>}
-            {submitError && (
-              <div className="om-composer-submit-error" role="alert">
-                <div className="om-composer-submit-error-head">
-                  <RiErrorWarningLine size={16} />
-                  <p>{submitError}</p>
-                </div>
-                <div className="om-composer-submit-error-actions">
-                  <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
-                  <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
-                </div>
-              </div>
-            )}
+            {accountRetry}
+            {submitErrorNotice}
             <div className="om-asset-direct om-video-sidebar-stack">
               <div className="om-creation-model">{modelPicker}</div>
               {renderReferenceSection()}
@@ -1597,18 +1588,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       ) : (
         <div ref={directScrollRef} className="om-asset-direct-scroll">
           {showCurrentJob && latest && <div className="om-asset-current-job"><AssetGenerationCard job={latest} pageName={trackingPage} studioId={effectiveStudioId} onCancel={onCancel} onView={onView} onRetrySave={onRetrySave} onResume={onResume} onRetryJob={onRetryJob} /><GenerationWaitUpsellBar jobs={jobs} job={latest} pageName={trackingPage} studioId={effectiveStudioId} /></div>}
-          {submitError && (
-            <div className="om-composer-submit-error" role="alert">
-              <div className="om-composer-submit-error-head">
-                <RiErrorWarningLine size={16} />
-                <p>{submitError}</p>
-              </div>
-              <div className="om-composer-submit-error-actions">
-                <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
-                <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
-              </div>
-            </div>
-          )}
+          {accountRetry}
+          {submitErrorNotice}
           <div className="om-asset-direct">
             {draft.target && <div className="om-card om-asset-edit-target"><span><RiHistoryLine size={16} />{draft.target.asset.name} · V{draft.target.asset.versions.findIndex(v => v.id === draft.target!.versionId) + 1}</span><Button variant="plain" className="om-nav-item" onClick={() => setDraft({ ...draft, target: undefined })}>{t('Create separately')}</Button></div>}
             {!scene && <div className="om-creation-types" role="group" aria-label={t('Media type')}>{creationKinds.map(item => <Button variant="plain" key={item.id} className="om-creation-type" data-tone={item.id} aria-pressed={draft.modality === item.id} disabled={Boolean(draft.target) && item.id !== draft.modality} onClick={() => setDraft({ ...draft, modality: item.id, model: undefined, parameters: undefined, chosenParameterKeys: undefined, ...(item.id === 'audio' ? { references: [] } : {}) })}><span className="om-creation-icon" data-tone={item.id}><RemixIcon name={item.icon} size={20} /></span><span>{t(item.label)}</span>{draft.modality === item.id && <RiCheckLine size={13} />}</Button>)}</div>}

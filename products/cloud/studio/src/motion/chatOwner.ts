@@ -1,5 +1,5 @@
 import { captureChatSubmission as capture, owners } from './chatOwnerBinding';
-import { getPrivateSwrIdentity } from './swrCache';
+import { getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
 import type { ChatOwner } from '../../../shared/chat-submission';
 import type { CloudAccountSummary } from './cloudAccountTypes';
 
@@ -46,6 +46,17 @@ export function bindChatAccount(account: CloudAccountSummary | null) {
 
 export function captureChatSubmission(observeOnly = false) {
   return capture(observeOnly, resolveOwner);
+}
+
+// Resuming an already confirmed action must never trigger another identity read.
+export function confirmedSubmission(submission = captureChatSubmission(true)) {
+  const owner = submission?.binding.owner;
+  if (!submission || !owner?.workspace || getPrivateSwrIdentity() !== `${owner.user}:${owner.workspace}`) return;
+  const epoch = getPrivateStorageEpoch();
+  return {
+    ...submission,
+    canDispatch: () => isCurrentPrivateStorageEpoch(epoch) && submission.canDispatch?.(submission) !== false,
+  };
 }
 
 export function captureHandoffSubmission() {

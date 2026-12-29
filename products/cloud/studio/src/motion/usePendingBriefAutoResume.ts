@@ -8,7 +8,7 @@ import {
   matchesAuthReturnPath,
   readAuthPendingDraft,
 } from './authRecoveryStore';
-import { useGuestAction } from './useStudioDraftBoundary';
+import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
 import { getPrivateSwrIdentity } from './swrCache';
 import { trackV2ElementViewed } from './trackingV2';
 import type { WorkspaceChrome } from './WorkspaceChromeContext';
@@ -32,7 +32,7 @@ export function usePendingBriefAutoResume(params: {
   onResume: (prompt: string, idempotencyKey: string) => void;
 }) {
   const { enabled, chrome, requireCloudMode = true, page, studio, viewKeyPrefix, onResume } = params;
-  const approved = useGuestAction();
+  const permission = useGuestSendPermission();
   const previousDraft = useRef(params.draft);
   useEffect(() => {
     if (previousDraft.current === params.draft) return;
@@ -59,11 +59,12 @@ export function usePendingBriefAutoResume(params: {
 
   // Returned signed in after clicking Send: consume once and hand off automatically.
   useEffect(() => {
-    if (!approved || !confirmedSignedIn) return;
+    if (!permission?.approved || !confirmedSignedIn) return;
     const claimed = claimAutoResumePendingDraft(
       item => item.action === 'create_brief' && Boolean(item.instruction?.trim()),
     );
     if (!claimed?.instruction?.trim()) return;
+    if (permission.hosted && !permission.checkBalance()) return;
     trackV2ElementViewed({
       page,
       area: 'onboarding',
@@ -72,5 +73,5 @@ export function usePendingBriefAutoResume(params: {
       entry_id: claimed.idempotencyKey,
     }, { studio, viewKey: `${viewKeyPrefix}:${claimed.idempotencyKey}` });
     onResumeRef.current(claimed.instruction.trim(), claimed.idempotencyKey);
-  }, [approved, confirmedSignedIn, page, studio, viewKeyPrefix]);
+  }, [permission, confirmedSignedIn, page, studio, viewKeyPrefix]);
 }
