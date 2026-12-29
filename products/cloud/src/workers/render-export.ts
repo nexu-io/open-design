@@ -68,6 +68,7 @@ import {
   compThumbnailKey,
   exportKey,
 } from '../infra/storage.ts';
+import { hydrateMissingProjectGsap } from '../services/project-gsap.ts';
 import { resolveBlobStorageKey } from '../services/project-files-service.ts';
 import type { BlobScope } from '../contracts/storage.ts';
 import type { QueueService } from '../infra/queues.ts';
@@ -751,15 +752,14 @@ export async function hydrateSnapshotFilesToDir(params: {
     hydratedCount = params.files.length;
   }
 
-  // Inject studio manual edits & studio motion render parity scripts into the ephemeral HTML copy (#9 §6.3).
+  await hydrateMissingProjectGsap(resolvedRoot, params.files);
   const parity = await injectStudioRenderParityIntoHydratedDir(resolvedRoot, params.compositionPath);
 
   return {
     projectDir: resolvedRoot,
     fileCount: hydratedCount,
     skippedUnreferencedCount,
-    injectedManualEdits: parity.injectedManualEdits,
-    injectedStudioMotion: parity.injectedStudioMotion,
+    ...parity,
   };
 }
 

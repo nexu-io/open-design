@@ -12,7 +12,7 @@ import type {
 /** Public contract shared by the model gateway, MCP and Studio. Never contains credentials. */
 export const modalities = ['image', 'video', 'audio'] as const;
 export type Modality = typeof modalities[number];
-export { mediaProviders } from './provider-registry.ts';
+export { mediaProviders } from './builtin-providers.ts';
 /** Built-in media IDs and service-registered compatible connections share one route identity. */
 export type ProviderId = string;
 export type MediaModalityLimit = {

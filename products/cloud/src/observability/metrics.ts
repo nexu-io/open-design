@@ -876,7 +876,7 @@ export const mediaSavePendingRetriesTotal = new Counter({
 
 export const mediaSavePendingConsecutiveFailures = new Gauge({
   name: `${METRIC_NAME_PREFIX}media_save_pending_consecutive_failures`,
-  help: 'Current streak of consecutive exhausted savePending asset persistence failures by product and surface.',
+  help: 'Consecutive exhausted savePending persistence failures by product and surface, excluding entitlement denials.',
   labelNames: ['product', 'surface'] as const,
   registers: [metricsRegistry],
 });
@@ -1174,10 +1174,11 @@ export function recordMediaAssetPersist(params: {
     stability_module: stabilityModule,
   });
 
-  if (params.outcome === 'failed_exhausted') {
-    mediaSavePendingConsecutiveFailures.inc({ product, surface }, 1);
-  } else {
+  // Keep entitlement denials in the labeled counter without changing the storage failure streak.
+  if (params.outcome !== 'failed_exhausted') {
     mediaSavePendingConsecutiveFailures.set({ product, surface }, 0);
+  } else if (failureCode !== 'entitlement_required') {
+    mediaSavePendingConsecutiveFailures.inc({ product, surface }, 1);
   }
   return true;
 }

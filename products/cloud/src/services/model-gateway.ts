@@ -146,6 +146,7 @@ export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
   readonly mode: 'opendesign' | 'mock';
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
+  estimateMedia?(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
   uploadReference(
     ctx: GatewayCallContext,

@@ -1146,3 +1146,59 @@ it.each(['text-only', 'reference-only', 'one-reference'] as const)('guards %s si
     setCachedCloudDisklessMode(false);
   }
 });
+
+it.each([
+  ['text-to-video', 'free', 'personal'],
+  ['video-multi-shot', 'free', 'personal'],
+  ['music', 'free', 'personal'],
+  ['text-to-video', 'go', 'personal'],
+  ['music', 'go', 'personal'],
+  ['text-to-video', 'free', 'editor'],
+  ['video-multi-shot', 'free', 'editor'],
+  ['music', 'free', 'editor'],
+] as const)('explains the %s plan limit for %s (%s) with image-only access', async (scene, plan, role) => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { mediaEditorDestination } = await import('./creativeStudios');
+  const { SoundComposer } = await import('./SoundComposer');
+  const image: Model = { ...model, provider: 'opendesign', id: 'opendesign:image', source: 'live', imageAccess: plan === 'go' ? 'catalog' : 'grant' };
+  const provider: ProviderState = {
+    ...unifiedCloudProvider, plan, mediaEntitlement: 'not-included', hasBalance: true, hasWalletBalance: false,
+    entitledModelIds: [image.id],
+    ...(plan === 'free' && { signupGrantState: 'active' as const, signupGrantOnlyModelIds: [image.id] }),
+  };
+  const studio = {
+    destination: scene === 'music' ? studioDestination(findMediaStudio('sound')!, scene) : mediaEditorDestination(scene),
+    remember: vi.fn(), chooseModel: vi.fn(),
+    catalog: { catalog: { mode: 'opendesign' as const, models: [image], status: { routes: {}, providers: [provider], capabilities: [], agents: [] } }, failed: false, retry: vi.fn() },
+  };
+  vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+  setCachedCloudDisklessMode(true);
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'grant-user' },
+    activeWorkspace: role === 'editor' ? { id: 'team', workspaceType: 'team', role } : undefined,
+    billing: {
+      plan, mediaEntitlement: 'not-included', hasWalletBalance: false,
+      signupGrantUsage: plan === 'free' ? { ...hostedSignupOffer, status: 'active', balanceUsd: '0.1', expiresAt: null } : undefined,
+    },
+  });
+  try {
+    await act(async () => root.render(scene === 'music'
+      ? <SoundComposer {...props} tabId="music" studio={studio} draft={{ modality: 'audio', prompt: '', references: [] }}
+          parameterDrafts={{}} setParameterDrafts={vi.fn()} promptRef={{ current: null }} />
+      : <AssetComposer {...props} studio={studio} draft={{ modality: 'video', prompt: '', references: [] }} />));
+    if (role === 'editor') {
+      expect(container.textContent).toContain('Only the workspace owner can upgrade the plan or manage billing.');
+      expect(container.querySelector('[data-testid="studio-free-gate"] :is(a, button)')).toBeNull();
+    } else {
+      expect(container.textContent).toContain('Available with Plus or higher');
+      expect(container.querySelector('[data-testid="studio-free-gate"] a[href]')).toBeTruthy();
+    }
+    expect(container.textContent).not.toContain('does not include OpenDesign hosted image');
+    expect(container.textContent).not.toMatch(/Configure a provider|Sync models|No models available/);
+  } finally {
+    vi.unstubAllGlobals();
+    setCachedCloudDisklessMode(null);
+    resetAccountSummaryCacheForTest();
+  }
+});

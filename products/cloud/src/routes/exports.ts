@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { validateGifOptions } from '../services/export-options.ts';
+import { apiErrorResponse } from '../entrypoints/api-error-response.ts';
 import type { ExportExpectation } from '../../shared/export-spec.ts';
 import { assertWorkspaceWritable, hasMinRole, hasScope, isWriteScope, type AuthContext, type PatScope } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
@@ -121,9 +122,8 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
   const exportsOnly = deps.exportsOnly === true;
 
   app.onError((error, c) => {
-    if (isCloudError(error)) {
-      return c.json(error.toJSON(), error.status as ContentfulStatusCode);
-    }
+    const response = apiErrorResponse(error, c);
+    if (response) return response;
     return c.json(
       {
         code: 'INTERNAL_ERROR',
@@ -140,6 +140,10 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
     const projectId = requireParam(c, 'projectId');
     const body = await readOptionalJsonBody(c);
 
+    const format = (body.format ?? 'mp4') as ExportFormat;
+    validateGifOptions(format, body);
+    const settings = body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
+      ? body.settings as Record<string, unknown> : undefined;
     const started = await exportService.startExport(auth, projectId, {
       expectedRevision: body.expectedRevision as string | undefined,
       expectedVersionId: body.expectedVersionId as string | undefined,
@@ -147,12 +151,13 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
       idempotencyKey: body.idempotencyKey as string | undefined,
       compositionPath: (body.compositionPath ?? body.composition) as string | undefined,
       outputName: (body.outputName ?? body.filename) as string | undefined,
-      format: body.format as ExportFormat | undefined,
+      format,
       phase1: typeof body.phase1 === 'boolean' ? body.phase1 : undefined,
-      settings:
-        body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
-          ? (body.settings as Record<string, unknown>)
-          : undefined,
+      settings: format === 'gif' && (body.gifLoop !== undefined || body.fps !== undefined) ? {
+        ...(body.gifLoop !== undefined && { gifLoop: body.gifLoop }),
+        ...(body.fps !== undefined && { fps: body.fps }),
+        ...settings,
+      } : settings,
       expected: body.expected as ExportExpectation | undefined,
       workId: body.workId as string | undefined,
       exportRoute: 'studio',
