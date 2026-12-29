@@ -520,18 +520,18 @@ export function getHostedAccountState(): CloudAccountSummary['state'] | null {
 function confirmHostedLogout() {
   suppressOneTapAfterConfirmedLogout();
   markAuthenticatedSession(false);
-  markHostedAccountSignedOut();
+  markHostedAccountSignedOut(true);
   resetMotionTrackingIdentity();
 }
 
-export function markHostedAccountSignedOut(): void {
+export function markHostedAccountSignedOut(confirmed = false): void {
   advanceHostedAccount();
   syncAccountAttributionBoundary(DEFAULT_CLOUD_GUEST_ACCOUNT);
   invalidateCloudAccountSummary();
   invalidateCloudBillingSummary();
   if (hasDocumentCloudAuthMeta()) setCloudAuthHint('guest');
   setMotionSignedIn(false);
-  setPrivateSwrIdentity(null);
+  setPrivateSwrIdentity(null, confirmed);
   publishHostedAccount(DEFAULT_CLOUD_GUEST_ACCOUNT);
 }
 

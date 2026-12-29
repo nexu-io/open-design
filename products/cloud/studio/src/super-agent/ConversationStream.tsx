@@ -195,6 +195,7 @@ import {
 } from './useGuestSendDraft';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
+import { deletedChatIds } from './deletedChats';
 import { clearRecoveredWorkspaceDraft, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
 import { handleDraftOwnerTransition, resolveDraftAccountUserId, useRecoveredWorkspaceDraft } from './useRecoveredWorkspaceDraft';
 import { hasManualComposerDraft, hasUntouchedExample, manualDraft, type ComposerExample } from './composerExample';
@@ -1163,13 +1164,21 @@ export function ConversationStream({
     editedOptionKeys.current = new Set(snapshot.editedKeys);
   };
 
-  const studioDrafts = useRef(new Map<DraftStudio, ComposerDraft & {
+  // Route IDs survive a round trip. Scope keys only identify a single visit.
+  type DraftKey = DraftStudio | `chat:${string}`;
+  const draftKey: DraftKey | null = activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+  const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
     sampleKey: string | null;
     request: typeof pendingDraftRequestIdRef.current;
     firstSend: typeof firstSendRef.current;
   }>());
+  const parkedDrafts = () => Array.from(studioDrafts.current)
+    .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
+    .map(([, draft]) => draft);
+  const parkedDraftsRef = useRef(parkedDrafts);
+  parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  const previousDraft = useRef({ draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
+  const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
     enterMode(mode, designModule, options, [
@@ -1184,15 +1193,16 @@ export function ConversationStream({
 
   // Protect unsent text & attachments across workspace switches (OPEND-8266 review #03).
   useEffect(() => {
-    if (!active) return;
     return registerWorkspaceSwitchDirtyCheck('super-agent-composer', () => {
       const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-      const manualText = exampleDraftRef.current && hasUntouchedExample(snapshot, exampleDraftRef.current)
+      const manualText = !active || (exampleDraftRef.current && hasUntouchedExample(snapshot, exampleDraftRef.current))
         ? ''
         : snapshot.text.trim();
-      const attachmentCount = attachmentsRef.current.length;
-      if (!manualText && attachmentCount === 0) return null;
-      return { label: 'super-agent-composer', text: manualText, attachmentCount };
+      const attachmentCount = active ? attachmentsRef.current.length : 0;
+      if (manualText || attachmentCount > 0) return { label: 'super-agent-composer', text: manualText, attachmentCount };
+      // Switching also discards the text waiting in other conversations and studios.
+      const parked = parkedDraftsRef.current()[0];
+      return parked ? { label: 'super-agent-composer', text: parked.text.trim(), attachmentCount: parked.attachments.length } : null;
     });
   }, [active, text, segments, inlineMentions]);
 
@@ -1200,7 +1210,7 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
+    previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
     const expired = expiredHandoff(draftSubmission.current);
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner && !expired) return;
     const drafts = studioDrafts.current;
@@ -1220,21 +1230,22 @@ export function ConversationStream({
       });
       drafts.clear();
     } else if (expired) {
-      if (previous.draftStudio) drafts.delete(previous.draftStudio);
-    } else if (previous.draftStudio === draftStudio) {
+      if (previous.draftKey) drafts.delete(previous.draftKey);
+    } else if (previous.draftKey === draftKey) {
       return;
-    } else if (previous.draftStudio) {
+    } else if (previous.draftKey && !editingQueuedId) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-      drafts.set(previous.draftStudio, {
-        ...captureComposerDraft(content, previous.attachments),
+      const snapshot = captureComposerDraft(content, previous.attachments);
+      if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
+        ...snapshot,
         sampleKey: autoSampleKeyRef.current,
         request: pendingDraftRequestIdRef.current,
         firstSend: firstSendRef.current,
       });
     }
-    const parked = draftStudio ? drafts.get(draftStudio) : undefined;
+    const parked = draftKey ? drafts.get(draftKey) : undefined;
     const saved = expiredHandoff(parked?.submission) ? undefined : parked;
-    if (draftStudio) drafts.delete(draftStudio);
+    if (draftKey) drafts.delete(draftKey);
     pendingGameBrief.current = null;
     pendingDraftRequestIdRef.current = null;
     firstSendRef.current = null;
@@ -1243,7 +1254,7 @@ export function ConversationStream({
     setMentionMenuOpen(false);
     dismissRemixGlow();
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
-    if ((!draftStudio && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    if ((!draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
@@ -1367,7 +1378,7 @@ export function ConversationStream({
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
   useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
-    || Array.from(studioDrafts.current.values()).some(hasUnsentDraft));
+    || parkedDrafts().length > 0);
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
   useReportKeepAliveState(Boolean(scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);
@@ -1398,7 +1409,7 @@ export function ConversationStream({
   });
   const guestOwner = useGuestChatOwner(effectiveScopeKey, hasDraft, cloudGuest, draftSubmission.current, onNotify ?? onError);
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, isUnchanged, verifyingLogin } = useGuestSendDraftLifecycle({
-    active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length),
+    active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, content: guestDraftContent, localMotionFiles, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
     routeCtx, getPageHideSnapshot: () => guestOwner.privateDraft ? { hasSavedDraft: false, serializedDraft: '' } : buildGuestDraftSnapshot({ autoSend: false }),
     onAutoSubmit: () => guestOwner.submit(owner => handleSubmit(undefined, true, owner)),
@@ -1682,8 +1693,11 @@ export function ConversationStream({
     }));
 
   // Restoring a draft is independent of the login permission checked at submit time.
+  // A studio switch first swaps the editor's content; look for that studio's draft after it settles.
+  const [settledStudio, setSettledStudio] = useState(draftStudio);
+  useEffect(() => setSettledStudio(draftStudio), [draftStudio]);
   useEffect(() => {
-    if (!active || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
+    if (!active || settledStudio !== draftStudio || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
     if (cloudGuest && guestSignInIntentRef.current) return;
     const saved = consumeGuestSendDraft();
     if (!saved) return;
@@ -1697,7 +1711,7 @@ export function ConversationStream({
     applyRestoredGuestDraft(saved);
     onGuestDraftRestored(saved);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- embedded sign-in changes guest state without remounting
-  }, [active, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
+  }, [active, draftStudio, settledStudio, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
 
   const isExplicitProjectTemplate = (item: SuperAgentResourceAttachment) =>
     item.kind === 'design-template' || item.kind === 'motion-template' || item.kind === 'social-template';

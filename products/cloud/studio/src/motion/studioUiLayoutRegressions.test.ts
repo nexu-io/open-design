@@ -318,4 +318,27 @@ describe('Studio UI layout regressions', () => {
     expect(scrollTimelineBlock?.[1]).toContain('.om-explore,');
     expect(scrollTimelineBlock?.[1]).not.toContain('.om-explore:not(.om-ads-framer-hub');
   });
+
+  it('keeps symmetrical 12px/16px design-system inner padding and list markers on Odi chat bubbles', () => {
+    const coreCss = readStudioCss('./personal-agent/personalAgentCore.css');
+    const msgRule = coreCss.match(/^\.om-pa-msg\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(msgRule).toContain('padding: var(--motion-space-12) var(--motion-space-16);');
+    expect(coreCss).not.toMatch(/\.om-pa-msg\[data-role='assistant'\]\s*\{[^}]*padding-inline-start:\s*0/);
+
+    const userRule = coreCss.match(/^\.om-pa-msg\[data-role='user'\]\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(userRule).not.toContain('padding:');
+
+    const sourceRule = coreCss.match(/^\.om-pa-msg-source\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(sourceRule).toContain('line-height: var(--motion-leading-tight);');
+
+    const extrasCss = readStudioCss('./personal-agent/personalAgentExtras.css');
+    const thinkingRule = extrasCss.match(/^\.om-pa-msg-thinking\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(thinkingRule).toContain('padding: var(--motion-space-12) var(--motion-space-16);');
+
+    const listRule = extrasCss.match(/^\.om-pa-msg-body \.om-sa-md-list\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(listRule).toContain('padding-inline-start: var(--motion-space-20);');
+    expect(extrasCss).toMatch(/\.om-pa-msg-body ul\.om-sa-md-list\s*\{[^}]*list-style:\s*disc;/);
+    expect(extrasCss).toMatch(/\.om-pa-msg-body ol\.om-sa-md-list\s*\{[^}]*list-style:\s*decimal;/);
+    expect(extrasCss).toMatch(/\.om-pa-msg-body \.om-sa-md-list\s*>\s*\.om-sa-md-task\s*\{[^}]*list-style:\s*none;/);
+  });
 });

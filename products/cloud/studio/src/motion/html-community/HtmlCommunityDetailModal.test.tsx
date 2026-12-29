@@ -171,6 +171,32 @@ describe('HtmlCommunityDetailModal', () => {
     expect(copy).not.toContain('Remix');
   });
 
+  it('shares the localized Explore page of a published external work on X', async () => {
+    await ensureLocaleNamespaces('zh-CN', ['core']);
+    const url = 'https://excalidraw.com/';
+    const item: HtmlCommunityItem = { ...SAMPLE_ITEMS[0]!, slug: 'excalidraw-whiteboard', previewUrl: url, shareUrl: url };
+    for (const [current, expected] of [
+      [item, `${window.location.origin}/zh/html-explore/excalidraw-whiteboard`],
+      // An unreviewed work has no public Explore page yet, so its own link is the only one that opens.
+      [{ ...item, moderationStatus: 'pending' as const }, url],
+    ] as const) {
+      vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValueOnce({
+        item: current, comments: [], related: [], viewer: { liked: false, bookmarked: false, reactions: [] },
+      });
+      const mounted = createRoot(container);
+      await act(async () => {
+        mounted.render(<I18nProvider initialLocale="zh-CN"><HtmlCommunityDetailModal openComments
+          itemId={item.id} poolItems={[current]} onClose={() => {}} onRemix={() => {}}
+          onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
+      });
+      const share = new URL(document.querySelector<HTMLAnchorElement>('a[href*="/intent/tweet"]')!.href);
+      expect(share.searchParams.get('url')).toBe(expected);
+      expect(share.searchParams.get('text')).toBe('在 OpenDesign Explore 看看“Orbital Synth”');
+      expect(document.querySelector('[aria-label="Mobile view"]')).toBeNull();
+      await act(async () => { mounted.unmount(); });
+    }
+  });
+
   it('shows a posted reply to another reply in the original thread', async () => {
     const reply = { ...SAMPLE_COMMENT, id: 'reply', parentId: SAMPLE_COMMENT.id, body: 'Agreed' };
     const nested = { ...reply, id: 'nested', parentId: reply.id, body: 'Thank you' };

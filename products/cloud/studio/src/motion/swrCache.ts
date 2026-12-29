@@ -109,6 +109,7 @@ function invalidatePrivateAccountCaches(
   leavingAccount = false,
   leavingVerifiedAccount = false,
   retainedDraftUserId: string | null = null,
+  leavingUser = leavingAccount,
 ): void {
   if (remote) {
     // The originating tab already purged shared storage. Do not delete its new snapshots.
@@ -126,7 +127,7 @@ function invalidatePrivateAccountCaches(
     if (!remote) {
       try {
         const storage = getStorage();
-        if (storage) clearPrivateAccountStorage(storage, leavingAccount);
+        if (storage) clearPrivateAccountStorage(storage, leavingAccount, leavingUser);
       } catch { /* Storage may be unavailable; retire in-memory state regardless. */ }
     }
     observedLogout = logoutRevision();
@@ -267,7 +268,7 @@ export function refreshPrivateSwrAfterSignIn(identity: PrivateIdentity): void {
  * clears previously cached private entries so cross-account/cross-workspace
  * data is never restored from storage.
  */
-export function setPrivateSwrIdentity(identity: PrivateIdentity): boolean {
+export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = false): boolean {
   const nextScope = privateScope(identity);
   const currentScope = getPrivateSwrIdentity();
   const wasChecking = verifyingOwner;
@@ -299,7 +300,10 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity): boolean {
       // Ignore storage write failures.
     }
   }
-  invalidatePrivateAccountCaches(false, true, currentScope !== null, (wasChecking || wasVerified) && currentScope !== null, nextUser);
+  // A scope that only disappears can be an expired session, so the caller has to confirm a sign-out.
+  const leavingUser = signedOut
+    || (currentScope !== null && nextScope !== null && extractPrivateScopeUserId(currentScope) !== nextUser);
+  invalidatePrivateAccountCaches(false, true, currentScope !== null, (wasChecking || wasVerified) && currentScope !== null, nextUser, leavingUser);
   notifyPrivateIdentityChanged();
   return true;
 }
@@ -421,7 +425,7 @@ export function clearPrivateSwrCache(): void {
       // Ignore storage removal errors.
     }
   }
-  invalidatePrivateAccountCaches(false, true, previousScope !== null, wasVerified && previousScope !== null, null);
+  invalidatePrivateAccountCaches(false, true, previousScope !== null, wasVerified && previousScope !== null, null, false);
   if (previousScope !== null) notifyPrivateIdentityChanged();
 }
 
