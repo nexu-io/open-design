@@ -51,6 +51,8 @@ afterEach(() => {
   root = null;
   container?.remove();
   container = null;
+  // Leaving a guest editor saves its text for the next visit.
+  sessionStorage.clear();
   setCachedCloudDisklessMode(null);
   setCloudFeatureOverridesForTest(null);
   vi.unstubAllGlobals();

@@ -4,7 +4,7 @@ import { CARRY_GUEST_SEND_DRAFT_KEY as draftKey } from '../../../shared/draft-ca
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, subscribePrivateStorageInvalidation } from './swrCache';
-import { guestDraftForLogin, retireStudioDrafts, studioSessionStorage } from './studioDraftSession';
+import { guestDraftForLogin, retireStudioDrafts, studioSessionStorage, type RecoveredText } from './studioDraftSession';
 
 const actionKey = 'om:guest-action';
 const receiptKey = 'om:studio-login-success';
@@ -19,7 +19,7 @@ let starting: { action: Action; entryId: string } | null = null;
 let permission: Permission | null = null;
 type Pending = {
   action: Action; receipt: Pick<Receipt, 'transaction' | 'owner'>; ownsAction: boolean;
-  draft?: { text: string; returnTo?: string; raw?: string };
+  draft?: RecoveredText & { raw?: string };
   previous: string | null; leaves: number; deferred?: boolean;
 };
 let checking: Pending | null = null;
@@ -108,8 +108,9 @@ function saveRecovery({ action, receipt, draft }: Pending) {
   if (!draft) return;
   const { transaction, owner } = receipt;
   const { path, at, revision } = action;
+  const { text, returnTo, composer, modeId, parked } = draft;
   try {
-    writeStorage('session', recoveryKey, JSON.stringify({ path, at, revision, transaction, owner, text: draft.text, returnTo: draft.returnTo }));
+    writeStorage('session', recoveryKey, JSON.stringify({ path, at, revision, transaction, owner, text, returnTo, composer, modeId, parked }));
   } catch {
     // A full session store can still recover the text in this document.
     deferGuestLoginReturn();
@@ -148,11 +149,11 @@ export function takeGuestLoginReturn() {
     const leaves = getPrivateAccountLeaveEpoch();
     if (!raw && !success) {
       if (!stored) return;
-      const { path, at, revision, transaction, owner, text, returnTo } = JSON.parse(stored);
+      const { path, at, revision, transaction, owner, text, returnTo, composer, modeId, parked } = JSON.parse(stored);
       const action = { path, at, revision, id: '', key: '' };
       if (revision !== readStorage('local', STUDIO_LOGOUT_REVISION) || Date.now() - at > ttl) return writeStorage('session', recoveryKey, null);
       if (onReturnPage(action) && typeof text === 'string') {
-        checking = { action, receipt: { transaction, owner }, ownsAction: false, draft: { text, returnTo }, previous, leaves };
+        checking = { action, receipt: { transaction, owner }, ownsAction: false, draft: { text, returnTo, composer, modeId, parked }, previous, leaves };
       }
       return;
     }
@@ -220,9 +221,9 @@ export async function verifyGuestLoginReturn(account: {
     if (pending.draft) {
       const target = studioSessionStorage();
       if (!target) return deferGuestLoginReturn();
-      const { raw, text, returnTo } = pending.draft;
+      const { raw, text, returnTo, composer, modeId, parked } = pending.draft;
       const full = sameAccount && !pending.deferred && (approve || !action.key);
-      if (!target.getItem(draftKey)) target.setItem(draftKey, full && raw ? raw : JSON.stringify({ text, returnTo }));
+      if (!target.getItem(draftKey)) target.setItem(draftKey, full && raw ? raw : JSON.stringify({ text, returnTo, composer, modeId, parked }));
       writeStorage('session', recoveryKey, null);
     }
     checking = null;
