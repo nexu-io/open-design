@@ -300,7 +300,9 @@ export function RouteViewport({
     prevSkillBriefEpoch.current = accountEpoch;
     skillBriefs.current.clear();
   }
-  const homeBriefRef = useMemo(() => ({ current: '' }), [accountEpoch]);
+  // In-place sign-in refreshes private caches without leaving the guest's workspace.
+  const homeDraftOwner = getPrivateAccountLeaveEpoch();
+  const homeBriefRef = useMemo(() => ({ current: '' }), [homeDraftOwner]);
   const adsDraft = useMemo<AdsStudioDraft>(() => ({
     brief: { current: null }, template: { current: null },
   }), [accountEpoch]);

@@ -5,7 +5,7 @@ import { canAccessGuestDraft } from '../gameHostBoundary/guestSend';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { matchesAuthReturnPath } from '../motion/authRecoveryStore';
 
-type Composer = 'agent' | 'design';
+type Composer = 'agent' | 'design' | 'home' | `studio:${string}`;
 
 export type GuestDraft = {
   composer?: Composer;

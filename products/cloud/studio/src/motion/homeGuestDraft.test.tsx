@@ -1,0 +1,141 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { completeRedirect, signedIn, startRedirect } from '../../tests/guestLoginTestHarness';
+import { I18nProvider } from '../i18n/I18n';
+import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
+import { consumeGuestDraft, saveGuestSendDraft } from '../utils/guestDraftStore';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
+import { buildLoginUrl } from './accountLogin';
+import { saveAuthPendingDraft } from './authRecoveryStore';
+import { ExploreYearEndArcadeHero } from './ExploreYearEndArcadeHero';
+import { revokeGuestAction } from './guestAction';
+import { HomeLanding } from './HomeLanding';
+import { StudioPromptBox } from './HomePromptBox';
+import { setPrivateSwrIdentity } from './swrCache';
+
+vi.mock('./HomeModelGrid', () => ({ HomeModelGrid: () => null }));
+
+let host: HTMLDivElement;
+let root: Root;
+const open = vi.fn();
+const text = '  Make a poster  ';
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })));
+  history.replaceState(null, '', '/explore');
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('guest');
+  host = document.body.appendChild(document.createElement('div'));
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  open.mockClear();
+  revokeGuestAction();
+  setPrivateSwrIdentity(null);
+  setCloudAuthHint(null);
+  setCachedCloudDisklessMode(null);
+  safeSessionStorage()!.clear();
+  safeLocalStorage()!.clear();
+  vi.unstubAllGlobals();
+});
+
+type Box = 'HomeLanding' | 'ExploreYearEndArcadeHero' | 'HomePromptBox';
+async function mount(box: Box) {
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
+      {box === 'HomeLanding'
+        ? <HomeLanding active showCampaignHero={false} onExpireCampaign={open} onOpenModelHub={open} onOpenAgent={open} onOpenModel={open} />
+        : box === 'ExploreYearEndArcadeHero'
+          ? <ExploreYearEndArcadeHero active onStartGame={open} onSubmitCloudBrief={open} />
+          : <StudioPromptBox hints={['Hint']} mode="motion" onOpenAgent={open} label="Describe" />}
+    </I18nProvider>
+  ));
+  return host.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input[type="text"]')!;
+}
+
+function edit(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(input.value).toBe(value);
+}
+
+async function leave(box: Box) {
+  edit(await mount(box), text);
+  buildLoginUrl(undefined, { hookId: 'other_hook', entryId: 'entry' });
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    root.render(null);
+  });
+  setCloudAuthHint('authenticated');
+}
+
+it.each<[Box, Box]>([
+  ['HomeLanding', 'HomeLanding'],
+  ['ExploreYearEndArcadeHero', 'ExploreYearEndArcadeHero'],
+  ['ExploreYearEndArcadeHero', 'HomeLanding'],
+  ['HomeLanding', 'ExploreYearEndArcadeHero'],
+  ['HomePromptBox', 'HomePromptBox'],
+])('restores unsent text from %s to %s without a handoff', async (from, to) => {
+  if (from === 'HomePromptBox') history.replaceState(null, '', '/motion');
+  await leave(from);
+  await completeRedirect();
+  expect(consumeGuestDraft('agent')).toBeNull();
+  expect(consumeGuestDraft('design')).toBeNull();
+  expect(consumeGuestDraft('studio:game')).toBeNull();
+  const input = await mount(to);
+  expect(input.value).toBe(text);
+  expect(open).not.toHaveBeenCalled();
+  await act(async () => { setPrivateSwrIdentity(null); });
+  expect(input.value).toBe('');
+});
+
+it('rejects a different account on return', async () => {
+  await leave('HomeLanding');
+  await completeRedirect({ scope: { ...signedIn, userId: 'other' } });
+  expect((await mount('HomeLanding')).value).toBe('');
+});
+
+it('keeps edits made before account resolution', async () => {
+  await leave('HomeLanding');
+  const input = await mount('HomeLanding');
+  edit(input, 'New');
+  await act(async () => { await completeRedirect(); });
+  expect(input.value).toBe('New');
+});
+
+it('keeps Home separate from Motion and legacy Agent text even at the same path', async () => {
+  await leave('HomeLanding');
+  await completeRedirect();
+  expect((await mount('HomePromptBox')).value).toBe('');
+  expect((await mount('HomeLanding')).value).toBe(text);
+  await act(async () => root.render(null));
+  saveGuestSendDraft(true, JSON.stringify({ text: 'Agent' }));
+  expect((await mount('HomeLanding')).value).toBe('');
+  expect(consumeGuestDraft('agent')?.text).toBe('Agent');
+});
+
+it.each(['design', 'studio:game', 'studio:motion'] as const)('leaves a %s draft for its own composer', async composer => {
+  saveGuestSendDraft(true, JSON.stringify({ composer, text, returnTo: '/explore' }));
+  expect((await mount('HomeLanding')).value).toBe('');
+  expect(consumeGuestDraft(composer)?.text).toBe(text);
+});
+
+it('resumes Send once and discards a concurrent unsent Home snapshot', async () => {
+  saveGuestSendDraft(true, JSON.stringify({ text, composer: 'home', returnTo: '/explore' }));
+  const pending = saveAuthPendingDraft({ action: 'create_brief', instruction: 'Sent', autoResume: true });
+  startRedirect(pending.idempotencyKey);
+  setCloudAuthHint('authenticated');
+  await completeRedirect();
+  expect((await mount('ExploreYearEndArcadeHero')).value).toBe('');
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Sent' }));
+  expect(consumeGuestDraft('home')).toBeNull();
+  expect((await mount('HomeLanding')).value).toBe('');
+  expect(open).toHaveBeenCalledTimes(1);
+});
