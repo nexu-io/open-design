@@ -1,3 +1,4 @@
+import { isSafeHtmlCommunityUrl } from '../../../shared/html-community-url.ts';
 import {
   HTML_COMMUNITY_CANONICAL_BASE,
   HTML_COMMUNITY_CATEGORIES,
@@ -6,6 +7,7 @@ import {
   type HtmlCommunityItem,
 } from '../../../shared/html-community.ts';
 import {
+  formatHtmlExploreDetailTitle,
   getHtmlCommunityLocaleCopy,
   getLocalizedHtmlDetailFaqs,
   localizedHtmlCommunityPath,
@@ -13,30 +15,6 @@ import {
   parseLocalizedHtmlCommunityPath,
   type HtmlCommunityLocale,
 } from '../../../shared/localized-html-community.ts';
-
-const DETAIL_HTML_CATEGORY_KEYWORD: Record<HtmlCommunityCategory, string> = {
-  games: 'HTML5 Game',
-  'web-apps': 'Interactive HTML Web App',
-  'decks-reports': 'HTML Presentation & Report',
-  'tools-dashboards': 'HTML Dashboard & Tool',
-  'motion-3d': 'WebGL & 3D HTML',
-  other: 'Interactive HTML',
-};
-
-function formatHtmlExploreDetailTitle(
-  rawTitle: string,
-  category: HtmlCommunityCategory,
-  locale: HtmlCommunityLocale,
-  brandSuffix: string,
-): string {
-  const cleanTitle = rawTitle.trim();
-  const suffix = brandSuffix.trim() || 'OpenDesign Explore';
-  const hasHtml = /\bhtml5?\b/i.test(cleanTitle);
-  const { seo } = getHtmlCommunityLocaleCopy(locale);
-  const keyword = DETAIL_HTML_CATEGORY_KEYWORD[category] ?? 'Interactive HTML';
-  const label = hasHtml ? seo.preview : seo.demo.replace('{category}', keyword);
-  return `${cleanTitle} — ${label} | ${suffix}`;
-}
 
 const HTML_COMMUNITY_LOCALES: readonly HtmlCommunityLocale[] = [
   'en', 'zh-CN', 'ja', 'ko', 'de', 'fr', 'ru', 'es', 'pt-BR', 'it', 'tr',
@@ -167,10 +145,11 @@ export function extractHtmlCommunityCategoryParam(pathname: string): HtmlCommuni
 export function resolveHtmlCommunityLegacyRedirect(pathname: string, search = ''): string | null {
   const parsed = parseLocalizedHtmlCommunityPath(pathname);
   if (!parsed || !parsed.isLegacyBase) return null;
-  if (parsed.tag) return `${localizedHtmlTagPath(parsed.locale, parsed.tag)}${search}`;
-  const canonicalPath = parsed.category
-    ? localizedHtmlCategoryPath(parsed.locale, parsed.category)
-    : localizedHtmlCommunityPath(parsed.locale, parsed.slug);
+  const canonicalPath = parsed.tag
+    ? localizedHtmlTagPath(parsed.locale, parsed.tag)
+    : parsed.category
+      ? localizedHtmlCategoryPath(parsed.locale, parsed.category)
+      : localizedHtmlCommunityPath(parsed.locale, parsed.slug);
   return `${canonicalPath}${search}`;
 }
 
@@ -202,6 +181,8 @@ export function injectHtmlCommunitySeo(
   const copy = getHtmlCommunityLocaleCopy(locale);
 
   const isDetail = Boolean(item);
+  const sourceRepoUrl = item?.sourceRepoUrl && isSafeHtmlCommunityUrl(item.sourceRepoUrl, { allowRelative: true })
+    ? item.sourceRepoUrl : null;
   const isTag = !isDetail && Boolean(parsed.tag);
   const isCategory = !isDetail && !isTag && Boolean(parsed.category);
   const isNotFound = Boolean(options.notFound);
@@ -297,7 +278,7 @@ export function injectHtmlCommunitySeo(
         keywords: item!.tags.join(', '),
         datePublished: new Date(item!.publishedAt || item!.createdAt).toISOString(),
         dateModified: new Date(item!.updatedAt || item!.publishedAt || item!.createdAt).toISOString(),
-        ...(item!.sourceRepoUrl ? { codeRepository: item!.sourceRepoUrl } : {}),
+        ...(sourceRepoUrl ? { codeRepository: sourceRepoUrl } : {}),
         ...(item!.sourceLicense ? { license: item!.sourceLicense } : {}),
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       }
@@ -310,7 +291,10 @@ export function injectHtmlCommunitySeo(
         isPartOf: { '@type': 'WebSite', name: 'OpenDesign', url: cleanOrigin },
       };
 
-  const detailFaqs = isDetail ? getLocalizedHtmlDetailFaqs(locale, localizedItem!.title) : [];
+  const display = isDetail && itemIndexable && locale === 'en' ? item?.seoDisplay : undefined;
+  const detailFaqs = display?.faqs?.length
+    ? display.faqs.map(({ question, answer }) => ({ q: question, a: answer }))
+    : isDetail && itemIndexable ? getLocalizedHtmlDetailFaqs(locale, localizedItem!.title) : [];
 
   const jsonLdGraph: Array<Record<string, unknown>> = [
     primarySchema,
@@ -366,7 +350,7 @@ export function injectHtmlCommunitySeo(
     '<!-- /explore:metadata -->',
   ].join('\n');
 
-  let next = html.replace(/<!-- [a-z-]+:metadata -->[\s\S]*?<!-- \/[a-z-]+:metadata -->/, metadataBlock);
+  let next = html.replace(/<!-- [a-z-]+:metadata -->[\s\S]*?<!-- \/[a-z-]+:metadata -->/, () => metadataBlock);
   next = next.replace(/<html\s+lang="[^"]*"/i, `<html lang="${escapeHtml(hasRealTranslation ? locale : 'en')}"`);
 
   const itemHref = (target: HtmlCommunityItem) => {
@@ -380,7 +364,7 @@ export function injectHtmlCommunitySeo(
   ).join(' · ')}</nav>`;
 
   const renderItemLinks = (entries: readonly HtmlCommunityItem[], maxCount: number) => {
-    const slice = entries.slice(0, maxCount);
+    const slice = entries.filter(isVisibleInPublicHtmlCommunity).slice(0, maxCount);
     if (slice.length === 0) return '';
     return `<ul>${slice
       .map((entry) => {
@@ -390,6 +374,7 @@ export function injectHtmlCommunitySeo(
       .join('')}</ul>`;
   };
 
+  const overviewHtml = display?.overview ? `<p>${escapeHtml(display.overview)}</p>` : '';
   const detailFaqHtml = detailFaqs.length > 0
     ? `<section aria-label="FAQ"><dl>${detailFaqs.map((entry) => `<dt>${escapeHtml(entry.q)}</dt><dd>${escapeHtml(entry.a)}</dd>`).join('')}</dl></section>`
     : '';
@@ -397,7 +382,7 @@ export function injectHtmlCommunitySeo(
   const ssrSummary = isNotFound
     ? `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><h1>404 | ${escapeHtml(effectiveBrandSuffix)}</h1><p><a href="${escapeHtml(localizedHtmlCommunityPath(locale, null))}">${escapeHtml(effectiveHubHeading)}</a></p></main>`
     : isDetail
-      ? `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><nav aria-label="Breadcrumb"><a href="${escapeHtml(localizedHtmlCommunityPath(locale, null))}">${escapeHtml(effectiveBrandSuffix)}</a> / <a href="${escapeHtml(localizedHtmlCategoryPath(locale, item!.category))}">${escapeHtml(activeCategoryLabel)}</a></nav><h1>${escapeHtml(localizedItem!.title)}</h1><p>${escapeHtml(description)}</p><p>${escapeHtml(copy.byAuthor(item!.authorName))} · ${escapeHtml(copy.categoryPrefix)}: ${escapeHtml(activeCategoryLabel)}${item!.tags.length ? ` · ${escapeHtml(copy.tagsLabel)}: ${item!.tags.map((tag) => `<a href="${escapeHtml(localizedHtmlTagPath(locale, tag))}">#${escapeHtml(tag)}</a>`).join(', ')}` : ''}</p>${item!.sourceRepoUrl ? `<p>${escapeHtml(copy.openSourceRepoLabel)}: <a href="${escapeHtml(item!.sourceRepoUrl)}" rel="noopener noreferrer">${escapeHtml(item!.sourceRepoUrl)}</a>${item!.sourceLicense ? ` (${escapeHtml(item!.sourceLicense)})` : ''}</p>` : ''}${detailFaqHtml}${options.relatedItems?.length ? renderItemLinks(options.relatedItems, 6) : ''}</main>`
+      ? `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><nav aria-label="Breadcrumb"><a href="${escapeHtml(localizedHtmlCommunityPath(locale, null))}">${escapeHtml(effectiveBrandSuffix)}</a> / <a href="${escapeHtml(localizedHtmlCategoryPath(locale, item!.category))}">${escapeHtml(activeCategoryLabel)}</a></nav><h1>${escapeHtml(localizedItem!.title)}</h1><p>${escapeHtml(description)}</p>${overviewHtml}<p>${escapeHtml(copy.byAuthor(item!.authorName))} · ${escapeHtml(copy.categoryPrefix)}: ${escapeHtml(activeCategoryLabel)}${item!.tags.length ? ` · ${escapeHtml(copy.tagsLabel)}: ${item!.tags.map((tag) => `<a href="${escapeHtml(localizedHtmlTagPath(locale, tag))}">#${escapeHtml(tag)}</a>`).join(', ')}` : ''}</p>${sourceRepoUrl ? `<p>${escapeHtml(copy.openSourceRepoLabel)}: <a href="${escapeHtml(sourceRepoUrl)}" rel="noopener noreferrer">${escapeHtml(sourceRepoUrl)}</a>${item!.sourceLicense ? ` (${escapeHtml(item!.sourceLicense)})` : ''}</p>` : ''}${detailFaqHtml}${options.relatedItems?.length ? renderItemLinks(options.relatedItems, 6) : ''}</main>`
       : `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><h1>${escapeHtml(isTag && activeTag ? `#${activeTag} Interactive HTML` : isCategory ? activeCategoryLabel : effectiveHubHeading)}</h1><p>${escapeHtml(description)}</p>${categoryNavHtml}${options.listItems?.length ? renderItemLinks(options.listItems, 48) : ''}</main>`;
 
   // Preserve the native `.motion-loading` splash inside `#root` so JS browsers never flash

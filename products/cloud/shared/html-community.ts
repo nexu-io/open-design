@@ -105,6 +105,8 @@ export type HtmlCommunityWebPublishRef = {
 };
 
 export type HtmlModerationPreflight = {
+  listingReview?: { revision: string; reason: 'review' | 'thin' };
+  snapshotReview?: { target: string; decision: 'approved' | 'rejected' };
   ok: boolean;
   warnings: string[];
   blockers?: string[];
@@ -112,6 +114,38 @@ export type HtmlModerationPreflight = {
   fileCount: number;
   totalBytes: number;
   checkedAt: number;
+};
+
+export type HtmlCommunitySeoFaq = {
+  question: string;
+  answer: string;
+};
+
+export type SeoReviewReason = 'review' | 'thin' | 'invalid' | 'link' | 'contact' | 'claim' | 'identity';
+
+export type HtmlCommunitySeoEnrichment = {
+  partial?: boolean;
+  review?: {
+    version: string;
+    digest: string;
+    reasons: SeoReviewReason[];
+    status: 'pending' | 'automatic' | 'approved' | 'rejected';
+  };
+  seoTitle?: string;
+  seoDescription?: string;
+  seoOverview?: string;
+  faqs?: HtmlCommunitySeoFaq[];
+  suggestedCategory?: HtmlCommunityCategory;
+  suggestedTags?: string[];
+  failureReason?: string;
+  contentHash?: string;
+  suggestedTranslations?: HtmlCommunityItem['i18n'];
+  techSignals?: string[];
+  qualityScore?: number;
+  moderationHint?: 'clean' | 'review' | 'thin';
+  source: 'llm' | 'heuristic';
+  model?: string | null;
+  enrichedAt: number;
 };
 
 export type HtmlCommunityItem = {
@@ -142,6 +176,8 @@ export type HtmlCommunityItem = {
   snapshotRevision?: string | null;
   entryPath?: string | null;
   preflight?: HtmlModerationPreflight;
+  seoEnrichment?: HtmlCommunitySeoEnrichment | null;
+  seoDisplay?: { overview?: string; faqs?: HtmlCommunitySeoFaq[] };
   allowRemix: boolean;
   remixOfId?: string | null;
   remixTarget?: HtmlRemixTarget;

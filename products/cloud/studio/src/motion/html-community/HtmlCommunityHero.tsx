@@ -16,7 +16,7 @@ const MCP_TABS: ReadonlyArray<{ id: HtmlMcpTabId; icon: string; label: string; h
     id: 'remote',
     icon: 'plug-line',
     label: 'Cloud Remote MCP',
-    hint: 'Connect any cloud or remote MCP client over Streamable HTTP; mint a Bearer token in MCP Settings when auth is enabled.',
+    hint: 'Sign in through your cloud MCP client. Each upload uses a temporary, single-use URL.',
   },
   {
     id: 'prompt',
@@ -240,7 +240,7 @@ export function HtmlCommunityHero({
                   <div className="min-w-0 flex-1 grid gap-0.5">
                     <span className="text-xs font-semibold text-text-0">{t('Remote MCP (Streamable HTTP)')}</span>
                     <span className="truncate text-xs text-text-muted" title={mcpSnippets.endpoint}>
-                      <code>{mcpSnippets.endpoint}</code> · {t(mcpSnippets.authRequired ? 'Bearer token required' : 'Bearer or local access')}
+                      <code>{mcpSnippets.endpoint}</code> · {t(mcpSnippets.authRequired ? 'MCP sign-in required' : 'MCP sign-in optional')}
                     </span>
                   </div>
                   <Button

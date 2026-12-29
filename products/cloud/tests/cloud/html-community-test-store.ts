@@ -1,4 +1,4 @@
-import { assertOwnerMayEdit } from '../../src/services/html-community/policy.ts';
+import { assertOwnerMayEdit, HtmlCommunityError } from '../../src/services/html-community/policy.ts';
 import type {
   HtmlCommunityComment,
   HtmlCommunityItem,
@@ -15,6 +15,19 @@ function emptyStats(): HtmlCommunityStats {
 export function createInMemoryHtmlCommunityStore(): HtmlCommunityStorePort {
   const deployments: { authorId: string; at: number }[] = [];
   const locks = new Map<string, Promise<void>>();
+  async function serialize<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = locks.get(key);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    locks.set(key, promise);
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      resolve();
+      if (locks.get(key) === promise) locks.delete(key);
+    }
+  }
+
   const submissions = new Map<string, HtmlCommunityItem>();
   const profiles = new Map<string, HtmlUserProfile>();
   const comments = new Map<string, HtmlCommunityComment[]>();
@@ -45,11 +58,38 @@ export function createInMemoryHtmlCommunityStore(): HtmlCommunityStorePort {
     async getSubmissionsByIds(ids) {
       return ids.map((id) => submissions.get(id)).filter((item): item is HtmlCommunityItem => Boolean(item));
     },
-    async upsertSubmission(item, actor = 'owner') {
-      if (actor !== 'moderator') assertOwnerMayEdit(submissions.get(item.id)?.moderationStatus);
-      submissions.set(item.id, item);
-      return item;
+    async listSeoReviews(limit, offset) {
+      return [...submissions.values()].filter(item => isVisibleInPublicHtmlCommunity(item) &&
+        item.seoEnrichment?.review?.status === 'pending').slice(offset, offset + limit);
     },
+    async updateSeoDraft(expected, draft, approvedAt) {
+      const current = submissions.get(expected.id);
+      if (!current || JSON.stringify(current.seoEnrichment) !== JSON.stringify(expected.seoEnrichment) ||
+          current.updatedAt !== expected.updatedAt ||
+          current.snapshotRevision !== expected.snapshotRevision ||
+          current.visibility !== expected.visibility || current.moderationStatus !== expected.moderationStatus) return null;
+      const saved = { ...current, seoEnrichment: draft,
+        ...(approvedAt ? { moderationStatus: 'approved' as const, reviewedAt: approvedAt, updatedAt: approvedAt } : {}) };
+      submissions.set(expected.id, saved);
+      return saved;
+    },
+    async upsertSubmission({ expected, ...item }, actor = 'owner') {
+      const current = submissions.get(item.id);
+      if (actor === 'owner') assertOwnerMayEdit(current?.moderationStatus);
+      if ((actor === 'moderator' && !expected) || (expected && (!current || current.updatedAt !== expected.updatedAt ||
+          current.snapshotRevision !== expected.snapshotRevision || current.visibility !== expected.visibility ||
+          current.moderationStatus !== expected.moderationStatus))) {
+        throw new HtmlCommunityError(409, 'SUBMISSION_CHANGED', 'The submission changed. Refresh and try again.');
+      }
+      const saved = actor === 'moderator' && current ? {
+        ...current, moderationStatus: item.moderationStatus, moderationReason: item.moderationReason,
+        reviewedAt: item.reviewedAt, editorialRank: item.editorialRank, preflight: item.preflight, updatedAt: item.updatedAt,
+      } : expected ? { ...item, seoEnrichment: undefined } : item;
+      submissions.set(item.id, saved);
+      return saved;
+    },
+    async enqueueReviewCard() {},
+    async finishReviewScreening() {},
     async deleteSubmission(id) {
       assertOwnerMayEdit(submissions.get(id)?.moderationStatus);
       if (!submissions.has(id)) return false;
@@ -124,20 +164,17 @@ export function createInMemoryHtmlCommunityStore(): HtmlCommunityStorePort {
       stats.set(itemId, next);
       return next;
     },
+    withModerationTransaction(fn) {
+      return fn(store);
+    },
     async appendModerationLog() {
       // No-op in memory test store.
     },
-    async withUserLock<T>(userId: string, fn: (scoped: HtmlCommunityStorePort) => Promise<T>): Promise<T> {
-      const previous = locks.get(userId);
-      const { promise, resolve } = Promise.withResolvers<void>();
-      locks.set(userId, promise);
-      await previous;
-      try {
-        return await fn(store);
-      } finally {
-        resolve();
-        if (locks.get(userId) === promise) locks.delete(userId);
-      }
+    withUserLock(userId, fn) {
+      return serialize('author:' + userId, () => fn(store));
+    },
+    withFingerprintLock(fingerprint, fn) {
+      return serialize('content:' + fingerprint, fn);
     },
   };
   return store;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { apiUrl } from '../../../../shared/api-paths';
 import type { HtmlCommunityCategory, HtmlCommunityComment, HtmlCommunityItem } from '../../../../shared/html-community';
 import { ensureLocaleNamespaces, I18nProvider } from '../../i18n/I18n';
@@ -543,6 +543,60 @@ describe('HtmlCommunityDetailModal', () => {
     expect(document.body.querySelector('.om-html-detail-loader-pill[data-slow="true"]')).toBeNull();
 
     vi.useRealTimers();
+  });
+
+  it('keeps recovery controls when an external demo only loads the browser error page', async () => {
+    const item: HtmlCommunityItem = {
+      ...SAMPLE_ITEMS[0]!, title: 'Canvas Gauges', category: 'tools-dashboards', sourceKind: 'open-source',
+      previewUrl: 'https://excalidraw.com/', shareUrl: 'https://excalidraw.com/',
+      i18n: { 'zh-CN': { title: '画布仪表盘', description: '仪表盘组件' } },
+    };
+    vi.spyOn(htmlCommunityClient, 'fetchItem').mockReturnValue(new Promise(() => {}));
+    const probe = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await ensureLocaleNamespaces('zh-CN', ['core']);
+    const runtime = document.createElement('meta');
+    runtime.content = 'cloud-diskless';
+    document.head.append(runtime);
+    window.history.replaceState(null, '', '/zh/html-explore/work-item-1');
+    onTestFinished(() => { runtime.remove(); window.history.replaceState(null, '', '/'); });
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider initialLocale="zh-CN">
+          <HtmlCommunityDetailModal itemId="item-1" poolItems={[item]} onClose={() => {}} onRemix={() => {}} onItemUpdated={() => {}} onSelectTopic={() => {}} />
+        </I18nProvider>,
+      );
+      await flushMicrotasks();
+    });
+    expect(document.title).toBe('画布仪表盘 — 交互式 HTML 作品在线预览 | OpenDesign Explore');
+
+    const load = async () => {
+      await act(async () => {
+        document.body.querySelector('iframe.om-html-detail-iframe')!.dispatchEvent(new Event('load'));
+        await flushMicrotasks();
+      });
+    };
+    await load();
+    expect(probe).toHaveBeenCalledWith('https://excalidraw.com/', expect.objectContaining({ mode: 'no-cors', credentials: 'omit' }));
+    expect(document.body.querySelector('iframe.om-html-detail-iframe')!.getAttribute('data-ready')).toBeNull();
+    const pill = document.body.querySelector('.om-html-detail-loader-pill[data-slow="true"]')!;
+    expect(pill.textContent).toContain('无法加载该作品。');
+
+    // A hanging answer proves nothing, so the frame stays covered until the address responds.
+    let answer!: (response: Response) => void;
+    probe.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    vi.useFakeTimers();
+    await act(async () => {
+      pill.querySelector<HTMLButtonElement>('.om-html-detail-loader-action')!.click();
+      await flushMicrotasks();
+    });
+    await load();
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    vi.useRealTimers();
+    expect(document.body.querySelector('iframe.om-html-detail-iframe')!.getAttribute('data-ready')).toBeNull();
+    expect(document.body.querySelector('.om-html-detail-loader-pill[data-slow="true"] .om-html-detail-loader-action')).not.toBeNull();
+    await act(async () => { answer(new Response(null)); await flushMicrotasks(); });
+    expect(document.body.querySelector('iframe.om-html-detail-iframe')!.getAttribute('data-ready')).toBe('true');
   });
 
   it('shows a graceful recovery error state when fetchItem fails on a broken deep link', async () => {

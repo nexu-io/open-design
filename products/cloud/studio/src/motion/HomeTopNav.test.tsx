@@ -113,6 +113,8 @@ describe('HomeTopNav navigation & top-right monetization cluster', () => {
 
   it('hides the HTML Hub destination when the service is disabled', () => {
     const runtime = document.createElement('meta');
+    vi.stubEnv('HTML_COMMUNITY_ENABLED', 'true');
+    runtime.content = 'cloud-diskless';
     runtime.dataset.htmlCommunityDisabled = '1';
     document.head.append(runtime);
     try {

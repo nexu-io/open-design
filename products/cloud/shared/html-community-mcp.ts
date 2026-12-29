@@ -14,7 +14,7 @@ export const htmlPublishTool = {
   description: [
     'Use target=html_community. Read opendesign://workflow/html-community/start.',
     'Call prepare_upload with params.kind (html or zip), filename and sizeBytes. ZIP folders with relative paths.',
-    'PUT the raw file to uploadUrl with the same account Bearer. Never include file bytes or credentials in tool arguments.',
+    'PUT raw bytes once to uploadUrl with Content-Type from contentType. No auth header or redirects. Keep the URL private.',
     'Call publish with params.uploadId and optional title, submissionId or visibility (default unlisted).',
     'Use list for your publications and status, submit or withdraw with params.submissionId.',
     'For publish, submit and withdraw, give approvalUrl to the user. Only after browser approval retry unchanged with top-level approvalId.',

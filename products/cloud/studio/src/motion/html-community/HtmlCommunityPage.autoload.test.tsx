@@ -10,7 +10,7 @@ import type {
 import { I18nProvider } from '../../i18n/I18n';
 import { HtmlCommunityPage } from './HtmlCommunityPage';
 import { subscribeEntitlementModal } from '../entitlementModalBus';
-import { htmlCommunityClient } from './htmlCommunityClient';
+import { HtmlCommunityApiError, htmlCommunityClient } from './htmlCommunityClient';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -244,6 +244,128 @@ describe('HtmlCommunityPage automatic scroll loading', () => {
       !rec.disconnected && rec.targets.some(target => target.classList.contains('om-html-feed-sentinel')),
     );
   }
+
+  const followTargets = [
+    ['.om-html-follow-btn', { authorId: 'alice' }],
+    ['.om-html-filter-pill[data-kind="topic"]', { topic: 'slides' }],
+    ['.om-html-filter-pill[data-kind="category"]', { category: 'decks-reports' }],
+  ] as const;
+
+  async function renderFollows() {
+    const notify = vi.fn();
+    const feed = makeFeedResponse([makeItem('s1', 'Deck', 'decks-reports', 'alice')], null);
+    feed.suggestedAuthors = [{ authorId: 'alice', authorName: 'Alice', itemCount: 1, totalLikes: 0, primaryCategory: 'decks-reports' }];
+    const followed: typeof feed.viewer.follows = { categories: ['decks-reports'], topics: ['slides'], authors: ['alice'] };
+    let follows = followed;
+    vi.spyOn(htmlCommunityClient, 'fetchFeed').mockImplementation(async () => ({
+      ...feed, viewer: { ...feed.viewer, follows },
+    }));
+    const update = vi.spyOn(htmlCommunityClient, 'updateFollows').mockImplementation(async ({ on, category, topic, authorId }) => {
+      if (category) follows = { ...follows, categories: on ? [category] : [] };
+      if (topic) follows = { ...follows, topics: on ? [topic] : [] };
+      if (authorId) follows = { ...follows, authors: on ? [authorId] : [] };
+      return { follows };
+    });
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityPage initialTopic="slides" onNotify={notify} onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} />
+        </I18nProvider>,
+      );
+    });
+    const category = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-html-cat-chip'))
+      .find(btn => btn.textContent?.includes('Decks & Reports'))!;
+    await act(async () => { category.click(); });
+    const click = async (selector: string) => {
+      await act(async () => { container.querySelector<HTMLButtonElement>(selector)!.click(); });
+    };
+    return { click, update, notify, feed, followed, empty: feed.viewer.follows };
+  }
+
+  it.each(followTargets)('explicitly removes and restores a follow through %s', async (selector, target) => {
+    const { click, update } = await renderFollows();
+    for (const on of [false, true]) {
+      await click(selector);
+      expect(update).toHaveBeenLastCalledWith({ ...target, on });
+    }
+  });
+
+  it.each(followTargets)('serializes rapid changes and preserves the last click through %s', async (selector, target) => {
+    const { update, click, followed, empty } = await renderFollows();
+    const first = createDeferred<{ follows: typeof followed }>();
+    update.mockReturnValueOnce(first.promise);
+    await click(selector);
+    await click(selector);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({ ...target, on: false });
+    await act(async () => { first.resolve({ follows: empty }); });
+    expect(update).toHaveBeenNthCalledWith(2, { ...target, on: true });
+    await click(selector);
+    expect(update).toHaveBeenNthCalledWith(3, { ...target, on: false });
+  });
+
+  it('discards pending follows and restores confirmed state on 401 before prompting once', async () => {
+    const { update, click, followed, notify } = await renderFollows();
+    const first = createDeferred<{ follows: typeof followed }>();
+    update.mockReturnValueOnce(first.promise);
+    const login = vi.fn();
+    const unsubscribe = subscribeEntitlementModal(login);
+    try {
+      await click(followTargets[0][0]);
+      await click(followTargets[1][0]);
+      await act(async () => first.reject(new HtmlCommunityApiError('Unauthorized', 401, 'UNAUTHORIZED')));
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(login).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
+      await click(followTargets[1][0]);
+      expect(update).toHaveBeenLastCalledWith({ ...followTargets[1][1], on: false });
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('keeps a confirmed follow when an older feed refresh arrives later', async () => {
+    const { click, update, feed, followed } = await renderFollows();
+    const refresh = createDeferred<HtmlCommunityFeedResponse>();
+    vi.mocked(htmlCommunityClient.fetchFeed).mockReturnValueOnce(refresh.promise);
+    await click(followTargets[2][0]);
+    await click(followTargets[1][0]);
+    expect(update).toHaveBeenNthCalledWith(2, { topic: 'slides', on: false });
+    await act(async () => {
+      refresh.resolve({ ...feed, viewer: { ...feed.viewer, follows: { ...followed, categories: [] } } });
+    });
+    await click(followTargets[1][0]);
+    expect(update).toHaveBeenNthCalledWith(3, { topic: 'slides', on: true });
+  });
+
+  it('reconciles a failed category change and keeps a queued topic change', async () => {
+    const { update, click, followed, notify } = await renderFollows();
+    const first = createDeferred<{ follows: typeof followed }>();
+    const remote = { ...followed, categories: [] };
+    const refresh = vi.spyOn(htmlCommunityClient, 'fetchProfile').mockResolvedValue({
+      profile: { follows: remote },
+    } as Awaited<ReturnType<typeof htmlCommunityClient.fetchProfile>>);
+    update.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ follows: { ...remote, topics: [] } });
+    await click(followTargets[2][0]);
+    await click(followTargets[1][0]);
+    await act(async () => { first.reject(new Error('Request failed')); });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith('Could not update follows', 'error');
+    expect(update).toHaveBeenNthCalledWith(2, { topic: 'slides', on: false });
+    await click(followTargets[2][0]);
+    expect(update).toHaveBeenNthCalledWith(3, { category: 'decks-reports', on: true });
+  });
+
+  it('restores the last confirmed follows when both the change and refresh fail', async () => {
+    const { update, click, notify } = await renderFollows();
+    vi.spyOn(htmlCommunityClient, 'fetchProfile').mockRejectedValue(new Error('Offline'));
+    update.mockRejectedValueOnce(new Error('Offline'));
+    await click(followTargets[0][0]);
+    expect(notify).toHaveBeenCalledWith('Could not update follows', 'error');
+    await click(followTargets[0][0]);
+    expect(update).toHaveBeenNthCalledWith(2, { authorId: 'alice', on: false });
+  });
 
   it('shows initial skeletons, attaches pane-relative lookahead, reserves append skeletons without shifting cards, and supports error retry', async () => {
     const page1 = [

@@ -1,4 +1,7 @@
+import { htmlCommunityEnabled } from '../../../shared/html-community-feature';
+
 export function htmlCommunityAvailable(): boolean {
-  return typeof document === 'undefined'
-    || !document.head?.querySelector('meta[data-html-community-disabled="1"]');
+  const runtime = globalThis.document?.head?.querySelector('meta[content="cloud-diskless"]');
+  if (runtime) return runtime.getAttribute('data-html-community-disabled') !== '1';
+  return htmlCommunityEnabled(import.meta.env?.HTML_COMMUNITY_ENABLED);
 }

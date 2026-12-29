@@ -555,6 +555,12 @@
   transition: transform var(--motion-duration-slow) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Repository cards have a white background, so the bars above and below blend in. */
+.om-html-thumb-img[data-fit="contain"] {
+  object-fit: contain;
+  background: white;
+}
+
 .om-html-thumb-live-iframe {
   position: absolute;
   inset: 0;

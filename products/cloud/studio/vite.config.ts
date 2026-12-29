@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { guideBridgeScript } from '../shared/template-motion-guide-document.ts';
 import { presenterScript } from './src/design/presenterScript';
 import { videoEscapeScript } from './src/motion/xVideoEmbed';
+import { htmlCommunityEnabled } from '../shared/html-community-feature.ts';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -12,6 +13,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveDesignSystemFile } from '../packages/design-system/index.js';
 import { isDisplayableCommunityItem, type CommunityFeedItem } from '../shared/game-community-feed.ts';
+import { runtimeEnv } from '../shared/runtime-env.ts';
 import { isListedGameTemplate } from '../shared/game-contract.ts';
 import { resolveDevServerPrismVisualConfig } from '../shared/prism-visual-manifest.ts';
 import { resolveNodeProductId } from '../shared/product-identity.ts';
@@ -390,7 +392,10 @@ export default defineConfig({
     __BUNDLED_GAME_IDS__: JSON.stringify(bundledGameIds),
     __GAME_COMMUNITY_ITEM_IDS__: JSON.stringify(bundledCommunityItemIds),
     __OM_BUILD_PRODUCT__: JSON.stringify(resolveNodeProductId()),
-    ...(!process.env.VITEST ? { 'import.meta.env.VITE_HYPERFRAMES_NO_TELEMETRY': JSON.stringify('1') } : {}),
+    ...(!runtimeEnv.source.VITEST ? {
+      'import.meta.env.HTML_COMMUNITY_ENABLED': JSON.stringify(htmlCommunityEnabled(runtimeEnv.source.HTML_COMMUNITY_ENABLED)),
+      'import.meta.env.VITE_HYPERFRAMES_NO_TELEMETRY': JSON.stringify('1'),
+    } : {}),
   },
   resolve: { alias: [
     { find: /^@openmotion\/observability\/(.+)$/, replacement: local('../packages/observability/$1.ts') },

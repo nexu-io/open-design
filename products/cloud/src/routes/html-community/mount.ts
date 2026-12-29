@@ -1,3 +1,5 @@
+import type { Redis } from 'ioredis';
+import { createSeoQuota } from '../../services/html-community/seo-quota.ts';
 import type { PublishApprovals } from '../../../shared/publish-approval.ts';
 import type { AuthContext } from '../../contracts/auth.ts';
 import { createHtmlApprovalGate } from '../../services/html-community/agent-approval.ts';
@@ -26,20 +28,23 @@ import {
   resolveHtmlCommunityLegacyRedirect,
 } from '../../services/html-community/seo.ts';
 import { HtmlCommunityService } from '../../services/html-community/service.ts';
+import { createFeishuReviewRoutes } from './feishu-review.ts';
+import type { ReviewConfig } from '../../services/html-community/review-card.ts';
+import { applyReviewAction, retryReviewCard } from '../../services/html-community/review-queue.ts';
 import { createHtmlCommunityCmsRoutes } from './cms-admin.ts';
 import { createHtmlCommunityRoutes } from './index.ts';
 import { createHtmlSnapshotHostRoutes } from './snapshot-host.ts';
 
 export { resolveHtmlCommunityLegacyRedirect };
 
-type HtmlMountConfig = {
+type HtmlMountConfig = ReviewConfig & {
   PREVIEW_PUBLIC_ORIGIN?: string;
   objectStorageConfigured?: boolean;
   APP_DATA_DIR?: string;
   TRUST_PROXY_HOPS: number;
   APP_PUBLIC_ORIGIN: string;
   HTML_COMMUNITY_ENABLED?: boolean;
-  HTML_COMMUNITY_REVIEWER_ACCOUNTS?: string;
+  HTML_COMMUNITY_REVIEW_PREVIEW_SECRET?: string;
   OPENDESIGN_HTML_MODERATION_TOKEN?: string;
   OPENDESIGN_HTML_COMMUNITY_ADMIN_TOKEN?: string;
   HTML_COMMUNITY_AUTO_APPROVE?: boolean;
@@ -50,9 +55,20 @@ type HtmlMountConfig = {
   HTML_COMMUNITY_AUTO_APPROVE_MIN_SCORE?: number;
   PRISM_CONTENT_ENV?: PrismHtmlEnvironment;
   PRISM_PUBLIC_ORIGIN?: string;
+  HTML_COMMUNITY_SEO_LLM_ENABLED?: boolean;
+  HTML_COMMUNITY_SEO_LLM_USER_DAILY_LIMIT?: number;
+  HTML_COMMUNITY_SEO_LLM_SITE_DAILY_LIMIT?: number;
+  HTML_COMMUNITY_SEO_LLM_BASE_URL?: string;
+  HTML_COMMUNITY_SEO_LLM_API_KEY?: string;
+  HTML_COMMUNITY_SEO_LLM_PROVIDER_ID?: string;
+  HTML_COMMUNITY_SEO_LLM_FORMAT?: 'json_schema' | 'json_object' | 'off';
+  HTML_COMMUNITY_SEO_LLM_TIMEOUT_MS?: number;
+  HTML_COMMUNITY_SEO_LLM_MODEL?: string;
 };
 
 export function createHtmlCommunityRuntime(deps: {
+  logger: Pick<import('../../infra/logger.ts').Logger, 'warn'>;
+  redis?: Pick<Redis, 'eval'>;
   db: Database;
   storage: import('../../contracts/storage.ts').StoragePort;
   tickets?: Parameters<typeof createHtmlAgentUploads>[0]['tickets'];
@@ -92,7 +108,20 @@ export function createHtmlCommunityRuntime(deps: {
     publisher,
     policy,
     catalog,
+    reviewConfig: enabled ? deps.config : undefined,
+    reviewLogger: deps.logger,
     adminToken: deps.config.OPENDESIGN_HTML_MODERATION_TOKEN || deps.config.OPENDESIGN_HTML_COMMUNITY_ADMIN_TOKEN,
+    seoLlmConfig: {
+      enabled: deps.config.HTML_COMMUNITY_SEO_LLM_ENABLED && Boolean(deps.config.HTML_COMMUNITY_SEO_LLM_PROVIDER_ID?.trim()),
+      ...(deps.redis ? createSeoQuota(deps.redis, deps.config.HTML_COMMUNITY_SEO_LLM_USER_DAILY_LIMIT,
+        deps.config.HTML_COMMUNITY_SEO_LLM_SITE_DAILY_LIMIT) : {}),
+      baseUrl: deps.config.HTML_COMMUNITY_SEO_LLM_BASE_URL,
+      apiKey: deps.config.HTML_COMMUNITY_SEO_LLM_API_KEY,
+      providerId: deps.config.HTML_COMMUNITY_SEO_LLM_PROVIDER_ID,
+      format: deps.config.HTML_COMMUNITY_SEO_LLM_FORMAT,
+      timeoutMs: deps.config.HTML_COMMUNITY_SEO_LLM_TIMEOUT_MS,
+      model: deps.config.HTML_COMMUNITY_SEO_LLM_MODEL,
+    },
   });
   const htmlAgent = enabled && deps.config.objectStorageConfigured && deps.tickets
     ? createHtmlAgentRuntime({
@@ -126,6 +155,7 @@ export function mountHtmlCommunityApiRoutes(
   app: Hono<AuthEnv>,
   deps: {
     service: HtmlCommunityService;
+    db: Database;
     authenticate: MiddlewareHandler<AuthEnv>;
     htmlAgent?: ReturnType<typeof createHtmlAgentRuntime>;
     authDeps: AuthMiddlewareDeps;
@@ -141,6 +171,7 @@ export function mountHtmlCommunityApiRoutes(
   if (deps.htmlAgent) {
     app.route('/', createHtmlAgentUploadRoutes({
       ...deps.htmlAgent,
+      authDeps: deps.authDeps,
       authenticate: createMcpBearerAuthMiddleware(deps.authDeps),
     }));
   }
@@ -158,14 +189,20 @@ export function mountHtmlCommunityApiRoutes(
       isolatedPreview: deps.previewHostIsolationEnabled || deps.shareOrigin !== deps.appOrigin,
     }),
   );
+  if (deps.service.reviewerPreview) {
+    app.route('/motion-api/html-review', createFeishuReviewRoutes(deps.config,
+      input => applyReviewAction(deps.db, deps.service, input)));
+  }
   app.route('/internal/cms/html-explore', createHtmlCommunityCmsRoutes({
-    service: deps.service, authenticate: deps.authenticate, reviewerAccounts: deps.config.HTML_COMMUNITY_REVIEWER_ACCOUNTS,
+    service: deps.service, authenticate: deps.authenticate, publicOrigin: deps.config.APP_PUBLIC_ORIGIN,
+    reviewerAccounts: deps.config.HTML_COMMUNITY_REVIEWER_ACCOUNTS,
+    retryCard: deps.service.reviewerPreview ? target => retryReviewCard(deps.db, target) : undefined,
   }));
 
   const serveHtmlSitemap = async () => {
     let items;
     try {
-      items = await deps.service.listPublicSeoItems();
+      items = await deps.service.listPublicSeoItems({ requireComplete: true });
     } catch {
       return new Response('HTML Explore catalog temporarily unavailable', {
         status: 503,
@@ -181,7 +218,7 @@ export function mountHtmlCommunityApiRoutes(
       status: 200,
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
-        'Cache-Control': 'public, max-age=300',
+        'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       },
     });
@@ -195,7 +232,7 @@ export async function applyHtmlCommunitySeoToDocument(deps: {
   html: string;
   pathname: string;
   appPublicOrigin: string;
-}): Promise<{ html: string; notFound: boolean; robotsHeaders: Record<string, string> }> {
+}): Promise<Response | { html: string; notFound: boolean; robotsHeaders: Record<string, string> }> {
   if (!isHtmlCommunitySeoPath(deps.pathname)) {
     return { html: deps.html, notFound: false, robotsHeaders: {} };
   }
@@ -203,11 +240,11 @@ export async function applyHtmlCommunitySeoToDocument(deps: {
   const categoryParam = extractHtmlCommunityCategoryParam(deps.pathname);
   const htmlRoute = parseLocalizedHtmlCommunityPath(deps.pathname);
   const seoItem = itemParam
-    ? await deps.service.findSeoItem(itemParam).catch(() => {
-        // fail-open: treat lookup errors as missing item (404 + noindex)
-        return null;
-      })
+    ? await deps.service.findSeoItem(itemParam).catch(() => new Response('HTML Explore temporarily unavailable', {
+        status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' },
+      }))
     : null;
+  if (seoItem instanceof Response) return seoItem;
   const missingItem = Boolean(itemParam && !seoItem);
   const allPublicItems = !missingItem
     ? await deps.service.listPublicSeoItems().catch(() => {

@@ -38,9 +38,14 @@ export interface HtmlCommunityStorePort {
   recordDeployment(authorId: string): Promise<void>;
   countAuthorDailyDeploys(authorId: string, sinceMs: number): Promise<number>;
   countAuthorPublicLinks(authorId: string): Promise<number>;
+  withFingerprintLock<T>(fingerprint: string, fn: () => Promise<T>): Promise<T>;
   hasDuplicateFingerprint(fingerprint: string, excludeId?: string): Promise<boolean>;
   getSubmission(idOrSlug: string): Promise<HtmlCommunityItem | null>;
-  upsertSubmission(item: HtmlCommunityItem, actor?: 'owner' | 'moderator'): Promise<HtmlCommunityItem>;
+  listSeoReviews(limit: number, offset: number): Promise<HtmlCommunityItem[]>;
+  updateSeoDraft(expected: HtmlCommunityItem, draft: NonNullable<HtmlCommunityItem['seoEnrichment']>, approvedAt?: number): Promise<HtmlCommunityItem | null>;
+  upsertSubmission(item: HtmlCommunityItem & { expected?: HtmlCommunityItem }, actor?: 'owner' | 'moderator'): Promise<HtmlCommunityItem>;
+  enqueueReviewCard(submissionId: string, version: string, screening: boolean): Promise<void>;
+  finishReviewScreening(submissionId: string, version: string, superseded: boolean): Promise<void>;
   deleteSubmission(id: string): Promise<boolean>;
   getStatsByIds(itemIds: readonly string[]): Promise<Map<string, HtmlCommunityStats>>;
   getStats(itemId: string): Promise<HtmlCommunityStats | null>;
@@ -50,6 +55,7 @@ export interface HtmlCommunityStorePort {
   getProfile(userId: string): Promise<HtmlUserProfile | null>;
   saveProfile(profile: HtmlUserProfile): Promise<HtmlUserProfile>;
   withUserLock<T>(userId: string, fn: (scopedStore: HtmlCommunityStorePort) => Promise<T>): Promise<T>;
+  withModerationTransaction<T>(fn: (store: HtmlCommunityStorePort) => Promise<T>): Promise<T>;
   appendModerationLog(entry: {
     itemId: string;
     decision: HtmlModerationDecision;
@@ -76,7 +82,7 @@ export interface HtmlArtifactPublisherPort {
     entryPath: string;
     files: ReadonlyMap<string, Uint8Array>;
   }): Promise<PublishedHtmlSnapshot>;
-  readSnapshotFile(snapshotRevision: string, relativePath: string): Promise<Buffer>;
+  readSnapshotFile(snapshotRevision: string, relativePath: string, maxBytes?: number): Promise<Buffer>;
   uploadProfileMedia(input: {
     userId: string;
     kind: 'avatar' | 'cover';
@@ -106,6 +112,7 @@ export interface HtmlPolicyPort {
 
 export interface HtmlCatalogPort {
   loadCuratedItems(): Promise<HtmlCommunityItem[]>;
+  loadFallbackItems?(): Promise<HtmlCommunityItem[]>;
   getCachedHubCopy?(locale: string): {
     seoTitle: string;
     seoDescription: string;

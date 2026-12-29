@@ -5,6 +5,7 @@ import '../../design/design.css';
 import { ScaledPreviewThumb } from '../../design/ScaledPreviewThumb';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { apiUrl } from '../../../../shared/api-paths';
+import { hostedGamePreviewUrl } from '../hostedGamePreviews';
 import { CATEGORY_VISUAL_META } from './htmlCommunityVisuals';
 
 const MAX_LIVE_EMBED_SLOTS = 3;
@@ -87,15 +88,24 @@ function isVideoPreviewUrl(url?: string | null): boolean {
 }
 
 function resolveHtmlVideoSrc(
-  item: Pick<HtmlCommunityItem, 'previewVideoUrl' | 'previewUrl'>,
+  item: Pick<HtmlCommunityItem, 'id' | 'sourceKind' | 'coverUrl' | 'previewVideoUrl' | 'previewUrl'>,
 ): string | null {
   if (isVideoPreviewUrl(item.previewVideoUrl)) return item.previewVideoUrl!.trim();
   if (isVideoPreviewUrl(item.previewUrl)) return item.previewUrl.trim();
+  // Community games reuse the recorded clip that the game gallery already shows for them.
+  if (item.sourceKind === 'curated-game' && !resolveHtmlCoverSrc(item)) {
+    return hostedGamePreviewUrl(item.id.replace(/^curated-/, 'community-')) ?? null;
+  }
   return null;
 }
 
+/** Open source covers are 2:1 repository cards with text near both edges, so they are shown whole. */
+export function htmlCoverFit(sourceKind?: HtmlCommunityItem['sourceKind']): 'contain' | undefined {
+  return sourceKind === 'open-source' ? 'contain' : undefined;
+}
+
 export function resolveHtmlCoverSrc(
-  item: Pick<HtmlCommunityItem, 'id' | 'coverUrl' | 'sourceKind' | 'webPublish'>,
+  item: Pick<HtmlCommunityItem, 'coverUrl'>,
 ): string | null {
   if (item.coverUrl && /^(?:\/|https:\/\/|data:image\/)/i.test(item.coverUrl)) {
     return item.coverUrl;
@@ -229,12 +239,14 @@ function LiveCoverThumb({
   embedSrc,
   autoPlayInView,
   title,
+  fit,
   onImgError,
 }: {
   coverSrc: string;
   embedSrc: string | null;
   autoPlayInView: boolean;
   title: string;
+  fit?: 'contain';
   onImgError: () => void;
 }) {
   const slotId = useId();
@@ -318,6 +330,7 @@ function LiveCoverThumb({
         alt={title}
         loading="lazy"
         className="om-html-thumb-img"
+        data-fit={fit}
         data-pending={!imgLoaded || undefined}
         onLoad={() => setImgLoaded(true)}
         onError={onImgError}
@@ -377,6 +390,7 @@ export function HtmlItemThumb({
         embedSrc={embedSrc}
         autoPlayInView={isLocalGame}
         title={title}
+        fit={htmlCoverFit(item.sourceKind)}
         onImgError={() => setImgFailed(true)}
       />
     );
@@ -407,4 +421,33 @@ export function HtmlItemThumb({
       </div>
     </div>
   );
+}
+
+/** Small still thumbnail for related works. Falls back from cover to clip frame to page preview to icon. */
+export function HtmlRelatedThumb({ item }: { item: HtmlCommunityItem }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const coverSrc = resolveHtmlCoverSrc(item);
+  const videoSrc = resolveHtmlVideoSrc(item);
+
+  let visual;
+  if (coverSrc && !imgFailed) {
+    visual = (
+      <img src={coverSrc} alt="" loading="lazy" data-fit={htmlCoverFit(item.sourceKind)} onError={() => setImgFailed(true)} />
+    );
+  } else if (videoSrc && !videoFailed) {
+    visual = (
+      <video src={`${videoSrc}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} onError={() => setVideoFailed(true)} />
+    );
+  } else if (isLocalHtmlPreviewUrl(item.previewUrl)) {
+    visual = <ScaledPreviewThumb src={item.previewUrl} title="" playOnHover={false} />;
+  } else {
+    visual = <RemixIcon name={CATEGORY_VISUAL_META[item.category].lineIcon as never} size={16} />;
+  }
+  return <span className="om-html-detail-related-thumb" aria-hidden="true">{visual}</span>;
+}
+
+/** Keeps the server's order, but lists works that have a picture first. */
+export function orderRelatedByVisual(items: readonly HtmlCommunityItem[]): HtmlCommunityItem[] {
+  return [...items].sort((a, b) => Number(hasRichHtmlVisual(b)) - Number(hasRichHtmlVisual(a)));
 }

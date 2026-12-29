@@ -6,7 +6,7 @@ import { apiUrl } from '../../../../shared/api-paths';
 import { inferHtmlCategoryFromMetadata, type HtmlCommunityItem } from '../../../../shared/html-community';
 import { useI18n, type Translate } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { HtmlCommunityApiError, htmlCommunityClient } from './htmlCommunityClient';
+import { HtmlCommunityApiError, htmlCommunityClient, htmlPublicationError } from './htmlCommunityClient';
 import {
   formatByteSize,
   normalizePastedHtmlDocument,
@@ -152,6 +152,7 @@ export function HtmlCommunityUploadDialog({
 
   const stageTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const analysisSeqRef = useRef(0);
+  const titleEdited = useRef(false);
   const updatingItemRef = useRef(updatingItem);
   updatingItemRef.current = updatingItem;
 
@@ -178,6 +179,7 @@ export function HtmlCommunityUploadDialog({
     setHtmlCode(html);
     setDebouncedHtmlCode(html);
     setLocalHtmlPreview(null);
+    titleEdited.current = false;
     setDraft(createInitialDraft(nextItem));
     setError(null);
     setNeedsSignInPrompt(false);
@@ -230,9 +232,10 @@ export function HtmlCommunityUploadDialog({
       setLocalHtmlPreview(prepared.previewSrcDoc);
       if (!updatingItemRef.current) {
         const nextTitle = prepared.inferredTitle || '';
+        const keepTitle = titleEdited.current;
         setDraft(prev => ({
           ...prev,
-          title: prev.title || nextTitle,
+          title: keepTitle ? prev.title : nextTitle,
           description: prev.description || prepared.inferredDescription || '',
           category: inferHtmlCategoryFromMetadata({ title: nextTitle, description: prepared.inferredDescription }),
         }));
@@ -415,15 +418,15 @@ export function HtmlCommunityUploadDialog({
       setResult({ item: deployedItem, notice });
       setStep(3);
       setCoverTab('desktop');
-      fireConfetti('celebrate');
+      if (deployedItem.moderationStatus !== 'pending') fireConfetti('celebrate');
       onUploaded({ item: deployedItem, notice });
-      onNotify?.(t(notice), 'info');
+      if (notice && deployedItem.moderationStatus !== 'pending') onNotify?.(t(notice), 'info');
     } catch (err) {
       if (err instanceof HtmlCommunityApiError && (err.status === 401 || err.code === 'AUTH_REQUIRED')) {
         setNeedsSignInPrompt(true);
-        setError(err.message);
+        setError(t('Sign in to deploy to Cloud.'));
       } else {
-        setError(err instanceof Error ? err.message : t('Could not publish HTML package.'));
+        setError(htmlPublicationError(err, t, t('Could not publish HTML package.')));
       }
     } finally {
       clearStageTimers();
@@ -434,10 +437,11 @@ export function HtmlCommunityUploadDialog({
   if (!open) return null;
 
   const nextVersionNum = updatingItem ? (updatingItem.webPublish?.version ?? 1) + 1 : null;
+  const pendingReview = step === 3 && result?.item.moderationStatus === 'pending';
   const steps: Array<{ id: UploadStep; label: string }> = [
     { id: 1, label: t('Pick work') },
     { id: 2, label: t('Details & Publish') },
-    { id: 3, label: t('Share!') },
+    { id: 3, label: pendingReview ? t('Pending review') : t('Share!') },
   ];
 
   return (
@@ -450,14 +454,14 @@ export function HtmlCommunityUploadDialog({
               <div className="grid min-w-0 gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Dialog.Title className="m-0 text-base font-bold text-text-0">
-                    {updatingItem ? t('Update Published Version') : t('Share Your Creation')}
+                    {pendingReview ? t('Pending review') : updatingItem ? t('Update Published Version') : t('Share Your Creation')}
                   </Dialog.Title>
-                  <span className="om-html-status-pill" data-tone="success">
+                  {!pendingReview && <span className="om-html-status-pill" data-tone="success">
                     {updatingItem && nextVersionNum ? t('Keeps live link · v{version}', { version: nextVersionNum }) : t('Free cloud hosting')}
-                  </span>
+                  </span>}
                 </div>
                 <Dialog.Description className="m-0 text-xs text-text-muted">
-                  {updatingItem
+                  {pendingReview ? t('Your page will be available after approval.') : updatingItem
                     ? t('Replace the bundle or HTML below without changing your live share URL.')
                     : t('Turn any webpage into a shareable link in seconds')}
                 </Dialog.Description>
@@ -491,6 +495,13 @@ export function HtmlCommunityUploadDialog({
           <div className="om-html-upload-body">
             {submitting ? (
               <HtmlPublishingStage title={draft.title} category={draft.category} draftPreview={draftPreview} publishStage={publishStage} />
+            ) : pendingReview && result ? (
+              <div className="om-html-celebrate-hero" role="status">
+                <div className="om-html-celebrate-hero-main">
+                  <RemixIcon name="time-line" size={20} />
+                  <strong className="min-w-0 truncate">{result.item.title}</strong>
+                </div>
+              </div>
             ) : step === 3 && result ? (
               <HtmlUploadResultPanel
                 item={result.item} updatingItem={updatingItem} nextVersionNum={nextVersionNum}
@@ -509,7 +520,11 @@ export function HtmlCommunityUploadDialog({
             ) : (
               <HtmlUploadMetadataForm
                 isFileSource={sourceTab === 'files'} preparedBundle={preparedBundle} sourceSummaryLabel={sourceSummaryLabel}
-                draftPreview={draftPreview} draft={draft} onPatchDraft={patchDraft} error={error}
+                draftPreview={draftPreview} draft={draft}
+                onPatchDraft={patch => {
+                  if (patch.title !== undefined) titleEdited.current = true;
+                  patchDraft(patch);
+                }} error={error}
                 needsSignInPrompt={needsSignInPrompt} onSwitchSource={() => setStep(1)}
               />
             )}

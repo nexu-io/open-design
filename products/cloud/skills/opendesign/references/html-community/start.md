@@ -1,6 +1,6 @@
 # HTML publishing with cloud MCP
 
-Connect a Streamable HTTP client to the Studio MCP endpoint and sign in. Use the same account in the browser. Check that `tools/list` includes `opendesign_publish` with target `html_community`. Use a connection with project read and write access. Keep credentials in the client's secure configuration and the upload environment. Never paste a token into a conversation or tool arguments.
+Connect a Streamable HTTP client to the Studio MCP endpoint and sign in. Use the same account in the browser. Check that `tools/list` includes `opendesign_publish` with target `html_community`. Use a connection with project read and write access. Sign in through the client. Never request credentials or paste the upload URL into a conversation or tool arguments.
 
 ## Stage a file
 
@@ -11,7 +11,13 @@ Connect a Streamable HTTP client to the Studio MCP endpoint and sign in. Use the
 {"target":"html_community","action":"prepare_upload","params":{"kind":"html","filename":"index.html","sizeBytes":1234}}
 ```
 
-3. Check that the returned `uploadUrl` has the configured Studio origin. Send the file bytes once using HTTP PUT with the same account's Bearer authorization. Do not follow redirects. Keep `uploadId` for the next call. If the ticket expires or transfer fails, request another ticket.
+3. Check that the returned `uploadUrl` has the configured Studio origin. Use this private, single-use URL within five minutes. PUT the raw file with the returned `contentType` (`text/html` or `application/zip`). Send no Authorization header or cookies and do not follow redirects. Keep the URL out of shell history, logs and output. For example, pass the URL through standard input from the tool result.
+
+```sh
+printf 'url = "%s"\n' "$uploadUrl" | curl -q --silent --fail --config - --output /dev/null --write-out '%{http_code}' --header "Content-Type: $contentType" --upload-file "$file"
+```
+
+4. Continue only on HTTP 201. Use only `uploadId` in the next call. If transfer fails or expires, call `prepare_upload` again. If the connected client does not support temporary transfers, use Studio instead.
 
 ## Publish and manage the listing
 

@@ -16,7 +16,7 @@ export const PILOT_TURN_TOOL_NAMES: ReadonlySet<string> = new Set(
  * Returns the pure `opendesign_*` Kernel v2 tool definitions for a cloud Pilot turn.
  * Accepts an optional registry argument for call-site compatibility with `createPerRequestMcpServer`.
  */
-export function pilotTurnTools(registryTools?: readonly { readonly name: string }[], community = true): KernelToolDefinition[] {
+export function pilotTurnTools(registryTools?: readonly { readonly name: string }[], community = false): KernelToolDefinition[] {
   if (!community) return [...standardPilotTools];
   return [...(registryTools?.some(tool => tool.name === 'opendesign_publish') ? htmlAgentPilotTools : pilotTurnKernelTools)];
 }

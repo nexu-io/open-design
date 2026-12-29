@@ -237,15 +237,23 @@ export function HtmlUploadResultPanel({
   onFireConfetti: (mode: ConfettiMode) => void;
 }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const [copiedAction, setCopiedAction] = useState<'link' | 'share' | null>(null);
+  const copied = copiedAction === 'link';
+  const shareCopied = copiedAction === 'share';
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [justShared, setJustShared] = useState(false);
 
   useEffect(() => {
-    setCopied(false);
+    setCopiedAction(null);
     setShareFeedback(null);
     setJustShared(false);
   }, [item.id, item.shareUrl]);
+
+  useEffect(() => {
+    if (!copiedAction) return;
+    const timer = setTimeout(() => setCopiedAction(null), 2200);
+    return () => clearTimeout(timer);
+  }, [copiedAction]);
 
   const fullShareUrl = item.shareUrl
     ? (item.shareUrl.startsWith('/') ? `${window.location.origin}${item.shareUrl}` : item.shareUrl)
@@ -272,12 +280,11 @@ export function HtmlUploadResultPanel({
     onFireConfetti('share');
   };
 
-  const copyShareUrl = async () => {
+  const copyShareUrl = async (action: 'link' | 'share') => {
     if (!fullShareUrl) return;
     await copyTextToClipboard(fullShareUrl);
-    setCopied(true);
-    markShared(t('Link copied! Paste it in a chat or post to show it off'));
-    setTimeout(() => setCopied(false), 2200);
+    setCopiedAction(action);
+    markShared(action === 'share' ? t('Share link copied') : t('Link copied! Paste it in a chat or post to show it off'));
   };
 
   const saveQrImage = () => {
@@ -316,14 +323,10 @@ export function HtmlUploadResultPanel({
               )}
               <span
                 className="om-html-status-pill shrink-0"
-                data-tone={item.moderationStatus === 'pending' ? 'warning' : 'success'}
+                data-tone="success"
               >
                 {item.deploymentMode === 'cloud' && <span className="om-html-live-beacon" aria-hidden="true" />}
-                {item.moderationStatus === 'pending'
-                  ? t('Pending community review')
-                  : item.deploymentMode === 'cloud'
-                    ? t('Live on Cloud')
-                    : t('Local preview ready')}
+                {item.deploymentMode === 'cloud' ? t('Live on Cloud') : t('Local preview ready')}
               </span>
             </div>
             <span className="truncate text-xs text-text-muted">
@@ -373,7 +376,7 @@ export function HtmlUploadResultPanel({
                 type="button"
                 variant="plain"
                 className="om-html-warm-cta om-html-warm-cta-shimmer"
-                onClick={() => void copyShareUrl()}
+                onClick={() => void copyShareUrl('link')}
               >
                 <RemixIcon name={copied ? 'check-line' : 'file-copy-line'} size={14} />
                 <span>{t(copied ? 'Copied' : 'Copy link')}</span>
@@ -384,6 +387,10 @@ export function HtmlUploadResultPanel({
               </a>
             </div>
             <div className="om-html-share-actions">
+              <Button type="button" size="sm" variant="plain" className="om-html-warm-soft-btn" onClick={() => void copyShareUrl('share')}>
+                <RemixIcon name={shareCopied ? 'check-line' : 'file-copy-line'} size={14} />
+                <span>{t(shareCopied ? 'Copied' : 'Copy share link')}</span>
+              </Button>
               {shareOnXHref && (
                 <a
                   href={shareOnXHref}

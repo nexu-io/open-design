@@ -1,3 +1,4 @@
+import { htmlItemForDisplay } from '../../../../shared/html-community-url';
 import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
 import { Dialog } from '@base-ui/react/dialog';
 import {
@@ -16,6 +17,7 @@ import {
   type HtmlCommunityReactionId,
 } from '../../../../shared/html-community';
 import {
+  formatHtmlExploreDetailTitle,
   localizedHtmlCommunityPath,
   parseLocalizedHtmlCommunityPath,
   type HtmlCommunityLocale,
@@ -176,7 +178,8 @@ export function HtmlCommunityDetailModal({
     () => (activeId ? effectivePool.find(entry => entry.id === activeId || entry.slug === activeId) ?? null : null),
     [activeId, effectivePool],
   );
-  const activeItem = item && (item.id === activeId || item.slug === activeId) ? item : poolItem;
+  const selectedItem = item && (item.id === activeId || item.slug === activeId) ? item : poolItem;
+  const activeItem = useMemo(() => selectedItem && htmlItemForDisplay(selectedItem), [selectedItem]);
 
   const feedNav = useHtmlFeedNavigation({
     activeItemId: activeId ? activeItem?.id : null,
@@ -343,12 +346,10 @@ export function HtmlCommunityDetailModal({
   useEffect(() => {
     if (!activeItem) return;
     const prevTitle = document.title;
-    const hasHtml = /\bhtml5?\b/i.test(localized.title);
-    document.title = hasHtml
-      ? `${localized.title} — Live Preview | ${HTML_COMMUNITY_BRAND_NAME}`
-      : `${localized.title} — Interactive HTML Demo | ${HTML_COMMUNITY_BRAND_NAME}`;
+    // Match the server-rendered title so hydration does not replace a localized title with English.
+    document.title = formatHtmlExploreDetailTitle(localized.title, activeItem.category, locale, HTML_COMMUNITY_BRAND_NAME);
     return () => { document.title = prevTitle; };
-  }, [activeItem, localized.title]);
+  }, [activeItem, locale, localized.title]);
 
   useEffect(() => {
     setPinMode(false);

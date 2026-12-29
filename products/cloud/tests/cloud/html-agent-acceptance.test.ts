@@ -84,7 +84,7 @@ async function connectLocal(t: TestContext, pilot = false) {
   const claims = { userId: user.id, workspaceId: workspace.id, chatId: 'chat-1', turnId: 'turn-1' };
   if (pilot) seedGrant(store, claims);
   const auth = { config, store, isPilotTurnActive: async () => pilot };
-  app.route('/', createHtmlAgentUploadRoutes({ ...htmlAgent, authenticate: createMcpBearerAuthMiddleware(auth) }));
+  app.route('/', createHtmlAgentUploadRoutes({ ...htmlAgent, authDeps: auth, authenticate: createMcpBearerAuthMiddleware(auth) }));
   app.route('/publish-approval', publishApprovalRoutes(approvals, createAuthMiddleware({ config, store }), url.origin));
   app.route('/', createMcpHttpRoutes({
     config, dispatcher: new McpToolDispatcher(config, { htmlCommunity, htmlAgent }),
@@ -116,7 +116,10 @@ async function connectLocal(t: TestContext, pilot = false) {
 
 test('A standard HTTP client can initialize a local cloud session', async t => {
   const { client } = await connectLocal(t);
-  assert.ok((await client.listTools()).tools.length > 0);
+  const { tools } = await client.listTools();
+  assert.ok(tools.length > 0);
+  const bytes = Buffer.byteLength(JSON.stringify(tools));
+  assert.ok(bytes < 28_000, `Expected < 28 KB total tools/list, got ${bytes} B`);
 });
 
 test('A standard HTTP client can discover and list HTML publications locally', async t => {
@@ -127,7 +130,7 @@ test('A standard HTTP client can discover and list HTML publications locally', a
   assert.deepEqual(payload(result.structuredContent).publications, []);
 });
 
-for (const kind of ['single', 'pilot', 'directory', 'near-limit'] as const) {
+for (const kind of ['single', 'pilot', 'directory', 'near-limit', 'single-transfer', 'directory-transfer'] as const) {
   test('Local HTML approval handoff for ' + kind, async t => {
     const { client, name, url, authorization, approve, review } = await connectLocal(t, kind === 'pilot');
     const { tools } = await client.listTools();
@@ -150,7 +153,7 @@ for (const kind of ['single', 'pilot', 'directory', 'near-limit'] as const) {
       }
       return payload(result.structuredContent);
     };
-    const single = kind === 'single' || kind === 'pilot';
+    const single = kind.startsWith('single') || kind === 'pilot';
     const bytes = single ? Buffer.from('<!doctype html><title>Garden</title><main>Garden</main>')
       : await directoryZip(kind === 'near-limit' ? limit - 1 : undefined);
     const upload = await call('prepare_upload', {
@@ -164,7 +167,7 @@ for (const kind of ['single', 'pilot', 'directory', 'near-limit'] as const) {
     assert.equal(upload.method, 'PUT');
     const response = await new Promise<number | undefined>((resolve, reject) => {
       const req = request(endpoint, {
-        method: 'PUT', headers: { authorization, 'content-type': single ? 'text/html' : 'application/zip' },
+        method: 'PUT', headers: { ...(kind.endsWith('-transfer') ? {} : { authorization }), 'content-type': single ? 'text/html' : 'application/zip' },
       }, res => {
         res.resume();
         resolve(res.statusCode);

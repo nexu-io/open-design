@@ -1,9 +1,10 @@
 import { isUtf8 } from 'node:buffer';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { apiUrl } from '../../../shared/api-paths.ts';
 import { createZipArchive, readZipEntries, ZipError } from '../../../shared/browser-zip.ts';
 import { TreeShakeError } from '../../../shared/html-bundle-treeshake.ts';
+import { hasMinRole, hasScope, isWorkspaceWritable, type AuthContext } from '../../contracts/auth.ts';
 import type { StoragePort } from '../../contracts/storage.ts';
 import { createLogger } from '../../infra/logger.ts';
 import { WindowedRateLimiter } from '../../infra/request-rate-limit.ts';
@@ -15,6 +16,7 @@ import { MAX_UPLOAD_FILES, prepareHtmlUpload } from './upload-deploy.ts';
 export const htmlAgentUploadPath = apiUrl('html-community/agent-uploads');
 const log = createLogger({ bindings: { component: 'html-agent-upload' } });
 const lifetimeMs = 10 * 60_000;
+const transferMs = 5 * 60_000;
 const metadata = z.object({
   kind: z.enum(['html', 'zip']),
   filename: z.string().trim().min(1).max(260).regex(/^[^/\\:\x00-\x1f\x7f]+$/),
@@ -23,6 +25,13 @@ const metadata = z.object({
 
 type UploadInput = z.input<typeof metadata>;
 type Pending = { kind: UploadInput['kind']; sizeBytes: number; expires: number };
+type Transfer = Pending & {
+  ownerId: string;
+  maxBytes: number;
+  readyExpires: number;
+  digest: string;
+  connection: { method: 'oauth_bearer' | 'pat'; tokenId: string; workspaceId: string; userId: string };
+};
 type Ready = { contentHash: string; sizeBytes: number; archiveBytes: number; expires: number };
 
 interface Dependencies {
@@ -51,6 +60,17 @@ function owner(viewer: HtmlCloudViewer) {
 function ticketKey(viewer: HtmlCloudViewer, id: string, phase: 'pending' | 'ready') {
   if (!z.string().uuid().safeParse(id).success) unavailable();
   return `html-agent:${phase}:${owner(viewer)}:${id}`;
+}
+
+export function canStageHtml(auth: AuthContext) {
+  return ['pat', 'oauth_bearer', 'oidc_jwt', 'pilot_turn'].includes(auth.authMethod)
+    && hasMinRole(auth, 'editor') && isWorkspaceWritable(auth)
+    && hasScope(auth, 'projects:write') && hasScope(auth, 'mcp:tools');
+}
+
+function transferKey(id: string) {
+  if (!z.string().uuid().safeParse(id).success) unavailable();
+  return `html-agent:transfer:${id}`;
 }
 
 function checkLimit(size: number, max: number) {
@@ -145,8 +165,11 @@ export function createHtmlAgentUploads({ origin, storage, tickets, policy, limit
     await storage.deleteObject(objectKey(id)).catch(() => log.warn('Could not remove a staged HTML upload.'));
   }
 
-  async function createUpload(viewer: HtmlCloudViewer, input: UploadInput) {
+  async function createUpload(viewer: HtmlCloudViewer, input: UploadInput, auth?: AuthContext) {
     const user = owner(viewer);
+    if (auth && !canStageHtml(auth)) {
+      throw new HtmlCommunityError(403, 'FORBIDDEN', 'HTML upload denied.');
+    }
     const parsed = metadata.safeParse(input);
     if (!parsed.success) throw new HtmlCommunityError(400, 'INVALID_UPLOAD', 'Invalid HTML upload metadata.');
     const { kind, sizeBytes } = parsed.data;
@@ -156,18 +179,77 @@ export function createHtmlAgentUploads({ origin, storage, tickets, policy, limit
       throw new HtmlCommunityError(429, 'RATE_LIMITED', 'Too many HTML upload requests.');
     }
     const uploadId = randomUUID();
+    const url = new URL(`${htmlAgentUploadPath}/${uploadId}`, origin);
+    const contentType = kind === 'html' ? 'text/html' : 'application/zip';
+    const method = 'PUT' as const;
+    if (auth?.tokenId && (auth.authMethod === 'oauth_bearer' || auth.authMethod === 'pat')) {
+      const now = Date.now();
+      const expires = now + transferMs;
+      const secret = 'om_hu_' + randomBytes(32).toString('base64url');
+      const transfer: Transfer = {
+        ownerId: user, kind, sizeBytes, expires, maxBytes, readyExpires: now + lifetimeMs,
+        digest: createHash('sha256').update(secret).digest('hex'),
+        connection: { method: auth.authMethod, tokenId: auth.tokenId, workspaceId: auth.workspaceId, userId: auth.userId },
+      };
+      await tickets.set(transferKey(uploadId), JSON.stringify(transfer), 'PXAT', expires);
+      url.searchParams.set('ticket', secret);
+      return {
+        uploadId, uploadUrl: url.href, method, contentType, expiresAt: new Date(expires).toISOString(), maxBytes,
+        instructions: 'PUT the raw file once to uploadUrl with Content-Type: ' + contentType +
+          '. No Authorization, cookies or redirects. Keep the URL private. On failure call prepare_upload again.',
+      };
+    }
+
+    // Other clients continue using their authenticated transport.
     const expires = Date.now() + lifetimeMs;
     const ticket: Pending = { kind, sizeBytes, expires };
     await tickets.set(ticketKey(viewer, uploadId, 'pending'), JSON.stringify(ticket), 'PXAT', expires);
-    const uploadUrl = new URL(`${htmlAgentUploadPath}/${uploadId}`, origin).href;
-    return { uploadId, uploadUrl, method: 'PUT' as const, expiresAt: new Date(expires).toISOString(), maxBytes };
+    return { uploadId, uploadUrl: url.href, method, contentType, expiresAt: new Date(expires).toISOString(), maxBytes,
+      instructions: 'Use the connected client for authenticated PUT. If unavailable, upload in Studio.' };
   }
 
-  async function putUpload(viewer: HtmlCloudViewer, id: string, request: Request) {
-    const pending = await tickets.getdel(ticketKey(viewer, id, 'pending'));
+  async function readTransfer(id: string, request: Request) {
+    const raw = await tickets.get(transferKey(id));
+    const secrets = new URL(request.url).searchParams.getAll('ticket');
+    if (!raw) {
+      if (secrets.length) unavailable();
+      return null;
+    }
+    const transfer: Transfer = JSON.parse(raw);
+    remaining(transfer.expires);
+    if (secrets.length && (secrets.length !== 1 || !/^om_hu_[\w-]{43}$/.test(secrets[0]!) ||
+        createHash('sha256').update(secrets[0]!).digest('hex') !== transfer.digest)) unavailable();
+    return transfer;
+  }
+
+  async function uploadConnection(id: string, request: Request) {
+    if (!new URL(request.url).searchParams.has('ticket')) unavailable();
+    const transfer = await readTransfer(id, request);
+    if (!transfer) unavailable();
+    return transfer.connection;
+  }
+
+  async function putUpload(viewer: HtmlCloudViewer, id: string, request: Request, auth?: AuthContext,
+    stillActive?: () => Promise<boolean>) {
+    const transfer = await readTransfer(id, request);
+    if (transfer) {
+      if (!auth || !canStageHtml(auth)) unavailable();
+      const link = transfer.connection;
+      if (owner(viewer) !== transfer.ownerId || auth.tokenId !== link.tokenId || auth.authMethod !== link.method
+        || auth.workspaceId !== link.workspaceId || auth.userId !== link.userId) unavailable();
+    }
+    // Both transports claim the same record across API replicas.
+    const pending = await tickets.getdel(transfer ? transferKey(id) : ticketKey(viewer, id, 'pending'));
     if (!pending) unavailable();
     const ticket: Pending = JSON.parse(pending);
-    const maxBytes = policy.maxBundleBytesFor(viewer);
+    const mime = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    const expectedType = ticket.kind === 'html' ? 'text/html' : 'application/zip';
+    const genericBearerUpload = request.headers.has('authorization') && (!mime || mime === 'application/octet-stream');
+    if (transfer && !genericBearerUpload && mime !== expectedType) {
+      throw new HtmlCommunityError(400, 'INVALID_UPLOAD', 'File type does not match the upload.');
+    }
+    const currentMax = policy.maxBundleBytesFor(viewer);
+    const maxBytes = transfer ? Math.min(transfer.maxBytes, currentMax) : currentMax;
     checkLimit(ticket.sizeBytes, maxBytes);
     const bytes = await readBody(request, ticket);
     const { files, optimization } = await prepare(bytes, ticket.kind, maxBytes);
@@ -175,11 +257,13 @@ export function createHtmlAgentUploads({ origin, storage, tickets, policy, limit
     const archive = await createZipArchive([...files].map(([name, data]) => ({ name, data })), { deflate: false });
     const ready: Ready = {
       contentHash: contentHash(files), sizeBytes: optimization.keptBytes,
-      archiveBytes: archive.length, expires: ticket.expires,
+      archiveBytes: archive.length, expires: transfer?.readyExpires ?? ticket.expires,
     };
-    const signal = AbortSignal.timeout(remaining(ready.expires));
+    const signal = AbortSignal.timeout(remaining(ticket.expires));
     try {
       await storage.putObject(objectKey(id), archive, 'application/zip', archive.length, signal);
+      if (stillActive && !await stillActive()) unavailable();
+      remaining(ticket.expires);
       await tickets.set(ticketKey(viewer, id, 'ready'), JSON.stringify(ready), 'PXAT', ready.expires);
       timers.set(id, setTimeout(() => void cleanup(id), remaining(ready.expires)).unref());
     } catch (error) {
@@ -221,5 +305,5 @@ export function createHtmlAgentUploads({ origin, storage, tickets, policy, limit
     }
   }
 
-  return { createUpload, putUpload, inspectUpload, consumeUpload };
+  return { createUpload, uploadConnection, putUpload, inspectUpload, consumeUpload };
 }

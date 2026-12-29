@@ -25,6 +25,7 @@ import {
   type HtmlCommunityService,
 } from '../../services/html-community/service.ts';
 import type { AccountPlanSource } from '../../services/account-plan.ts';
+import { readHostedDemo } from '../../services/html-community/hosted-demos.ts';
 import { resolveHtmlCloudViewer } from '../../services/html-community/viewer.ts';
 
 const safeUrlSchema = z
@@ -39,6 +40,8 @@ const safeUrlSchema = z
 const submissionBodySchema = z
   .object({
     submissionId: z.string().trim().max(128).optional(),
+    snapshotRevision: z.string().min(1).max(256).optional(),
+    updatedAt: z.number().int().nonnegative().optional(),
     title: z.string().trim().min(1).max(160).optional(),
     description: z.string().trim().max(2000).optional(),
     category: z.enum(HTML_COMMUNITY_CATEGORIES).optional(),
@@ -142,9 +145,13 @@ const followsPatchSchema = z.object({
 
 function handleRouteError(c: Context, err: unknown) {
   if (err instanceof HtmlCommunityError) {
+    if (err.code === 'CATALOG_UNAVAILABLE') {
+      c.header('Retry-After', '5');
+      c.header('Cache-Control', 'no-store');
+    }
     return c.json(
       { error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } },
-      err.status as 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 500,
+      err.status as 400 | 401 | 402 | 403 | 404 | 409 | 410 | 413 | 429 | 500 | 503,
     );
   }
   return c.json({ error: { code: 'INTERNAL_ERROR', message: 'HTML Explore request failed' } }, 500);
@@ -276,6 +283,25 @@ export function createHtmlCommunityRoutes(deps: {
     } catch (err) {
       return handleRouteError(c, err);
     }
+  });
+
+  app.get('/preview/demos/:id', async (c) => {
+    const html = await readHostedDemo(c.req.param('id'));
+    if (!html) return c.notFound();
+    return c.html(html, 200, {
+      'Content-Security-Policy': [
+        'sandbox allow-scripts allow-popups',
+        "default-src 'none'",
+        "script-src 'unsafe-inline'",
+        "style-src 'unsafe-inline'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        `frame-ancestors ${deps.frameAncestors}`,
+      ].join('; '),
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
   });
 
   app.get('/media/:key', async (c) => {

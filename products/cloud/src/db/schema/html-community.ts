@@ -13,7 +13,9 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import type {
+  HtmlCommunityItem,
   HtmlCommunityReactionId,
+  HtmlCommunitySeoEnrichment,
   HtmlCommunityWebPublishRef,
   HtmlModerationPreflight,
   HtmlUserEngagementEvent,
@@ -62,6 +64,8 @@ export const htmlCommunitySubmissions = pgTable('html_community_submissions', {
   entryPath: text('entry_path'),
   webPublishJson: jsonb('web_publish_json').$type<HtmlCommunityWebPublishRef | null>(),
   preflightJson: jsonb('preflight_json').$type<HtmlModerationPreflight | null>(),
+  seoEnrichmentJson: jsonb('seo_enrichment_json').$type<HtmlCommunitySeoEnrichment | null>(),
+  i18nJson: jsonb('i18n_json').$type<HtmlCommunityItem['i18n'] | null>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),

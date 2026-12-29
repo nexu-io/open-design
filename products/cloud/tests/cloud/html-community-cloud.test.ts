@@ -1,31 +1,21 @@
-import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Hono, type MiddlewareHandler } from 'hono';
 import { apiUrl } from '../../shared/api-paths.ts';
 import { createZipArchive } from '../../shared/browser-zip.ts';
-import type { AuthContext } from '../../src/contracts/auth.ts';
-import type { AuthEnv } from '../../src/auth/middleware.ts';
-import { WindowedRateLimiter } from '../../src/infra/request-rate-limit.ts';
-import { createInMemoryHtmlCommunityStore } from './html-community-test-store.ts';
-import { createCloudHtmlArtifactPublisher } from '../../src/services/html-community/cloud-publisher.ts';
-import { createHtmlCommunityPolicy } from '../../src/services/html-community/policy.ts';
-import { HtmlCommunityService } from '../../src/services/html-community/service.ts';
 import {
   injectHtmlCommunitySeo,
   renderHtmlCommunitySitemapXml,
   resolveHtmlCommunityLegacyRedirect,
 } from '../../src/services/html-community/seo.ts';
-import { createHtmlCommunityRoutes } from '../../src/routes/html-community/index.ts';
-import { createHtmlCommunityCmsRoutes } from '../../src/routes/html-community/cms-admin.ts';
-import { createHtmlSnapshotHostRoutes } from '../../src/routes/html-community/snapshot-host.ts';
 import {
   dispatchHtmlCommunityCatalog,
   dispatchHtmlCommunityPublish,
 } from '../../src/mcp/html-community-tools.ts';
+
+import { createHarness, makeAuth } from './html-community.fixture.ts';
 
 const VALID_HTML = `<!doctype html>
 <html lang="en">
@@ -39,89 +29,6 @@ const VALID_HTML = `<!doctype html>
 // Minimal valid 1x1 PNG bytes (magic header verified by publisher)
 const TINY_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-
-function makeAuth(overrides: Partial<AuthContext> = {}): AuthContext {
-  return {
-    authMode: 'oidc',
-    authMethod: 'session_cookie',
-    userId: 'user-free-1',
-    appUserId: 'user-free-1',
-    workspaceId: 'ws-1',
-    role: 'viewer',
-    scopes: ['projects:read', 'projects:write', 'mcp:tools'],
-    email: 'creator@example.com',
-    displayName: 'Alice Creator',
-    ...overrides,
-  };
-}
-
-async function createHarness(options?: { billing?: { plan: string; unavailable?: boolean }; autoApproveEnabled?: boolean; freeDailyDeployLimit?: number; freeMaxPublicLinks?: number; freeMaxBundleBytes?: number }) {
-  const dir = await mkdtemp(path.join(tmpdir(), 'html-explore-cloud-'));
-  const shareOrigin = 'https://share.open-design.ai';
-  const appOrigin = 'https://open-design.ai';
-  const adminToken = 'super-secret-cms-token-32-chars-minimum';
-
-  const users = new Map<string, { id: string; appUserId: string; displayName: string; email: string; planTier: string | null }>([
-    ['user-free-1', { id: 'user-free-1', appUserId: 'user-free-1', displayName: 'Alice Free', email: 'alice@example.com', planTier: 'free' }],
-    ['user-plus-1', { id: 'user-plus-1', appUserId: 'user-plus-1', displayName: 'Bob Plus', email: 'bob@example.com', planTier: 'plus' }],
-  ]);
-
-  const store = createInMemoryHtmlCommunityStore();
-  const publisher = createCloudHtmlArtifactPublisher({ shareOrigin, trustedOrigins: [shareOrigin, appOrigin], dataDir: dir });
-  const service = new HtmlCommunityService({
-    store,
-    publisher,
-    policy: createHtmlCommunityPolicy({
-      freeDailyDeployLimit: options?.freeDailyDeployLimit ?? 10,
-      freeMaxPublicLinks: options?.freeMaxPublicLinks ?? 30,
-      freeMaxBundleBytes: options?.freeMaxBundleBytes ?? 20 * 1024 * 1024,
-      autoApproveEnabled: options?.autoApproveEnabled ?? false,
-    }),
-    adminToken,
-  });
-
-  const authenticate: MiddlewareHandler<AuthEnv> = async (c, next) => {
-    const uid = c.req.header('x-test-user');
-    if (!uid) return c.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, 401);
-    const role = (c.req.header('x-test-role') as 'viewer' | 'editor' | 'owner') || 'viewer';
-    c.set('auth', makeAuth({ userId: uid, appUserId: uid, role }));
-    return next();
-  };
-
-  const app = new Hono<AuthEnv>();
-  app.route(
-    apiUrl('html-community'),
-    createHtmlCommunityRoutes({
-      service,
-      authenticate,
-      gateway: options?.billing ? { getBillingSummary: async () => ({ ...options.billing!, mediaEntitlement: 'unknown' as const }) } : {},
-      authStore: {
-        findUserById: async (id) => (users.get(id) as never) ?? null,
-      },
-      limiter: new WindowedRateLimiter(),
-      trustProxyHops: 0,
-      playOrigin: shareOrigin,
-      frameAncestors: `'self' ${appOrigin}`,
-      isolatedPreview: true,
-    }),
-  );
-  app.route('/internal/cms/html-explore', createHtmlCommunityCmsRoutes({
-    service, authenticate, reviewerAccounts: JSON.stringify([{ userId: 'user-free-1' }, { userId: 'reviewer' }]),
-  }));
-  app.route('/share/html', createHtmlSnapshotHostRoutes({ service, shareOrigin, appOrigin }));
-
-  return {
-    app,
-    dir,
-    publisher,
-    store,
-    service,
-    adminToken,
-    shareOrigin,
-    appOrigin,
-    cleanup: () => rm(dir, { recursive: true, force: true }),
-  };
-}
 
 test('cloud upload-deploy serves sandboxed snapshot, respects showShareShell toggle, and handles instant 410 takedown', async () => {
   const h = await createHarness();
@@ -213,13 +120,18 @@ test('cloud upload-deploy serves sandboxed snapshot, respects showShareShell tog
     const unauthCms = await h.app.request('/internal/cms/html-explore/queue');
     assert.equal(unauthCms.status, 403);
 
-    for (const action of ['moderate', 'takedown']) {
+    for (const action of ['moderate', 'takedown', 'enrich-seo', 'seo-review', 'retry-review-card']) {
       for (const token of ['', 'invalid']) {
         const denied = await h.app.request(`/internal/cms/html-explore/items/test-id/${action}`, {
           method: 'POST', headers: { 'x-html-community-admin-token': token }, body: '{"decision":false,"reason":false}',
         });
         assert.equal(denied.status, 403);
       }
+    }
+
+    for (const method of ['GET', 'POST']) {
+      const denied = await h.app.request('/internal/cms/html-explore/seo/queue', { method });
+      assert.equal(denied.status, 403);
     }
 
     const queueRes = await h.app.request('/internal/cms/html-explore/queue?status=pending', {
@@ -567,7 +479,8 @@ test('large optimized scripts receive a complete check or wait for editorial rev
     const script = 'const data="' + 'a'.repeat(size - 14) + '";';
     assert.equal(script.length, size);
     const { submission } = await h.service.uploadAndDeploy(owner, {
-      ...bundle, files: [bundle.files[0]!, { path: 'orbit.js', text: script }],
+      ...bundle, description: 'Explore the motion of planets around the Sun.',
+      files: [bundle.files[0]!, { path: 'orbit.js', text: script }],
     });
     assert.equal(submission.preflight?.fileCount, 2);
     if (size <= 1_500_001) {
@@ -590,7 +503,7 @@ test('only complete script checks qualify for automatic approval', async (t) => 
   const h = await createHarness({ autoApproveEnabled: true });
   t.after(h.cleanup);
   const normal = await h.service.uploadAndDeploy(owner, {
-    title: 'Survey',
+    title: 'Survey', description: 'Choose your favorite orbit and compare the results.',
     htmlContent: VALID_HTML.replace('</body>', '<form action="./results"><input name="choice"></form><script type="module">export const ready = true;</script></body>'),
   });
   assert.equal(normal.submission.moderationStatus, 'approved');
@@ -659,7 +572,7 @@ for (const action of ['create', 'deploy', 'settings', 'submit', 'daily']) {
     const results = await Promise.allSettled([publish(0), publish(1)]);
     assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
     const rejected = results.find(r => r.status === 'rejected');
-    assert.equal(rejected?.reason.code, daily ? 'DAILY_DEPLOY_QUOTA_EXCEEDED' : 'PUBLIC_LINK_QUOTA_EXCEEDED');
+    assert.deepEqual([rejected?.reason.code, rejected?.reason.details?.limit], [daily ? 'DAILY_DEPLOY_QUOTA_EXCEEDED' : 'PUBLIC_LINK_QUOTA_EXCEEDED', 1]);
     const saved = await h.store.listAuthorSubmissions(freeOwner.userId);
     assert.equal(saved.filter(item => daily || item.visibility === 'public').length, 1);
     assert.equal((await h.service.uploadAndDeploy(owner, bundle)).submission.visibility, 'public');
@@ -872,7 +785,7 @@ test('failed local avatar and cover writes leave the profile intact', async t =>
   const h = await createHarness();
   t.after(h.cleanup);
   const key = createHash('sha256').update(Buffer.from(TINY_PNG_BASE64, 'base64')).digest('hex') + '.png';
-  await mkdir(path.join(h.dir, 'html-community/media', key), { recursive: true });
+  await mkdir(path.join(h.dataDir, 'html-community/media', key), { recursive: true });
   const save = t.mock.method(h.store, 'saveProfile');
   for (const kind of ['avatar', 'cover'] as const) {
     await assert.rejects(h.service.uploadProfileMedia(owner, { kind, mime: 'image/png', dataBase64: TINY_PNG_BASE64 }));
@@ -880,18 +793,93 @@ test('failed local avatar and cover writes leave the profile intact', async t =>
   assert.equal(save.mock.callCount(), 0);
 });
 
+test('profile submissions keep the hosted snapshot available throughout review and withdrawal', async t => {
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const { submission } = await h.service.uploadAndDeploy(freeOwner, {
+    ...bundle, visibility: 'unlisted', showShareShell: false,
+  });
+  const { id, title, shareUrl, category, tags } = submission;
+  const headers = { 'content-type': 'application/json', 'x-test-user': freeOwner.userId };
+  const submit = () => h.app.request(apiUrl('html-community/submissions'), {
+    method: 'POST', headers, body: JSON.stringify({ submissionId: id, title, shareUrl, category, tags }),
+  });
+  const withdraw = () => h.app.request(apiUrl(`html-community/submissions/${id}/withdraw`), { method: 'POST', headers });
+  const open = async () => {
+    const response = await h.app.request(shareUrl);
+    return response.status === 302 ? h.app.request(response.headers.get('location')!) : response;
+  };
+  const check = async (pending: boolean) => {
+    const response = await open();
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /Solar Orbit/);
+    const stored = await h.store.getSubmission(id);
+    assert.equal(stored?.visibility, pending ? 'public' : 'unlisted');
+    assert.equal(stored?.moderationStatus, pending ? 'pending' : 'none');
+    assert.deepEqual(stored?.preflight, submission.preflight);
+    assert.equal(stored?.snapshotRevision, submission.snapshotRevision);
+    assert.equal(stored?.entryPath, submission.entryPath);
+    const feed = await h.service.getFeed({ ...freeOwner, userId: null, signedIn: false }, { query: title });
+    assert.ok(!feed.items.some(item => item.id === id));
+  };
+  await check(false);
+  assert.equal((await submit()).status, 201);
+  await check(true);
+  assert.equal((await withdraw()).status, 200);
+  await check(false);
+  assert.equal((await submit()).status, 201);
+  await check(true);
+  await h.service.moderateSubmission({ actorId: 'reviewer', providedToken: h.adminToken, itemId: id, decision: 'taken_down' });
+  assert.equal((await submit()).status, 410);
+  assert.equal((await withdraw()).status, 410);
+  assert.equal((await open()).status, 410);
+});
+
+test('new links and changed destinations still need a manual review', async t => {
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const { submission } = await h.service.uploadAndDeploy(freeOwner, { ...bundle, visibility: 'unlisted' });
+  const shareUrl = `${h.shareOrigin}/share/html/other/`;
+  for (const submissionId of [undefined, submission.id]) {
+    const linked = await h.service.createSubmission(freeOwner, { submissionId, title: 'Orbit', shareUrl });
+    assert.equal(linked.submission.preflight?.ok, false);
+    assert.equal(linked.submission.moderationStatus, 'pending');
+    assert.equal(await h.service.getSnapshotAccess(linked.submission.id), null);
+  }
+});
+
+test('profile media reports a failed write without saving an unusable URL', async (t) => {
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const bytes = Buffer.from(TINY_PNG_BASE64, 'base64');
+  const key = createHash('sha256').update(bytes).digest('hex') + '.png';
+  const dir = path.join(h.dataDir, 'html-community', 'media');
+  await mkdir(path.join(dir, key), { recursive: true });
+  const before = await h.store.getProfile('user-free-1');
+  const res = await h.app.request(apiUrl('html-community/profile/media'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-test-user': 'user-free-1' },
+    body: JSON.stringify({ kind: 'avatar', mime: 'image/png', dataBase64: TINY_PNG_BASE64 }),
+  });
+  assert.equal(res.status, 500);
+  assert.deepEqual(await res.json(), { error: { code: 'MEDIA_WRITE_FAILED', message: 'Could not save profile image' } });
+  assert.deepEqual(await h.store.getProfile('user-free-1'), before);
+  assert.deepEqual(await readdir(dir), [key]);
+});
+
 test('curated HTML frames use exact reviewed origins and creator pages filter public works', async () => {
   const { buildStudioDocumentSecurityHeaders } = await import('../../src/entrypoints/studio-document-headers.ts');
   const headers = buildStudioDocumentSecurityHeaders({ enforce: true });
   const frames = headers['Content-Security-Policy'].split('; ').find(rule => rule.startsWith('frame-src '))!.split(' ');
-  assert.ok(frames.includes('https://canvas-gauges.com'));
+  assert.ok(frames.includes('https://excalidraw.com'));
+  assert.ok(!frames.includes('https://canvas-gauges.com'));
   assert.ok(!frames.includes('https:') && !frames.includes('*'));
   const h = await createHarness();
   try {
     const viewer = { userId: null, displayName: 'Guest', handle: 'guest', signedIn: false };
     const feed = await h.service.getFeed(viewer);
     for (const item of feed.items) {
-      if (item.sourceKind === 'open-source' && item.previewUrl) assert.ok(frames.includes(new URL(item.previewUrl).origin));
+      if (item.sourceKind === 'open-source' && item.previewUrl && !item.previewUrl.startsWith('/')) assert.ok(frames.includes(new URL(item.previewUrl).origin));
     }
     assert.ok(feed.hotItems7d.some(entry => entry.i18n?.['zh-CN']?.title));
     const author = feed.items[0]!.authorId;
@@ -903,6 +891,29 @@ test('curated HTML frames use exact reviewed origins and creator pages filter pu
   }
 });
 
+
+test('hosted gauges demo replaces the original address and runs without network or same-origin access', async t => {
+  const { hostedDemoPreviewUrl } = await import('../../shared/html-community-hosted-demos.ts');
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const viewer = { userId: null, displayName: 'Guest', handle: 'guest', signedIn: false };
+  const { item } = await h.service.getItem(viewer, 'canvas-gauges-dashboard');
+  assert.equal(item.previewUrl, hostedDemoPreviewUrl('https://canvas-gauges.com/'));
+  assert.ok(item.previewUrl!.startsWith('/'));
+  assert.equal(item.shareUrl, 'https://canvas-gauges.com/');
+  assert.equal(hostedDemoPreviewUrl('https://excalidraw.com/'), 'https://excalidraw.com/');
+
+  const response = await h.app.request(item.previewUrl!);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Content-Type')!, /^text\/html/);
+  const csp = response.headers.get('Content-Security-Policy')!;
+  assert.match(csp, /^sandbox allow-scripts allow-popups; default-src 'none'/);
+  assert.doesNotMatch(csp, /allow-same-origin|https:(?!\/\/)|connect-src/);
+  const html = await response.text();
+  assert.match(html, /Copyright \(c\) 2016 Mykhailo Stadnyk/);
+  assert.doesNotMatch(html, /\/\* gauge\.min\.js \*\/|<(?:script|link|img|iframe)[^>]+(?:src|href)=/);
+  assert.equal((await h.app.request(apiUrl('html-community/preview/demos/unknown'))).status, 404);
+});
 
 test('community data and both profile media kinds stay out of browser and shared caches', async t => {
   const h = await createHarness();

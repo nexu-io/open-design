@@ -1,3 +1,4 @@
+import { STATIC_MIME_TYPES } from './static-mime-types.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
 import { accountPaths, modelPaths, phaseOneCallPath } from '../../gateway/account-paths.ts';
 import {
@@ -277,6 +278,8 @@ import {
   mountHtmlCommunityShareRoutes,
   resolveHtmlCommunityLegacyRedirect,
 } from '../routes/html-community/mount.ts';
+import { reviewerPreviewRoutes } from '../routes/html-community/reviewer-preview.ts';
+import { reviewPath, type ReviewTarget } from '../services/html-community/reviewer-preview.ts';
 import { modelPreviewExcludedOrigins, modelPreviewTickets, type ReadModelFile } from '../routes/games/model-preview.ts';
 import { createGamesRouter } from '../routes/games/index.ts';
 import {
@@ -425,6 +428,8 @@ import {
   RedisEventBus,
   createRedisClient,
 } from '../infra/redis.ts';
+import { startReviewSync } from '../workers/html-review-sync.ts';
+import type { CreateReviewerPreviewUrl } from '../services/html-community/review-card.ts';
 import { ShutdownCoordinator, closeHttpServerWithDrain, retireDrainingSockets } from '../infra/shutdown.ts';
 import { StorageService } from '../infra/storage.ts';
 import { parseStudioCspExtraFrameOrigins } from '../infra/studio-csp.ts';
@@ -510,32 +515,6 @@ const PREVIEW_PROJECT_PATH_RE = /^\/api\/projects\/([^/]+)\/preview(?:\/.*)?$/;
 const PREVIEW_GAME_PLAY_PATH_RE = /^\/(?:motion-api|cloud-api)\/games\/([^/]+)\/play(?:\/.*)?$/;
 const PREVIEW_FONT_VIEWER_ID = '00000000-0000-4000-8000-000000000000';
 
-const STATIC_MIME_TYPES: Readonly<Record<string, string>> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.cjs': 'application/octet-stream',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.otf': 'font/otf',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.m4a': 'audio/mp4',
-  '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
-};
 
 export type ApiQueuesPort = StudioQueuesPort &
   Pick<QueueService, 'enqueueMediaIngest' | 'enqueueMediaGenerate' | 'enqueueRenderExport' | 'renderExport' | 'waitForMediaIngestJob' | 'removeFinishedMediaIngestJob'>;
@@ -961,6 +940,7 @@ export interface CreateApiAppDeps extends ChannelsOdiApiDeps {
   readonly authStore?: AuthStore;
   readonly starsCache?: StarsCache;
   readonly chatTickets?: Pick<Redis, 'set' | 'get' | 'getdel'>;
+  readonly seoRedis?: Pick<Redis, 'eval'>;
   readonly gameReplayStore?: Redis;
   readonly balanceCircuitRedis?: MediaBalanceCircuitRedis & Partial<McpRecoveryRedis>;
   readonly mcpRecovery?: McpRecoveryReporter;
@@ -1014,6 +994,7 @@ export interface CreateApiAppDeps extends ChannelsOdiApiDeps {
 }
 
 export interface ApiAppServices extends ChannelsOdiApiServices {
+  readonly createReviewerPreviewUrl?: (target: ReviewTarget) => Promise<string>;
   readonly authStore: AuthStore;
   readonly gateway: PlatformModelGateway;
   readonly catalog: CatalogService;
@@ -3650,6 +3631,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const requestRateLimiter = new WindowedRateLimiter({ rateLimiter: deps.rateLimiter });
   const publishApprovals = new PublishApprovals(deps.publishApprovalStore ?? new LocalPublishApprovalStore());
   const { enabled: htmlCommunityEnabled, service: htmlCommunityService, htmlAgent } = createHtmlCommunityRuntime({
+    logger, redis: deps.seoRedis,
     db, storage, config, shareOrigin: shareOrigin.origin, appOrigin: appOriginUrl.origin,
     tickets: deps.chatTickets, authStore, gateway, publishApprovals, limiter: requestRateLimiter,
   });
@@ -3859,6 +3841,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   });
 
   const services: ApiAppServices = {
+    createReviewerPreviewUrl: htmlCommunityService.reviewerPreview ? htmlCommunityService.createReviewerPreviewUrl : undefined,
     authStore, gateway, catalog, welcomeBootstrap, files, history, workspace, assetNames,
     workRounds, archives, assets, exports: exportsService, importAssets, mediaJobs,
     mcpDispatcher, gameInteractions, gamePlay, gameSearch, ...channelsOdi.services,
@@ -4143,6 +4126,10 @@ export function createApiApp(deps: CreateApiAppDeps): {
   if (htmlCommunityEnabled) mountHtmlCommunityShareRoutes(app, { service: htmlCommunityService, shareOrigin: shareOrigin.origin, appOrigin: appOriginUrl.origin });
   if (publication) {
     app.route('/share/game', publicPreviewRoutes('game', publication, appOriginUrl.origin, { ...sharePreviewTrackingOptions, analyticsEndpoint: gameRuntimeAnalytics?.relayUrl }));
+  }
+
+  if (htmlCommunityService.reviewerPreview && previewHostIsolationEnabled) {
+    app.route(reviewPath, reviewerPreviewRoutes(htmlCommunityService, config.TRUST_PROXY_HOPS));
   }
 
   // 0. Cookie-less Preview Subdomain Isolation Middleware (c5)
@@ -5023,7 +5010,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     save: createFeedbackStore(db),
   }));
 
-  if (htmlCommunityEnabled) mountHtmlCommunityApiRoutes(app, { htmlAgent, authDeps, service: htmlCommunityService, authenticate: authMiddleware, authStore, gateway, limiter: requestRateLimiter, config, shareOrigin: shareOrigin.origin, appOrigin: appOriginUrl.origin, previewHostIsolationEnabled });
+  if (htmlCommunityEnabled) mountHtmlCommunityApiRoutes(app, { db: deps.db, htmlAgent, authDeps, service: htmlCommunityService, authenticate: authMiddleware, authStore, gateway, limiter: requestRateLimiter, config, shareOrigin: shareOrigin.origin, appOrigin: appOriginUrl.origin, previewHostIsolationEnabled });
 
   // POST /motion-api/feedback — Authoritative server persistence + `feedback_submitted` emission.
   // Stores optional free-text `note` strictly in first-party PG (`work_feedback`) and NEVER emits it to analytics.
@@ -6462,6 +6449,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       let htmlRobotsHeaders: Record<string, string> = {};
       if (htmlCommunityEnabled) {
         const seo = await applyHtmlCommunitySeoToDocument({ service: htmlCommunityService, html: localizedHtml, pathname, appPublicOrigin: config.APP_PUBLIC_ORIGIN });
+        if (seo instanceof Response) return page.finish(seo);
         localizedHtml = seo.html;
         if (seo.notFound) notFoundRoute = true;
         htmlRobotsHeaders = seo.robotsHeaders;
@@ -6490,6 +6478,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
       ].join(',');
       const cloudFeaturesMeta = cloudBridgeEnabled
         ? `<meta name="cloud-features" content="${enabledCloudFeatures}">` : '';
+      const htmlSeoMeta = htmlCommunityEnabled && config.HTML_COMMUNITY_SEO_LLM_ENABLED
+        ? '<meta name="html-community-seo" content="enabled">' : '';
       const previewOriginMeta = previewHostIsolationEnabled && previewOriginUrl
         ? `<meta name="openmotion-preview-origin" content="${previewOriginUrl.origin}">` : '';
       // Expose the browser request's auth hint (`guest` when OIDC has no session cookie or
@@ -6516,8 +6506,9 @@ export function createApiApp(deps: CreateApiAppDeps): {
       );
       const productScript = runtimeProductTag(runtimeProductId);
       const studioHtml = renderedHtml.replace('</head>',
-        `${productScript}${preconnectHints}${routePreloadHints}${projectHints}<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query"${htmlCommunityEnabled ? '' : ' data-html-community-disabled="1"'}${motionLane ? ' data-motion-lane="1"' : ''}${config.APP_GAME_SHELL_ENABLED ? ' data-game-shell="1"' : ''}>${authMeta}${cloudFeaturesMeta}${previewOriginMeta}</head>`);
-      const document = config.APP_MERGED_SITE_PASSTHROUGH && publicOrigin === appOriginUrl.origin ? studioHtml : injectServerProductLibraryMeta(studioHtml, config);
+        `${productScript}${preconnectHints}${routePreloadHints}${projectHints}<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query"${htmlCommunityEnabled ? '' : ' data-html-community-disabled="1"'}${motionLane ? ' data-motion-lane="1"' : ''}${config.APP_GAME_SHELL_ENABLED ? ' data-game-shell="1"' : ''}>${authMeta}${cloudFeaturesMeta}${htmlSeoMeta}${previewOriginMeta}</head>`);
+      const legacyDocument = config.APP_MERGED_SITE_PASSTHROUGH && publicOrigin === appOriginUrl.origin;
+      const document = legacyDocument ? studioHtml : injectServerProductLibraryMeta(studioHtml, config);
       const bytes = Buffer.from(injectRuntimeCountry(renderMergedSiteDocument(document, config, c.req.raw), detectRequestCountry(c.req.raw)), 'utf8');
       const allowSameOriginEmbed = !notFoundRoute && requestUrl.searchParams.get('embed') === '1';
       const documentSecurityHeaders = documentPolicy(publicOrigin, allowSameOriginEmbed, Boolean(popupOrigin));
@@ -6595,6 +6586,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
 // ---------------------------------------------------------------------------
 
 export interface StartApiServerOptions {
+  readonly createReviewerPreviewUrl?: CreateReviewerPreviewUrl;
   readonly config?: AppConfig;
   readonly logger?: Logger;
   readonly lens?: NodeLensClient;
@@ -6740,6 +6732,7 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
     authStore,
     authCache,
     channelRedis: redisCmd,
+    seoRedis: redisCmd,
     mcpSessionStore,
     pilotSkillBundleStore,
     publishApprovalStore: new RedisPublishApprovalStore(redisCmd),
@@ -6763,6 +6756,9 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
     });
   }
   shutdown.register('workflow-app-runner', () => stopWorkflowAppRunner());
+  const stopReviewSync = startReviewSync(config, dbHandle.db, logger,
+    options.createReviewerPreviewUrl ?? services.createReviewerPreviewUrl);
+  if (stopReviewSync) shutdown.register('html-review-sync', stopReviewSync);
 
   // In AUTH_MODE=dev, eagerly provision the dev tenant & welcome project (non-fatal if catalog isn't synced yet).
   if (config.AUTH_MODE === 'dev') {

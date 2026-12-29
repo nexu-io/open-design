@@ -52,6 +52,8 @@ const CORE_CLOUD_TABLES = [
   'html_community_comments',
   'html_community_stats',
   'html_community_moderation_log',
+  'html_review_cards',
+  'html_review_receipts',
 ];
 
 function stripSqlComments(sqlText: string): string {
@@ -200,6 +202,13 @@ describe('Database migrations contract', () => {
             throw new Error('Roll back deployment');
           }), /Roll back deployment/);
           assert.equal(await store.countAuthorDailyDeploys(users[0]!, 0), 1);
+          const columns = await checkPool.query<{ column_name: string }>(
+            `SELECT column_name FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'html_community_submissions'
+               AND column_name IN ('i18n_json', 'seo_enrichment_json') AND data_type = 'jsonb'
+             ORDER BY column_name`,
+          );
+          assert.deepEqual(columns.rows.map(row => row.column_name), ['i18n_json', 'seo_enrichment_json']);
         } finally {
           await checkPool.end();
         }
@@ -313,6 +322,61 @@ describe('studio_products table', { skip: !ONLINE_DB_URL }, () => {
       await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
       await admin.end();
     }
+  }
+
+  for (const legacy of [true, false]) {
+    it(legacy ? 'repairs an earlier HTML journal and preserves takedowns' : 'does not backfill an existing deployment ledger twice', async () => {
+      await withTempDatabase(async connectionString => {
+        const folder = await mkdtemp(path.join(tmpdir(), 'html-upgrade-'));
+        const handle = createDbHandle({ connectionString });
+        try {
+          const journal = JSON.parse(await readFile(JOURNAL_PATH, 'utf8'));
+          // Recreate the pre-cloud HTML fork with the original timestamps and unchanged SQL.
+          const html = journal.entries.splice(40, 5);
+          journal.entries.length = 35;
+          if (legacy) {
+            html.splice(1, 1); // SEO and cards occupied the next two slots before the ledger existed.
+          }
+          for (const [offset, entry] of (legacy ? html.slice(0, 3) : html).entries()) {
+            journal.entries.push({ ...entry, idx: 35 + offset, when: 1798617600000 + offset * 86400000 });
+          }
+          await mkdir(path.join(folder, 'meta'));
+          for (const { tag } of journal.entries) {
+            await copyFile(path.join(MIGRATIONS_DIR, tag + '.sql'), path.join(folder, tag + '.sql'));
+          }
+          await writeFile(path.join(folder, 'meta', '_journal.json'), JSON.stringify(journal));
+          await runMigrations({ connectionString, migrationsFolder: folder });
+          if (legacy) {
+            // Drizzle skips the channel migrations because the fork already used their timestamps,
+            // so an old fork database needs those tables before 0039 can alter them.
+            for (const tag of ['0037_channels', '0038_personal_agent']) {
+              await handle.pool.query(await readFile(path.join(MIGRATIONS_DIR, tag + '.sql'), 'utf8'));
+            }
+          }
+          await handle.pool.query(`INSERT INTO html_community_submissions
+            (id, slug, author_id, author_name, title, category, share_url, preview_url, moderation_status)
+            VALUES ('old', 'old', 'creator', 'Creator', 'Orbit', 'other', '/old', '/old', 'taken_down')`);
+          const store = createPgHtmlCommunityStore(handle.db);
+          if (!legacy) await store.recordDeployment('creator');
+          await runMigrations({ connectionString });
+          const visibility = await handle.pool.query(`SELECT table_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name IN ('assets', 'games', 'projects')
+              AND column_name = 'visibility' ORDER BY table_name`);
+          assert.deepEqual(visibility.rows.map(row => row.table_name), ['assets', 'games', 'projects']);
+          const indexes = await handle.pool.query(`SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
+            AND indexname IN ('idx_games_workspace_visibility', 'uq_games_workspace_game_team')`);
+          assert.equal(indexes.rowCount, 2);
+          assert.equal(await store.countAuthorDailyDeploys('creator', 0), 1);
+          assert.equal((await store.getSubmission('old'))?.moderationStatus, 'taken_down');
+          await store.recordDeployment('creator');
+          await runMigrations({ connectionString });
+          assert.equal(await store.countAuthorDailyDeploys('creator', 0), 2);
+        } finally {
+          await handle.close();
+          await rm(folder, { recursive: true, force: true });
+        }
+      });
+    });
   }
 
   for (const history of ['production', 'main', 'site', 'unknown'] as const) {

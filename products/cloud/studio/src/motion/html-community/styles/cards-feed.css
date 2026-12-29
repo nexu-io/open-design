@@ -533,6 +533,11 @@
   transition: transform var(--motion-duration-normal) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.om-html-hot-thumb img[data-fit="contain"] {
+  object-fit: contain;
+  background: white;
+}
+
 [data-motion-studio] .om-html-hot-row:hover .om-html-hot-thumb img {
   transform: scale(1.06);
 }
@@ -794,7 +799,7 @@
 .om-html-detail-popup[data-fullscreen-stage="true"] .om-html-detail-stage,
 .om-html-detail-stage:fullscreen {
   width: 100vw;
-  height: 100vh;
+  height: 100%;
   background: var(--motion-bg);
 }
 

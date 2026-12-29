@@ -141,11 +141,20 @@
   flex-shrink: 0;
 }
 
-.om-html-detail-related-thumb img {
+.om-html-detail-related-thumb :is(img, video) {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.om-html-detail-related-thumb img[data-fit="contain"] {
+  object-fit: contain;
+  background: white;
+}
+
+.om-html-detail-related-thumb .om-design-card-thumb {
+  border-bottom: 0;
 }
 
 .om-html-detail-related-copy {

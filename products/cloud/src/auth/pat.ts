@@ -168,6 +168,13 @@ export async function verifyPat(
   if (!timingSafeStringEqual(computedHash, row.tokenHash)) {
     return null;
   }
+  return activePatContext(store, row, options);
+}
+
+/** Resolve current access from a live record after authenticating the request. */
+export async function activePatContext(
+  store: AuthStore, row: PatRecord, options: { authMode: AuthMode; cache?: AuthKeyValueCache },
+): Promise<AuthContext | null> {
 
   const membership = await store.findMembership(row.workspaceId, row.userId);
   if (!membership) return null;

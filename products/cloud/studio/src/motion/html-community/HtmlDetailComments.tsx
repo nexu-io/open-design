@@ -1,9 +1,10 @@
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
-import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useMemo, useState, type RefObject } from 'react';
 import {
   HTML_COMMUNITY_BRAND_NAME,
   HTML_COMMUNITY_REACTIONS,
+  isVisibleInPublicHtmlCommunity,
   type HtmlCommunityComment,
   type HtmlCommunityItem,
   type HtmlCommunityReactionId,
@@ -21,7 +22,7 @@ import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { studioApiFetch } from '../../utils/studioApiFetch';
 import type { DetailPinContext } from './HtmlDetailStage';
-import { isLocalHtmlPreviewUrl } from './HtmlItemThumb';
+import { HtmlRelatedThumb, isLocalHtmlPreviewUrl, orderRelatedByVisual } from './HtmlItemThumb';
 import { localizeHtmlItem } from './htmlCommunityClient';
 import { CATEGORY_VISUAL_META, CreatorAvatar, type PixelAvatarSpec } from './htmlCommunityVisuals';
 
@@ -480,39 +481,15 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
               )}
             </div>
 
-            {activeItem && (
-              <details className="om-html-detail-seo-fold">
-                <summary className="om-html-detail-seo-fold-summary">
-                  <span>{t('About this HTML work & FAQ')}</span>
-                  <RemixIcon name="arrow-down-s-line" size={15} className="om-html-detail-seo-fold-chevron" />
-                </summary>
-                <div className="om-html-detail-seo-fold-body">
-                  <p>
-                    {localizedDescription || t('Interactive HTML creation hosted for instant browser preview on OpenDesign.')}
-                  </p>
-                  <p>
-                    {getHtmlCommunityLocaleCopy(communityLocale).seo.about.replace(
-                      /\{(title|author|category)\}/g,
-                      (_, key) => key === 'title' ? localizedTitle : key === 'author' ? activeItem.authorName : t(CATEGORY_VISUAL_META[activeItem.category].label),
-                    )}
-                  </p>
-                  <dl className="om-html-detail-seo-faq">
-                    {getLocalizedHtmlDetailFaqs(locale, localizedTitle).map((faq, idx) => (
-                      <div key={idx}>
-                        <dt>{faq.q}</dt>
-                        <dd>{faq.a}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              </details>
+            {activeItem && isVisibleInPublicHtmlCommunity(activeItem) && (
+              <HtmlSeoDetails communityLocale={communityLocale} item={activeItem} title={localizedTitle} description={localizedDescription} />
             )}
 
             {relatedItems.length > 0 && (
               <div className="om-html-detail-related">
                 <h3 className="om-html-detail-comments-title">{t('Related HTML works')}</h3>
                 <div className="om-html-detail-related-list">
-                  {relatedItems.slice(0, 4).map(rel => {
+                  {orderRelatedByVisual(relatedItems).slice(0, 4).map(rel => {
                     const relLoc = localizeHtmlItem(rel, locale);
                     const relKey = rel.slug || rel.id;
                     return (
@@ -527,13 +504,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                           }
                         }}
                       >
-                        <span className="om-html-detail-related-thumb" aria-hidden="true">
-                          {rel.coverUrl ? (
-                            <img src={rel.coverUrl} alt="" loading="lazy" />
-                          ) : (
-                            <RemixIcon name={CATEGORY_VISUAL_META[rel.category].lineIcon as never} size={16} />
-                          )}
-                        </span>
+                        <HtmlRelatedThumb item={rel} />
                         <span className="om-html-detail-related-copy">
                           <span className="om-html-detail-related-title">{relLoc.title}</span>
                           <span className="om-html-detail-related-meta">
@@ -551,5 +522,47 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
         )}
       </aside>
     </>
+  );
+}
+
+export function HtmlSeoDetails({ item, title, description, communityLocale = 'en' }: {
+  communityLocale?: HtmlCommunityLocale;
+  item: Pick<HtmlCommunityItem, 'authorName' | 'category' | 'seoDisplay'>;
+  title: string;
+  description: string;
+}) {
+  const { t, locale } = useI18n();
+  const display = locale === 'en' ? item.seoDisplay : undefined;
+  return (
+    <details className="om-html-detail-seo-fold">
+      <summary className="om-html-detail-seo-fold-summary">
+        <span>{t('About this HTML work & FAQ')}</span>
+        <RemixIcon name="arrow-down-s-line" size={15} className="om-html-detail-seo-fold-chevron" />
+      </summary>
+      <div className="om-html-detail-seo-fold-body">
+        <p>
+          {display?.overview || description || t('Interactive HTML creation hosted for instant browser preview on OpenDesign.')}
+        </p>
+        <p>
+          {getHtmlCommunityLocaleCopy(communityLocale).seo.about.replace(
+            /\{(title|author|category)\}/g,
+            (_, key) => key === 'title' ? title : key === 'author' ? item.authorName : t(CATEGORY_VISUAL_META[item.category].label),
+          )}
+        </p>
+        <dl className="om-html-detail-seo-faq">
+          {display?.faqs?.length ? display.faqs.map((faq, index) => (
+            <Fragment key={index}>
+              <dt>{faq.question}</dt>
+              <dd>{faq.answer}</dd>
+            </Fragment>
+          )) : getLocalizedHtmlDetailFaqs(locale, title).map(faq => (
+            <Fragment key={faq.q}>
+              <dt>{faq.q}</dt>
+              <dd>{faq.a}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </div>
+    </details>
   );
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HtmlCommunityError } from './policy.ts';
-import { and, asc, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   HTML_PROFILE_COVER_PRESETS,
   type HtmlCommunityItem,
@@ -11,7 +11,7 @@ import {
   type HtmlUserProfile,
 } from '../../../shared/html-community.ts';
 import { normalizeHtmlCategory } from './helpers.ts';
-import type { Database } from '../../db/client.ts';
+import type { Database, DbTransaction } from '../../db/client.ts';
 import { asInsert, asUpdate } from '../../db/helpers.ts';
 import {
   htmlCommunityComments,
@@ -21,6 +21,7 @@ import {
   htmlCommunityStats,
   htmlCommunitySubmissions,
 } from '../../db/schema/html-community.ts';
+import { htmlReviewCards } from '../../db/schema/html-review.ts';
 import type { HtmlCommunityStorePort } from './ports.ts';
 
 function emptyStats(): HtmlCommunityStats {
@@ -55,6 +56,8 @@ function rowToItem(row: typeof htmlCommunitySubmissions.$inferSelect): HtmlCommu
     snapshotRevision: row.snapshotRevision ?? null,
     entryPath: row.entryPath ?? null,
     preflight: row.preflightJson ?? undefined,
+    i18n: row.i18nJson ?? undefined,
+    seoEnrichment: row.seoEnrichmentJson ?? undefined,
     allowRemix: row.allowRemix,
     remixOfId: row.remixOfId,
     qualityScore: row.qualityScore,
@@ -106,7 +109,7 @@ function rowToStats(row: typeof htmlCommunityStats.$inferSelect): HtmlCommunityS
   };
 }
 
-type DbExecutor = Pick<Database, 'select' | 'insert' | 'delete' | 'execute'> & {
+type DbExecutor = Pick<Database, 'select' | 'insert' | 'update' | 'delete' | 'execute'> & {
   transaction?: Database['transaction'];
 };
 
@@ -199,6 +202,13 @@ function createStoreOnExecutor(exec: DbExecutor, inTransaction: boolean): HtmlCo
       return Number(row?.count ?? 0);
     },
 
+    async withFingerprintLock(fingerprint, fn) {
+      if (!inTransaction) throw new Error('Publication requires a transaction');
+      // Use the two-key namespace so content locks are independent of author locks.
+      await exec.execute(sql`SELECT pg_advisory_xact_lock(hashtext('html_community_content'), hashtext(${fingerprint}))`);
+      return fn();
+    },
+
     async hasDuplicateFingerprint(fingerprint, excludeId) {
       const conditions = [eq(htmlCommunitySubmissions.contentFingerprint, fingerprint)];
       if (excludeId) conditions.push(ne(htmlCommunitySubmissions.id, excludeId));
@@ -225,7 +235,38 @@ function createStoreOnExecutor(exec: DbExecutor, inTransaction: boolean): HtmlCo
       return bySlug ? rowToItem(bySlug) : null;
     },
 
-    async upsertSubmission(item, actor = 'owner') {
+    async listSeoReviews(limit, offset) {
+      const table = htmlCommunitySubmissions;
+      const rows = await exec.select().from(table)
+        .where(and(
+          eq(table.visibility, 'public'),
+          inArray(table.moderationStatus, ['approved', 'featured']),
+          sql`${table.seoEnrichmentJson}->'review'->>'status' = 'pending'`,
+        ))
+        .orderBy(asc(table.updatedAt), asc(table.id)).limit(limit).offset(offset);
+      return rows.map(rowToItem);
+    },
+
+    async updateSeoDraft(expected, draft, approvedAt) {
+      const table = htmlCommunitySubmissions;
+      const [row] = await exec.update(table)
+        .set(asUpdate(table, {
+          seoEnrichmentJson: draft,
+          ...(approvedAt ? { moderationStatus: 'approved', reviewedAt: new Date(approvedAt), updatedAt: new Date(approvedAt) } : {}),
+        }))
+        .where(and(
+          eq(table.id, expected.id),
+          expected.seoEnrichment ? eq(table.seoEnrichmentJson, expected.seoEnrichment) : isNull(table.seoEnrichmentJson),
+          eq(table.updatedAt, new Date(expected.updatedAt)),
+          sql`${table.snapshotRevision} is not distinct from ${expected.snapshotRevision ?? null}`,
+          eq(table.visibility, expected.visibility),
+          eq(table.moderationStatus, expected.moderationStatus),
+        ))
+        .returning();
+      return row ? rowToItem(row) : null;
+    },
+
+    async upsertSubmission({ expected, ...item }, actor = 'owner') {
       const payload = {
         id: item.id,
         slug: item.slug,
@@ -260,49 +301,66 @@ function createStoreOnExecutor(exec: DbExecutor, inTransaction: boolean): HtmlCo
         entryPath: item.entryPath ?? null,
         webPublishJson: item.webPublish ?? null,
         preflightJson: item.preflight ?? null,
+        i18nJson: item.i18n ?? null,
         createdAt: new Date(item.createdAt),
         updatedAt: new Date(item.updatedAt),
         publishedAt: new Date(item.publishedAt),
       };
-      const saved = await exec
-        .insert(htmlCommunitySubmissions)
-        .values(asInsert(htmlCommunitySubmissions, payload))
-        .onConflictDoUpdate({
-          target: htmlCommunitySubmissions.id,
-          // Check the current row under the conflict lock, even for long-running uploads.
-          setWhere: actor === 'moderator' ? undefined : ne(htmlCommunitySubmissions.moderationStatus, 'taken_down'),
-          set: asUpdate(htmlCommunitySubmissions, {
-            title: payload.title,
-            description: payload.description,
-            category: payload.category,
-            tags: payload.tags,
-            shareUrl: payload.shareUrl,
-            previewUrl: payload.previewUrl,
-            coverUrl: payload.coverUrl,
-            sourceRepoUrl: payload.sourceRepoUrl,
-            sourceLicense: payload.sourceLicense,
-            visibility: payload.visibility,
-            moderationStatus: payload.moderationStatus,
-            moderationReason: payload.moderationReason,
-            reviewedAt: payload.reviewedAt,
-            editorialRank: payload.editorialRank,
-            showShareShell: payload.showShareShell,
-            snapshotRevision: payload.snapshotRevision,
-            contentFingerprint: payload.contentFingerprint,
-            fileCount: payload.fileCount,
-            totalBytes: payload.totalBytes,
-            allowRemix: payload.allowRemix,
-            qualityScore: payload.qualityScore,
-            entryPath: payload.entryPath,
-            webPublishJson: payload.webPublishJson,
-            preflightJson: payload.preflightJson,
-            updatedAt: payload.updatedAt,
-            publishedAt: payload.publishedAt,
-          }),
-        })
-        .returning({ id: htmlCommunitySubmissions.id });
-      if (!saved.length) throw new HtmlCommunityError(410, 'PUBLICATION_TAKEN_DOWN', 'Publication unavailable.');
-      return item;
+      const table = htmlCommunitySubmissions;
+      // PostgreSQL rechecks the condition under the row lock after any competing write.
+      const review = {
+        moderationStatus: payload.moderationStatus,
+        moderationReason: payload.moderationReason,
+        reviewedAt: payload.reviewedAt,
+        editorialRank: payload.editorialRank,
+        preflightJson: payload.preflightJson,
+        updatedAt: payload.updatedAt,
+      };
+      if (!expected && actor === 'moderator') throw new HtmlCommunityError(409, 'SUBMISSION_CHANGED', 'Refresh the submission before review.');
+      const changes = asUpdate(table, actor === 'moderator' ? review : {
+        ...review,
+        title: payload.title, description: payload.description, category: payload.category, tags: payload.tags,
+        shareUrl: payload.shareUrl, previewUrl: payload.previewUrl, coverUrl: payload.coverUrl,
+        sourceRepoUrl: payload.sourceRepoUrl, sourceLicense: payload.sourceLicense,
+        visibility: payload.visibility, showShareShell: payload.showShareShell,
+        snapshotRevision: payload.snapshotRevision, contentFingerprint: payload.contentFingerprint,
+        fileCount: payload.fileCount, totalBytes: payload.totalBytes, allowRemix: payload.allowRemix,
+        qualityScore: payload.qualityScore, entryPath: payload.entryPath, webPublishJson: payload.webPublishJson,
+        seoEnrichmentJson: null, i18nJson: payload.i18nJson ?? table.i18nJson, publishedAt: payload.publishedAt,
+      });
+      const version = expected ?? item;
+      const matches = and(
+        eq(table.id, version.id), eq(table.updatedAt, new Date(version.updatedAt)),
+        eq(table.visibility, version.visibility), eq(table.moderationStatus, version.moderationStatus),
+        sql`${table.snapshotRevision} is not distinct from ${version.snapshotRevision ?? null}`,
+        actor === 'owner' ? ne(table.moderationStatus, 'taken_down') : undefined,
+      );
+      const saved = expected
+        ? await exec.update(table).set(changes).where(matches).returning()
+        : await exec.insert(table).values(asInsert(table, payload))
+          .onConflictDoUpdate({ target: table.id, set: changes, setWhere: matches }).returning();
+      if (saved[0]) return rowToItem(saved[0]);
+      if (actor === 'owner') {
+        const [current] = await exec.select({ status: table.moderationStatus }).from(table).where(eq(table.id, item.id));
+        if (current?.status === 'taken_down') throw new HtmlCommunityError(410, 'PUBLICATION_TAKEN_DOWN', 'Publication unavailable.');
+      }
+      throw new HtmlCommunityError(409, 'SUBMISSION_CHANGED', 'The submission changed. Refresh and try again.');
+    },
+
+    async enqueueReviewCard(submissionId, version, screening) {
+      await exec.insert(htmlReviewCards).values(asInsert(htmlReviewCards, {
+        submissionId, version,
+        // Recover a screening job if the API process exits before its finalizer.
+        ...(screening ? { status: 'screening', nextAttemptAt: sql`now() + interval '10 minutes'` } : {}),
+      })).onConflictDoNothing({ target: [htmlReviewCards.submissionId, htmlReviewCards.version] });
+    },
+
+    async finishReviewScreening(submissionId, version, superseded) {
+      await exec.update(htmlReviewCards).set(asUpdate(htmlReviewCards, {
+        status: superseded ? 'closed' : 'ready', screeningHint: superseded ? null : 'incomplete', nextAttemptAt: sql`now()`,
+      }))
+        .where(and(eq(htmlReviewCards.submissionId, submissionId), eq(htmlReviewCards.version, version),
+          eq(htmlReviewCards.status, 'screening')));
     },
 
     async deleteSubmission(id) {
@@ -521,6 +579,12 @@ function createStoreOnExecutor(exec: DbExecutor, inTransaction: boolean): HtmlCo
       });
     },
 
+    async withModerationTransaction(fn) {
+      if (inTransaction) return fn(store);
+      if (!exec.transaction) throw new Error('Moderation requires a transaction');
+      return exec.transaction(tx => fn(createTransactionalHtmlCommunityStore(tx)));
+    },
+
     async appendModerationLog(entry) {
       await exec.insert(htmlCommunityModerationLog).values(asInsert(htmlCommunityModerationLog, {
         itemId: entry.itemId,
@@ -535,4 +599,8 @@ function createStoreOnExecutor(exec: DbExecutor, inTransaction: boolean): HtmlCo
 
 export function createPgHtmlCommunityStore(db: Database): HtmlCommunityStorePort {
   return createStoreOnExecutor(db, false);
+}
+
+export function createTransactionalHtmlCommunityStore(tx: DbTransaction): HtmlCommunityStorePort {
+  return createStoreOnExecutor(tx as DbExecutor, true);
 }

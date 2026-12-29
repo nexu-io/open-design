@@ -148,8 +148,8 @@ beforeEach(() => {
   // These tests cover the regular Explore layout; the legacy Explore hero runs until 2026-12-12 and the
   // Year-End arcade hero runs until 2027-01-01 00:00 (UTC+8), while the Year-End campaign runs through
   // 2027-01-01 23:59:59, so pin a clock inside the campaign after both Explore hero takeovers.
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(Date.parse('2027-01-01T12:00:00+08:00'));
+  vi.stubEnv('HTML_COMMUNITY_ENABLED', 'true');
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-01T12:00:00+08:00') });
   localStorage.clear();
   localStorage.setItem('openmotion.app-sidebar.studios-expanded', '1');
   history.replaceState(null, '', firstUrl);
@@ -176,7 +176,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', fetcher);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
+afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
 
 it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns home from a direct account entry at %s', async url => {
   history.replaceState(null, '', url);

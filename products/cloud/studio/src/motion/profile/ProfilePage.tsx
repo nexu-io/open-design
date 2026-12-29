@@ -15,7 +15,7 @@ import { RemixIcon } from '../../icons/RemixIcons';
 import { HtmlCommunityDetailModal } from '../html-community/HtmlCommunityDetailModal';
 import { HtmlCommunityUploadDialog } from '../html-community/HtmlCommunityUploadDialog';
 import { resolveHtmlCoverSrc } from '../html-community/HtmlItemThumb';
-import { htmlCommunityClient } from '../html-community/htmlCommunityClient';
+import { htmlCommunityClient, htmlPublicationError } from '../html-community/htmlCommunityClient';
 import { CATEGORY_VISUAL_META, CreatorAvatar } from '../html-community/htmlCommunityVisuals';
 import '../html-community/htmlCommunity.css';
 import './profile.css';
@@ -37,7 +37,7 @@ const ALLOWED_IMAGE_MIME_RE = /^image\/(?:png|jpeg|jpg|webp|gif)$/i;
 const LINK_FILTER_OPTIONS: ReadonlyArray<readonly [PublicationLinkFilter, string]> = [
   ['all', 'All'],
   ['cloud', 'Live Cloud'],
-  ['pending', 'Pending'],
+  ['pending', 'Pending review'],
   ['approved', 'In Community'],
   ['local', 'Local Preview'],
 ];
@@ -152,6 +152,7 @@ export function ProfilePage({
   const [linkFilter, setLinkFilter] = useState<PublicationLinkFilter>('all');
   const [data, setData] = useState<HtmlUserProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [updatingItem, setUpdatingItem] = useState<HtmlCommunityItem | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -171,6 +172,9 @@ export function ProfilePage({
     setLoading(true);
     try {
       setData(await htmlCommunityClient.fetchProfile());
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -282,7 +286,7 @@ export function ProfilePage({
       await loadProfile();
       onNotify?.(successMessage, 'info');
     } catch (err) {
-      onNotify?.(err instanceof Error ? err.message : fallbackError, 'error');
+      onNotify?.(htmlPublicationError(err, t, fallbackError), 'error');
     } finally {
       setBusyId(null);
     }
@@ -320,6 +324,19 @@ export function ProfilePage({
       onNotify?.(err instanceof Error ? err.message : t('Failed to update profile'), 'error');
     }
   };
+
+  if (loadFailed) {
+    return (
+      <div className="om-profile-shell">
+        <div className="om-profile-page">
+          <div className="om-html-feed-error" role="alert">
+            <span>{t('Could not load your profile.')}</span>
+            <Button type="button" variant="primary" disabled={loading} onClick={() => void loadProfile()}>{t('Retry')}</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const tabItems: ReadonlyArray<{ id: ProfileTabId; icon: string; label: string }> = [
     { id: 'links', icon: 'global-line', label: `${t('Published & Shared Links')} (${data?.publications.length ?? 0})` },
@@ -386,6 +403,8 @@ export function ProfilePage({
                 item.id,
                 () => htmlCommunityClient.submitExisting({
                   visibility: 'public',
+                  snapshotRevision: item.snapshotRevision ?? undefined,
+                  updatedAt: item.updatedAt,
                   submissionId: item.id.startsWith('sub-') ? item.id : undefined,
                   targetKind: item.webPublish?.targetKind,
                   targetId: item.webPublish?.targetId,

@@ -10,7 +10,7 @@ import type {
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { resolveHtmlCoverSrc } from './HtmlItemThumb';
+import { htmlCoverFit, resolveHtmlCoverSrc } from './HtmlItemThumb';
 import {
   CreatorAvatar,
   formatCompactMetric,
@@ -31,11 +31,11 @@ function LeaderboardRowThumb({
   sourceKind?: HtmlCommunityItem['sourceKind'];
 }) {
   const [broken, setBroken] = useState(false);
-  const src = resolveHtmlCoverSrc({ id, coverUrl: coverUrl ?? null, sourceKind: sourceKind ?? 'user-published' });
+  const src = resolveHtmlCoverSrc({ coverUrl: coverUrl ?? null });
   return (
     <span className="om-html-hot-thumb" data-category={category}>
       {src && !broken ? (
-        <img src={src} alt={title} loading="lazy" onError={() => setBroken(true)} />
+        <img src={src} alt={title} loading="lazy" data-fit={htmlCoverFit(sourceKind)} onError={() => setBroken(true)} />
       ) : (
         <CreatorAvatar authorId={id} authorName={title} size="md" />
       )}

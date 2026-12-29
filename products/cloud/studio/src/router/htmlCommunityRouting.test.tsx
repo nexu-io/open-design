@@ -1,13 +1,17 @@
 // @vitest-environment happy-dom
-import { matchRoutes } from 'react-router';
+import { createMemoryRouter, matchRoutes } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { readWorkspacePage, workspacePageHref } from '../motion/workspacePageRouting';
 import { createAppRouteObjects } from './createAppRouter';
 
-it.each([true, false])('matches direct community destinations when enabled is %s', enabled => {
+it.each([
+  [true, true], [false, false], [undefined, false],
+] as const)('matches direct community destinations when enabled is %s', (setting, enabled) => {
   const runtime = document.createElement('meta');
-  runtime.dataset.htmlCommunityDisabled = enabled ? '0' : '1';
-  document.head.append(runtime);
+  runtime.content = 'cloud-diskless';
+  if (setting === false) runtime.dataset.htmlCommunityDisabled = '1';
+  vi.stubEnv('HTML_COMMUNITY_ENABLED', setting === undefined ? undefined : String(!setting));
+  if (setting !== undefined) document.head.append(runtime);
   const fetchSpy = vi.spyOn(globalThis, 'fetch');
   try {
     const routes = createAppRouteObjects(null);
@@ -18,7 +22,7 @@ it.each([true, false])('matches direct community destinations when enabled is %s
       const page = readWorkspacePage('', '', path);
       if (enabled && path.includes('/tag/')) expect(page.htmlCommunityTopic).toBe('webgl');
       expect(page.notFound, path).toBe(!enabled);
-      expect(Boolean(page.htmlCommunity || page.profile)).toBe(enabled);
+      expect(Boolean(page.htmlCommunity || page.profile)).toBe(Boolean(enabled));
     }
     expect(readWorkspacePage('?page=profile', '', '/').notFound).toBe(!enabled);
     expect(readWorkspacePage('?page=html', '', '/').notFound).toBe(!enabled);
@@ -28,8 +32,46 @@ it.each([true, false])('matches direct community destinations when enabled is %s
   } finally {
     fetchSpy.mockRestore();
     runtime.remove();
+    vi.unstubAllEnvs();
   }
 });
+
+it.each([
+  [undefined, false], ['', false], ['invalid', false], ['false', false], ['true', true], [' ON ', true],
+] as const)('uses the standalone build flag %s only without a runtime setting', (value, enabled) => {
+  vi.stubEnv('HTML_COMMUNITY_ENABLED', value);
+  try {
+    expect(readWorkspacePage('', '', '/html-explore').notFound).toBe(!enabled);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it.each(['/html-explore', '/zh/html-explore', '/html', '/ja/html'])(
+  'opens, navigates to and reloads tags under %s',
+  async base => {
+    const routes = createAppRouteObjects(null);
+    const router = createMemoryRouter(routes, { initialEntries: [base + '/tag/art'] });
+    const check = (current: typeof router, topic: string) => {
+      expect(current.state.matches.at(-1)?.route.handle.id).toBe('html-community');
+      const { search, hash, pathname } = current.state.location;
+      expect(readWorkspacePage(search, hash, pathname)).toMatchObject({ htmlCommunity: true, htmlCommunityTopic: topic });
+    };
+    try {
+      check(router, 'art');
+      await router.navigate(base + '/tag/games');
+      check(router, 'games');
+      const refreshed = createMemoryRouter(routes, { initialEntries: [router.state.location] });
+      try {
+        check(refreshed, 'games');
+      } finally {
+        refreshed.dispose();
+      }
+    } finally {
+      router.dispose();
+    }
+  },
+);
 
 it.each(['/zh', '/zh-CN', '/ja', ''])('keeps the HTML route prefix %s when opening and closing comments', prefix => {
   const base = `${prefix}/html-explore`;

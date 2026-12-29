@@ -1,3 +1,4 @@
+import { hostedDemoPreviewUrl } from '../../../shared/html-community-hosted-demos.ts';
 import { z } from 'zod';
 import {
   HTML_COMMUNITY_CATEGORIES,
@@ -259,7 +260,7 @@ export function parsePrismHtmlCommunityPublication(
       sourceKind: entry.sourceKind,
       deploymentMode: baseItem?.deploymentMode ?? 'builtin',
       shareUrl: entry.shareUrl,
-      previewUrl: entry.previewUrl,
+      previewUrl: hostedDemoPreviewUrl(entry.previewUrl),
       coverUrl: entry.coverImageUrl || baseItem?.coverUrl || null,
       previewVideoUrl: entry.previewVideoUrl || baseItem?.previewVideoUrl || null,
       sourceRepoUrl: entry.sourceRepoUrl || baseItem?.sourceRepoUrl || null,
@@ -307,6 +308,7 @@ export class PrismHtmlCommunityCatalog implements HtmlCatalogPort {
   private readonly fallback: HtmlCatalogPort;
   private cache: { snapshot: ParsedPrismHtmlCommunityCatalog; expiresAt: number } | null = null;
   private inflight: Promise<ParsedPrismHtmlCommunityCatalog> | null = null;
+  private retryAt = 0;
 
   constructor(options: {
     env: PrismHtmlEnvironment;
@@ -330,6 +332,7 @@ export class PrismHtmlCommunityCatalog implements HtmlCatalogPort {
       return this.cache.snapshot;
     }
     if (this.inflight) return this.inflight;
+    if (now < this.retryAt) throw new Error('HTML catalog temporarily unavailable');
     this.inflight = (async () => {
       try {
         const res = await this.fetchImpl(this.url, {
@@ -340,7 +343,10 @@ export class PrismHtmlCommunityCatalog implements HtmlCatalogPort {
           throw new Error(`Prism HTML Community fetch failed: HTTP ${res.status}`);
         }
         const raw = await res.json();
-        const baseItems = await this.fallback.loadCuratedItems();
+        const baseItems = await this.fallback.loadCuratedItems().catch((): HtmlCommunityItem[] => {
+          console.warn('HTML catalog fallback unavailable');
+          return [];
+        });
         const baseMap = new Map(baseItems.map((item) => [item.id, item]));
         const parsed = parsePrismHtmlCommunityPublication(raw, this.env, baseMap);
         this.cache = { snapshot: parsed, expiresAt: Date.now() + this.ttlMs };
@@ -351,18 +357,21 @@ export class PrismHtmlCommunityCatalog implements HtmlCatalogPort {
           this.cache.expiresAt = Date.now() + Math.min(30_000, this.ttlMs);
           return this.cache.snapshot;
         }
-        // Cold-start failure: propagate retryable error instead of silently serving partial fallback as 200
+        // Throttle cold retries without treating the bundled catalog as a published snapshot.
+        this.retryAt = Date.now() + 5_000;
         throw err;
-      } finally {
-        this.inflight = null;
       }
-    })();
+    })().finally(() => { this.inflight = null; });
     return this.inflight;
   }
 
   async loadCuratedItems(): Promise<HtmlCommunityItem[]> {
     const snapshot = await this.loadSnapshot();
     return snapshot.items;
+  }
+
+  loadFallbackItems() {
+    return this.fallback.loadCuratedItems();
   }
 
   getCachedHubCopy(locale: string): PrismHtmlLocalizedHubCopy | null {

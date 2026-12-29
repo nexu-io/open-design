@@ -1,3 +1,4 @@
+import { htmlItemForDisplay } from '../../../../shared/html-community-url';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
@@ -166,7 +167,7 @@ function PublicationStage({ item, fullShareUrl, t }: { item: HtmlCommunityItem; 
 }
 
 function ProfileItemCard({
-  item,
+  item: publication,
   mode,
   locale,
   t,
@@ -189,6 +190,7 @@ function ProfileItemCard({
   isBusy: boolean;
   copiedId: string | null;
 }) {
+  const item = htmlItemForDisplay(publication);
   const [confirmPublic, setConfirmPublic] = useState(false);
   const isOwned = mode === 'owned';
   const takenDown = item.moderationStatus === 'taken_down';

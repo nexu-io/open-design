@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { HtmlCommunityItem } from '../../../shared/html-community';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
@@ -114,6 +115,21 @@ export function HtmlCommunityRoutes({
   onNotify?: (message: string, variant?: 'info' | 'error') => void;
 }) {
   const { t } = useI18n();
+  const openedFromList = useRef(false);
+  useEffect(() => {
+    if (!page.htmlCommunityItem) openedFromList.current = false;
+  }, [page.htmlCommunityItem]);
+  // Opening a work adds one history entry. Switching works reuses it, so Back always returns to the list.
+  const handleItemRouteChange = (itemId: string | null) => {
+    if (!itemId && openedFromList.current) {
+      openedFromList.current = false;
+      window.history.back();
+      return;
+    }
+    const opening = Boolean(itemId) && !page.htmlCommunityItem;
+    if (opening) openedFromList.current = true;
+    navigatePage({ htmlCommunity: true, htmlCommunityItem: itemId }, !opening);
+  };
   const handleRemix = (item: HtmlCommunityItem) => {
     const handoff = buildHtmlRemixHandoff(item, locale, t);
     queueSuperAgentHandoff(handoff);
@@ -134,7 +150,7 @@ export function HtmlCommunityRoutes({
             <LazyHtmlCommunityPage
               initialItemId={page.htmlCommunityItem}
               initialTopic={page.htmlCommunityTopic}
-              onItemRouteChange={(itemId) => navigatePage({ htmlCommunity: true, htmlCommunityItem: itemId }, true)}
+              onItemRouteChange={handleItemRouteChange}
               onRemixItem={handleRemix}
               onOpenProfile={() => navigatePage({ profile: true, profileTab: 'links', settings: null, templates: false })}
               onOpenMcp={() => openMcp(undefined, undefined, true)}

@@ -1,4 +1,5 @@
 import type { HtmlCommunityCategory, HtmlCommunityItem } from '../../../shared/html-community.ts';
+import { hostedDemoPreviewUrl } from '../../../shared/html-community-hosted-demos.ts';
 import curatedShowcaseJson from './curated-showcase.json' with { type: 'json' };
 import { normalizeHtmlExploreSeoSlug, normalizeHtmlTags } from './helpers.ts';
 import type { HtmlCatalogPort } from './ports.ts';
@@ -40,7 +41,7 @@ function buildOpenSourceShowcaseItems(): HtmlCommunityItem[] {
       sourceKind: 'open-source',
       deploymentMode: 'builtin',
       shareUrl: entry.url,
-      previewUrl: entry.url,
+      previewUrl: hostedDemoPreviewUrl(entry.url),
       coverUrl,
       sourceRepoUrl: entry.repoUrl,
       sourceLicense: entry.license,

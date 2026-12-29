@@ -37,7 +37,7 @@ export function buildHtmlCommunityMcpSnippets(
         'Use my authenticated cloud MCP connection at ' + endpoint + '.',
         'Check tools/list for opendesign_publish. Ask me which file or directory to publish and how it should be shared.',
         htmlPublishTool.description,
-        'Use only the configured upload credentials for this origin. Stop on decline and report the final link and moderation status.',
+        'Use the temporary upload URL only at this origin. Never ask for credentials. Stop on decline and report the final link and moderation status.',
       ].join('\n\n')
     : '';
   const remoteConfigs = status?.configs ?? buildRemoteMcpConfigs(endpoint);

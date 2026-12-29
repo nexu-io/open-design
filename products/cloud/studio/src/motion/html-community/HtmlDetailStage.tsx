@@ -14,7 +14,8 @@ import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { useDeferredIframeSource } from '../../utils/useDeferredIframeSource';
-import { resolveHtmlCoverSrc } from './HtmlItemThumb';
+import { htmlCoverFit, resolveHtmlCoverSrc } from './HtmlItemThumb';
+import { isExternalDemoReachable } from './htmlCommunityClient';
 import { CATEGORY_VISUAL_META, formatCompactMetric } from './htmlCommunityVisuals';
 import type { HtmlFeedTransitionDirection } from './htmlFeedEngine';
 
@@ -142,6 +143,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const paintRafRef = useRef<{ a: number; b: number } | null>(null);
+  const probeRef = useRef<AbortController | null>(null);
   const wheelCooldownUntilRef = useRef(0);
   const pointerSwipeRef = useRef<{ id: number; startX: number; startY: number } | null>(null);
 
@@ -188,7 +190,26 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
     setHoveredPinId(null);
   }, [activeItem?.id]);
 
-  useEffect(() => () => clearPaintRaf(), [clearPaintRaf, frameIdentity]);
+  // Browsers fire `load` for their own error page too, so a cross-origin demo that cannot be
+  // reached looks loaded. Confirm the address answers before removing the recovery controls.
+  const handleFrameLoad = useCallback((identity: string, src: string, external: boolean) => {
+    probeRef.current?.abort();
+    probeRef.current = null;
+    if (!external) { markFrameReady(identity); return; }
+    const probe = new AbortController();
+    probeRef.current = probe;
+    void isExternalDemoReachable(src, probe.signal).then(reachable => {
+      if (probeRef.current !== probe) return;
+      if (reachable) markFrameReady(identity);
+      else setFrameState(prev => ({ ...prev, failedId: identity }));
+    });
+  }, [markFrameReady]);
+
+  useEffect(() => () => {
+    clearPaintRaf();
+    probeRef.current?.abort();
+    probeRef.current = null;
+  }, [clearPaintRaf, frameIdentity]);
 
   useEffect(() => {
     if (!frameIdentity || mediaReady) return;
@@ -338,7 +359,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                     title={localizedTitle} sandbox={resolveIframeSandbox(activeItem)}
                     referrerPolicy={untrustedPreview ? 'no-referrer' : undefined}
                     data-ready={mediaReady ? 'true' : undefined}
-                    onLoad={() => { if (sourceReady) markFrameReady(frameIdentity); }}
+                    onLoad={() => { if (sourceReady) handleFrameLoad(frameIdentity, embedSrc, isExternalEmbed && activeItem.sourceKind === 'open-source'); }}
                     onError={() => setFrameState(prev => ({ ...prev, failedId: frameIdentity }))}
                   />
                 )
@@ -396,7 +417,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                       <img src={coverSrc} alt="" aria-hidden="true" className="om-html-detail-loader-ambient" onError={() => setBrokenCoverSrc(coverSrc)} />
                       <div className="om-html-detail-loader-scrim" aria-hidden="true" />
                       <div className="om-html-detail-loader-card">
-                        <img src={coverSrc} alt={localizedTitle} className="om-html-detail-loader-cover" onError={() => setBrokenCoverSrc(coverSrc)} />
+                        <img src={coverSrc} alt={localizedTitle} className="om-html-detail-loader-cover" data-fit={htmlCoverFit(activeItem?.sourceKind)} onError={() => setBrokenCoverSrc(coverSrc)} />
                       </div>
                     </>
                   ) : (
@@ -415,7 +436,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                   <div className="om-html-detail-loader-pill" data-slow={isSlowLoad || loadFailed ? 'true' : undefined}>
                     <span className="om-html-detail-loader-status">
                       {!loadFailed && <span className="om-html-detail-spinner" aria-hidden="true" />}
-                      <span>{isSlowLoad || loadFailed ? t('Taking longer than expected') : (localizedTitle ? `${localizedTitle} · ${t('Loading preview…')}` : t('Loading preview…'))}</span>
+                      <span>{loadFailed ? t('Could not load this creation.') : isSlowLoad ? t('Taking longer than expected') : (localizedTitle ? `${localizedTitle} · ${t('Loading preview…')}` : t('Loading preview…'))}</span>
                     </span>
                     {(isSlowLoad || loadFailed) && (
                       <div className="om-html-detail-loader-actions">

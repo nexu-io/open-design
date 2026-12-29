@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PublishBundle } from '../../../gateway/web-publish-bundle.ts';
 import type { StoragePort } from '../../contracts/storage.ts';
@@ -133,8 +133,8 @@ export function createCloudHtmlArtifactPublisher(options: {
       };
     },
 
-    readSnapshotFile(snapshotRevision, relativePath) {
-      return snapshotStorage.read(snapshotRevision, relativePath);
+    readSnapshotFile(snapshotRevision, relativePath, maxBytes) {
+      return snapshotStorage.read(snapshotRevision, relativePath, maxBytes);
     },
 
     async uploadProfileMedia(input) {
@@ -154,12 +154,24 @@ export function createCloudHtmlArtifactPublisher(options: {
       const key = `${sha256}.${ext}`;
       const storageKey = `${PROFILE_MEDIA_PREFIX}/${key}`;
 
-      if (options.storage) {
-        await options.storage.putBlobIfAbsent(storageKey, input.bytes, mime, '*');
-      } else {
-        await mkdir(mediaRootDir, { recursive: true });
-        const target = path.join(mediaRootDir, key);
-        await writeFile(target, input.bytes);
+      try {
+        if (options.storage) {
+          await options.storage.putBlobIfAbsent(storageKey, input.bytes, mime, '*');
+        } else if (mediaRootDir) {
+          await mkdir(mediaRootDir, { recursive: true });
+          const temporary = path.join(mediaRootDir, randomUUID());
+          try {
+            await writeFile(temporary, input.bytes);
+            await rename(temporary, path.join(mediaRootDir, key));
+          } catch (error) {
+            await rm(temporary, { force: true });
+            throw error;
+          }
+        } else {
+          throw new Error('Profile media storage is unavailable');
+        }
+      } catch {
+        throw new HtmlCommunityError(500, 'MEDIA_WRITE_FAILED', 'Could not save profile image');
       }
 
       return {

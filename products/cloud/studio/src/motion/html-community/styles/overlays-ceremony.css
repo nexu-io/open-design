@@ -145,6 +145,11 @@
   object-fit: cover;
 }
 
+.om-html-detail-loader-cover[data-fit="contain"] {
+  object-fit: contain;
+  background: white;
+}
+
 .om-html-detail-loader-fallback {
   position: absolute;
   inset: 0;

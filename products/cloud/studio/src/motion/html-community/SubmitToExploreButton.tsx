@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { WebPublishTargetKind } from '../../../../shared/web-publish';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { htmlCommunityClient } from './htmlCommunityClient';
+import { htmlCommunityClient, htmlPublicationError } from './htmlCommunityClient';
 
 export function SubmitToExploreButton({
   targetKind,
@@ -46,7 +46,7 @@ export function SubmitToExploreButton({
           setSubmitted(true);
           onNotify?.(t('Submitted to OpenDesign Explore for review.'), 'info');
         } catch (err) {
-          onNotify?.(err instanceof Error ? err.message : t('Could not submit to community.'), 'error');
+          onNotify?.(htmlPublicationError(err, t, t('Could not submit to community.')), 'error');
         } finally {
           setSubmitting(false);
         }

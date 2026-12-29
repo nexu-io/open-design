@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { Hono } from 'hono';
+import { apiUrl } from '../../shared/api-paths.ts';
+import type { AuthEnv } from '../../src/auth/middleware.ts';
+import { applyHtmlCommunitySeoToDocument, mountHtmlCommunityApiRoutes } from '../../src/routes/html-community/mount.ts';
+import { createHarness } from './html-community.fixture.ts';
 import { rankHtmlCommunityFeed } from '../../shared/html-community-ranking.ts';
+import { spaPathnameToSearch } from '../../shared/spa-routes.ts';
 import {
   localizeHtmlItemText,
   localizedHtmlCommunityPath,
@@ -17,6 +23,7 @@ import {
 import {
   injectHtmlCommunitySeo,
   renderHtmlCommunitySitemapXml,
+  resolveHtmlCommunityLegacyRedirect,
 } from '../../src/services/html-community/seo.ts';
 
 const ALL_11_PRISM_LOCALES: Array<[string, HtmlCommunityLocale, string]> = [
@@ -101,6 +108,52 @@ describe('HTML Explore Prism 11-locale consumer, clean 2-level slugs, and /zh ro
     assert.equal(parseLocalizedHtmlCommunityPath('/zh-CN/html-explore/xiangqi-endgame-pro')?.locale, 'zh-CN');
   });
 
+  it('serves the hosted copy of a demo whose published entry still lists the original address', () => {
+    const publication = build11LocalePrismPublication();
+    for (const content of Object.values(publication.content) as Array<{ items: Array<{ previewUrl: string }> }>) {
+      for (const item of content.items) item.previewUrl = 'https://canvas-gauges.com/';
+    }
+    const [item] = parsePrismHtmlCommunityPublication(publication, 'dev').items;
+    assert.equal(item!.previewUrl, apiUrl('html-community/preview/demos/canvas-gauges'));
+  });
+
+  it('keeps localized tag destinations across redirects and Studio navigation', () => {
+    const path = '/zh/html-explore/tag/webgl';
+    assert.equal(resolveHtmlCommunityLegacyRedirect('/zh-CN/html/tag/WebGL', '?sort=new'), path + '?sort=new');
+    assert.equal(resolveHtmlCommunityLegacyRedirect(path), null);
+    const params = new URLSearchParams(spaPathnameToSearch(path));
+    assert.equal(params.get('page'), 'html');
+    assert.equal(params.get('topic'), 'webgl');
+  });
+
+  it('uses public listings for directory links, tag counts and detail FAQs', () => {
+    const parsed = parsePrismHtmlCommunityPublication(build11LocalePrismPublication({ environment: 'dev' }), 'dev');
+    const item = { ...parsed.items[0]!, sourceKind: 'user-published' as const, tags: ['webgl'],
+      visibility: 'public' as const, moderationStatus: 'approved' as const };
+    const hidden = ([
+      ['public', 'pending'], ['public', 'rejected'], ['public', 'taken_down'],
+      ['private', 'approved'], ['unlisted', 'approved'],
+    ] as const).map(([visibility, moderationStatus], i) => ({
+      ...item, id: 'hidden-' + i, slug: 'hidden-' + i, visibility, moderationStatus,
+    }));
+    const origin = 'https://open-design.ai';
+    const shell = '<html lang="en"><head><!-- studio:metadata --><!-- /studio:metadata --></head><body><div id="root"></div><script></script></body></html>';
+    const items = [item, { ...item, id: 'second', slug: 'second' }, ...hidden];
+    for (const path of ['/html-explore', '/html-explore/tag/webgl']) {
+      const html = injectHtmlCommunitySeo(shell, path, origin, null, { listItems: items });
+      assert.ok(html.includes('/html-explore/second'));
+      assert.doesNotMatch(html, /hidden-/);
+    }
+    assert.doesNotMatch(renderHtmlCommunitySitemapXml(origin, items), /hidden-|\/tag\/webgl/);
+    assert.ok(renderHtmlCommunitySitemapXml(origin, [...items, { ...item, id: 'third', slug: 'third' }])
+      .includes('/zh/html-explore/tag/webgl'));
+    for (const entry of hidden) {
+      const html = injectHtmlCommunitySeo(shell, '/html-explore/' + entry.slug, origin, entry);
+      assert.doesNotMatch(html, /FAQPage|aria-label="FAQ"/);
+      assert.match(html, /noindex/);
+    }
+  });
+
   it('parses all 11 locales, preserves remixTarget & stable timestamps, and rejects prod<-dev mismatch', () => {
     const raw = build11LocalePrismPublication({ environment: 'dev' });
     const parsedA = parsePrismHtmlCommunityPublication(raw, 'dev');
@@ -176,6 +229,127 @@ describe('HTML Explore Prism 11-locale consumer, clean 2-level slugs, and /zh ro
     assert.match(hubHtml, /<title>カスタム日本語タイトル \| OpenDesign Explore<\/title>/);
     assert.match(hubHtml, /<h1>カスタム見出し<\/h1>/);
   });
+
+  it('keeps tag indexing thresholds and available community links alongside approved detail copy', () => {
+    const shell = '<html><head><!-- studio:metadata --><!-- /studio:metadata --></head><body><div id="root"></div>\n    <script></script></body></html>';
+    const origin = 'https://open-design.ai';
+    const item = parsePrismHtmlCommunityPublication(build11LocalePrismPublication(), 'dev').items[0]!;
+    const items = [0, 1, 2].map(i => ({ ...item, id: 'item-' + i, slug: 'item-' + i }));
+    const tag = (count: number, allowIndexing = true) => injectHtmlCommunitySeo(
+      shell, '/html-explore/tag/webgl', origin, null, { listItems: items.slice(0, count), allowIndexing },
+    );
+    for (const count of [0, 1, 2]) assert.match(tag(count), /name="robots" content="noindex, follow"/);
+    assert.match(tag(3), /name="robots" content="index, follow"/);
+    assert.match(tag(2, false), /name="robots" content="noindex, nofollow"/);
+
+    const detail = injectHtmlCommunitySeo(shell, '/html-explore/' + item.slug, origin, {
+      ...item, description: '', i18n: {}, seoDisplay: { overview: 'Orbit & light' },
+    }, { relatedItems: [items[0]!] });
+    assert.match(detail, /name="description" content="[^"]*\bHTML\b/);
+    assert.match(detail, /<p>Orbit &amp; light<\/p>/);
+    assert.match(detail, /aria-label="FAQ"/);
+    assert.match(detail, /href="\/html-explore\/item-0"/);
+    const zh = injectHtmlCommunitySeo(shell, '/zh/html-explore/' + item.slug, origin, item);
+    const hub = injectHtmlCommunitySeo(shell, '/zh/html-explore', origin);
+    const category = injectHtmlCommunitySeo(shell, '/html-explore/category/games', origin);
+    assert.match(hub, /href="\/zh\/html-explore\/category\/games"/);
+    assert.match(zh, /href="\/zh\/html-explore"/);
+    for (const html of [tag(2), detail, hub, zh, category]) {
+      assert.doesNotMatch(html, /aria-label="HTML Tools"/);
+      for (const slug of ['html-viewer', 'html-hosting', 'html-to-pdf', 'html-to-image']) {
+        assert.ok(!html.includes(`/tools/${slug}`));
+      }
+    }
+  });
+
+  for (const failure of ['503', 'timeout', 'invalid publication']) {
+    it('keeps community pages available through catalog recovery after ' + failure, async t => {
+      t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+      let calls = 0;
+      let healthy = false;
+      const catalog = new PrismHtmlCommunityCatalog({
+        env: 'dev',
+        fetchImpl: async () => {
+          calls++;
+          if (healthy) return Response.json(build11LocalePrismPublication());
+          if (failure === 'timeout') throw new DOMException('Timed out', 'TimeoutError');
+          return failure === '503' ? new Response(null, { status: 503 }) : Response.json({ content: {} });
+        },
+      });
+      const h = await createHarness({ catalog });
+      t.after(h.cleanup);
+      const [sample] = parsePrismHtmlCommunityPublication(build11LocalePrismPublication(), 'dev').items;
+      const saved = await h.store.upsertSubmission({
+        ...sample!, id: 'stored', slug: 'stored', title: 'Stored creation', tags: ['webgl'],
+        i18n: undefined, sourceKind: 'user-published', visibility: 'public', moderationStatus: 'approved',
+      });
+      await h.store.upsertSubmission({ ...saved, id: 'private', slug: 'private', visibility: 'private' });
+      const maps = new Hono<AuthEnv>();
+      mountHtmlCommunityApiRoutes(maps, {
+        service: h.service, config: { APP_PUBLIC_ORIGIN: h.appOrigin, TRUST_PROXY_HOPS: 0 },
+        shareOrigin: h.shareOrigin, appOrigin: h.appOrigin, previewHostIsolationEnabled: false,
+        authenticate: async (_, next) => next(), db: {} as never, authDeps: {} as never,
+        authStore: {} as never, gateway: {} as never, limiter: {} as never,
+      });
+      const page = async (path: string) => {
+        const seo = await applyHtmlCommunitySeoToDocument({
+          service: h.service, appPublicOrigin: h.appOrigin, pathname: '/html-explore/' + path,
+          html: '<html><head><!-- studio:metadata --><!-- /studio:metadata --></head><body><div id="root"></div><script></script></body></html>',
+        });
+        return seo instanceof Response ? seo : new Response(seo.html, { status: seo.notFound ? 404 : 200 });
+      };
+      const api = (path: string) => h.app.request(apiUrl('html-community/' + path));
+      const retryable = (response: Response) => {
+        assert.equal(response.status, 503);
+        assert.ok(Number(response.headers.get('retry-after')) > 0);
+        assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+      };
+      const remote = 'breakout-siege-3d';
+      const builtin = 'webgl-fluid-simulation';
+      const feeds = await Promise.all(Array.from({ length: 4 }, () => api('feed')));
+      for (const feed of feeds) {
+        assert.equal(feed.status, 200);
+        const slugs = (await feed.json()).items.map((item: { slug: string }) => item.slug);
+        assert.ok(slugs.includes(saved.slug) && slugs.includes(builtin) && !slugs.includes('private'));
+      }
+      for (const slug of [saved.slug, builtin]) {
+        assert.equal((await api('items/' + slug)).status, 200);
+        assert.equal((await page(slug)).status, 200);
+      }
+      assert.equal((await api('items/private')).status, 404);
+      assert.equal((await page('private')).status, 404);
+      retryable(await api('items/' + remote));
+      retryable(await page(remote));
+      const tag = await (await page('tag/webgl')).text();
+      assert.ok(tag.includes('/html-explore/stored') && tag.includes('/html-explore/' + builtin));
+      for (const path of ['/sitemap-html-explore.xml', '/html-explore/sitemap.xml']) {
+        const map = await maps.request(path);
+        retryable(map);
+        assert.doesNotMatch(await map.text(), /<urlset/);
+      }
+      assert.equal(calls, 1);
+      assert.equal(catalog.getCachedHubCopy('en'), null);
+      healthy = true;
+      t.mock.timers.tick(6000);
+      assert.equal((await api('items/' + remote)).status, 200);
+      assert.equal((await page(remote)).status, 200);
+      assert.equal((await api('items/missing')).status, 404);
+      assert.equal((await page('missing')).status, 404);
+      const map = await maps.request('/sitemap-html-explore.xml');
+      assert.equal(map.status, 200);
+      const xml = await map.text();
+      assert.ok(xml.includes(remote) && xml.includes('/html-explore/stored') && !xml.includes(builtin));
+      assert.ok((await (await page('tag/arcade')).text()).includes('/html-explore/' + remote));
+      assert.equal(calls, 2);
+
+      healthy = false;
+      t.mock.timers.tick(301_000);
+      assert.equal((await api('items/' + remote)).status, 200);
+      assert.equal((await page('missing')).status, 404);
+      assert.equal((await maps.request('/html-explore/sitemap.xml')).status, 200);
+      assert.equal(calls, 3);
+    });
+  }
 
   it('rejects links that a browser would resolve to another site', () => {
     const unsafe = [

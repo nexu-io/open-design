@@ -219,6 +219,30 @@ export function getHtmlCommunityLocaleCopy(locale: HtmlCommunityLocale): HtmlCom
   };
 }
 
+const DETAIL_HTML_CATEGORY_KEYWORD: Record<HtmlCommunityCategory, string> = {
+  games: 'HTML5 Game',
+  'web-apps': 'Interactive HTML Web App',
+  'decks-reports': 'HTML Presentation & Report',
+  'tools-dashboards': 'HTML Dashboard & Tool',
+  'motion-3d': 'WebGL & 3D HTML',
+  other: 'Interactive HTML',
+};
+
+export function formatHtmlExploreDetailTitle(
+  rawTitle: string,
+  category: HtmlCommunityCategory,
+  locale: HtmlCommunityLocale,
+  brandSuffix: string,
+): string {
+  const cleanTitle = rawTitle.trim();
+  const suffix = brandSuffix.trim() || 'OpenDesign Explore';
+  const hasHtml = /\bhtml5?\b/i.test(cleanTitle);
+  const { seo } = getHtmlCommunityLocaleCopy(locale);
+  const keyword = DETAIL_HTML_CATEGORY_KEYWORD[category] ?? 'Interactive HTML';
+  const label = hasHtml ? seo.preview : seo.demo.replace('{category}', keyword);
+  return `${cleanTitle} — ${label} | ${suffix}`;
+}
+
 export function localizeHtmlItemText(
   item: { title: string; description: string; i18n?: Record<string, { title?: string; description?: string } | undefined> },
   locale: string,
