@@ -8,6 +8,7 @@ import {
   FIRECRAWL_WEB_RESEARCH_TOOL_NAME,
   FirecrawlWorkspaceRateLimiter,
   executeFirecrawlWebResearch,
+  extractLiteralUrlTokens,
   firecrawlWebResearchTool,
   validatePublicResearchUrl,
 } from '../../src/mcp/firecrawl-web-research.ts';
@@ -103,7 +104,7 @@ describe('Firecrawl Cloud Web Research tool (opendesign_web_research)', () => {
     };
 
     const result = await executeFirecrawlWebResearch(
-      { action: 'scrape', url: 'https://example.com/kettle', waitForMs: 500 },
+      { action: 'scrape', url: 'https://example.com/kettle', waitForMs: 500, country: 'kr' },
       {
         apiKey: 'fc-test-secret-key',
         apiUrl: 'https://api.firecrawl.dev/',
@@ -117,6 +118,7 @@ describe('Firecrawl Cloud Web Research tool (opendesign_web_research)', () => {
     assert.equal(calls[0]!.url, 'https://api.firecrawl.dev/v2/scrape');
     assert.equal(calls[0]!.authHeader, 'Bearer fc-test-secret-key');
     assert.equal(calls[0]!.body.waitFor, 500);
+    assert.deepEqual(calls[0]!.body.location, { country: 'KR' });
     assert.equal(result.ok, true);
     assert.equal(result.truncated, true);
     assert.equal((result.metadata as Record<string, unknown>).title, 'Sample Kettle 1.5L');
@@ -153,16 +155,32 @@ describe('Firecrawl Cloud Web Research tool (opendesign_web_research)', () => {
       assert.equal(result.ok, false);
       assert.equal(result.blocked, true);
       assert.equal(result.blockReason, expectedReason);
+      assert.deepEqual(result.urlTokens, ['13647671582', 'example']);
       assert.match(String(result.hint), /action="search"/);
     }
+
+    // Domain-agnostic literal URL token extraction works across arbitrary sites/verticals.
+    assert.deepEqual(
+      extractLiteralUrlTokens('https://product.shopping.naver.com/kurlynmart/13647671582'),
+      ['kurlynmart', '13647671582', 'naver'],
+    );
+    assert.deepEqual(
+      extractLiteralUrlTokens('https://www.behance.net/gallery/198472910/neon-ui-kit'),
+      ['gallery', '198472910', 'neon-ui-kit', 'behance'],
+    );
+    assert.deepEqual(
+      extractLiteralUrlTokens('https://medium.com/@author/building-effective-agents-9f3a2c.html'),
+      ['author', 'building-effective-agents-9f3a2c', 'medium'],
+    );
   });
 
-  it('executes public web search and normalizes Firecrawl v2 web result arrays', async () => {
+  it('executes public web search with optional includeImages and normalizes Firecrawl v2 arrays', async () => {
     const fetcher: Fetcher = async (input, init) => {
       assert.equal(String(input), 'https://api.firecrawl.dev/v2/search');
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-      assert.equal(body.query, 'kurlynmart 13647671582');
+      assert.equal(body.query, 'kurlynmart 13647671582 naver');
       assert.equal(body.limit, 3);
+      assert.deepEqual(body.sources, ['web', 'images']);
       return jsonResponse({
         success: true,
         data: {
@@ -178,12 +196,23 @@ describe('Firecrawl Cloud Web Research tool (opendesign_web_research)', () => {
               description: 'ignored',
             },
           ],
+          images: [
+            {
+              title: 'Pork BBQ Package',
+              imageUrl: 'https://cdn.example.com/pork.jpg',
+              url: 'https://promo.example.com/deals/13647671582',
+            },
+            {
+              title: 'Bad image skipped',
+              imageUrl: 'data:image/png;base64,abc',
+            },
+          ],
         },
       });
     };
 
     const result = await executeFirecrawlWebResearch(
-      { action: 'search', query: 'kurlynmart 13647671582', limit: 3 },
+      { action: 'search', query: 'kurlynmart 13647671582 naver', limit: 3, includeImages: true },
       { apiKey: 'fc-secret-token', workspaceId: 'ws-1', fetcher },
     );
 
@@ -196,6 +225,23 @@ describe('Firecrawl Cloud Web Research tool (opendesign_web_research)', () => {
         description: 'Marinated pork 1kg special offer.',
       },
     ]);
+    assert.deepEqual(result.images, [
+      {
+        title: 'Pork BBQ Package',
+        imageUrl: 'https://cdn.example.com/pork.jpg',
+        url: 'https://promo.example.com/deals/13647671582',
+      },
+    ]);
+
+    // Invalid country code fails closed cleanly on scrape.
+    await assert.rejects(
+      () =>
+        executeFirecrawlWebResearch(
+          { action: 'scrape', url: 'https://example.com/item', country: 'KOREA' },
+          { apiKey: 'fc-secret-token', workspaceId: 'ws-1', fetcher },
+        ),
+      /2-letter ISO country code/i,
+    );
   });
 
   it('enforces per-workspace credit protection rate limits and never leaks API keys on upstream failure', async () => {

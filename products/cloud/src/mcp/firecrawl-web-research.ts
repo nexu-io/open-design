@@ -1,14 +1,21 @@
-import { isIP } from 'node:net';
-import { isPublicAddress, readCappedText, type Fetcher } from '../../gateway/network.ts';
+import { readCappedText, type Fetcher } from '../../gateway/network.ts';
 import type { KernelToolDefinition } from '../../shared/opendesign-kernel-tools.ts';
 import { validateInput } from '../../shared/phase1-tools.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
+import {
+  DEFAULT_FIRECRAWL_API_URL,
+  extractLiteralUrlTokens,
+  normalizeCountryCode,
+  normalizeFirecrawlApiBase,
+  safePublicHref,
+  validatePublicResearchUrl,
+} from './firecrawl-url.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 
+export { DEFAULT_FIRECRAWL_API_URL, extractLiteralUrlTokens, validatePublicResearchUrl };
 export const FIRECRAWL_WEB_RESEARCH_TOOL_NAME = 'opendesign_web_research';
-export const DEFAULT_FIRECRAWL_API_URL = 'https://api.firecrawl.dev';
 export const DEFAULT_FIRECRAWL_MAX_CALLS_PER_5M = 12;
 export const DEFAULT_FIRECRAWL_MAX_CALLS_PER_HOUR = 60;
 
@@ -21,26 +28,9 @@ const MAX_SCRAPE_LINKS = 30;
 const MAX_SCRAPE_IMAGES = 12;
 const MAX_SEARCH_LIMIT = 8;
 const DEFAULT_SEARCH_LIMIT = 5;
+const MAX_SEARCH_IMAGES = 8;
 const MAX_SEARCH_DESCRIPTION_CHARS = 600;
 const MAX_SEARCH_SNIPPET_CHARS = 1_200;
-
-const BLOCKED_HOST_SUFFIXES = [
-  '.localhost',
-  '.local',
-  '.internal',
-  '.lan',
-  '.home.arpa',
-  '.svc',
-  '.cluster.local',
-] as const;
-
-const BLOCKED_EXACT_HOSTS = new Set([
-  'localhost',
-  'metadata.google.internal',
-  'metadata.goog',
-  'kubernetes.default',
-  'kubernetes.default.svc',
-]);
 
 const CAPTCHA_OR_BOT_WALL_RE = new RegExp(
   [
@@ -65,10 +55,9 @@ export const firecrawlWebResearchTool: KernelToolDefinition = {
   name: FIRECRAWL_WEB_RESEARCH_TOOL_NAME,
   title: 'OpenDesign Web Research',
   description:
-    'Read a public webpage or search the public web via Firecrawl Cloud. ' +
-    'Use action="scrape" with url to extract rendered markdown, metadata, ogImage, imageUrls, and links. ' +
-    'If scrape reports blocked=true (HTTP 429/490/403, CAPTCHA, or login wall), do NOT retry the same URL; ' +
-    'switch to action="search" with a focused query (brand/store/product ID or page topic) to recover public facts. ' +
+    'Read public webpages or search the public web via Firecrawl Cloud. ' +
+    'Use action="scrape" with url (and optional 2-letter country code for geo-localized sites) to extract markdown, metadata, imageUrls, and links. ' +
+    'Use action="search" for open-ended web research or as fallback when scrape returns blocked=true; keep URL-fallback queries concise using literal URL identifiers (site name + slug/ID, avoiding extra filler words). ' +
     'Read-only; rejects private/internal hosts.',
   inputSchema: {
     type: 'object',
@@ -97,6 +86,16 @@ export const firecrawlWebResearchTool: KernelToolDefinition = {
         minimum: 1,
         maximum: MAX_SEARCH_LIMIT,
         description: 'Max search results for action="search" (default 5, max 8).',
+      },
+      country: {
+        type: 'string',
+        minLength: 2,
+        maxLength: 2,
+        description: 'Optional ISO-3166-1 alpha-2 country code for action="scrape" (e.g. "US", "KR", "JP", "DE").',
+      },
+      includeImages: {
+        type: 'boolean',
+        description: 'For action="search", also query public image results alongside web results (default false).',
       },
       onlyMainContent: {
         type: 'boolean',
@@ -128,6 +127,8 @@ export interface FirecrawlWebResearchArgs {
   url?: string;
   query?: string;
   limit?: number;
+  country?: string;
+  includeImages?: boolean;
   onlyMainContent?: boolean;
   waitForMs?: number;
 }
@@ -139,97 +140,6 @@ export interface FirecrawlWebResearchOptions {
   rateLimiter?: FirecrawlWorkspaceRateLimiter;
   fetcher?: Fetcher;
   now?: () => number;
-}
-
-/**
- * Validates that a target URL is a public http(s) URL without embedded credentials or internal/private host targets.
- */
-export function validatePublicResearchUrl(rawUrl: unknown): string {
-  if (typeof rawUrl !== 'string') {
-    throw new CloudError('INVALID_ARGUMENT', 'action="scrape" requires a valid public http(s) url.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 2048) {
-    throw new CloudError('INVALID_ARGUMENT', 'Target url must be between 8 and 2048 characters.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new CloudError('INVALID_ARGUMENT', 'Target url is not a valid URL.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new CloudError('INVALID_ARGUMENT', 'Only public http:// and https:// URLs are supported.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  if (parsed.username || parsed.password) {
-    throw new CloudError('INVALID_ARGUMENT', 'URLs with embedded credentials are not allowed.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  if (!hostname) {
-    throw new CloudError('INVALID_ARGUMENT', 'Target url must include a valid hostname.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  if (
-    BLOCKED_EXACT_HOSTS.has(hostname)
-    || BLOCKED_HOST_SUFFIXES.some(suffix => hostname.endsWith(suffix))
-  ) {
-    throw new CloudError('INVALID_ARGUMENT', 'Private, loopback, or cluster-internal hosts are not allowed.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  const ipFamily = isIP(hostname);
-  if (ipFamily !== 0) {
-    if (!isPublicAddress(hostname)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Non-public IP addresses are not allowed.', {
-        status: 400,
-        applied: false,
-      });
-    }
-  } else if (!hostname.includes('.')) {
-    throw new CloudError('INVALID_ARGUMENT', 'Target url must use a fully qualified public domain name.', {
-      status: 400,
-      applied: false,
-    });
-  }
-  return parsed.href;
-}
-
-function normalizeFirecrawlApiBase(rawApiUrl: string | undefined): string {
-  const candidate = (rawApiUrl?.trim() || DEFAULT_FIRECRAWL_API_URL).replace(/\/+$/, '');
-  let parsed: URL;
-  try {
-    parsed = new URL(candidate);
-  } catch {
-    throw new CloudError('SERVICE_UNAVAILABLE', 'Web research provider endpoint is misconfigured.', {
-      status: 503,
-      applied: false,
-    });
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    throw new CloudError('SERVICE_UNAVAILABLE', 'Web research provider endpoint must use clean HTTPS.', {
-      status: 503,
-      applied: false,
-    });
-  }
-  return parsed.href.replace(/\/+$/, '');
 }
 
 /**
@@ -284,21 +194,6 @@ function truncateText(text: string, maxChars: number): { value: string; truncate
     value: `${text.slice(0, maxChars).trimEnd()}\n\n...[truncated ${text.length - maxChars} chars]`,
     truncated: true,
   };
-}
-
-function safePublicHref(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return undefined;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
-    if (parsed.username || parsed.password) return undefined;
-    return parsed.href;
-  } catch {
-    // fail-open: invalid or malformed href entries from scraped pages are skipped.
-    return undefined;
-  }
 }
 
 function pickString(value: unknown, maxLen = 500): string | undefined {
@@ -494,6 +389,7 @@ export async function executeFirecrawlWebResearch(
 
   if (action === 'scrape') {
     const validatedUrl = validatePublicResearchUrl(args.url);
+    const country = normalizeCountryCode(args.country);
     enforceRateLimit(options.rateLimiter, options.workspaceId, nowMs);
 
     const onlyMainContent = typeof args.onlyMainContent === 'boolean' ? args.onlyMainContent : true;
@@ -511,11 +407,13 @@ export async function executeFirecrawlWebResearch(
         formats: ['markdown', 'links'],
         onlyMainContent,
         timeout: FIRECRAWL_SCRAPE_UPSTREAM_TIMEOUT_MS,
+        ...(country ? { location: { country } } : {}),
         ...(waitForMs > 0 ? { waitFor: waitForMs } : {}),
       },
       SCRAPE_TIMEOUT_MS,
     );
 
+    const urlTokens = extractLiteralUrlTokens(validatedUrl);
     if (payload.success === false) {
       return {
         ok: false,
@@ -523,7 +421,10 @@ export async function executeFirecrawlWebResearch(
         url: validatedUrl,
         blocked: true,
         blockReason: 'scrape_failed',
-        hint: 'Page scrape failed. Do NOT retry scraping this same URL; try action="search" with the brand/store/product ID or page topic, or ask the user for a screenshot.',
+        ...(urlTokens.length > 0 ? { urlTokens } : {}),
+        hint:
+          'Page scrape failed. Do NOT retry scraping this same URL. ' +
+          'Call opendesign_web_research(action="search") with a concise query using the literal urlTokens (avoid extra guessed filler words), refining concisely once if needed; or ask the user for a screenshot.',
       };
     }
 
@@ -556,10 +457,11 @@ export async function executeFirecrawlWebResearch(
         blockReason: blockCheck.blockReason,
         ...(statusCode !== undefined ? { statusCode } : {}),
         ...(title ? { title } : {}),
+        ...(urlTokens.length > 0 ? { urlTokens } : {}),
         hint:
           'Target page blocked automated scraping. Do NOT retry scraping this same URL. ' +
-          'Call opendesign_web_research(action="search", query="...") using the brand, store, and product ID or topic to look up public facts; ' +
-          'for real-product marketing visuals, if you still lack a verified product photo, stop and ask the user for a product photo or page screenshot.',
+          'Call opendesign_web_research(action="search") with a short, clean query built from the literal urlTokens (exact path slug/ID + site name, without extra filler words); if the first query misses the exact target, refine concisely once before stopping. ' +
+          'For real-product marketing visuals, if you still lack a verified product photo, stop and ask the user for a product photo or page screenshot.',
       };
     }
 
@@ -598,9 +500,10 @@ export async function executeFirecrawlWebResearch(
       truncated,
       ...(emptyContent
         ? {
+            ...(urlTokens.length > 0 ? { urlTokens } : {}),
             hint:
               'Page rendered little or no readable content (likely an empty client-side shell or gated page). ' +
-              'Try opendesign_web_research(action="search", query="...") once for public facts, or ask the user for a screenshot.',
+              'Try opendesign_web_research(action="search") using a short query built from the literal urlTokens (without extra filler words), or ask the user for a screenshot.',
           }
         : {}),
     };
@@ -621,12 +524,17 @@ export async function executeFirecrawlWebResearch(
     typeof args.limit === 'number' && Number.isFinite(args.limit)
       ? Math.min(Math.max(Math.trunc(args.limit), 1), MAX_SEARCH_LIMIT)
       : DEFAULT_SEARCH_LIMIT;
+  const includeImages = args.includeImages === true;
 
   const payload = await callFirecrawlJson(
     fetcher,
     `${baseUrl}/v2/search`,
     apiKey,
-    { query, limit },
+    {
+      query,
+      limit,
+      ...(includeImages ? { sources: ['web', 'images'] } : {}),
+    },
     SEARCH_TIMEOUT_MS,
   );
 
@@ -635,6 +543,10 @@ export async function executeFirecrawlWebResearch(
     ? rawData
     : rawData && typeof rawData === 'object' && Array.isArray((rawData as { web?: unknown }).web)
       ? ((rawData as { web: unknown[] }).web)
+      : [];
+  const rawImages: unknown[] =
+    includeImages && rawData && typeof rawData === 'object' && Array.isArray((rawData as { images?: unknown }).images)
+      ? ((rawData as { images: unknown[] }).images)
       : [];
 
   const results: Array<{ title?: string; url: string; description?: string; snippet?: string }> = [];
@@ -658,16 +570,33 @@ export async function executeFirecrawlWebResearch(
     });
   }
 
+  const images: Array<{ title?: string; imageUrl: string; url?: string }> = [];
+  for (const entry of rawImages) {
+    if (images.length >= MAX_SEARCH_IMAGES) break;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const item = entry as Record<string, unknown>;
+    const imageUrl = safePublicHref(item.imageUrl ?? item.image_url);
+    if (!imageUrl) continue;
+    const title = pickString(item.title, 200);
+    const pageUrl = safePublicHref(item.url);
+    images.push({
+      ...(title ? { title } : {}),
+      imageUrl,
+      ...(pageUrl ? { url: pageUrl } : {}),
+    });
+  }
+
   return {
     ok: true,
     action: 'search',
     query,
     count: results.length,
     results,
+    ...(includeImages ? { images } : {}),
     hint:
-      results.length > 0
-        ? 'Public web search results returned. Cross-check product facts across results; for real-product marketing visuals, if you still do not have a verified real product photo, stop and ask the user to upload a product photo or page screenshot rather than inventing visuals.'
-        : 'No public web results matched this query. Do not fabricate product facts; ask the user for a product photo, screenshot, or key details.',
+      results.length > 0 || images.length > 0
+        ? 'Public web search results returned. Verify facts across sources; for real-product marketing visuals, if you still do not have a verified real product photo, stop and ask the user to upload a product photo or page screenshot rather than inventing visuals.'
+        : 'No public web results matched this query. If falling back from a blocked URL, try simplifying to literal URL identifiers once; otherwise do not fabricate facts and ask the user for a screenshot or key details.',
   };
 }
 
