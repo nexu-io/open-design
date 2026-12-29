@@ -180,8 +180,8 @@ export function AdsHeroComposer({
           value={heroUrl}
           aria-label={t('Product URL or campaign brief')}
           placeholder={heroStyleTemplate
-            ? t('Style applied — paste a product URL or upload a product photo to generate…')
-            : t('Paste a product URL (Naver / Shopify / Amazon), or describe your product…')}
+            ? t('Style applied — upload or paste a product screenshot, or paste a product URL…')
+            : t('Paste a product URL, upload or paste a product screenshot, or describe your product…')}
           onChange={event => onHeroUrlChange(event.target.value)}
           onPaste={onPaste}
           onKeyDown={event => {

@@ -12,6 +12,8 @@ import { EntitlementModalHost, preloadEntitlementPromoModal } from './Entitlemen
 import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
 import { AUTH_POPUP_MESSAGE_TYPE } from '../../../shared/auth-popup';
 import { cancelActiveAuthPopup } from './popupAuth';
+import * as hosted from '../utils/hostedPopup';
+import { safeSessionStorage } from '../utils/safeStorage';
 import { claimAutoResumePendingDraft, clearAuthPendingDraft, currentReturnToPath, saveAuthPendingDraft } from './authRecoveryStore';
 import { setPrivateSwrIdentity } from './swrCache';
 import {
@@ -304,6 +306,47 @@ describe('EntitlementModalHost checkout-return telemetry', () => {
       locationSpy.mockRestore();
       resetTrackingV2ForTests();
       vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([true, false])('does not contact an existing AMR session when an invited guest cancels the redirect (hosted=%s)', enabled => {
+    const original = location.href;
+    history.replaceState(null, '', '/agent?ref=invite_1&shareId=post&channel=copy');
+    const api = vi.spyOn(hosted, 'hostedPopupApi', 'get').mockReturnValue(enabled ? 'https://accounts.example.test' : null);
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json({ current: { appUserId: 'existing', sessionId: 'active' } }));
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
+    const cancel = vi.fn();
+    const save = vi.fn();
+    try {
+      root = createRoot(document.body.appendChild(document.createElement('div')));
+      act(() => root!.render(<EntitlementModalHost />));
+      act(() => openEntitlementModal({
+        mode: 'guest', hookId: 'community_signin', preferPopup: true,
+        onBeforeAuthRedirect: save, onAuthCancel: cancel, attribution: { studioId: 'game', workType: 'game' },
+      }, { signInClickReported: true }));
+      expect(save).toHaveBeenCalledOnce();
+      expect(assign).toHaveBeenCalledOnce();
+      const login = new URL(String(assign.mock.calls[0][0]), location.origin);
+      expect(login.pathname).toBe('/auth/login');
+      expect(login.searchParams.has('popup')).toBe(false);
+      expect(login.searchParams.get('ref')).toBe('invite_1');
+      expect(login.searchParams.get('studio')).toBe('game');
+      expect(login.searchParams.get('work_type')).toBe('game');
+      expect(open).not.toHaveBeenCalled();
+      expect(mocks.trackMotion).not.toHaveBeenCalled();
+      act(() => document.querySelector<HTMLButtonElement>('.motion-loading button')!.click());
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      history.replaceState(null, '', original);
+      safeSessionStorage()?.clear();
+      resetTrackingV2ForTests();
+      api.mockRestore();
+      fetcher.mockRestore();
+      open.mockRestore();
+      assign.mockRestore();
     }
   });
 
