@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { notifyStudioRouteCommit } from './studioPerformance';
 import { apiUrl } from '../../../shared/api-paths';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_REQUEST } from '../../../packages/observability/auth-privacy';
@@ -326,11 +327,29 @@ describe('tracertClient adapter', () => {
       { eventId, occurredAt },
     );
 
+    const original = location.href;
+    try {
+      history.pushState(null, '', '/studio/editor/private-id?token=secret');
+      notifyStudioRouteCommit();
+      notifyStudioRouteCommit();
+      history.replaceState(null, '', '/studio/game');
+      notifyStudioRouteCommit();
+    } finally {
+      history.replaceState(null, '', original);
+    }
     await flushTracert();
 
     expect(sentRequests.length).toBeGreaterThanOrEqual(1);
     expect(sentRequests[0]?.url).toBe('http://127.0.0.1:4173/t/events');
     const envelopes = sentRequests.flatMap((req) => (req.body.batch as Array<Record<string, unknown>>) ?? []);
+    const finals = envelopes.filter(env => env.event === 'page_performance')
+      .map(env => env.properties as Record<string, unknown>).filter(props => props.stage === 'final');
+    expect(finals).toMatchObject([
+      { page_path: '/studio', navigation_scope: 'hard' },
+      { page_path: '/studio/editor/:projectId', navigation_scope: 'soft', app_version: '0.1.0-test' },
+    ]);
+    expect(envelopes.some(env => env.event === 'page_view' || env.event === 'page_leave')).toBe(false);
+    expect(JSON.stringify(finals)).not.toMatch(/private-id|secret/);
     const identifyEnv = envelopes.find((env) => env.type === 'identify');
     const captureEnv = envelopes.find((env) => env.type === 'capture' && env.event === 'ui_click');
 
@@ -736,6 +755,7 @@ describe('tracertClient adapter', () => {
 
     expect(webPerformanceSpy).toHaveBeenCalledTimes(1);
     expect(webPerformanceSpy).toHaveBeenCalledWith({
+      softNavigation: true,
       resources: {
         enabled: true,
         mode: 'entries',
@@ -752,6 +772,7 @@ describe('tracertClient adapter', () => {
         expect.objectContaining({
           name: 'web-performance',
           opts: {
+            softNavigation: true,
             resources: {
               enabled: true,
               mode: 'entries',

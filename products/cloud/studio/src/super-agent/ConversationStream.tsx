@@ -122,7 +122,6 @@ import { gatewayRequest } from '../motion/gatewayClient';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { inspectBridgeAgent, notifyRuntimesChanged } from '../motion/useAgentRuntimes';
 import { notifyAgentsChanged } from '../motion/useLocalAgents';
-import { AgentLaunchDialog } from '../motion/AgentSettings';
 import { WorkspaceBack } from '../motion/WorkspaceBack';
 import { resolvePickerStudioId } from './chatStudioId';
 import { AgentModelPicker } from './AgentModelPicker';
@@ -135,7 +134,8 @@ import { hostAppLabel } from '../../../shared/host-default-agent';
 import { compactDirLabel, isInternalManagedStorageDir } from './changedFilePaths';
 import type { AccountHandoffResume } from './useAccountHandoff';
 import type { SuperAgentTurnFeedbackSubmit } from './ExecutionTimeline';
-import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
+import { loadModeResourceShowcase } from '../router/pageImports';
+import { lazyWithChunkReload, preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { loadApprovalCardComponent, loadExecutionTimelineComponent } from './executionTimelinePreload';
 import { buildOptimisticDisplayChat, type SuperAgentPendingSubmission } from './optimisticHandoff';
 
@@ -149,12 +149,14 @@ import {
   resourceKey,
   type ResourceCategoryTab,
 } from './ResourcePickerDialog';
-import {
-  findSuperAgentMode,
-  ModeResourceShowcase,
-  type PickPromptMeta,
-  type SuperAgentCreationModeId,
-} from './ModeResourceShowcase';
+import { findSuperAgentMode, type SuperAgentCreationModeId } from './creationModes';
+import type { PickPromptMeta } from './ModeResourceShowcase';
+
+const ModeResourceShowcase = preloadableLazyWithChunkReload(loadModeResourceShowcase);
+export const preloadModeResourceShowcase = ModeResourceShowcase.preload;
+const AgentLaunchDialog = lazyWithChunkReload(() =>
+  import('../motion/AgentSettings').then(module => ({ default: module.AgentLaunchDialog })),
+);
 import {
   applyModeOptionPatch,
   canChoosePlayableAd,
@@ -3522,79 +3524,81 @@ export function ConversationStream({
                   )}
                 </div>
               ) : activeMode ? (
-            <ModeResourceShowcase
-              active={active}
-              browseGameTemplates={browseGameTemplates}
-              browseGameNews={browseGameNews}
-              mode={activeMode}
-              showTabSweep={!motionSweepDismissed}
-              motionScenes={motionTabs && hasModeLanding ? {
-                tabs: motionTabs,
-                selectedIndex: motionTabIndex,
-                showSweep: !motionSweepDismissed,
-                disabled: sending || hasPendingApproval,
-                onSelect: index => {
-                  selectMotionScene(index);
-                  focusEditor();
-                },
-              } : undefined}
-              attachments={attachments}
-              composerText={exampleDraftRef.current?.source === 'appended' ? exampleDraftRef.current.text : text}
-              modeOptions={modeOptions}
-              playingGameId={playingGameId}
-              onChangeModeOptions={changeLandingOptions}
-              onToggleAttachment={toggleResourceAttachment}
-              onPlayGame={onPlayGame}
-              onDeployGame={onDeployGame}
-              onRemixGame={onRemixGame}
-              latestRemixedGame={latestRemixedGame}
-              onSurpriseMe={onSurpriseMe}
-              onGameLibraryCount={onGameLibraryCount}
-              onPreloadGameFeed={onPreloadGameFeed}
-              composer={landingComposer}
-              onApplyTemplate={handleApplyTemplate}
-              onFocusComposer={focusModeComposer}
-              onPickPrompt={(prompt, meta) => {
-                if (sending || scaffoldingGame || submittingRef.current) return;
-                if (meta?.motionTemplate && meta.motionPosition) entries.template(meta.motionTemplate.id, meta.motionPosition);
-                if (meta?.promptMode === 'append' || meta?.promptMode === 'remove') {
-                  const editor = composerRef.current;
-                  const current = editor?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-                  const next = meta.promptMode === 'remove' ? removeFreeAssetPromptFromSnapshot(current, prompt, meta.assetId) : appendFreeAssetPromptToSnapshot(current, prompt, meta.assetId);
-                  exampleDraftRef.current = null;
-                  setText(next.text);
-                  editor?.setStructuredContent(next.text, next.segments, next.mentions);
-                  if (meta.promptMode === 'append') { focusModeComposer(); applyPickedPromptMeta(meta); }
-                  return;
-                }
-                // A gallery pick and its starter must submit the same project, brief and settings.
-                const starter = motionTabs && meta?.motionTemplate
-                  ? promptStarters.find(card => card.projectTemplate?.id === meta.motionTemplate?.id)
-                  : undefined;
-                if (starterStudio === 'motion') setSelectedStarter(starter?.id ?? meta?.motionTemplate ?? null);
-                if (starter?.motionOptions) updateModeOptions(starter.motionOptions);
-                const brief = starter?.prompt ?? prompt;
-                if (preserveStudioDraft) {
-                  applyDraftExample(brief);
-                } else {
-                  fillExampleDraft(brief);
-                }
-                focusModeComposer();
-                applyPickedPromptMeta(meta);
-                if (meta?.autoSend && !busy) setAutoSendPromptTick(value => value + 1);
-              }}
-              onOpenAllResources={category => {
-                focusModeComposer();
-                setMentionCategory(mapResourceTabToMentionCategory(category ?? 'all'));
-                setMentionMenuSource('plus');
-                setMentionQuery('');
-                setMentionMenuOpen(true);
-              }}
-              onOpenGameStudio={onOpenGameStudio}
-              onOpenInDesignStudio={onOpenInDesignStudio}
-              onOpenMotionEditor={onOpenMotionEditor}
-              motionEditorDisabled={motionEditorDisabled}
-            />
+            <Suspense fallback={landingComposer}>
+              <ModeResourceShowcase
+                active={active}
+                browseGameTemplates={browseGameTemplates}
+                browseGameNews={browseGameNews}
+                mode={activeMode}
+                showTabSweep={!motionSweepDismissed}
+                motionScenes={motionTabs && hasModeLanding ? {
+                  tabs: motionTabs,
+                  selectedIndex: motionTabIndex,
+                  showSweep: !motionSweepDismissed,
+                  disabled: sending || hasPendingApproval,
+                  onSelect: index => {
+                    selectMotionScene(index);
+                    focusEditor();
+                  },
+                } : undefined}
+                attachments={attachments}
+                composerText={exampleDraftRef.current?.source === 'appended' ? exampleDraftRef.current.text : text}
+                modeOptions={modeOptions}
+                playingGameId={playingGameId}
+                onChangeModeOptions={changeLandingOptions}
+                onToggleAttachment={toggleResourceAttachment}
+                onPlayGame={onPlayGame}
+                onDeployGame={onDeployGame}
+                onRemixGame={onRemixGame}
+                latestRemixedGame={latestRemixedGame}
+                onSurpriseMe={onSurpriseMe}
+                onGameLibraryCount={onGameLibraryCount}
+                onPreloadGameFeed={onPreloadGameFeed}
+                composer={landingComposer}
+                onApplyTemplate={handleApplyTemplate}
+                onFocusComposer={focusModeComposer}
+                onPickPrompt={(prompt, meta) => {
+                  if (sending || scaffoldingGame || submittingRef.current) return;
+                  if (meta?.motionTemplate && meta.motionPosition) entries.template(meta.motionTemplate.id, meta.motionPosition);
+                  if (meta?.promptMode === 'append' || meta?.promptMode === 'remove') {
+                    const editor = composerRef.current;
+                    const current = editor?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+                    const next = meta.promptMode === 'remove' ? removeFreeAssetPromptFromSnapshot(current, prompt, meta.assetId) : appendFreeAssetPromptToSnapshot(current, prompt, meta.assetId);
+                    exampleDraftRef.current = null;
+                    setText(next.text);
+                    editor?.setStructuredContent(next.text, next.segments, next.mentions);
+                    if (meta.promptMode === 'append') { focusModeComposer(); applyPickedPromptMeta(meta); }
+                    return;
+                  }
+                  // A gallery pick and its starter must submit the same project, brief and settings.
+                  const starter = motionTabs && meta?.motionTemplate
+                    ? promptStarters.find(card => card.projectTemplate?.id === meta.motionTemplate?.id)
+                    : undefined;
+                  if (starterStudio === 'motion') setSelectedStarter(starter?.id ?? meta?.motionTemplate ?? null);
+                  if (starter?.motionOptions) updateModeOptions(starter.motionOptions);
+                  const brief = starter?.prompt ?? prompt;
+                  if (preserveStudioDraft) {
+                    applyDraftExample(brief);
+                  } else {
+                    fillExampleDraft(brief);
+                  }
+                  focusModeComposer();
+                  applyPickedPromptMeta(meta);
+                  if (meta?.autoSend && !busy) setAutoSendPromptTick(value => value + 1);
+                }}
+                onOpenAllResources={category => {
+                  focusModeComposer();
+                  setMentionCategory(mapResourceTabToMentionCategory(category ?? 'all'));
+                  setMentionMenuSource('plus');
+                  setMentionQuery('');
+                  setMentionMenuOpen(true);
+                }}
+                onOpenGameStudio={onOpenGameStudio}
+                onOpenInDesignStudio={onOpenInDesignStudio}
+                onOpenMotionEditor={onOpenMotionEditor}
+                motionEditorDisabled={motionEditorDisabled}
+              />
+            </Suspense>
           ) : (
             <CreationHome
               active={active}
@@ -3774,18 +3778,20 @@ export function ConversationStream({
             );
           })()}
           {signInDialogAgent && (
-            <AgentLaunchDialog
-              choice={{ agent: signInDialogAgent.id, model: 'default' }}
-              agent={signInDialogAgent}
-              action="login"
-              onClose={() => {
-                const agentId = signInDialogAgent.id;
-                setSignInAgentId(null);
-                void gatewayRequest(`settings/agents/${agentId}/inspect`, 'POST', {})
-                  .catch(() => undefined)
-                  .finally(() => notifyAgentsChanged());
-              }}
-            />
+            <Suspense fallback={null}>
+              <AgentLaunchDialog
+                choice={{ agent: signInDialogAgent.id, model: 'default' }}
+                agent={signInDialogAgent}
+                action="login"
+                onClose={() => {
+                  const agentId = signInDialogAgent.id;
+                  setSignInAgentId(null);
+                  void gatewayRequest(`settings/agents/${agentId}/inspect`, 'POST', {})
+                    .catch(() => undefined)
+                    .finally(() => notifyAgentsChanged());
+                }}
+              />
+            </Suspense>
           )}
           </>
             )}

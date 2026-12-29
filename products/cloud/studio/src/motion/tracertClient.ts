@@ -1,3 +1,5 @@
+import type { webPerformance } from '@powerformer/tracert';
+import { studioPerformance } from './studioPerformance';
 import type {
   ConsentState,
   ContextScope,
@@ -44,6 +46,7 @@ export interface TracertClientLike {
 }
 
 export interface TracertModuleLike {
+  webPerformance?: typeof webPerformance;
   Tracert: new () => TracertClientLike;
 }
 
@@ -332,6 +335,7 @@ function initializeClientInstance(
     let capturedClient: TracertClientLike | null = null;
     const appName = `${currentProductId()}-cloud-web`;
 
+    const performancePlugin = sdkModule.webPerformance;
     const lens = createWebLens({
       app: appName,
       environment: config.environment,
@@ -343,7 +347,12 @@ function initializeClientInstance(
       tracker: {
         spmA: config.spmA,
         ...(config.endpoint ? { endpoint: config.endpoint } : {}),
-        tracertModule: sdkModule as unknown as Record<string, unknown>,
+        tracertModule: {
+          ...sdkModule,
+          ...(performancePlugin && {
+            webPerformance: (options: Parameters<typeof webPerformance>[0]) => studioPerformance(performancePlugin(options)),
+          }),
+        },
         createClient: (tracertCfg) => {
           const client = new sdkModule.Tracert();
           const previous = globalThis.window?.fetch;
@@ -363,6 +372,7 @@ function initializeClientInstance(
           pageViews: false,
           // Keep Lens resource entry defaults while excluding auth from PerformanceObserver.
           webPerformance: {
+            softNavigation: true,
             resources: {
               enabled: true, mode: 'entries', slowThresholdMs: 1000, maxEntries: 150, sampleRate: 1,
               excludeUrls: [AUTH_REQUEST],

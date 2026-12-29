@@ -28,7 +28,7 @@ import {
 import { SUPER_AGENT_MODES } from './ModeResourceShowcase';
 import { registerWorkspaceUploadTests } from './fixtures/workspaceUploadTests';
 import { registerWorkspaceMotionDeliverableTests } from './fixtures/workspaceMotionDeliverableTests';
-import { ConversationStream } from './ConversationStream';
+import { ConversationStream, preloadModeResourceShowcase } from './ConversationStream';
 import { ArtifactBrowserPane } from './ArtifactBrowserPane';
 import { gamePublishActions, gamePublishSessionFor, resetGamePublishStore } from './gamePublish/gamePublishStore';
 import { clearSuperAgentCache, peekCachedSuperAgentChat } from './superAgentClient';
@@ -250,6 +250,8 @@ function serveFirstTurnInCreate(mock: typeof fetch): typeof fetch {
   });
   return mock;
 }
+
+await preloadModeResourceShowcase();
 
 beforeEach(() => {
   resetAccountHandoffSessions();

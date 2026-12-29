@@ -134,7 +134,10 @@ function openmotionPreloadMainPlugin() {
     imports?: string[];
     viteMetadata?: { importedCss?: Set<string> };
   };
-  const MIN_DEP_PRELOAD_BYTES = 32 * 1024;
+  // Prioritize substantial dependencies in HTML. Vite still fetches the full
+  // static graph when startStudio imports main, including small shared chunks.
+  const shouldPreloadDependency = (chunk?: BundleEntry) =>
+    chunk?.type === 'chunk' && !chunk.isEntry && (chunk.code?.length ?? 0) >= 32 * 1024;
   return {
     name: 'openmotion-preload-main',
     apply: 'build' as const,
@@ -160,7 +163,7 @@ function openmotionPreloadMainPlugin() {
 
       const mainChunk = findChunk('main', '/studio/src/main.tsx');
       const mainPreloadedJs = new Set<string>([
-        ...(mainChunk ? [mainChunk.fileName, ...(mainChunk.imports ?? [])] : []),
+        ...(mainChunk ? [mainChunk.fileName, ...(mainChunk.imports ?? []).filter(file => shouldPreloadDependency(bundle[file]))] : []),
       ]);
       const mainPreloadedCss = new Set<string>([
         ...(mainChunk?.viteMetadata?.importedCss ?? []),
@@ -185,7 +188,7 @@ function openmotionPreloadMainPlugin() {
             // Only preload substantial direct JS dependencies (>=32KB); this avoids
             // preloading tiny/empty CSS-only stub chunks Vite removes during build
             // and keeps HTTP/2 priority clean for LCP images and core chunks.
-            if (!mainPreloadedJs.has(dep.fileName) && (dep.code?.length ?? 0) >= MIN_DEP_PRELOAD_BYTES) {
+            if (!mainPreloadedJs.has(dep.fileName) && shouldPreloadDependency(dep)) {
               modules.add(`/${dep.fileName}`);
             }
             for (const cssFile of dep.viteMetadata?.importedCss ?? []) {
@@ -239,6 +242,7 @@ function openmotionPreloadMainPlugin() {
         game: buildRouteSpec(
           [
             agentChunk,
+            ['ModeResourceShowcase', '/studio/src/super-agent/ModeResourceShowcase.tsx'],
             ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
           ],
           [],
@@ -270,7 +274,7 @@ function openmotionPreloadMainPlugin() {
         for (const importedFile of mainChunk.imports ?? []) {
           const importedChunk = bundle[importedFile];
           if (importedChunk?.isEntry) continue;
-          jsPreloads.add(importedFile);
+          if (shouldPreloadDependency(importedChunk)) jsPreloads.add(importedFile);
           for (const cssFile of importedChunk?.viteMetadata?.importedCss ?? []) {
             cssPreloads.add(cssFile);
           }

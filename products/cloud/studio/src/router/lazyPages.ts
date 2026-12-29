@@ -3,7 +3,7 @@ import { ensureActiveLocaleNamespaces, type I18nNamespace } from '../i18n/messag
 import { readWorkspacePage } from '../motion/workspacePageRouting';
 import { isPricingRedirectPath } from '../../../shared/spa-routes';
 import { lazyWithChunkReload } from '../utils/chunkReload';
-import { cachedPageImport, loadExplorePage, loadSuperAgentPage } from './pageImports';
+import { cachedPageImport, loadExplorePage, loadModeResourceShowcase, loadSuperAgentPage } from './pageImports';
 import { resolveActiveWorkspaceRoute } from './routeRegistry';
 
 /**
@@ -223,6 +223,12 @@ export function preloadInitialRouteForLocation(pathname: string, search: string,
   if (!key) return;
   const load = preloaders.get(key);
   if (load) void load().catch(() => {});
+  if (key === 'agent' && !shouldSkipPrefetch()) {
+    const page = readWorkspacePage(search, hash, pathname);
+    if (!page.superAgentChat && (page.superAgentMode || page.specialty?.id === 'game')) {
+      void Promise.allSettled([loadModeResourceShowcase()]);
+    }
+  }
 }
 
 /** Map a top-bar studio or navigation id to its lazy chunk(s) and warm them. */
