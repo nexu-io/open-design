@@ -347,7 +347,11 @@
     "htmlCommunity.profile.shareShellOn": "分享壳已开",
     "htmlCommunity.profile.shareShellOff": "纯净全屏",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "基于「{title}」进行 Remix 二创，保留核心交互与风格，并按以下想法调整：",
-    "Your page will be available after approval.": "审核通过后才能访问。"
+    "Your page will be available after approval.": "审核通过后才能访问。",
+    "Mobile view": "手机端",
+    "Desktop view": "桌面端",
+    "Website": "网站",
+    "Check out \"{title}\" on OpenDesign Explore": "在 OpenDesign Explore 看看“{title}”"
   },
   "ja": {
     "Private preview unavailable.": "非公開プレビューを開けません。",
@@ -697,7 +701,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "「{title}」をリミックスします。基本構造を保ち、次のように変更してください。",
-    "Your page will be available after approval.": "審査に通ると作品を開けます。"
+    "Your page will be available after approval.": "審査に通ると作品を開けます。",
+    "Mobile view": "モバイル",
+    "Desktop view": "デスクトップ",
+    "Website": "ウェブサイト",
+    "Check out \"{title}\" on OpenDesign Explore": "OpenDesign Explore の「{title}」をチェック"
   },
   "ko": {
     "Private preview unavailable.": "비공개 미리보기를 열 수 없습니다.",
@@ -1047,7 +1055,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "“{title}” 리믹스 — 기본 구조를 유지하고 다음과 같이 변경하세요.",
-    "Your page will be available after approval.": "승인 후 페이지를 열 수 있어요."
+    "Your page will be available after approval.": "승인 후 페이지를 열 수 있어요.",
+    "Mobile view": "모바일",
+    "Desktop view": "데스크톱",
+    "Website": "웹사이트",
+    "Check out \"{title}\" on OpenDesign Explore": "OpenDesign Explore에서 \"{title}\" 확인하기"
   },
   "de": {
     "Private preview unavailable.": "Private Vorschau nicht verfügbar.",
@@ -1397,7 +1409,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "„{title}“ remixen – behalte die Grundstruktur bei und passe das Werk wie folgt an.",
-    "Your page will be available after approval.": "Die Seite ist nach der Freigabe erreichbar."
+    "Your page will be available after approval.": "Die Seite ist nach der Freigabe erreichbar.",
+    "Mobile view": "Mobil",
+    "Desktop view": "Desktop",
+    "Website": "Website",
+    "Check out \"{title}\" on OpenDesign Explore": "Schau dir „{title}“ auf OpenDesign Explore an"
   },
   "fr": {
     "Private preview unavailable.": "Aperçu privé indisponible.",
@@ -1747,7 +1763,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Remixe « {title} » en conservant sa structure de base et en appliquant les modifications suivantes.",
-    "Your page will be available after approval.": "Votre page sera accessible après validation."
+    "Your page will be available after approval.": "Votre page sera accessible après validation.",
+    "Mobile view": "Mobile",
+    "Desktop view": "Bureau",
+    "Website": "Site web",
+    "Check out \"{title}\" on OpenDesign Explore": "Découvrez « {title} » sur OpenDesign Explore"
   },
   "ru": {
     "Private preview unavailable.": "Приватный просмотр недоступен.",
@@ -2097,7 +2117,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Сделай ремикс «{title}», сохранив основную структуру и внеся следующие изменения.",
-    "Your page will be available after approval.": "Страница станет доступна после одобрения."
+    "Your page will be available after approval.": "Страница станет доступна после одобрения.",
+    "Mobile view": "Мобильный",
+    "Desktop view": "ПК",
+    "Website": "Сайт",
+    "Check out \"{title}\" on OpenDesign Explore": "Посмотрите «{title}» на OpenDesign Explore"
   },
   "es": {
     "Private preview unavailable.": "Vista previa privada no disponible.",
@@ -2447,7 +2471,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Crea una remezcla de «{title}» conservando su estructura básica y aplicando los siguientes cambios.",
-    "Your page will be available after approval.": "Podrás abrir la página cuando se apruebe."
+    "Your page will be available after approval.": "Podrás abrir la página cuando se apruebe.",
+    "Mobile view": "Móvil",
+    "Desktop view": "Escritorio",
+    "Website": "Sitio web",
+    "Check out \"{title}\" on OpenDesign Explore": "Descubre «{title}» en OpenDesign Explore"
   },
   "pt-BR": {
     "Private preview unavailable.": "Prévia privada indisponível.",
@@ -2797,7 +2825,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Faça um remix de “{title}” mantendo a estrutura básica e aplicando as seguintes alterações.",
-    "Your page will be available after approval.": "A página ficará disponível após a aprovação."
+    "Your page will be available after approval.": "A página ficará disponível após a aprovação.",
+    "Mobile view": "Celular",
+    "Desktop view": "Desktop",
+    "Website": "Site",
+    "Check out \"{title}\" on OpenDesign Explore": "Confira \"{title}\" no OpenDesign Explore"
   },
   "it": {
     "Private preview unavailable.": "Anteprima privata non disponibile.",
@@ -3147,7 +3179,11 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Crea un remix di «{title}» mantenendo la struttura di base e apportando le seguenti modifiche.",
-    "Your page will be available after approval.": "La pagina sarà accessibile dopo l’approvazione."
+    "Your page will be available after approval.": "La pagina sarà accessibile dopo l’approvazione.",
+    "Mobile view": "Mobile",
+    "Desktop view": "Desktop",
+    "Website": "Sito web",
+    "Check out \"{title}\" on OpenDesign Explore": "Scopri \"{title}\" su OpenDesign Explore"
   },
   "tr": {
     "Private preview unavailable.": "Özel önizleme kullanılamıyor.",
@@ -3497,6 +3533,10 @@
     "htmlCommunity.profile.shareShellOn": "Review shell on",
     "htmlCommunity.profile.shareShellOff": "Clean fullscreen",
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "“{title}” çalışmasının temel yapısını koruyarak şu değişikliklerle bir remiks oluştur.",
-    "Your page will be available after approval.": "Sayfanız onaydan sonra açılabilir."
+    "Your page will be available after approval.": "Sayfanız onaydan sonra açılabilir.",
+    "Mobile view": "Mobil",
+    "Desktop view": "Masaüstü",
+    "Website": "Web sitesi",
+    "Check out \"{title}\" on OpenDesign Explore": "OpenDesign Explore'da \"{title}\" çalışmasına göz atın"
   }
 }

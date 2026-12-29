@@ -271,7 +271,7 @@ export function HtmlUploadResultPanel({
     }
   }, [item.shareUrl]);
   const shareOnXHref = fullShareUrl && /^https?:\/\//i.test(fullShareUrl)
-    ? buildShareOnXUrl(fullShareUrl, item.title)
+    ? buildShareOnXUrl(fullShareUrl, t('Check out "{title}" on OpenDesign Explore', { title: item.title }))
     : null;
 
   const markShared = (feedback: string) => {
