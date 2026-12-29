@@ -1,14 +1,14 @@
 name: opengame-checks
 
-# GitHub ignores workflows inside products/opengame/. This runs the parts of
-# products/opengame/.github/workflows/ci.yml that need no private packages.
+# GitHub ignores workflows inside products/cloud/. This runs the parts of
+# products/cloud/.github/workflows/ci.yml that need no private packages.
 on:
   push:
     branches: [next]
-    paths: ["products/opengame/**", ".github/workflows/opengame-checks.yml"]
+    paths: ["products/cloud/**", ".github/workflows/opengame-checks.yml"]
   pull_request:
     branches: [next]
-    paths: ["products/opengame/**", ".github/workflows/opengame-checks.yml"]
+    paths: ["products/cloud/**", ".github/workflows/opengame-checks.yml"]
   workflow_dispatch:
 
 permissions: {}
@@ -20,7 +20,7 @@ concurrency:
 defaults:
   run:
     shell: bash
-    working-directory: products/opengame
+    working-directory: products/cloud
 
 jobs:
   policy:
@@ -36,13 +36,25 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: products/opengame/.node-version
+          node-version-file: products/cloud/.node-version
           package-manager-cache: false
       - name: Check templates, storage and the game SDK baseline
         run: |
           # Without a base, new templates and files over 1 MiB go unchecked.
           BASE_SHA=$(git rev-parse HEAD^1)
+          # During the directory move, compare against the original product
+          # at its new path so unchanged large files and templates stay unchanged.
+          if ! git cat-file -e "$BASE_SHA:products/cloud"; then
+            BASE_SHA=$(
+              set -e
+              export GIT_INDEX_FILE="$RUNNER_TEMP/cloud-base.index"
+              git read-tree --prefix=products/cloud/ "$BASE_SHA:products/opengame"
+              tree=$(git write-tree)
+              git -c user.name=CI -c user.email=ci@example.invalid commit-tree "$tree" -m "Align cloud baseline"
+            )
+          fi
           export BASE_SHA
+          echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
           node scripts/game-template-publication.ts --check-edits
           node scripts/check-game-template-sdk.ts
           node --experimental-strip-types scripts/check-skills-v2.ts
@@ -56,7 +68,7 @@ jobs:
           node --test --test-skip-pattern="^the scanner opens the nested application" tests/release-scan.test.mjs
       - name: Check changed READMEs and the SDK docs site
         run: |
-          changed() { git diff --relative --name-only --no-renames HEAD^1 HEAD -- "$@"; }
+          changed() { git diff --relative --name-only --no-renames "$BASE_SHA" HEAD -- "$@"; }
           docs=$(changed README.md README.zh-CN.md README.REVERSE-ENGINEERING.md docs/README.md docs/README.zh-CN.md docs/README.ja.md | jq -Rsc 'split("\n") | map(select(. != ""))')
           if [ "$docs" != '[]' ]; then CHANGED_DOCS=$docs node .github/scripts/ci-scope.mjs --check-docs; fi
           site=$(changed docs-site packages/opengame-sdk shared/game-sdk studio/src/super-agent/gamePublish)
@@ -83,7 +95,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: products/opengame/.node-version
+          node-version-file: products/cloud/.node-version
           package-manager-cache: false
       - name: Check service and web types, then test
         run: |
@@ -124,8 +136,8 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            products/opengame/services/opendesign-api/migrations
-            products/opengame/services/opentv-api/server/db/migrations
+            products/cloud/services/opendesign-api/migrations
+            products/cloud/services/opentv-api/server/db/migrations
       - name: Validate and lint both SQL histories with Atlas v1.2.0
         env:
           ATLAS_NO_UPDATE_NOTIFIER: "true"
@@ -152,16 +164,16 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /products/opengame/gateway/
-            /products/opengame/shared/
-            /products/opengame/tracking/
-            /products/opengame/tests/agent-cmd-shim.test.ts
-            /products/opengame/.node-version
-            /products/opengame/package.json
-            /products/opengame/package-lock.json
+            /products/cloud/gateway/
+            /products/cloud/shared/
+            /products/cloud/tracking/
+            /products/cloud/tests/agent-cmd-shim.test.ts
+            /products/cloud/.node-version
+            /products/cloud/package.json
+            /products/cloud/package-lock.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: products/opengame/.node-version
+          node-version-file: products/cloud/.node-version
           package-manager-cache: false
       - name: Check real batch argument handling and shim resolution
         run: node --experimental-strip-types --test tests/agent-cmd-shim.test.ts
