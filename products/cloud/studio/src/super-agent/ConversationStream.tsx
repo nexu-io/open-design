@@ -666,7 +666,7 @@ export function ConversationStream({
   const isGameHeader = headerPresentation.intent === 'game';
   const isMotionHeader = activeMode?.id === 'motion' || (headerPresentation.intent === 'video' && !headerPresentation.isGeneratedVideo);
   const setSidebarTriggerHost = useOptionalWorkspaceChrome()?.setSidebarTriggerHost;
-  const sidebarTriggerHost = active && (routedChatId || chat || isMotionHeader) && setSidebarTriggerHost && (
+  const sidebarTriggerHost = active && (routedChatId || chat || isMotionHeader || playingGameId != null) && setSidebarTriggerHost && (
     <span ref={setSidebarTriggerHost} className="om-sa-sidebar-trigger-host" />
   );
   const headerIntentIcon = !isGameHeader && (

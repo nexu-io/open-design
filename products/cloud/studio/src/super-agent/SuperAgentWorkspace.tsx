@@ -5131,7 +5131,7 @@ export function SuperAgentWorkspace({
   );
 
   // Stacked previews sit below the conversation. Keep account controls on the top row.
-  const actionsInViewer = viewerOpen && (viewerExpanded || !narrow);
+  const actionsInViewer = viewerOpen && (viewerExpanded || !narrow || playingGameId != null);
   return (
     <SessionActionsInViewer.Provider value={actionsInViewer}>
     <main
