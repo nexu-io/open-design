@@ -1,8 +1,10 @@
 name: Harness advice
 
 on:
+  # Product source has its own configuration, which these root tools can't load.
   pull_request:
     branches: [next]
+    paths-ignore: ["products/**"]
 
 permissions:
   contents: read
@@ -23,6 +25,20 @@ jobs:
           # The PR merge commit and its two parents include the exact target tree.
           fetch-depth: 2
           persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/products/
+          sparse-checkout-cone-mode: false
+      - name: Compare trees without product source
+        timeout-minutes: 1
+        run: |
+          # The harness checks out the whole base commit, ignoring sparse patterns.
+          # Give it a base and a head that never contained products/.
+          strip() { git ls-tree "$1" | sed '/\tproducts$/d' | git mktree --missing; }
+          commit() { git -c user.name=ci -c user.email=ci@example.invalid commit-tree "$@"; }
+          base=$(commit "$(strip HEAD^1)" -m base)
+          head=$(commit "$(strip HEAD)" -p "$base" -m head)
+          git checkout --quiet --detach "$head"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         timeout-minutes: 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

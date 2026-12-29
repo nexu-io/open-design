@@ -16,7 +16,7 @@
     "check:legacy-parity": "node scripts/check-legacy-handoff-parity.ts --fetch-branch main --peer-ref origin/main --allow-main-bootstrap-source-verify",
     "dev:demo": "pnpm run build && OD_DEMO_MODE=1 node apps/desktop/dist/demo.js",
     "verify": "od-harness verify",
-    "lint": "oxlint --deny-warnings"
+    "lint": "oxlint --deny-warnings --disable-nested-config"
   },
   "devDependencies": {
     "@open-design/bridge-contract": "workspace:*",
