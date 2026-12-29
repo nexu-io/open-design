@@ -723,7 +723,7 @@ for (const [route, status] of [["?game=", 200], ["play/", 503]]) {
     const read = t.mock.method(card, "json", () => body.promise);
     const fetch = globalThis.fetch;
     t.mock.method(globalThis, "fetch", async (input, init) =>
-      String(input).endsWith(productApiPrefix(manifest.name) + "/games/" + id + "/card") ? card : fetch(input, init));
+      String(input).endsWith(productApiPrefix(manifest.name) + "/games/" + id + "/card?details=play") ? card : fetch(input, init));
     const { mount } = await import(entry);
     let handle;
     await act(async () => { handle = await mount(element, host.context()); });

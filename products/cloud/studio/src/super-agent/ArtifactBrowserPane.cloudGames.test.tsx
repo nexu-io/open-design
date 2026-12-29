@@ -112,6 +112,43 @@ function ownedGamePane(status: GameCard['status'] = 'ready', deliveredShelfRevis
   return { ...pane, game, artifact, render, signedRevisions, frame, refresh };
 }
 
+it.each([false, true])('loads pinned details once for Game info and Remix (CMS metadata: %s)', async (withMetadata) => {
+  setCloudAuthHint('guest');
+  onTestFinished(() => setCloudAuthHint(null));
+  const pane = ownedGamePane('ready');
+  const publication = 'fixture-publication';
+  pane.game.source = 'template';
+  if (withMetadata) Object.assign(pane.game, { description: 'Gallery summary', controls: 'Tap' });
+  pane.game.templatePublicationId = publication;
+  pane.artifact.url = pane.game.playUrl + '?templatePublicationId=' + publication;
+  const lookup = vi.spyOn(gameApi, 'lookup').mockResolvedValue({
+    ...pane.game, description: 'Outrun the storm', controls: 'Tap to dash',
+    remix: { skins: [{ id: 'original', name: 'Original', thumb: 'original.png' },
+      { id: 'sea', name: 'Sea', thumb: 'sea.png' }], params: [] },
+  });
+  try {
+    await pane.render({
+      onUseGameInAgent: vi.fn(),
+      gameFeed: {
+        currentGame: pane.game, totalPoolCount: 1, transitionDirection: null, cycledNotice: false,
+        onNextGame: vi.fn(), onPreviousGame: vi.fn(), onSurpriseMe: vi.fn(),
+      },
+    });
+    expect(lookup).toHaveBeenCalledWith(pane.game.id, publication, true);
+    expect(pane.container.querySelector('[data-testid="feed-rail-reskin"]')).toBeTruthy();
+    await act(async () => pane.container.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!.click());
+    const info = [...document.querySelectorAll<HTMLElement>('.om-gf-more-menu [role="menuitem"]')]
+      .find(item => item.textContent?.includes('Game info'));
+    await act(async () => info!.click());
+    const section = pane.container.querySelector('section[aria-label="Game info"]');
+    expect(section?.textContent).toContain('Outrun the storm');
+    expect(section?.textContent).toContain('Tap to dash');
+    expect(lookup).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => pane.root.unmount());
+  }
+});
+
 describe('owned cloud game deliveries in the open preview', () => {
   it('loads a new committed revision automatically and waits for Refresh once the player interacts', async () => {
     const pane = ownedGamePane('ready', 'shelf-a');

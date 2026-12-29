@@ -1589,7 +1589,7 @@ export function ModeResourceShowcase({
           () => { /* fail-open: offline bundled catalog failure keeps communityGames */ },
         );
       };
-      void gameApi.catalog().then(res => {
+      void gameApi.catalog(cloud ? locale : undefined).then(res => {
         if (cancelled || !Array.isArray(res?.games)) return;
         if (pagedGames || res.games.length || res.templateSource === 'prism') {
           setGameCatalog([...communityGames, ...res.games]);
@@ -1604,7 +1604,7 @@ export function ModeResourceShowcase({
     return () => {
       cancelled = true;
     };
-  }, [mode.id, modeOptions?.designFormat, useOpenDesignCloudCatalog, activeFilter, needsGameCatalog, designTemplates, designProjects, designSkills, pagedGames, cloud, cloudGuest, cacheOwner, designStudioEnabled]);
+  }, [mode.id, modeOptions?.designFormat, useOpenDesignCloudCatalog, activeFilter, needsGameCatalog, designTemplates, designProjects, designSkills, pagedGames, cloud, cloudGuest, cacheOwner, designStudioEnabled, locale]);
 
   // Resolve active curated cards (Image / Cinema / Audio / AI Video).
   const curatedCards = useMemo<CuratedShowcaseCard[] | null>(() => {

@@ -150,7 +150,7 @@ import { CLOUD_P1_FEATURES } from '../../shared/cloud-features.ts';
 import { createCloudBridgeMotionBindings } from '../services/motion-deliverables.ts';
 import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import { communityGames } from '../../shared/community-games.ts';
-import { gameGalleryPage, slimGameCardsForLocale } from '../../shared/game-gallery.ts';
+import { PublicGameCatalog } from '../routes/games/public-catalog.ts';
 import { cloudPrismGameCacheDir, isGamePublicationId, prismGameCover, setPrismPublicationIndex } from '../../shared/prism-game-templates.ts';
 import {
   isPrismGameObjectStoreEnabled,
@@ -5922,22 +5922,11 @@ export function createApiApp(deps: CreateApiAppDeps): {
     c.header('Cache-Control', 'private, no-store');
     return c.json(await pickGameTrials(() => templateGames.catalog(), request));
   });
+  const publicGames = new PublicGameCatalog(templateGames);
   gallery.get('/', optionalGameAuth(authMiddleware), async c => {
     const auth = c.get('auth');
     if (auth && hasScope(auth, 'projects:read')) return toCloudBridge(c);
-    c.header('Cache-Control', 'private, no-store');
-    const { games, publicationId, templateSource, issues } = await templateGames.catalog();
-    const params = new URL(c.req.url).searchParams;
-    const locale = params.get('locale')?.trim() || '';
-    if (!params.has('limit')) {
-      return c.json({ games: locale ? slimGameCardsForLocale(games, locale) : games, templateSource, issues });
-    }
-    try {
-      return c.json({ ...gameGalleryPage([...communityGames, ...games], params), publicationId, issues });
-    } catch (error) {
-      if (error instanceof RangeError) return c.json({ error: error.message }, 400);
-      throw error;
-    }
+    return publicGames.respond(c);
   });
   gallery.get('/:id/catalog-cover/:pin', async c => {
     if (!prismEnvActive) return c.notFound();

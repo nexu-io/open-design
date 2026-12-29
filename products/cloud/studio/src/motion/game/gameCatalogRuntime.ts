@@ -1,3 +1,4 @@
+import { readLocale } from '../../i18n/I18n';
 import { normalizeGameCatalog } from './gameCatalogValidation';
 import type { GameTrialRequest } from '../../../../shared/game-trial-request';
 import type { SelectRandomGameFeedResult } from '../../../../shared/game-trial-selection';
@@ -846,14 +847,12 @@ const inflightGameCatalog = new Map<string, Promise<GameCatalog>>();
 
 export const gameApi = {
   randomTrial: (request: GameTrialRequest) => motionApi<SelectRandomGameFeedResult>('/games/random-trial', json(request)),
-  catalog: async (locale?: string) => {
+  catalog: async (locale?: string, view: 'cards' | 'search' = 'cards') => {
     const cloud = getCachedCloudDisklessMode();
-    const localeKey = locale?.trim() || '';
-    if (!cloud) {
-      const existing = inflightGameCatalog.get(localeKey);
-      if (existing) return existing;
-    }
-    const path = localeKey ? `/games?locale=${encodeURIComponent(localeKey)}` : '/games';
+    const localeKey = locale?.trim() || (cloud ? readLocale() : '');
+    const existing = !cloud && inflightGameCatalog.get(localeKey);
+    if (existing) return existing;
+    const path = localeKey ? `/games?locale=${encodeURIComponent(localeKey)}${cloud && view === 'cards' ? '&view=cards' : ''}` : '/games';
     const run = retryOnTimeout(
       () => runWithRequestTimeout(
         signal => motionApi<GameCatalog>(path, { signal }),
@@ -867,11 +866,11 @@ export const gameApi = {
       if (inflightGameCatalog.get(localeKey) === run) inflightGameCatalog.delete(localeKey);
     });
   },
-  cloudCard: (id: string, signal?: AbortSignal) =>
-    motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card`, { signal }),
+  cloudCard: (id: string, signal?: AbortSignal, playDetails = false) =>
+    motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card${playDetails ? '?details=play' : ''}`, { signal }),
   lookup: async (id: string, templatePublicationId?: string, playDetails = false) => {
     if (templatePublicationId) return motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card?templatePublicationId=${encodeURIComponent(templatePublicationId)}${playDetails ? '&details=play' : ''}`);
-    if (getCachedCloudDisklessMode()) return gameApi.cloudCard(id);
+    if (getCachedCloudDisklessMode()) return gameApi.cloudCard(id, undefined, playDetails);
     return (await gameApi.catalog()).games.find(game => game.id === id);
   },
   search: (
