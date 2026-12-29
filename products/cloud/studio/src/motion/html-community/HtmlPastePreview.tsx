@@ -51,7 +51,7 @@ export function HtmlPastePreview({ html, title, category }: {
   return (
     <div className="om-html-cover-frame-root" data-loaded={ready || undefined}>
       {/* The fixed cross-origin relay enforces its sandbox via HTTP CSP. Only its opaque child renders HTML. */}
-      <iframe ref={frame} className="om-html-cover-iframe" data-variant="paste" title={title} referrerPolicy="no-referrer" />
+      <iframe key={html} ref={frame} className="om-html-cover-iframe" data-variant="paste" title={title} referrerPolicy="no-referrer" />
     </div>
   );
 }
