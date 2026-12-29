@@ -14,6 +14,7 @@ import path from 'node:path';
 import { resolveDesignSystemFile } from '../packages/design-system/index.js';
 import { isDisplayableCommunityItem, type CommunityFeedItem } from '../shared/game-community-feed.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
+import { communityGames } from '../shared/community-games.ts';
 import { isListedGameTemplate } from '../shared/game-contract.ts';
 import { resolveDevServerPrismVisualConfig } from '../shared/prism-visual-manifest.ts';
 import { resolveNodeProductId } from '../shared/product-identity.ts';
@@ -128,13 +129,11 @@ function openmotionPreloadMainPlugin() {
     type: string;
     fileName: string;
     name?: string;
-    code?: string;
     facadeModuleId?: string | null;
     isEntry?: boolean;
     imports?: string[];
     viteMetadata?: { importedCss?: Set<string> };
   };
-  const MIN_DEP_PRELOAD_BYTES = 32 * 1024;
   return {
     name: 'openmotion-preload-main',
     apply: 'build' as const,
@@ -158,43 +157,18 @@ function openmotionPreloadMainPlugin() {
             && entry.fileName.endsWith(ext),
         )?.fileName;
 
-      const mainChunk = findChunk('main', '/studio/src/main.tsx');
-      const mainPreloadedJs = new Set<string>([
-        ...(mainChunk ? [mainChunk.fileName, ...(mainChunk.imports ?? [])] : []),
-      ]);
-      const mainPreloadedCss = new Set<string>([
-        ...(mainChunk?.viteMetadata?.importedCss ?? []),
-        ...((mainChunk?.imports ?? []).flatMap(file => [...(bundle[file]?.viteMetadata?.importedCss ?? [])])),
-      ]);
-
+      // Explicit route roots only. Vite follows their dependencies when the route is requested.
       const buildRouteSpec = (
         chunkSpecs: Array<[string, string]>,
         imageAssets: Array<string | undefined>,
       ) => {
         const modules = new Set<string>();
         const styles = new Set<string>();
-        const addChunkAndDirectImports = (chunk: BundleEntry | undefined) => {
-          if (!chunk || chunk.type !== 'chunk' || chunk.isEntry) return;
-          if (!mainPreloadedJs.has(chunk.fileName)) modules.add(`/${chunk.fileName}`);
-          for (const cssFile of chunk.viteMetadata?.importedCss ?? []) {
-            if (!mainPreloadedCss.has(cssFile)) styles.add(`/${cssFile}`);
-          }
-          for (const importedFile of chunk.imports ?? []) {
-            const dep = bundle[importedFile];
-            if (!dep || dep.type !== 'chunk' || dep.isEntry) continue;
-            // Only preload substantial direct JS dependencies (>=32KB); this avoids
-            // preloading tiny/empty CSS-only stub chunks Vite removes during build
-            // and keeps HTTP/2 priority clean for LCP images and core chunks.
-            if (!mainPreloadedJs.has(dep.fileName) && (dep.code?.length ?? 0) >= MIN_DEP_PRELOAD_BYTES) {
-              modules.add(`/${dep.fileName}`);
-            }
-            for (const cssFile of dep.viteMetadata?.importedCss ?? []) {
-              if (!mainPreloadedCss.has(cssFile)) styles.add(`/${cssFile}`);
-            }
-          }
-        };
         for (const [chunkName, suffix] of chunkSpecs) {
-          addChunkAndDirectImports(findChunk(chunkName, suffix));
+          const chunk = findChunk(chunkName, suffix);
+          if (!chunk || chunk.isEntry) continue;
+          modules.add(`/${chunk.fileName}`);
+          for (const cssFile of chunk.viteMetadata?.importedCss ?? []) styles.add(`/${cssFile}`);
         }
         const images = imageAssets.filter((file): file is string => Boolean(file)).map(file => `/${file}`);
         return {
@@ -269,10 +243,10 @@ function openmotionPreloadMainPlugin() {
         const cssPreloads = new Set<string>(mainChunk.viteMetadata?.importedCss ?? []);
         for (const importedFile of mainChunk.imports ?? []) {
           const importedChunk = bundle[importedFile];
-          if (importedChunk?.isEntry) continue;
-          jsPreloads.add(importedFile);
-          for (const cssFile of importedChunk?.viteMetadata?.importedCss ?? []) {
-            cssPreloads.add(cssFile);
+          // Only the framework is shared by every route. Direct imports may contain
+          // arbitrary feature code as Rollup changes the shared chunk boundaries.
+          if (importedChunk?.name === 'vendor-react' || importedChunk?.name === 'vendor-router') {
+            jsPreloads.add(importedFile);
           }
         }
 
@@ -401,6 +375,7 @@ export default defineConfig({
     __STUDIO_PREVIEW_URLS__: JSON.stringify(skillPreviewUrls),
     __MODEL_HUB_PREVIEW_URLS__: JSON.stringify(modelHubPreviewUrls),
     __HOSTED_GAME_PREVIEW_URLS__: JSON.stringify(hostedGamePreviewUrls),
+    __COMMUNITY_GAME_IDS__: JSON.stringify(communityGames.map(game => game.id)),
     __BUNDLED_GAME_IDS__: JSON.stringify(bundledGameIds),
     __GAME_COMMUNITY_ITEM_IDS__: JSON.stringify(bundledCommunityItemIds),
     __OM_BUILD_PRODUCT__: JSON.stringify(resolveNodeProductId()),
@@ -429,6 +404,17 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
+          // Both are needed before main. Do not let manual vendor chunks claim
+          // them transitively and pull the telemetry stack into startStudio.
+          if (id === '\0vite/preload-helper.js' || id.endsWith('/shared/workspace-page-name.ts')) {
+            return 'studio-bootstrap';
+          }
+          // Keep standalone vendor runtimes and event schemas out of shared navigation helpers.
+          if (id.includes('/node_modules/cn/')) return 'vendor-cn';
+          if (id.includes('/node_modules/@powerformer/lens/') && !id.includes('/plugins/')) return 'vendor-lens';
+          if (id.endsWith('/tracking/events.ts') || id.endsWith('/tracking/tool-field-enums.ts')) {
+            return 'tracking-schema';
+          }
           if (
             id.includes('/node_modules/react/')
             || id.includes('/node_modules/react-dom/')

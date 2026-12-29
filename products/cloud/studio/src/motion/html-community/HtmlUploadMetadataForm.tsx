@@ -57,7 +57,9 @@ export function LiveCoverFrame({
   title,
   category,
   variant,
+  staticOnly,
 }: {
+  staticOnly?: boolean;
   src?: string | null;
   srcDoc?: string | null;
   title: string;
@@ -94,7 +96,7 @@ export function LiveCoverFrame({
         data-variant={variant}
         {...(srcDoc ? { srcDoc } : { src: src! })}
         title={title}
-        sandbox="allow-scripts"
+        sandbox={staticOnly ? '' : 'allow-scripts'}
         tabIndex={-1}
         onLoad={() => setLoaded(true)}
       />

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { describe, it } from 'node:test';
 import { promisify } from 'node:util';
+import { UnrecoverableError } from 'bullmq';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import sharp from 'sharp';
@@ -4807,6 +4808,18 @@ describe('worker-media: library_move lazy migration (OPEND-6234)', () => {
     assert.equal(raced.updates.filter((entry) => entry.table === workspaceBlobs).length, 0);
   });
 
+  it('stops a move on a library limit and leaves transient storage failures retryable', async () => {
+    const limit = libraryStorageLimit(undefined, 'project_bytes');
+    for (const failure of [limit, new CloudError('STORAGE_ERROR', 'Shelf unavailable')]) {
+      const { run, library, updates } = await move([[legacyRow]]);
+      library.failNextPut = failure;
+      await assert.rejects(run, (error: unknown) =>
+        failure === limit ? error instanceof UnrecoverableError && error.cause === limit : error === failure,
+      );
+      assert.equal(updates.length, 0);
+    }
+  });
+
   it('refuses S3 bytes that do not match the recorded SHA-256 and leaves the version in S3', async () => {
     const { run, library, updates } = await move([[legacyRow]], { body: Buffer.from('tampered') });
     await assert.rejects(run(), /does not match its recorded SHA-256/);
@@ -5889,6 +5902,77 @@ describe('OPEND-8245 savePending background 3-retry & asset persistence metrics'
       await rm(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  for (const stage of ['upstream', 'save'] as const) {
+    it(`stops a pending save on a library limit during ${stage} without incrementing storage alerts`, async () => {
+      resetMetricsForTests();
+      const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-save-limit-'));
+      const tracking = createCloudTracking('1.0.0', {
+        APP_TRACKING_ENABLED: '1',
+        APP_POSTHOG_TOKEN: 'phc_test_v2_token',
+        APP_POSTHOG_HOST: 'https://us.i.posthog.com',
+        APP_TRACKING_ENV: 'test',
+        APP_TRACKING_TEST_RUN_ID: randomUUID(),
+      }, { posthogFetch: async () => Response.json({ status: 1 }) });
+      try {
+        const jobId = randomUUID();
+        const remoteId = 'mit_save_limit';
+        const { db, jobRow } = createStatefulJobDb({
+          id: jobId, workspaceId: WID_A, projectId: null, kind: 'media_generate',
+          state: 'queued', stage: 'saving', remoteId, savePending: true, createdAt: new Date(),
+          inputPayload: {
+            modality: 'image', mode: 'text-to-image', modelId: 'flux', prompt: 'save limit',
+            accountId: 'usr_save_limit', __savePendingRetryCount: 1,
+          },
+        });
+        const { gateway, getSubmitCalls } = createTrackingGateway(await buildTestPng(), remoteId);
+        const library = new FakeLibraryFileStore();
+        const limit = stage === 'save'
+          ? libraryStorageLimit(undefined, 'project_bytes')
+          : new GatewayError('library_storage_limit', 'Library full', { status: 413 });
+        let polls = 0;
+        const poll = gateway.pollTask;
+        gateway.pollTask = async (...args) => {
+          polls += 1;
+          if (stage === 'upstream') throw limit;
+          return poll(...args);
+        };
+        if (stage === 'save') library.failNextPut = limit;
+        const labels = { product: 'opendesign', surface: 'cloud' };
+        const scheduled: unknown[] = [];
+        await assert.rejects(
+          () => processMediaGenerateJob({
+            db, gateway, library, storage: new InMemoryStorage(), ...labels,
+            eventBus: { publish: async () => 0, subscribe: async () => async () => {} },
+            logger: SILENT_LOGGER, workerId: 'worker-media-1', tmpBaseDir: tmpRoot,
+            cloudTracking: tracking, pollIntervalMs: 1, generateThumbnailBuffer: async () => null,
+            scheduleSavePendingRetry: async (params) => { scheduled.push(params); },
+          }, 'retry_save_generation', { jobId, workspaceId: WID_A, saveRetryCount: 1 }),
+          (error: unknown) => error instanceof UnrecoverableError && error.cause === limit,
+        );
+        assert.equal(jobRow.state, 'failed');
+        assert.equal(jobRow.errorCode, limit.code);
+        assert.equal(polls, 1);
+        assert.equal(jobRow.savePending, true, 'retain the paid output for manual recovery');
+        assert.equal(getSubmitCalls(), 0);
+        assert.equal(scheduled.length, 0);
+        const failure = { surface: 'cloud_web', modality: 'image', outcome: 'failure', failure_stage: stage };
+        assert.equal(await getMetricValue('opengame_media_generation_finished_total', {
+          ...failure, failure_code: 'entitlement_required', failure_category: 'user',
+        }), 1);
+        assert.equal(await getMetricValue('opengame_media_generation_finished_total', {
+          ...failure, failure_code: 'storage_failed', failure_category: 'infra',
+        }) ?? 0, 0);
+        assert.equal(await getMetricValue('opengame_media_asset_persist_total', {
+          ...labels, outcome: 'failed_exhausted', failure_code: 'storage_failed',
+        }) ?? 0, 0);
+        assert.equal(await getMetricValue('opengame_media_save_pending_consecutive_failures', labels) ?? 0, 0);
+      } finally {
+        await tracking.shutdown({ timeoutMs: 2000 });
+        await rm(tmpRoot, { recursive: true, force: true });
+      }
+    });
+  }
 
   it('does not schedule savePending retries when a job is cancelled during save', async () => {
     resetMetricsForTests();

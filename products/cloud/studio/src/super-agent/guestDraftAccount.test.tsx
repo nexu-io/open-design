@@ -78,6 +78,10 @@ it.each(['account', 'pageshow'])('retires the live guest editor when a frozen pa
         onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
     </I18nProvider>,
   ));
+  await act(async () => {
+    editor().focus();
+    await vi.dynamicImportSettled();
+  });
   await typeInComposer(editor(), 'Only for the first account');
   expect(editor().textContent).toBe('Only for the first account');
   const reset = vi.fn();

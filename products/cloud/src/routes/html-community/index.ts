@@ -1,3 +1,4 @@
+import { apiUrl } from '../../../shared/api-paths.ts';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -182,6 +183,8 @@ const requirePublishBrowser: MiddlewareHandler<AuthEnv> = async (c, next) => {
 export function createHtmlCommunityRoutes(deps: {
   service: HtmlCommunityService;
   authenticate: MiddlewareHandler<AuthEnv>;
+  /** Public address of an application path on the site that received this request. */
+  publicUrl: (request: Request, path: string) => string;
   authStore: Pick<AuthStore, 'findUserById'>;
   gateway?: AccountPlanSource['gateway'];
   limiter: Pick<WindowedRateLimiter, 'allow'>;
@@ -378,6 +381,28 @@ export function createHtmlCommunityRoutes(deps: {
     if (!parsed.success) return c.json({ error: { code: 'INVALID_ARGUMENT', message: 'Invalid settings payload' } }, 400);
     try {
       return c.json(await deps.service.updateSubmissionSettings(await resolveViewer(c), c.req.param('id'), parsed.data));
+    } catch (err) {
+      return handleRouteError(c, err);
+    }
+  });
+
+  app.post('/submissions/:id/author-preview', deps.authenticate, requirePublishBrowser, async (c) => {
+    try {
+      const id = c.req.param('id');
+      const confirmUrl = deps.publicUrl(c.req.raw, apiUrl(`html-community/submissions/${encodeURIComponent(id)}/author-preview`));
+      return c.json({ url: await deps.service.createAuthorPreviewUrl(await resolveViewer(c), id, confirmUrl) });
+    } catch (err) {
+      return handleRouteError(c, err);
+    }
+  });
+
+  // The preview host has no session. Its browser comes back here so that only the signed-in author gets a link.
+  app.get('/submissions/:id/author-preview', deps.authenticate, requirePublishBrowser, async (c) => {
+    try {
+      const url = await deps.service.confirmAuthorPreview(await resolveViewer(c), c.req.param('id'), c.req.query('challenge') ?? '');
+      c.header('Cache-Control', 'private, no-store');
+      c.header('Referrer-Policy', 'no-referrer');
+      return c.redirect(url, 302);
     } catch (err) {
       return handleRouteError(c, err);
     }

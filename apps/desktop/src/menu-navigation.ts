@@ -3,13 +3,14 @@ import { projectsFor } from "./project-windows.js";
 import { app, BrowserWindow, net } from "electron";
 import { retryTarget, clearStudioRecovery } from "./studio-recovery.js";
 import { navigateEditor, cancelLeave } from "./close.js";
+import { recentProjectUrl, type RecentProject } from "./project-route.js";
 import type { Action } from "./desktop-menu.js";
 import { isStudioSite, recoveryPage, studio } from "./studio.js";
 
 // Match Studio's WorkspaceFrame desktop actions and workspacePageRouting paths.
 const pages = { new: "explore", settings: "settings/general", help: "settings/help" };
 
-type Destination = Action | { id: string };
+type Destination = Action | RecentProject;
 
 export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () => boolean): (action: Destination) => void {
   const view = win.webContents;
@@ -23,11 +24,11 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     const url = view.getURL();
     if (!isStudioSite(url)) {
       if (action === "reload") return retryTarget(view) ?? (url === recovery ? studio : undefined);
-      if (typeof action === "object" && (url === recovery || retryTarget(view))) return studio + "editor/" + action.id;
+      if (typeof action === "object" && (url === recovery || retryTarget(view))) return recentProjectUrl(action);
       return;
     }
     if (action === "new-window") return;
-    if (typeof action === "object") return studio + "editor/" + action.id;
+    if (typeof action === "object") return recentProjectUrl(action);
     if (action === "reload") return url;
     if (action !== "back" && action !== "forward") {
       const base = new URL(url).origin === new URL(studio).origin ? studio : new URL("/", url);

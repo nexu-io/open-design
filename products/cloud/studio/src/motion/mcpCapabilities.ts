@@ -1,4 +1,4 @@
-import { externalMediaTools, signupCreditLimit, signupCreditInstruction } from '../../../shared/external-media-mcp.ts';
+import { mediaQuotePrompt, externalMediaTools, signupCreditLimit, signupCreditInstruction } from '../../../shared/external-media-mcp.ts';
 import { creativeStudios } from '../../../shared/studio-catalog.ts';
 import { reviewCommentsPrompt } from '../../../shared/review-comments.ts';
 import { templateSearchBrief } from '../../../shared/template-search-brief.ts';
@@ -39,6 +39,12 @@ export const mcpCapabilities = [
 export const searchRecoveryExample = (t: (message: string) => string) => templateSearchBrief({ mode: 'reference', source: 'link', query: '', reference: t('Your reference video link'), description: '' }, t);
 
 const exploreTemplateWorkflow = 'Open a template in Explore to inspect its project or recreation guide. Try as a video prompt copies its description into Cinema Studio. Edit the draft, choose an available model and generate when ready.';
+
+export const hostedMediaQuote = {
+  capability: 'media-quote', tools: [externalMediaTools[0].name], title: 'Check the price before generating',
+  prompt: mediaQuotePrompt,
+  help: 'With media:generate access, your Agent can check image, video and audio prices without spending or reserving quota. It should show you the price and wait for your approval before generating. Expiry or changes require a new quote and approval. If you see quote_unavailable, the price is unknown. Stop and check the settings. Generation may still cost money.',
+};
 
 /** Scenarios compose existing tools; keep atomic tool discovery unique above. */
 export const animeOpeningScenario = {

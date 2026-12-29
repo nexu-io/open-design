@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { browserUAs, electronUA } from '../../utils/exportDownloadFixtures';
 import { RenderQueueItem } from "./RenderQueueItem";
 import type { RenderJob } from "./useRenderQueue";
 
@@ -312,5 +313,101 @@ describe('export task recovery', () => {
     expect(copy.mock.calls[0][0]).toContain('native-1');
     expect(copy.mock.calls[0][0]).not.toContain('private-token-value');
     expect(host.textContent).not.toContain('missing audio');
+  });
+});
+
+describe('cloud export delivery', () => {
+  it('renders the download error in Chinese', async () => {
+    const { I18nProvider, ensureLocaleNamespaces } = await import('../../i18n/I18n');
+    await ensureLocaleNamespaces('zh-CN', ['core']);
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    setCachedCloudDisklessMode(true);
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(electronUA);
+    try {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+      act(() => root.render(<I18nProvider initialLocale="zh-CN"><RenderQueueItem job={job} projectId="demo" onDelete={onDelete} onCancel={onCancel} /></I18nProvider>));
+      await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="下载 j1.gif"]')!.click());
+      expect(document.querySelector('.hf-toast-viewport')?.textContent).toContain('下载失败，请重试。');
+    } finally {
+      setCachedCloudDisklessMode(null);
+    }
+  });
+
+  it('keeps a missing desktop export unavailable until the streaming HEAD succeeds', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(electronUA);
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    setCachedCloudDisklessMode(true);
+    try {
+      const url = '/api/render/native-1/download?projectId=demo&delivery=stream';
+      const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async input =>
+        new Response(null, { status: input === url ? 404 : 200 }));
+      render();
+      await act(async () => download().click());
+      expect(download().disabled).toBe(true);
+      await act(async () => button('Recheck file').click());
+      expect(fetch).toHaveBeenLastCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+      expect(download().disabled).toBe(true);
+      fetch.mockResolvedValue(new Response(null));
+      await act(async () => button('Recheck file').click());
+      expect(download().disabled).toBe(false);
+    } finally {
+      setCachedCloudDisklessMode(null);
+    }
+  });
+
+  it.each(browserUAs)('keeps the web preview check and direct download link in $client', async ({ ua }) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    setCachedCloudDisklessMode(true);
+    try {
+      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      render();
+      await act(async () => download().click());
+      expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/render/native-1/view?projectId=demo', expect.objectContaining({ method: 'HEAD' }));
+      expect(click.mock.instances[0].getAttribute('href')).toBe('/api/render/native-1/download?projectId=demo');
+      expect(click.mock.instances[0].download).toBe('');
+    } finally {
+      setCachedCloudDisklessMode(null);
+    }
+  });
+
+  it.each([
+    { prefix: '', nativeJobId: 'native-1', electron: true },
+    { prefix: '', nativeJobId: 'native-1' },
+    { prefix: '/studio/_api/site', nativeJobId: 'native-1' },
+    { prefix: '', nativeJobId: undefined },
+  ])('checks HEAD on desktop (Electron UA=$electron) before downloading job $nativeJobId with prefix "$prefix"', async ({ prefix, nativeJobId, electron }) => {
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    const { resetPublicBaseCache } = await import('../../../../shared/public-base');
+    const meta = document.createElement('meta');
+    meta.name = 'od-public-base';
+    meta.content = '/studio';
+    Object.assign(meta.dataset, { origin: location.origin, api: prefix, auth: '/studio/_api/game', assets: '/studio-assets/game' });
+    if (prefix) document.head.append(meta);
+    resetPublicBaseCache();
+    setCachedCloudDisklessMode(true);
+    if (electron) vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(electronUA);
+    else vi.stubGlobal('__OPENMOTION_DESKTOP__', { getChromeState: vi.fn() });
+    try {
+      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      const blob = vi.spyOn(URL, 'createObjectURL');
+      render({ nativeJobId, filename: '示例.mp4' });
+      await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Download 示例.mp4"]')!.click());
+      const url = nativeJobId
+        ? prefix + '/api/render/native-1/download?projectId=demo&delivery=stream'
+        : `/api/projects/demo/renders/file/${encodeURIComponent('示例.mp4')}?download=1&delivery=stream`;
+      expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+      expect(fetch.mock.calls.every(([, init]) => init?.method === 'HEAD')).toBe(true);
+      expect(blob).not.toHaveBeenCalled();
+      expect(click.mock.instances[0].getAttribute('href')).toBe(url);
+      expect(click.mock.instances[0].download).toBe('示例.mp4');
+    } finally {
+      vi.unstubAllGlobals();
+      meta.remove();
+      resetPublicBaseCache();
+      setCachedCloudDisklessMode(null);
+    }
   });
 });
