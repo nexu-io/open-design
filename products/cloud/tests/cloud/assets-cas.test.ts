@@ -1893,6 +1893,23 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
     assert.match(sseText, /"status":"complete"/);
   });
 
+  it('presigns Unicode export names with an ASCII fallback and the original storage key', async () => {
+    const storage = new MemoryStorage();
+    const filename = '示例-الفيديو.mp4';
+    const s3Key = exportKey(WID_A, JID_A, 'legacy.mp4');
+    const { db } = createScriptedDb({ selectQueue: [[{
+      id: JID_A, workspaceId: WID_A, projectId: PID_A, kind: 'export_render', state: 'completed',
+      createdAt: new Date(), updatedAt: new Date(),
+      resultJson: { s3Key, outputName: filename, mimeType: 'video/mp4', bytes: 123, sha256: SHA_A },
+    }]] });
+    const svc = new ExportService({ db, storage, eventBus: new MemoryEventBus(), queues: {} as never });
+    const result = await svc.presignExportFile(authFor(), JID_A);
+    assert.equal(result.metadata.s3Key, s3Key);
+    const disposition = storage.presignedGets.at(-1)?.disposition ?? '';
+    assert.match(disposition, /^attachment; filename="[ -~]+"; filename\*=UTF-8''/);
+    assert.equal(decodeURIComponent(disposition.split("UTF-8''")[1]), filename);
+  });
+
   it('never lets frame: true override explicit attachment disposition in ExportService or legacy render file route', async () => {
     const storage = new MemoryStorage();
     const eventBus = new MemoryEventBus();
