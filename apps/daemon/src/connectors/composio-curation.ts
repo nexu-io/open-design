@@ -60,7 +60,9 @@ export const COMPOSIO_CURATION_OVERLAY: Readonly<Record<string, Readonly<Record<
   jira: {
     jira_get_issue: { ...DAILY_DIGEST_CURATION, reason: 'Issue detail is useful for personal work summaries.' },
     jira_search_issues: { ...DAILY_DIGEST_CURATION, reason: 'Bounded issue search can surface recent assigned work.' },
-    jira_list_issues: { ...DAILY_DIGEST_CURATION, reason: 'Recent issues are suitable for a personal digest.' },
+    jira_list_boards: { ...DAILY_DIGEST_CURATION, reason: 'Board discovery is needed to find the active sprint.' },
+    jira_list_sprints: { ...DAILY_DIGEST_CURATION, reason: 'Active sprint lookup supports sprint progress in a digest.' },
+    jira_get_sprint: { ...DAILY_DIGEST_CURATION, reason: 'Sprint dates and goal give a digest its sprint context.' },
   },
   asana: {
     asana_get_tasks: { ...DAILY_DIGEST_CURATION, reason: 'Recent task activity is useful for a daily digest.' },
