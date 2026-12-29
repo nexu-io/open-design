@@ -11,7 +11,7 @@ import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.t
 import type { Translate } from '../i18n/messages';
 import { findStarterBundledGame } from '../motion/game/starterBundledGames';
 type GameCard = NonNullable<ReturnType<typeof findStarterBundledGame>>;
-import { trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV2';
+import { trackV2ElementClicked, trackV2ElementViewed, type V2ClientEventContext } from '../motion/trackingV2';
 import { send as sendMotionReport } from '../motion/reporting';
 import { buildGuestSendDraftSnapshot, type GuestSendDraftBuildInput } from './useGuestSendDraft';
 import type { SuperAgentChoiceCardDraft } from './ChoiceCard';
@@ -112,10 +112,12 @@ export function trackRandomInspirationPick(params: {
   activeModeId?: SuperAgentCreationModeId;
   isHomeComposer: boolean;
   routeCtx: RouteTrackingCtx;
+  trackingCtx?: V2ClientEventContext;
   locale: string;
   t: Translate;
 }) {
   const { picked, pickedIndex, starterStudio, activeModeId, isHomeComposer, routeCtx, locale, t } = params;
+  if (routeCtx.suppressed) return;
   const studioKey = sanitizeSnakeEnum(starterStudio ?? activeModeId ?? 'agent') ?? 'agent';
   const pickedMatch = resolveInstantStarterMatch({ text: picked, studio: starterStudio, locale, translateFn: t });
   const pickedMeta = pickedMatch ? resolveInstantStarterTrackingMeta(pickedMatch) : null;
@@ -135,7 +137,7 @@ export function trackRandomInspirationPick(params: {
       ...(pickedMeta?.templateId ? { template_id: pickedMeta.templateId } : {}),
       ...(pickedIndex >= 0 ? { position: pickedIndex + 1 } : {}),
     },
-    {
+    params.trackingCtx ?? {
       studio: pickedMeta?.studio ?? (routeCtx.studio === 'none' ? 'super_agent' : routeCtx.studio),
       ...(pickedMeta ? { workType: pickedMeta.workType } : {}),
     },
@@ -158,6 +160,7 @@ export function trackStarterPromptTabAccept(params: {
   gameGenre?: GameGenre | null;
   isHomeComposer: boolean;
   routeCtx: RouteTrackingCtx;
+  trackingCtx?: V2ClientEventContext;
   locale: string;
   t: Translate;
 }) {
@@ -180,6 +183,7 @@ export function trackStarterPromptTabAccept(params: {
     locale,
     t,
   } = params;
+  if (routeCtx.suppressed) return;
   const acceptedMatch = resolveInstantStarterMatch({ text: examplePrompt, studio: starterStudio, locale, translateFn: t });
   const acceptedMeta = acceptedMatch ? resolveInstantStarterTrackingMeta(acceptedMatch) : null;
   const fallbackAttribution = resolveStarterPromptTabAttribution({
@@ -206,7 +210,7 @@ export function trackStarterPromptTabAccept(params: {
       ...(acceptedMeta?.templateId ? { template_id: acceptedMeta.templateId } : {}),
       position: fallbackAttribution.position,
     },
-    {
+    params.trackingCtx ?? {
       studio: acceptedMeta?.studio ?? (routeCtx.studio === 'none' ? 'super_agent' : routeCtx.studio),
       ...(acceptedMeta ? { workType: acceptedMeta.workType } : {}),
     },
@@ -541,6 +545,7 @@ export function buildInstantSignInDraftSnapshot(params: {
   attachments?: GuestSendDraftBuildInput['attachments'];
   projectStarterId?: string;
   motionGallery?: GuestSendDraftBuildInput['motionGallery'];
+  motionSelection?: GuestSendDraftBuildInput['motionSelection'];
   appliedMoneyDefaultPortrait: boolean;
   cloneUrl: string;
   shouldAutoSend: boolean;
@@ -562,6 +567,7 @@ export function buildInstantSignInDraftSnapshot(params: {
     supportsChoiceCard: resolvedInstantHandoff.supportsChoiceCard,
     projectStarterId,
     motionGallery,
+    motionSelection: params.motionSelection,
     modeId: effectiveModeIdForDraft,
     modeOptions: effectiveModeOptionsForDraft,
     appliedMoneyDefaultPortrait,

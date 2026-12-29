@@ -10,6 +10,7 @@ import { currentReturnToPath, matchesAuthReturnPath } from '../motion/authRecove
 import { trackV2ElementViewed } from '../motion/trackingV2';
 import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
+import type { MotionSelection } from './motionComposerTracking';
 
 // A cloud guest's draft, kept across refreshes while the login modal is open and across the sign-in
 // round trip started from the send button (OPEND-6277 / OPEND-6439 / OPEND-6463 / OPEND-9112).
@@ -27,6 +28,7 @@ export type GuestSendDraft = {
   supportsChoiceCard?: boolean;
   projectStarterId?: string;
   motionGallery?: MotionGallerySelection;
+  motionSelection?: MotionSelection;
   modeId?: SuperAgentCreationModeId | null;
   modeOptions?: ModeComposerOptions;
   appliedMoneyDefaultPortrait?: boolean;
@@ -48,6 +50,7 @@ export interface GuestSendDraftBuildInput {
   supportsChoiceCard?: boolean;
   projectStarterId?: string;
   motionGallery?: MotionGallerySelection | null;
+  motionSelection?: MotionSelection;
   modeId: SuperAgentCreationModeId | null;
   modeOptions: ModeComposerOptions;
   appliedMoneyDefaultPortrait: boolean;
@@ -97,6 +100,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     ...(input.supportsChoiceCard ? { supportsChoiceCard: true } : {}),
     projectStarterId: input.projectStarterId,
     motionGallery: input.motionGallery ?? undefined,
+    ...(input.motionSelection ? { motionSelection: input.motionSelection } : {}),
     modeId: input.modeId,
     ...(input.modeId || input.gameTemplate || input.instantHandoffRestore || hasOptions ? { modeOptions } : {}),
     ...(input.appliedMoneyDefaultPortrait ? { appliedMoneyDefaultPortrait: true } : {}),
