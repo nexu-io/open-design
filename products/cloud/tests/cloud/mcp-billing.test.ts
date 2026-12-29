@@ -839,3 +839,42 @@ test('get_balance_and_plans and inspect respect walletBalanceUsd and surface una
   const inspectUnavailable = await unavailableDispatcher.dispatch('openmotion_media_use', { action: 'inspect' }, { auth, supportsMcpAppsUi: false });
   assert.equal((inspectUnavailable.structuredContent as Record<string, unknown>).billing, undefined);
 });
+
+for (const [locale, example] of [
+  ['en', /general example.*not the price for this request/i],
+  ['zh', /通用示例，不是本次请求的价格/],
+  ['ja', /一般的な例.*今回のリクエストの料金ではありません/],
+  ['ko', /일반적인 예시.*이번 요청의 가격이 아닙니다/],
+] as const) {
+  test('fixed MCP billing amounts are labeled as examples in ' + locale, async () => {
+    const auth = makeMcpAuth();
+    const billing = { plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' } as const;
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, { gateway: makeGatewayStub(billing) });
+    const result = await dispatcher.dispatch('get_balance_and_plans', { modality: 'video', locale }, { auth, supportsMcpAppsUi: false });
+    assert.match(firstTextContent(result), example);
+    assert.match(String(result.structuredContent?.nextStep), /general example/i);
+    const guidance = buildMcpBillingGuidance({ config: TEST_CONFIG, auth, billing, reason: 'insufficient_balance', modality: 'video', locale });
+    assert.ok(guidance);
+    assert.match(guidance.cardText, example);
+    assert.match(guidance.instruction, /general example/i);
+  });
+}
+
+for (const [product, authMethod, advertised] of [
+  ['opengame', 'oauth_bearer', true],
+  ['openmotion', 'oauth_bearer', false],
+  ['opengame', 'pilot_turn', false],
+] as const) {
+  test(`billing guidance follows estimate discovery for ${product} ${authMethod}`, async () => {
+    const config = { ...TEST_CONFIG, APP_PRODUCT: product };
+    const auth = makeMcpAuth({ authMethod });
+    const billing = { plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' } as const;
+    const dispatcher = new McpToolDispatcher(config, { gateway: makeGatewayStub(billing) });
+    const result = await dispatcher.dispatch('get_balance_and_plans', {}, { auth, supportsMcpAppsUi: false });
+    const guidance = buildMcpBillingGuidance({ config, auth, billing, reason: 'insufficient_balance' });
+    for (const instruction of [String(result.structuredContent?.nextStep), guidance.instruction]) {
+      assert.match(instruction, /general example/i);
+      assert.equal(instruction.includes('openmotion_media_use(action=estimate)'), advertised);
+    }
+  });
+}
