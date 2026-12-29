@@ -2,7 +2,6 @@ import { reviewCommentsPrompt } from '../shared/review-comments.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cloudMcpCapabilities } from '../studio/src/motion/mcpCloudGuide.ts';
 import { mcpCapabilities, mcpScenarios, platformExportExample, mcpBenefits, mcpReviewGuide, mcpFaq, mcpClientComparison } from '../studio/src/motion/mcpCapabilities.ts';
 import { cloudMcpCapabilities, cloudMcpFaq } from '../studio/src/motion/mcpCloudGuide.ts';
 import { assetNamingInstruction } from '../shared/asset-names.ts';
