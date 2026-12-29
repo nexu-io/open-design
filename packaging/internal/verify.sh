@@ -22,7 +22,8 @@ checked pnpm install --frozen-lockfile --ignore-scripts
 checked pnpm run build
 checked pnpm run guard -- --json
 checked node packaging/internal/guard-packaging.mjs
-checked node --test packaging/internal/*.test.mjs
+# Keep full-app copies from overlapping the journal's short lock deadline.
+checked node --test --test-concurrency=1 packaging/internal/*.test.mjs
 checked node packaging/internal/build.mjs "$build"
 checked node packaging/internal/smoke.mjs "$build"
 if [[ "$target" == darwin-* ]]; then
