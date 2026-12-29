@@ -464,10 +464,22 @@
 
 .om-pa-msg-body .om-sa-md-list {
   margin: 0;
-  padding-left: var(--motion-space-18);
+  padding-inline-start: var(--motion-space-20);
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-4);
+}
+
+.om-pa-msg-body ul.om-sa-md-list {
+  list-style: disc;
+}
+
+.om-pa-msg-body ol.om-sa-md-list {
+  list-style: decimal;
+}
+
+.om-pa-msg-body .om-sa-md-list > .om-sa-md-task {
+  list-style: none;
 }
 
 .om-pa-msg-body .om-sa-md-quote {
@@ -805,11 +817,11 @@
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  gap: var(--motion-space-10);
+  gap: var(--motion-space-8);
   align-self: flex-start;
   width: fit-content;
   max-width: 100%;
-  padding: var(--motion-space-10) var(--motion-space-16);
+  padding: var(--motion-space-12) var(--motion-space-16);
   border: 0;
   border-radius: var(--motion-radius-step-18) var(--motion-radius-step-18) var(--motion-radius-step-18) var(--motion-radius-step-5);
   background: light-dark(var(--motion-inset), var(--motion-panel));

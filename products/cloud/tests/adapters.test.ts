@@ -124,6 +124,9 @@ test('bundled runtime adapters preserve the Node preload and launch with a minim
       await mkdir(path.dirname(path.join(runtime, filename)), { recursive: true });
       await cp(path.join(source, filename), path.join(runtime, filename));
     }
+    for (const file of ['integration-template.ts', 'integration-info.ts', 'integration-defaults.json']) {
+      await cp(path.join(source, 'shared', file), path.join(runtime, 'shared', file));
+    }
     await writeFile(path.join(runtime, 'package.json'), JSON.stringify({ type: 'module', version: '0.6.0' }));
     await writeFile(path.join(runtime, 'bootstrap.mjs'), 'process.env.ADAPTER_PRELOAD_TEST = "loaded";');
     await writeFile(path.join(runtime, 'mcp.ts'), 'console.log(JSON.stringify({preload:process.env.ADAPTER_PRELOAD_TEST,data:process.env.APP_DATA_DIR}));');

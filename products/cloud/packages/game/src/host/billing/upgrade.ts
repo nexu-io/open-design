@@ -24,6 +24,8 @@ export const isCloudWebMode = () => getGameHost().account.diskless();
 // for shell-owned checkout and sign-in, independently of diskless storage mode.
 export const useCloudWebMode = () => false;
 export const hasEntitlementModalListeners = () => gameAccount().read().state !== 'unavailable';
+// Game starts shell sign-in in the original gesture. The progress layer has no provider picker.
+export const usesEmbeddedGuestSignIn = () => false;
 
 export function openEntitlementModal(request: EntitlementModalRequest) {
   const account = gameAccount();

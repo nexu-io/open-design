@@ -520,11 +520,6 @@
   will-change: width;
 }
 
-.om-pa-canvas[data-resizing='true'] .om-pa-sprig *,
-.om-pa-canvas[data-resizing='true'] .om-pa-mini-icon {
-  animation-play-state: paused;
-}
-
 .om-pa-drawer-resizer {
   position: relative;
   width: 1px;

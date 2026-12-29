@@ -1,4 +1,6 @@
+import { exportDownloadResponse } from './export-download.ts';
 import { createHash, randomUUID } from 'node:crypto';
+import { buildContentDisposition } from '../studio/etag.ts';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { extractExportVerificationDurationSec, validateExportExpectation, type ExportExpectation } from '../../shared/export-spec.ts';
 import {
@@ -1194,6 +1196,11 @@ export class ExportService {
     };
   }
 
+  async downloadExportFile(ctx: AuthContext, jobId: string, request: Request): Promise<Response> {
+    const metadata = await this.getExportFileMetadata(ctx, jobId);
+    return exportDownloadResponse(request, this.storage, metadata);
+  }
+
   /** Lookup a completed export artifact by `(projectId, filename)` scoped to `ctx.workspaceId`. */
   async getExportFileMetadataByName(
     ctx: AuthContext,
@@ -1249,11 +1256,14 @@ export class ExportService {
     // requests inline viewing; never let `frame: true` silently override an `attachment` download.
     const isVideoFrame = Boolean(options.frame && mode === 'inline' && metadata.mimeType.startsWith('video/'));
     const cleanFilename = metadata.filename.replace(/["\\\r\n]/g, '_') || 'export.mp4';
+    const disposition = /[^\x20-\x7e]/.test(cleanFilename)
+      ? buildContentDisposition(mode, cleanFilename.toWellFormed())
+      : `${mode}; filename="${cleanFilename}"`;
     const bypassCacheWindow = isVideoFrame && Boolean(options.bypassCacheWindow);
     const url = await this.storage.presignGet(metadata.s3Key, {
       expiresInSec,
       responseContentType: metadata.mimeType,
-      responseContentDisposition: isVideoFrame ? 'inline' : `${mode}; filename="${cleanFilename}"`,
+      responseContentDisposition: isVideoFrame ? 'inline' : disposition,
       ...(bypassCacheWindow ? { cacheWindowSec: 0 } : {}),
     });
     return { url, metadata, expiresInSec };
