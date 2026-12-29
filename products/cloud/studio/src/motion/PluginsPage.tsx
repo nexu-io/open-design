@@ -1,6 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { useMemo, useRef, useState } from 'react';
-import { isStreamableHttpTransport } from '../../../shared/integration';
+import { isStreamableHttpTransport } from '../../../shared/integration-info';
 import { sanitizeSnakeEnum } from '../../../tracking/v2/contract';
 import { useI18n } from '../i18n/I18n';
 import { useV2RouteContext } from '../router/V2RouteContext';

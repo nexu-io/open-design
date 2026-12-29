@@ -1,3 +1,4 @@
+import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
@@ -6,6 +7,7 @@ import { creativeStudios, type CreativeStudio, type MediaStudio } from '../../..
 import { BrandLogo } from '../../../packages/design-system/react/BrandLogo';
 import { brand } from '../../../packages/design-system/index.js';
 import { usesHostedStudioAccount, useCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { parseLocalizedHtmlCommunityPath } from '../../../shared/localized-html-community';
 import { useI18n } from '../i18n/I18n';
 import { useEffectiveStudioContext } from './useEffectiveStudioContext';
 import { DesktopWindowControls, type AppNavigationProps } from './AppSidebar';
@@ -272,7 +274,11 @@ export function HomeTopNav({
     click('nav_studio', studio.id, inOverflow, studio.id);
     onChooseStudio(studio);
   };
+  const onHtmlCommunity = currentPage === 'html-community' || parseLocalizedHtmlCommunityPath(pathname) !== null;
   const secondaryLinks = (<>
+    {htmlCommunityAvailable() && <Button variant="plain" type="button" className="om-home-topnav-link" aria-current={onHtmlCommunity ? 'page' : undefined} onClick={() => { setMoreOpen(false); click('nav_more', 'html_community', compactNav); onOpenPage('html-community'); }}>
+      {t('HTML Hub', undefined, 'home nav')}
+    </Button>}
     {gamesEnabled && <Button variant="plain" type="button" className="om-home-topnav-link" aria-current={onCommunityActive ? 'page' : undefined} onClick={() => { setMoreOpen(false); click('nav_more', 'community', compactNav); writeWorkspaceHistory(communityTarget()); }}>
       {t('Community', undefined, 'home nav')}
     </Button>}

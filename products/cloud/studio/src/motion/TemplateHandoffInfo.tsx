@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { PreparedTemplateProject } from './templateHandoff';
 import type { GalleryTemplate } from '../../../shared/catalog';
-import { cloudInstallGuideUrl } from '../../../shared/integration';
+import { cloudInstallGuideUrl } from '../../../shared/integration-info';
 import { newCampaignEntryId } from './campaignAttribution';
 import { useI18n } from '../i18n/I18n';
 import styles from './TemplateLibraryDialog.module.css';
