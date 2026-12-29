@@ -17,6 +17,7 @@ import type { Logger } from '../infra/logger.ts';
 import { resolveEffectiveWriteAccess, type EffectiveWriteAccess } from '../contracts/auth.ts';
 import { isCloudError } from '../contracts/errors.ts';
 import { isCloudBridgeEnabled, type AppConfig } from '../infra/config.ts';
+import { loadAccountPlan } from '../services/account-plan.ts';
 import { clearMediaBalanceCircuit, type MediaBalanceCircuitRedis } from '../services/media-balance-circuit.ts';
 import {
   gatewayCallContextFromAuth,
@@ -64,13 +65,10 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
         amrIdentity: deps.amrIdentity,
         cache: deps.cache,
       };
-      const [user, activeWorkspace, workspaces, billing, availableModels] = await Promise.all([
-        deps.authStore.findUserById(auth.userId),
+      const [{ user, billing, planTier }, activeWorkspace, workspaces, availableModels] = await Promise.all([
+        loadAccountPlan(auth, deps, { signal: c.req.raw.signal, refresh }),
         deps.authStore.findWorkspaceById(auth.workspaceId),
         syncAmrWorkspacesForUser(syncDeps, auth, { bypassCache: true }),
-        deps.gateway.getBillingSummary
-          ? deps.gateway.getBillingSummary(gatewayCtx, { refresh })
-          : Promise.resolve(null),
         deps.gateway.listMediaModels(gatewayCtx, { refresh }).catch(() => null),
       ]);
       // Directory reads can be partial or predate a switch in another tab.
@@ -111,7 +109,7 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
           email: user?.email ?? auth.email ?? null,
           displayName: user?.displayName ?? auth.displayName ?? 'User',
           avatarUrl: user?.avatarUrl ?? null,
-          planTier: billing?.plan ?? user?.planTier ?? null,
+          planTier,
           firstMcpClient: user?.firstMcpClient ?? null,
         },
         activeWorkspace: activeWorkspace
