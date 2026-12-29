@@ -8,7 +8,7 @@ import { isDesktopApp, startDesktopBrowserLogin } from '../../utils/platformHost
 import { isEmbeddedAuthEnabled } from '../../utils/cloudRuntime';
 import { hostedPopupApi } from '../../utils/hostedPopup';
 import { buildLoginUrl } from '../accountLogin';
-import { currentReturnToPath } from '../authRecoveryStore';
+import { currentReturnToPath, matchesAuthReturnPath, ODI_LOGIN_INTENT_KEY as key } from '../authRecoveryStore';
 import { hasEntitlementModalListeners, openEntitlementModal } from '../entitlementModalBus';
 import { isPrivateAccountSignOutDispatch, subscribePrivateAccountChanged } from '../swrCache';
 
@@ -33,8 +33,7 @@ function isDrawerIntent(value: unknown): value is DrawerIntent {
 }
 
 type Action = DrawerIntent | 'send' | 'channels' | ChannelPlatform | null;
-type Intent = { action: Action; draft: string; returnTo: string; expires: number };
-const key = 'om:odi-login-intent';
+type Intent = { action: Action; draft: string; returnTo: string; expires: number; cancelled?: boolean };
 
 function save(intent: Intent | null) {
   try {
@@ -50,7 +49,7 @@ function readRedirect(): Intent | null {
     if (!raw) return null;
     writeStorage('session', key, null);
     const value = JSON.parse(raw) as Intent;
-    if (value.returnTo !== currentReturnToPath() || !(value.expires > Date.now()) || typeof value.draft !== 'string') return null;
+    if (typeof value.returnTo !== 'string' || !matchesAuthReturnPath(value.returnTo) || !(value.expires > Date.now()) || typeof value.draft !== 'string') return null;
     if (isDrawerIntent(value.action) || value.action === null || value.action === 'send' || value.action === 'channels'
       || CHANNEL_PLATFORM_CATALOG.some(item => item.id === value.action)) return value;
   } catch {
@@ -97,6 +96,7 @@ export function useOdiGuestLogin({
     const saved = readRedirect();
     if (!saved) return;
     restore(saved.draft);
+    if (new URLSearchParams(window.location.search).get('auth_cancelled') === '1') saved.cancelled = true;
     pending.current = saved;
     redirected.current = true;
   }, [restore]);
@@ -126,7 +126,7 @@ export function useOdiGuestLogin({
   useEffect(() => {
     const intent = pending.current;
     if (!intent) return;
-    if (redirected.current && guest) {
+    if (redirected.current && (guest || intent.cancelled)) {
       if (isDrawerIntent(intent.action)) restoreDrawer(intent.action);
       cancel();
       return;

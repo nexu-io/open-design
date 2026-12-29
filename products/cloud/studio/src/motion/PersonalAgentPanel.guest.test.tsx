@@ -8,6 +8,7 @@ import { I18nProvider } from '../i18n/I18n';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn } from './AccountSettings';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from './entitlementModalBus';
+import { consumeAuthCancelledFromUrl } from './authRecoveryStore';
 import { PersonalAgentPanel } from './PersonalAgentPanel';
 import { clearPrivateSwrCache, dispatchPrivateAccountChanged } from './swrCache';
 import { resetTrackingV2ForTests } from './trackingV2';
@@ -109,13 +110,17 @@ describe('Odi guest sign-in recovery', () => {
     }
   });
 
-  it.each(['send', 'cancel', 'slack', 'edit', 'redirect', 'back', 'dismiss', 'settings', 'settingsRedirect', 'settingsCancel', 'settingsRetry'] as const)('resumes only the requested guest action after sign-in (%s)', async action => {
+  it.each(['send', 'cancel', 'slack', 'edit', 'redirect', 'redirectCancel', 'settingsRedirectCancel', 'slackRedirectCancel', 'back', 'dismiss', 'settings', 'settingsRedirect', 'settingsCancel', 'settingsRetry'] as const)('resumes only the requested guest action after sign-in (%s)', async action => {
     document.head.append(
       Object.assign(document.createElement('meta'), { name: 'openmotion-runtime', content: 'cloud-diskless' }),
       Object.assign(document.createElement('meta'), { name: 'openmotion-auth', content: 'guest' }),
     );
     const snapshot = makeSnapshot();
+    const cancelledReturn = action.endsWith('RedirectCancel') || action === 'redirectCancel';
+    const originalUrl = location.href;
+    if (cancelledReturn) history.replaceState(null, '', '/odi?b=2&a=1');
     const settings = action.startsWith('settings');
+    const slack = action.startsWith('slack');
     const patches: unknown[] = [];
     const posts: string[] = [];
     const connect = vi.fn();
@@ -161,13 +166,13 @@ describe('Odi guest sign-in recovery', () => {
         await act(async () => container.querySelector<HTMLButtonElement>('.om-pa-save-btn')!.click());
         expect(patches).toEqual([]);
       } else await act(async () => {
-        if (action === 'slack') {
+        if (slack) {
           Array.from(container.querySelectorAll<HTMLButtonElement>('.om-pa-im-platform-btn')).find(btn => btn.textContent?.includes('Slack'))!.click();
         } else editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       });
       expect(requests).toHaveLength(0);
       const dialog = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog')).find(el => el.textContent?.includes('Sign in'))!;
-      expect(dialog.textContent).toContain(settings ? 'Sign in to save' : action === 'slack' ? 'Sign in to OpenDesign' : 'Sign in to send');
+      expect(dialog.textContent).toContain(settings ? 'Sign in to save' : slack ? 'Sign in to OpenDesign' : 'Sign in to send');
       const button = (label: string) => Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === label)!;
       if (action === 'dismiss' || action === 'settingsCancel') {
         await act(async () => button('Cancel').click());
@@ -194,20 +199,28 @@ describe('Odi guest sign-in recovery', () => {
         });
         await flushMicrotasks();
       };
-      if (action === 'redirect' || action === 'settingsRedirect' || action === 'back') {
+      if (cancelledReturn || action === 'redirect' || action === 'settingsRedirect' || action === 'back') {
         requests[0]!.onBeforeAuthRedirect?.();
         await act(async () => { root.render(null); });
+        if (cancelledReturn) {
+          history.replaceState(null, '', '/odi?a=1&auth_cancelled=1&b=2');
+          if (settings || slack) expect(consumeAuthCancelledFromUrl()).toBe(true);
+        }
         if (action === 'back') {
           await remount();
           expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe(draft);
         }
       }
       await act(async () => { await syncHostedAccountAfterSignIn(); dispatchPrivateAccountChanged(false); });
-      if (action === 'redirect' || action === 'settingsRedirect') await remount();
+      if (cancelledReturn || action === 'redirect' || action === 'settingsRedirect') await remount();
       await flushMicrotasks();
       await act(async () => { dispatchPrivateAccountChanged(false); });
       await flushMicrotasks();
-      if (settings) {
+      if (settings && cancelledReturn) {
+        expect(patches).toEqual([]);
+        expect(container.querySelector<HTMLInputElement>('[aria-label="Edit assistant name"]')?.value).toBe('Nova');
+        expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Persona"]')?.value).toBe('Be concise');
+      } else if (settings) {
         const patch = { name: 'Nova', persona: 'Be concise', locale: 'en' };
         expect(patches).toEqual([patch]);
         if (action === 'settingsRetry') {
@@ -219,10 +232,11 @@ describe('Odi guest sign-in recovery', () => {
       }
       const shouldSend = action === 'send' || action === 'redirect';
       expect(posts).toEqual(shouldSend ? [draft] : []);
-      expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe(shouldSend ? '' : action === 'edit' ? 'New draft' : draft);
-      expect(connect).toHaveBeenCalledTimes(action === 'slack' ? 1 : 0);
-      if (action === 'slack') expect(connect).toHaveBeenCalledWith('slack');
+      expect(container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')?.value).toBe(shouldSend ? '' : action === 'edit' ? 'New draft' : draft);
+      expect(connect).toHaveBeenCalledTimes(slack && !cancelledReturn ? 1 : 0);
+      if (slack && !cancelledReturn) expect(connect).toHaveBeenCalledWith('slack');
     } finally {
+      history.replaceState(null, '', originalUrl);
       unsubscribe();
     }
   });

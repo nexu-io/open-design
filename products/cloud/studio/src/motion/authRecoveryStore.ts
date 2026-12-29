@@ -10,6 +10,7 @@ if (typeof window !== 'undefined') takeGuestLoginReturn();
 
 export const AUTH_PENDING_DRAFT_KEY = 'openmotion.auth.pending-draft.v1';
 export const AUTH_RETURN_EXPECTATION_KEY = 'opendesign.auth.return-expectation.v1';
+export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
 export const SA_GUEST_SEND_DRAFT_KEY = 'om:sa-guest-send-draft';
 export const HOME_DRAFT_STORAGE_KEY = 'motion.home.draft.v1';
 export { PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY };
@@ -398,6 +399,19 @@ export function consumeAuthCancelledFromUrl(): boolean {
   if (typeof window === 'undefined') return false;
   const url = new URL(window.location.href);
   if (url.searchParams.get('auth_cancelled') !== '1') return false;
+  // Odi may mount after the global auth handler has cleaned the URL.
+  const storage = safeSessionStorage();
+  try {
+    const raw = storage?.getItem(ODI_LOGIN_INTENT_KEY);
+    if (raw && storage) {
+      storage.removeItem(ODI_LOGIN_INTENT_KEY);
+      storage.setItem(ODI_LOGIN_INTENT_KEY, JSON.stringify({ ...JSON.parse(raw), cancelled: true }));
+    }
+  } catch {
+    // Leave the cancellation visible if storage cannot be safely disarmed.
+    cancelAuthPendingIntent();
+    return true;
+  }
   url.searchParams.delete('auth_cancelled');
   const nextHref = `${url.pathname}${url.search}${url.hash}`;
   try {
