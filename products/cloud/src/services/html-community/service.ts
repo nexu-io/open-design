@@ -338,6 +338,15 @@ export class HtmlCommunityService extends HtmlModerationService {
     return result;
   }
 
+  /** Unknown links have no owner, so nobody can submit them. */
+  private async findLinkOwner(url: string): Promise<string | null> {
+    const [, , kind, slug] = new URL(url).pathname.split('/');
+    if (!slug) return null;
+    return kind === 'html'
+      ? (await this.store.getSubmission(slug))?.authorId ?? null
+      : this.store.findPublicationOwner(slug);
+  }
+
   async createSubmission(
     viewer: HtmlCloudViewer,
     input: {
@@ -395,6 +404,11 @@ export class HtmlCommunityService extends HtmlModerationService {
         'UNTRUSTED_SHARE_URL',
         'shareUrl and previewUrl must point to an official isolated OpenDesign share/preview origin.',
       );
+    }
+    for (const url of new Set([resolvedShareUrl, resolvedPreviewUrl])) {
+      if (await this.findLinkOwner(url) !== viewer.userId) {
+        throw new HtmlCommunityError(403, 'LINK_NOT_OWNED', 'You can only submit a link that you published.');
+      }
     }
 
     const now = Date.now();

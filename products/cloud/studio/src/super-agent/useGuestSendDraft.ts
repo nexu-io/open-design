@@ -1,27 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { CARRY_GUEST_SEND_DRAFT_KEY } from '../../../shared/draft-carry';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { sanitizeV2EntityId, sanitizeV2Uuid } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.ts';
-import { canAccessGuestDraft, useGuestSendPermission } from '../gameHostBoundary/guestSend';
-import { readStorage, writeStorage } from '../gameHostBoundary/storage';
-import { currentReturnToPath, matchesAuthReturnPath } from '../motion/authRecoveryStore';
+import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
+import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { trackV2ElementViewed } from '../motion/trackingV2';
+import type { DraftStudio } from './composerDraftTypes';
 import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
+import { consumeGuestDraft, logoutRevision, publicAttachments, useGuestDraftBackup, type GuestDraft } from '../utils/guestDraftStore';
+export { clearMatchingGuestSendDraft, saveGuestSendDraft } from '../utils/guestDraftStore';
 
 // A cloud guest's draft, kept across refreshes while the login modal is open and across the sign-in
 // round trip started from the send button (OPEND-6277 / OPEND-6439 / OPEND-6463 / OPEND-9112).
-const GUEST_SEND_DRAFT_KEY = CARRY_GUEST_SEND_DRAFT_KEY;
 const GUEST_SEND_DRAFT_TTL_MS = 30 * 60_000;
 
-export type GuestSendDraft = {
-  text: string;
+export type GuestSendDraft = GuestDraft & {
   example: boolean;
   gameTemplate: GameCard | null;
-  attachments?: readonly SuperAgentResourceAttachment[];
-  templateAttachment?: SuperAgentResourceAttachment;
   instantHandoffRestore?: boolean;
   hiddenInstructions?: string;
   supportsChoiceCard?: boolean;
@@ -30,11 +27,13 @@ export type GuestSendDraft = {
   modeId?: SuperAgentCreationModeId | null;
   modeOptions?: ModeComposerOptions;
   appliedMoneyDefaultPortrait?: boolean;
-  returnTo?: string;
   savedAt?: number;
-  autoSend?: boolean;
   idempotencyKey?: string;
 };
+
+export function consumeGuestSendDraft() {
+  return consumeGuestDraft<GuestSendDraft>('agent');
+}
 
 export interface GuestSendDraftBuildInput {
   text: string;
@@ -56,28 +55,6 @@ export interface GuestSendDraftBuildInput {
   idempotencyKey?: string;
 }
 
-function publicAttachments(items?: readonly SuperAgentResourceAttachment[]) {
-  const result: SuperAgentResourceAttachment[] = [];
-  if (!Array.isArray(items)) return result;
-  for (const item of items) {
-    if (typeof item?.id !== 'string' || !item.id || typeof item.title !== 'string') continue;
-    const { id, kind, title, scenario } = item;
-    if (kind === 'social-template') {
-      // The restored card and upload chip need these public catalog fields.
-      const { subtitle, thumbnailUrl, previewUrl, uploadLabel, submitHint } = item;
-      const display = Object.entries({ subtitle, thumbnailUrl, previewUrl, uploadLabel, submitHint })
-        .filter(([, value]) => typeof value === 'string');
-      result.push({ id, kind, title, ...Object.fromEntries(display) });
-      continue;
-    }
-    const catalogKit = kind === 'brand-kit' && /^catalog:.+/.test(id);
-    if (!catalogKit && !['skill', 'design-skill', 'design-template', 'motion-template'].includes(kind)) continue;
-    const design = kind === 'design-template' || kind === 'design-skill';
-    result.push({ id, kind, title, ...(design && typeof scenario === 'string' ? { scenario } : {}) });
-  }
-  return result;
-}
-
 export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   const attachments = publicAttachments(input.attachments);
   const templateAttachment = input.templateAttachment && publicAttachments([input.templateAttachment])[0];
@@ -87,6 +64,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     return JSON.stringify(modeOptions[field]) !== JSON.stringify(DEFAULT_MODE_COMPOSER_OPTIONS[field]);
   });
   const draft: GuestSendDraft = {
+    composer: 'agent',
     text: input.text,
     example: input.example ?? (Boolean(input.text.trim()) && input.exampleText === input.text),
     gameTemplate: input.gameTemplate,
@@ -111,43 +89,6 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
 
-export function saveGuestSendDraft(hasSavedDraft: boolean, serializedDraft: string): void {
-  if (!hasSavedDraft) return;
-  try {
-    if (canAccessGuestDraft()) writeStorage('session', GUEST_SEND_DRAFT_KEY, serializedDraft);
-  } catch {
-    // fail-open: storage unavailable; continue sign-in without keeping the draft.
-  }
-}
-
-export function clearMatchingGuestSendDraft(serializedDraft: string): void {
-  try {
-    if (readStorage('session', GUEST_SEND_DRAFT_KEY) === serializedDraft) {
-      writeStorage('session', GUEST_SEND_DRAFT_KEY, null);
-    }
-  } catch {
-    // fail-open: best-effort sessionStorage cleanup when unavailable.
-  }
-}
-
-export function consumeGuestSendDraft(): GuestSendDraft | null {
-  try {
-    if (!canAccessGuestDraft()) return null;
-    const raw = readStorage('session', GUEST_SEND_DRAFT_KEY);
-    if (raw === null) return null;
-    const saved = JSON.parse(raw) as GuestSendDraft | null;
-    if (!saved || (saved.returnTo && !matchesAuthReturnPath(saved.returnTo))) return null;
-    writeStorage('session', GUEST_SEND_DRAFT_KEY, null);
-    if (typeof saved.text !== 'string') return null;
-    if (saved.attachments) saved.attachments = publicAttachments(saved.attachments);
-    if (saved.templateAttachment) saved.templateAttachment = publicAttachments([saved.templateAttachment])[0];
-    return saved;
-  } catch (error) {
-    console.warn('[useGuestSendDraft] Could not restore the session draft', error instanceof Error ? error.name : 'UnknownError');
-    return null;
-  }
-}
-
 function resolveRestoredGuestAutoSendId(saved: GuestSendDraft, cloudGuest: boolean): string | null {
   if (cloudGuest || saved.autoSend !== true) return null;
   const authCancelled = typeof window !== 'undefined'
@@ -162,6 +103,7 @@ export function useGuestSendDraftLifecycle(params: {
   cloudGuest: boolean;
   awaitingCloudIdentity: boolean;
   hasMessages: boolean;
+  draftStudio: DraftStudio | null;
   content: string;
   localMotionFiles: readonly File[];
   canSubmit: boolean;
@@ -177,6 +119,7 @@ export function useGuestSendDraftLifecycle(params: {
     cloudGuest,
     awaitingCloudIdentity,
     hasMessages,
+    draftStudio,
     content,
     localMotionFiles,
     canSubmit,
@@ -194,8 +137,20 @@ export function useGuestSendDraftLifecycle(params: {
   const latest = useRef(identity);
   latest.current = identity;
   const expected = useRef<typeof identity | null>(null);
-  const getPageHideSnapshotRef = useRef(getPageHideSnapshot);
-  getPageHideSnapshotRef.current = getPageHideSnapshot;
+  // Guest text stays in this editor after sign-in, so a refresh must keep it until it is sent.
+  // Signing out or changing accounts moves the revision and ends that.
+  const [mountRevision] = useState(logoutRevision);
+  const carried = useRef(false);
+  useEffect(() => {
+    if (cloudGuest) carried.current = true;
+  }, [cloudGuest]);
+  const latestStudio = useRef(draftStudio);
+  latestStudio.current = draftStudio;
+  useGuestDraftBackup(active, content, () => (cloudGuest
+    || (carried.current && !hasMessages && mountRevision !== undefined && mountRevision === logoutRevision()))
+    // Media modes without a studio hand their live text to the next page.
+    && (draftStudio !== null || latestStudio.current === null)
+    ? getPageHideSnapshot() : { hasSavedDraft: false, serializedDraft: '' }, draftStudio ?? '');
   const onAutoSubmitRef = useRef(onAutoSubmit);
   onAutoSubmitRef.current = onAutoSubmit;
 
@@ -211,27 +166,6 @@ export function useGuestSendDraftLifecycle(params: {
     permission?.revoke(key);
     setPending(current => current === key ? null : current);
   };
-
-  // Persist unsent guest drafts on pagehide/reload (autoSend: false) so refreshing before Send or
-  // clicking Header Sign In never loses typed input (OPEND-9112).
-  useEffect(() => {
-    if (!active || !cloudGuest || typeof window === 'undefined') return;
-    const onPageHide = () => {
-      try {
-        const existingRaw = readStorage('session', GUEST_SEND_DRAFT_KEY);
-        if (existingRaw) {
-          const existing = JSON.parse(existingRaw) as Partial<GuestSendDraft> | null;
-          if (existing?.autoSend === true) return;
-        }
-        const { hasSavedDraft, serializedDraft } = getPageHideSnapshotRef.current();
-        saveGuestSendDraft(hasSavedDraft, serializedDraft);
-      } catch {
-        // fail-open: storage unavailable during pagehide.
-      }
-    };
-    window.addEventListener('pagehide', onPageHide);
-    return () => window.removeEventListener('pagehide', onPageHide);
-  }, [active, cloudGuest]);
 
   // One-shot idempotent auto-send after a guest signs in from an explicit Send click.
   useEffect(() => {
@@ -281,6 +215,7 @@ export function useGuestSendDraftLifecycle(params: {
   ]);
 
   function onGuestDraftRestored(saved: GuestSendDraft) {
+    carried.current = true;
     const autoSendId = resolveRestoredGuestAutoSendId(saved, cloudGuest);
     if (autoSendId && permission?.approved === autoSendId) {
       expected.current = null;

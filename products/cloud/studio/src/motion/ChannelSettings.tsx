@@ -1,3 +1,4 @@
+import { useChannelEditorScroll } from './channels/useChannelEditorScroll';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import type {
@@ -70,14 +71,14 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
   const [channelsModalOpen, setChannelsModalOpen] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<ChannelPlatform>('feishu');
   const channelsModalRef = useRef<HTMLDivElement | null>(null);
-  const editorContainerRef = useRef<HTMLDivElement | null>(null);
-  const [editorScrollSeq, setEditorScrollSeq] = useState(0);
+  const [guideChannelId, setGuideChannelId] = useState<string | null>(null);
   const [channels, setChannels] = useState<ChannelSummary[]>([]);
   const [loading, setLoading] = useState(!initialGuest);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [authRequired, setAuthRequired] = useState(initialGuest);
   const [reloadSeq, setReloadSeq] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
+  const { editorContainerRef, setEditorScrollSeq } = useChannelEditorScroll(view === 'channels' && formOpen);
   const [form, setForm] = useState<ChannelFormState>(() => createEmptyForm('feishu'));
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
   const [testingDraft, setTestingDraft] = useState(false);
@@ -153,6 +154,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
   const resetWorkspaceScopedState = useCallback(() => {
     pairingsSeqRef.current += 1;
     setChannels([]);
+    setGuideChannelId(null);
     setLoadError(null);
     setFormError(null);
     setFormErrorMeta(null);
@@ -190,16 +192,6 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
     },
     [locale, t, toast],
   );
-  useEffect(() => {
-    if (!formOpen || editorScrollSeq === 0) return;
-    const scroll = () => editorContainerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-      const frame = window.requestAnimationFrame(scroll);
-      return () => window.cancelAnimationFrame(frame);
-    }
-    scroll();
-    return undefined;
-  }, [formOpen, editorScrollSeq]);
   const handleSignIn = useCallback(() => {
     const entryId = signInEntryIdRef.current ?? generateRandomUuid();
     signInEntryIdRef.current = entryId;
@@ -372,7 +364,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
     setFormOpen(true);
     setEditorScrollSeq((prev) => prev + 1);
     return true;
-  }, [authRequired, handleSignIn, silentSignInPending, trackingCtx]);
+  }, [authRequired, handleSignIn, setEditorScrollSeq, silentSignInPending, trackingCtx]);
   const openEditForm = useCallback((channel: ChannelSummary) => {
     setSelectedPlatform(channel.platform);
     setForm(formFromChannel(channel));
@@ -383,7 +375,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
     setFormErrorMeta(null);
     setFormOpen(true);
     setEditorScrollSeq((prev) => prev + 1);
-  }, []);
+  }, [setEditorScrollSeq]);
   const closeForm = useCallback(() => {
     setFormOpen(false);
     setFormError(null);
@@ -804,6 +796,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
   };
   const handleFeishuQuickConnected = useCallback(
     (created: ChannelSummary, autoBoundOwner: boolean) => {
+      setGuideChannelId(autoBoundOwner ? created.id : null);
       setChannels((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       setFormOpen(false);
       setFormError(null);
@@ -883,6 +876,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
     <ChannelSavedCard
       key={channel.id}
       channel={channel}
+      onDismissGuide={guideChannelId === channel.id ? () => setGuideChannelId(null) : undefined}
       workspaceName={channel.workspaceName || activeWorkspaceName}
       busy={busyChannelId === channel.id}
       savedTestError={savedTestErrors[channel.id] ?? null}

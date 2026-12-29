@@ -2,7 +2,6 @@ import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { Fragment, useEffect, useMemo, useState, type RefObject } from 'react';
 import {
-  HTML_COMMUNITY_BRAND_NAME,
   HTML_COMMUNITY_REACTIONS,
   isVisibleInPublicHtmlCommunity,
   type HtmlCommunityComment,
@@ -22,6 +21,7 @@ import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { studioApiFetch } from '../../utils/studioApiFetch';
 import type { DetailPinContext } from './HtmlDetailStage';
+import { buildShareOnXUrl } from './htmlDropHelpers';
 import { HtmlRelatedThumb, isLocalHtmlPreviewUrl, orderRelatedByVisual } from './HtmlItemThumb';
 import { localizeHtmlItem } from './htmlCommunityClient';
 import { CATEGORY_VISUAL_META, CreatorAvatar, type PixelAvatarSpec } from './htmlCommunityVisuals';
@@ -34,16 +34,6 @@ const REACTION_EMOJI: Record<HtmlCommunityReactionId, string> = {
   fire: '🔥',
   money: '💎',
 };
-
-function buildDetailShareOnXUrl(url: string, title: string): string {
-  const text = title
-    ? `Check out "${title}" built & hosted on ${HTML_COMMUNITY_BRAND_NAME}`
-    : `Check out this live HTML creation on ${HTML_COMMUNITY_BRAND_NAME}`;
-  const intent = new URL('https://x.com/intent/tweet');
-  intent.searchParams.set('text', text);
-  intent.searchParams.set('url', url);
-  return intent.toString();
-}
 
 type HtmlDetailCommentsProps = {
   activeItem: HtmlCommunityItem | null;
@@ -122,8 +112,12 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
     return { topComments: tops, repliesByParent: byParent };
   }, [comments]);
 
-  const shareOnXHref = fullShareUrl && /^https?:\/\//i.test(fullShareUrl) && activeItem
-    ? buildDetailShareOnXUrl(fullShareUrl, localizedTitle)
+  // A published work shares its own Explore page, not the external site or preview it embeds.
+  const shareOnXTarget = activeItem && isVisibleInPublicHtmlCommunity(activeItem)
+    ? `${window.location.origin}${localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id)}`
+    : fullShareUrl;
+  const shareOnXHref = activeItem && /^https?:\/\//i.test(shareOnXTarget)
+    ? buildShareOnXUrl(shareOnXTarget, t('Check out "{title}" on OpenDesign Explore', { title: localizedTitle }))
     : null;
   const canDownloadHtml = Boolean(
     activeItem?.allowRemix

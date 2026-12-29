@@ -188,9 +188,10 @@ describe('htmlDropIngestion', () => {
     expect(embed).toContain('title="My &quot;Cool&quot; &lt;App&gt;"');
     expect(embed).toContain('<iframe src="https://open-design.app/artifact/1/2"');
 
-    const shareX = buildShareOnXUrl('https://open-design.app/artifact/1/2', 'Orbit Card');
+    const shareX = buildShareOnXUrl('https://open-design.app/artifact/1/2', '看看“Orbit Card”');
     expect(shareX).toContain('https://twitter.com/intent/tweet?');
     expect(shareX).toContain(encodeURIComponent('https://open-design.app/artifact/1/2'));
+    expect(new URL(shareX).searchParams.get('text')).toBe('看看“Orbit Card”');
   });
 
   it('prunes unreferenced folder files before packing into a deflated ZIP upload', async () => {
