@@ -148,8 +148,8 @@ beforeEach(() => {
   // These tests cover the regular Explore layout; the legacy Explore hero runs until 2026-12-12 and the
   // Year-End arcade hero runs until 2027-01-01 00:00 (UTC+8), while the Year-End campaign runs through
   // 2027-01-01 23:59:59, so pin a clock inside the campaign after both Explore hero takeovers.
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(Date.parse('2027-01-01T12:00:00+08:00'));
+  vi.stubEnv('HTML_COMMUNITY_ENABLED', 'true');
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-01T12:00:00+08:00') });
   localStorage.clear();
   localStorage.setItem('openmotion.app-sidebar.studios-expanded', '1');
   history.replaceState(null, '', firstUrl);
@@ -176,7 +176,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', fetcher);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
+afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
 
 it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns home from a direct account entry at %s', async url => {
   history.replaceState(null, '', url);
@@ -1565,7 +1565,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   const topNav = container.querySelector('.om-home-topnav nav.om-home-topnav-links')!;
   const topDestinations = [...topNav.querySelectorAll('button')].map(node => node.textContent?.trim());
   expect(topNav.querySelector('[data-studio="game"]')?.getAttribute('data-badge')).toBeNull();
-  expect(topDestinations).toEqual(['Explore', 'Game Studio', 'Marketing Studio', 'Motion Studio', 'Design Studio', 'Short Drama Studio', 'Image', 'Video', 'Audio', 'Community', 'MCP', 'Plugins']);
+  expect(topDestinations).toEqual(['Explore', 'Game Studio', 'Marketing Studio', 'Motion Studio', 'Design Studio', 'Short Drama Studio', 'Image', 'Video', 'Audio', 'HTML Hub', 'Community', 'MCP', 'Plugins']);
   expect(topNav.querySelector('a[data-external-product]')).toBeNull();
   expect(container.querySelector('.om-app-sidebar')).toBeNull();
 
@@ -1712,7 +1712,7 @@ it('localizes every top navigation destination and workspace rail label in Chine
   await act(async () => root.render(<I18nProvider initialLocale="zh-CN"><MotionApp /></I18nProvider>));
   const topNav = container.querySelector('.om-home-topnav nav.om-home-topnav-links')!;
   const topDestinations = [...topNav.querySelectorAll('button')].map(node => node.textContent?.trim());
-  expect(topDestinations).toEqual(['探索', '游戏工作室', '营销工作室', 'Motion 工作室', '设计工作室', '短剧工作室', '图片', '视频', '音频', '社区', 'MCP', '插件']);
+  expect(topDestinations).toEqual(['探索', '游戏工作室', '营销工作室', 'Motion 工作室', '设计工作室', '短剧工作室', '图片', '视频', '音频', 'HTML 广场', '社区', 'MCP', '插件']);
   expect(topNav.querySelector('a[data-external-product]')).toBeNull();
   await click('游戏工作室');
   expect(container.querySelector('.om-home-topnav')).toBeNull();

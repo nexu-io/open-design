@@ -1,8 +1,10 @@
 import { hostedPopupApi } from '../utils/hostedPopup';
-import { getCachedCloudDisklessMode, useCloudDisklessMode } from '../utils/cloudRuntime';
+import { isDesktopApp } from '../utils/platformHost';
+import { getCachedCloudDisklessMode, isEmbeddedAuthEnabled, useCloudDisklessMode } from '../utils/cloudRuntime';
 import { ENTITLEMENT_HOOK_IDS, type EntitlementHookId } from '../../../shared/entitlement-hooks';
 import { readAuthPendingDraft, type AuthPendingDraft } from './authRecoveryStore';
 import { beginGuestAction } from './guestAction';
+import { hasV2LoginInvitation } from './trackingV2';
 
 export { ENTITLEMENT_HOOK_IDS, type EntitlementHookId };
 
@@ -45,6 +47,8 @@ export interface EntitlementModalRequest {
   attribution?: EntitlementAttributionContext;
   /** Prefer in-place OIDC popup sign-in so active stages (e.g., a running game) do not reload. */
   preferPopup?: boolean;
+  /** A hosted invitation must go through AMR's interactive login page. */
+  invitationRedirect?: boolean;
   /** True only when the caller actually saved the user's prompt draft to resume after sign-in. */
   draftPreserved?: boolean;
   /**
@@ -72,6 +76,10 @@ let pendingCheckout: {
   attribution?: EntitlementAttributionContext;
   at: number;
 } | null = null;
+
+export function usesEmbeddedGuestSignIn(): boolean {
+  return Boolean(hostedPopupApi || isEmbeddedAuthEnabled()) && !isDesktopApp();
+}
 
 export function hasEntitlementModalListeners(): boolean {
   return listeners.size > 0;
@@ -103,7 +111,26 @@ export function setEntitlementModalOpenSignal(open: boolean): void {
   }
 }
 
-export function openEntitlementModal(request: EntitlementModalRequest, options?: { signInClickReported: boolean }): void {
+export function requiresInvitationRedirect(): boolean {
+  // A credentialed visit before authentication could bind a different AMR session.
+  return !isDesktopApp() && hasV2LoginInvitation();
+}
+
+export function openEntitlementModal(request: EntitlementModalRequest, options?: {
+  signInClickReported?: boolean;
+  onSignInStart?: (opensModal: boolean) => void;
+}): void {
+  if (request.mode === 'guest') {
+    const embedded = usesEmbeddedGuestSignIn();
+    const redirect = (embedded || request.preferPopup) && requiresInvitationRedirect();
+    options?.onSignInStart?.(embedded && !redirect);
+    if (redirect) {
+      request = {
+        ...request, invitationRedirect: true, preferPopup: false,
+        signInClickTracked: Boolean(request.signInClickTracked || options?.onSignInStart || options?.signInClickReported),
+      };
+    }
+  }
   const draft = request.pendingRedirectDraft;
   if (request.mode === 'guest' && (draft?.action === 'create_brief' || draft?.action === 'remix_game')) {
     const saved = readAuthPendingDraft();
@@ -114,7 +141,7 @@ export function openEntitlementModal(request: EntitlementModalRequest, options?:
       request = { ...request, entryId, onAuthSuccess: () => { if (confirm()) return resume?.(); } };
     }
   }
-  const message = hostedPopupApi && request.mode === 'guest' && options?.signInClickReported
+  const message = hostedPopupApi && request.mode === 'guest' && !request.invitationRedirect && options?.signInClickReported
     ? { ...request, attribution: { ...request.attribution, signInClickReported: true } }
     : request;
   for (const listener of listeners) {

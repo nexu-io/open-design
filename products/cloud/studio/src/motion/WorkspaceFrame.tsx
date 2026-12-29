@@ -99,7 +99,7 @@ import { SignoutConfirmation } from './SignoutConfirmation';
 import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
 import { EntitlementModalHost } from './EntitlementModalHost';
 import { SourceUpdateNotice } from './SourceUpdateNotice';
-import { hasEntitlementModalListeners, openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
+import { hasEntitlementModalListeners, openEntitlementModal, requiresInvitationRedirect, useCloudWebMode } from './entitlementModalBus';
 import { StudioRouterProvider } from '../router/createAppRouter';
 import { useWorkspaceBlocker } from '../router/useWorkspaceBlocker';
 import { LazyDesktopUpdatePrompt, LazyMobileEditorDesktopGuide } from '../router/lazyPages';
@@ -431,6 +431,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     navigatePage({ explore: true, community: null, medium: null, templates: false });
     requestAnimationFrame(() => applicationRef.current?.querySelector<HTMLButtonElement>('.om-app-sidebar-slot:not([data-collapsed="true"]) .om-app-brand, .om-app-collapsed-bar .om-app-brand, .om-app-collapsed-bar button')?.focus());
   }, [navigatePage]);
+  const openHtmlCommunity = useCallback((itemId?: string | null) => navigatePage({ htmlCommunity: true, htmlCommunityItem: itemId ?? null, settings: null, templates: false, template: null }), [navigatePage]);
+  const openProfile = useCallback((tab?: 'links' | 'saved' | 'following') => navigatePage({ profile: true, profileTab: tab ?? null, settings: null, templates: false, template: null }), [navigatePage]);
   const closeSettings = () => {
     const settingsSource = workspaceSettingsSource();
     if (!settingsSource || !restoreWorkspaceSource(settingsSource)) openHome();
@@ -522,7 +524,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     };
     const persistDraft = () => saveAuthPendingDraft({ ...pendingRedirectDraft, idempotencyKey: intent.idempotencyKey, returnTo, autoResume: true });
     if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
-      const manual = hostedPopupApi && (intent.action === 'open_editor' || intent.action === 'use_template');
+      const manual = hostedPopupApi && (intent.action === 'open_editor' || intent.action === 'use_template') && !requiresInvitationRedirect();
       const offerOpening = async () => {
         if (!matchesAuthReturnPath(returnTo)) return;
         const epoch = getPrivateStorageEpoch();
@@ -825,7 +827,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     openModelSettings,
     openProviderSettings,
     openAccountSettings, openSubscriptionSettings, openFreeImageStudio,
-    openHome, openAssets, openAsset,
+    openHome, openHtmlCommunity, openProfile, openAssets, openAsset,
     openInSuperAgent,
     openSuperAgentChat,
     preloadSurface: preloadWorkspaceSurface,
@@ -850,7 +852,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     openModelSettings,
     openProviderSettings,
     openAccountSettings, openSubscriptionSettings, openFreeImageStudio,
-    openHome, openAssets, openAsset,
+    openHome, openHtmlCommunity, openProfile, openAssets, openAsset,
     openInSuperAgent,
     openSuperAgentChat,
     chromeAssetsOpen,
@@ -1070,12 +1072,14 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     connectionEntry.current = 'app_header';
     navigatePage({ settings: 'mcp', templates: false, mcpExample: example ?? null, ...(client && { client, setup: 'agent' }), ...(keepWorkspaceRail && { workspaceRail: true }) }, false, fromPage ? 'from-page' : undefined);
   };
-  const openPage = (target: 'explore' | 'inspiration' | 'mcp' | 'plugins' | 'agent', client?: McpClient, example?: string) => {
+  const openPage = (target: 'explore' | 'inspiration' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient, example?: string) => {
     if (target === 'explore') { openHome(); return; }
     if (target === 'inspiration') {
       navigatePage({ explore: true, workspaceRail: true, community: null, medium: null, templates: false });
       return;
     }
+    if (target === 'html-community') { openHtmlCommunity(); return; }
+    if (target === 'profile') { openProfile(); return; }
     if (target === 'plugins') {
       navigatePage({ plugins: true, skill: null, settings: null, templates: false, template: null });
       return;
@@ -1177,9 +1181,9 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   // The embedded TV hub owns the bottom-right Help button. Project canvases open in Agent.
   const tvHubActive = opentvCloudEnabled && navPage.specialty?.id === 'tv'
     && !navPage.skills && !navPage.settings && !navTemplatesPage && !parseTvStudioWorkspaceSubPath(navPage.tvPath);
-  const helpInSidebar = navPage.workflowApps || tvHubActive
+  const helpInSidebar = navPage.htmlCommunity || navPage.workflowApps || tvHubActive
     || (narrow && (navSuperAgentActive || (!navSettings && !navTemplatesPage && navPage.specialty?.id === 'game')));
-  const navCurrentPage = navTemplatesPage || navPage.explore || ((Boolean(navPage.modelHub) || Boolean(navPage.modelOverview)) && !navSettings) || (navPage.skills && !navSettings) ? 'explore' : navStandaloneMcp ? 'mcp' : (navPage.plugins && !navSettings) ? 'plugins' : navSuperAgentActive ? 'agent' : null;
+  const navCurrentPage = navTemplatesPage || navPage.explore || ((Boolean(navPage.modelHub) || Boolean(navPage.modelOverview)) && !navSettings) || (navPage.skills && !navSettings) ? 'explore' : (navPage.htmlCommunity && !navSettings) ? 'html-community' : (navPage.profile && !navSettings) ? 'profile' : navStandaloneMcp ? 'mcp' : (navPage.plugins && !navSettings) ? 'plugins' : navSuperAgentActive ? 'agent' : null;
   const navEditorRoute = !navStandaloneMcp && !navSettings && !isWorkspacePageOpen(navPage, navTemplatesPage);
   const navEditorActive = navEditorRoute && !navConnectionsOpen;
 
@@ -1221,6 +1225,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const isBrowseFullWidth = !navPage.workspaceRail && (isExploreBrowseTemplateLibrary
     || (!navTemplatesPage
       && ((navPage.explore && !navSettings)
+        || (navPage.htmlCommunity && !navSettings)
+        || (navPage.profile && !navSettings)
         || ((Boolean(navPage.modelHub) || Boolean(navPage.modelOverview)) && !navSettings)
         || (navPage.cinemaLanding && !navSettings)
         || navCurrentPage === 'plugins'
@@ -1545,6 +1551,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         returnToExplore={returnToExplore}
         returnToSuperAgent={returnToSuperAgent}
         selectAssetRoute={selectAssetRoute}
+        onNotify={appNavProps.onNotify}
       />}
       </Activity>
       </WorkspaceBriefs>

@@ -50,6 +50,7 @@ vi.mock('./tracking', () => ({
   isBrowserTrackingSuppressed: () => true,
 }));
 vi.mock('./trackingV2', () => ({
+  hasV2LoginInvitation: () => false,
   trackV2ElementClicked: mocks.trackV2ElementClicked,
 }));
 
