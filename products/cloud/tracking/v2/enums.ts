@@ -195,7 +195,7 @@ export const V2_PAGE_SCENES = [
   'other',
   'image', 'audio', 'website', 'deck', 'document',
   'prototype', 'mobile_app', 'poster', 'web_clone', 'live_artifact', 'webgl',
-  'coding', 'research', 'visualization', 'workflows', 'model_hub', 'plugins',
+  'coding', 'research', 'visualization', 'workflows', 'short_drama', 'model_hub', 'plugins',
   'odi', 'channels',
 ] as const;
 export type V2PageScene = (typeof V2_PAGE_SCENES)[number];
@@ -510,6 +510,10 @@ export const V2_OPTION_VALUES = [
   'wait_upsell', 'wait_upsell_plus', 'wait_upsell_pro', 'wait_upsell_max', 'returning_upsell', 'returning_upsell_plus', 'annual_switch_nudge', 'annual_switch_go', 'annual_switch_plus', 'annual_switch_pro', 'annual_switch_max', 'annual_switch_ultra', 'tier_upgrade_bar', 'tier_upgrade_pro', 'tier_upgrade_max', 'tier_upgrade_ultra', 'healthy', 'low', 'depleted', 'year_end_promo', 'low_balance_upgrade_plus', 'low_balance_upgrade_pro', 'low_balance_upgrade_max', 'low_balance_upgrade_ultra', 'low_balance_recharge_ultra',
   'invite_teammates', 'invite_teammates_header', 'invite_teammates_presence', 'invite_teammates_publish', 'invite_teammates_publish_copied', 'invite_teammates_export', 'invite_teammates_comments', 'invite_teammates_assets', 'invite_teammates_card', 'manage_members', 'create_workspace',
   'feishu', 'discord', 'slack', 'odi', 'channels',
+  'source_all', 'source_template', 'source_blank', 'source_import', 'source_duplicate', 'updated_desc', 'created_desc', 'updated_asc', 'title_asc', 'title_desc',
+  'explain', 'launch', 'social', 'logo', 'type',
+  'prompt', 'prompt_edited', 'random_inspiration', 'random_inspiration_edited', 'starter_prompt',
+  'starter_prompt_edited', 'use_template', 'use_template_edited', 'paste', 'unknown', 'asset_image', 'asset_video', 'asset_audio', 'asset_3d', 'motion_export', 'game_zip', 'brand_kit_zip', 'workspace_file', 'kit_zip', 'zip', 'pdf', 'png', 'pptx', 'open_design',
 ] as const;
 export type V2OptionValue = string;
 
