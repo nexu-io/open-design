@@ -1,4 +1,4 @@
-import { checkExplicitSessions } from './one-tap-session-fixtures.ts';
+import { checkExplicitSessions, registerOneTapInvitationTests } from './one-tap-session-fixtures.ts';
 import { pricingFixture, registerPricingTicketTests } from './pricing-ticket-fixtures.ts';
 import { createPosthogSink, makeBrowserEvent } from './one-tap-tracking-fixtures.ts';
 import { mintMcpBillingShortlink } from '../../src/services/mcp-billing.ts';
@@ -141,7 +141,7 @@ describe('Same-Origin Google One Tap & Upgrade Handoff Routes', () => {
     });
     assert.equal(noAmrRes.status, 404);
   });
-
+  registerOneTapInvitationTests(makeConfig, extractCookieValue);
   it('runs full challenge -> exchange -> session projection -> /auth/me & account/summary with appUserId', async () => {
     const config = makeConfig();
     const store = new InMemoryAuthStore();
@@ -189,7 +189,7 @@ describe('Same-Origin Google One Tap & Upgrade Handoff Routes', () => {
           assert.equal(req.browserBindingHash, savedBindingHash);
           assert.equal(req.referralCode, 'REF42');
           assert.deepEqual(req.attribution, {
-            utmSource: 'twitter',
+            utmSource: 'twitter', shareId: 'clip.1', channel: 'qr',
             utmCampaign: 'opengame_launch',
             landingPath: '/templates',
             odEntry: {
@@ -323,7 +323,7 @@ describe('Same-Origin Google One Tap & Upgrade Handoff Routes', () => {
       body: JSON.stringify({
         challengeId: 'otc_motion_123',
         idToken: 'google.id.token.jwt',
-        referralCode: 'REF42',
+        referralCode: 'REF42', shareId: 'clip.1', channel: 'qr',
         attribution: {
           utmSource: 'twitter',
           utmCampaign: 'opengame_launch',

@@ -17,12 +17,26 @@ import { isOdSilentSignInOptedOut } from './odSilentSignIn';
 import { isBrowserTrackingSuppressed } from './tracking';
 import { appendV2AuthHandoffParams } from './trackingV2';
 import { hostedPopupApi } from '../utils/hostedPopup';
-import { hasEntitlementModalListeners, openEntitlementModal } from './entitlementModalBus';
+import { hasEntitlementModalListeners, openEntitlementModal, requiresInvitationRedirect } from './entitlementModalBus';
 import { guestLoginFragment } from './guestAction';
 import { publicUrl } from '../utils/publicBase';
+import { mergedHostReturnTo } from '../utils/draftCarry';
+import { isAgentLanding } from './agentAttribution';
+import { hasCampaign, readLoginCampaign, replaceLoginCampaign } from './loginReferral';
+
+function stripLoginAttribution(target: URL) {
+  const attribution = /^(?:utm_|od_|(?:ref|shareId|channel|creator_?link|tracking_context|device_id|entry_id|hook_id|gclid|gbraid|wbraid|fbclid|msclkid|ttclid|twclid|returnTo|callbackURL)$)/i;
+  for (const key of new Set(target.searchParams.keys())) {
+    if (attribution.test(key)) target.searchParams.delete(key);
+  }
+  const fragment = new URLSearchParams(target.hash.slice(1).replace(/^.*?\?/, ''));
+  for (const key of fragment.keys()) {
+    if (attribution.test(key)) target.hash = '';
+  }
+}
 
 export function buildLoginUrl(
-  returnTo = currentReturnToPath(),
+  returnTo?: string,
   attribution?: {
     hookId?: string;
     entryId?: string;
@@ -34,7 +48,7 @@ export function buildLoginUrl(
     popupAttemptId?: string;
   },
 ): string {
-  const params = new URLSearchParams({ returnTo: returnTo || '/' });
+  const params = new URLSearchParams({ returnTo: '/' });
   // Hosted sign-out deliberately preserves the OpenDesign session. Require fresh
   // authentication on the next explicit sign-in instead of silently adopting it.
   if (isOdSilentSignInOptedOut() && !isDesktopApp()) params.set('prompt', 'login');
@@ -51,6 +65,20 @@ export function buildLoginUrl(
     studio: attribution?.studio ?? attribution?.studioId,
     workType: attribution?.workType,
   });
+  const privateLogin = params.get('tracking') === 'off';
+  returnTo ??= currentReturnToPath();
+  if (isAgentLanding() || privateLogin) {
+    const target = new URL(mergedHostReturnTo(returnTo, null), window.location.origin);
+    const query = target.searchParams;
+    if (privateLogin) {
+      stripLoginAttribution(target);
+    } else {
+      // A saved return path can predate the current invitation. Never replay its campaign.
+      replaceLoginCampaign(query, hasCampaign(query) ? readLoginCampaign(params) : undefined);
+    }
+    returnTo = mergedHostReturnTo(target.pathname + target.search + target.hash, null);
+  }
+  params.set('returnTo', returnTo || '/');
   // Under the merged-site prefix the sign-in route lives below the auth prefix; returnTo stays an internal path.
   return publicUrl(`/auth/login?${params.toString()}`) + (attribution?.popup ? '' : guestLoginFragment(attribution?.entryId));
 }
@@ -103,10 +131,17 @@ export function navigateToHostedLogin(
   }
 }
 
-export async function startAccountLogin(attribution: EntryAttribution & { workType?: string; onAuthCancel?: () => void; onAuthSuccess?: () => void }): Promise<AccountSummary | undefined> {
+export async function startAccountLogin(
+  attribution: EntryAttribution & { workType?: string; onAuthCancel?: () => void; onAuthSuccess?: () => void },
+  // A composer that reports a modal open leaves the next provider click to the dialog.
+  onStart?: (opensModal: boolean) => void,
+): Promise<AccountSummary | undefined> {
   if (attribution.hookId !== 'studio_generate') clearGuestStudioAutoSubmit();
   const returnTo = currentReturnToPath();
-  if (!await resolvePendingCloudDisklessMode()) {
+  const cloud = await resolvePendingCloudDisklessMode();
+  const opensModal = Boolean(cloud && !isDesktopApp() && hostedPopupApi && hasEntitlementModalListeners() && !requiresInvitationRedirect());
+  onStart?.(opensModal);
+  if (!cloud) {
     return gatewayRequest<AccountSummary>('settings/account/login', 'POST', attribution);
   }
   if (isDesktopApp()) {
@@ -119,14 +154,14 @@ export async function startAccountLogin(attribution: EntryAttribution & { workTy
     }
     return;
   }
-  if (hostedPopupApi && hasEntitlementModalListeners()) {
+  if (opensModal) {
     openEntitlementModal({
       mode: 'guest', hookId: isEntitlementHookId(attribution.hookId) ? attribution.hookId : 'other_hook',
       entryId: attribution.entryId, returnTo,
       attribution: { studioId: attribution.studioId, workType: attribution.workType },
       ...(attribution.onAuthSuccess ? { onAuthSuccess: attribution.onAuthSuccess } : {}),
       ...(attribution.onAuthCancel ? { onAuthCancel: attribution.onAuthCancel } : {}),
-    }, { signInClickReported: true });
+    }, { signInClickReported: !onStart });
     return;
   }
   const loginUrl = buildLoginUrl(returnTo, attribution);

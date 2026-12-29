@@ -597,8 +597,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     const entryId = signInGateEntryIdRef.current ?? tracking.newTrackingId();
     const workType = draft.modality === 'video' ? 'motion' : draft.modality === 'image' ? 'design' : 'none';
     send('ui_click', { page_name: trackingPage, area: 'asset_create', element: 'sign_in', hook_id: hookId, entry_id: entryId, studio_id: effectiveStudioId, modality: draft.modality });
-    trackV2ElementClicked({ page: v2Page, scene: v2Scene, area: 'composer', element: 'sign_in', hook_id: 'onboarding_signin', entry_id: entryId }, { studio: effectiveStudioId, workType });
     await runGuestSignIn({
+      onStart: opensModal => trackV2ElementClicked({ page: v2Page, scene: v2Scene, area: 'composer', element: opensModal ? 'open_sign_in_modal' : 'sign_in', hook_id: 'onboarding_signin', entry_id: entryId }, { studio: effectiveStudioId, workType }),
       draftKey, shouldArm: promptReady && draft.references.length >= minimumReferences,
       armModelId: modelId || parameterModel?.id, hookId, entryId,
       studioId: effectiveStudioId, modality: draft.modality, workType,

@@ -17,8 +17,12 @@ export { ONETAP_ANCHOR_ID, ONETAP_DESKTOP_MIN_WIDTH, removeOneTapAnchor, syncOne
 import { clearPrivateSwrCache } from './swrCache';
 import { clearGuestStudioAutoSubmit } from './authRecoveryStore';
 import { trackMotion } from './tracking';
+import { readLoginCampaign } from './loginReferral';
 import { syncMotionTrackingIdentity } from './trackingIdentity';
-import { buildV2RequestHeaders, getOrCreateV2DeviceId, getV2ActivePageContext, isTrackingV2Active, readV2FirstTouch, readV2LastTouch, trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
+import {
+  buildV2RequestHeaders, captureVisitCampaign, getOrCreateV2DeviceId, getV2ActivePageContext, isTrackingV2Active,
+  isV2AttributionSuppressed, readV2FirstTouch, readV2LastTouch, readV2LoginAttribution, trackV2ElementClicked, trackV2ElementViewed,
+} from './trackingV2';
 import { readWorkspacePage } from './workspacePageRouting';
 import { ENTITLEMENT_MODAL_OPEN_EVENT, isEntitlementModalOpen } from './entitlementModalBus';
 import { resolveV2PageArrival } from '../router/routeRegistry';
@@ -66,7 +70,6 @@ type StoredAttribution = {
   utmCampaign?: string;
   utmContent?: string;
   utmTerm?: string;
-  referralCode?: string;
   landingPath?: string;
   odOrigin?: string;
   odEntryId?: string;
@@ -282,12 +285,6 @@ function parseStoredAttribution(raw: string | null): StoredAttribution {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     return {
-      utmSource: readCleanString(parsed.utmSource ?? parsed.utm_source),
-      utmMedium: readCleanString(parsed.utmMedium ?? parsed.utm_medium),
-      utmCampaign: readCleanString(parsed.utmCampaign ?? parsed.utm_campaign),
-      utmContent: readCleanString(parsed.utmContent ?? parsed.utm_content),
-      utmTerm: readCleanString(parsed.utmTerm ?? parsed.utm_term),
-      referralCode: readCleanString(parsed.referralCode ?? parsed.ref),
       landingPath: readCleanString(parsed.landingPath ?? parsed.landing_path),
       odOrigin: readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct),
       odEntryId: readCleanString(parsed.odEntryId ?? parsed.od_entry_id ?? parsed.entryId),
@@ -331,8 +328,6 @@ function parseOdAttrCookie(raw: string | null): StoredAttribution {
       ...(utmContent ? { utmContent } : {}),
       ...(utmTerm ? { utmTerm } : {}),
       ...(landingPath ? { landingPath } : {}),
-      // Only honor explicit referralCode in cookie (never `ref`, which is organic referrer host).
-      ...(readCleanString(parsed.referralCode) ? { referralCode: readCleanString(parsed.referralCode) } : {}),
       ...(readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct)
         ? { odOrigin: readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct) }
         : {}),
@@ -384,12 +379,7 @@ function readOdAttrCookie(): StoredAttribution {
 function readUrlAttribution(): StoredAttribution {
   if (typeof window === 'undefined') return {};
   const params = new URLSearchParams(window.location.search);
-  const utmSource = readCleanString(params.get('utm_source'));
-  const utmMedium = readCleanString(params.get('utm_medium'));
-  const utmCampaign = readCleanString(params.get('utm_campaign'));
-  const utmContent = readCleanString(params.get('utm_content'));
-  const utmTerm = readCleanString(params.get('utm_term'));
-  const referralCode = readCleanString(params.get('ref'));
+  const landing = readLoginCampaign(params);
   const odOrigin = readCleanString(params.get('od_origin'));
   const odEntryId = readCleanString(params.get('od_entry_id'));
   const odEntrySource = readCleanString(params.get('od_entry_source'));
@@ -398,12 +388,7 @@ function readUrlAttribution(): StoredAttribution {
   const odPlacementId = readCleanString(params.get('od_placement_id'));
   const odConversionSource = readCleanString(params.get('od_conversion_source'));
   const hasAny = Boolean(
-    utmSource ||
-      utmMedium ||
-      utmCampaign ||
-      utmContent ||
-      utmTerm ||
-      referralCode ||
+    landing ||
       odOrigin ||
       odEntryId ||
       odEntrySource ||
@@ -413,12 +398,6 @@ function readUrlAttribution(): StoredAttribution {
       odConversionSource,
   );
   return {
-    ...(utmSource ? { utmSource } : {}),
-    ...(utmMedium ? { utmMedium } : {}),
-    ...(utmCampaign ? { utmCampaign } : {}),
-    ...(utmContent ? { utmContent } : {}),
-    ...(utmTerm ? { utmTerm } : {}),
-    ...(referralCode ? { referralCode } : {}),
     ...(odOrigin ? { odOrigin } : {}),
     ...(odEntryId ? { odEntryId } : {}),
     ...(odEntrySource ? { odEntrySource } : {}),
@@ -430,52 +409,48 @@ function readUrlAttribution(): StoredAttribution {
   };
 }
 
-/**
- * Captures UTM / `ref` / `od_*` params from the current URL into localStorage so
- * subsequent in-app navigation before One Tap fires does not lose landing attribution.
- * The OpenDesign device ID (`od_device_id`) is never read or stored.
- */
+// Keep product entry metadata separate from the tab-local campaign used by all login methods.
 export function persistOneTapLandingAttribution(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || isV2AttributionSuppressed()) return;
+  const landing = readLoginCampaign(new URLSearchParams(window.location.search));
+  if (landing) captureVisitCampaign(landing);
   const fromUrl = readUrlAttribution();
   if (Object.values(fromUrl).every(v => v === undefined)) return;
   try {
     const existing = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
-    const merged: StoredAttribution = { ...existing, ...fromUrl };
-    window.localStorage.setItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY, JSON.stringify(merged));
+    window.localStorage.setItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY, JSON.stringify({ ...existing, ...fromUrl }));
   } catch {
     // Ignore storage unavailability.
   }
 }
 
-/**
- * Resolves attribution using strict priority:
- * 1. Current URL query parameters
- * 2. Persisted localStorage (`om_onetap_attribution_v1` / `od_attr`)
- * 3. `od_attr` cookie
- * No device ID is ever included.
- */
 export function collectOneTapAttribution() {
-  const fromUrl = readUrlAttribution();
+  const suppressed = isV2AttributionSuppressed();
+  const fromUrl = suppressed ? {} : readUrlAttribution();
   let fromStorage: StoredAttribution = {};
   let fromOdAttrStorage: StoredAttribution = {};
-  try {
-    fromStorage = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
-    fromOdAttrStorage = parseStoredAttribution(window.localStorage.getItem('od_attr'));
-  } catch {
-    // Ignore storage unavailability.
+  if (!suppressed) {
+    try {
+      fromStorage = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
+      fromOdAttrStorage = parseStoredAttribution(window.localStorage.getItem('od_attr'));
+    } catch {
+      // Ignore storage unavailability.
+    }
   }
-  const fromOdAttrCookie = readOdAttrCookie();
+  const fromOdAttrCookie = suppressed ? {} : readOdAttrCookie();
 
   const pick = <K extends keyof StoredAttribution>(key: K): string | undefined =>
     fromUrl[key] ?? fromStorage[key] ?? fromOdAttrStorage[key] ?? fromOdAttrCookie[key];
 
-  const utmSource = pick('utmSource');
-  const utmMedium = pick('utmMedium');
-  const utmCampaign = pick('utmCampaign');
-  const utmContent = pick('utmContent');
-  const utmTerm = pick('utmTerm');
-  const referralCode = pick('referralCode');
+  const campaign = suppressed ? {} : readV2LoginAttribution().campaign;
+  // Compact website cookies may describe an organic referrer. They never supply an invitation.
+  const fallback = !campaign && typeof window !== 'undefined' && !/^\/(?:studio\/)?agent\/?$/.test(window.location.pathname)
+    ? readLoginCampaign({
+        utm_source: fromOdAttrCookie.utmSource, utm_medium: fromOdAttrCookie.utmMedium,
+        utm_campaign: fromOdAttrCookie.utmCampaign, utm_content: fromOdAttrCookie.utmContent, utm_term: fromOdAttrCookie.utmTerm,
+      }) : undefined;
+  const { utm_source: utmSource, utm_medium: utmMedium, utm_campaign: utmCampaign,
+    utm_content: utmContent, utm_term: utmTerm, referral_code: referralCode, shareId, channel } = campaign ?? fallback ?? {};
   const landingPath =
     fromUrl.landingPath ??
     fromStorage.landingPath ??
@@ -520,7 +495,7 @@ export function collectOneTapAttribution() {
     ...(odEntry ? { odEntry } : {}),
   };
 
-  return { attribution, referralCode, utmSource, utmMedium, utmCampaign, utmContent, utmTerm };
+  return { attribution, referralCode, shareId, channel, utmSource, utmMedium, utmCampaign, utmContent, utmTerm };
 }
 
 export interface UseMotionGoogleOneTapOptions {
@@ -984,7 +959,7 @@ export function useMotionGoogleOneTap({
           });
 
           void (async () => {
-            const { attribution, referralCode, utmSource, utmMedium, utmCampaign, utmContent, utmTerm } =
+            const { attribution, referralCode, shareId, channel, utmSource, utmMedium, utmCampaign, utmContent, utmTerm } =
               collectOneTapAttribution();
 
             let exchangeOk: boolean;
@@ -1017,7 +992,7 @@ export function useMotionGoogleOneTap({
                   challengeId: challenge.challengeId,
                   idToken,
                   attribution,
-                  ...(referralCode ? { referralCode } : {}),
+                  ...(referralCode ? { referralCode, shareId, channel } : {}),
                   ...(v2Active
                     ? {
                         ...(v2DeviceId ? { deviceId: v2DeviceId } : {}),

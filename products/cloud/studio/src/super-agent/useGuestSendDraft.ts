@@ -20,6 +20,7 @@ export type GuestSendDraft = {
   text: string;
   example: boolean;
   gameTemplate: GameCard | null;
+  attachments?: readonly SuperAgentResourceAttachment[];
   templateAttachment?: SuperAgentResourceAttachment;
   instantHandoffRestore?: boolean;
   hiddenInstructions?: string;
@@ -40,6 +41,7 @@ export interface GuestSendDraftBuildInput {
   example?: boolean;
   exampleText?: string;
   gameTemplate: GameCard | null;
+  attachments?: readonly SuperAgentResourceAttachment[];
   templateAttachment?: SuperAgentResourceAttachment;
   instantHandoffRestore?: boolean;
   hiddenInstructions?: string;
@@ -54,11 +56,27 @@ export interface GuestSendDraftBuildInput {
   idempotencyKey?: string;
 }
 
+function publicAttachments(items?: readonly SuperAgentResourceAttachment[]) {
+  const result: SuperAgentResourceAttachment[] = [];
+  if (!Array.isArray(items)) return result;
+  for (const item of items) {
+    if (typeof item?.id !== 'string' || !item.id || typeof item.title !== 'string') continue;
+    const { id, kind, title, scenario } = item;
+    const catalogKit = kind === 'brand-kit' && /^catalog:.+/.test(id);
+    if (!catalogKit && !['skill', 'design-skill', 'design-template', 'motion-template'].includes(kind)) continue;
+    const design = kind === 'design-template' || kind === 'design-skill';
+    result.push({ id, kind, title, ...(design && typeof scenario === 'string' ? { scenario } : {}) });
+  }
+  return result;
+}
+
 export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
+  const attachments = publicAttachments(input.attachments);
   const draft: GuestSendDraft = {
     text: input.text,
     example: input.example ?? (Boolean(input.text.trim()) && input.exampleText === input.text),
     gameTemplate: input.gameTemplate,
+    ...(attachments.length ? { attachments } : {}),
     ...(input.templateAttachment ? { templateAttachment: input.templateAttachment } : {}),
     ...(input.instantHandoffRestore ? { instantHandoffRestore: true } : {}),
     ...(input.hiddenInstructions ? { hiddenInstructions: input.hiddenInstructions } : {}),
@@ -74,7 +92,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
   };
   const hasSavedDraft = Boolean(
-    draft.text.trim() || draft.gameTemplate || draft.templateAttachment || draft.projectStarterId || input.cloneUrl,
+    draft.text.trim() || draft.gameTemplate || draft.templateAttachment || draft.projectStarterId || input.cloneUrl || attachments.length,
   );
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
@@ -106,7 +124,9 @@ export function consumeGuestSendDraft(): GuestSendDraft | null {
     const saved = JSON.parse(raw) as GuestSendDraft | null;
     if (!saved || (saved.returnTo && !matchesAuthReturnPath(saved.returnTo))) return null;
     writeStorage('session', GUEST_SEND_DRAFT_KEY, null);
-    return typeof saved.text === 'string' ? saved : null;
+    if (typeof saved.text !== 'string') return null;
+    if (saved.attachments) saved.attachments = publicAttachments(saved.attachments);
+    return saved;
   } catch (error) {
     console.warn('[useGuestSendDraft] Could not restore the session draft', error instanceof Error ? error.name : 'UnknownError');
     return null;

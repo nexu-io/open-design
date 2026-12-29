@@ -20,7 +20,7 @@ import {
   type InstantStarterRunOrigin,
 } from './instantStarterPool';
 import { getHomePlaceholderPrompts, getStudioRandomInspirations } from './studioPromptStarters';
-import type { SuperAgentChat } from '../../../shared/super-agent';
+import type { SuperAgentChat, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 
 const cloudState = vi.hoisted(() => ({ guest: true }));
 vi.mock('../utils/cloudRuntime', async importOriginal => ({
@@ -28,7 +28,7 @@ vi.mock('../utils/cloudRuntime', async importOriginal => ({
   useIsKnownCloudGuest: () => cloudState.guest,
 }));
 
-const startAccountLogin = vi.hoisted(() => vi.fn(async () => undefined));
+const startAccountLogin = vi.hoisted(() => vi.fn<typeof import('../motion/accountLogin').startAccountLogin>(async () => undefined));
 vi.mock('../motion/accountLogin', () => ({ startAccountLogin }));
 
 vi.mock('../motion/tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
@@ -72,6 +72,7 @@ afterEach(() => {
 
 function renderStream(opts?: {
   chat?: SuperAgentChat | null;
+  attachments?: SuperAgentResourceAttachment[];
   draftSeedText?: string;
   onRunInstantStarter?: (promptText: string, match: InstantStarterMatch, origin?: InstantStarterRunOrigin) => void;
   onResolveInstantHandoff?: (input: { choiceOptionId?: string; customFollowUpText?: string }) => InstantStarterHandoff | null;
@@ -93,7 +94,7 @@ function renderStream(opts?: {
           sidebarOpen={false}
           viewerOpen={false}
           counts={null}
-          attachments={[]}
+          attachments={opts?.attachments ?? []}
           {...(opts?.draftSeedText !== undefined ? { draftSeed: { id: 1, text: opts.draftSeedText } } : {})}
           agents={[]}
           selection={{ engine: 'codex', model: 'default', reasoning: 'default' }}
@@ -126,6 +127,24 @@ function renderStream(opts?: {
 }
 
 describe('instant starter Tracking v2 funnel', () => {
+  it('pairs a manual Agent prompt with direct sign-in when no modal host is mounted', async () => {
+    renderStream({ draftSeedText: 'Explain my project structure' });
+    await flush();
+    await act(async () => { container!.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click(); });
+    await flush();
+
+    expect(startAccountLogin).toHaveBeenCalledExactlyOnceWith({
+      hookId: 'studio_generate', entryId: expect.any(String),
+    });
+    expect(trackV2ElementClicked).toHaveBeenCalledExactlyOnceWith({
+      page: 'chat',
+      area: 'composer',
+      element: 'sign_in',
+      hook_id: 'onboarding_signin',
+      entry_id: startAccountLogin.mock.calls[0][0].entryId,
+    }, { studio: 'super_agent', workType: 'none' });
+  });
+
   it('tracks placeholder exposure, random pick, and unmodified 0-token send with paired entry_id without firing sign_in', async () => {
     const onRunInstantStarter = vi.fn();
     renderStream({ onRunInstantStarter });
@@ -209,8 +228,10 @@ describe('instant starter Tracking v2 funnel', () => {
     const unsubscribe = subscribeEntitlementModal(req => modalRequests.push(req));
 
     try {
+      const skill = { kind: 'skill', id: 'library:slides', title: 'Slides' } as const;
       renderStream({
         chat: previewChat,
+        attachments: [skill, { kind: 'asset', id: 'private', title: 'Private asset' }],
         draftSeedText: 'Swap in my SaaS metrics',
         onResolveInstantHandoff: input => ({
           ...resolveInstantStarterHandoff({ match, isZh: false, ...input }),
@@ -247,11 +268,15 @@ describe('instant starter Tracking v2 funnel', () => {
       // Must NOT double-report composer / sign_in for the same click
       expect(
         trackV2ElementClicked.mock.calls.filter(
-          ([props]) => (props as Record<string, unknown>).element === 'sign_in',
+          ([props]) => ['sign_in', 'open_sign_in_modal'].includes(String((props as Record<string, unknown>).element)),
         ),
       ).toHaveLength(0);
       // Must forward the exact paired entryId + templateId into EntitlementModal for AMR signin_finished attribution
       expect(modalRequests).toHaveLength(1);
+      const saved = JSON.parse(safeSessionStorage()!.getItem('om:sa-guest-send-draft')!);
+      expect(saved).toMatchObject({ attachments: [skill], instantHandoffRestore: true, idempotencyKey: pairedEntryId });
+      expect(saved.attachments).toEqual([skill]);
+      expect(saved.autoSend).not.toBe(true);
       expect(modalRequests[0]).toMatchObject({
         mode: 'guest',
         hookId: 'studio_generate',

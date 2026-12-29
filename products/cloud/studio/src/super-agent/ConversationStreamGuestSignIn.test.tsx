@@ -11,6 +11,8 @@ import { I18nProvider } from '../i18n/I18n';
 import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
 import type { GameCard } from '../../../shared/game-contract';
+import { captureGuestComposerEvents } from '../motion/guestComposerTrackingTestUtils';
+import { EntitlementModalHost, preloadEntitlementPromoModal } from '../motion/EntitlementModalHost';
 import { ConversationStream, type AgentSelection } from './ConversationStream';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
@@ -25,15 +27,11 @@ vi.mock('../utils/cloudRuntime', async importOriginal => ({
 }));
 
 const startAccountLogin = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock('../motion/accountLogin', () => ({ startAccountLogin }));
-
-vi.mock('../motion/tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
-const trackV2ElementClicked = vi.hoisted(() => vi.fn(() => 'queued'));
-vi.mock('../motion/trackingV2', async importOriginal => ({
-  ...(await importOriginal<typeof import('../motion/trackingV2')>()),
-  trackV2ElementClicked,
+vi.mock('../motion/accountLogin', async original => ({
+  ...await original<typeof import('../motion/accountLogin')>(), startAccountLogin,
 }));
 
+vi.mock('../motion/tracking', () => ({ isBrowserTrackingSuppressed: () => false, trackMotion: vi.fn(async () => 'queued') }));
 const DRAFT_KEY = 'om:sa-guest-send-draft';
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -48,7 +46,6 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', NearScreenIntersectionObserver);
   cloudState.guest = true;
   startAccountLogin.mockClear();
-  trackV2ElementClicked.mockClear();
   setPrivateSwrIdentity(null);
   safeLocalStorage()?.clear();
   sessionStorage.clear();
@@ -61,6 +58,7 @@ afterEach(() => {
   root = null;
   container?.remove();
   container = null;
+  document.querySelector('meta[name="openmotion-auth"]')?.remove();
   vi.unstubAllGlobals();
 });
 
@@ -124,9 +122,11 @@ function render(
   return { onSend };
 }
 
+const starterView = { event_name: 'element_viewed', properties: { element: 'starter_prompt' } };
 const sendButton = () => container!.querySelector<HTMLButtonElement>('.om-sa-send-btn');
 
 it('lets a cloud guest press send to sign in, keeping the prompt for the return trip', async () => {
+  const events = captureGuestComposerEvents();
   const { onSend } = render('Make a game like Turbo Kart');
   await flush();
   const button = sendButton()!;
@@ -140,16 +140,13 @@ it('lets a cloud guest press send to sign in, keeping the prompt for the return 
   expect(startAccountLogin).toHaveBeenCalledTimes(1);
   expect(startAccountLogin).toHaveBeenCalledWith(expect.objectContaining({ hookId: 'studio_generate', studioId: 'game' }));
   const loginArgs = startAccountLogin.mock.calls[0]?.[0] as { entryId?: string } | undefined;
-  expect(trackV2ElementClicked).toHaveBeenCalledWith(
-    {
-      page: 'chat',
-      area: 'composer',
-      element: 'sign_in',
-      hook_id: 'onboarding_signin',
-      entry_id: loginArgs?.entryId,
+  expect(await events()).toMatchObject([starterView, {
+    event_name: 'element_clicked', studio: 'game', work_type: 'game',
+    properties: {
+      page: 'chat', area: 'composer', element: 'sign_in',
+      hook_id: 'onboarding_signin', entry_id: loginArgs?.entryId,
     },
-    { studio: 'game', workType: 'game' },
-  );
+  }]);
   expect(onSend).not.toHaveBeenCalled();
   expect(JSON.parse(sessionStorage.getItem(DRAFT_KEY)!)).toMatchObject({ text: 'Make a game like Turbo Kart', example: false });
 });
@@ -313,13 +310,62 @@ it('shows cloud models to a cloud guest while still triggering sign-in on send b
   expect(onSend).not.toHaveBeenCalled();
 });
 
-it('opens the guest onboarding modal instead of redirecting directly when the modal host is mounted (OPEND-6463 / OPEND-9112)', async () => {
+it.each(['direct', 'embedded', 'invited'] as const)('classifies a single send click with the real host (%s)', async mode => {
+  const embedded = mode === 'embedded';
+  const hosted = await import('../utils/hostedPopup');
+  const api = vi.spyOn(hosted, 'hostedPopupApi', 'get').mockReturnValue(mode === 'invited' ? 'https://accounts.example.test' : null);
+  const original = location.href;
+  if (mode === 'invited') history.replaceState(null, '', '/agent?ref=guest_invite');
+  const events = captureGuestComposerEvents();
+  const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
+  const host = createRoot(document.createElement('div'));
+  const meta = document.createElement('meta');
+  meta.name = 'openmotion-auth';
+  if (embedded) meta.dataset.embeddedAuth = '1';
+  document.head.append(meta);
+  try {
+    await preloadEntitlementPromoModal();
+    await act(async () => host.render(<I18nProvider initialLocale="en"><EntitlementModalHost /></I18nProvider>));
+    render('Build a cozy island farming game');
+    await flush();
+    await act(async () => sendButton()!.click());
+    const packets = await events(true);
+    const gate = packets.find(p => p.event_name === 'element_viewed' && p.properties.area === 'entitlement_gate');
+    expect(gate?.properties.entry_id).toBeTruthy();
+    expect(assign).toHaveBeenCalledTimes(embedded ? 0 : 1);
+    if (mode === 'invited') {
+      const login = new URL(String(assign.mock.calls[0][0]), location.origin);
+      expect(login.pathname).toBe('/auth/login');
+      expect(login.searchParams.get('ref')).toBe('guest_invite');
+      expect(login.searchParams.get('entry_id')).toBe(gate!.properties.entry_id);
+      expect(login.searchParams.has('popup')).toBe(false);
+    }
+    expect(packets.filter(p => p.event_name === 'element_clicked')).toMatchObject([{
+      properties: { area: 'composer', element: embedded ? 'open_sign_in_modal' : 'sign_in', entry_id: gate!.properties.entry_id },
+    }]);
+  } finally {
+    act(() => host.unmount());
+    history.replaceState(null, '', original);
+    api.mockRestore();
+    meta.remove();
+    assign.mockRestore();
+  }
+});
+
+it.each(['button', 'Enter'])('reports one guest modal request on %s when the modal host is mounted (OPEND-6463)', async action => {
+  const events = captureGuestComposerEvents();
+  document.head.insertAdjacentHTML('beforeend', '<meta name="openmotion-auth" data-embedded-auth="1">');
   const modalRequests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(req => modalRequests.push(req));
   try {
     const { onSend } = render('Build a cozy island farming game');
     await flush();
-    await act(async () => { sendButton()!.click(); });
+    await act(async () => {
+      if (action === 'button') sendButton()!.click();
+      else container!.querySelector('.om-sa-composer-editor')!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+    });
     await flush();
 
     expect(startAccountLogin).not.toHaveBeenCalled();
@@ -337,6 +383,13 @@ it('opens the guest onboarding modal instead of redirecting directly when the mo
       autoSend: true,
     });
     expect(immediate.idempotencyKey).toBeTruthy();
+    expect(await events()).toMatchObject([starterView, {
+      event_name: 'element_clicked', studio: 'game', work_type: 'game',
+      properties: {
+        page: 'chat', area: 'composer', element: 'open_sign_in_modal',
+        hook_id: 'onboarding_signin', entry_id: modalRequests[0].entryId,
+      },
+    }]);
     expect(modalRequests[0].preferPopup).toBeFalsy();
     expect(typeof modalRequests[0].onAuthSuccess).toBe('function');
     // The confirmation keeps the draft persisted before document navigation too.
@@ -638,12 +691,22 @@ it.each(['popup', 'redirect'])('keeps the Motion prompt after %s sign-in and wai
   const requests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
   try {
+    document.head.insertAdjacentHTML('beforeend', '<meta name="openmotion-auth" data-embedded-auth="1">');
     const prompt = '让耳机缓缓旋转，柔光扫过金属外壳。';
+    const events = captureGuestComposerEvents();
     const guest = render(prompt, undefined, { mode: 'motion', key: 1 });
     await flush();
     await act(async () => { sendButton()!.click(); });
     expect(guest.onSend).not.toHaveBeenCalled();
     expect(requests[0]).toMatchObject({ mode: 'guest', preferPopup: true });
+    expect(await events()).toMatchObject([
+      starterView,
+      { event_name: 'element_clicked', studio: 'motion', properties: { element: 'send_button' } },
+      {
+        event_name: 'element_clicked',
+        properties: { element: 'open_sign_in_modal', hook_id: 'onboarding_signin', entry_id: requests[0].entryId },
+      },
+    ]);
     if (flow === 'redirect') {
       requests[0].onBeforeAuthRedirect?.();
       expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: prompt, modeId: 'motion' });
