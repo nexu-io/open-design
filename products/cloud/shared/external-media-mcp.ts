@@ -1,5 +1,7 @@
 export const settledAudioInstruction = 'A failed or cancelled Cloud audio task with audio_outcome_unknown and no pending save is terminal (remoteTerminal=true, retryable=false). Do not resume or poll it again. The resume action returns HTTP 409 and Studio no longer offers “Check original task”.';
 export const cloudAudioRecovery = `${settledAudioInstruction} If savePending is true, use retry_save to save the existing output. Generating again requires approval for a new paid request.`;
+// Hosted tools/list has a 28 KB budget, so the media tool carries only this short form.
+export const settledAudioToolNote = 'audio_outcome_unknown without savePending is final (remoteTerminal=true, retryable=false). Never resume or poll it. With savePending, use retry_save.';
 export const cloudAudioRecoveryFaq = ['Can I resume a Cloud audio task with an unknown result?', cloudAudioRecovery] as const;
 
 const mediaBatchGuidance = 'Check job.state and job.errorCode before starting another batch. On error.stopBatch=true or insufficient_balance in error.code or job.errorCode, stop submitting new jobs. Keep tracking jobs already submitted. Do not retry automatically. Ask the user to check available credits. Only after the user confirms they want to try again, submit a new generation with a new requestId. Reusing the original requestId returns the failed job.';
@@ -20,7 +22,7 @@ export const externalMediaTools = [
       'mode', 'audioKind', 'prompt', 'name', 'parameters', 'references', 'requireSignupGrant', 'offset', 'limit'],
   },
 ].map(tool => tool.actions.includes('generate')
-  ? { ...tool, description: `${tool.description} ${cloudAudioRecovery} ${mediaBatchGuidance}` }
+  ? { ...tool, description: `${tool.description} ${settledAudioToolNote} ${mediaBatchGuidance}` }
   : tool);
 
 export const signupCreditLimit = 'Signup limits also apply when requireSignupGrant is omitted.';
