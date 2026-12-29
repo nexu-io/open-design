@@ -173,7 +173,7 @@ export function CreativeWorkspace({ destination, soundTab, studioTab, communityH
         modality: 'audio',
         prompt,
         references: previous?.references ?? [],
-        ...(modelId && resolvedTab === targetTab ? { preferredModel: modelId, model: undefined, parameters: undefined } : {}),
+        ...(modelId && resolvedTab === targetTab ? { preferredModel: modelId, model: undefined, parameters: undefined, chosenParameterKeys: undefined } : {}),
       };
       drafts.current.set(key, draft);
       savePersistedStudioDraft(key, draft);

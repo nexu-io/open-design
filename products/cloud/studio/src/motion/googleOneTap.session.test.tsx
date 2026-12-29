@@ -26,8 +26,9 @@ const prompt = vi.fn(() => { visible = true; });
 const cancel = vi.fn(() => { visible = false; });
 const exchange = vi.fn();
 const summary = vi.fn();
+const website = vi.fn(async () => Response.json({ current: null }));
 const session = vi.fn(async () => Response.json({ authenticated: false }));
-const challenge = vi.fn(async () => Response.json({ challengeId: 'test', nonce: 'test', clientId: 'test' }));
+const challenge = vi.fn(async () => Response.json({ challengeId: 'test', nonce: 'test', clientId: 'test', expiresAt: new Date(Date.now() + 900_000).toISOString() }));
 const signedIn = { authenticated: true, user: { id: 'A', displayName: 'A' } };
 const age = () => 3000;
 
@@ -69,12 +70,14 @@ beforeEach(() => {
   resetAccountSummaryCacheForTest();
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('guest');
+  document.head.insertAdjacentHTML('beforeend', '<meta name="openmotion-auth" content="guest" data-one-tap-account-origin="https://account.example.test">');
   visible = false;
   window.google = { accounts: { id: {
     initialize(config) { callback = config.callback; }, prompt, cancel,
   } } };
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (String(url).includes('account/summary')) return summary();
+    if (url === 'https://account.example.test/api/auth/account/resolve') return website();
     if (url === '/auth/session') return session();
     if (url === '/auth/one-tap/challenge') return challenge();
     if (url === '/auth/one-tap') {
@@ -91,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.replaceChildren();
+  document.querySelector('meta[data-one-tap-account-origin]')?.remove();
   resetOneTapStateForTests();
   resetOdSilentSignInForTest();
   resetAccountSummaryCacheForTest();
@@ -172,12 +176,121 @@ it('releases a failed confirmation without treating an unknown session as a gues
   expect(prompt).not.toHaveBeenCalled();
 });
 
-it('waits for the iframe timeout and then prompts immediately for a guest', async () => {
+it('bounds silent sign-in for a fresh guest without prompting while the frame is pending', async () => {
+  await act(async () => root.render(<Hosted />));
+  await act(async () => vi.advanceTimersByTimeAsync(1499));
+  expect(prompt).not.toHaveBeenCalled();
+  await act(async () => vi.advanceTimersByTimeAsync(501));
+  expect(document.querySelector('iframe')).toBeNull();
+  expect(prompt).toHaveBeenCalledOnce();
+});
+
+it.each(['active', 'offline', 'invalid', 'unknown'] as const)('preserves the full sync window for a markerless %s site session', async state => {
+  if (state === 'active') website.mockResolvedValueOnce(Response.json({ current: { appUserId: 'A', sessionId: 'session' } }));
+  if (state === 'offline') website.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  if (state === 'invalid') website.mockResolvedValueOnce(Response.json({}));
+  if (state === 'unknown') document.querySelector('meta[data-one-tap-account-origin]')?.remove();
+  await act(async () => root.render(<Hosted />));
+  await act(async () => vi.advanceTimersByTimeAsync(2900));
+  expect(prompt).not.toHaveBeenCalled();
+  const frame = document.querySelector('iframe')!;
+  expect(frame).not.toBeNull();
+  summary.mockResolvedValueOnce(Response.json(signedIn));
+  Object.defineProperty(frame, 'contentWindow', { value: { location: { pathname: '/auth/silent-complete', search: '' } } });
+  await act(async () => { frame.dispatchEvent(new Event('load')); });
+  expect(document.body.textContent).toBe('signed-in');
+  expect(challenge).not.toHaveBeenCalled();
+});
+
+it('cancels the expired prompt and ignores late credentials even with a skewed clock', async () => {
+  vi.spyOn(odSilentSignInFrame, 'run').mockResolvedValue(false);
+  const serverNow = Date.parse('2035-01-01T00:00:00Z');
+  challenge.mockResolvedValueOnce(Response.json({
+    challengeId: 'test', nonce: 'test', clientId: 'test', expiresAt: new Date(serverNow + 900_000).toISOString(),
+  }, { headers: { Date: new Date(serverNow).toUTCString() } }));
+  await act(async () => root.render(<Hosted />));
+  await act(async () => vi.advanceTimersByTimeAsync(840_000));
+  expect(visible).toBe(true);
+  await act(async () => vi.advanceTimersByTimeAsync(60_001));
+  expect(visible).toBe(false);
+  await act(async () => callback({ credential: 'late' }));
+  expect(exchange).not.toHaveBeenCalled();
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
+it('uses server time when the client is ahead and clears the deadline on pagehide', async () => {
+  vi.spyOn(odSilentSignInFrame, 'run').mockResolvedValue(false);
+  const serverNow = Date.parse('2020-01-01T00:00:00Z');
+  challenge.mockResolvedValueOnce(Response.json({
+    challengeId: 'short', nonce: 'test', clientId: 'test', expiresAt: new Date(serverNow + 20_000).toISOString(),
+  }, { headers: { Date: new Date(serverNow).toUTCString() } }));
+  await act(async () => root.render(<Hosted />));
+  expect(visible).toBe(true);
+  const timers = vi.getTimerCount();
+  await act(async () => { document.body.dispatchEvent(new PageTransitionEvent('pagehide', { bubbles: true })); });
+  expect(vi.getTimerCount()).toBeLessThan(timers);
+  await act(async () => vi.advanceTimersByTimeAsync(20_000));
+  expect(cancel).toHaveBeenCalledOnce();
+  await act(async () => callback({ credential: 'late' }));
+  expect(exchange).not.toHaveBeenCalled();
+});
+
+it('checks expiry again after a pending session probe even when timers have not fired', async () => {
+  vi.spyOn(odSilentSignInFrame, 'run').mockResolvedValue(false);
+  const probe = Promise.withResolvers<Response>();
+  session.mockReturnValueOnce(probe.promise);
+  await act(async () => root.render(<Hosted />));
+  await act(async () => callback({ credential: 'fixture' }));
+  vi.setSystemTime(Date.now() + 901_000);
+  await act(async () => probe.resolve(Response.json({ authenticated: false })));
+  expect(exchange).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['local', 'om:account-change'], ['local', 'om:swr:v1:private-scope'], ['local', 'od-first-login-menu:prior'],
+  ['local', 'od.session.lastAccount.v1'], ['session', 'openmotion.auth.had-session.v1'], ['session', 'od-cloud-accepted-account'],
+])('keeps the full iframe timeout with a %s marker %s', async (storage, key) => {
+  (storage === 'local' ? safeLocalStorage() : safeSessionStorage())?.setItem(key, '1');
   await act(async () => root.render(<Hosted />));
   await act(async () => vi.advanceTimersByTimeAsync(OD_SILENT_SIGNIN_TIMEOUT_MS - 1));
   expect(prompt).not.toHaveBeenCalled();
+  expect(website).not.toHaveBeenCalled();
   await act(async () => vi.advanceTimersByTimeAsync(1));
   expect(prompt).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the full window when storage cannot be read', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+  await act(async () => root.render(<Hosted />));
+  await act(async () => vi.advanceTimersByTimeAsync(2000));
+  expect(prompt).not.toHaveBeenCalled();
+  expect(document.querySelector('iframe')).not.toBeNull();
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(document.querySelector('iframe')).toBeNull();
+});
+
+it('ignores a duplicate credential and lets an accepted exchange finish after expiry', async () => {
+  vi.spyOn(odSilentSignInFrame, 'run').mockResolvedValue(false);
+  const response = Promise.withResolvers<Response>();
+  const originalFetch = window.fetch;
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url !== '/auth/one-tap') return originalFetch(url);
+    exchange();
+    return response.promise;
+  });
+  await act(async () => root.render(<Hosted />));
+  // Cross the binding deadline while staying within the exchange request timeout.
+  await act(async () => vi.advanceTimersByTimeAsync(899_000));
+  await act(async () => {
+    callback({ credential: 'first' });
+    callback({ credential: 'duplicate' });
+  });
+  expect(exchange).toHaveBeenCalledOnce();
+  await act(async () => vi.advanceTimersByTimeAsync(1_001));
+  expect(cancel).not.toHaveBeenCalled();
+  summary.mockResolvedValueOnce(Response.json(signedIn));
+  await act(async () => response.resolve(Response.json({ authenticated: true, planTier: 'plus' })));
+  expect(document.body.textContent).toBe('signed-in');
 });
 
 it('does not prompt on the outgoing legacy handoff page and recovers after abandoned navigation', async () => {
