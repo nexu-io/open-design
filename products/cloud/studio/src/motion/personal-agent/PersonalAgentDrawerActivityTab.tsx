@@ -62,15 +62,32 @@ export function PersonalAgentDrawerActivityTab({
     [t],
   );
 
-  const unifiedActivities = useMemo(() => {
+  const { unifiedActivities, liveIds } = useMemo(() => {
     const base = state?.activities ?? [];
-    const seenChatIds = new Set<string>();
+    // Only the newest task row represents the live session. Preserve older
+    // activity history and unrelated events that reference the same chat.
+    const latest = new Map<string, PersonalAgentActivityItem>();
     for (const item of base) {
-      if (item.chatId) seenChatIds.add(item.chatId);
+      if (!item.chatId || !['session', 'channel', 'task'].includes(item.kind)) continue;
+      const prior = latest.get(item.chatId);
+      if (!prior || Date.parse(item.updatedAt) > Date.parse(prior.updatedAt)) latest.set(item.chatId, item);
     }
-    const merged: PersonalAgentActivityItem[] = [...base];
+    const liveIds = new Set(Array.from(latest.values(), item => item.id));
+    const seenChatIds = new Set(base.map(item => item.chatId));
+    const merged: PersonalAgentActivityItem[] = base.map(item => {
+      if (!item.chatId || latest.get(item.chatId) !== item) return item;
+      const session = sessionById.get(item.chatId);
+      if (!session || Date.parse(session.updatedAt) <= Date.parse(item.updatedAt)) return item;
+      return {
+        ...item,
+        updatedAt: session.updatedAt,
+        title: session.title || item.title,
+        summary: session.previewText || item.summary,
+      };
+    });
     for (const s of state?.sessions ?? []) {
       if (seenChatIds.has(s.chatId)) continue;
+      liveIds.add(`session:${s.chatId}`);
       merged.push({
         id: `session:${s.chatId}`,
         kind: 'session',
@@ -81,7 +98,7 @@ export function PersonalAgentDrawerActivityTab({
             ? 'in_progress'
             : s.state === 'waiting'
               ? 'waiting'
-              : s.state === 'failed'
+              : s.state === 'failed' || s.state === 'cancelled'
                 ? 'failed'
                 : 'completed',
         chatId: s.chatId,
@@ -89,12 +106,13 @@ export function PersonalAgentDrawerActivityTab({
         updatedAt: s.updatedAt,
       });
     }
-    return merged.sort((a, b) => {
+    merged.sort((a, b) => {
       const ta = Date.parse(a.updatedAt);
       const tb = Date.parse(b.updatedAt);
       return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
     });
-  }, [state?.activities, state?.sessions]);
+    return { unifiedActivities: merged, liveIds };
+  }, [state?.activities, state?.sessions, sessionById]);
 
   const presetSchedulesByTitle = useMemo(() => {
     const map = new Map<string, { presetId: string; cadence: 'once' | 'hourly' | 'daily' | 'weekly'; scheduleLabel: string }>();
@@ -124,13 +142,17 @@ export function PersonalAgentDrawerActivityTab({
 
   const resolveActivityDisplay = useMemo(() => {
     return (item: PersonalAgentActivityItem) => {
-      const session = item.chatId ? sessionById.get(item.chatId) : undefined;
+      const session = item.chatId && (liveIds.has(item.id) || item.kind === 'schedule') ? sessionById.get(item.chatId) : undefined;
       const effectiveStatus: PersonalAgentActivityItem['status'] =
         (session?.pendingApprovalCount ?? 0) > 0
           ? 'waiting'
-          : session?.state === 'running'
-            ? 'in_progress'
-            : item.status;
+          : session?.state === 'waiting'
+            ? 'waiting'
+            : session?.state === 'failed' || session?.state === 'cancelled'
+              ? 'failed'
+              : session?.state === 'running'
+                ? 'in_progress'
+                : item.status;
       const originLabel = item.platform
         ? (channelNameByPlatform.get(item.platform) ?? item.platform)
         : undefined;
@@ -148,7 +170,7 @@ export function PersonalAgentDrawerActivityTab({
         ? localizeScheduleLabel(rawSummary, t, matchedPresetSched ?? matchedSched)
         : rawSummary;
       const summaryText = localizedSummary === 'Running in background…' ? '' : cleanActivitySummary(localizedSummary);
-      const statusText = t(activityStatusLabel(effectiveStatus));
+      const statusText = t(session?.state === 'cancelled' ? 'Cancelled' : activityStatusLabel(effectiveStatus));
       return {
         session,
         effectiveStatus,
@@ -158,7 +180,7 @@ export function PersonalAgentDrawerActivityTab({
         statusText,
       };
     };
-  }, [channelNameByPlatform, presetSchedulesByTitle, scheduleByTitle, sessionById, t]);
+  }, [channelNameByPlatform, liveIds, presetSchedulesByTitle, scheduleByTitle, sessionById, t]);
 
   const filteredActivities = useMemo(() => {
     const q = activitySearch.trim().toLowerCase();
@@ -168,6 +190,7 @@ export function PersonalAgentDrawerActivityTab({
       return (
         item.title.toLowerCase().includes(q)
         || display.displayTitle.toLowerCase().includes(q)
+        || (display.session?.title.toLowerCase().includes(q) ?? false)
         || (item.summary?.toLowerCase().includes(q) ?? false)
         || display.summaryText.toLowerCase().includes(q)
         || display.statusText.toLowerCase().includes(q)
