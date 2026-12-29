@@ -492,3 +492,20 @@ test('signup credit instructions use the hosted grant-only option and cover reco
     }
   }
 });
+
+test('hosted MCP describes image upload actions, recovery and a localized starter', async () => {
+  const { hostedImageUpload } = await import('../studio/src/motion/mcpCapabilities.ts');
+  const { hostedOpenGameTools } = await import('../shared/integration.ts');
+  const { imageUploadActions } = await import('../shared/mcp-image-upload.ts');
+  const tool = hostedOpenGameTools.find(tool => tool.name === hostedImageUpload.tools[0]);
+  assert.ok(tool && 'actions' in tool);
+  for (const action of imageUploadActions) assert.ok(tool.actions.includes(action));
+  assert.match(tool.description, /sandbox.*assets:write/);
+  const copy = JSON.parse(readFileSync(new URL('../studio/src/i18n/mcp-image-upload.json', import.meta.url), 'utf8'));
+  for (const locale of NON_ENGLISH_LOCALES) {
+    const messages = copy[locale];
+    assert.ok(messages[hostedImageUpload.title], locale);
+    assert.match(messages[hostedImageUpload.prompt], /cover\.png.*assetId.*versionId/);
+    assert.match(messages[hostedImageUpload.description], /16 MiB.*assets:write.*Codex/);
+  }
+});

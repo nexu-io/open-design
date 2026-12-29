@@ -457,8 +457,8 @@ export function setupPrompt(
     }
     if (isHostedOpenDesignIntegration(info)) {
       return locale === 'zh-CN'
-        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use 的 models 操作验证连接。等我给出要求后再生成素材。`
-        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Wait for my request before generating media.`;
+        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use 的 models 操作验证连接。上传本地图片需要 assets:write，旧连接可重新授权。等我给出要求后再生成素材。`
+        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Local image uploads require assets:write. Reauthorize older connections for uploads. Wait for my request before generating media.`;
     }
     if (locale === 'zh-CN') {
       const lines = [

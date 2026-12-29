@@ -1,3 +1,4 @@
+import { verifyUploadedImage } from './verify-uploaded-image.ts';
 import type { BlobScope } from '../contracts/storage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
@@ -1964,6 +1965,15 @@ export async function handleUploadCommitJob(
       throw new CloudError('INVALID_ARGUMENT', 'Uploaded object SHA-256 does not match expectedSha256', {
         status: 400,
       });
+    }
+
+    if (ticket.resultPayload?.mcpImage === true) {
+      try {
+        await verifyUploadedImage(stagedFilePath, streamed.bytes, ticket);
+      } catch (error) {
+        await deps.storage.deleteObject(stagingKey).catch(() => {});
+        throw error;
+      }
     }
 
     let licenseBuffer: Buffer | null = null;

@@ -375,6 +375,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     ['Build and preview a design', 'Create a clean product launch landing page in Design Studio. Save it and open its private preview. If you can’t open my browser, give me a clickable Studio link.'],
     ['Build and preview a playable game', 'Make a game where I catch falling stars. Save it and open its private preview in Game Studio. If you can’t open my browser, give me a clickable Studio link.'],
     ['Share a saved project', 'Publish the saved design or game version I selected and give me a public link anyone can view without signing in.'],
+    ['Upload a local image', 'Upload my local cover.png to workspace Assets and return its assetId and versionId.'],
     ['Generate visual assets', 'List available image models, then generate a clean editorial hero visual and save it to my workspace Assets.'],
   ] as const;
 
@@ -438,6 +439,9 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(faq?.textContent).toContain('open your project in OpenDesign Studio and review the current save on the right');
     expect(faq?.textContent).toContain('If your Agent cannot open a browser, it gives you a clickable Studio link');
     expect(faq?.textContent).toContain('Saving and previewing are private');
+    expect(faq?.textContent).toContain('assets:write');
+    expect(faq?.textContent).toContain('16 MiB');
+    expect(faq?.textContent).toContain('confirm_upload');
     expect(faq?.textContent).toContain('check or retrieve saved results in Assets');
     expect(faq?.textContent).not.toContain('pause the batch');
     expect(faq?.textContent).toContain('anyone with the link can open it without signing in');

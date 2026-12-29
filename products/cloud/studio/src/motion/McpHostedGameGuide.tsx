@@ -3,12 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { hostedOpenGameTools } from '../../../shared/integration';
 import { useI18n } from '../i18n/I18n';
 import { RiArrowDownSLine, RiFileCopyLine } from 'open-design-ui/icons';
+import { hostedImageUpload } from './mcpCapabilities';
 
 const starters = [
   { capability: 'private-design', tools: ['opendesign_project_write', 'opendesign_project_read', 'opendesign_file_write'], title: 'Build and preview a design', prompt: 'Create a clean product launch landing page in Design Studio. Save it and open its private preview. If you can’t open my browser, give me a clickable Studio link.' },
   { capability: 'private-game', tools: ['opendesign_project_write', 'opendesign_project_read', 'opendesign_file_write'], title: 'Build and preview a playable game', prompt: 'Make a game where I catch falling stars. Save it and open its private preview in Game Studio. If you can’t open my browser, give me a clickable Studio link.' },
   { capability: 'share-project', tools: ['opendesign_project_read', 'opendesign_present'], title: 'Share a saved project', prompt: 'Publish the saved design or game version I selected and give me a public link anyone can view without signing in.' },
   { capability: 'openmotion_assets_use', tools: ['openmotion_media_use', 'openmotion_assets_use'], title: 'Generate visual assets', prompt: 'List available image models, then generate a clean editorial hero visual and save it to my workspace Assets.' },
+  hostedImageUpload,
 ];
 
 export function McpHostedGameSteps({ agent, children, tools, enabled, onCopy }: {
@@ -64,6 +66,7 @@ export function McpHostedGameFaq({ tools, onOpen }: { tools: Set<string>; onOpen
           <details className="om-mcp-faq-acc" onToggle={event => { if (event.currentTarget.open) onOpen(2); }}>
             <summary>{t('What if my Agent cannot connect?')}<RiArrowDownSLine size={18} aria-hidden="true" /></summary>
             <p className="om-mcp-faq-ans">{t('Check the MCP address, sign in to the correct workspace with OAuth or a personal access token, then reconnect your client.')}</p>
+            <p className="om-mcp-faq-ans">{t(hostedImageUpload.description)}</p>
             <p className="om-mcp-faq-ans">{t('If you previously authorized media only, authorize the connection again with projects:read and projects:write to work on projects.')}</p>
           </details>
           <details className="om-mcp-faq-acc" onToggle={event => { if (event.currentTarget.open) onOpen(4); }}>

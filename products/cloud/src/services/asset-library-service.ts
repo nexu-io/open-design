@@ -176,6 +176,7 @@ export interface CompleteMultipartTicketResponse {
 }
 
 export interface ConfirmUploadTicketInput {
+  mcpImage?: boolean;
   name?: string;
   parentVersionId?: string;
   requestId?: string;
@@ -1391,6 +1392,9 @@ export class AssetLibraryService {
     if (!ticket) {
       throw new CloudError('NOT_FOUND', 'Upload ticket not found', { status: 404, applied: false });
     }
+    if (ticket.resultPayload?.mcpImage === true) {
+      throw new CloudError('FORBIDDEN', 'Abort this upload through MCP.', { status: 403 });
+    }
     if (
       ticket.userId &&
       ticket.userId !== ctx.userId &&
@@ -1451,6 +1455,11 @@ export class AssetLibraryService {
       throw new CloudError('NOT_FOUND', 'Upload ticket not found', { status: 404, applied: false });
     }
     const ticket = initialRows[0];
+
+    if (ticket.resultPayload?.mcpImage === true && (!input.mcpImage || ticket.userId !== ctx.userId ||
+        (ticket.state === 'issued' && ticket.resultPayload.phase !== 'ready'))) {
+      throw new CloudError('FORBIDDEN', 'Only the issuing MCP user can confirm a completed image upload.', { status: 403 });
+    }
 
     // Enforce ticket creator ownership unless caller is a workspace admin/owner.
     if (
@@ -1513,6 +1522,10 @@ export class AssetLibraryService {
         status: 400,
         applied: false,
       });
+    }
+    if (input.mcpImage && (stagedHead.contentLength !== Number(ticket.maxBytes) ||
+        stagedHead.contentType !== ticket.expectedMimeType)) {
+      throw new CloudError('INVALID_ARGUMENT', 'Staged image size or content type changed.', { status: 400 });
     }
     if (stagedHead.contentLength > Number(ticket.maxBytes) || stagedHead.contentLength > MAX_ASSET_BYTES) {
       throw new CloudError('INVALID_ARGUMENT', 'Staged upload object exceeds declared byte limit', {
@@ -1665,7 +1678,7 @@ export class AssetLibraryService {
         .where(and(eq(jobs.id, txOutcome.jobId), eq(jobs.workspaceId, ctx.workspaceId)));
       await this.db
         .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'issued', resultPayload: null, updatedAt: new Date() }))
+        .set(asUpdate(uploadTickets, { state: 'issued', resultPayload: input.mcpImage ? ticket.resultPayload : null, updatedAt: new Date() }))
         .where(and(eq(uploadTickets.id, uploadId), eq(uploadTickets.workspaceId, ctx.workspaceId)));
       throw error;
     }

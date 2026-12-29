@@ -52,7 +52,7 @@ Use the same management credential with `GET /motion-api/mcp/tokens` to list tok
 
 ### Hosted OpenGame
 
-Open **MCP · Connect Agent** in Studio to connect an external client to the hosted `/mcp` endpoint using Streamable HTTP. The public `/connect/integration` route provides connection metadata. Authorize the client in your workspace. OAuth uses `mcp:tools` for the connection, `projects:read` and `projects:write` for game access, and `assets:read` and `media:generate` for media. If you connected before game access was available, authorize again to grant the project scopes. Run `tools/list` to see the tools available to your client.
+Open **MCP · Connect Agent** in Studio to connect an external client to the hosted `/mcp` endpoint using Streamable HTTP. The public `/connect/integration` route provides connection metadata. Authorize the client in your workspace. OAuth uses `mcp:tools` for the connection, `projects:read` and `projects:write` for game access, and `assets:read` and `media:generate` for media, plus `assets:write` for local image uploads. If you connected before game access was available, authorize again to grant the project scopes. Run `tools/list` to see the tools available to your client.
 
 | Tool | Supported actions |
 | --- | --- |
@@ -65,7 +65,13 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_present` | Use `studio="game"` or `"design"`, `target="share"`, and `projectId` to manage a public link. Supply `versionId` only for `action="publish"`. The other actions are `status`, `stop`, and `resume`. |
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
 | `openmotion_media_use` | `inspect`, `reference`, `models` |
-| `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
+| `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume`, `prepare_upload`, `confirm_upload`, `abort_upload` |
+
+To upload a local image, ask “Upload my local cover.png to workspace Assets and return its assetId and versionId.” An editor or higher needs a writable workspace and `mcp:tools` plus `assets:write`. Existing connections keep their scopes. Authorize again for uploads. PNG, JPEG, WebP and GIF are supported up to 16 MiB. Uploads use workspace storage and cost no generation credits.
+
+1. Call `openmotion_assets_use` with `action=prepare_upload`, a stable `requestId`, the basename `filename`, `mimeType`, exact `sizeBytes` and lowercase hex `sha256`. Changed parameters require a new ID.
+2. For `issued`, PUT raw bytes to `uploadUrl` with the returned headers within five minutes. Keep the one-time authorization header private. Never forward the MCP token. If a sandbox blocks networking, ask for permission for this upload only or upload in Studio Assets. Preparing again replaces an unused credential without extending expiry.
+3. For `ready`, call `confirm_upload` with `uploadId` and the original `requestId`. Repeat while queued or processing. Only `committed` returns the saved `assetId` and `versionId`. This does not edit a project. If interrupted before confirmation, call `abort_upload` with both IDs. After failure, abort or expiry, start with a fresh request ID.
 
 For media generation, use a stable `requestId` for each asset. A queued job only confirms submission. Poll `openmotion_assets_use` with `action=status` and the original `jobId` before starting another batch. Check `job.state` and `job.errorCode` even when the tool call succeeds. If `error.stopBatch` is true or `error.code` or `job.errorCode` is `insufficient_balance`, pause new submissions and ask the user to check available credits. Keep tracking jobs already submitted. Do not retry automatically. If the user explicitly asks to generate again after resolving the balance issue, use a new `requestId`. Reusing the original `requestId` returns the failed job.
 
