@@ -156,12 +156,15 @@ describe('Pilot turn tokens on cloud /mcp (OPEND-6188)', () => {
     assert.deepEqual(patNames.toSorted(), [
       'opendesign_project_read', 'opendesign_project_write', 'opendesign_file_read', 'opendesign_file_write',
       'opendesign_present', 'opendesign_studio_action', 'opendesign_verify',
-      'openmotion_media_use', 'openmotion_assets_use',
+      'openmotion_media_use', 'openmotion_assets_use', 'opendesign_catalog', 'get_balance_and_plans', 'create_topup_checkout',
     ].sort());
 
     const patCall = await callTool(app, pat.token, 'opendesign_catalog', { kind: 'templates', action: 'list' });
     assert.equal(patCall.result.isError, true);
-    assert.equal(patCall.result.structuredContent.error?.status, 404);
+    // PATs can discover the social catalog, but cannot use the unrestricted Pilot query.
+    assert.equal(patCall.result.structuredContent.error?.status, 400);
+    const pilotOnly = await callTool(app, pat.token, 'opendesign_asset_read', {});
+    assert.equal(pilotOnly.result.structuredContent.error?.status, 404);
     assert.equal(bridgeCalls.length, 0);
   });
 

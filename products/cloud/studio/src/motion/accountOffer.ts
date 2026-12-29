@@ -160,9 +160,14 @@ export function buildCloudSubscriptionUrl(
     recommendedPlan?: 'plus' | 'pro' | 'max' | 'ultra';
     billingCycle?: 'monthly' | 'yearly';
     placementId?: string;
+    plan?: 'plus' | 'pro' | 'max';
+    interval?: 'month' | 'year';
+    rechargeAmount?: number;
+    placementOverride?: string;
+    mcpClient?: string;
   },
 ): string {
-  const rawCustomPlacement = options?.placementId?.trim() || attribution.placementId?.trim();
+  const rawCustomPlacement = options?.placementOverride?.trim() || options?.placementId?.trim() || attribution.placementId?.trim();
   const placementId =
     rawCustomPlacement && /^[A-Za-z0-9_-]{1,128}$/.test(rawCustomPlacement)
       ? rawCustomPlacement
@@ -181,6 +186,12 @@ export function buildCloudSubscriptionUrl(
         );
   const params = new URLSearchParams({
     billing: options?.billing ?? 'plan',
+    ...(options?.billing === 'plan' && options.plan
+      ? { plan: options.plan, interval: options.interval ?? 'month' }
+      : {}),
+    ...(options?.billing === 'recharge' && options.rechargeAmount
+      ? { rechargeAmount: String(options.rechargeAmount) }
+      : {}),
     od_origin: currentProductId(),
     od_entry_source: attribution.hookId,
     od_entry_id: attributedEntryId(attribution.entryId),
@@ -189,6 +200,7 @@ export function buildCloudSubscriptionUrl(
     ...(options?.recommendedPlan ? { plan: options.recommendedPlan, plan_id: options.recommendedPlan } : {}),
     ...(options?.billingCycle ? { interval: options.billingCycle, billing_interval: options.billingCycle, billing_cycle: options.billingCycle } : {}),
     ...(attribution.campaignId ? { od_campaign_id: attribution.campaignId } : {}),
+    ...(options?.mcpClient ? { od_mcp_client: options.mcpClient } : {}),
     ...(attribution.gameId ? { game_id: attribution.gameId } : {}),
     ...(attribution.templateId ? { template_id: attribution.templateId } : {}),
     ...(attribution.hubId ? { hub_id: attribution.hubId } : {}),
@@ -231,6 +243,9 @@ export function buildCloudSubscriptionUrl(
   }
   const consoleBase = (account?.consoleUrl || DEFAULT_CONSOLE_URL).replace(/\/+$/, '');
   const url = new URL(`${consoleBase}/dashboard`);
+  if (options?.mcpClient && account?.activeWorkspace?.externalWorkspaceId) {
+    params.set('workspaceId', account.activeWorkspace.externalWorkspaceId);
+  }
   url.search = params.toString();
   return url.href;
 }

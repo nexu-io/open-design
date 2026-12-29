@@ -1,0 +1,89 @@
+/* Design Project List search, source filter, sort menu, and empty state.
+   Strictly consumes packages/design-system semantic tokens (both themes). */
+
+.om-design-list-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-10);
+}
+
+.om-design-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 240px;
+}
+
+.om-design-search-icon {
+  position: absolute;
+  inset-inline-start: var(--motion-space-10);
+  color: var(--motion-muted);
+  pointer-events: none;
+}
+
+.om-design-search-wrap .om-design-search-input,
+.motion-media-surface .om-design-search-wrap input.om-design-search-input {
+  width: 100%;
+  min-width: 240px;
+  padding-inline-start: var(--od-space-32);
+  padding-inline-end: var(--od-space-32);
+}
+
+.om-design-search-input::-webkit-search-cancel-button,
+.om-design-search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.om-design-search-clear {
+  position: absolute;
+  inset-inline-end: var(--motion-space-4);
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+}
+
+.om-design-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-10);
+  flex-wrap: wrap;
+}
+
+.om-design-scenario-segmented {
+  flex-wrap: wrap;
+}
+
+.om-design-list-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  margin-inline-start: auto;
+}
+
+.om-design-list-count {
+  font-family: var(--motion-font-mono);
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.om-design-filter-popover {
+  --studio-menu-min-width: 184px;
+}
+
+.om-design-filter-popover .om-design-popover-option,
+button.om-design-popover-option {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.om-design-empty-state {
+  padding: var(--motion-space-24);
+  align-items: center;
+  text-align: center;
+  gap: var(--motion-space-12);
+}

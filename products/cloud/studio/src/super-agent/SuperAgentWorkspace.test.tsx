@@ -3239,7 +3239,7 @@ it('keeps the standalone TapTap preview and manual downloads with the new cloud 
     const url = String(input);
     if (url.startsWith('/cloud-api/games?')) return Response.json({ games: [game], counts: { mine: 1 }, total: 1, nextOffset: null });
     if (url === '/cloud-api/games') return Response.json({ games: [game] });
-    if (url === '/cloud-api/games/cloud-taptap/card') return Response.json(game);
+    if (url === '/cloud-api/games/cloud-taptap/card?details=play') return Response.json(game);
     if (url.includes('/preview-url?revision=17')) return Response.json({ revision: '17', url: '/motion-api/games/cloud-taptap/play/~t/pinned/index.html?rev=17' });
     if (url.startsWith('/cloud-api/settings/agents')) return Response.json({ agents: [agent] });
     if (url.startsWith('/cloud-api/agent-runtimes')) return Response.json({
@@ -5999,7 +5999,7 @@ it.each(['game route', 'pinned bookmark', 'reskin tile'] as const)('copies the o
     const url = String(input);
     if (url === '/cloud-api/games') return Response.json({ games: [catalogCard, copy], templateSource: 'prism' });
     if (url.startsWith('/cloud-api/games?')) return Response.json({ games: [catalogCard], counts: { all: 1 }, total: 1, nextOffset: null });
-    if (url === `/cloud-api/games/${card.id}/card`) return Response.json(catalogCard);
+    if (url === `/cloud-api/games/${card.id}/card?details=play`) return Response.json(catalogCard);
     if (url === `/cloud-api/games/${card.id}/card?templatePublicationId=${firstGamePublication}&details=play`) return Response.json(card);
     if (url === `/cloud-api/games/${copy.id}/card`) return Response.json(copy);
     if (url === `/cloud-api/games/${copy.id}/remix-state`) return Response.json(copy);
@@ -9771,15 +9771,10 @@ it('queues follow-ups with attachments and supports Edit backfill, Send Now, and
       expect(container.querySelector('button[aria-label="Stop"]')).toBeTruthy();
     }, { timeout: 5000 });
 
-    // Composer never renders Steer/Queue toggle pill; Agent settings popover only holds approval & settings links
+    // Composer never renders Steer/Queue toggle pill or Approval Mode trigger
     expect(container.querySelector('.om-sa-followup-pill')).toBeNull();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Agent settings"]')!.click());
-    await flush();
-    const popoverText = document.querySelector('.om-sa-settings-popover')?.textContent ?? '';
-    expect(popoverText).not.toContain('Follow-up behavior');
-    expect(popoverText).not.toContain('Queue after current run');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Agent settings"]')!.click());
-    await flush();
+    expect(container.querySelector('.om-sa-settings-trigger')).toBeNull();
+    expect(container.querySelector('button[aria-label="Agent settings"]')).toBeNull();
 
     // Follow-up behavior is configured via Settings and picked up reactively without a composer pill
     await act(async () => setFollowUpBehavior('queue'));

@@ -694,7 +694,11 @@
             "odi_approval_confirm",
             "odi_approval_reject",
             "odi_artifact_download",
-            "odi_open_channels"
+            "odi_open_channels",
+            "scene_select",
+            "scene_clear",
+            "send_button",
+            "send_enter"
           ],
           "maxLength": 128,
           "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
@@ -1340,7 +1344,11 @@
             "odi_approval_confirm",
             "odi_approval_reject",
             "odi_artifact_download",
-            "odi_open_channels"
+            "odi_open_channels",
+            "scene_select",
+            "scene_clear",
+            "send_button",
+            "send_enter"
           ],
           "maxLength": 128,
           "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
