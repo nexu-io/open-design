@@ -13,7 +13,7 @@ If you opt in, OpenDesign sends reports to Sentry. Reports include the app versi
 
 Update reports include the target version and the results of downloads and upgrades. Starting with your next launch, OpenDesign tries to report whether the app opened successfully and how the session ended. Launch reports identify the launch as a cold start. Some reports may never be sent if you’re offline, a reporting limit is reached or the reports expire.
 
-Desktop reports exclude text you type, file contents, local file paths and account details. Sentry can see your IP address.
+Desktop reports exclude text you type, file contents, local file paths and account details. Sentry sees the source IP address of each request. We ask Sentry to keep your IP address and location out of desktop crash reports.
 
 **To stop sharing**, uncheck **Share crash and stability reports** in the same menu. If OpenDesign can’t confirm it saved your choice, select **Retry turning off stability reports** there. Otherwise, reporting may resume after a restart. Reports already sent can’t be recalled.
 

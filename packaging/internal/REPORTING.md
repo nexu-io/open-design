@@ -23,6 +23,10 @@ reporting inputs. There is no runtime override or fallback between channels.
 Missing or invalid inputs leave the menu item, worker and transport disabled.
 Rebuild without the input to disable that channel.
 
+Crash events and version 2 log payloads set `infer_ip` to `never` to prevent
+Sentry from adding the source IP, and crash events also set `user.geo.region`
+to `withheld` to prevent location enrichment.
+
 ## Reading the results
 
 All four logs share the existing opt-in journal, transport and daily budget.
@@ -80,6 +84,9 @@ only the private upload. If verification is impossible, leave the frames
 unresolved.
 
 ## Private source maps
+
+Upload the matching source maps before the first event arrives because
+Sentry caches failed lookups.
 
 Run `pnpm run build` before staging. Configured staging stamps each first-party
 script with a deterministic Debug ID derived from its package path, JS,
