@@ -1,3 +1,4 @@
+import communityCopy from '../../../shared/localized-html-community-copy.json' with { type: 'json' };
 import reviewCopy from './review-card.zh-CN.json' with { type: 'json' };
 import type { HtmlCommunityItem } from '../../../shared/html-community.ts';
 import type { htmlReviewCards } from '../../db/schema/html-review.ts';
@@ -38,40 +39,94 @@ export function reviewSettings(config: ReviewConfig, logger?: Pick<Logger, 'warn
     preview: { appOrigin, previewOrigin, secret: previewSecret } };
 }
 
-const labels = { approved: reviewCopy.approved, rejected: reviewCopy.rejected, taken_down: reviewCopy.takenDown, expired: reviewCopy.expired };
+const labels = { approved: reviewCopy.approved, rejected: reviewCopy.rejected, taken_down: reviewCopy.takenDown };
+const colors = { approved: 'green', rejected: 'red', taken_down: 'red', expired: 'grey' } as const;
 const plain = (content: string) => ({ tag: 'plain_text', content });
-const card = (title: string, template: string, elements: unknown[]) => ({
-  schema: '2.0', config: { update_multi: true, width_mode: 'default' },
-  header: { title: plain(title), template }, body: { elements },
+const text = (content: string, style: Record<string, unknown> = {}) => ({ tag: 'div', text: { ...plain(content), ...style } });
+const muted = { text_size: 'notation', text_color: 'grey' };
+const card = (title: string, color: string, elements: unknown[]) => ({
+  schema: '2.0', config: { update_multi: true, width_mode: 'default', summary: { content: title } },
+  header: { title: plain(title), template: color },
+  body: { vertical_spacing: '12px', elements },
 });
+
+const categoryName = (item: HtmlCommunityItem) => communityCopy.categoryLabels['zh-CN'][item.category] ?? item.category;
+
+function workSummary(item: HtmlCommunityItem) {
+  return [
+    text(item.title, { text_size: 'heading-2', lines: 2 }),
+    text(item.authorName + reviewCopy.separator + categoryName(item), muted),
+  ];
+}
+
+function metric(value: string, label: string, color = 'default') {
+  return {
+    tag: 'column', width: 'weighted', weight: 1, background_style: 'grey-50', padding: '10px 8px 10px 8px', vertical_spacing: '2px',
+    elements: [
+      text(value, { text_size: 'heading-3', text_align: 'center', text_color: color }),
+      text(label, { ...muted, text_align: 'center' }),
+    ],
+  };
+}
+
+function reviewTime(at: number) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at).map(part => [part.type, part.value]));
+  return `${parts.month} 月 ${parts.day} 日 ${parts.hour}:${parts.minute}`;
+}
 
 export function pendingCard(item: HtmlCommunityItem, preview: string, hint?: string | null) {
   const check = item.preflight;
   const reason = check?.listingReview?.reason === 'thin' ? reviewCopy.thin : hint === 'incomplete' ? reviewCopy.incomplete : reviewCopy.needsReview;
-  const summary = check ? [reason, check.ok ? reviewCopy.pass : reviewCopy.fail, check.autoScore + reviewCopy.points,
-    ...(check.blockers ?? []), ...check.warnings].join(' · ').slice(0, 500) : reviewCopy.manual;
+  const findings = check ? [...(check.blockers ?? []), ...check.warnings].map(line => line.slice(0, 120)) : [];
+  const shown = findings.slice(0, 3);
+  const notes = [check ? reason : reviewCopy.manual, ...shown.map(line => '• ' + line),
+    ...(findings.length > shown.length ? [reviewCopy.more.replace('{count}', String(findings.length - shown.length))] : [])];
   const target = { submissionId: item.id, version: seoVersion(item) };
+  const decide = (decision: 'approved' | 'rejected' | 'taken_down') => ({
+    tag: 'column', width: 'weighted', weight: 1, elements: [{
+      tag: 'button', width: 'fill', type: decision === 'approved' ? 'primary_filled' : 'danger',
+      text: plain(labels[decision]), behaviors: [{ type: 'callback', value: { ...target, decision } }],
+      ...(decision !== 'approved' && { confirm: { title: plain(reviewCopy.confirm + labels[decision] + reviewCopy.confirmEnd), text: plain(item.title) } }),
+    }],
+  });
   return card(reviewCopy.pendingTitle, 'blue', [
-    { tag: 'div', text: { ...plain(item.title), text_size: 'heading-2' } },
-    { tag: 'div', text: plain(reviewCopy.author + item.authorName + reviewCopy.category + item.category + reviewCopy.check + summary) },
-    { tag: 'button', text: plain(reviewCopy.preview), behaviors: [{ type: 'open_url', default_url: preview }] },
-    { tag: 'column_set', flex_mode: 'none', columns: (['approved', 'rejected', 'taken_down'] as const).map(decision => ({
-      tag: 'column', width: 'weighted', weight: 1, elements: [{
-        tag: 'button', width: 'fill', type: decision === 'approved' ? 'primary_filled' : 'danger',
-        text: plain(labels[decision]), behaviors: [{ type: 'callback', value: { ...target, decision } }],
-        ...(decision !== 'approved' && { confirm: { title: plain(reviewCopy.confirm + labels[decision] + reviewCopy.confirmEnd), text: plain(item.title) } }),
-      }],
-    })) },
-    { tag: 'button', text: plain(reviewCopy.refresh),
-      behaviors: [{ type: 'callback', value: { ...target, decision: 'refresh' } }] },
+    ...workSummary(item),
+    ...(check ? [{ tag: 'column_set', flex_mode: 'none', horizontal_spacing: '8px', columns: [
+      metric(String(check.autoScore), reviewCopy.score),
+      metric(check.ok ? reviewCopy.pass : reviewCopy.fail, reviewCopy.check, check.ok ? 'green' : 'red'),
+      metric(String(findings.length), reviewCopy.findings, findings.length ? 'orange' : 'default'),
+    ] }] : []),
+    { tag: 'column_set', flex_mode: 'none', columns: [{
+      tag: 'column', width: 'weighted', weight: 1, background_style: 'orange-50', padding: '10px 12px 10px 12px', vertical_spacing: '4px',
+      elements: notes.map((line, index) => text(line, index ? { text_size: 'notation' } : {})),
+    }] },
+    { tag: 'column_set', flex_mode: 'none', horizontal_spacing: '8px', columns: [
+      { tag: 'column', width: 'weighted', weight: 2, elements: [{ tag: 'button', width: 'fill', type: 'primary', text: plain(reviewCopy.preview),
+        behaviors: [{ type: 'open_url', default_url: preview }] }] },
+      { tag: 'column', width: 'weighted', weight: 1, elements: [{ tag: 'button', width: 'fill', type: 'default', text: plain(reviewCopy.refresh),
+        behaviors: [{ type: 'callback', value: { ...target, decision: 'refresh' } }] }] },
+    ] },
+    { tag: 'hr' },
+    { tag: 'column_set', flex_mode: 'none', horizontal_spacing: '8px', columns: (['approved', 'rejected', 'taken_down'] as const).map(decide) },
   ]);
 }
 
-export function resultCard(submissionId: string, result: ReviewResult) {
-  const expired = result.decision === 'expired';
-  return card(labels[result.decision], expired ? 'grey' : result.decision === 'approved' ? 'green' : 'red', [
-    { tag: 'div', text: plain(reviewCopy.work + submissionId) },
-    ...(expired ? [] : [{ tag: 'div', text: plain(reviewCopy.actor + result.actorId + reviewCopy.time + new Date(result.at).toISOString()) }]),
+export function resultCard(submissionId: string, result: ReviewResult, item: HtmlCommunityItem | null = null) {
+  const { decision } = result;
+  const work = item ? workSummary(item) : [text(reviewCopy.work + submissionId, muted)];
+  if (decision === 'expired') {
+    return card(reviewCopy.expiredTitle, colors.expired, [...work, text(reviewCopy.expiredHint, muted)]);
+  }
+  return card(reviewCopy.results[decision].title, colors[decision], [
+    ...work,
+    text(reviewCopy.results[decision].effect),
+    { tag: 'hr' },
+    { tag: 'column_set', flex_mode: 'none', horizontal_spacing: '8px', columns: [
+      { tag: 'column', width: 'auto', vertical_align: 'center', elements: [{ tag: 'person', size: 'small', user_id: result.actorId, show_avatar: true, show_name: true }] },
+      { tag: 'column', width: 'weighted', weight: 1, vertical_align: 'center', elements: [text(reviewTime(result.at), { ...muted, text_align: 'right' })] },
+    ] },
   ]);
 }
 
@@ -90,10 +145,10 @@ export function createCardSender(settings: NonNullable<ReturnType<typeof reviewS
       const reply = await send('/im/v1/messages/' + encodeURIComponent(messageId), { content }, 'PATCH');
       return reply.error ? { status: 'retry', ambiguous: false } : { status };
     };
-    if (job.messageId && job.result) return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, job.result)), 'closed');
+    if (job.messageId && job.result) return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, job.result, item)), 'closed');
     if (!isPendingTarget(item, job)) {
       if (!job.messageId) return { status: 'closed' };
-      return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, { decision: 'expired', actorId: '', at: Date.now() })), 'closed');
+      return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, { decision: 'expired', actorId: '', at: Date.now() }, item)), 'closed');
     }
     let preview: string;
     let timeout: NodeJS.Timeout | undefined;

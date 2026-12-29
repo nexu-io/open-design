@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seoVersion } from '../../src/services/html-community/seo-review.ts';
-import { author, bundle, config, payload, pgOnly, pgReview, reviewerA, reviewerB, signed } from './html-review.fixture.ts';
+import { author, bundle, config, payload, pgOnly, pgReview, reviewerA, reviewerB, signed, decisionValue, previewLink } from './html-review.fixture.ts';
 
 function cardClick(data: unknown, nonce?: string, now = Date.now()) {
   const local = new Date(now + 8 * 3_600_000).toISOString().slice(0, -1).replace('T', ' ');
@@ -20,9 +20,7 @@ for (const decision of ['approved', 'rejected', 'taken_down'] as const) {
     assert.equal(h.requests.length, 1);
     assert.equal((await h.retry(target)).status, 409);
     const message = h.messages.get(h.requests[0].uuid)!;
-    const values = JSON.parse(h.requests[0].content).body.elements[3].columns;
-    const button = values.find((v: typeof values[number]) => v.elements[0].behaviors[0].value.decision === decision);
-    assert.deepEqual(button.elements[0].behaviors[0].value, { ...target, decision });
+    assert.deepEqual(decisionValue(h.requests[0].content, decision), { ...target, decision });
     const data = payload(target, message, decision);
     const invalid = cardClick(data);
     invalid.headers['X-Lark-Signature'] = '0'.repeat(64);
@@ -43,10 +41,11 @@ for (const decision of ['approved', 'rejected', 'taken_down'] as const) {
     assert.equal(await h.next(), false);
     assert.equal(h.requests[1].path, '/open-apis/im/v1/messages/' + message);
     assert.equal(h.requests[1].method, 'PATCH');
-    const title = { approved: '通过', rejected: '拒绝', taken_down: '下架' }[decision];
+    const title = { approved: '作品已通过', rejected: '作品未通过', taken_down: '作品已下架' }[decision];
     assert.equal(JSON.parse(h.requests[1].content).header.title.content, title);
     assert.ok(h.requests[1].content.includes(reviewerA));
-    assert.match(h.requests[1].content, /T\d\d:\d\d:/);
+    assert.match(h.requests[1].content, /\d+ 月 \d+ 日 \d\d:\d\d/);
+    assert.ok(h.requests[1].content.includes(submission.title));
     assert.ok(!h.requests[1].content.includes('callback'));
     assert.equal(h.tokens(), 1);
   });
@@ -91,7 +90,7 @@ for (const change of ['replace', 'withdraw', 'moderate']) {
       assert.equal(h.messages.size, 2);
       assert.notEqual(h.previews[0].version, h.previews[1].version);
     }
-    assert.match(h.requests.find(req => req.method === 'PATCH')!.content, /已过期，请看新卡片/);
+    assert.match(h.requests.find(req => req.method === 'PATCH')!.content, /这张审核卡已过期/);
   });
 }
 
@@ -221,7 +220,7 @@ for (const hint of ['clean', 'review', 'thin']) {
       assert.equal(persisted.preflight?.listingReview?.reason, hint);
       assert.notEqual(seoVersion(persisted), seoVersion(submission));
       assert.equal(h.previews[0].version, seoVersion(persisted));
-      assert.match(h.requests[0].content, hint === 'thin' ? /内容太少/ : /需复核/);
+      assert.match(h.requests[0].content, hint === 'thin' ? /内容太少/ : /需要人工复核/);
       const message = h.messages.get(h.requests[0].uuid)!;
       assert.match(await h.post(signed(payload(h.previews[0], message, 'approved'))), /审核已完成/);
       assert.equal((await h.store.listPublicSubmissions())[0]?.id, submission.id);
@@ -322,8 +321,7 @@ test('reviewers renew an expired preview on the original message without moderat
   const send = createCardSender(settings, h.service.createReviewerPreviewUrl, h.transport);
   const { submission } = await h.service.uploadAndDeploy(author, bundle);
   await h.run(send);
-  const elements = (index: number) => JSON.parse(h.requests[index].content).body.elements;
-  const link = (index: number) => new URL(elements(index)[2].behaviors[0].default_url);
+  const link = (index: number) => previewLink(h.requests[index].content);
   const open = (url: URL) => h.app.request(url.origin + url.pathname + '/open', {
     headers: { authorization: 'Bearer ' + url.hash.slice(1) },
   });
@@ -332,9 +330,7 @@ test('reviewers renew an expired preview on the original message without moderat
   const later = Date.now() + 16 * 60_000;
   t.mock.method(Date, 'now', () => later);
   assert.equal((await open(old)).status, 403);
-  const renew = elements(0).find((element: { text?: { content: string } }) => element.text?.content === '刷新预览');
-  assert.ok(renew);
-  const action = renew.behaviors[0].value;
+  const action = decisionValue(h.requests[0].content, 'refresh');
   assert.equal(action.decision, 'refresh');
   const message = h.messages.get(h.requests[0].uuid)!;
   const click = (actor: string) => signed(payload(action, message, action.decision, actor));
