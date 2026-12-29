@@ -1153,6 +1153,7 @@ test('pilot progress: propagates concurrency_limit queue metadata, MCP guidance,
       for (const concurrencyCode of [
         'concurrency_limit',
         'concurrency_limit_exceeded',
+        'media_concurrency_limit_exceeded',
         'video_concurrency_limit_exceeded',
         'too_many_concurrent_tasks',
         'tier_limit_exceeded',

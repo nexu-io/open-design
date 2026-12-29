@@ -84,6 +84,8 @@ export const BALANCE_GATE_ERROR_CODES: ReadonlySet<string> = new Set<string>([
 export const CONCURRENCY_GATE_ERROR_CODES: ReadonlySet<string> = new Set<string>([
   'concurrency_limit',
   'concurrency_limit_exceeded',
+  'media_concurrency_limit_exceeded',
+  'model_limit_exceeded',
   'video_concurrency_limit_exceeded',
   'too_many_concurrent_tasks',
   'tier_limit_exceeded',

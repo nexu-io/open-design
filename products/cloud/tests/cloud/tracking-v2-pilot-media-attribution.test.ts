@@ -1287,9 +1287,19 @@ test('OPEND-9271: Pilot built-in media tools are strictly disjoint from Pilot MC
   assert.equal(successCount, 1, 'repeated terminal polls for the same Pilot job must increment Prometheus once');
 });
 
+test('Pilot attributes AMR model concurrency to the user while preserving upstream 429s', () => {
+  const expected = { outcome: 'failure', failureStage: 'upstream', failureCode: 'rate_limited', failureCategory: 'user' };
+  const code = 'media_concurrency_limit_exceeded';
+  assert.deepEqual(classifyPilotMediaFailure(null, `[media_error:${code}]`), expected);
+  assert.deepEqual(classifyPilotMediaFailure({ status: 429, code: 'rate_limited', upstreamCode: code }, ''), expected);
+  assert.deepEqual(classifyPilotMediaFailure(null, 'HTTP 429'), { ...expected, failureCategory: 'upstream' });
+});
+
 test('SHD-1073: classifies AMR/OpenTV infra, balance, entitlement, policy, and wrapped error codes without falling back to unknown_error/product', async () => {
   const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
   const parityCases = [
+    { code: 'media_concurrency_limit_exceeded', status: 429, stage: 'upstream', failureCode: 'rate_limited', category: 'user' },
+    { code: 'provider_concurrency_exceeded', status: 429, stage: 'upstream', failureCode: 'rate_limited', category: 'upstream' },
     { code: 'runtime_authority_unavailable', status: 503, stage: 'upstream', failureCode: 'upstream_error', category: 'infra' },
     { code: 'api_wallet_admission_unavailable', status: 402, stage: 'upstream', failureCode: 'upstream_error', category: 'infra' },
     { code: 'api_wallet_admission_unavailable', status: 503, stage: 'upstream', failureCode: 'upstream_error', category: 'infra' },

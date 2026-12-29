@@ -14,7 +14,7 @@ import { capabilityRun, jobManage } from '../gateway/capability-center.ts';
 import { assetOperation } from '../gateway/asset-operations.ts';
 import { accountTerminalTaskMessage, OpenDesignAccount } from '../gateway/account.ts';
 import { clearLocalAgentResolveCache, detectAgents, generateCodexImage } from '../gateway/agents.ts';
-import { productionApi } from '../gateway/opendesign.ts';
+import { OPEN_DESIGN_MEDIA_MODELS_PATH, productionApi } from '../gateway/opendesign.ts';
 import type { Fetcher } from '../gateway/network.ts';
 
 function fakeTracker() {
@@ -396,6 +396,50 @@ test('per-lane backpressure throttles overloaded image lane while audio runs fre
       assert.equal(results[0].properties.job_state, 'completed');
       assert.equal(results[0].properties.reconnected_count, expectedReconnect);
     }
+  } finally {
+    await gateway.close();
+  }
+}));
+
+test('AMR model concurrency 429s cool down the lane and admit one retry with exponential backoff', () => fixture(async store => {
+  let now = Date.now();
+  let submits = 0;
+  const fetcher: Fetcher = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith(OPEN_DESIGN_MEDIA_MODELS_PATH)) return accountCatalogResponse();
+    if (init?.method === 'POST' && url.endsWith('/images/generations')) {
+      submits++;
+      return Response.json({ error: { code: 'media_concurrency_limit_exceeded' } }, { status: 429 });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+  const gateway = new ModelGateway(store, {
+    detect: async () => [], fetcher, now: () => now, jitterRandom: () => 0.5, rateLimitBackoffMs: 2000,
+  });
+  try {
+    await seedSignedInGatewayAccount(gateway, fetcher, true, { concurrencyLimit: 3 });
+    const submit = (prompt: string) => gateway.submit({ modality: 'image', model: 'account:seedream-5.0-flash', prompt, library: {} });
+    const first = await submit('first');
+    await gateway.tick();
+    await Promise.all([...gateway.active.values()].map(task => task.done));
+    const queued = await gateway.getJob(first.id);
+    assert.equal(queued.phase, 'queued_busy');
+    assert.equal(queued.queueReason, 'concurrency_limit');
+    assert.equal(queued.concurrencyLimit, 3);
+    assert.equal(queued.nextAttemptAt, now + 2000);
+
+    now += 1000;
+    const second = await submit('second');
+    await gateway.tick();
+    assert.equal(gateway.active.size, 0);
+    assert.equal(submits, 1);
+
+    now += 1000;
+    await gateway.tick();
+    await Promise.all([...gateway.active.values()].map(task => task.done));
+    assert.equal(submits, 2);
+    assert.equal((await gateway.getJob(first.id)).nextAttemptAt, now + 4000);
+    assert.equal((await gateway.getJob(second.id)).state, 'queued');
   } finally {
     await gateway.close();
   }

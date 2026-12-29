@@ -6,6 +6,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import sharp from 'sharp';
 import {
+  classifyMonetizationGateError,
   CONCURRENCY_GATE_ERROR_CODES,
   CONCURRENCY_LIMIT_ERROR_RE,
 } from '../../shared/monetization-gate.ts';
@@ -36,6 +37,15 @@ import {
 } from './media-queue-test-helpers.ts';
 
 describe('cloud media three-clock isolation, pacing gate & crash recovery', () => {
+  it('recognizes AMR model limits in structured and wrapped concurrency gates', () => {
+    const gate = { kind: 'concurrency', reason: 'concurrency_limit' };
+    for (const code of ['media_concurrency_limit_exceeded', 'model_limit_exceeded']) {
+      assert.deepEqual(classifyMonetizationGateError({ code, status: 429 }), gate);
+      assert.deepEqual(classifyMonetizationGateError({ code: 'RATE_LIMITED', message: code }), gate);
+    }
+    assert.equal(classifyMonetizationGateError({ code: 'provider_concurrency_exceeded', status: 429 }), null);
+  });
+
   it('isolates the three clocks (Phase 1 slot wait -> Phase 2 provider_concurrency_exceeded server_busy -> Phase 3 cooperative polling) and locks queue_ms to pre-submit wait', async () => {
     assert.equal(CONCURRENCY_GATE_ERROR_CODES.has('provider_concurrency_exceeded'), false);
     assert.equal(CONCURRENCY_LIMIT_ERROR_RE.test('provider_concurrency_exceeded'), false);

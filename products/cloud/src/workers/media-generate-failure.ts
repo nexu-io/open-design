@@ -135,6 +135,7 @@ export function classifyMediaGenerationFailure(
     hasMatch((c) =>
       c.includes('TIER_LIMIT') ||
       c.includes('VIDEO_CONCURRENCY_LIMIT') ||
+      c === 'MEDIA_CONCURRENCY_LIMIT_EXCEEDED' ||
       c.includes('TENANT_CONCURRENCY') ||
       c.includes('WORKSPACE_CONCURRENCY') ||
       c === 'CONCURRENCY_LIMIT' ||
