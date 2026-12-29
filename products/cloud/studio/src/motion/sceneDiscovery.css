@@ -2047,9 +2047,9 @@ body:has(.om-hub-lightbox-backdrop) .om-assets-main { overflow: hidden; }
 .om-fable-access-hint-link:hover {
   color: var(--motion-strong);
 }
-
 .om-fable-catalog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--motion-space-16);
 }
 .om-fable-toolbar {

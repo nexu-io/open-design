@@ -1,3 +1,4 @@
+import { appendLoginCampaign } from '../motion/loginReferral';
 import { isRequestTimeoutError, runWithRequestTimeout } from '../motion/requestTimeout';
 import { hostedPopupApi } from '../utils/hostedPopup';
 import { publicUrl } from '../utils/publicBase';
@@ -26,6 +27,7 @@ export function signInAttribution(params: URLSearchParams, attemptId?: string) {
   if (studio) query.set('studio', studio);
   const workType = params.get('work_type');
   if (workType) query.set('work_type', workType);
+  appendLoginCampaign(query, params);
   return query;
 }
 

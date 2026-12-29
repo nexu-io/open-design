@@ -5,7 +5,7 @@ import { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } from '..
 import { installPublicBaseRouting, publicUrl, registerStudioRoutes, studioHref, studioPathname, studioRouterBasename } from './publicBase';
 import { isSpaRoutePath } from '../../../shared/spa-routes';
 import { installTrackingContextFetch } from './trackingContextFetch';
-import { workspacePageHref } from '../motion/workspacePageRouting';
+import { readWorkspacePage, workspacePageHref } from '../motion/workspacePageRouting';
 import { navigateWorkspaceHistory } from './workspaceHistory';
 import { renderStudioBuiltUrl } from './builtAssetUrl';
 import { apiUrl } from '../../../shared/api-paths';
@@ -84,6 +84,13 @@ describe('with the public base element', () => {
   beforeEach(() => {
     addMeta();
     registerStudioRoutes(isSpaRoutePath);
+  });
+
+  it.each(['scene=text-to-video', 'templates=1', 'template=abc', 'templates=1&template=abc'])('opens the bookmarked game before redirecting a merged URL with %s', selector => {
+    const page = readWorkspacePage('?' + selector + '&game=old&templatePublicationId=release', '#x', '/studio/game/editor/p1');
+    expect(page).toMatchObject({
+      specialty: { id: 'game' }, gameId: 'p1', gamePublicationId: 'release', templates: false, template: null, studio: null,
+    });
   });
 
   it('keeps merged landing URLs stable across links, history and workspace reads', () => {

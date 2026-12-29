@@ -192,7 +192,7 @@ export function PersonalAgentDock({
         </div>
       )}
 
-      <div className="om-pa-composer-anchor">
+      <div className="om-pa-composer-anchor" data-empty={isEmpty ? 'true' : undefined}>
         {!composerLocked && activeTrigger && paletteResult && (
           <PersonalAgentCommandPalette
             trigger={activeTrigger.trigger}

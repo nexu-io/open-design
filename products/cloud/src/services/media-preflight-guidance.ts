@@ -634,6 +634,18 @@ export function runMediaGenerationPreflight(input: {
     validateReferenceSizesWithGuidance({ resolvedRefs });
     // Resolve pixel aliases before checking grant tiers, but prefer grant defaults over catalog defaults.
     let parameters = normalizeImagePixelSize(modelForValidation, input.parameters, hasInputRefs);
+    const nativeParameters = matchedCatalogModel?.nativeOptions?.parameters;
+    if (modelForValidation.modality === 'image' && parameters.n !== undefined
+      && isRecord(nativeParameters) && !Object.hasOwn(nativeParameters, 'n')) {
+      if (parameters.n !== 1) {
+        throw new CloudError('INVALID_ARGUMENT',
+          'This model supports one image per request. Omit parameters.n and request a new quote.', {
+            status: 400, applied: false, retryable: false, details: { invalidField: 'n' },
+          });
+      }
+      parameters = { ...parameters };
+      delete parameters.n;
+    }
     function applyGrantLimits(candidate: Record<string, unknown>): Record<string, unknown> {
       if (!input.signup) return candidate;
       const { rule, consoleUrl } = input.signup;

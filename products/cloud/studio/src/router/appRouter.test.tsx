@@ -82,8 +82,8 @@ describe('createAppRouter semantic route handles', () => {
     ['/game/app', 'game', false, true],
     ['/studios/game/app/explore', 'explore', false, true],
     ['/studios/game/explore', 'explore', false, true],
-    ['/game/app/editor/book-1', 'editor', true, false],
-    ['/studios/game/editor/book-1', 'editor', true, false],
+    ['/game/app/editor/book-1', 'game', false, true],
+    ['/studios/game/editor/book-1', 'game', false, true],
     ['/game/play/lantern', 'game', false, true],
     ['/studios/game/play/lantern', 'game', false, true],
     ['/game/app/unknown', 'not-found', false, true],
@@ -624,6 +624,23 @@ describe('KeepAliveSlot and useKeepAliveVisited', () => {
 });
 
 describe('useWorkspaceBlocker', () => {
+  it('replays Back when opening templates and blocking the POP in one render', async () => {
+    const explore = '/explore?medium=video';
+    const save = vi.fn().mockResolvedValue(undefined);
+    function Guard() {
+      useWorkspaceBlocker({ enabled: true, actingRef: useRef(false), waitForSaves: save, onBlockedError: vi.fn() });
+      return null;
+    }
+    const router = createAppRouter(<Guard />, { memory: true, initialEntries: [explore] });
+    await act(async () => { root.render(<RouterProvider router={router} />); });
+    await act(async () => {
+      await router.navigate(explore + '&templates=1');
+      await router.navigate(-1);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(router.state.location.search).toBe('?medium=video');
+  });
+
   it('blocks rejected cross-project POP navigation without dropping history stack and proceeds once saves succeed', async () => {
     let shouldFail = true;
     const onError = vi.fn();
@@ -968,7 +985,8 @@ describe('LegacyQueryRedirect', () => {
   it('replaces the bookmark and returns to the previous entry on Back', async () => {
     let current = '';
     function Probe() {
-      current = useLocation().pathname;
+      const { pathname, search } = useLocation();
+      current = pathname + search;
       return null;
     }
     await act(async () => root.render(
@@ -977,7 +995,7 @@ describe('LegacyQueryRedirect', () => {
       </StudioRouterProvider>,
     ));
     await act(() => navigateWorkspaceHistory('/studios/game/app/editor/pinned'));
-    expect(current).toBe('/editor/pinned');
+    expect(current).toBe('/studios/game?game=pinned');
     expect(workspaceHistoryIndex()).toBe(1);
     await act(async () => { expect(restoreWorkspaceSource({ href: '/settings', index: 0 })).toBe(true); });
     expect(current).toBe('/settings');
@@ -1011,8 +1029,11 @@ describe('LegacyQueryRedirect', () => {
     ['/studios/game/app?embed=1#preview', '/studios/game?embed=1#preview'],
     ['/game/app/explore/?lang=ja&tag=one&tag=two#list', '/explore?lang=ja&tag=one&tag=two#list'],
     ['/studios/game/explore', '/explore'],
-    ['/studios/game/app/editor/my%20game/?embed=1#project/my%20game', '/editor/my%20game?embed=1#project/my%20game'],
-    ['/game/app/editor/p1', '/editor/p1'],
+    ['/studios/game/app/editor/my%20game/?embed=1#project/my%20game', '/studios/game?embed=1&game=my+game#project/my%20game'],
+    ['/game/editor/p1?scene=text-to-video&game=old&tag=a&tag=b#x', '/studios/game?tag=a&tag=b&game=p1#x'],
+    ['/studios/game/app/editor/p1?templates=1&scene=x&%73cene=y&chat=old&via=a%20b#x', '/studios/game?via=a%20b&game=p1#x'],
+    ['/game/play/p1?scene=text-to-video&templates=1', '/studios/game?scene=text-to-video&templates=1&game=p1'],
+    ['/game/app/editor/p1', '/studios/game?game=p1'],
     ['/game/play/lantern?mobile=1&lang=de#start', '/studios/game?mobile=1&lang=de&game=lantern#start'],
     ['/studios/game/play/lantern/?mobile=1&lang=de#start', '/studios/game?mobile=1&lang=de&game=lantern#start'],
     ['/game/app?game=&id=old&id=other', '/studios/game?game=old'],
@@ -1337,13 +1358,13 @@ describe('Game shell navigation', () => {
     ['/studios/game', '/studios/game', null],
     ['/studios/game/', '/studios/game/', '/studios/game'],
     ['/studios/game/explore', '/studios/game/explore', '/explore'],
-    ['/studios/game/editor/my%20game/', '/studios/game/editor/my%20game/', '/editor/my%20game'],
+    ['/studios/game/editor/my%20game/', '/studios/game/editor/my%20game/', '/studios/game?game=my+game'],
     ['/studios/game/play/one', '/studios/game/play/one', '/studios/game?game=one'],
     ['/studios/game/app', '/studios/game', '/studios/game'],
     ['/studios/game/app/explore', '/studios/game/explore', '/explore'],
-    ['/studios/game/app/editor/p1', '/studios/game/editor/p1', '/editor/p1'],
     ['/studios/game/text-to-video', null, '/create/text-to-video'],
     ['/studios/game/image-to-video', null, '/create/image-to-video'],
+    ['/studios/game/app/editor/p1', '/studios/game/editor/p1', '/studios/game?game=p1'],
     ['/studios/game/app/play/one', null, null],
     ['/studios/game/editor', null, null],
     ['/studios/game/play', null, null],
@@ -1351,13 +1372,13 @@ describe('Game shell navigation', () => {
     ['/studios/game/future/one', null, null],
     ['/studios/game/editor/a%2Fb', null, null],
     ['/studios/game/play/bad%FF', null, null],
-    ['/studios/game/editor/a%20', null, '/editor/a%20'],
-    ['/studios/game/editor/%20a', null, '/editor/%20a'],
-    ['/studios/game/editor/a%20/', null, '/editor/a%20'],
-    ['/studios/game/app/editor/%20a', null, '/editor/%20a'],
+    ['/studios/game/editor/a%20', null, '/studios/game?game=a+'],
+    ['/studios/game/editor/%20a', null, '/studios/game?game=+a'],
+    ['/studios/game/editor/a%20/', null, '/studios/game?game=a+'],
+    ['/studios/game/app/editor/%20a', null, '/studios/game?game=+a'],
     ['/studios/game/play/a%20/', null, '/studios/game?game=a+'],
     ['/studios/game/play/%61', null, '/studios/game?game=a'],
-    ['/studios/game/app/editor/a.b', null, '/editor/a.b'],
+    ['/studios/game/app/editor/a.b', null, '/studios/game?game=a.b'],
   ])('respects document ownership with the switch on and off for %s', (path, mounted, standalone) => {
     const url = new URL(path, location.origin);
     expect(gameShellTarget(url)).toBe(mounted);

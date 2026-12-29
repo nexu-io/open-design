@@ -7,6 +7,11 @@ type Props = Pick<GuestLogin, 'confirm' | 'dismiss'> & {
   action: NonNullable<GuestLogin['prompt']>['action'];
 };
 
+// The shared modal otherwise focuses the close button before the prompt is read.
+function focusTitle(node: HTMLSpanElement | null) {
+  node?.focus({ preventScroll: true });
+}
+
 export function OdiGuestLoginModal({ action, confirm, dismiss }: Props) {
   const { t } = useI18n();
   const saving = action && typeof action === 'object' && 'input' in action;
@@ -19,9 +24,10 @@ export function OdiGuestLoginModal({ action, confirm, dismiss }: Props) {
 
   return (
     <Modal
+      className="om-pa-login"
       open
       onOpenChange={open => { if (!open) dismiss(); }}
-      title={title}
+      title={<span className="om-pa-login-title" tabIndex={-1} ref={focusTitle}>{title}</span>}
       labels={{ cancel: t('Cancel'), confirm: t('Sign in'), close: t('Close') }}
       onConfirm={confirm}
     >

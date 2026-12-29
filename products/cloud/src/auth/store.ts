@@ -1,3 +1,4 @@
+import type { OAuthAuthMethod, OAuthClientRecord, OAuthAuthCodeRecord, OAuthTokenRecord } from './oauth-records.ts';
 import { randomHex } from './crypto.ts';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, notExists, notInArray, or, sql } from 'drizzle-orm';
@@ -97,6 +98,8 @@ export interface UserRecord {
   displayName: string;
   avatarUrl: string | null;
   planTier: string | null;
+  firstMcpClient?: string | null;
+  firstMcpConnectedAt?: Date | null;
 }
 
 export interface WorkspaceRecord {
@@ -152,49 +155,7 @@ export interface PatRecord {
   createdAt: Date;
 }
 
-export type OAuthAuthMethod = 'none' | 'client_secret_post' | 'client_secret_basic';
-
-export interface OAuthClientRecord {
-  clientId: string;
-  clientSecretHash: string | null;
-  clientName: string;
-  redirectUris: string[];
-  grantTypes: string[];
-  tokenEndpointAuthMethod: OAuthAuthMethod;
-  createdAt: Date;
-}
-
-export interface OAuthAuthCodeRecord {
-  codeHash: string;
-  clientId: string;
-  userId: string;
-  workspaceId: string;
-  redirectUri: string;
-  scope: string;
-  codeChallenge: string;
-  codeChallengeMethod: 'S256';
-  resource: string | null;
-  expiresAt: Date;
-  consumedAt: Date | null;
-  createdAt: Date;
-}
-
-export interface OAuthTokenRecord {
-  id: string;
-  clientId: string;
-  clientName?: string | null;
-  userId: string;
-  workspaceId: string;
-  accessTokenHash: string;
-  refreshTokenHash: string | null;
-  scope: string;
-  resource: string | null;
-  accessExpiresAt: Date;
-  refreshExpiresAt: Date | null;
-  lastUsedAt?: Date | null;
-  revokedAt: Date | null;
-  createdAt: Date;
-}
+export type { OAuthAuthMethod, OAuthClientRecord, OAuthAuthCodeRecord, OAuthTokenRecord } from './oauth-records.ts';
 
 /** A Pilot turn's MCP token grant (OPEND-6188); see `pilot-turn-grants.ts`. */
 export interface PilotTurnGrantRecord {
@@ -237,6 +198,7 @@ export interface AuthStore {
   findUsersByAppUserId(appUserId: string, options: { limit: 2 }): Promise<UserRecord[]>;
   findUsersByAppUserIds?(ids: readonly string[]): Promise<UserRecord[]>;
   findUserByOidcSub(oidcSub: string): Promise<UserRecord | null>;
+  recordFirstMcpClient?(userId: string, clientName: string, connectedAt?: Date): Promise<void>;
   upsertOidcUserAndWorkspace(input: {
     oidcSub: string;
     email?: string | null;
@@ -335,6 +297,7 @@ export interface AuthStore {
     accessExpiresAt: Date;
     refreshExpiresAt: Date | null;
   }): Promise<OAuthTokenRecord>;
+  findActiveOAuthTokenById(tokenId: string): Promise<OAuthTokenRecord | null>;
   findActiveOAuthTokenByAccessHash(accessTokenHash: string): Promise<OAuthTokenRecord | null>;
   findActiveOAuthTokenByRefreshHash(refreshTokenHash: string): Promise<OAuthTokenRecord | null>;
   /** Any row (including revoked/expired) for refresh-token reuse detection. */
@@ -470,6 +433,15 @@ export class InMemoryAuthStore implements AuthStore {
     return [...this.users.values()].filter(
       user => wanted.has(user.id) || (user.appUserId ? wanted.has(user.appUserId) : false),
     );
+  }
+
+  async recordFirstMcpClient(userId: string, clientName: string, connectedAt = new Date()): Promise<void> {
+    const user = this.users.get(userId);
+    if (!user || user.firstMcpClient) return;
+    const cleaned = clientName.trim().slice(0, 64);
+    if (!cleaned) return;
+    user.firstMcpClient = cleaned;
+    user.firstMcpConnectedAt = connectedAt;
   }
 
   async findUserByOidcSub(oidcSub: string): Promise<UserRecord | null> {
@@ -893,6 +865,11 @@ export class InMemoryAuthStore implements AuthStore {
     return record;
   }
 
+  async findActiveOAuthTokenById(tokenId: string): Promise<OAuthTokenRecord | null> {
+    const row = this.oauthTokens.get(tokenId);
+    return row && !row.revokedAt && row.accessExpiresAt.getTime() > Date.now() ? row : null;
+  }
+
   async findActiveOAuthTokenByAccessHash(accessTokenHash: string): Promise<OAuthTokenRecord | null> {
     const now = Date.now();
     for (const t of this.oauthTokens.values()) {
@@ -1174,6 +1151,21 @@ export function createPgAuthStore(db: Database): AuthStore {
         ? or(inArray(users.appUserId, uniqueIds), inArray(users.id, uuidIds))
         : inArray(users.appUserId, uniqueIds);
       return db.select().from(users).where(condition);
+    },
+
+    async recordFirstMcpClient(userId, clientName, connectedAt = new Date()) {
+      const cleaned = clientName.trim().slice(0, 64);
+      if (!cleaned) return;
+      await db
+        .update(users)
+        .set(
+          asUpdate(users, {
+            firstMcpClient: cleaned,
+            firstMcpConnectedAt: connectedAt,
+            updatedAt: new Date(),
+          }),
+        )
+        .where(and(eq(users.id, userId), isNull(users.firstMcpClient)));
     },
 
     async findUserByOidcSub(oidcSub) {
@@ -1777,6 +1769,13 @@ export function createPgAuthStore(db: Database): AuthStore {
         )
         .returning();
       return row;
+    },
+
+    async findActiveOAuthTokenById(tokenId) {
+      const [row] = await db.select().from(oauthTokens).where(and(
+        eq(oauthTokens.id, tokenId), isNull(oauthTokens.revokedAt), gt(oauthTokens.accessExpiresAt, new Date()),
+      )).limit(1);
+      return row ?? null;
     },
 
     async findActiveOAuthTokenByAccessHash(accessTokenHash) {

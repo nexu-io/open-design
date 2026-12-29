@@ -8,10 +8,10 @@ import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
 import { agentGuide, buildCloudIntegrationInfo } from '../../shared/integration.ts';
 import { providerSettingsPreview } from '../../shared/workspace-url.ts';
 import { assetLibraryTool } from '../../shared/cloud-asset-tools.ts';
-import { externalGameTools } from '../../shared/external-game-mcp.ts';
+import { externalGameTools, hostedDesignImport } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts';
 import { renderCloudInstallGuide } from '../../src/services/cloud-onboarding.ts';
-import { externalMediaTools } from '../../shared/external-media-mcp.ts';
+import { externalBillingTools, externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { cloudMcpCapabilities, cloudMcpClientComparison, cloudMcpFaq } from '../../studio/src/motion/mcpCloudGuide.ts';
 import { NON_ENGLISH_LOCALES } from '../../studio/src/i18n/manifest.ts';
 
@@ -30,7 +30,7 @@ test('hosted OpenGame handbook matches discovery and demonstrates a guarded save
   const reference = readFileSync(new URL('../../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
   const hosted = reference.split('### Hosted OpenGame\n')[1].split('\n## ')[0];
   const documentedNames = [...hosted.matchAll(/^\| `([\w]+)` \|/gm)].map(match => match[1]);
-  assert.deepEqual(documentedNames.sort(), [...externalGameTools, ...externalMediaTools, ...externalCatalogTools].map(tool => tool.name).sort());
+  assert.deepEqual(documentedNames.sort(), [...externalGameTools, ...externalMediaTools, ...externalBillingTools, ...externalCatalogTools].map(tool => tool.name).sort());
   const calls = [...hosted.matchAll(/^(opendesign_\w+)\((.+)\)$/gm)].map(([, name, json]) => {
     const args = JSON.parse(json);
     const tool = externalGameTools.find(tool => tool.name === name)!;
@@ -57,8 +57,32 @@ test('hosted OpenGame handbook matches discovery and demonstrates a guarded save
 
   const locales = JSON.parse(readFileSync(new URL('../../studio/src/i18n/mcp-migration-ui.json', import.meta.url), 'utf8'));
   for (const locale of NON_ENGLISH_LOCALES) {
-    for (const tool of [...externalGameTools, ...externalCatalogTools]) assert.ok(locales[locale][tool.description]?.trim(), `${locale}: ${tool.name}`);
+    for (const tool of [...externalGameTools, ...externalBillingTools, ...externalCatalogTools]) assert.ok(locales[locale][tool.description]?.trim(), `${locale}: ${tool.name}`);
   }
+});
+
+test('hosted Design import guidance matches tool discovery and all handbook locales', async () => {
+  const publicOrigin = 'https://design.example.test';
+  const install = await renderCloudInstallGuide({ product: 'opengame', publicOrigin, runtimeRoot: '.' });
+  const info = buildCloudIntegrationInfo({ product: 'opengame', publicOrigin, version: '1', authMode: 'oidc', tools: [] });
+  for (const guide of [install, agentGuide(info, 'codex')]) {
+    assert.ok(guide.includes(hostedDesignImport.prompt));
+    assert.ok(guide.includes(hostedDesignImport.help));
+    assert.match(guide, /import_asset/);
+  }
+  const locales = JSON.parse(readFileSync(new URL('../../studio/src/i18n/mcp-migration-ui.json', import.meta.url), 'utf8'));
+  for (const locale of NON_ENGLISH_LOCALES) {
+    for (const key of [hostedDesignImport.title, hostedDesignImport.prompt, hostedDesignImport.help]) {
+      assert.ok(locales[locale][key]?.trim(), locale);
+    }
+  }
+  const docs = readFileSync(new URL('../../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
+  const example = JSON.parse(docs.split('#### Use a saved image in a design')[1].split('```json')[1].split('```')[0]);
+  const tool = externalGameTools.find(t => t.name === 'opendesign_file_write')!;
+  for (const copy of [docs, hostedDesignImport.help, tool.description]) assert.match(copy, /16 MiB/);
+  validateInput(tool.inputSchema, { ...example, assetId: 'aaaaaaaa-1111-4222-8333-123456789abc', versionId: 'bbbbbbbb-1111-4222-8333-123456789abc' });
+  assert.equal(example.action, 'import_asset');
+  assert.equal(example.path, 'assets/hero.png');
 });
 
 test('hosted media clients see the same batch stop rules during installation and discovery', async () => {

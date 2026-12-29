@@ -91,6 +91,7 @@ export interface DirectGuestSignInParams {
   entryId: string;
   /** True when the caller already emitted v2 `element_clicked(sign_in)` with the same `entryId`. */
   signInClickTracked?: boolean;
+  invitationRedirect?: boolean;
   attribution?: EntitlementAttributionContext;
   returnTo?: string;
   preferPopup?: boolean;
@@ -141,15 +142,16 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
     fromEffect = false,
   } = params;
 
-  const attrFields = entitlementAttributionFields(attribution);
-  void trackMotion('ui_click', {
-    page_name: 'studio',
-    area: 'entitlement_modal',
-    element: 'sign_in',
-    hook_id: hookId,
-    entry_id: entryId,
-    ...attrFields,
-  });
+  if (!params.invitationRedirect || !signInClickTracked) {
+    void trackMotion('ui_click', {
+      page_name: 'studio',
+      area: 'entitlement_modal',
+      element: 'sign_in',
+      hook_id: hookId,
+      entry_id: entryId,
+      ...entitlementAttributionFields(attribution),
+    });
+  }
   if (!signInClickTracked) {
     trackV2ElementClicked(
       {
@@ -178,7 +180,10 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
     }
   };
 
-  const fullPageUrl = () => buildLoginUrl(returnTo, { hookId, entryId });
+  const fullPageUrl = () => buildLoginUrl(returnTo, {
+    hookId, entryId,
+    ...(params.invitationRedirect && { studioId: attribution?.studioId, workType: attribution?.workType }),
+  });
 
   if (preferPopup && !isDesktopApp()) {
     const attemptId = createAuthPopupAttemptId();

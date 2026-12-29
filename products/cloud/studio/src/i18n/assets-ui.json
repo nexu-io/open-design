@@ -1,5 +1,8 @@
 {
   "zh-CN": {
+    "Outside your plan. Pay as you go, about {amount} total.": "超出套餐，按量收费，合计约 {amount}",
+    "No extra charge for this generation.": "本次生成无需额外付费",
+    "Resolutions outside your plan are billed per use.": "若所选分辨率超出套餐范围，将按量收费。",
     "Asset removed": "已移除",
     "Asset restored": "已恢复",
     "Undo": "撤销",
@@ -681,6 +684,9 @@
     "Create with these {count} selected workspace items.": "基于这 {count} 项所选内容帮我继续创作。"
   },
   "ja": {
+    "Outside your plan. Pay as you go, about {amount} total.": "プラン対象外のため従量課金となります。合計約 {amount}",
+    "No extra charge for this generation.": "今回の生成に追加料金はかかりません。",
+    "Resolutions outside your plan are billed per use.": "プラン対象外の解像度は従量課金となります。",
     "Your creative tasks will appear here.": "作成したタスクがここに表示されます。",
     "Follows first frame": "最初のフレームに合わせる",
     "Aspect ratio follows the first frame.": "縦横比は最初のフレームに合わせます。",
@@ -1364,6 +1370,9 @@
     "Create with these {count} selected workspace items.": "選択した {count} 件のワークスペース項目を使って制作を続けてください。"
   },
   "ko": {
+    "Outside your plan. Pay as you go, about {amount} total.": "요금제 범위를 초과해 사용량에 따라 총 약 {amount}가 청구됩니다.",
+    "No extra charge for this generation.": "이번 생성에는 추가 요금이 없습니다.",
+    "Resolutions outside your plan are billed per use.": "요금제에 포함되지 않은 해상도는 사용량에 따라 요금이 부과됩니다.",
     "Your creative tasks will appear here.": "생성한 작업이 여기에 표시됩니다.",
     "Follows first frame": "첫 프레임에 맞춤",
     "Aspect ratio follows the first frame.": "화면 비율은 첫 프레임을 따릅니다.",
@@ -1712,6 +1721,9 @@
     "Create with these {count} selected workspace items.": "선택한 {count}개의 워크스페이스 항목으로 계속 제작해 주세요."
   },
   "de": {
+    "Outside your plan. Pay as you go, about {amount} total.": "Außerhalb deines Tarifs. Nutzungsabhängige Kosten von insgesamt ca. {amount}.",
+    "No extra charge for this generation.": "Für diese Generierung fallen keine zusätzlichen Kosten an.",
+    "Resolutions outside your plan are billed per use.": "Auflösungen außerhalb deines Tarifs werden nach Verbrauch abgerechnet.",
     "Your creative tasks will appear here.": "Deine kreativen Aufgaben erscheinen hier.",
     "Follows first frame": "Wie das erste Bild",
     "Aspect ratio follows the first frame.": "Das Seitenverhältnis richtet sich nach dem ersten Bild.",
@@ -2060,6 +2072,9 @@
     "Create with these {count} selected workspace items.": "Erstelle weiter mit diesen {count} ausgewählten Workspace-Elementen."
   },
   "fr": {
+    "Outside your plan. Pay as you go, about {amount} total.": "Hors forfait. Facturation à l’usage, environ {amount} au total.",
+    "No extra charge for this generation.": "Aucun supplément pour cette génération.",
+    "Resolutions outside your plan are billed per use.": "Les résolutions hors forfait sont facturées à l’usage.",
     "Your creative tasks will appear here.": "Vos tâches de création apparaîtront ici.",
     "Follows first frame": "Selon la première image",
     "Aspect ratio follows the first frame.": "Le format suit celui de la première image.",
@@ -2408,6 +2423,9 @@
     "Create with these {count} selected workspace items.": "Crée à partir de ces {count} éléments sélectionnés de l'espace de travail."
   },
   "ru": {
+    "Outside your plan. Pay as you go, about {amount} total.": "Сверх тарифа. Оплата по факту использования, всего около {amount}.",
+    "No extra charge for this generation.": "За эту генерацию доплата не требуется.",
+    "Resolutions outside your plan are billed per use.": "Разрешения вне тарифа оплачиваются по факту использования.",
     "Your creative tasks will appear here.": "Здесь появятся ваши творческие задачи.",
     "Follows first frame": "По первому кадру",
     "Aspect ratio follows the first frame.": "Соотношение сторон определяется первым кадром.",
@@ -2756,6 +2774,9 @@
     "Create with these {count} selected workspace items.": "Создай на основе этих {count} выбранных элементов рабочего пространства."
   },
   "es": {
+    "Outside your plan. Pay as you go, about {amount} total.": "Fuera de tu plan. Pago por uso, unos {amount} en total.",
+    "No extra charge for this generation.": "Esta generación no tiene coste adicional.",
+    "Resolutions outside your plan are billed per use.": "Las resoluciones fuera de tu plan se cobran por uso.",
     "Your creative tasks will appear here.": "Aquí aparecerán tus tareas creativas.",
     "Follows first frame": "Según el primer fotograma",
     "Aspect ratio follows the first frame.": "La relación de aspecto sigue al primer fotograma.",
@@ -3104,6 +3125,9 @@
     "Create with these {count} selected workspace items.": "Crea a partir de estos {count} elementos seleccionados del espacio de trabajo."
   },
   "pt-BR": {
+    "Outside your plan. Pay as you go, about {amount} total.": "Fora do plano. Cobrança por uso, cerca de {amount} no total.",
+    "No extra charge for this generation.": "Esta geração não tem custo adicional.",
+    "Resolutions outside your plan are billed per use.": "Resoluções fora do plano são cobradas por uso.",
     "Your creative tasks will appear here.": "Suas tarefas criativas aparecerão aqui.",
     "Follows first frame": "Conforme o primeiro quadro",
     "Aspect ratio follows the first frame.": "A proporção segue o primeiro quadro.",
@@ -3464,6 +3488,9 @@
     "Create with these {count} selected workspace items.": "Crie com estes {count} itens selecionados do workspace."
   },
   "it": {
+    "Outside your plan. Pay as you go, about {amount} total.": "Fuori piano. Pagamento a consumo, circa {amount} in totale.",
+    "No extra charge for this generation.": "Nessun costo aggiuntivo per questa generazione.",
+    "Resolutions outside your plan are billed per use.": "Le risoluzioni non incluse nel piano sono fatturate a consumo.",
     "Your creative tasks will appear here.": "Qui vedrai le tue attività creative.",
     "Follows first frame": "Come il primo fotogramma",
     "Aspect ratio follows the first frame.": "Le proporzioni seguono il primo fotogramma.",
@@ -3812,6 +3839,9 @@
     "Create with these {count} selected workspace items.": "Crea a partire da questi {count} elementi selezionati dello spazio di lavoro."
   },
   "tr": {
+    "Outside your plan. Pay as you go, about {amount} total.": "Plan kapsamı dışında. Kullanıma göre toplam yaklaşık {amount} alınır.",
+    "No extra charge for this generation.": "Bu üretim için ek ücret alınmaz.",
+    "Resolutions outside your plan are billed per use.": "Plan dışındaki çözünürlükler kullanıma göre ücretlendirilir.",
     "Your creative tasks will appear here.": "Yaratıcı görevleriniz burada görünecek.",
     "Follows first frame": "İlk kareye göre",
     "Aspect ratio follows the first frame.": "En boy oranı ilk kareyi izler.",

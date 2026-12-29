@@ -2,6 +2,7 @@ import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
+import { odiClipDuration } from '../../../packages/design-system/react/OdiAvatar';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
   DEFAULT_PERSONAL_AGENT_NAME,
@@ -12,6 +13,7 @@ import {
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
+import { useOdiActivitySync } from './personal-agent/useOdiActivitySync';
 import { useI18n } from '../i18n/I18n';
 import { readCloudAuthGate, useCloudAuthGate, useSequencedLoadAbort } from './channels/cloudAuthGate';
 import { gatewayRequest, type CloudApiError } from './gatewayClient';
@@ -23,6 +25,7 @@ import {
   subscribePrivateAccountChanged,
   subscribePrivateSwrIdentity,
 } from './swrCache';
+import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
 import { PersonalAgentChatStream } from './personal-agent/PersonalAgentChatStream';
 import { PersonalAgentDock } from './personal-agent/PersonalAgentDock';
 import { PersonalAgentDrawer, type DrawerTab } from './personal-agent/PersonalAgentDrawer';
@@ -50,13 +53,17 @@ export type PersonalAgentPanelProps = {
   channelsReady?: boolean;
 };
 
-export function PersonalAgentPanel({
+export function PersonalAgentPanel(props: PersonalAgentPanelProps = {}) {
+  return <OdiMaterialProvider><PersonalAgentContent {...props} /></OdiMaterialProvider>;
+}
+
+function PersonalAgentContent({
   channels = [],
   onOpenChannels,
   onConnectPlatform,
   onSignIn,
   channelsReady = true,
-}: PersonalAgentPanelProps = {}) {
+}: PersonalAgentPanelProps) {
   const { t, locale } = useI18n();
   const odiRequest = useCallback(
     <T,>(
@@ -158,8 +165,8 @@ export function PersonalAgentPanel({
       },
     );
   }, []);
-  const previousState = useRef<PersonalAgentStateSnapshot | null>(null);
   const skipNextAutoScrollRef = useRef(false);
+  const previewHistoryIds = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (!typing) return;
@@ -169,23 +176,11 @@ export function PersonalAgentPanel({
 
   useEffect(() => {
     if (!reaction) return;
-    const timer = window.setTimeout(() => setReaction(null), 1500);
+    const timer = window.setTimeout(() => setReaction(null), odiClipDuration(reaction.mood));
     return () => window.clearTimeout(timer);
   }, [reaction]);
 
-  // A poll may finish a background task long after the turn that started it.
-  // React only to observed transitions, never to history on load or refresh.
-  useEffect(() => {
-    const previous = previousState.current;
-    previousState.current = state;
-    if (!state || !previous || state.profile.paused || previous.profile.paused) return;
-    const pending = new Set(previous.activities
-      .filter((a) => a.status === 'in_progress' || a.status === 'waiting')
-      .map((a) => a.id));
-    const settled = state.activities.filter((a) => pending.has(a.id));
-    if (settled.some((a) => a.status === 'failed')) setReaction({ mood: 'concerned' });
-    else if (settled.some((a) => a.status === 'completed')) setReaction({ mood: 'happy' });
-  }, [state]);
+  useOdiActivitySync(state, authRequired, setReaction);
 
   useEffect(() => {
     if (authRequired) {
@@ -212,6 +207,15 @@ export function PersonalAgentPanel({
     _options?: { forceRefresh?: boolean; touchedChatId?: string },
   ) => {
     const normalized = normalizeSnapshot(raw, tRef.current);
+    // Preview the real onboarding screen without deleting history. Keep new turns visible across polls.
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'odi-first-visit') {
+      previewHistoryIds.current ??= new Set(normalized.messages.map(message => message.id));
+      const prior = previewHistoryIds.current;
+      normalized.messages = normalized.messages.filter(message => !prior.has(message.id));
+      if (normalized.contextStatus?.hasMoreOlderMessages) {
+        normalized.contextStatus = { ...normalized.contextStatus, hasMoreOlderMessages: false };
+      }
+    }
     setState(normalized);
     return normalized;
   }, []);
@@ -340,6 +344,7 @@ export function PersonalAgentPanel({
       setPendingUserText(null);
       setPendingReplyTo(null);
       setPendingBaselineCount(0);
+      previewHistoryIds.current = null;
       setArchivedPrefix([]);
       setArchivedHasMore(null);
       setReplyTarget(null);
@@ -640,11 +645,6 @@ export function PersonalAgentPanel({
     setScheduleComposerOpen(false);
   };
 
-  const handleAvatarActivate = () => {
-    composerRef.current?.focus();
-    if (mood === 'idle' && reaction?.mood !== 'concerned') setReaction({ mood: 'happy' });
-  };
-
   return (
     <div className="om-pa-canvas">
       {guestDrawer && prompt && (
@@ -666,7 +666,6 @@ export function PersonalAgentPanel({
           alertItems={alertItems}
           pendingApprovalTotal={pendingApprovalTotal}
           error={error}
-          onAvatarActivate={handleAvatarActivate}
           onToggleDrawer={() => {
             if (authRequired || cloudGuestBlocked) setDrawerTab('customize');
             setDrawerOpen((prev) => !prev);
@@ -691,7 +690,6 @@ export function PersonalAgentPanel({
           avatarExpression={avatarExpression}
           statusText={statusText}
           statusDot={dot}
-          onAvatarActivate={handleAvatarActivate}
           highlightedMsgId={highlightedMsgId}
           copiedMsgId={copiedMsgId}
           savedMsgId={savedMsgId}

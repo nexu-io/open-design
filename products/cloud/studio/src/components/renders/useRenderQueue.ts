@@ -1,3 +1,5 @@
+import { validGifFps, validGifLoop } from "../../../../shared/gif-export.ts";
+import { exportCooldown, stillCoolingDown, type ExportCooldown } from "./exportCooldown";
 import { classifyRenderFailure } from '../../../../shared/render-failure.ts';
 import { useEmptyPreview } from "../nle/useEmptyPreview";
 import { useMvpEditor } from "../../motion/StudioHost";
@@ -165,6 +167,16 @@ export function useRenderQueue(
   const [loadError, setLoadError] = useState<string | null>(null);
   // Failure of a user action (delete/cancel), surfaced inline in the panel.
   const [actionError, setActionError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState<ExportCooldown | null>(null);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timeout = window.setTimeout(() => {
+      setCooldown(null);
+      setActionError(previous => previous === cooldown.message ? null : previous);
+    }, Math.max(0, cooldown.retryAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [cooldown]);
+  const retryAt = cooldown?.message === actionError ? cooldown.retryAt : undefined;
   // Owned here rather than in the panel: Studio renders from three places —
   // the panel's Export button, the header's, and each composition card in the
   // left sidebar — and a check living in one of them leaves the rest free to
@@ -230,6 +242,8 @@ export function useRenderQueue(
     const silent = opts?.silent === true;
     const request = ++historyRequest.current;
     if (!silent) {
+      // A late history response must not erase a newer submission refusal.
+      setActionError(null);
       visibleChecksRef.current += 1;
       setChecking(true);
     }
@@ -247,10 +261,7 @@ export function useRenderQueue(
         if (settings) sessionJobs.current.set(job.id, settings);
       }
       setJobs(previous => mergeRenderHistory(previous, incoming, silent));
-      if (!silent) {
-        setLoadError(null);
-        setActionError(null);
-      }
+      if (!silent) setLoadError(null);
       return incoming;
     } catch (error) {
       if (!silent && currentProject.current === projectId && request === historyRequest.current) {
@@ -373,6 +384,14 @@ export function useRenderQueue(
         }
       };
       const requestedFormat = opts.format ?? "mp4";
+      if (requestedFormat === "gif" && (
+        (opts.gifLoop !== undefined && !validGifLoop(opts.gifLoop)) ||
+        (opts.fps !== undefined && !validGifFps(opts.fps)) || opts.engine === "browser"
+      )) {
+        requestResult("rejected", "REQUEST_REJECTED");
+        setActionError("Use server export for GIF with 1–240 fps and a whole loop count from 0 to 65535.");
+        return;
+      }
       const previewIframe = usePreviewIframeStore.getState().iframe;
       const previewOrigin = isolatedPreviewOrigin();
       // Browser export captures the mounted preview iframe and player store, so it
@@ -415,8 +434,17 @@ export function useRenderQueue(
       }
       startingRef.current = projectId;
       setStartingProject(projectId);
-      setActionError(null);
       try {
+      if (!useBrowserEngine && cooldown) {
+        const blocked = await stillCoolingDown(cooldown, projectId, requestedFormat);
+        if (currentProject.current !== projectId) return;
+        if (blocked) {
+          requestResult("rejected", "REQUEST_REJECTED");
+          setActionError(cooldown.message);
+          return;
+        }
+      }
+      setActionError(null);
       // A separate export is a new explicit action, never a replay. A host that
       // renders one export at a time is rechecked before proceeding past an
       // unresolved but inactive record; cloud exports never wait on another.
@@ -658,6 +686,13 @@ export function useRenderQueue(
       if (currentProject.current !== projectId) return;
       if (!res.ok) {
         const refusal = await res.clone().json().catch(() => null);
+        if (res.status === 429 || refusal?.code === "EXPORT_FAILURE_COOLDOWN") {
+          requestResult("rejected", "REQUEST_REJECTED");
+          const blocked = exportCooldown(projectId, format, res, refusal);
+          setCooldown(blocked);
+          setActionError(blocked.message);
+          return;
+        }
         if (["EXPORT_BUSY", "RENDER_BUSY"].includes(refusal?.code)) {
           requestResult("rejected", "REQUEST_REJECTED");
           await loadRenders();
@@ -716,7 +751,7 @@ export function useRenderQueue(
         setStartingProject(previous => previous === projectId ? null : previous);
       }
     },
-    [projectId, activeCompPathRef, addSessionJob, ffmpeg, ffmpegMissing, recheckFfmpeg, emptyComposition, loadRenders],
+    [projectId, activeCompPathRef, addSessionJob, ffmpeg, ffmpegMissing, recheckFfmpeg, emptyComposition, loadRenders, cooldown],
   );
 
   const cancelRender = useCallback(async (jobId: string) => {
@@ -870,6 +905,7 @@ export function useRenderQueue(
       checking,
       loadError,
       actionError,
+      retryAt,
       dismissActionError,
       reloadRenders: loadRenders,
       recheckRender,
@@ -892,6 +928,7 @@ export function useRenderQueue(
       checking,
       loadError,
       actionError,
+      retryAt,
       dismissActionError,
       loadRenders,
       recheckRender,

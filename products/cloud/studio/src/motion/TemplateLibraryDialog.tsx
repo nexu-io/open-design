@@ -26,7 +26,8 @@ import { discoveryInsertions, groupBrandSeries, type BrandSeries } from './brand
 import { seriesId, seriesContext, reportSeriesCard, openSeriesView, type SeriesView } from './brandStoryTracking';
 import storyStyles from './BrandStories.module.css';
 import { isEditableTemplate, matchesTemplateCategory, type GalleryTemplate } from '../../../shared/catalog';
-import { templatePrompt, type IntegrationInfo } from '../../../shared/integration';
+import type { IntegrationInfo } from '../../../shared/integration';
+import { templatePrompt } from '../../../shared/integration-template';
 import { useI18n } from '../i18n/I18n';
 import { motionApi } from './useWorkspace';
 import { formatGalleryFacetValue, GalleryFilterPopover, GallerySortMenu, matchesGalleryFilters } from './GalleryFilters';
@@ -93,7 +94,6 @@ function DetailMedia({ template }: { template: GalleryTemplate }) {
     {failed && <div className={styles.mediaFailure} role="status"><span>{t('Preview unavailable. Try again.')}</span><Button variant="plain" onClick={() => { setReady(false); setWaiting(true); setFailed(false); retry(value => value + 1); }}>{t('Retry')}</Button></div>}
   </div>;
 }
-
 
 type Props = { detailOnly?: boolean; initialTemplate?: GalleryTemplate; collection?: TemplateCollection | null; industry?: string; onCollectionChange?: (value: TemplateCollection | null) => void; collectionSkillOpen?: boolean; onBrowseTemplates?: () => void; onOpenSkill?: (id: string, trigger: HTMLButtonElement) => void; onStartScenario?: () => void; inWorkspace?: boolean; returnFocus?: HTMLElement | null; open: boolean; busy: boolean; openingDisabled?: boolean; guestMode?: boolean; onGuestTemplateSignIn?: (templateId: string, requestId: string) => void; error: string; onClose: () => void; onOpen: (id: string) => void; creators?: boolean; creator?: string | null; onCreatorChange?: (creator: string | null) => void; templateId?: string | null; onTemplateChange?: (id: string | null) => void; projectId?: string; onPrepareTemplate?: (template: GalleryTemplate, requestId: string) => Promise<PreparedTemplateProject>; onOpenProject?: (id: string) => Promise<boolean> };
 

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { build, createServer, loadConfigFromFile } from "vite";
+import { communityGames } from "../../shared/community-games.ts";
 import { isDisplayableCommunityItem } from "../../shared/game-community-feed.ts";
 import { isLegacyInput } from "./build/legacy-inputs.ts";
 import { readHostMappings, resolveHost } from "./build/resolve-host.ts";
@@ -16,10 +17,13 @@ test("Game development, npm and hosted builds expose the displayable Community I
   const feed = JSON.parse(readFileSync(resolve("../../shared/game-community-feed.json"), "utf8"));
   const expected = feed.filter(isDisplayableCommunityItem).map(item => item.id);
   assert.ok(expected.length > 0);
+  const canonical = communityGames.map(game => game.id);
+  assert.ok(canonical.includes("community-little-prince"));
   for (const mode of ["development", "production", "hosted"]) {
     const dev = mode === "development";
     const { config } = await loadConfigFromFile({ command: dev ? "serve" : "build", mode },
       resolve(dev ? "vite.dev.config.ts" : "vite.config.ts"));
+    assert.equal(config.define.__COMMUNITY_GAME_IDS__, JSON.stringify(canonical), mode);
     assert.equal(config.define.__GAME_COMMUNITY_ITEM_IDS__, JSON.stringify(expected), mode);
   }
 });
@@ -74,6 +78,15 @@ test("the dev shell resolves the lazy workspace and only redirects the mounted b
   assert.equal(result.id, adapter);
   const workspace = await container.resolveId("../../../studio/src/super-agent/SuperAgentWorkspace", importer);
   assert.equal(workspace.id, resolve("../../studio/src/super-agent/SuperAgentWorkspace.tsx"));
+  for (const file of ["model-hubs/fableAgentSelection.ts", "studioProviders.ts"]) {
+    const path = resolve("../../studio/src/motion", file);
+    assert.ok(await server.transformRequest("/@fs/" + path.replaceAll("\\", "/")), file);
+  }
+  const cards = resolve("../../studio/src/super-agent/modeResourceCards.ts");
+  for (const name of ["apollo-11", "speaker-room", "speaker-studio"]) {
+    const sample = await container.resolveId("../motion/scene-art/" + name + ".webp", cards);
+    assert.equal(sample.id, "\0game:omitted-sample");
+  }
   const transformed = await server.transformRequest("/fixtures/workspace.ts");
   assert.match(transformed.code, /SuperAgentWorkspace\.tsx/);
 });

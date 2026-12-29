@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
 import { useProjectArchives, ProjectArchiveMenu } from './ProjectArchives';
 import { motionApi, type useWorkspace } from './useWorkspace';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import * as platformHost from '../utils/platformHost';
 import { I18nProvider } from '../i18n/I18n';
 import { languages, translate } from '../i18n/messages';
 import messages from '../i18n/project-ui.json';
@@ -83,6 +85,25 @@ it('exports the selected project from an opened menu and retries with the same r
   expect(JSON.parse(vi.mocked(motionApi).mock.calls[1][1]!.body as string)).toEqual(first);
 });
 
+it('explains an unparseable composition and offers retry without downloading a ZIP', async () => {
+  const reason = 'Cannot read composition HTML. Check the root element in index.html and its linked compositions.';
+  vi.mocked(motionApi).mockRejectedValueOnce(new Error(reason));
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Actions for First film"]')!.click());
+  await act(async () => menuItem('Export project').click());
+  expect(document.querySelector('.motion-feedback-layer')?.textContent).toContain('Could not export projects: ' + reason);
+  expect(button('Retry')).toBeTruthy();
+  expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+});
+
+it('translates the composition diagnostic inside the export failure toast', async () => {
+  await act(async () => root.render(<I18nProvider key="zh" initialLocale="zh-CN"><Harness /></I18nProvider>));
+  const reason = 'The project HTML is nested too deeply. Reduce the nesting and try again.';
+  vi.mocked(motionApi).mockRejectedValueOnce(new Error(reason));
+  await act(async () => button('Manage').click());
+  await act(async () => button('导出全部项目').click());
+  expect(document.querySelector('.motion-feedback-layer')?.textContent).toContain('项目导出失败：项目的 HTML 嵌套过深');
+});
+
 it('uploads ZIP bytes and reads the imported result without opening the new project', async () => {
   vi.mocked(motionApi).mockResolvedValue({ imported: [{ projectId: 'new' }] });
   const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
@@ -105,6 +126,40 @@ it('keeps the bounded archive rejection reason visible for repair', async () => 
   const feedback = document.querySelector('.motion-feedback-layer')?.textContent ?? '';
   expect(feedback).toContain('Missing index.html');
   expect(feedback).not.toContain('This ZIP is damaged or does not contain a supported project.');
+});
+
+it.each([
+  ['web', true, false, 99_000_000, 100],
+  ['local', false, false, 500_000_000, 500],
+  ['desktop', true, true, 500_000_000, 500],
+] as const)('checks the %s ZIP byte limit before starting an upload', async (_, cloud, desktop, bytes, mb) => {
+  vi.mocked(motionApi).mockResolvedValue({ imported: [] });
+  const desktopCheck = vi.spyOn(platformHost, 'isDesktopApp').mockReturnValue(desktop);
+  try {
+    await act(async () => setCachedCloudDisklessMode(cloud));
+    await act(async () => button('Manage').click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Import help"]')!.click());
+    expect(document.querySelector('.om-project-import-help')?.textContent).toContain(`Up to ${mb} MB`);
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    const choose = async (size: number) => {
+      const file = new File(['zip'], 'shared.ZIP', { type: 'application/zip' });
+      Object.defineProperty(file, 'size', { value: size });
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+      await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+      return file;
+    };
+    await choose(bytes + 1);
+    expect(motionApi).not.toHaveBeenCalled();
+    const feedback = document.querySelector('.motion-feedback-layer')?.textContent;
+    expect(feedback).toContain(`${mb} MB`);
+    if (mb === 100) expect(feedback).toContain('import them separately');
+    const allowed = await choose(bytes);
+    expect(motionApi).toHaveBeenCalledOnce();
+    expect(vi.mocked(motionApi).mock.calls[0][1]?.body).toBe(allowed);
+  } finally {
+    desktopCheck.mockRestore();
+    await act(async () => setCachedCloudDisklessMode(null));
+  }
 });
 
 it('rejects oversized or non-ZIP selections locally with floating feedback', async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -151,4 +151,14 @@ it("backs Studio icon adapters with open-design-ui/icons instead of legacy gener
     expect(content, file).not.toContain("dangerouslySetInnerHTML");
     expect(content, file).not.toContain("@phosphor-icons/react");
   }
+});
+
+it("registers every Remix icon the HTML community names, so none falls back to the question mark", () => {
+  const dir = path.resolve(import.meta.dirname, "../motion/html-community");
+  const sprite = readFileSync(path.resolve(import.meta.dirname, "../../../packages/design-system/icons.svg"), "utf8");
+  const names = readdirSync(dir)
+    .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+    .flatMap((file) => [...readFileSync(path.join(dir, file), "utf8").matchAll(/<RemixIcon name="([a-z0-9-]+)"/g)].map((match) => match[1]));
+  expect(names.length).toBeGreaterThan(0);
+  expect([...new Set(names)].filter((name) => !sprite.includes(`id="ri-${name}"`))).toEqual([]);
 });

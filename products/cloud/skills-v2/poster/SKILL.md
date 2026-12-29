@@ -14,7 +14,7 @@ Produce striking, legible single-frame promotional visuals—either as standalon
 
 1. **Standalone raster image (PNG) — default for key visuals, store covers & campaign posters:**
    - When the user asks for an independent poster image, store box art, promotional cover, PNG/JPG file, or explicitly forbids HTML boxes, produce a real image file via multimodal generation/editing—**never fake a requested PNG poster with an HTML page or CSS frame**.
-   - Never take a raw gameplay screenshot with UI buttons and slap text on top when commercial store art or an independent poster was requested.
+   - Never take a raw gameplay or product-page screenshot with UI buttons, browser chrome, or webpage card frames and slap text on top when commercial store art or an independent poster was requested—extract only the real subject and compose a clean focal visual with concise copy.
 2. **Editable HTML/SVG poster — only when requested or text-dense:**
    - Use an editable design project when the user explicitly requests editable HTML/SVG layout, printable layout, or dense multi-paragraph CJK typography where pixel-perfect editable copy is essential (then export crisp PNG/PDF cleanly).
 

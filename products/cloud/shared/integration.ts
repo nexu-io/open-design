@@ -1,16 +1,21 @@
-import { externalMediaTools, signupCreditLimit, signupCreditPolicy } from './external-media-mcp.ts';
-import { externalGameTools } from './external-game-mcp.ts';
+import { externalBillingTools, externalMediaTools, mediaApprovalGuide, signupCreditLimit, signupCreditPolicy } from './external-media-mcp.ts';
+import { externalGameTools, hostedDesignImport } from './external-game-mcp.ts';
 import { externalCatalogTools } from './external-social-catalog-mcp.ts';
 import { assetManageActions } from './capability-tools.ts';
 import { projectFileExample, projectFileInstruction } from './project-file-guide.ts';
 import { clipMoveExample, clipMoveInstruction, clipMoveLimits, projectEditExample, projectEditInstruction } from './clip-move-guide.ts';
 import { reviewCommentsPrompt } from './review-comments.ts';
-import { formatTemplatePrompt } from './template-prompts.ts';
+export { templatePrompt } from './integration-template.ts';
 import { templateGuideContinuationInstruction } from './template-guide.ts';
 import { workflowEntryGuide } from './workflow-entry.js';
 import { transcriptWorkflowPrompt } from './transcript-workflow.ts';
-import { RuntimeEnv } from './runtime-env.ts';
-import type { ProductId } from './product-identity.ts';
+import {
+  isHostedOpenDesignIntegration, isStreamableHttpTransport,
+  setupGuideUrl, setupReadmeUrl, setupSkillUrl, supportsChatgptCloud,
+} from './integration-info.ts';
+import { parseProductId, type ProductId } from './product-identity.ts';
+
+export * from './integration-info.ts';
 
 export function transcriptExamplePrompt(info?: Pick<IntegrationInfo, 'previewUrl' | 'dataDirectory'> | null, locale = 'en') {
   return `First list projects with openmotion_get_project and ask the user to identify the source project and media. Replace SELECTED_PROJECT_ID with that confirmed identity before any operation.\n\n` + transcriptWorkflowPrompt({
@@ -62,7 +67,7 @@ export type IntegrationTransport =
 
 export const externalAgentUnavailable = 'External Agent connections are unavailable on OpenGame Cloud. Create games with Pilot in Game Studio.';
 
-export const hostedOpenGameTools = [...externalMediaTools, ...externalGameTools, ...externalCatalogTools];
+export const hostedOpenGameTools = [...externalMediaTools, ...externalBillingTools, ...externalGameTools, ...externalCatalogTools];
 
 export type IntegrationInfo = {
   deployment?: { type: 'docker' | 'cloud'; containerName?: string };
@@ -94,12 +99,13 @@ export function buildCloudIntegrationInfo(options: {
 }): IntegrationInfo {
   const origin = options.publicOrigin.replace(/\/$/, '');
   const mcpUrl = `${origin}/mcp`;
+  const hosted = options.product === 'opengame';
   return {
     deployment: { type: 'cloud' },
     mcpProfile: 'phase1-cloud',
     templateSource: 'catalog',
     ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
-    name: options.product === 'opengame' ? 'OpenDesign' : 'OpenMotion',
+    name: hosted ? 'OpenDesign' : 'OpenMotion',
     version: options.version,
     previewUrl: origin,
     dataDirectory: options.workspaceId ? `workspace:${options.workspaceId}` : '',
@@ -110,70 +116,16 @@ export function buildCloudIntegrationInfo(options: {
         mode: options.authMode,
         oauth2: options.oauth2Enabled ?? true,
         pat: options.patEnabled ?? true,
-        devBypass: options.authMode === 'dev' && options.product !== 'opengame',
+        devBypass: options.authMode === 'dev' && !hosted,
         authorizationServerUrl: options.authorizationServerUrl ?? origin,
         resourceMetadataUrl:
           options.resourceMetadataUrl ?? `${origin}/.well-known/oauth-protected-resource/mcp`,
       },
     },
-    tools: options.product === 'opengame' ? hostedOpenGameTools.map(({ name, description }) => ({ name, description })) : options.tools,
+    tools: hosted
+      ? [...hostedOpenGameTools, ...options.tools.filter(tool => tool.name === 'opendesign_publish')].map(({ name, description }) => ({ name, description }))
+      : options.tools,
   };
-}
-
-export function isHostedOpenDesignIntegration(
-  info: Pick<IntegrationInfo, 'name' | 'deployment' | 'transport'> | null | undefined,
-): boolean {
-  return Boolean(
-    info
-    && (info.name === 'OpenDesign' || info.name === 'OpenGame')
-    && info.deployment?.type === 'cloud'
-    && isStreamableHttpTransport(info.transport),
-  );
-}
-
-export function isStreamableHttpTransport(
-  transport: IntegrationTransport | undefined | null,
-): transport is StreamableHttpIntegrationTransport {
-  return transport?.type === 'streamable-http';
-}
-
-export type PartialIntegrationHint = Partial<
-  Pick<IntegrationInfo, 'previewUrl' | 'dataDirectory' | 'transport' | 'deployment'>
->;
-
-export function isCloudIntegration(info: PartialIntegrationHint | null | undefined): boolean {
-  if (!info) return false;
-  if (isStreamableHttpTransport(info.transport)) return true;
-  if (info.deployment?.type === 'cloud') return true;
-  return Boolean(info.dataDirectory?.startsWith('workspace:'));
-}
-
-export function cloudInstallGuideUrl(originOrUrl: string): string {
-  try {
-    return `${new URL(originOrUrl).origin}/install.md`;
-  } catch {
-    return `${originOrUrl.replace(/\/+$/, '')}/install.md`;
-  }
-}
-
-/**
- * Resolves the machine-readable connection guide URL to place inside Agent prompts:
- * - Cloud Streamable HTTP deployments always point to `<ORIGIN>/install.md` (public Markdown).
- * - Legacy local stdio workspaces keep `<ORIGIN>/connect/guide?host=...`.
- */
-export function agentConnectionGuideUrl(
-  info: Pick<IntegrationInfo, 'previewUrl'> & PartialIntegrationHint,
-  host: IntegrationHost = 'mcp',
-): string {
-  if (isCloudIntegration(info)) {
-    return cloudInstallGuideUrl(info.previewUrl);
-  }
-  return guideUrl({ previewUrl: new URL(info.previewUrl).origin }, host);
-}
-
-export function supportsChatgptCloud(info: IntegrationInfo | null | undefined): boolean {
-  if (!info || !isStreamableHttpTransport(info.transport)) return false;
-  return info.transport.url.startsWith('https://') && Boolean(info.transport.auth?.oauth2);
 }
 
 function workspaceVerifyCall(info: IntegrationInfo | null) {
@@ -192,30 +144,6 @@ export function containerIntegration(info: IntegrationInfo, containerName?: stri
     type: 'stdio', command: 'docker', env: {},
     args: ['exec', '-i', ...(cwd ? ['--workdir', cwd] : []), ...containerEnvironment, containerName, command, ...args],
   } };
-}
-
-/** Discovery is consumed by both the Studio handbook and the retained connection view. */
-export function isIntegrationInfo(value: IntegrationInfo): boolean {
-  const transport = value?.transport;
-  if (!Array.isArray(value?.tools) || !value.previewUrl) return false;
-  if (transport?.type === 'unavailable') return (value.name === 'OpenGame' || value.name === 'OpenDesign') && value.deployment?.type === 'cloud';
-  const hostedGame = isHostedOpenDesignIntegration(value);
-  if (!hostedGame && !['OpenMotion', 'OpenDesign', 'OpenDesign Motion'].includes(value?.name)) return false;
-  if (isStreamableHttpTransport(transport)) {
-    try {
-      const parsed = new URL(transport.url);
-      if (!['http:', 'https:'].includes(parsed.protocol)) return false;
-    } catch {
-      return false;
-    }
-    return Boolean(transport.auth && ['oidc', 'dev'].includes(transport.auth.mode));
-  }
-  const containerName = value?.deployment?.type === 'docker' ? value.deployment.containerName : undefined;
-  const docker = Boolean(containerName
-    && transport?.command === 'docker' && Array.isArray(transport.args) && transport.args.includes(containerName));
-  return Boolean(transport?.type === 'stdio'
-    && transport.command && Array.isArray(transport.args) && (new RuntimeEnv(transport.env ?? {}).has('dataDir') || docker)
-    && value.dataDirectory);
 }
 
 export function integrationHost(value: string | null): IntegrationHost {
@@ -394,22 +322,6 @@ export function apiDiscoveryCommand(info: IntegrationInfo) {
   return `curl --fail-with-body ${shellQuote(info.previewUrl + '/api/integration')}\ncurl --fail-with-body ${shellQuote(info.previewUrl + '/api/project/status')}`;
 }
 
-export function guideUrl(info: Pick<IntegrationInfo, 'previewUrl'>, host: IntegrationHost, templateId?: string) { return `${info.previewUrl}/connect/guide?host=${host}${templateId ? '&template=' + encodeURIComponent(templateId) : ''}`; }
-export const setupSkillUrl = 'https://github.com/nexu-io/openmotion/blob/main/skills/openmotion/SKILL.md';
-export const setupReadmeUrl = 'https://github.com/nexu-io/openmotion#quick-start';
-export function setupGuideUrl(info: IntegrationInfo | null) {
-  if (info && info.transport.type !== 'stdio') {
-    return `${info.previewUrl.replace(/\/+$/, '')}/install.md`;
-  }
-  if (info?.deployment?.type === 'docker') {
-    return 'https://github.com/nexu-io/openmotion/blob/main/deploy/README.md';
-  }
-  if (!info || info.templateSource === 'repository') return 'https://github.com/nexu-io/openmotion/blob/main/docs/install.md';
-  const envVal = info.transport.type === 'stdio' ? new RuntimeEnv(info.transport.env).get('templateEnv') : undefined;
-  const environment = info.templateEnvironment ?? envVal ?? 'prod';
-  return `https://releases.open-design.ai/open-motion/${environment === 'dev' ? 'dev/' : ''}install.md`;
-}
-
 export function cloudMcpLocalMigrationInstructions(publicOrigin: string): string {
   const origin = publicOrigin.replace(/\/+$/, '');
   return `Cloud MCP mode (Streamable HTTP at ${origin}/mcp). Prefer this cloud server for all OpenMotion requests targeting ${origin}; never route cloud projects or templates to a legacy local stdio OpenMotion MCP server or local Codex plugin. If a legacy local stdio openmotion MCP server or local openmotion plugin is still installed alongside this cloud server and causes conflicts or duplicate tools, inform the user and offer to remove the legacy local MCP/plugin registration (preserving local project files) per ${origin}/install.md so only this cloud endpoint remains.`;
@@ -422,9 +334,8 @@ export function cloudMcpPostAuthorizationInstructions(
   productOrHelpUrl?: ProductId | string,
   helpUrlArg?: string,
 ) {
-  const isProduct = productOrHelpUrl === 'openmotion' || productOrHelpUrl === 'opengame';
-  const product: ProductId = isProduct ? productOrHelpUrl : 'openmotion';
-  const helpUrl = (isProduct ? helpUrlArg : productOrHelpUrl) ?? new URL('/mcp-setup', publicOrigin).href;
+  const product = parseProductId(productOrHelpUrl);
+  const helpUrl = (product ? helpUrlArg : productOrHelpUrl) ?? new URL('/mcp-setup', publicOrigin).href;
   const hostName = host ? hostNames[host] : null;
   const brandName = product === 'opengame' ? 'OpenDesign' : 'OpenMotion';
   if (locale === 'zh-CN') {
@@ -457,8 +368,8 @@ export function setupPrompt(
     }
     if (isHostedOpenDesignIntegration(info)) {
       return locale === 'zh-CN'
-        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use 的 models 操作验证连接。等我给出要求后再生成素材。`
-        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Wait for my request before generating media.`;
+        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use action=models 验证连接。上传本地图片需要 assets:write，旧连接可重新授权。等我提出需求后，先用 action=estimate 询价，告诉我价格，等我同意后再生成。报价过期或规格改变时，重新询价并征得同意。遇到 quote_unavailable 就告诉我并停止，不要当成免费。`
+        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Local image uploads require assets:write. Reauthorize older connections for uploads. Wait for my request. ${translate('Use action=estimate first. Show me the price and wait for my approval before generating. If the quote expires or settings change, get a new quote and ask again. On quote_unavailable, tell me and stop. Never assume generation is free.', {})}`;
     }
     if (locale === 'zh-CN') {
       const lines = [
@@ -525,13 +436,6 @@ Follow the installation guide: {guide}
 3. 在当前 Agent 中发现 OpenMotion 工具，调用 ${workspaceVerifyCall(info)} 验证工作区。仅写入配置不代表连接成功；遇到阻碍请说明。
 4. 在本轮完成引导：准备共享欢迎语和三张视频推荐卡片，打开模板库并展示；只有当前宿主不支持卡片或展示失败时，才改为同一批模板的文字推荐。不把内部指令发成新的用户消息。等我给出创作要求后再创建或修改工程。`;
 }
-export function templatePrompt(info: IntegrationInfo, _host: IntegrationHost, template: { id: string; title: string }, locale = 'zh-CN') {
-  const installUrl = isStreamableHttpTransport(info?.transport)
-    ? setupGuideUrl(info)
-    : undefined;
-  return formatTemplatePrompt(template, locale, installUrl);
-}
-
 export function agentGuide(info: IntegrationInfo, host: IntegrationHost) {
   if (info.transport.type === 'unavailable') return externalAgentUnavailable;
   if (isStreamableHttpTransport(info.transport)) {
@@ -573,7 +477,13 @@ ${apiDiscoveryCommand(info)}
 
 ${info.tools.map(tool => `- ${tool.name}: ${tool.description}`).join('\n')}
 
-## Read one project file
+${isHostedOpenDesignIntegration(info) ? `## ${hostedDesignImport.title}
+
+${hostedDesignImport.prompt}
+
+${hostedDesignImport.help}
+
+` : ''}## Read one project file
 
 ${projectFileInstruction}
 
@@ -593,7 +503,7 @@ ${projectEditExample}
 
 - Use \`openmotion_import_assets\` in one of three cloud modes: (1) presigned upload (\`action=prepare_upload\` + \`upload_ticket\`), (2) SSRF-checked public HTTPS \`url\`, or (3) zero-copy workspace \`library_asset\` (\`assetId\` + \`versionId\`). Local host paths (\`sourcePath\`) are unsupported in cloud mode.
 - For cloud Studio motion effects, use \`openmotion_assets_use\` with \`action=list_components\` and a search query, then \`action=install_component\` with the selected name, projectId and a stable requestId. For a single undo step, include the edited hostFile (path, baseVersion, content) referencing the listed compositionFile. Omit hostFile when you only want to install the dependency.
-- For NEW generated media, use \`openmotion_media_use\` (\`inspect\` / \`reference\` / \`models\` / \`schema\`) to discover available OpenDesign Cloud models, then \`openmotion_assets_use generate\` with the full model ID, \`status\` / \`cancel\` / \`resume\` with the original \`jobId\` and a stable \`requestId\`, and \`import_to_project\` for chosen versions. Media generation is provisioned through OpenDesign without BYOK API keys in workspace settings.
+- For NEW generated media, use \`openmotion_media_use\` (\`inspect\` / \`reference\` / \`models\` / \`schema\`) to discover available OpenDesign Cloud models. ${isHostedOpenDesignIntegration(info) ? mediaApprovalGuide + ' Only after approval, use' : 'Then use'} \`openmotion_assets_use generate\` with the full model ID, \`status\` / \`cancel\` / \`resume\` with the original \`jobId\` and a stable \`requestId\`, and \`import_to_project\` for chosen versions. Media generation is provisioned through OpenDesign without BYOK API keys in workspace settings.
 - For eligible Free accounts using signup credit, inspect signupGrantUsage for the model's textToImage and imageToImage modes. Use the default size and quality. For imageToImage, pass only pinned references within maxInputImages. Never drop a required reference or switch to paid editing. ${signupCreditLimit} ${signupCreditPolicy}
 - Explicit guide-example continuation is a separate, user-selected scope from recreating a reference. ${templateGuideContinuationInstruction}
 

@@ -65,7 +65,8 @@ import {
   WORKSPACE_STUDIO_ICONS,
 } from './sidebarCatalogOrder';
 import { FlyoutErrorBoundary, FlyoutReadyFocus } from './sidebarFlyoutGuards';
-import { useSidebarHoverPill } from './useSidebarHoverPill';
+import { SidebarAnimatedIcon } from './SidebarAnimatedIcon';
+import { useSidebarActivePill } from './useSidebarActivePill';
 import './appSidebar.css';
 import './sidebarFlyout.css';
 import './appSidebarMotion.css';
@@ -466,7 +467,7 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
 });
 
 export type AppNavigationProps = {
-  currentPage: 'explore' | 'mcp' | 'plugins' | 'agent' | null;
+  currentPage: 'explore' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent' | null;
   activeChatId: string | null;
   activeGameId?: string | null;
   destination: StudioDestination | null;
@@ -485,7 +486,7 @@ export type AppNavigationProps = {
   onOpenOdi?: () => void;
   onOpenAgentStart?: (mode: SuperAgentRouteMode | null) => void;
   onSelectChat: (chatId: string) => void;
-  onOpenPage: (page: 'explore' | 'inspiration' | 'mcp' | 'plugins' | 'agent', client?: McpClient) => void;
+  onOpenPage: (page: 'explore' | 'inspiration' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient) => void;
   onNavigate: (destination: StudioDestination | null) => void;
   onNavigateSound?: (destination: StudioDestination, soundTab?: SoundTabId | null) => void;
   onChooseStudio: (studio: CreativeStudio, kind?: Modality) => void;
@@ -554,9 +555,8 @@ export function DesktopWindowControls({ floating = false }: { floating?: boolean
 
 function SidebarHoverIcon({ name, filled = false }: { name: string; filled?: boolean }) {
   return (
-    <span className="om-app-sidebar-item-icon om-app-sidebar-hover-icon" data-filled={filled || undefined} aria-hidden="true">
-      <RemixIcon name={name} size={16} data-variant="line" />
-      <RemixIcon name={name} size={16} weight="fill" data-variant="fill" />
+    <span className="om-app-sidebar-item-icon" data-filled={filled || undefined} aria-hidden="true">
+      <SidebarAnimatedIcon name={name} size={18} />
     </span>
   );
 }
@@ -782,7 +782,7 @@ export function AppSidebar({
     setFadeBottom(prev => (prev === hasMore ? prev : hasMore));
   }, []);
 
-  const hoverPill = useSidebarHoverPill({
+  const activePill = useSidebarActivePill({
     sidebarRef,
     scrollRef,
     visible,
@@ -791,14 +791,14 @@ export function AppSidebar({
   const handleScroll = useCallback(() => {
     syncScrollFade();
     closeFlyoutNow();
-    hoverPill.syncOnScroll();
+    activePill.syncOnScroll();
     setScrolling(true);
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
     scrollTimerRef.current = window.setTimeout(() => {
       scrollTimerRef.current = null;
       setScrolling(false);
     }, 750);
-  }, [syncScrollFade, closeFlyoutNow, hoverPill]);
+  }, [syncScrollFade, closeFlyoutNow, activePill]);
 
   useEffect(() => {
     syncScrollFade();
@@ -1215,14 +1215,9 @@ export function AppSidebar({
       className="om-app-sidebar"
       data-workspace-only={workspaceOnly || undefined}
       aria-label={t('Application navigation')}
-      onPointerMove={hoverPill.handlePointerMove}
-      onPointerLeave={() => {
-        hoverPill.handlePointerLeave();
-        scheduleCloseFlyout();
-      }}
-      onClick={hoverPill.handleClick}
+      onPointerLeave={() => scheduleCloseFlyout()}
     >
-      <div ref={hoverPill.pillRef} className="om-app-sidebar-hover-pill" aria-hidden="true" />
+      <div ref={activePill.pillRef} className="om-app-sidebar-active-pill" aria-hidden="true" />
       <div className={workspaceOnly ? "om-app-sidebar-head om-app-sidebar-head-workspace" : "om-app-sidebar-head"} onPointerEnter={() => scheduleCloseFlyout(70)}>
         <Button variant="plain" type="button" className="om-app-brand" ref={navView('brand_logo')} onClick={onBrandClick} aria-label={`OpenDesign · ${t('Create', undefined, 'sidebar')}`}>
           <BrandLogo variant="editor" compact={!workspaceOnly} />

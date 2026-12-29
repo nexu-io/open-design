@@ -12,6 +12,8 @@ import {
   OpenDesignRouterProvider,
   type OpenDesignRoute,
 } from '../../../packages/opendesign-studio/src/router';
+import * as accountLogin from '../motion/accountLogin';
+import * as directSignIn from '../motion/directSignIn';
 import OpenDesignStudioSurface from './OpenDesignStudioSurface';
 import { I18nProvider } from '../i18n/I18n';
 
@@ -74,6 +76,32 @@ describe('OPEND-9261 OpenDesign module singleton cleanup on unmount', () => {
       },
     };
   }
+
+  it('uses the shared login handoff when direct sign-in fails inside Agent', async () => {
+    const original = location.href;
+    const navigateLogin = vi.spyOn(accountLogin, 'navigateToHostedLogin').mockResolvedValue(true);
+    const direct = vi.spyOn(directSignIn, 'startDirectAccountSignIn').mockImplementation(async (_, fallback) => fallback?.());
+    try {
+      history.replaceState(null, '', '/agent?utm_source=demo&ref=invite_1&shareId=post&channel=qr');
+      await createMount().render(
+        <I18nProvider>
+          <OpenDesignStudioSurface scene="prototype" projectId={null} catalogOnly onNavigateDesign={vi.fn()} />
+        </I18nProvider>,
+      );
+      workbenchHost()!.signIn();
+      expect(navigateLogin).toHaveBeenCalledOnce();
+      const login = new URL(navigateLogin.mock.calls[0][0], location.origin);
+      expect(login.pathname).toBe('/auth/login');
+      expect(Object.fromEntries(login.searchParams)).toMatchObject({
+        surface: 'cloud_web', studio: 'design', returnTo: location.pathname + location.search,
+        utm_source: 'demo', ref: 'invite_1', shareId: 'post', channel: 'qr',
+      });
+    } finally {
+      history.replaceState(null, '', original);
+      direct.mockRestore();
+      navigateLogin.mockRestore();
+    }
+  });
 
   it('releases workbenchHost and OpenDesignRouterProvider activeNavigate when OpenDesignStudioSurface unmounts', async () => {
     const onNavigateDesign = vi.fn();
