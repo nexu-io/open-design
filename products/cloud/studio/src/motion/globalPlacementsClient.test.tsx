@@ -252,6 +252,19 @@ describe('opengame globalPlacementsClient', () => {
       expect(parsedLoc.searchParams.get('targetPath')).toBe(expectedTarget);
     }
 
+    // Merged-site base-path `/studio/auth/upgrade-handoff` must also stay on the handoff with binding intact
+    const mergedHandoff =
+      'https://open-design.ai/studio/auth/upgrade-handoff?targetPath=%2Fpricing&requireAuth=1&expectedAppUserId=usr_merged&od_entry_id=ent_merged';
+    const mergedOut = mergeAttributedPlacementHref('https://open-design.ai/pricing/', {
+      currentUrl: 'https://open-design.ai/studio/agent?utm_source=google',
+      fallbackAttributedUrl: mergedHandoff,
+    });
+    const parsedMerged = new URL(mergedOut);
+    expect(parsedMerged.pathname).toBe('/studio/auth/upgrade-handoff');
+    expect(parsedMerged.searchParams.get('requireAuth')).toBe('1');
+    expect(parsedMerged.searchParams.get('expectedAppUserId')).toBe('usr_merged');
+    expect(parsedMerged.searchParams.get('od_entry_id')).toBe('ent_merged');
+
     // Allowed non-pricing upgrade path (e.g. /plans) stays on /auth/upgrade-handoff with forwarded targetPath
     const plansOut = mergeAttributedPlacementHref('https://open-design.ai/plans', {
       currentUrl: 'https://apps.open-design.ai/studios/game?utm_source=google',

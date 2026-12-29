@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { cspCloudflareScriptReportsTotal } from '../observability/metrics.ts';
 import type { Logger } from '../infra/logger.ts';
 import { resolveTrustedClientIp, type WindowedRateLimiter } from '../infra/request-rate-limit.ts';
 
 export const STUDIO_CSP_REPORT_PATH = '/api/security/csp-report';
+
+export type CspReportEnv = { Variables: { expectedCspReportOnly?: boolean } };
 
 const MAX_BATCH = 20;
 const DIRECTIVES = new Set([
@@ -52,8 +55,14 @@ export function cspReportRoutes(options: {
   trustProxyHops: number;
   appOrigin: string;
 }) {
-  const router = new Hono();
-  const limitReport = bodyLimit({ maxSize: 32 * 1024 });
+  const router = new Hono<CspReportEnv>();
+  const limitReport = bodyLimit({
+    maxSize: 32 * 1024,
+    onError: (c) => {
+      options.logger.warn('Studio CSP report exceeds body limit');
+      return c.body(null, 413);
+    },
+  });
   router.post('/', async (c, next) => {
     // Chunked bodies are read by the limiter before the JSON handler runs.
     let reading = true;
@@ -75,7 +84,6 @@ export function cspReportRoutes(options: {
     const contentType = c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase();
     if (contentType !== 'application/csp-report' && contentType !== 'application/reports+json') return c.body(null, 415);
     const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: options.trustProxyHops, fallback: 'local' });
-    if (!await options.limiter.allow('csp-report-requests', ip, { perKeyLimit: 120, globalLimit: 6000 })) return c.body(null, 429);
     // With Content-Length the limiter checks the header and leaves the stream unread.
     let json: unknown = null;
     try {
@@ -85,17 +93,40 @@ export function cspReportRoutes(options: {
       if (!(error instanceof SyntaxError)) throw error;
     }
     const modern = contentType === 'application/reports+json';
-    if (modern && (!Array.isArray(json) || json.length > MAX_BATCH)) return c.body(null, 400);
-    const reports: unknown[] = modern ? json as unknown[] : [record(json)?.['csp-report']];
+    const invalidBatch = modern && (!Array.isArray(json) || json.length > MAX_BATCH);
+    const reports: unknown[] = invalidBatch ? [] : modern ? json as unknown[] : [record(json)?.['csp-report']];
+    const violations = [];
+    let expected = 0;
     for (const report of reports) {
       const wrapper = record(report);
       if (modern && wrapper?.type !== 'csp-violation') continue;
       const normalized = normalizeReport(modern ? wrapper?.body : report, modern);
       if (!normalized) continue;
-      if (!await options.limiter.allow('csp-report-entries', ip, { perKeyLimit: 60, globalLimit: 6000 })) {
+      if (normalized.directive === 'script-src' && normalized.resourceOrigin === 'https://static.cloudflareinsights.com') {
+        expected++;
+      } else {
+        violations.push(normalized);
+      }
+    }
+
+    // Keep malformed requests on the normal budget. Process real violations first in mixed batches.
+    if (expected > 0 && expected === reports.length) {
+      c.set('expectedCspReportOnly', true);
+    } else {
+      if (!await options.limiter.allow('csp-report-requests', ip, { perKeyLimit: 120, globalLimit: 6000 })) return c.body(null, 429);
+      if (invalidBatch) return c.body(null, 400);
+      for (const violation of violations) {
+        if (!await options.limiter.allow('csp-report-entries', ip, { perKeyLimit: 60, globalLimit: 6000 })) {
+          return c.body(null, 429);
+        }
+        options.logger.warn('Studio CSP violation', violation);
+      }
+    }
+    for (let i = 0; i < expected; i++) {
+      if (!await options.limiter.allow('csp-report-cloudflare', ip, { perKeyLimit: 120, globalLimit: 6000 })) {
         return c.body(null, 429);
       }
-      options.logger.warn('Studio CSP violation', normalized);
+      cspCloudflareScriptReportsTotal.inc();
     }
     return c.body(null, 204);
   });

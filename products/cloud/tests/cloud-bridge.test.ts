@@ -1,3 +1,4 @@
+import { LEGACY_API_PREFIX } from '../shared/api-paths.ts';
 import { localKitBundle } from '../gateway/game-prop-catalog.ts';
 import { GameProjects, gameProjectsFor } from '../game-projects.ts';
 import { DesignProjects, designScenarioToV2WorkType } from '../design-projects.ts';
@@ -276,6 +277,14 @@ describe('cloud bridge requests', () => {
       ((await (await asUser(userId, '/cloud-api/games')).json()) as { games: Array<{ id: string }> }).games.map(item => item.id);
     assert.ok((await gamesOf(USER_1)).includes(game.id));
     assert.ok(!(await gamesOf(USER_2)).includes(game.id), 'a teammate does not see the game in My games');
+    for (const prefix of ['/cloud-api/games', `${LEGACY_API_PREFIX}/games`]) {
+      for (const user of [USER_1, USER_2]) {
+        const response = await asUser(user, prefix + '?locale=fr&view=cards');
+        assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+        const { games } = await response.json() as { games: Array<{ id: string }> };
+        assert.equal(games.some(item => item.id === game.id), user === USER_1);
+      }
+    }
     const trials = await asUser(USER_1, '/cloud-api/games/random-trial', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ seed: 'owned-trial', limit: 1, excludeIds: [], reactions: {} }),

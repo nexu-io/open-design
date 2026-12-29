@@ -52,7 +52,11 @@ export function buildLoginUrl(
     workType: attribution?.workType,
   });
   // Under the merged-site prefix the sign-in route lives below the auth prefix; returnTo stays an internal path.
-  return publicUrl(`/auth/login?${params.toString()}`) + (attribution?.popup ? '' : guestLoginFragment(attribution?.entryId));
+  const url = publicUrl(`/auth/login?${params.toString()}`);
+  if (attribution?.popup) return url;
+  const manual = ['header_signin', 'other_hook', 'explore_grant_float_card'].includes(attribution?.hookId ?? '') && !isDesktopApp();
+  const receipt = params.get('tracking') === 'off' || ['other_hook', 'onboarding_signin'].includes(params.get('hook_id') ?? '');
+  return url + guestLoginFragment(attribution?.entryId, manual ? (receipt ? 'receipt' : 'redirect') : undefined);
 }
 
 export function navigateToHostedLogin(

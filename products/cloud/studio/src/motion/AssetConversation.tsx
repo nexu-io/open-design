@@ -9,6 +9,7 @@ import { GenerationWaitUpsellBar } from './monetization/GenerationWaitUpsellBar'
 import type { AssetReference } from '../../../shared/asset-library';
 import { gatewayRequest } from './gatewayClient';
 import { useLocalAgents, openAgentSettings } from './useLocalAgents';
+import { useUnsentContent } from '../gameHostBoundary/availability';
 import { useI18n } from '../i18n/I18n';
 import { Popover } from '../components/ui/Popover';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -19,6 +20,7 @@ export function AssetConversation({ conversationId, onChanged, onStarted, onSend
   const { t } = useI18n(), { openConnections } = useWorkspaceChrome(), agents = useLocalAgents();
   const codex = agents.data?.agents.find(a => a.id === 'codex');
   const [chat, setChat] = useState<AssetChat>(), [text, setText] = useState(''), [model, setModel] = useState('default'), [sending, setSending] = useState(false), [reasoning, setReasoning] = useState('default');
+  useUnsentContent(() => references.length > 0 || Boolean(text.trim() && !creationKinds.some(kind => text === t('Agent ' + kind.id + ' prompt'))));
   const efforts = codex?.models.find(m => m.id === model)?.reasoning ?? [];
   const listRef = useRef<HTMLDivElement>(null), follow = useRef(true);
   const busy = chat?.state === 'running' || chat?.state === 'waiting';

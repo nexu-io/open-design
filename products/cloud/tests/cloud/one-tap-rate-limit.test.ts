@@ -68,7 +68,7 @@ test('rate-limits each One Tap endpoint by trusted client IP and rejects unissue
           challengeId: `rate-${challengeCalls}`,
           nonce: 'nonce',
           clientId: 'client',
-          expiresAt: '2026-11-24T12:00:00.000Z',
+          expiresAt: new Date(Date.now() + 900_000).toISOString(),
         });
       }
       if (url.endsWith('/one-tap/exchange')) {

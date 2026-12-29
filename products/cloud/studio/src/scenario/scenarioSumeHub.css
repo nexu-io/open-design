@@ -52,33 +52,6 @@
   border-bottom: 0;
 }
 
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"]))
-  .om-app-shell-body:has(.om-ads-framer-hub[data-active="true"]) .om-app-sidebar-slot {
-  background: var(--motion-mcp-stage-pill-bg);
-  border-right-color: transparent;
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"]))
-  .om-app-shell-body:has(.om-ads-framer-hub[data-active="true"]) .om-app-sidebar {
-  background: var(--motion-mcp-stage-pill-bg);
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"]))
-  .om-app-shell-body:has(.om-ads-framer-hub[data-active="true"]) .om-app-sidebar-drawer {
-  background: var(--motion-mcp-stage-pill-bg);
-  border-right-color: color-mix(in srgb, var(--motion-neutral-n0) 5%, transparent);
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"]))
-  .om-app-shell-body:has(.om-ads-framer-hub[data-active="true"]) .om-app-sidebar-divider {
-  background: color-mix(in srgb, var(--motion-neutral-n0) 4.5%, transparent);
-}
-
-:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"])
-  .om-app-shell-body:has(.om-ads-framer-hub[data-active="true"]) .om-app-sidebar-item[data-active="true"] {
-  background: color-mix(in srgb, var(--motion-neutral-n0) 8%, transparent);
-}
-
 .om-fr-hero--sume {
   position: relative;
   min-height: 100dvh;
