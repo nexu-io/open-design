@@ -98,7 +98,7 @@ export function useHtmlFeedNavigation({
   onNavigate,
   onNeedMore,
 }: {
-  activeItemId: string | null;
+  activeItemId: string | null | undefined;
   poolItems: readonly HtmlCommunityItem[];
   fallbackRelated: readonly HtmlCommunityItem[];
   onNavigate: (nextId: string) => void;
@@ -181,6 +181,8 @@ export function useHtmlFeedNavigation({
   }, []);
 
   useEffect(() => {
+    // An unresolved detail is still open. Only closing it resets the session.
+    if (activeItemId === undefined) return;
     if (!activeItemId) {
       historyRef.current = [];
       historyIndexRef.current = -1;

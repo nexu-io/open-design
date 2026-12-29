@@ -18,7 +18,8 @@
     "license": "MIT",
     "authorName": "Pavel Dobryakov",
     "authorHandle": "@PavelDoGreat",
-    "stars": 21500
+    "stars": 21500,
+    "coverUrl": "https://r.open-design.ai/files/b3761cebb8963181e6dc303f48454e195fc21c8cbf386b718007ff093794d808"
   },
   {
     "id": "excalidraw-whiteboard",
@@ -39,7 +40,8 @@
     "license": "MIT",
     "authorName": "Excalidraw Team",
     "authorHandle": "@excalidraw",
-    "stars": 137900
+    "stars": 137900,
+    "coverUrl": "https://r.open-design.ai/files/0b455093a3bef91d55ec93b6ab2092585b37b12180893bf2898773549eb73568"
   },
   {
     "id": "mermaid-live-editor",
@@ -60,7 +62,8 @@
     "license": "MIT",
     "authorName": "Mermaid JS",
     "authorHandle": "@mermaid-js",
-    "stars": 5800
+    "stars": 5800,
+    "coverUrl": "https://r.open-design.ai/files/4f8203ab03b703a35f843da9de26a28249850370a4ea13451723e58e8cfc559b"
   },
   {
     "id": "evolution-of-trust",
@@ -81,7 +84,8 @@
     "license": "CC0-1.0",
     "authorName": "Nicky Case",
     "authorHandle": "@ncase",
-    "stars": 6200
+    "stars": 6200,
+    "coverUrl": "https://r.open-design.ai/files/538f4b815d17c9fe94b7c1f481717aa32cf3742fa54c0033da131d9c2e20ea3a"
   },
   {
     "id": "reveal-js-deck",
@@ -102,7 +106,8 @@
     "license": "MIT",
     "authorName": "Hakim El Hattab",
     "authorHandle": "@hakimel",
-    "stars": 68500
+    "stars": 68500,
+    "coverUrl": "https://r.open-design.ai/files/365f348b50d10f8fd2ec71b60e7faf26398749f5c40ef7b810aa7ba6659a53b6"
   },
   {
     "id": "academic-project-page",
@@ -123,7 +128,8 @@
     "license": "CC-BY-SA-4.0",
     "authorName": "Eliahu Horwitz",
     "authorHandle": "@eliahuhorwitz",
-    "stars": 5400
+    "stars": 5400,
+    "coverUrl": "https://r.open-design.ai/files/e41a352568c63fc17057574a3b516fd0be1665e70015aee1a7cf28142726de12"
   },
   {
     "id": "ubuntu-web-desktop",
@@ -144,7 +150,8 @@
     "license": "MIT",
     "authorName": "Vivek Patel",
     "authorHandle": "@vivek9patel",
-    "stars": 4300
+    "stars": 4300,
+    "coverUrl": "https://r.open-design.ai/files/0479a55a38bb275053c05cf0629ae0fad5c451a387d92417524c900a43360194"
   },
   {
     "id": "book-of-shaders",
@@ -165,7 +172,8 @@
     "license": "MIT",
     "authorName": "Patricio Gonzalez Vivo",
     "authorHandle": "@patriciogonzalezvivo",
-    "stars": 6700
+    "stars": 6700,
+    "coverUrl": "https://r.open-design.ai/files/392216a1bbdff847e21528a4f5044f63029f4d6dd731654e4953cc196a71a9c8"
   },
   {
     "id": "canvas-gauges-dashboard",
@@ -186,7 +194,8 @@
     "license": "MIT",
     "authorName": "Mykhailo Stadnyk",
     "authorHandle": "@Mikhus",
-    "stars": 1600
+    "stars": 1600,
+    "coverUrl": "https://r.open-design.ai/files/e4097244edfac9220ed46c0ffaa45ae0292db8982a9f489f9be913e3702750cb"
   },
   {
     "id": "canvas-nest-particles",
@@ -207,7 +216,8 @@
     "license": "MIT",
     "authorName": "hustcc",
     "authorHandle": "@hustcc",
-    "stars": 4300
+    "stars": 4300,
+    "coverUrl": "https://r.open-design.ai/files/73993d9ce159623c646cf02f07e1d6f2ba26f07bd3ba3d5c7b63e4ed39f96900"
   },
   {
     "id": "lemo-opuscar-code-films",
@@ -228,7 +238,8 @@
     "license": "Open Source",
     "authorName": "Lemomo",
     "authorHandle": "@lemomo-ai",
-    "stars": 32600
+    "stars": 32600,
+    "coverUrl": "https://r.open-design.ai/files/eb8590b0953fddd02a3a8d0cd1e1de12f96e88b841021725fa976f1f503745ae"
   },
   {
     "id": "original-2048-html",
@@ -249,6 +260,7 @@
     "license": "MIT",
     "authorName": "Gabriele Cirulli",
     "authorHandle": "@gabrielecirulli",
-    "stars": 12900
+    "stars": 12900,
+    "coverUrl": "https://r.open-design.ai/files/1720303cc2da79c0844af3d370f888be7a746ea75e2f2c8a7326bde4d7b165b0"
   }
 ]

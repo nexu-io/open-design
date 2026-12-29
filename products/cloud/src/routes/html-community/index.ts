@@ -12,6 +12,7 @@ import {
 import {
   HTML_COMMUNITY_SORT_MODES,
   HTML_COMMUNITY_VISIBILITIES,
+  isSafeHtmlCommunityUrl,
 } from '../../services/html-community/helpers.ts';
 import type { AuthEnv } from '../../auth/middleware.ts';
 import { parseCookies, readBrowserSessionToken } from '../../auth/session.ts';
@@ -31,7 +32,7 @@ const safeUrlSchema = z
   .trim()
   .min(1)
   .max(1024)
-  .refine((u) => /^https:\/\//i.test(u) || (u.startsWith('/') && !u.startsWith('//')), {
+  .refine((value) => isSafeHtmlCommunityUrl(value, { allowRelative: true }), {
     message: 'URL must be an https:// URL or relative path',
   });
 

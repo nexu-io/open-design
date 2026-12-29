@@ -11,11 +11,12 @@ it.each([true, false])('matches direct community destinations when enabled is %s
   const fetchSpy = vi.spyOn(globalThis, 'fetch');
   try {
     const routes = createAppRouteObjects(null);
-    for (const path of ['/html-explore', '/zh/html-explore/orbit', '/html', '/ja/html/category/games', '/profile', '/profile/links']) {
+    for (const path of ['/html-explore/tag/webgl', '/zh/html-explore/tag/webgl', '/html/tag/webgl', '/ja/html/tag/webgl', '/html-explore', '/zh/html-explore/orbit', '/html', '/ja/html/category/games', '/profile', '/profile/links']) {
       const matched = matchRoutes(routes, path)?.at(-1)?.route.handle;
       const id = path.startsWith('/profile') ? 'profile' : 'html-community';
       expect(matched?.id, path).toBe(enabled ? id : 'not-found');
       const page = readWorkspacePage('', '', path);
+      if (enabled && path.includes('/tag/')) expect(page.htmlCommunityTopic).toBe('webgl');
       expect(page.notFound, path).toBe(!enabled);
       expect(Boolean(page.htmlCommunity || page.profile)).toBe(enabled);
     }
@@ -32,9 +33,10 @@ it.each([true, false])('matches direct community destinations when enabled is %s
 
 it.each(['/zh', '/zh-CN', '/ja', ''])('keeps the HTML route prefix %s when opening and closing comments', prefix => {
   const base = `${prefix}/html-explore`;
+  const canonical = prefix === '/zh-CN' ? '/zh/html-explore' : base;
   const detail = workspacePageHref(`https://example.org${base}`, { htmlCommunity: true, htmlCommunityItem: 'orbit' });
-  expect(new URL(detail, 'https://example.org').pathname).toBe(`${base}/orbit`);
+  expect(new URL(detail, 'https://example.org').pathname).toBe(`${canonical}/orbit`);
   expect(new URL(workspacePageHref(`https://example.org${base}/orbit`, {
     htmlCommunity: true, htmlCommunityItem: null,
-  }), 'https://example.org').pathname).toBe(base);
+  }), 'https://example.org').pathname).toBe(canonical);
 });

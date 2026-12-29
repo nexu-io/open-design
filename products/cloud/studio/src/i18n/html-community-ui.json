@@ -1,5 +1,7 @@
 {
   "zh-CN": {
+    "About this HTML work & FAQ": "作品介绍与常见问题",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "可在 OpenDesign 中直接预览的交互式 HTML 作品。",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML 社区 — 免费 HTML 在线托管与互动作品广场",
     "Free HTML Hosting & Interactive Creation Community": "免费 HTML 在线托管与互动作品社区",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "探索开源 HTML 作品、互动游戏、原型工具、演示文稿与数据看板。上传任意 HTML、文件夹或 ZIP，一键免费云端托管、实时预览、画面打点评审并支持复刻。",
@@ -333,6 +335,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "基于「{title}」进行 Remix 二创，保留核心交互与风格，并按以下想法调整："
   },
   "ja": {
+    "About this HTML work & FAQ": "作品紹介とよくある質問",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "OpenDesign のブラウザー上ですぐにプレビューできるインタラクティブな HTML 作品です。",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML コミュニティ — 無料 HTML ホスティングとインタラクティブ作品",
     "Free HTML Hosting & Interactive Creation Community": "無料 HTML ホスティング＆インタラクティブ作品コミュニティ",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "オープンソースの HTML 作品、ゲーム、プロトタイプ、スライド、ダッシュボードを探索。HTML・フォルダ・ZIP をアップロードするだけで無料クラウドホスティング、ライブプレビュー、レビューコメント、ワンクリックリミックスが使えます。",
@@ -666,6 +670,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "「{title}」をリミックスします。基本構造を保ち、次のように変更してください。"
   },
   "ko": {
+    "About this HTML work & FAQ": "작품 소개 및 자주 묻는 질문",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "OpenDesign에서 브라우저로 바로 미리 볼 수 있는 인터랙티브 HTML 작품입니다.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML 커뮤니티 — 무료 HTML 호스팅 및 인터랙티브 작품",
     "Free HTML Hosting & Interactive Creation Community": "무료 HTML 호스팅 및 인터랙티브 작품 커뮤니티",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "오픈소스 HTML 작품, 게임, 프로토타입, 슬라이드 덱, 대시보드를 탐색하세요. HTML 파일, 폴더 또는 ZIP을 업로드하면 무료 클라우드 호스팅, 실시간 미리보기, 리뷰 댓글, 원클릭 리믹스를 바로 이용할 수 있습니다.",
@@ -999,6 +1005,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "“{title}” 리믹스 — 기본 구조를 유지하고 다음과 같이 변경하세요."
   },
   "de": {
+    "About this HTML work & FAQ": "Über dieses HTML-Projekt und häufige Fragen",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Interaktives HTML-Projekt mit direkter Browservorschau auf OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML-Community — Kostenloses HTML-Hosting & interaktive Werke",
     "Free HTML Hosting & Interactive Creation Community": "Kostenloses HTML-Hosting & interaktive Kreativ-Community",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "Entdecke Open-Source-HTML-Werke, Spiele, Prototypen, Präsentationen und Dashboards. Lade beliebige HTML-Dateien, Ordner oder ZIP-Archive für kostenloses Cloud-Hosting, Live-Vorschau, Review-Kommentare und Ein-Klick-Remix hoch.",
@@ -1332,6 +1340,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "„{title}“ remixen – behalte die Grundstruktur bei und passe das Werk wie folgt an."
   },
   "fr": {
+    "About this HTML work & FAQ": "Présentation de cette création HTML et FAQ",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Création HTML interactive à prévisualiser directement dans le navigateur sur OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Communauté HTML OpenDesign — Hébergement HTML gratuit et créations interactives",
     "Free HTML Hosting & Interactive Creation Community": "Hébergement HTML gratuit et communauté de créations interactives",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "Explorez des œuvres HTML open source, jeux, prototypes, présentations et tableaux de bord. Importez un fichier HTML, un dossier ou un ZIP pour un hébergement cloud gratuit, un aperçu en direct, des commentaires de revue et un remix en un clic.",
@@ -1665,6 +1675,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Remixe « {title} » en conservant sa structure de base et en appliquant les modifications suivantes."
   },
   "ru": {
+    "About this HTML work & FAQ": "Об этой HTML-работе и частые вопросы",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Интерактивная HTML-работа с мгновенным просмотром в браузере на OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "HTML-сообщество OpenDesign — Бесплатный хостинг HTML и интерактивные проекты",
     "Free HTML Hosting & Interactive Creation Community": "Бесплатный HTML-хостинг и сообщество интерактивных проектов",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "Изучайте open-source HTML-работы, игры, прототипы, презентации и дашборды. Загрузите HTML-файл, папку или ZIP для бесплатного облачного хостинга, живого предпросмотра, ревью-комментариев и ремикса в один клик.",
@@ -1998,6 +2010,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Сделай ремикс «{title}», сохранив основную структуру и внеся следующие изменения."
   },
   "es": {
+    "About this HTML work & FAQ": "Acerca de esta obra HTML y preguntas frecuentes",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Creación HTML interactiva con vista previa instantánea en el navegador en OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Comunidad HTML de OpenDesign — Hosting HTML gratuito y creaciones interactivas",
     "Free HTML Hosting & Interactive Creation Community": "Hosting HTML gratuito y comunidad de creaciones interactivas",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "Explora obras HTML de código abierto, juegos, prototipos, presentaciones y paneles. Sube cualquier archivo HTML, carpeta o ZIP para obtener hosting gratuito en la nube, vista previa en vivo, comentarios de revisión y remix en un clic.",
@@ -2331,6 +2345,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Crea una remezcla de «{title}» conservando su estructura básica y aplicando los siguientes cambios."
   },
   "pt-BR": {
+    "About this HTML work & FAQ": "Sobre esta criação HTML e perguntas frequentes",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Criação HTML interativa com prévia instantânea no navegador pelo OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Comunidade HTML OpenDesign — Hospedagem HTML gratuita e criações interativas",
     "Free HTML Hosting & Interactive Creation Community": "Hospedagem HTML gratuita e comunidade de criações interativas",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "Explore obras HTML open source, jogos, protótipos, apresentações e dashboards. Envie qualquer arquivo HTML, pasta ou ZIP para hospedagem gratuita na nuvem, prévia ao vivo, comentários de revisão e remix com um clique.",
@@ -2664,6 +2680,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Faça um remix de “{title}” mantendo a estrutura básica e aplicando as seguintes alterações."
   },
   "it": {
+    "About this HTML work & FAQ": "Informazioni sul progetto HTML e domande frequenti",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "Creazione HTML interattiva con anteprima immediata nel browser su OpenDesign.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "Community HTML OpenDesign — Hosting HTML gratuito e creazioni interattive",
     "Free HTML Hosting & Interactive Creation Community": "Hosting HTML gratuito e community di creazioni interattive",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "Esplora opere HTML open source, giochi, prototipi, presentazioni e dashboard. Carica qualsiasi file HTML, cartella o ZIP per hosting cloud gratuito, anteprima live, commenti di revisione e remix in un clic.",
@@ -2997,6 +3015,8 @@
     "Remix \"{title}\" — keep its core structure and customize it as follows:": "Crea un remix di «{title}» mantenendo la struttura di base e apportando le seguenti modifiche."
   },
   "tr": {
+    "About this HTML work & FAQ": "Bu HTML çalışması ve sık sorulan sorular",
+    "Interactive HTML creation hosted for instant browser preview on OpenDesign.": "OpenDesign üzerinde tarayıcıda anında önizlenebilen etkileşimli HTML çalışması.",
     "OpenDesign HTML Community — Free HTML Hosting & Interactive Creations": "OpenDesign HTML Topluluğu — Ücretsiz HTML Barındırma ve Etkileşimli Çalışmalar",
     "Free HTML Hosting & Interactive Creation Community": "Ücretsiz HTML Barındırma ve Etkileşimli Çalışma Topluluğu",
     "Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.": "Açık kaynaklı HTML çalışmalarını, oyunları, prototipleri, sunumları ve panoları keşfedin. Ücretsiz bulut barındırma, canlı önizleme, inceleme yorumları ve tek tıkla remiks için herhangi bir HTML dosyası, klasör veya ZIP yükleyin.",

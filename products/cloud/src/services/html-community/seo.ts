@@ -7,17 +7,43 @@ import {
 } from '../../../shared/html-community.ts';
 import {
   getHtmlCommunityLocaleCopy,
+  getLocalizedHtmlDetailFaqs,
   localizedHtmlCommunityPath,
+  localizedHtmlTagPath,
   parseLocalizedHtmlCommunityPath,
   type HtmlCommunityLocale,
 } from '../../../shared/localized-html-community.ts';
+
+const DETAIL_HTML_CATEGORY_KEYWORD: Record<HtmlCommunityCategory, string> = {
+  games: 'HTML5 Game',
+  'web-apps': 'Interactive HTML Web App',
+  'decks-reports': 'HTML Presentation & Report',
+  'tools-dashboards': 'HTML Dashboard & Tool',
+  'motion-3d': 'WebGL & 3D HTML',
+  other: 'Interactive HTML',
+};
+
+function formatHtmlExploreDetailTitle(
+  rawTitle: string,
+  category: HtmlCommunityCategory,
+  locale: HtmlCommunityLocale,
+  brandSuffix: string,
+): string {
+  const cleanTitle = rawTitle.trim();
+  const suffix = brandSuffix.trim() || 'OpenDesign Explore';
+  const hasHtml = /\bhtml5?\b/i.test(cleanTitle);
+  const { seo } = getHtmlCommunityLocaleCopy(locale);
+  const keyword = DETAIL_HTML_CATEGORY_KEYWORD[category] ?? 'Interactive HTML';
+  const label = hasHtml ? seo.preview : seo.demo.replace('{category}', keyword);
+  return `${cleanTitle} — ${label} | ${suffix}`;
+}
 
 const HTML_COMMUNITY_LOCALES: readonly HtmlCommunityLocale[] = [
   'en', 'zh-CN', 'ja', 'ko', 'de', 'fr', 'ru', 'es', 'pt-BR', 'it', 'tr',
 ];
 
 const LOCALE_PATH_PREFIX: Record<HtmlCommunityLocale, string> = {
-  en: '', 'zh-CN': '/zh-CN', ja: '/ja', ko: '/ko', de: '/de', fr: '/fr',
+  en: '', 'zh-CN': '/zh', ja: '/ja', ko: '/ko', de: '/de', fr: '/fr',
   ru: '/ru', es: '/es', 'pt-BR': '/pt-BR', it: '/it', tr: '/tr',
 };
 
@@ -44,7 +70,7 @@ function localizedHtmlCommunitySeoLinks(
   const cleanOrigin = origin.replace(/\/+$/, '');
   const effectiveSlug = canonicalSlug !== undefined ? canonicalSlug : route.slug;
   const href = (locale: HtmlCommunityLocale) =>
-    `${cleanOrigin}${!effectiveSlug && route.category ? localizedHtmlCategoryPath(locale, route.category) : localizedHtmlCommunityPath(locale, effectiveSlug)}`;
+    `${cleanOrigin}${!effectiveSlug && route.tag ? localizedHtmlTagPath(locale, route.tag) : !effectiveSlug && route.category ? localizedHtmlCategoryPath(locale, route.category) : localizedHtmlCommunityPath(locale, effectiveSlug)}`;
   const effectiveLocales = availableLocales.includes(route.locale)
     ? availableLocales
     : [route.locale, ...availableLocales];
@@ -141,6 +167,7 @@ export function extractHtmlCommunityCategoryParam(pathname: string): HtmlCommuni
 export function resolveHtmlCommunityLegacyRedirect(pathname: string, search = ''): string | null {
   const parsed = parseLocalizedHtmlCommunityPath(pathname);
   if (!parsed || !parsed.isLegacyBase) return null;
+  if (parsed.tag) return `${localizedHtmlTagPath(parsed.locale, parsed.tag)}${search}`;
   const canonicalPath = parsed.category
     ? localizedHtmlCategoryPath(parsed.locale, parsed.category)
     : localizedHtmlCommunityPath(parsed.locale, parsed.slug);
@@ -152,6 +179,8 @@ export type InjectHtmlCommunitySeoOptions = {
   relatedItems?: readonly HtmlCommunityItem[];
   notFound?: boolean;
   allowIndexing?: boolean;
+  hubCopyOverride?: { seoTitle: string; seoDescription: string; heading: string; brandSuffix: string } | null;
+  categoryCopyOverride?: { label: string; seoTitle: string; seoDescription: string } | null;
 };
 
 export function injectHtmlCommunitySeo(
@@ -173,38 +202,64 @@ export function injectHtmlCommunitySeo(
   const copy = getHtmlCommunityLocaleCopy(locale);
 
   const isDetail = Boolean(item);
-  const isCategory = !isDetail && Boolean(parsed.category);
+  const isTag = !isDetail && Boolean(parsed.tag);
+  const isCategory = !isDetail && !isTag && Boolean(parsed.category);
   const isNotFound = Boolean(options.notFound);
   const itemIndexable = isDetail ? isVisibleInPublicHtmlCommunity(item!) : true;
   const itemLocales = isDetail ? getItemIndexableLocales(item!) : HTML_COMMUNITY_LOCALES;
   const hasRealTranslation = !isDetail || itemLocales.includes(locale);
 
   const prodAllowed = options.allowIndexing ?? isProductionSeoOrigin(cleanOrigin);
-  const robotsContent = !isNotFound && prodAllowed && itemIndexable && hasRealTranslation
-    ? 'index, follow'
-    : 'noindex, nofollow';
+  const tagThin = isTag && (options.listItems?.length ?? 0) < 3;
+  const robotsContent = isNotFound || !prodAllowed || !itemIndexable || !hasRealTranslation
+    ? 'noindex, nofollow'
+    : tagThin
+      ? 'noindex, follow'
+      : 'index, follow';
 
   const localizedItem = item ? localizedItemText(item, locale) : null;
   const activeCategory: HtmlCommunityCategory | null = isDetail ? item!.category : parsed.category;
-  const activeCategoryLabel = activeCategory ? copy.categoryLabel(activeCategory) : '';
+  const activeTag: string | null = isTag ? (parsed.tag ?? null) : null;
+  const activeCategoryLabel = activeCategory
+    ? (options.categoryCopyOverride?.label?.trim() || copy.categoryLabel(activeCategory))
+    : '';
+  const effectiveBrandSuffix = 'OpenDesign Explore';
+  const effectiveHubHeading = options.hubCopyOverride?.heading?.trim() || copy.hubHeading;
+  const effectiveHubTitle = options.hubCopyOverride?.seoTitle?.trim() || copy.hubTitle;
+  const effectiveHubDescription = options.hubCopyOverride?.seoDescription?.trim() || copy.hubDescription;
 
   const title = isNotFound
-    ? `404 — ${copy.brandSuffix}`
+    ? `404 | ${effectiveBrandSuffix}`
     : isDetail
-      ? `${localizedItem!.title} — ${copy.brandSuffix}`
-      : isCategory
-        ? `${activeCategoryLabel} — ${copy.brandSuffix}`
-        : copy.hubTitle;
+      ? formatHtmlExploreDetailTitle(localizedItem!.title, item!.category, locale, effectiveBrandSuffix)
+      : isTag && activeTag
+        ? `#${activeTag} ${copy.seo.tagTitle} | ${effectiveBrandSuffix}`
+        : isCategory
+          ? (options.categoryCopyOverride?.seoTitle?.trim()
+              ? (/\bhtml5?\b/i.test(options.categoryCopyOverride.seoTitle)
+                  ? `${options.categoryCopyOverride.seoTitle.replace(/\s*[—|-]\s*OpenDesign.*$/i, '').trim()} | ${effectiveBrandSuffix}`
+                  : `${options.categoryCopyOverride.seoTitle.replace(/\s*[—|-]\s*OpenDesign.*$/i, '').trim()} HTML | ${effectiveBrandSuffix}`)
+              : `${activeCategoryLabel} — Interactive HTML Demos | ${effectiveBrandSuffix}`)
+          : (effectiveHubTitle.endsWith(`| ${effectiveBrandSuffix}`)
+              ? effectiveHubTitle
+              : `${effectiveHubTitle.replace(/\s*[—|-]\s*OpenDesign.*$/i, '').trim()} | ${effectiveBrandSuffix}`);
 
+  const rawDetailDesc = isDetail
+    ? (localizedItem!.description?.trim() || copy.defaultDetailDescription(activeCategoryLabel, item!.authorName))
+    : '';
   const description = isNotFound
-    ? copy.hubDescription
+    ? effectiveHubDescription
     : isDetail
-      ? (localizedItem!.description?.trim() || copy.defaultDetailDescription(activeCategoryLabel, item!.authorName))
-      : isCategory
-        ? `${activeCategoryLabel}: ${copy.hubDescription}`
-        : copy.hubDescription;
+      ? (/\bhtml5?\b/i.test(rawDetailDesc)
+          ? rawDetailDesc
+          : `${rawDetailDesc} — Live interactive HTML preview & free remix on OpenDesign Explore.`)
+      : isTag && activeTag
+        ? copy.seo.tagDescription.replace('{tag}', () => activeTag)
+        : isCategory
+          ? (options.categoryCopyOverride?.seoDescription?.trim() || `${activeCategoryLabel}: ${effectiveHubDescription}`)
+          : effectiveHubDescription;
 
-  const canonicalSlug = isDetail ? item!.id : null;
+  const canonicalSlug = isDetail ? (item!.slug || item!.id) : null;
   const seoLinks = isNotFound
     ? []
     : localizedHtmlCommunitySeoLinks(pathname, cleanOrigin, canonicalSlug, itemLocales);
@@ -255,9 +310,26 @@ export function injectHtmlCommunitySeo(
         isPartOf: { '@type': 'WebSite', name: 'OpenDesign', url: cleanOrigin },
       };
 
+  const detailFaqs = isDetail ? getLocalizedHtmlDetailFaqs(locale, localizedItem!.title) : [];
+
+  const jsonLdGraph: Array<Record<string, unknown>> = [
+    primarySchema,
+    { '@type': 'BreadcrumbList', itemListElement: breadcrumbItems },
+  ];
+  if (detailFaqs.length > 0) {
+    jsonLdGraph.push({
+      '@type': 'FAQPage',
+      mainEntity: detailFaqs.map((entry) => ({
+        '@type': 'Question',
+        name: entry.q,
+        acceptedAnswer: { '@type': 'Answer', text: entry.a },
+      })),
+    });
+  }
+
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
-    '@graph': [primarySchema, { '@type': 'BreadcrumbList', itemListElement: breadcrumbItems }],
+    '@graph': jsonLdGraph,
   };
 
   const linkTags = seoLinks.map(({ rel, href, hreflang }) =>
@@ -300,7 +372,7 @@ export function injectHtmlCommunitySeo(
   const itemHref = (target: HtmlCommunityItem) => {
     const targetLocales = getItemIndexableLocales(target);
     const targetLocale: HtmlCommunityLocale = targetLocales.includes(locale) ? locale : 'en';
-    return localizedHtmlCommunityPath(targetLocale, target.id);
+    return localizedHtmlCommunityPath(targetLocale, target.slug || target.id);
   };
 
   const categoryNavHtml = `<nav aria-label="Categories">${HTML_COMMUNITY_CATEGORIES.map(
@@ -318,11 +390,15 @@ export function injectHtmlCommunitySeo(
       .join('')}</ul>`;
   };
 
+  const detailFaqHtml = detailFaqs.length > 0
+    ? `<section aria-label="FAQ"><dl>${detailFaqs.map((entry) => `<dt>${escapeHtml(entry.q)}</dt><dd>${escapeHtml(entry.a)}</dd>`).join('')}</dl></section>`
+    : '';
+
   const ssrSummary = isNotFound
-    ? `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><h1>404 — ${escapeHtml(copy.brandSuffix)}</h1><p><a href="${escapeHtml(localizedHtmlCommunityPath(locale, null))}">${escapeHtml(copy.hubHeading)}</a></p></main>`
+    ? `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><h1>404 | ${escapeHtml(effectiveBrandSuffix)}</h1><p><a href="${escapeHtml(localizedHtmlCommunityPath(locale, null))}">${escapeHtml(effectiveHubHeading)}</a></p></main>`
     : isDetail
-      ? `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><nav aria-label="Breadcrumb"><a href="${escapeHtml(localizedHtmlCommunityPath(locale, null))}">${escapeHtml(copy.brandSuffix)}</a> / <a href="${escapeHtml(localizedHtmlCategoryPath(locale, item!.category))}">${escapeHtml(activeCategoryLabel)}</a></nav><h1>${escapeHtml(localizedItem!.title)}</h1><p>${escapeHtml(description)}</p><p>${escapeHtml(copy.byAuthor(item!.authorName))} · ${escapeHtml(copy.categoryPrefix)}: ${escapeHtml(activeCategoryLabel)}${item!.tags.length ? ` · ${escapeHtml(copy.tagsLabel)}: ${escapeHtml(item!.tags.join(', '))}` : ''}</p>${item!.sourceRepoUrl ? `<p>${escapeHtml(copy.openSourceRepoLabel)}: <a href="${escapeHtml(item!.sourceRepoUrl)}" rel="noopener noreferrer">${escapeHtml(item!.sourceRepoUrl)}</a>${item!.sourceLicense ? ` (${escapeHtml(item!.sourceLicense)})` : ''}</p>` : ''}${options.relatedItems?.length ? renderItemLinks(options.relatedItems, 6) : ''}</main>`
-      : `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><h1>${escapeHtml(isCategory ? activeCategoryLabel : copy.hubHeading)}</h1><p>${escapeHtml(description)}</p>${categoryNavHtml}${options.listItems?.length ? renderItemLinks(options.listItems, 48) : ''}</main>`;
+      ? `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><nav aria-label="Breadcrumb"><a href="${escapeHtml(localizedHtmlCommunityPath(locale, null))}">${escapeHtml(effectiveBrandSuffix)}</a> / <a href="${escapeHtml(localizedHtmlCategoryPath(locale, item!.category))}">${escapeHtml(activeCategoryLabel)}</a></nav><h1>${escapeHtml(localizedItem!.title)}</h1><p>${escapeHtml(description)}</p><p>${escapeHtml(copy.byAuthor(item!.authorName))} · ${escapeHtml(copy.categoryPrefix)}: ${escapeHtml(activeCategoryLabel)}${item!.tags.length ? ` · ${escapeHtml(copy.tagsLabel)}: ${item!.tags.map((tag) => `<a href="${escapeHtml(localizedHtmlTagPath(locale, tag))}">#${escapeHtml(tag)}</a>`).join(', ')}` : ''}</p>${item!.sourceRepoUrl ? `<p>${escapeHtml(copy.openSourceRepoLabel)}: <a href="${escapeHtml(item!.sourceRepoUrl)}" rel="noopener noreferrer">${escapeHtml(item!.sourceRepoUrl)}</a>${item!.sourceLicense ? ` (${escapeHtml(item!.sourceLicense)})` : ''}</p>` : ''}${detailFaqHtml}${options.relatedItems?.length ? renderItemLinks(options.relatedItems, 6) : ''}</main>`
+      : `<main data-seo-ssr="true" style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;color:#e5e7eb;"><h1>${escapeHtml(isTag && activeTag ? `#${activeTag} Interactive HTML` : isCategory ? activeCategoryLabel : effectiveHubHeading)}</h1><p>${escapeHtml(description)}</p>${categoryNavHtml}${options.listItems?.length ? renderItemLinks(options.listItems, 48) : ''}</main>`;
 
   // Preserve the native `.motion-loading` splash inside `#root` so JS browsers never flash
   // unstyled SEO fallback markup before React mounts, while non-JS crawlers still receive full
@@ -367,17 +443,40 @@ export function renderHtmlCommunitySitemapXml(origin: string, items: readonly Ht
     }
   }
 
+  const tagCounts = new Map<string, number>();
   const seen = new Set<string>();
   for (const item of items) {
     if (!item?.id || seen.has(item.id) || !isVisibleInPublicHtmlCommunity(item)) continue;
     seen.add(item.id);
+    for (const rawTag of item.tags ?? []) {
+      const clean = rawTag.trim().toLowerCase();
+      if (clean && /^[a-z0-9][a-z0-9-]{1,31}$/.test(clean)) {
+        tagCounts.set(clean, (tagCounts.get(clean) ?? 0) + 1);
+      }
+    }
     const lastmod = new Date(item.updatedAt || item.publishedAt || item.createdAt || Date.now()).toISOString();
     const indexableLocales = getItemIndexableLocales(item);
-    const itemAlternates = renderAlternatesXml(cleanOrigin, indexableLocales, (l) => localizedHtmlCommunityPath(l, item.id));
+    const itemSlug = item.slug || item.id;
+    const itemAlternates = renderAlternatesXml(cleanOrigin, indexableLocales, (l) => localizedHtmlCommunityPath(l, itemSlug));
     const priority = item.moderationStatus === 'featured' ? '0.8' : '0.6';
     for (const locale of indexableLocales) {
       urls.push(
-        `  <url>\n    <loc>${escapeXml(`${cleanOrigin}${localizedHtmlCommunityPath(locale, item.id)}`)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n${itemAlternates}\n  </url>`,
+        `  <url>\n    <loc>${escapeXml(`${cleanOrigin}${localizedHtmlCommunityPath(locale, itemSlug)}`)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n${itemAlternates}\n  </url>`,
+      );
+    }
+  }
+
+  // Emit high-frequency tag hub pages (>= 3 public items, top 40 tags) for long-tail SEO capture
+  const topTags = [...tagCounts.entries()]
+    .filter(([, count]) => count >= 3)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 40)
+    .map(([tag]) => tag);
+  for (const tag of topTags) {
+    const tagAlternates = renderAlternatesXml(cleanOrigin, HTML_COMMUNITY_LOCALES, (l) => localizedHtmlTagPath(l, tag));
+    for (const locale of HTML_COMMUNITY_LOCALES) {
+      urls.push(
+        `  <url>\n    <loc>${escapeXml(`${cleanOrigin}${localizedHtmlTagPath(locale, tag)}`)}</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n${tagAlternates}\n  </url>`,
       );
     }
   }

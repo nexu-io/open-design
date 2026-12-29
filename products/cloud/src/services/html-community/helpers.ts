@@ -101,3 +101,38 @@ export function mergeHtmlCommunityStats(
     reactions,
   };
 }
+
+const INTERNAL_SLUG_PREFIX_RE = /^(?:tpl-(?:game|motion|design|html)-|tpl-|oss-|gh-|seed-|builtin-)+/i;
+
+/**
+ * Produces a clean, SEO-friendly 2-level slug without internal prefixes (`tpl-game-`, `oss-`, etc.).
+ */
+export function normalizeHtmlExploreSeoSlug(rawSlug: string, fallbackTitle?: string): string {
+  const strip = (value: string) => value
+    .trim()
+    .toLowerCase()
+    .replace(INTERNAL_SLUG_PREFIX_RE, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 72);
+  const fromSlug = strip(rawSlug);
+  if (fromSlug) return fromSlug;
+  if (fallbackTitle) {
+    const fromTitle = strip(fallbackTitle);
+    if (fromTitle) return fromTitle;
+  }
+  return rawSlug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'creation';
+}
+
+export function isSafeHtmlCommunityUrl(raw: string, options: { allowRelative?: boolean } = {}): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1024) return false;
+  // Browsers read a backslash as a slash and drop tabs and newlines, so /\host can leave the site.
+  if (/[\\\u0000-\u001f\u007f]/.test(trimmed)) return false;
+  if (options.allowRelative && trimmed.startsWith('/')) {
+    const base = 'https://relative.invalid';
+    const parsed = URL.parse(trimmed, base);
+    return parsed?.origin === base && !parsed.pathname.startsWith('//');
+  }
+  return /^https:\/\//i.test(trimmed) && URL.parse(trimmed) !== null;
+}

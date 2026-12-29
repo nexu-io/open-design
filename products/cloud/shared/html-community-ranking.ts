@@ -286,14 +286,16 @@ function applyPreScoringFilters(
     if (topicFilter && !item.tags.some(tag => tag.toLowerCase() === topicFilter)) return false;
     if (options.followingOnly && retrievalSource === 'out_of_network') return false;
     if (q) {
+      const i18nTexts = item.i18n
+        ? Object.values(item.i18n).flatMap(entry => [entry?.title ?? '', entry?.description ?? ''])
+        : [];
       const text = [
         item.title,
         item.description,
         item.authorName,
         item.category,
         ...item.tags,
-        item.i18n?.['zh-CN']?.title ?? '',
-        item.i18n?.['zh-CN']?.description ?? '',
+        ...i18nTexts,
       ].join(' ').toLowerCase();
       if (!text.includes(q)) return false;
     }

@@ -152,7 +152,7 @@ export function HtmlCommunityCard({
           variant="plain"
           className="om-html-card-thumb"
           aria-label={t('Preview {title}', { title: localized.title })}
-          onClick={() => onOpenDetail(item.id)}
+          onClick={() => onOpenDetail(item.slug || item.id)}
         >
           <HtmlItemThumb item={item} title={localized.title} />
         </Button>
@@ -172,12 +172,12 @@ export function HtmlCommunityCard({
 
       <div className="om-html-card-body">
         <a
-          href={localizedHtmlCommunityPath(locale, item.id)}
+          href={localizedHtmlCommunityPath(locale, item.slug || item.id)}
           className="om-html-card-head-btn"
           onClick={e => {
             if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
               e.preventDefault();
-              onOpenDetail(item.id);
+              onOpenDetail(item.slug || item.id);
             }
           }}
         >
@@ -259,7 +259,7 @@ export function HtmlCommunityCard({
               className="om-html-stat-btn"
               data-kind="comment"
               aria-label={t('Comments ({count})', { count: item.stats.comments })}
-              onClick={() => onOpenDetail(item.id, true)}
+              onClick={() => onOpenDetail(item.slug || item.id, true)}
             >
               <RemixIcon name="chat-1-line" size={13} />
               <span>{formatCompactMetric(item.stats.comments)}</span>
@@ -288,7 +288,7 @@ export function HtmlCommunityCard({
               )}
             </Button>
           ) : (
-            <Button type="button" size="sm" variant="plain" className="om-html-card-primary-btn" onClick={() => onOpenDetail(item.id)}>
+            <Button type="button" size="sm" variant="plain" className="om-html-card-primary-btn" onClick={() => onOpenDetail(item.slug || item.id)}>
               <RemixIcon name="play-circle-line" size={13} />
               <span>{t('Open')}</span>
             </Button>
@@ -308,7 +308,7 @@ export function HtmlCommunityCard({
               />
             }
           >
-            <MenuItem icon={<RemixIcon name="play-circle-line" size={14} />} onClick={() => onOpenDetail(item.id)}>
+            <MenuItem icon={<RemixIcon name="play-circle-line" size={14} />} onClick={() => onOpenDetail(item.slug || item.id)}>
               {t('Open')}
             </MenuItem>
             <MenuItem

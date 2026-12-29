@@ -472,6 +472,18 @@ export function resolveV2PageArrival(
 
   const route = resolveActiveWorkspaceRoute(page, context);
   switch (route.id) {
+    case 'html-community': {
+      // The route can carry a public slug or an ID. Feed hydration never changes this key.
+      const workId = sanitizeV2EntityId(page.htmlCommunityItem);
+      return {
+        arrivalKey: workId ? `work_detail:html:${workId}` : 'explore:html',
+        page: workId ? 'work_detail' : 'explore',
+        scene: 'live_artifact',
+        studio: 'design',
+        workType: 'website',
+        ...(workId ? { workId } : {}),
+      };
+    }
     case 'explore':
       if (/(?:^|\/)explore\/community(?:\/|$)/.test(context.pathname ?? '')) {
         return {

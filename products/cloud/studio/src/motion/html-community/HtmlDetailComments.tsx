@@ -9,6 +9,8 @@ import {
   type HtmlCommunityReactionId,
 } from '../../../../shared/html-community';
 import {
+  getHtmlCommunityLocaleCopy,
+  getLocalizedHtmlDetailFaqs,
   localizedHtmlCommunityPath,
   type HtmlCommunityLocale,
 } from '../../../../shared/localized-html-community';
@@ -96,6 +98,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
   }, [activeItem?.id]);
 
   const { topComments, repliesByParent } = useMemo(() => {
+    const byId = new Map(comments.map(comment => [comment.id, comment]));
     const tops: HtmlCommunityComment[] = [];
     const byParent = new Map<string, HtmlCommunityComment[]>();
     for (const comment of comments) {
@@ -103,9 +106,17 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
         tops.push(comment);
         continue;
       }
-      const list = byParent.get(comment.parentId) ?? [];
+      // Keep the reply target intact while displaying descendants under the thread root.
+      let root = byId.get(comment.parentId);
+      const visited = new Set([comment.id]);
+      while (root?.parentId && !visited.has(root.id)) {
+        visited.add(root.id);
+        root = byId.get(root.parentId);
+      }
+      if (!root || root.parentId) continue;
+      const list = byParent.get(root.id) ?? [];
       list.push(comment);
-      byParent.set(comment.parentId, list);
+      byParent.set(root.id, list);
     }
     return { topComments: tops, repliesByParent: byParent };
   }, [comments]);
@@ -387,12 +398,18 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                   ref={commentInputRef} data-panel-search-input className="om-html-detail-comment-input"
                   value={commentBody} onChange={e => setCommentBody(e.target.value)}
                   onKeyDown={e => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       void handleSubmit();
                     }
                   }}
-                  placeholder={pin.pendingAnchor ? t('Write a pinned review comment…') : t('Write a comment…')}
+                  placeholder={
+                    replyTo
+                      ? t('Replying to {name}', { name: replyTo.authorName })
+                      : pin.pendingAnchor
+                        ? t('Write a pinned review comment…')
+                        : t('Write a comment…')
+                  }
                 />
                 <Button
                   type="button" size="sm" variant="plain" className="om-html-detail-comment-post"
@@ -405,6 +422,13 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                 <div className="om-html-comment-list">
                   {topComments.map(comment => {
                     const pinIdx = comment.anchor ? pin.pinnedComments.findIndex(p => p.id === comment.id) + 1 : 0;
+                    const beginReply = (target: HtmlCommunityComment) => {
+                      setReplyTo(target);
+                      window.requestAnimationFrame(() => {
+                        commentInputRef.current?.focus();
+                        commentInputRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                      });
+                    };
                     return (
                       <div key={comment.id} className="om-html-detail-comment-thread">
                         <div
@@ -426,7 +450,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                                 </span>
                               )}
                             </span>
-                            <Button type="button" size="sm" variant="plain" className="om-html-detail-reply-btn" onClick={() => setReplyTo(comment)}>
+                            <Button type="button" size="sm" variant="plain" className="om-html-detail-reply-btn" onClick={() => beginReply(comment)}>
                               {t('Reply')}
                             </Button>
                           </div>
@@ -434,13 +458,18 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                         </div>
                         {(repliesByParent.get(comment.id) ?? []).map(reply => (
                           <div key={reply.id} className="om-html-comment-item om-html-comment-reply">
-                            <span className="om-html-detail-comment-author">
-                              <CreatorAvatar
-                                authorId={reply.authorId || reply.authorName} authorName={reply.authorName}
-                                avatarSpec={commentAvatarMap.get(reply.authorId || reply.authorName)} size="xs"
-                              />
-                              <strong className="om-html-detail-comment-name">{reply.authorName}</strong>
-                            </span>
+                            <div className="om-html-detail-comment-row">
+                              <span className="om-html-detail-comment-author">
+                                <CreatorAvatar
+                                  authorId={reply.authorId || reply.authorName} authorName={reply.authorName}
+                                  avatarSpec={commentAvatarMap.get(reply.authorId || reply.authorName)} size="xs"
+                                />
+                                <strong className="om-html-detail-comment-name">{reply.authorName}</strong>
+                              </span>
+                              <Button type="button" size="sm" variant="plain" className="om-html-detail-reply-btn" onClick={() => beginReply(reply)}>
+                                {t('Reply')}
+                              </Button>
+                            </div>
                             <p className="om-html-detail-comment-body">{reply.body}</p>
                           </div>
                         ))}
@@ -451,23 +480,67 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
               )}
             </div>
 
+            {activeItem && (
+              <details className="om-html-detail-seo-fold">
+                <summary className="om-html-detail-seo-fold-summary">
+                  <span>{t('About this HTML work & FAQ')}</span>
+                  <RemixIcon name="arrow-down-s-line" size={15} className="om-html-detail-seo-fold-chevron" />
+                </summary>
+                <div className="om-html-detail-seo-fold-body">
+                  <p>
+                    {localizedDescription || t('Interactive HTML creation hosted for instant browser preview on OpenDesign.')}
+                  </p>
+                  <p>
+                    {getHtmlCommunityLocaleCopy(communityLocale).seo.about.replace(
+                      /\{(title|author|category)\}/g,
+                      (_, key) => key === 'title' ? localizedTitle : key === 'author' ? activeItem.authorName : t(CATEGORY_VISUAL_META[activeItem.category].label),
+                    )}
+                  </p>
+                  <dl className="om-html-detail-seo-faq">
+                    {getLocalizedHtmlDetailFaqs(locale, localizedTitle).map((faq, idx) => (
+                      <div key={idx}>
+                        <dt>{faq.q}</dt>
+                        <dd>{faq.a}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </details>
+            )}
+
             {relatedItems.length > 0 && (
               <div className="om-html-detail-related">
                 <h3 className="om-html-detail-comments-title">{t('Related HTML works')}</h3>
                 <div className="om-html-detail-related-list">
                   {relatedItems.slice(0, 4).map(rel => {
                     const relLoc = localizeHtmlItem(rel, locale);
+                    const relKey = rel.slug || rel.id;
                     return (
                       <a
                         key={rel.id}
-                        href={localizedHtmlCommunityPath(communityLocale, rel.slug || rel.id)}
+                        href={localizedHtmlCommunityPath(communityLocale, relKey)}
                         className="om-html-detail-related-item"
-                        onClick={ev => { ev.preventDefault(); onNavigateItem(rel.id); }}
+                        onClick={ev => {
+                          if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+                            ev.preventDefault();
+                            onNavigateItem(relKey);
+                          }
+                        }}
                       >
-                        <span className="om-html-detail-related-title">{relLoc.title}</span>
-                        <span className="om-html-detail-related-meta">
-                          {rel.authorName} · {t(CATEGORY_VISUAL_META[rel.category].label)}
+                        <span className="om-html-detail-related-thumb" aria-hidden="true">
+                          {rel.coverUrl ? (
+                            <img src={rel.coverUrl} alt="" loading="lazy" />
+                          ) : (
+                            <RemixIcon name={CATEGORY_VISUAL_META[rel.category].lineIcon as never} size={16} />
+                          )}
                         </span>
+                        <span className="om-html-detail-related-copy">
+                          <span className="om-html-detail-related-title">{relLoc.title}</span>
+                          <span className="om-html-detail-related-meta">
+                            {rel.authorName} · {t(CATEGORY_VISUAL_META[rel.category].label)}
+                          </span>
+                        </span>
+                        <RemixIcon name="arrow-right-up-line" size={14} className="om-html-detail-related-arrow" />
                       </a>
                     );
                   })}

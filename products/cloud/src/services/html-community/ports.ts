@@ -106,4 +106,15 @@ export interface HtmlPolicyPort {
 
 export interface HtmlCatalogPort {
   loadCuratedItems(): Promise<HtmlCommunityItem[]>;
+  getCachedHubCopy?(locale: string): {
+    seoTitle: string;
+    seoDescription: string;
+    heading: string;
+    brandSuffix: string;
+  } | null;
+  getCachedCategoryCopy?(locale: string, category: HtmlCommunityItem['category']): {
+    label: string;
+    seoTitle: string;
+    seoDescription: string;
+  } | null;
 }

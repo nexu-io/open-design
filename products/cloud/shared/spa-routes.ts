@@ -378,6 +378,7 @@ export function spaPathnameToSearch(pathname: string, search = ''): string {
   if (localizedHtml) {
     query.set('page', 'html');
     if (localizedHtml.slug && !query.has('item')) query.set('item', localizedHtml.slug);
+    if (localizedHtml.tag) query.set('topic', localizedHtml.tag);
     if (localizedHtml.category && !query.has('category')) query.set('category', localizedHtml.category);
     return `?${query.toString()}`;
   }

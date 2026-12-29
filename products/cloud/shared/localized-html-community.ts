@@ -23,7 +23,7 @@ export type HtmlCommunityLocale = typeof HTML_COMMUNITY_LOCALES[number];
 
 const LOCALE_PATH_PREFIX: Record<HtmlCommunityLocale, string> = {
   en: '',
-  'zh-CN': '/zh-CN',
+  'zh-CN': '/zh',
   ja: '/ja',
   ko: '/ko',
   de: '/de',
@@ -46,12 +46,14 @@ export type LocalizedHtmlCommunityRoute = {
   locale: HtmlCommunityLocale;
   slug: string | null;
   category: HtmlCommunityCategory | null;
+  tag?: string | null;
   explicitLocalePrefix: boolean;
   /** True when visited via the legacy `/html` alias rather than canonical `/html-explore`. */
   isLegacyBase: boolean;
 };
 
 export type HtmlCommunityLocaleCopy = {
+  seo: typeof copyJson.seo.en;
   hubTitle: string;
   hubDescription: string;
   hubHeading: string;
@@ -107,8 +109,45 @@ export function localizedHtmlCommunityPath(locale: HtmlCommunityLocale, slug?: s
   return cleanSlug ? `${base}/${encodeURIComponent(cleanSlug)}` : base;
 }
 
+export function localizedHtmlTagPath(locale: HtmlCommunityLocale, tag: string): string {
+  const cleanTag = tag.trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, '-');
+  const base = `${LOCALE_PATH_PREFIX[locale] ?? ''}${HTML_COMMUNITY_CANONICAL_BASE}`;
+  return `${base}/tag/${encodeURIComponent(cleanTag)}`;
+}
+
 export function parseLocalizedHtmlCommunityPath(pathname: string): LocalizedHtmlCommunityRoute | null {
   const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+  const directTag = /^\/(html-explore|html)\/tag\/([^/]+)$/.exec(normalized);
+  if (directTag) {
+    const tag = decodeSegment(directTag[2]!).trim().toLowerCase();
+    if (tag) {
+      return {
+        locale: 'en',
+        slug: null,
+        category: null,
+        tag,
+        explicitLocalePrefix: false,
+        isLegacyBase: directTag[1] === 'html',
+      };
+    }
+    return null;
+  }
+  const localizedTag = /^\/([^/]+)\/(html-explore|html)\/tag\/([^/]+)$/.exec(normalized);
+  if (localizedTag) {
+    const locale = normalizeHtmlCommunityLocale(localizedTag[1]);
+    const tag = decodeSegment(localizedTag[3]!).trim().toLowerCase();
+    if (locale && tag) {
+      return {
+        locale,
+        slug: null,
+        category: null,
+        tag,
+        explicitLocalePrefix: true,
+        isLegacyBase: localizedTag[2] === 'html',
+      };
+    }
+    return null;
+  }
   const directCat = /^\/(html-explore|html)\/category\/([^/]+)$/.exec(normalized);
   if (directCat) {
     const cat = decodeSegment(directCat[2]!);
@@ -165,6 +204,7 @@ export function getHtmlCommunityLocaleCopy(locale: HtmlCommunityLocale): HtmlCom
   const strings = LOCALE_STRINGS[locale] ?? LOCALE_STRINGS.en;
   const categories = CATEGORY_LABELS[locale] ?? CATEGORY_LABELS.en;
   return {
+    seo: (copyJson.seo as Partial<Record<HtmlCommunityLocale, typeof copyJson.seo.en>>)[locale] ?? copyJson.seo.en,
     hubTitle: strings.hubTitle,
     hubDescription: strings.hubDescription,
     hubHeading: strings.hubHeading,
@@ -177,4 +217,35 @@ export function getHtmlCommunityLocaleCopy(locale: HtmlCommunityLocale): HtmlCom
     tagsLabel: strings.tagsLabel,
     categoryPrefix: strings.categoryPrefix,
   };
+}
+
+export function localizeHtmlItemText(
+  item: { title: string; description: string; i18n?: Record<string, { title?: string; description?: string } | undefined> },
+  locale: string,
+): { title: string; description: string } {
+  if (!item.i18n) return { title: item.title, description: item.description };
+  const trimmed = locale.trim();
+  const lower = trimmed.toLowerCase();
+  const candidates: string[] = [trimmed, lower];
+  if (lower.startsWith('zh')) candidates.push('zh-CN', 'zh');
+  else if (lower.startsWith('pt')) candidates.push('pt-BR', 'pt');
+  else if (lower.includes('-')) candidates.push(lower.split('-')[0]!);
+  for (const key of candidates) {
+    const hit = item.i18n[key];
+    if (hit && (hit.title || hit.description)) {
+      return {
+        title: hit.title || item.title,
+        description: hit.description || item.description,
+      };
+    }
+  }
+  return { title: item.title, description: item.description };
+}
+
+export function getLocalizedHtmlDetailFaqs(
+  locale: string,
+  title: string,
+): Array<{ q: string; a: string }> {
+  const key = normalizeHtmlCommunityLocale(locale) ?? normalizeHtmlCommunityLocale(locale.toLowerCase().split('-')[0]) ?? 'en';
+  return copyJson.faqs[key].map(({ q, a }) => ({ q: q.replace('{title}', () => title), a }));
 }

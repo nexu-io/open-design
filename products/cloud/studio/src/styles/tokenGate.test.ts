@@ -100,6 +100,7 @@ async function resolvable(candidates: string[]): Promise<Set<string>> {
     "../motion/html-community/styles/hero-sidebar.css",
     "../motion/html-community/styles/cards-feed.css",
     "../motion/html-community/styles/detail-modal.css",
+    "../motion/html-community/styles/detail-seo-cards.css",
     "../motion/html-community/styles/upload-dialog.css",
     "../motion/html-community/styles/overlays-ceremony.css",
     "../motion/profile/styles/header.css",

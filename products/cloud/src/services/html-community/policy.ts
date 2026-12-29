@@ -20,6 +20,16 @@ export function needsManualReview(item: HtmlCommunityItem): boolean {
   return item.preflight?.ok === false && item.moderationStatus !== 'approved' && item.moderationStatus !== 'featured';
 }
 
+export function canViewItem(item: HtmlCommunityItem, viewer: HtmlCloudViewer): boolean {
+  if (item.moderationStatus === 'taken_down') return false;
+  if (viewer.userId && item.authorId === viewer.userId) return true;
+  if (needsManualReview(item) || item.visibility === 'private' || item.moderationStatus === 'rejected') return false;
+  if (item.visibility === 'public' && item.sourceKind === 'user-published') {
+    return item.moderationStatus === 'approved' || item.moderationStatus === 'featured';
+  }
+  return true;
+}
+
 export function assertOwnerMayEdit(status: string | undefined): void {
   if (status === 'taken_down') {
     throw new HtmlCommunityError(410, 'PUBLICATION_TAKEN_DOWN', 'This HTML publication is no longer available.');

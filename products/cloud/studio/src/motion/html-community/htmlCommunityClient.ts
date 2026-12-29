@@ -16,6 +16,7 @@ import type {
 } from '../../../../shared/html-community';
 import type { WebPublicationRecord, WebPublishTargetKind } from '../../../../shared/web-publish';
 
+import { localizeHtmlItemText } from '../../../../shared/localized-html-community';
 import { apiUrl } from '../../../../shared/api-paths';
 import { safeLocalStorage } from '../../utils/safeStorage';
 import { studioApiFetch } from '../../utils/studioApiFetch';
@@ -300,12 +301,5 @@ export function localizeHtmlItem(
   item: HtmlCommunityItem,
   locale: string,
 ): { title: string; description: string } {
-  const translated = item.i18n?.[locale as keyof NonNullable<HtmlCommunityItem['i18n']>];
-  if (translated) {
-    return {
-      title: translated.title || item.title,
-      description: translated.description || item.description,
-    };
-  }
-  return { title: item.title, description: item.description };
+  return localizeHtmlItemText(item, locale);
 }
