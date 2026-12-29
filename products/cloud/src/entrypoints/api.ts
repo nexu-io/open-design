@@ -79,6 +79,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { HeadBucketCommand } from '@aws-sdk/client-s3';
+import { apiHttpServerOptions } from './api-http-options.ts';
 import { serve, type HttpBindings, type ServerType } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -2966,6 +2967,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   cloudTrackingHooks: CloudTrackingBridgeHooks;
   lens: NodeLensClient;
   sentryWebEnabled: boolean;
+  serverOptions: ReturnType<typeof apiHttpServerOptions>;
   unregisterShelfBridge: () => void;
   stopWorkflowAppRunner: () => Promise<void>;
 } {
@@ -4603,9 +4605,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   // -------------------------------------------------------------------------
 
   const mcpSessionStore = deps.mcpSessionStore ?? new InMemoryMcpSessionStore();
-  if (runtimeProductId === 'opengame') {
-    app.all('/games/preview/*', c => c.notFound());
-  }
+  if (isGame) app.all('/games/preview/*', c => c.notFound());
   app.route(
     '/',
     createMcpHttpRoutes({
@@ -6567,14 +6567,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
     cloudTrackingHooks: activeCloudBridgeTrackingHooks,
     lens,
     sentryWebEnabled: Boolean(browserObservabilityConfig),
+    serverOptions: apiHttpServerOptions(isGame),
     unregisterShelfBridge,
     stopWorkflowAppRunner: workflowAppsRuntime.stopRunner,
   };
 }
 
-// ---------------------------------------------------------------------------
 // Production / Dev Runtime Server Bootstrap & Graceful Shutdown
-// ---------------------------------------------------------------------------
 
 export interface StartApiServerOptions {
   readonly config?: AppConfig;
@@ -6702,7 +6701,7 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
   const stopMcpRecoveryOutbox = mcpRecovery
     ? await mcpRecovery.startOutboxDrainer({ eventBus })
     : undefined;
-  const { app, services, cloudTracking, sentryWebEnabled, unregisterShelfBridge, stopWorkflowAppRunner } = createApiApp({
+  const { app, services, cloudTracking, sentryWebEnabled, serverOptions, unregisterShelfBridge, stopWorkflowAppRunner } = createApiApp({
     trailerRuntime,
     config,
     db: dbHandle.db,
@@ -6766,6 +6765,7 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
         fetch: app.fetch,
         hostname: config.BIND_HOST,
         port: config.PORT,
+        serverOptions,
       },
       () => {
         resolved = true;
