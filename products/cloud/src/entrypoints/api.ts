@@ -3523,7 +3523,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     deps.mcpRecovery ?? mcpRecoveryReporterFromConfig(config, { redis: mcpRecoveryRedis, logger });
   const presence = deps.presence ?? createPresenceService();
   const mediaJobs = createCloudMediaJobsPort({
-    unifiedCloud: config.APP_DEPLOYMENT_MODE === 'cloud' && externalOpenDesignConfigured(config),
+    unifiedCloud: config.APP_DEPLOYMENT_MODE === 'cloud' && cloudDesignStudioEnabled(config, Boolean(db)),
     db,
     queues,
     eventBus,

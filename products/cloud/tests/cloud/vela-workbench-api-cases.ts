@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
+import { createGameShelfClient, setGameShelfForTesting } from '../../gateway/cloud/shelf/client.ts';
 import { phaseOneCallPath } from '../../gateway/account-paths.ts';
 import { OPEN_DESIGN_MEDIA_PATH } from '../../gateway/opendesign.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
@@ -10,7 +11,7 @@ import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts
 import type { createApiFixture as createFixture } from './api-integration.test.ts';
 
 export function registerVelaWorkbenchCases(createApiFixture: typeof createFixture, product: string) {
-  async function fixture({ unified = true, writable = true } = {}) {
+  async function fixture({ unified = true, writable = true, embedded = false } = {}) {
     const authUserId = randomUUID(), appUserId = randomUUID(), externalWorkspaceId = randomUUID();
     const workspaceMemberId = randomUUID();
     const amrIdentity = new AmrIdentityClient({
@@ -27,6 +28,7 @@ export function registerVelaWorkbenchCases(createApiFixture: typeof createFixtur
     const { app, authStore, pgClient, gateway, enqueued, config } = createApiFixture({
       config: {
         AUTH_MODE: 'oidc', APP_DEPLOYMENT_MODE: 'cloud', APP_PRODUCT: product,
+        ...(embedded ? { PREVIEW_PUBLIC_ORIGIN: 'https://preview.example.test' } : {}),
         ...(unified ? { OPENDESIGN_INTERNAL_BASE_URL: 'https://design.example.test',
           OPENDESIGN_SUPERAGENT_SERVICE_TOKEN: randomUUID() } : {}),
       },
@@ -118,6 +120,18 @@ export function registerVelaWorkbenchCases(createApiFixture: typeof createFixtur
       assert.deepEqual(reads, []);
       assert.equal(pgClient.rows('jobs').length, 0);
       assert.equal(enqueued.filter(item => item.queue === 'media-generate').length, 0);
+    });
+
+    it('isolates embedded Design Studio from Game when Shelf and isolated previews are enabled', async t => {
+      const client = createGameShelfClient({ SHELF_BASE_URL: 'https://shelf.example.test', SHELF_SERVICE_TOKEN: 'fixture' });
+      assert.ok(client);
+      setGameShelfForTesting(client);
+      t.after(() => setGameShelfForTesting(undefined));
+      const { submit, reads, expectedRead } = await fixture({ unified: false, embedded: true });
+      assert.equal(await submit(), 'legacy');
+      assert.deepEqual(reads, []);
+      assert.equal(await submit('game'), 'sdk');
+      assert.deepEqual(reads, [expectedRead]);
     });
 
     it('keeps standalone Game admission for older clients without a workbench hint', async () => {
