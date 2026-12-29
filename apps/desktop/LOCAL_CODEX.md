@@ -26,8 +26,8 @@ if (info?.ok && info.data.features.includes("localAgent.v1") && info.data.localA
 }
 ```
 
+- The host registers Codex and Claude Code. Antigravity remains unavailable because the ACP sandbox switch does not guarantee that all local shell and file tools are disabled.
 - Discovery returns a random installation UUID as `deviceId`, a generated `deviceName` and `localAgentIssues` for missing, signed-out, incompatible or unreachable drivers. No hardware or host names are collected. A clean installation creates a new ID. Replacing the application while retaining its data preserves the ID. The server must bind the initial engine and device to the chat and reject different devices or engines. A device ID alone is no proof of possession. Changing models within the same engine remains possible.
-- The shared driver interface supports Codex, Claude Code and Antigravity IDs. Only Codex is registered in this branch. Each driver must enforce isolation independently.
 - `subscribe` receives `{turnId,seq,event}`. After reload, subscribe first, read the persisted conversation and call `localAgent.v1.replay` with `{chatId,turnId,afterSeq}`. Merge by sequence. The response includes `ackSeq` and up to eight events. Repeat for full batches and refetch on a gap.
 - `localAgent.v1.stop` takes `{chatId,turnId}`. Only a matching live owner can control the turn. Account changes, session cookie changes and confirmed quit stop the process. Reload or window detachment leaves the turn in main. Cancelling quit preserves the bridge and its subscriptions.
 - The host revokes the turn when Studio requests logout or a workspace switch, even if the request later fails. Before using saved credentials it rechecks the active account and workspace through the original browser partition. Revocation cancels in-flight requests and prevents retries, event delivery and finalization. The server must expire the abandoned lease.
@@ -74,3 +74,15 @@ CODEX_HOME=$(mktemp -d)/isolated corepack pnpm --filter @open-design/desktop-she
 The crash fixture kills a disposable host during a loopback model request and checks that Codex exits when its stdio closes. No stale PID is trusted on restart. The test uses a synthetic login and records no provider messages.
 
 Add `--slow-tool` to hold the loopback sandbox call for 301 seconds. The synthetic run uses disposable policy signatures, login, Studio, model and MCP services. It checks denied local calls, remote tool dispatch, reload, renewal, diagnostics, matching events, resume and explicit stop. A separate `--live-codex <model>` run uses the existing ChatGPT login and consumes model quota. Its Studio and Motion MCP are still loopback fixtures. It requires a real tool write and readback. Neither fixture proves cloud interoperability or verifies a shipped package.
+
+## Claude Code
+
+The host looks in trusted installation locations, independently of the terminal PATH. The replay baseline is Claude Code 2.1.259. Upgrade older builds before use. Newer versions can run if their reported capabilities pass the same checks. A live Claude installation has not been verified. Windows discovery, process-tree cleanup, proxy settings and sign-in remain unverified.
+
+The driver uses Chromium's system proxy selection for the Anthropic API and bypasses the proxy for loopback MCP. Network, login, model and subscription failures terminate the turn without switching providers. When a subscription limit includes a reset time, the host reports it with the failure.
+
+The CLI runs stream-json in restricted mode with an empty built-in tool list, no user setting sources, and a per-turn Studio MCP server. It rejects unexpected tools, plugins and memory paths. The CLI continues to own authentication and native session storage. This relies on Claude Code enforcing its flags and does not sandbox the entire program at the OS level.
+
+Run `node --test apps/desktop/tests/claude-turns.test.ts packages/desktop-adapters/tests/claude-cli.real.test.ts` after building. For a signed-in CLI, `corepack pnpm --filter @open-design/desktop-shell exec electron tests/claude-smoke.ts` consumes model quota to check local access denial, a loopback tool call, resume and stop. Add `--slow-tool` to hold the response for 301 seconds.
+
+The smoke prints numeric usage per stage when reported by the CLI. Input includes cache reads and writes. Context counts cover the system prompt and tool descriptions when the CLI answers the context query. Subscription deltas require two observations in the same window and may include concurrent account activity. Missing measurements are omitted.

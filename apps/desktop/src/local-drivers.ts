@@ -1,8 +1,11 @@
 import type { LocalEngine, HostInfo } from "@open-design/bridge-contract";
 import type { LocalAgentDriver } from "./local-driver.js";
+import { claudeDriver } from "./claude-turns.js";
 import { codexDriver } from "./codex-turns.js";
 
-export const drivers: readonly LocalAgentDriver[] = [codexDriver];
+// agy acp --sandbox restricts terminals but cannot limit built-ins to Studio MCP.
+// Leave it unregistered for both discovery and direct starts.
+export const drivers: readonly LocalAgentDriver[] = [codexDriver, claudeDriver];
 
 export function localDriver(engine: LocalEngine): LocalAgentDriver | undefined {
   return drivers.find(driver => driver.id === engine);

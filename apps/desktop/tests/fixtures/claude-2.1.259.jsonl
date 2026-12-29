@@ -1,0 +1,8 @@
+{"type":"system","subtype":"init","session_id":"cb929eee-a068-422c-9061-92f00f2b4bd3"}
+{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_011CefjYa5dmmNWEB8GsnT8S"}}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_01TCNVTdkEMcTY46oBndnpKA","name":"Write"}],"id":"msg_011CefjYa5dmmNWEB8GsnT8S"}}
+{"type":"user","message":{"content":[{"tool_use_id":"toolu_01TCNVTdkEMcTY46oBndnpKA","type":"tool_result"}]}}
+{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_011CefjYp3mAxymFTtoZavsc"}}}
+{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"DONE1"}}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"DONE1"}],"id":"msg_011CefjYp3mAxymFTtoZavsc"}}
+{"type":"result","subtype":"success","is_error":false}
