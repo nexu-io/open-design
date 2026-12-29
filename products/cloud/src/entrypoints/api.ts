@@ -417,6 +417,7 @@ import {
   RedisEventBus,
   createRedisClient,
 } from '../infra/redis.ts';
+import { sliceBufferByRange } from '../infra/byte-range.ts';
 import { ShutdownCoordinator, closeHttpServerWithDrain, retireDrainingSockets } from '../infra/shutdown.ts';
 import { StorageService } from '../infra/storage.ts';
 import { parseStudioCspExtraFrameOrigins } from '../infra/studio-csp.ts';
@@ -6118,14 +6119,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
     try {
       const bridge = await loadCloudBridge(config, authStore, authCache);
       const { body, headers } = await bridge.previewDesignFile(owner, decodeURIComponent(match[1]), filePath, url.searchParams);
-      return new Response(c.req.method === 'HEAD' ? null : new Uint8Array(body), { status: 200, headers });
+      const ranged = sliceBufferByRange(body, c.req.header('range'), headers);
+      return new Response(c.req.method === 'HEAD' || !ranged.body ? null : new Uint8Array(ranged.body), { status: ranged.status, headers: ranged.headers });
     } catch (error) {
       const status = Number((error as { status?: unknown }).status);
       if (status >= 400 && status < 500) return c.json({ code: 'NOT_FOUND', error: 'Design file not found.' }, 404);
       // Storage that is unavailable for now, or an old version whose files are gone, keeps its own status.
-      if (status === 501 || status === 503) {
-        return c.json({ code: status === 503 ? 'SERVICE_UNAVAILABLE' : 'UNSUPPORTED', error: (error as Error).message }, status);
-      }
+      if (status === 501 || status === 503) return c.json({ code: status === 503 ? 'SERVICE_UNAVAILABLE' : 'UNSUPPORTED', error: (error as Error).message }, status);
       throw error;
     }
   });
