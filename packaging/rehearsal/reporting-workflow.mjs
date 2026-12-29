@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 export function checkReporting(job, beta, apple) {
   const target = apple ? '${{ matrix.target }}' : 'win32-x64';
   const build = '          node packaging/internal/build.mjs ' + target;
-  const version = '          node packaging/rehearsal/version.mjs' + (apple ? ' "${{ matrix.version }}"' : '');
+  const version = '          node packaging/rehearsal/version.mjs "${{ matrix.version }}"';
   const expected = [
     '      - name: Package the ' + (beta ? 'selected architecture' : 'isolated rehearsal'),
     '        shell: bash',
