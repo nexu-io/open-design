@@ -9,6 +9,7 @@ import {
   resumeWorkspaceMediaJob,
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
+import { canUseGameMediaSdk, resolveGameMediaWorkbench } from './media-workbench.ts';
 import { mediaGenerationIdentity, splitCloudModelIdentity } from './media-job-request.ts';
 import { resolveGenerationModeAndModel, serializeJob, serializeListedJob } from './media-job-response.ts';
 import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts';
@@ -1146,7 +1147,10 @@ async function readGsapFile(runtimeRoot: string, fileName = 'gsap.min.js'): Prom
 // Media Generation Job Port (PG `jobs` + BullMQ `media-generate` + Cancel Bus)
 // ---------------------------------------------------------------------------
 
+type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: 'game' };
+
 function createCloudMediaJobsPort(deps: {
+  unifiedCloud: boolean;
   consoleUrl: string;
   db: Database;
   gateway: PlatformModelGateway;
@@ -1166,13 +1170,13 @@ function createCloudMediaJobsPort(deps: {
   handleMediaAction(
     auth: AuthContext,
     args: Record<string, unknown>,
-    context?: MediaJobSubmissionContext,
+    context?: CloudMediaSubmissionContext,
   ): Promise<Record<string, unknown>>;
 } {
   const submitGeneration = async (
     auth: AuthContext,
     input: Record<string, unknown>,
-    context?: MediaJobSubmissionContext,
+    context?: CloudMediaSubmissionContext,
   ): Promise<Record<string, unknown>> => {
     const modality = input.modality;
     if (modality !== 'image' && modality !== 'video' && modality !== 'audio') {
@@ -1500,7 +1504,8 @@ function createCloudMediaJobsPort(deps: {
     });
     // Pin before local normalization. Retries read the stored choice, independent
     // of later Admin changes and outside the user request hash.
-    const mediaSdkEnabled = await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
+    const mediaSdkEnabled = canUseGameMediaSdk(deps.unifiedCloud, resolvedProjectAttribution, context?.mediaWorkbench)
+      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
     parameters = runMediaGenerationPreflight({
       preserveExplicitParameters: mediaSdkEnabled,
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
@@ -1845,7 +1850,7 @@ function createCloudMediaJobsPort(deps: {
   const handleMediaAction = async (
     auth: AuthContext,
     args: Record<string, unknown>,
-    context?: MediaJobSubmissionContext,
+    context?: CloudMediaSubmissionContext,
   ): Promise<Record<string, unknown>> => {
     const action = String(args.action ?? '');
     switch (action) {
@@ -1989,7 +1994,7 @@ export function createMcpDomainPorts(deps: {
     handleMediaAction(
       auth: AuthContext,
       args: Record<string, unknown>,
-      context?: MediaJobSubmissionContext,
+      context?: CloudMediaSubmissionContext,
     ): Promise<Record<string, unknown>>;
   };
 }): McpDomainPorts {
@@ -2752,6 +2757,7 @@ export function createMcpDomainPorts(deps: {
         if (['generate', 'jobs', 'status', 'cancel', 'resume', 'retry_save'].includes(action)) {
           return deps.mediaJobs.handleMediaAction(auth, args, {
             entrySurface: options.entrySurface,
+            ...(options.mediaWorkbench ? { mediaWorkbench: options.mediaWorkbench } : {}),
             hostContext: options.hostContext,
             ...(options.isSynthetic ? { isSynthetic: true } : {}),
           });
@@ -2904,7 +2910,9 @@ export function createPhase1CallHandler(deps: Phase1CallHandlerDeps) {
       }
     }
 
+    const mediaWorkbench = resolveGameMediaWorkbench(auth, body);
     const result = await deps.dispatch(toolName, body.arguments ?? {}, {
+      ...(mediaWorkbench ? { mediaWorkbench } : {}),
       auth,
       supportsMcpAppsUi: false,
       skipMcpToolTracking: true,
@@ -3515,6 +3523,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     deps.mcpRecovery ?? mcpRecoveryReporterFromConfig(config, { redis: mcpRecoveryRedis, logger });
   const presence = deps.presence ?? createPresenceService();
   const mediaJobs = createCloudMediaJobsPort({
+    unifiedCloud: config.APP_DEPLOYMENT_MODE === 'cloud' && externalOpenDesignConfigured(config),
     db,
     queues,
     eventBus,

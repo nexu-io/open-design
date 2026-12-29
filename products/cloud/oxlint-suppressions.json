@@ -8201,7 +8201,7 @@
   },
   "studio/src/motion/assetClient.test.ts": {
     "od/no-api-path-literal": {
-      "count": 41
+      "count": 27
     },
     "od/no-raw-storage": {
       "count": 9

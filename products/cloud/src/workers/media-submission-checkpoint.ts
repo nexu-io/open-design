@@ -5,7 +5,8 @@ import { asUpdate } from '../db/helpers.ts';
 import { jobs } from '../db/schema/jobs.ts';
 import type { GatewaySubmissionKey } from '../services/model-gateway.ts';
 
-export type SubmissionCheckpoint = GatewaySubmissionKey & { attemptNo: number; accountId?: string };
+export const MAX_RECEIPT_RECOVERIES = 3;
+export type SubmissionCheckpoint = GatewaySubmissionKey & { attemptNo: number; accountId?: string; recoveries?: number };
 
 function readSubmissionCheckpoint(row: typeof jobs.$inferSelect): SubmissionCheckpoint | undefined {
   const saved = row.inputPayload?.__velaSubmission as Partial<SubmissionCheckpoint> | undefined;
@@ -14,6 +15,7 @@ function readSubmissionCheckpoint(row: typeof jobs.$inferSelect): SubmissionChec
     || typeof saved.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(saved.fingerprint)
     || typeof saved.binding !== 'string' || !/^[a-f0-9]{64}$/.test(saved.binding)
     || (saved.operation !== 'videos.tasks' && saved.operation !== 'images.generations' && saved.operation !== 'images.edits')
+    || (saved.recoveries !== undefined && (!Number.isSafeInteger(saved.recoveries) || saved.recoveries < 0))
     || typeof saved.attemptNo !== 'number' || !Number.isSafeInteger(saved.attemptNo) || saved.attemptNo < 1) return;
   return saved as SubmissionCheckpoint;
 }
@@ -52,14 +54,19 @@ export async function claimInterruptedSubmission(
   // Acquire the stale lease before looking up the receipt. A second interruption
   // leaves the same checkpoint eligible for another GET, never another POST.
   if (checkpoint && snapshot.state === 'running') {
+    // Advance the recovery budget with the lease, before the next receipt write can fail.
+    const recovering = { ...checkpoint, recoveries: (checkpoint.recoveries ?? 0) + 1 };
     const [claimed] = await db.update(jobs)
-      .set(asUpdate(jobs, { workerId, claimToken, updatedAt: now }))
+      .set(asUpdate(jobs, {
+        workerId, claimToken, updatedAt: now,
+        inputPayload: { ...snapshot.inputPayload, __velaSubmission: recovering },
+      }))
       .where(and(
         eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.state, 'running'),
         eq(jobs.claimToken, snapshot.claimToken!), isNull(jobs.remoteId), eq(jobs.updatedAt, snapshot.updatedAt),
       ))
       .returning();
-    return claimed ? { kind: 'claimed', row: claimed, recovering: checkpoint } as const : { kind: 'skipped' } as const;
+    return claimed ? { kind: 'claimed', row: claimed, recovering } as const : { kind: 'skipped' } as const;
   }
   const unknownMsg =
     'Worker interrupted before upstream task confirmation; check workspace assets before retrying';
@@ -88,7 +95,7 @@ export async function claimInterruptedSubmission(
         eq(jobs.claimToken, snapshot.claimToken!),
         isNull(jobs.remoteId),
         // SQL now() on cancellation can retain microseconds lost in JS Date.
-        checkpoint && snapshot.state === 'cancelling'
+        snapshot.state === 'cancelling'
           ? lte(jobs.updatedAt, new Date(now.getTime() - staleClaimTimeoutMs))
           : eq(jobs.updatedAt, snapshot.updatedAt),
       ),

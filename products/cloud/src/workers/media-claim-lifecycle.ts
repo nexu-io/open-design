@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { V2BillingRoute, V2Caller } from '../../tracking/v2/enums.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { JobProgressEvent } from '../contracts/events.ts';
@@ -311,6 +311,13 @@ export async function claimOrTakeOverMediaJob(params: {
     return { kind: 'skipped' };
   }
 
+  // SQL now() retains sub-millisecond precision on cancellation. Wait through
+  // the last partial millisecond before testing the stale cutoff in PostgreSQL.
+  if (snapshot.state === 'cancelling' && snapshot.claimToken && snapshot.updatedAt instanceof Date
+    && params.canDeferPollWakeup && snapshot.updatedAt.getTime() + staleClaimTimeoutMs >= now.getTime()) {
+    return { kind: 'submission_leased', delayMs: Math.max(10, snapshot.updatedAt.getTime() + staleClaimTimeoutMs - now.getTime()) };
+  }
+
   let candidate = snapshot;
   if (!snapshot.remoteId) {
     const stale = isStale(snapshot);
@@ -397,7 +404,9 @@ export async function claimOrTakeOverMediaJob(params: {
           eq(jobs.workspaceId, workspaceId),
           eq(jobs.state, candidate.state),
           eq(jobs.remoteId, candidate.remoteId),
-          eq(jobs.updatedAt, candidate.updatedAt),
+          candidate.state === 'cancelling' && candidate.claimToken !== null
+            ? lte(jobs.updatedAt, new Date(now.getTime() - staleClaimTimeoutMs))
+            : eq(jobs.updatedAt, candidate.updatedAt),
           candidate.claimToken === null ? isNull(jobs.claimToken) : eq(jobs.claimToken, candidate.claimToken),
           retrySave && expectedSaveRetry ? buildSavePendingRetryMatchWhere(expectedSaveRetry) : undefined,
         ),

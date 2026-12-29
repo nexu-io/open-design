@@ -2,6 +2,7 @@ import { projectSessionRequest, verifyProjectSessionSwitch } from './session-rec
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
 import { assertStudioFeatureMeta } from './studio-feature-meta.ts';
 import { registerMergedPreviewOriginCases } from './merged-preview-origin-cases.ts';
+import { registerVelaWorkbenchCases } from './vela-workbench-api-cases.ts';
 import { registerPrismReadinessCases } from './prism-readiness-api-cases.ts';
 import { connectMcp, registerAccountApiCases } from './signup-grant-api-cases.ts';
 import { registerSeedance26VideoCases } from './seedance26-api-cases.ts';
@@ -743,7 +744,9 @@ it('returns an uncacheable 413 for oversized user feedback without an unhandled 
   assert.ok(!lines.some(line => JSON.parse(line).msg === 'Unhandled API error'));
 });
 
-registerAccountApiCases(createApiFixture, SILENT_LOGGER, 'opengame');
+const gameProduct = 'opengame';
+registerAccountApiCases(createApiFixture, SILENT_LOGGER, gameProduct);
+registerVelaWorkbenchCases(createApiFixture, gameProduct);
 
 describe('Cloud read ownership', () => {
   it('isolates project reads across OpenGame workspaces', async (t) => {

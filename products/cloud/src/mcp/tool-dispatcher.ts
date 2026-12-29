@@ -176,6 +176,7 @@ export interface McpDomainPorts extends AccountPlanSource {
       options: {
         compatAlias: boolean;
         entrySurface?: MediaGenerationEntrySurface;
+        mediaWorkbench?: 'game';
         hostContext?: HostContext;
         isSynthetic?: boolean;
       },
@@ -287,6 +288,7 @@ export interface McpDomainPorts extends AccountPlanSource {
 }
 
 export interface McpDispatchContext {
+  mediaWorkbench?: 'game';
   auth: AuthContext;
   boundSessionId?: string;
   boundProjectId?: string;
@@ -548,7 +550,10 @@ export class McpToolDispatcher {
       const job = result?.job as { id?: string; jobId?: string; modality?: string } | undefined;
       const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, 'insufficient_balance', {
         modality: job?.modality ?? requestedModality ?? 'all', studioId: 'assets', jobId: job?.id ?? job?.jobId,
-      }).catch(() => null);
+      }).catch(() => {
+        this.logger?.warn('mcp_balance_guidance_unavailable');
+        return null;
+      });
       if (!guidance) return stopped;
       const structuredContent = { ...stopped.structuredContent, billing: guidance, ...billingAction(guidance) };
       return {
@@ -1433,6 +1438,7 @@ export class McpToolDispatcher {
             clientName: resolveAuthClientAppRaw(auth, explicitClientName),
             traceId: ctx.traceId,
             ...(ctx.synthetic ? { isSynthetic: true } : {}),
+            ...(ctx.mediaWorkbench ? { mediaWorkbench: ctx.mediaWorkbench } : {}),
           },
         );
       }
@@ -1579,7 +1585,7 @@ export class McpToolDispatcher {
     args: Record<string, unknown>,
     compatAlias: boolean,
     hostContext?: HostContext,
-    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean },
+    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean; mediaWorkbench?: 'game' },
   ): Promise<Record<string, unknown>> {
     const action = String(args.action ?? '');
 
@@ -1814,6 +1820,7 @@ export class McpToolDispatcher {
       entrySurface: auth.entry === 'mcp' ? 'mcp_assets_use' : auth.entry === 'web' ? 'studio' : 'unknown',
       ...(hostContext ? { hostContext } : {}),
       ...(meta?.isSynthetic ? { isSynthetic: true } : {}),
+      ...(meta?.mediaWorkbench ? { mediaWorkbench: meta.mediaWorkbench } : {}),
     });
 
     const job = action === 'status' ? result.job as (GenerationJob & Record<string, unknown>) | undefined : undefined;

@@ -56,7 +56,7 @@ import {
 import { cancelChannel, jobChannel, type RedisEventBus } from '../infra/redis.ts';
 import { thumbnailKey, workspaceBlobKey } from '../infra/storage.ts';
 import type { ThumbnailFormat } from '../services/image-thumbnail.ts';
-import { saveSubmissionCheckpoint } from './media-submission-checkpoint.ts';
+import { MAX_RECEIPT_RECOVERIES, saveSubmissionCheckpoint } from './media-submission-checkpoint.ts';
 import {
   deterministicUuid,
   isShelfFileBytesLimit,
@@ -351,6 +351,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
   let parsedSpec: ParsedGenerationInput | null = null;
   let rawInputRecord: Record<string, unknown> = {};
   let remoteId: string | null = null;
+  let receiptForResume: string | null = null;
   let currentSaveRetryCount = 0;
   let pollFailureResultJson: Record<string, unknown> | null = null;
   let pollFailedNonRetryable = false;
@@ -1019,12 +1020,14 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         try {
           persisted = await persistReceipt();
         } catch (retryError) {
-          // Preserve the checkpoint or committed ID. Only the original submission
-          // can schedule a wakeup, so an unavailable database cannot loop forever.
-          terminalHandled = true;
-          if (claimOutcome.recovering || !deps.delayJob) throw retryError;
-          deps.logger.warn('Deferring media receipt persistence after database errors', { jobId, workspaceId });
+          // Keep the checkpoint until the receipt is durable. If the retry budget
+          // runs out, retain the accepted ID for an explicit resume without a POST.
+          receiptForResume = receiptId;
+          const recoveries = claimOutcome.recovering?.recoveries ?? 0;
+          if (!deps.delayJob || recoveries >= MAX_RECEIPT_RECOVERIES || callCtx.signal.aborted) throw retryError;
+          deps.logger.warn('Deferring media receipt persistence after database errors', { jobId, workspaceId, recoveries });
           await deps.delayJob(staleClaimTimeoutMs);
+          terminalHandled = true;
           return { jobId, state: 'running', deferredBySubmissionLease: true, delayMs: staleClaimTimeoutMs };
         }
       }
@@ -1842,6 +1845,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 errorCode,
                 errorMessage,
                 ...details,
+                ...(receiptForResume ? { remoteId: receiptForResume, remoteTerminal: false } : {}),
                 ...(savePending ? {} : { workerId: null, claimToken: null }),
                 ...(failedScheduleRestoredInputPayload ? { inputPayload: failedScheduleRestoredInputPayload } : {}),
                 ...(pollFailureResultJson ? { resultJson: pollFailureResultJson } : {}),

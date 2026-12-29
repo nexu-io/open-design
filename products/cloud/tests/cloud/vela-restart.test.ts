@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
+import { claimOrTakeOverMediaJob } from '../../src/workers/media-claim-lifecycle.ts';
+import { generateDeterministicPng } from '../../src/services/mock-model-adapter.ts';
+import { FakeLibraryFileStore } from './fake-library-store.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
 import type { VelaPrepareClient } from '../../src/services/vela-prepare.ts';
 import { processMediaGenerateJob } from '../../src/workers/media-generate.ts';
@@ -8,7 +13,7 @@ import { createStatefulJobDb, JID, makeJobRow, SILENT_LOGGER, WID, type MutableJ
 const key = { idempotencyKey: 'attempt-3', fingerprint: 'b'.repeat(64) };
 const receipt = { status: 'queued', taskId: 'accepted-task' };
 
-function fixture(video = false) {
+function fixture(video = false, completeImage = false) {
   const row = makeJobRow({ inputPayload: {
     __velaRoute: 'sdk',
     modality: video ? 'video' : 'image', mode: video ? 'text-to-video' : 'text-to-image',
@@ -63,9 +68,14 @@ function fixture(video = false) {
         remoteTaskId: input.remoteTaskId, status: 'failed',
         error: { code: 'provider_concurrency_exceeded', message: 'Busy', retryable: true },
       };
+      if (completeImage) return {
+        remoteTaskId: input.remoteTaskId, status: 'succeeded',
+        outputs: [{ inlineBytes: generateDeterministicPng('recovered'), mimeType: 'image/png' }],
+      };
       return { remoteTaskId: input.remoteTaskId, status: 'running' };
     };
     return processMediaGenerateJob({
+      library: new FakeLibraryFileStore(), generateThumbnailBuffer: async () => null,
       db, storage: { getObjectBuffer: async () => Buffer.from('image') } as never, gateway, workerId: 'worker', logger: SILENT_LOGGER,
       eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
       ...(canDelay ? { delayJob: async (ms: number) => { delays.push(ms); } } : {}), staleClaimTimeoutMs: 60_000,
@@ -179,9 +189,57 @@ for (const reason of [
   });
 }
 
-for (const failures of [1, 2, 4]) {
+for (const remoteId of [null, 'accepted-task']) {
+  it(`fences stale cancellation by lease and database cutoff with remote ID ${Boolean(remoteId)}`, async () => {
+    const { db, row } = fixture();
+    const now = new Date('2026-01-02T12:00:00.000Z');
+    const updatedAt = new Date('2026-01-02T11:58:59.123Z');
+    Object.assign(row, { state: 'cancelling', stage: 'cancelling', remoteId, updatedAt, claimToken: 'previous' });
+    const claim = () => claimOrTakeOverMediaJob({
+      db, now, jobId: JID, workspaceId: WID, name: 'generate_media', claimToken: 'replacement',
+      workerId: 'new-worker', runningCap: 0, staleClaimTimeoutMs: 60_000, canDeferPollWakeup: true,
+    });
+    const update = db.update.bind(db);
+    let checked = false;
+    db.update = ((table: Parameters<typeof update>[0]) => ({
+      set(patch: Record<string, unknown>) {
+        if (patch.stage === 'claiming') return update(table).set(patch);
+        return { where(condition: SQL) {
+          const query = new PgDialect().sqlToQuery(condition);
+          assert.match(query.sql, /"updated_at" <= /);
+          assert.ok(query.params.includes('2026-01-02T11:59:00.000Z'));
+          assert.match(query.sql, /"claim_token" = /);
+          assert.ok(query.params.includes('previous'));
+          assert.ok(query.params.includes('cancelling'));
+          if (remoteId) assert.ok(query.params.includes(remoteId));
+          else assert.match(query.sql, /"remote_id" is null/);
+          checked = true;
+          // A newer owner won the race. The stale claim must not be retried.
+          row.claimToken = 'newer';
+          row.updatedAt = now;
+          return { returning: async () => [] };
+        } };
+      },
+    })) as typeof db.update;
+    assert.equal((await claim()).kind, 'skipped');
+    assert.ok(checked);
+    assert.equal((await claim()).kind, 'submission_leased');
+    assert.equal(row.claimToken, 'newer');
+  });
+}
+
+it('finishes an interrupted cancellation with a remote ID without another gateway call', async () => {
+  const { row, run, calls, interrupt } = fixture();
+  await interrupt();
+  Object.assign(row, { state: 'cancelling', stage: 'cancelling', remoteId: receipt.taskId });
+  assert.equal((await run()).state, 'cancelled');
+  assert.equal(row.claimToken, null);
+  assert.deepEqual(calls, []);
+});
+
+for (const failures of [1, 2, 4, 8]) {
   it(`bounds receipt writes after ${failures} database failures without another paid request`, async () => {
-    const { db, run, row, calls, delays } = fixture();
+    const { db, run, row, calls, delays } = fixture(false, failures === 4);
     let writes = 0;
     const update = db.update.bind(db);
     db.update = ((table: Parameters<typeof update>[0]) => ({
@@ -208,12 +266,31 @@ for (const failures of [1, 2, 4]) {
       assert.deepEqual(calls, ['prepare', 'POST', 'images.GET', 'poll']);
       assert.equal(row.remoteId, receipt.taskId);
     } else {
-      await assert.rejects(run(), /write interrupted/);
+      await run();
       assert.deepEqual(calls, ['prepare', 'POST', 'images.GET']);
       assert.equal(writes, 4);
-      assert.deepEqual(delays, [60_000]);
+      assert.deepEqual(delays, [60_000, 60_000]);
       assert.ok(row.inputPayload.__velaSubmission);
       assert.equal(row.state, 'running');
+      row.updatedAt = new Date(0);
+      if (failures === 4) {
+        assert.equal((await run()).state, 'completed');
+        assert.equal(row.state, 'completed');
+        assert.deepEqual(calls, ['prepare', 'POST', 'images.GET', 'images.GET', 'poll']);
+        assert.equal(row.remoteId, receipt.taskId);
+        assert.equal(row.inputPayload.__velaSubmission, undefined);
+      } else {
+        await run();
+        row.updatedAt = new Date(0);
+        await assert.rejects(run(), /write interrupted/);
+        assert.equal(writes, 8);
+        assert.deepEqual(delays, [60_000, 60_000, 60_000]);
+        assert.deepEqual(calls, ['prepare', 'POST', 'images.GET', 'images.GET', 'images.GET']);
+        assert.equal(row.state, 'failed');
+        assert.equal(row.remoteId, receipt.taskId);
+        assert.equal(row.remoteTerminal, false);
+        assert.equal(row.claimToken, null);
+      }
     }
   });
 }

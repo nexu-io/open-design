@@ -374,7 +374,7 @@ function createWorkerJobHarness(row: Record<string, unknown>) {
 }
 
 describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross-Pod 60s balance circuit & tracking', () => {
-  it('1. converts only catalog aliases (x/×/spaces), guards 0x0, deletes size, separates edits vs generations, and matches adapter wire params', async () => {
+  it('1. converts published aliases and supported legacy pixel sizes (x/×/spaces), guards 0x0, deletes size, separates edits vs generations, and matches adapter wire params', async () => {
     const catalog = makeCatalog();
     const flash = catalog.find((m) => m.modelId === 'seedream-5.0-flash')!;
     const fixed = catalog.find((m) => m.modelId === 'seedream-5.5')!;
@@ -384,7 +384,10 @@ describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross
     assert.equal('size' in alias1, false);
 
     assert.equal(normalizeImagePixelSize(flash, { size: '1920x1080' }).aspect_ratio, '16:9');
-    for (const size of ['1080×1920', '1280X720', '1536x1024', '1024x1536', '2048x2048', '1792x1024']) {
+    assert.deepEqual(normalizeImagePixelSize(flash, { size: '1280X720' }), { aspect_ratio: '16:9', resolution: '1K' });
+    assert.deepEqual(normalizeImagePixelSize(flash, { size: '1080×1920' }), { aspect_ratio: '9:16', resolution: '2K' });
+    assert.deepEqual(normalizeImagePixelSize(flash, { size: '2048x2048' }), { aspect_ratio: '1:1', resolution: '2K' });
+    for (const size of ['1536x1024', '1024x1536', '1792x1024', '16x9']) {
       assert.deepEqual(normalizeImagePixelSize(flash, { size }), { size });
     }
     assert.deepEqual(normalizeImagePixelSize(flash, { size: '1920x1080' }, true), { size: '1920x1080' });
@@ -415,11 +418,40 @@ describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross
     await gw.submitTask(gwCtx, { jobId: randomUUID(), modality: 'image', mode: 'text-to-image', modelId: 'seedream-5.0-flash', prompt: 'A', inputs: [], parameters: { size: '1920x1080' } });
     await gw.submitTask(gwCtx, { jobId: randomUUID(), modality: 'image', mode: 'text-to-image', modelId: 'seedream-5.0-flash', prompt: 'B', inputs: [], parameters: { aspect_ratio: '16:9' } });
     await gw.submitTask(gwCtx, { jobId: randomUUID(), modality: 'image', mode: 'text-to-image', modelId: 'seedream-5.0-flash', prompt: 'C', inputs: [], parameters: { output: { aspect_ratio: '16:9' } } });
-    assert.equal(sentBodies.length, 3);
-    for (const body of sentBodies) {
+    await gw.submitTask(gwCtx, { jobId: randomUUID(), modality: 'image', mode: 'text-to-image', modelId: flash.modelId, prompt: 'D', inputs: [], parameters: { size: '1280x720' } });
+    assert.equal(sentBodies.length, 4);
+    assert.deepEqual(sentBodies[3].output, { aspect_ratio: '16:9', resolution: '1K' });
+    assert.equal(sentBodies[3].size, undefined);
+    for (const body of sentBodies.slice(0, 3)) {
       assert.deepEqual(body.output, { aspect_ratio: '16:9', resolution: '2K' });
       assert.equal(body.size, undefined);
     }
+  });
+
+  it('normalizes legacy pixels only for a published pair and leaves SDK validation strict', () => {
+    const catalog = makeCatalog();
+    const flash = catalog.find((model) => model.modelId === 'seedream-5.0-flash')!;
+    const preflight = (size: string, preserveExplicitParameters = false) => runMediaGenerationPreflight({
+      modelForValidation: flash, matchedCatalogModel: flash, catalogModels: catalog,
+      parameters: { size }, prompt: 'A flower', resolvedRefs: [], preserveExplicitParameters,
+    });
+    assert.deepEqual(preflight('1280x720'), { aspect_ratio: '16:9', resolution: '1K' });
+    assert.throws(() => preflight('1280x720', true), /Size 1280x720 is not supported/);
+    assert.deepEqual(preflight('1920x1080', true), { size: '1920x1080' });
+    // A matching ratio alone must not select a different tier or rescue arbitrary dimensions.
+    for (const size of ['720x1280', '16x9']) {
+      assert.throws(() => preflight(size), /is not supported/);
+    }
+    const published = { aspect_ratio: '16:9', resolution: '4K' };
+    const explicitAlias = { aspect_ratio: '16:9', resolution: '2K' };
+    const custom = { ...flash, nativeOptions: { profiles: { generations: {
+      profiles: [published, explicitAlias, { aspect_ratio: '16:9', resolution: '1K' }],
+      legacyAliases: { '1280x720': explicitAlias },
+    } } } };
+    assert.deepEqual(normalizeImagePixelSize(custom, { size: '1280x720' }), explicitAlias);
+    assert.deepEqual(normalizeImagePixelSize(custom, { size: '3840x2160' }), published);
+    const conflicting = { size: '1280x720', resolution: '2K' };
+    assert.deepEqual(normalizeImagePixelSize(flash, conflicting), conflicting);
   });
 
   it('2. completes half-specified aspect_ratio/resolution (flat and nested output), preserving model.defaults before catalog fallback', () => {

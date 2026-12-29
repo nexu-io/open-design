@@ -634,7 +634,9 @@ export function runMediaGenerationPreflight(input: {
     }
     validateReferenceSizesWithGuidance({ resolvedRefs });
     // Resolve pixel aliases before checking grant tiers, but prefer grant defaults over catalog defaults.
-    let parameters = normalizeImagePixelSize(modelForValidation, input.parameters, hasInputRefs);
+    let parameters = normalizeImagePixelSize(
+      modelForValidation, input.parameters, hasInputRefs, !input.preserveExplicitParameters,
+    );
     function applyGrantLimits(candidate: Record<string, unknown>): Record<string, unknown> {
       if (!input.signup) return candidate;
       const { rule, consoleUrl } = input.signup;

@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { OPEN_DESIGN_MEDIA_PATH } from '../../gateway/opendesign.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
 import { preserveReferenceDimensions } from '../../src/services/vela-reference.ts';
+import { prepareCloudMediaReferenceForUpload } from '../../src/workers/media-reference-upload.ts';
 
 const require = createRequire(import.meta.url);
 const nodeEntry = '@powerformer-internal/vela-sdk/node';
@@ -74,6 +75,36 @@ test('paired frames, masks and markup keep reference coordinates', () => {
   assert.equal(preserveReferenceDimensions({ ...job, parameters: { edit: { mask_asset_id: 'asset' } } }), true);
   for (const role of ['first_frame', 'last_frame']) assert.equal(preserveReferenceDimensions(job, role), true);
   assert.equal(preserveReferenceDimensions({ ...job, parameters: { aspect_ratio: '1:1', resolution: '2K' } }, 'reference'), false);
+});
+
+test('protected TIFF frames retain EXIF display geometry and alpha through conversion and upload', async () => {
+  const width = 4200;
+  const height = 32;
+  const pixels = Buffer.alloc(width * height * 4);
+  // EXIF 6 rotates the opaque top half clockwise to the right side.
+  pixels.fill(255, 0, pixels.length / 2);
+  const bytes = await sharp(pixels, { raw: { width, height, channels: 4 } })
+    .withMetadata({ orientation: 6 }).tiff({ compression: 'lzw' }).toBuffer();
+  const job = { modality: 'video', parameters: {}, references: [{}, {}] };
+  for (const role of ['first_frame', 'last_frame']) {
+    const preserveDimensions = preserveReferenceDimensions(job, role);
+    const prepared = await prepareCloudMediaReferenceForUpload({
+      bytes, mimeType: 'image/tiff', preserveDimensions, deferNativeCompression: true,
+    });
+    assert.equal(prepared.mimeType, 'image/webp');
+    assert.equal(prepared.compressed, true);
+    const { data, info } = await sharp(prepared.bytes).raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height, info.channels], [height, width, 4]);
+    assert.equal(data[3], 0);
+    assert.equal(data[info.width * 4 - 1], 255);
+
+    const { gateway, calls } = fixture();
+    await gateway.uploadReference({ ...ctx, mediaSdkEnabled: true }, {
+      bytes: prepared.bytes, mimeType: prepared.mimeType, idempotencyKey: role,
+      preserveDimensions, alreadyAdapted: prepared.compressed, softBudgetBytes: 1,
+    });
+    assert.deepEqual(calls[1].body, new Uint8Array(prepared.bytes));
+  }
 });
 
 test('private SDK fits transparent PNG before signing and keeps storage transfers uncredentialed', {

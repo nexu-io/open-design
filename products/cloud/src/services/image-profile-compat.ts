@@ -94,11 +94,20 @@ function pickCompletedProfilePair(
   return undefined;
 }
 
-/** Only the selected operation’s published aliases can translate an explicit pixel size. */
+// Legacy MCP callers use these common dimensions even when the catalog omits
+// pixel aliases. Never approximate the ratio or switch to another billing tier.
+const LEGACY_PIXEL_TIERS = new Map([
+  ['1024x1024', '1K'], ['1280x720', '1K'], ['720x1280', '1K'],
+  ['1536x1024', '1K'], ['1024x1536', '1K'],
+  ['2048x2048', '2K'], ['1920x1080', '2K'], ['1080x1920', '2K'],
+  ['4096x4096', '4K'], ['3840x2160', '4K'], ['2160x3840', '4K'],
+]);
+
 export function normalizeImagePixelSize(
   model: Model,
   parameters: Record<string, unknown>,
   hasInputs = false,
+  allowLegacySizes = true,
 ): Record<string, unknown> {
   if (model.modality !== 'image' || typeof parameters.size !== 'string') return parameters;
   if (parameters.aspect_ratio !== undefined || parameters.resolution !== undefined || parameters.output !== undefined) {
@@ -111,12 +120,13 @@ export function normalizeImagePixelSize(
 
   const normalizedSizeKey = parameters.size.trim().toLowerCase().replace('×', 'x');
   const alias = envelope.legacyAliases?.[normalizedSizeKey] ?? envelope.legacyAliases?.[parsed.canonical];
-  if (alias) {
-    const { size: _size, ...rest } = parameters;
-    return { ...rest, aspect_ratio: alias.aspect_ratio, resolution: alias.resolution };
-  }
-
-  return parameters;
+  const tier = allowLegacySizes ? LEGACY_PIXEL_TIERS.get(parsed.canonical) : undefined;
+  const profile = alias ?? (tier && envelope.profiles.find(
+    (entry) => entry.aspect_ratio === parsed.ratio && entry.resolution === tier,
+  ));
+  if (!profile) return parameters;
+  const { size: _size, ...rest } = parameters;
+  return { ...rest, aspect_ratio: profile.aspect_ratio, resolution: profile.resolution };
 }
 
 /** Complete a half-specified `aspect_ratio`/`resolution` or `output: { aspect_ratio | resolution }` from the live model catalog defaults. */

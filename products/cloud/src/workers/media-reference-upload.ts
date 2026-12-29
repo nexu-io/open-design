@@ -154,8 +154,9 @@ export async function prepareCloudMediaReferenceForUpload(
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) throw new Error('Reference adaptation time budget exhausted');
     const pipeline = sharp(bytes, { limitInputPixels: MAX_REFERENCE_ADAPT_INPUT_PIXELS })
-      .timeout({ seconds: Math.ceil(remainingMs / 1000) });
-    if (!input.preserveDimensions) pipeline.rotate();
+      .timeout({ seconds: Math.ceil(remainingMs / 1000) })
+      // Encoding strips EXIF. Preserve the displayed coordinates even when resizing is disabled.
+      .autoOrient();
     if (edge !== undefined && (!originalMaxEdge || originalMaxEdge > edge)) {
       pipeline.resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true });
     }
