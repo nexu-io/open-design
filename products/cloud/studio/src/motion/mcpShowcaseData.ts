@@ -396,7 +396,7 @@ export const mcpQuickFaq: readonly McpQuickFaqItem[] = [
   {
     id: 'billing',
     questionKey: 'Does connecting MCP charge me right away?',
-    answerKey: 'No. Checking the connection, listing templates, reading projects and local Studio edits are free. Credits or provider fees apply only when you run cloud multimodal generation.',
+    answerKey: 'No. Checking the connection, listing templates, reading projects and local Studio edits are free. USD charges or provider fees apply only when you run cloud multimodal generation.',
   },
   {
     id: 'keys',

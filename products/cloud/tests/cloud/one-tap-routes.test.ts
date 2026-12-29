@@ -1,6 +1,7 @@
 import { checkExplicitSessions } from './one-tap-session-fixtures.ts';
 import { pricingFixture, registerPricingTicketTests } from './pricing-ticket-fixtures.ts';
 import { createPosthogSink, makeBrowserEvent } from './one-tap-tracking-fixtures.ts';
+import { mintMcpBillingShortlink } from '../../src/services/mcp-billing.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -791,6 +792,33 @@ describe('Same-Origin Google One Tap & Upgrade Handoff Routes', () => {
       const rechargeUnauth = await app.request('/auth/upgrade-handoff?targetPath=%2Fdashboard&billing=recharge');
       assert.equal(rechargeUnauth.status, 401);
       assert.equal(targets.length, 2);
+
+      for (const kind of ['upgrade', 'topup'] as const) {
+        const link = mintMcpBillingShortlink(config, {
+          userId: personal.user.id, appUserId: profile.appUserId, workspaceId: team.workspace.id,
+          externalWorkspaceId: 'ws_selected', workspaceType: 'team', role: 'owner', scopes: [],
+          authMode: 'oidc', authMethod: 'oauth_bearer', entry: 'mcp', clientName: 'Codex',
+          email: profile.email, displayName: profile.displayName,
+        }, { kind, plan: 'pro', amountUsd: 10 });
+        const path = new URL(link.url).pathname + new URL(link.url).search;
+        const direct = await app.request(path);
+        assert.equal(direct.status, 302);
+        const dashboard = new URL(direct.headers.get('location')!);
+        assert.equal(dashboard.origin + dashboard.pathname, environment.console + '/dashboard');
+        assert.equal(dashboard.searchParams.get('billing'), kind === 'upgrade' ? 'plan' : 'recharge');
+        assert.equal(dashboard.searchParams.get(kind === 'upgrade' ? 'plan' : 'rechargeAmount'), kind === 'upgrade' ? 'pro' : '10');
+        assert.equal(dashboard.searchParams.get('workspaceId'), 'ws_selected');
+        assert.equal(dashboard.searchParams.get('od_mcp_client'), 'codex');
+        const signedIn = await app.request(path, { headers });
+        assert.equal(signedIn.status, 302);
+        const handoff = signedIn.headers.get('location')!;
+        assert.match(handoff, /^\/auth\/upgrade-handoff\?/);
+        const ticket = await app.request(handoff, { headers });
+        assert.equal(ticket.headers.get('location'), destination);
+        const forwarded = new URL(targets.at(-1)!, environment.console);
+        assert.equal(forwarded.pathname, '/dashboard');
+        assert.deepEqual([...forwarded.searchParams].sort(), [...dashboard.searchParams].sort());
+      }
 
       const mismatchNotice = await app.request(request + '&expectedAppUserId=usr_other', {
         headers: { ...headers, Accept: 'text/html' },

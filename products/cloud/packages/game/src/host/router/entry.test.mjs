@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mountedGameTarget } from "../../../../../shared/spa-routes.ts";
+import { gamePage, legacyGameRedirect } from "./routes.ts";
 import { prepareGameEntry } from "./entry.ts";
 
 const home = "/studios/game";
-function enter(path) {
+function enter(path, basePath = home) {
   const location = new URL(path, "https://shell.example");
   const state = { key: "initial" };
   const history = {
@@ -14,8 +15,24 @@ function enter(path) {
       location.href = href;
     },
   };
-  const entry = prepareGameEntry({ location, history }, home);
+  const entry = prepareGameEntry({ location, history }, basePath);
   return { ...entry, path: location.pathname + location.search + location.hash };
+}
+
+for (const selector of ["scene=text-to-video", "templates=1", "template=abc", "chat=other"]) {
+  test("refresh keeps the editor bookmark on the requested game despite " + selector, () => {
+    const { route } = legacyGameRedirect("/editor/p1", "?" + selector + "&game=old&templatePublicationId=release&tag=a&tag=b", "#clip");
+    const url = new URL(home + route, "https://shell.example");
+    const page = gamePage(url);
+    assert.equal(page.requestedGameId, "p1");
+    assert.equal(page.requestedGamePublicationId, "release");
+    assert.equal(page.isGameStudioRoute, true);
+    for (const basePath of [home, "/studio/game"]) {
+      assert.deepEqual(enter(basePath + route, basePath), {
+        billingReturn: false, path: basePath + "/?templatePublicationId=release&tag=a&tag=b&game=p1#clip",
+      });
+    }
+  });
 }
 
 for (const scene of ["text-to-video", "image-to-video"]) {

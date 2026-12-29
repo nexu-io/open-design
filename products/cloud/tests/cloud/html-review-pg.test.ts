@@ -274,7 +274,7 @@ test('an old lease cannot overwrite a later delivery after manual retry', pgOnly
 });
 
 test('disabled delivery accepts submissions before migration 0040', pgOnly, async t => {
-  const h = await pgReview(t, false, undefined, { review: {}, schemaVersion: 42 });
+  const h = await pgReview(t, false, undefined, { review: {}, schemaVersion: 43 });
   const { submission } = await h.service.uploadAndDeploy(author, bundle);
   assert.equal(submission.moderationStatus, 'pending');
   assert.equal(await h.store.countPendingModeration(), 1);
@@ -289,7 +289,7 @@ test('an invalid reviewer entry disables all review work while screening still r
       category: 'other', tags: null, seoTitle: 'Orbital overview', seoDescription: null, seoOverview: null,
       faqs: null, i18n: null, moderationHint: 'review',
     }) } }] }),
-  }, { review, schemaVersion: 42 });
+  }, { review, schemaVersion: 43 });
   const finish = t.mock.method(h.store, 'finishReviewScreening');
   const { submission } = await h.service.uploadAndDeploy(author, bundle);
   await h.screening();
