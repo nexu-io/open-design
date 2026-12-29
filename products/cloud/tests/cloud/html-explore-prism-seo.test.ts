@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { mergedSiteEnvSchema } from '../../src/infra/merged-site.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
@@ -25,6 +27,8 @@ import {
   renderHtmlCommunitySitemapXml,
   resolveHtmlCommunityLegacyRedirect,
 } from '../../src/services/html-community/seo.ts';
+
+const mergedSiteDefaults = z.object(mergedSiteEnvSchema).parse({});
 
 const ALL_11_PRISM_LOCALES: Array<[string, HtmlCommunityLocale, string]> = [
   ['en', 'en', 'Breakout Siege 3D'],
@@ -287,7 +291,7 @@ describe('HTML Explore Prism 11-locale consumer, clean 2-level slugs, and /zh ro
       await h.store.upsertSubmission({ ...saved, id: 'private', slug: 'private', visibility: 'private' });
       const maps = new Hono<AuthEnv>();
       mountHtmlCommunityApiRoutes(maps, {
-        service: h.service, config: { APP_PUBLIC_ORIGIN: h.appOrigin, TRUST_PROXY_HOPS: 0 },
+        service: h.service, config: { ...mergedSiteDefaults, APP_PUBLIC_ORIGIN: h.appOrigin, TRUST_PROXY_HOPS: 0 },
         shareOrigin: h.shareOrigin, appOrigin: h.appOrigin, previewHostIsolationEnabled: false,
         authenticate: async (_, next) => next(), db: {} as never, authDeps: {} as never,
         authStore: {} as never, gateway: {} as never, limiter: {} as never,

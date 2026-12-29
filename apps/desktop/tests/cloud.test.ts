@@ -10,7 +10,7 @@ import { initializeCloud, loginRoute, readCloud, studio, studioBases } from "../
 import { configureDesktopPaths } from "../dist/startup.js";
 import { browserTarget } from "../dist/external-link.js";
 import { paymentUrl } from "../dist/payment.js";
-import { isStudioSite, previewPatterns, projectId, studioRole } from "../dist/project-route.js";
+import { isStudioSite, previewPatterns, projectId, recentProject, recentProjectUrl, studioRole } from "../dist/project-route.js";
 import { attachProfileScript } from "../dist/profile-scripts.js";
 
 const { cloudMenu } = await import("../dist/cloud-menu.js");
@@ -53,6 +53,8 @@ it("resolves a closed set before Chromium startup and reopens each original acco
     assert.ok(loginRoute(studio + "auth/login?next=editor"));
     assert.equal(projectId(studio + "editor/a-1"), "a-1");
     assert.equal(projectId(studio + "project/a-1"), "a-1");
+    assert.equal(recentProjectUrl({ id: "p1", kind: "tv" }),
+      studio + (id === "local" ? "studios/tv/projects/p1" : "tv/projects/p1"));
     assert.equal(studioRole(studio + "api/projects/a/raw"), "preview");
     assert.equal(isStudioSite(studio + "api/projects/a/preview/index.html"), false);
     assert.equal(isStudioSite(studio + "%61uth/login"), false);
@@ -62,6 +64,7 @@ it("resolves a closed set before Chromium startup and reopens each original acco
       assert.equal(loginRoute(base + "auth/login"), base === studio);
       assert.equal(isStudioSite(base), base === studio);
       assert.equal(projectId(base + "editor/item"), base === studio ? "item" : undefined);
+      assert.deepEqual(recentProject(base + "agent/item"), base === studio ? { kind: "agent", id: "item" } : undefined);
       const payment = base + "auth/upgrade-handoff";
       assert.equal(!!paymentUrl(payment), id === "production" && base === studio);
       assert.equal(!!browserTarget(payment), id === "production" && base === studio);

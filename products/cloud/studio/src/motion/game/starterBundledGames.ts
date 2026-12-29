@@ -7,7 +7,7 @@ import kittyFishingBayMeta from '../../../../templates/games/kitty-fishing-bay/g
 import ninjaParkourMeta from '../../../../templates/games/ninja-parkour-run/game.json';
 import rogueHordeVanguardMeta from '../../../../templates/games/rogue-horde-vanguard/game.json';
 import watermelonMergeMeta from '../../../../templates/games/watermelon-merge-3d/game.json';
-import { genreCovers } from './gameCatalogRuntime';
+import { genreCovers } from './gameCardMeta';
 
 type BundledMeta = Omit<GameCard, 'playUrl' | 'cover' | 'reaction' | 'favorite' | 'source' | 'remixOf'> & { cover: string };
 

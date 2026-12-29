@@ -1,3 +1,5 @@
+import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../shared/api-paths.ts';
+import { serveStudioManifest } from './flow-capabilities.ts';
 import { installStudioShell, stripBridgeDeclarations } from './studio-shell.ts';
 import { STATIC_MIME_TYPES } from './static-mime-types.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
@@ -15,7 +17,7 @@ import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts'
 import { createPageRollout } from './legacy-page-rollout.ts';
 import { registerLegacyPageRedirects } from './legacy-redirect-routes.ts';
 import { buildCompressedStaticResponse, encodeHtmlResponsePayload } from './static-compression.ts';
-import { cloudDesignStudioEnabled, externalOpenDesignConfigured, externalOpenTvConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
+import { cloudDesignStudioEnabled, computeEnabledCloudFeatures, externalOpenDesignConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
 import { runCloudScenario, registerScenarioBundleRoutes } from './cloud-scenarios.ts';
 import { createCloudLibraryBridge, createDelegatedScenarioStores, type CloudLibraryBridge } from '../services/cloud-scenario-bridge.ts';
 import { resolveCloudBridgePilotSession } from './channels-odi-wiring.ts';
@@ -4094,7 +4096,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     app.route('/share/game', publicPreviewRoutes('game', publication, appOriginUrl.origin, { ...sharePreviewTrackingOptions, analyticsEndpoint: gameRuntimeAnalytics?.relayUrl }));
   }
 
-  if (htmlCommunityService.reviewerPreview && previewHostIsolationEnabled) {
+  if (htmlCommunityService.isolatedPreview && previewHostIsolationEnabled) {
     app.route(reviewPath, reviewerPreviewRoutes(htmlCommunityService, config.TRUST_PROXY_HOPS));
   }
 
@@ -4493,11 +4495,10 @@ export function createApiApp(deps: CreateApiAppDeps): {
       report.ok ? 200 : 503,
     );
   });
+  app.on('GET', [LEGACY_API_PREFIX, CLOUD_API_PREFIX].map(prefix => `${prefix}/capabilities`),
+    () => serveStudioManifest(runtimeRoot));
 
-  // -------------------------------------------------------------------------
-  // 1b. Cutover Handoff Endpoint & Legacy Route Compatibility
-  // -------------------------------------------------------------------------
-
+  // Cutover handoff and legacy route compatibility.
   app.use('*', async (c, next) => {
     c.header(CUTOVER_GENERATION_HEADER, cloudGeneration);
     await next();
@@ -5492,7 +5493,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     }),
   );
   app.route('/', createSessionsRouter({ workspace, catalog, exports: exportsService, cloudTracking, workUsableMilestones }));
-  app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones }));
+  app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones, logger, lens }));
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
   const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
@@ -6426,12 +6427,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
           : []),
       ].join('');
       // Features this server turns on beyond the compiled cloud defaults (shared/cloud-features.ts).
-      const enabledCloudFeatures = [
-        'gameStudio',
-        ...(designStudioEnabled ? ['designStudio'] : []),
-        ...(externalOpenDesignConfigured(config) ? ['opendesignCloud'] : []),
-        ...(externalOpenTvConfigured(config) ? ['opentvCloud'] : []),
-      ].join(',');
+      const enabledCloudFeatures = computeEnabledCloudFeatures(config, { designStudioEnabled });
       const cloudFeaturesMeta = cloudBridgeEnabled
         ? `<meta name="cloud-features" content="${enabledCloudFeatures}">` : '';
       const htmlSeoMeta = htmlCommunityEnabled && config.HTML_COMMUNITY_SEO_LLM_ENABLED

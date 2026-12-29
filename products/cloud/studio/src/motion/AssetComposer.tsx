@@ -754,7 +754,9 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   </div>;
 
   // Keep the fallback notice when there is no compatible catalog to browse.
-  const showInlineSubscriptionNotice = !mediaWorkspace || (isVideoSidebar && cloudUpgradeNeeded && !(previewCatalog && compatible.length));
+  const videoPlanRestricted = isVideoSidebar && cloudUpgradeNeeded && !failed && account?.state === 'signed-in'
+    && !account.billingUnavailable && cloudProvider?.mediaEntitlement === 'not-included' && !available.length;
+  const showInlineSubscriptionNotice = !mediaWorkspace || videoPlanRestricted || (isVideoSidebar && cloudUpgradeNeeded && !(previewCatalog && compatible.length));
   const hasNb3Notice = Boolean((nb3FlagshipLocked && showInlineSubscriptionNotice) || nb3GrantMessage);
   const openDesignSignInVisible = Boolean(
     !studio?.guestPreview && !failed && gateway && !hasNb3Notice && !cloudUpgradeNeeded && !cloudFeatureUnavailable && openDesignMissing,
@@ -847,6 +849,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     studioId={effectiveStudioId}
     modality={draft.modality}
     cloudCheckout={cloudWeb ? { modality: draft.modality, userPlan: cloudProvider?.plan } : undefined}
+    planRestricted={videoPlanRestricted}
     onUpgrade={rememberAccountModel}
     onManageSubscription={() => (openSubscriptionSettings ?? openAccountSettings ?? openModelSettings)()}
   /> : null;
@@ -1042,6 +1045,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       </div>
     </div>
   );
+  const billingPlan = nb3Provider?.plan?.trim();
   const billingNotice = ((imageWorkspace && selected?.modality === 'image') || (videoWorkspace && selected?.modality === 'video'))
     && !hostedGuest
     && (selected.provider === 'account' || (cloudWeb && unifiedCloudOnly && selected.provider === 'opendesign'))
@@ -1049,7 +1053,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     && <MediaBillingNotice account={account} model={selected} draft={parameters} batchCount={showStudioBatch ? batchCount : 1}
       references={submittedReferences}
       canEstimate={active && cloudWeb && selected.provider === 'opendesign' && selected.source === 'live'
-        && (!uncertainGrant || (nb3Provider?.mediaEntitlement === 'unknown' && Boolean(nb3Provider.plan?.trim())))
+        && (!uncertainGrant || (nb3Provider?.mediaEntitlement === 'unknown' && Boolean(billingPlan) && billingPlan !== 'unknown'))
         && !draft.target && ((scene?.id === 'text-to-image' && !submittedReferences.length)
           || scene?.id === 'text-to-video' || scene?.id === 'image-to-video')} />;
   const generateAction = guestGrantSignup && hostedGuest
@@ -1586,6 +1590,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
             {submitErrorNotice}
             <div className="om-asset-direct om-video-sidebar-stack">
               <div className="om-creation-model">{modelPicker}</div>
+              {videoPlanRestricted && previewCatalog && compatible.length > 0 && subscriptionNotice}
               {renderReferenceSection()}
               {renderCapabilityControls()}
               {promptField}

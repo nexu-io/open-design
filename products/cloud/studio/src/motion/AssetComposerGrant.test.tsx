@@ -542,6 +542,7 @@ it.each([
   ['ultra_400', 'unknown', true, '4K', 0],
   ['free', 'not-included', false, '8K', undefined],
   [undefined, 'unknown', true, '8K', undefined],
+  ['unknown', 'unknown', true, '8K', undefined],
   ['free', 'not-included', true, '8K', 0.3402],
 ] as const)('handles unknown grant image estimates for %s (%s, wallet %s) at %s', async (plan, mediaEntitlement, hasWalletBalance, resolution, costUsd) => {
   const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
@@ -1147,7 +1148,11 @@ it.each(['text-only', 'reference-only', 'one-reference'] as const)('guards %s si
   }
 });
 
-it('shows the workspace video estimate below Generate for a team member before submission', async () => {
+it.each([
+  ['pro', 'included', undefined],
+  ['ultra_400', 'unknown', 'unknown'],
+  ['unknown', 'unknown', 'unknown'],
+] as const)('shows the workspace video billing notice below Generate for a team member on %s', async (plan, mediaEntitlement, signupGrantState) => {
   const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
   const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
   const { setCloudFeatureOverridesForTest } = await import('../utils/cloudFeatures');
@@ -1157,7 +1162,7 @@ it('shows the workspace video estimate below Generate for a team member before s
     source: 'live', modality: 'video', mode: 'text-to-video',
     nativeOptions: { durations: [5, 10], resolutions: ['720p', '1080p'], ratios: ['16:9'] },
   };
-  const billing = { plan: 'pro', mediaEntitlement: 'included' as const, hasBalance: true };
+  const billing = { plan, mediaEntitlement, hasBalance: true };
   setCachedCloudDisklessMode(true);
   setCloudFeatureOverridesForTest({ opentvCloud: true });
   resetAccountSummaryCacheForTest();
@@ -1173,13 +1178,18 @@ it('shows the workspace video estimate below Generate for a team member before s
       catalog: {
         catalog: {
           mode: 'opendesign', models: [{ ...video, generationOptions: generationOptions(video) }],
-          status: { routes: { video: video.id }, providers: [{ ...unifiedCloudProvider, ...billing }], capabilities: [], agents: [] },
+          status: { routes: { video: video.id }, providers: [{ ...unifiedCloudProvider, ...billing, signupGrantState }], capabilities: [], agents: [] },
         },
         failed: false, retry: vi.fn(),
       },
     }} />));
     expect(container.querySelector('.om-video-param-strip')?.textContent).toContain('5s');
     await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    if (plan === 'unknown') {
+      expect(request).not.toHaveBeenCalled();
+      expect(container.querySelector('.om-video-sidebar-submit [role="status"]')?.textContent).toBe('Video settings outside your plan are billed per use.');
+      return;
+    }
     expect(request).toHaveBeenCalledWith('/api/opentv/models/estimate', expect.anything());
     expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
       nodeType: 'video', model: video.modelId, durationSec: 5, resolution: '720p', aspectRatio: '16:9', inputImages: 0, batchCount: 1,
@@ -1206,5 +1216,61 @@ it('shows the workspace video estimate below Generate for a team member before s
     resetAccountSummaryCacheForTest();
     setCloudFeatureOverridesForTest(null);
     setCachedCloudDisklessMode(null);
+  }
+});
+
+it.each([
+  ['text-to-video', 'free', 'personal'],
+  ['video-multi-shot', 'free', 'personal'],
+  ['music', 'free', 'personal'],
+  ['text-to-video', 'go', 'personal'],
+  ['music', 'go', 'personal'],
+  ['text-to-video', 'free', 'editor'],
+  ['video-multi-shot', 'free', 'editor'],
+  ['music', 'free', 'editor'],
+] as const)('explains the %s plan limit for %s (%s) with image-only access', async (scene, plan, role) => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { mediaEditorDestination } = await import('./creativeStudios');
+  const { SoundComposer } = await import('./SoundComposer');
+  const image: Model = { ...model, provider: 'opendesign', id: 'opendesign:image', source: 'live', imageAccess: plan === 'go' ? 'catalog' : 'grant' };
+  const provider: ProviderState = {
+    ...unifiedCloudProvider, plan, mediaEntitlement: 'not-included', hasBalance: true, hasWalletBalance: false,
+    entitledModelIds: [image.id],
+    ...(plan === 'free' && { signupGrantState: 'active' as const, signupGrantOnlyModelIds: [image.id] }),
+  };
+  const studio = {
+    destination: scene === 'music' ? studioDestination(findMediaStudio('sound')!, scene) : mediaEditorDestination(scene),
+    remember: vi.fn(), chooseModel: vi.fn(),
+    catalog: { catalog: { mode: 'opendesign' as const, models: [image], status: { routes: {}, providers: [provider], capabilities: [], agents: [] } }, failed: false, retry: vi.fn() },
+  };
+  vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+  setCachedCloudDisklessMode(true);
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'grant-user' },
+    activeWorkspace: role === 'editor' ? { id: 'team', workspaceType: 'team', role } : undefined,
+    billing: {
+      plan, mediaEntitlement: 'not-included', hasWalletBalance: false,
+      signupGrantUsage: plan === 'free' ? { ...hostedSignupOffer, status: 'active', balanceUsd: '0.1', expiresAt: null } : undefined,
+    },
+  });
+  try {
+    await act(async () => root.render(scene === 'music'
+      ? <SoundComposer {...props} tabId="music" studio={studio} draft={{ modality: 'audio', prompt: '', references: [] }}
+          parameterDrafts={{}} setParameterDrafts={vi.fn()} promptRef={{ current: null }} />
+      : <AssetComposer {...props} studio={studio} draft={{ modality: 'video', prompt: '', references: [] }} />));
+    if (role === 'editor') {
+      expect(container.textContent).toContain('Only the workspace owner can upgrade the plan or manage billing.');
+      expect(container.querySelector('[data-testid="studio-free-gate"] :is(a, button)')).toBeNull();
+    } else {
+      expect(container.textContent).toContain('Available with Plus or higher');
+      expect(container.querySelector('[data-testid="studio-free-gate"] a[href]')).toBeTruthy();
+    }
+    expect(container.textContent).not.toContain('does not include OpenDesign hosted image');
+    expect(container.textContent).not.toMatch(/Configure a provider|Sync models|No models available/);
+  } finally {
+    vi.unstubAllGlobals();
+    setCachedCloudDisklessMode(null);
+    resetAccountSummaryCacheForTest();
   }
 });

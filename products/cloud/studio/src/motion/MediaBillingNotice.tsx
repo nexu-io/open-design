@@ -18,6 +18,8 @@ function estimateInput(model: Model, draft: ParameterDraft, batchCount: number, 
     const params = resolveGenerationParameters(model, parsed, references);
     validateGenerationOptions(model, params, references.length > 0);
     if (model.modality === 'video') {
+      // The estimate route aliases Lite to the base model, but generation keeps the Lite ID.
+      if (model.modelId === 'happywan-lite') return;
       if (Object.keys(params).some(key => !['duration', 'resolution', 'ratio', 'generate_audio', 'videos', 'seed', 'watermark'].includes(key))) return;
       const { duration, resolution, ratio, generate_audio, videos } = params;
       if (typeof duration !== 'number' || !Number.isSafeInteger(duration) || duration <= 0

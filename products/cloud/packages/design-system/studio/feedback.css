@@ -89,6 +89,20 @@
   color: var(--motion-on-action);
 }
 
+@media (max-width: 480px) {
+  :is(.hf-toast-row, .hf-toast-surface):has(> .hf-toast-action:not([aria-label])) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  :is(.hf-toast-row, .hf-toast-surface):has(> .hf-toast-action:not([aria-label])) > .hf-toast-icon + span {
+    grid-column: 2 / -1;
+  }
+  .hf-toast-action:not([aria-label]) {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+
 .hf-toast-icon {
   flex-shrink: 0;
   color: currentColor;

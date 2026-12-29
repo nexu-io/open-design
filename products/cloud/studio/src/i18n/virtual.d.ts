@@ -1,3 +1,7 @@
+declare module 'virtual:openmotion-i18n/meta/core-keys' {
+  export const knownMessageDeltas: readonly number[];
+}
+
 declare module 'virtual:openmotion-i18n/meta' {
   export const knownMessageDeltas: readonly number[];
   export const legacyZhReverse: Readonly<Record<string, string>>;

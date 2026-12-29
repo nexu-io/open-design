@@ -196,6 +196,19 @@ const video: Model = {
 };
 const videoNeutral = 'Video settings outside your plan are billed per use.';
 
+it('clears the video quote when switching to a variant priced under another ID', async () => {
+  request.mockResolvedValue(Response.json(paid));
+  const draft = { advanced: '{}', values: { duration: 5, resolution: '720p' } };
+  await render({ model: { ...video, modelId: 'happywan' }, draft });
+  await advance();
+  expect(container.textContent).toContain('Estimated total: $0.125');
+
+  await render({ model: { ...video, modelId: 'happywan-lite' }, draft });
+  await advance();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toBe(videoNeutral);
+});
+
 it('discards late video quotes and displays the server total for short clips without scaling it', async () => {
   const late = Promise.withResolvers<Response>();
   request.mockReturnValueOnce(late.promise);
