@@ -1,7 +1,7 @@
 import { classifyAudioKind } from '../../shared/audio-kind.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { jobs } from '../db/schema/jobs.ts';
-import type { Model, Modality } from '../../shared/gateway.ts';
+import { SETTLED_AUDIO_MESSAGE, settledCloudAudio, type Model, type Modality } from '../../shared/gateway.ts';
 import { buildCloudBalanceLowGuidance, isInsufficientBalanceError } from '../services/media-balance-circuit.ts';
 
 export type ResolvedGenerationMode =
@@ -55,8 +55,20 @@ export function resolveGenerationModeAndModel(input: {
   return { mode, modelForValidation };
 }
 
+export function hasSettledAudioOutcome(row: typeof jobs.$inferSelect): boolean {
+  return settledCloudAudio({
+    model: { provider: 'opendesign' },
+    state: row.state,
+    modality: (row.inputPayload as { modality?: unknown } | null)?.modality,
+    errorCode: row.errorCode,
+    result: row.resultJson,
+    savePending: row.savePending,
+  });
+}
+
 export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unknown> => {
   const input = (row.inputPayload ?? {}) as Record<string, unknown>;
+  const settledAudio = hasSettledAudioOutcome(row);
   const result = (row.resultJson ?? {}) as Record<string, unknown>;
   const modality =
     input.modality === 'image' || input.modality === 'video' || input.modality === 'audio'
@@ -140,7 +152,7 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
     assets: [],
     libraryAssets,
     remoteId: row.remoteId ?? null,
-    remoteTerminal: Boolean(row.remoteTerminal),
+    remoteTerminal: settledAudio || Boolean(row.remoteTerminal),
     savePending: row.savePending,
     ...(row.failureStage ? { failureStage: row.failureStage } : {}),
     requestId: row.requestId ?? null,
@@ -148,7 +160,9 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
     ...(typeof result.assetId === 'string' ? { assetId: result.assetId } : {}),
     ...(typeof result.versionId === 'string' ? { versionId: result.versionId } : {}),
     ...(row.errorCode ? { errorCode: row.errorCode } : {}),
-    ...(row.errorMessage ? { error: row.errorMessage } : {}),
+    ...(settledAudio
+      ? { error: SETTLED_AUDIO_MESSAGE, retryable: false }
+      : row.errorMessage ? { error: row.errorMessage } : {}),
     ...(balanceLowGuidance
       ? {
           retryable: false,

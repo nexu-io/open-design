@@ -47,6 +47,7 @@ beforeEach(() => {
     }
     if (args.action === 'list') return { assets: [structuredClone(asset)], total: 1, nextOffset: null };
     if (args.action === 'get') return { asset: structuredClone(asset) };
+    if (args.action === 'resume') return { job: { ...jobs.find(job => job.id === args.jobId), state: 'queued', phase: 'resuming', updatedAt: 50 } };
     if (args.action === 'retry_save') return { job: { ...structuredClone(jobs.find(job => job.id === args.jobId)!), state: 'queued', phase: 'saving', updatedAt: 50 } };
     throw new Error(`Unexpected action ${args.action}`);
   });
@@ -68,6 +69,34 @@ async function selectTask(title: string) {
   const row = [...document.querySelectorAll<HTMLButtonElement>('.om-task-item')].find(node => node.textContent?.includes(title));
   expect(row).toBeDefined(); await act(async () => row!.click()); await flush();
 }
+
+it('shows the settled audio explanation after loading history without offering another check', async () => {
+  const failed = job('audio', 20, 'failed');
+  jobs = [{ ...failed, modality: 'audio', model: { ...failed.model, provider: 'opendesign', modality: 'audio' },
+    remoteId: 'original', errorCode: 'audio_outcome_unknown', remoteTerminal: false }];
+  await render();
+  await tick();
+  expect(container.textContent).toContain('The original task has ended');
+  expect(container.textContent).not.toContain('Check original task');
+  expect(assetRequest).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'resume' }));
+});
+
+it('reports an unchanged check outcome once and only checks the original job', async () => {
+  const failed = job('picture-check', 20, 'failed');
+  jobs = [{ ...failed, model: { ...failed.model, provider: 'opendesign' }, remoteId: 'original' }];
+  await render();
+  await click('Check original task');
+  expect(container.textContent).toContain('Checking original task…');
+  jobs[0].updatedAt = 60;
+  await tick();
+  expect(document.body.textContent).toContain('Its result is still not confirmed');
+  await tick();
+  await tick();
+  expect(document.body.textContent).not.toContain('Its result is still not confirmed');
+  expect(vi.mocked(assetRequest).mock.calls.filter(([args]) => args.action === 'resume')).toEqual([
+    [{ action: 'resume', jobId: failed.id, requestId: 'resume-picture-check' }],
+  ]);
+});
 
 it('fills missing displayed video defaults when replaying historical failed jobs without overriding explicit parameters', async () => {
   const { generationOptions } = await import('../../../shared/generation-options');

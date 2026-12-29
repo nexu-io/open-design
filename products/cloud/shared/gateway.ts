@@ -215,11 +215,25 @@ export function modelReferenceLimit(model: Model): number {
 export function accountResumableMedia(job: GenerationJob): boolean {
   return job.model.provider === 'account' && ['image', 'video', 'audio'].includes(job.modality);
 }
+export const SETTLED_AUDIO_MESSAGE =
+  'The original task has ended without a confirmed audio result. Generate again to create a new request.';
+
+/** A failed audio task can be settled even when the provider cannot confirm its output. */
+export function settledCloudAudio(job: {
+  model: Pick<Model, 'provider'>;
+  state: string; modality: unknown; errorCode?: string | null; result?: unknown; savePending?: boolean;
+}): boolean {
+  if (job.model.provider !== 'opendesign' || job.modality !== 'audio' || job.savePending || (job.state !== 'failed' && job.state !== 'cancelled')) return false;
+  const error = (job.result as { error?: { code?: unknown } } | undefined)?.error;
+  return (job.errorCode ?? error?.code) === 'audio_outcome_unknown';
+}
+
 /** Local eligibility; the service additionally rechecks project, origin and credentials. */
 export function resumableJob(job: GenerationJob): boolean {
   return (job.model.provider === 'opendesign' || accountResumableMedia(job))
     && typeof job.remoteId === 'string' && /^[a-zA-Z0-9_-]{1,180}$/.test(job.remoteId)
     && job.state === 'failed' && !job.savePending && !job.remoteTerminal
+    && !settledCloudAudio(job)
     && !confirmedRemoteTerminal(job)
     && job.retryable !== false
     && !legacyRemoteTerminal(job);

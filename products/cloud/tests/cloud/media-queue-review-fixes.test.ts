@@ -14,6 +14,7 @@ import {
   resumeWorkspaceMediaJob,
   type MediaJobLifecycleDeps,
 } from '../../src/entrypoints/media-job-lifecycle.ts';
+import { serializeJob } from '../../src/entrypoints/media-job-response.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 import { finalizeStalledMediaGenerateRow } from '../../src/services/media-job-telemetry.ts';
 import { GATEWAY_ERROR_MESSAGES } from '../../src/services/model-gateway.ts';
@@ -516,6 +517,72 @@ describe('PR #1307 review regression fixes', () => {
     assert.equal(publishedStalled, 1);
   });
 
+  it('publishes the persisted terminal flag for settled audio and recoverable image outcomes', async () => {
+    for (const modality of ['audio', 'image'] as const) {
+      const code = modality === 'audio' ? 'audio_outcome_unknown' : 'media_execution_unknown';
+      const row = makeRow({
+        remoteId: 'original_task',
+        inputPayload: { ...makeRow().inputPayload, modality, mode: 'text-to-' + modality,
+          modelId: modality === 'audio' ? 'elevenlabs-music-v2' : 'nano-banana-3-lite' },
+      });
+      const gateway = new OpenDesignModelGateway({
+        apiUrl: 'https://api.example.test',
+        linkUrl: 'https://link.example.test',
+        fetcher: async () => Response.json({ status: 'failed', error: { code } }),
+      });
+      gateway.submitTask = async () => assert.fail('must poll the original task');
+      const flags: unknown[] = [];
+      await assert.rejects(() => processMediaGenerateJob({
+        db: createJobDb(row), storage: {} as never, library: new FakeLibraryFileStore(),
+        eventBus: {
+          publish: async (_, event) => {
+            if (event && typeof event === 'object' && 'state' in event && event.state === 'failed' && 'remoteTerminal' in event) {
+              flags.push(event.remoteTerminal);
+            }
+            return 1;
+          },
+          subscribe: async () => async () => {},
+        },
+        logger: SILENT_LOGGER, workerId: 'poll-original', gateway,
+      }, 'generate_media', { jobId: JID, workspaceId: WID }), { code });
+      assert.equal(row.remoteTerminal, modality === 'audio');
+      assert.deepEqual(flags, [row.remoteTerminal]);
+    }
+  });
+
+  it('keeps historical unknown audio results terminal across reloads and refuses to enqueue another poll', async () => {
+    for (const errorCode of ['audio_outcome_unknown', null]) {
+      const row = {
+        ...makeRow({
+          state: 'failed', remoteId: 'original_audio', inputPayload: { modality: 'audio' },
+          errorCode, errorMessage: 'Inspect the original task before retrying.',
+          resultJson: { error: { code: 'audio_outcome_unknown', outcomeUnknown: true } },
+        }),
+        kind: 'media_generate' as const,
+      };
+      const deps: MediaJobLifecycleDeps = {
+        db: createJobDb(row),
+        queues: { enqueueMediaGenerate: async () => assert.fail('must not enqueue') },
+        eventBus: { publish: async () => assert.fail('must not publish') },
+        assertOAuthProjectAccess: async () => {},
+      };
+      const auth: AuthContext = {
+        workspaceId: WID, userId: AID, role: 'editor', scopes: ['media:generate'],
+        authMode: 'dev', authMethod: 'session_cookie', entry: 'api',
+      };
+      for (let read = 0; read < 2; read++) {
+        const job = serializeJob(structuredClone(row) as typeof jobs.$inferSelect);
+        assert.equal(job.remoteTerminal, true);
+        assert.equal(job.retryable, false);
+        assert.equal(job.error, GATEWAY_ERROR_MESSAGES.audio_outcome_unknown);
+        await assert.rejects(() => resumeWorkspaceMediaJob(deps, auth, row.id, 'resume-audio'), { status: 409 });
+        assert.equal(row.state, 'failed');
+      }
+      row.state = 'running';
+      assert.equal(serializeJob(row as typeof jobs.$inferSelect).remoteTerminal, false);
+    }
+  });
+
   it('rolls back PG state to failed when resumeWorkspaceMediaJob fails to enqueue in BullMQ so retry succeeds', async () => {
     const failedRemoteRow = {
       ...makeRow({
@@ -523,6 +590,7 @@ describe('PR #1307 review regression fixes', () => {
         stage: 'failed',
         failureStage: 'generating',
         remoteId: 'amr_resume_target_1',
+        inputPayload: { modality: 'audio' },
         remoteTerminal: false,
         savePending: false,
         errorCode: 'SERVICE_UNAVAILABLE',
