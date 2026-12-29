@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "star-match-rivals-sg",
+    "title": "Star Match Rivals"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4fdc9e6d70cf93070e5d785dbb40a1f8b12b8c49d4b724f4fcf4a534b5ef607d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b6ae0506455a67be4db8038de77d34da7c8d6dc8107203dcb8f2051f160078d5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5662e6e9b87fa06423429d0764ffed4f34ccccf40a91b57dfaf95c9f1baa150b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9aa5c8d1ee13b60096c9cc3ab473d1eca86e38f5553b3bddeac3d159658ea1fd"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "62d94de7933c36f22981ae6af4379f0071a45e1f775e819c40f07b3c0f09f9d3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "635e42367fe9df7caaecf21c32aa79014c15eae4eaa4661c8b7c93dbf6bc1f27"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a495256213c64baba5e6dec0d939de06ddca7bfe287ca1ddef71492371417201"
+    }
+  ]
+}

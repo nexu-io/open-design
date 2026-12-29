@@ -1,0 +1,86 @@
+{
+  "id": "squirrel-brawl-2d",
+  "title": "Squirrel Brawl",
+  "description": "Relive beloved classic platformer charm—leap across treetop stages, lift and toss acorns and crates at cheeky foes, and collect sparkling nuts.",
+  "genre": "platformer",
+  "style": "pixel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Move, jump, pick up crates, and toss them at enemies across lively retro stages.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "松鼠大战",
+      "description": "怀旧红白机情怀松鼠大战：操控敏捷小松鼠跑跳搬箱子砸小怪，重温经典横版动作闯关的纯粹快乐！",
+      "controls": "控制小松鼠左右移动、跳跃并举起木箱投掷击败小怪，一路闯关通关。"
+    },
+    "ja": {
+      "title": "リスの大戦い",
+      "description": "愛されたクラシックなプラットフォームゲームの魅力を再体験しましょう。木々の上を駆け抜け、いたずら好きな敵にオークや箱を投げつけ、キラキラと輝くナッツを集めましょう。",
+      "controls": "活気に満ちたレトロなステージで、左右に移動したりジャンプしたりして箱を拾い上げ、敵に向かって投げつけて倒していきましょう。"
+    },
+    "ko": {
+      "title": "다람쥐 대전",
+      "description": "사랑받는 고전 플랫폼 게임의 매력을 다시 느껴보세요. 나무 꼭대기의 스테이지를 뛰어넘고, 건방진 적들에게 도토리와 상자를 던지며 반짝이는 견과류를 수집해 보세요.",
+      "controls": "생동감 넘치는 레트로 스테이지에서 이동하고, 점프하며, 상자를 집어 적들에게 던져서 적을 물리치세요."
+    },
+    "de": {
+      "title": "Eichhörnchenkampf",
+      "description": "Erleben Sie wieder den charmanten Fluss der klassischen Platformer-Spiele – springen Sie über Level, die sich auf Baumwipfeln abspielen, heben und werfen Sie Eicheln sowie Kisten auf freche Gegner und sammeln Sie glänzende Nüsse.",
+      "controls": "Beweg dich, springe, hebe Kisten auf und werfe sie auf Feinde auf lebhaften, retro gestalteten Leveln."
+    },
+    "fr": {
+      "title": "Bataille des Souris",
+      "description": "Revivez le charme de ce classique platformer tant aimé : sautez d'une branche à l'autre, soulevez et lancez des glands et des caisses contre vos adversaires espiègles, et ramassez ces noix scintillantes !",
+      "controls": "Déplacez-vous, sautez, ramassez les caisses et lancez-les sur vos ennemis dans des niveaux rétro pleins de vie."
+    },
+    "ru": {
+      "title": "Битва белок",
+      "description": "Вновь испытайте очарование любимого классического платформера: прыгайте с ветки на ветку, поднимайте и бросайте орехи и ящики в наглых врагов, собирайте блестящие орехи.",
+      "controls": "Перемещайтесь влево и вправо, прыгайте, поднимайте ящики и бросайте их в врагов на ярких, в стиле ретро, уровнях."
+    },
+    "es": {
+      "title": "Gran Pelea de Ardillas",
+      "description": "Viva de nuevo el encanto de este clásico juego de plataformas: salte por entre los niveles entre los árboles, levante y lance bellotas y cajas contra enemigos descarados, y recoja nueces brillantes.",
+      "controls": "Muévete, salta, recoge las cajas y lánzalas contra los enemigos en estos vibrantes escenarios retro."
+    },
+    "pt-br": {
+      "title": "Batalha dos Esquilos",
+      "description": "Reviva o charme desse adorável clássico de plataformas: salte por cenários entre árvores, levante e jogue nozes e caixas nos inimigos travessos, e colete esses deliciosos frutos!",
+      "controls": "Mexa-se, salte, pegue as caixas e jogue-as nos inimigos em cenários retrô cheios de ação."
+    },
+    "it": {
+      "title": "Scontro di scoiattoli",
+      "description": "Rivivi il fascino di questo amato classico dei platform: salta tra i livelli situati in cima agli alberi, solleva e lancia ghiande e casse contro i nemici birichini, e raccogli noci scintillanti.",
+      "controls": "Muoviti, salta, raccogli le casse e scagliale contro i nemici in questi vivaci livelli in stile retrò."
+    },
+    "tr": {
+      "title": "Sincap Savaşı",
+      "description": "Sevilen klasik platform oyununun cazibesini yeniden yaşayın: Ağaç tepelerindeki seviyelerde zıplayın, yaramaz düşmanlara kestane ve sandıkları fırlatın ve parlayan kuruyemişleri toplayın.",
+      "controls": "Hareket et, zıpla, sandıkları kaldırıp canlı retro sahnelerde düşmanlara fırlatarak ilerle ve seviyeleri geç."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "format-pixel",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

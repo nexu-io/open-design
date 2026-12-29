@@ -1,0 +1,521 @@
+/* Live Tuning UI: borderless tonal inline chat cards + opaque docked full-parameter drawer.
+ * Strictly consumes shared packages/design-system semantic tokens for light & dark theme parity. */
+
+.om-sa-tuning-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-8);
+  margin-top: var(--motion-space-8);
+}
+
+/* Historical collapsed tuning summary pill */
+.om-sa-tune-collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  padding: 7px var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-inset);
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-tune-collapsed:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 5%, var(--motion-inset)), var(--motion-hover));
+}
+
+.om-sa-tune-collapsed-left {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+}
+
+.om-sa-tune-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--motion-accent) 16%, transparent);
+  color: var(--motion-accent);
+}
+
+.om-sa-tune-collapsed-text {
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.om-sa-tune-collapsed-text strong {
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+}
+
+/* Active Inline Focused Tuning Card (zero border-inside-border) */
+.om-sa-tune-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-inset);
+}
+
+.om-sa-tune-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  flex-wrap: wrap;
+}
+
+.om-sa-tune-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-strong);
+}
+
+.om-sa-tune-spark {
+  color: var(--motion-accent);
+  flex-shrink: 0;
+}
+
+.om-sa-tune-count-pill {
+  font-family: var(--motion-font-mono);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-accent) 14%, transparent);
+  color: var(--motion-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.om-sa-tune-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-wrap: wrap;
+}
+
+.om-sa-tune-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--motion-panel);
+}
+
+.om-sa-tune-preset-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+  background: transparent;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-tune-preset-btn:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+}
+
+.om-sa-tune-preset-btn[data-active] {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+.om-sa-tune-note {
+  margin: 0;
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  line-height: 1.45;
+}
+
+.om-sa-tune-empty {
+  margin: 0;
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  padding: var(--motion-space-6) 0;
+}
+
+.om-sa-tune-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-6);
+}
+
+/* Nested row switches surface tone instead of adding inner borders */
+.om-sa-tune-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px var(--motion-space-10) 4px;
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-panel);
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-tune-row[data-flash] {
+  background: color-mix(in srgb, var(--motion-accent) 12%, var(--motion-panel));
+}
+
+.om-sa-tune-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+}
+
+.om-sa-tune-param-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-text);
+}
+
+.om-sa-tune-param-label > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.om-sa-tune-param-key {
+  font-family: var(--motion-font-mono);
+  font-size: 10px;
+  color: var(--motion-muted);
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.om-sa-tune-drawer .om-sa-tune-param-key {
+  display: none;
+}
+
+.om-sa-tune-param-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.om-sa-tune-diff {
+  font-family: var(--motion-font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--motion-accent) 16%, transparent);
+  color: var(--motion-accent);
+  white-space: nowrap;
+}
+
+.om-sa-tune-value {
+  font-family: var(--motion-font-mono);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-strong);
+  min-width: 40px;
+  text-align: right;
+}
+
+.om-sa-tune-slider {
+  width: 100%;
+}
+
+.om-sa-tune-switch {
+  border: 0;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  background: color-mix(in srgb, var(--motion-text) 9%, transparent);
+  color: var(--motion-muted);
+  cursor: pointer;
+}
+
+.om-sa-tune-switch[data-checked] {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+/* Card & Drawer Footers */
+.om-sa-tune-card-foot,
+.om-sa-tune-drawer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  flex-wrap: wrap;
+}
+
+.om-sa-tune-foot-left,
+.om-sa-tune-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+}
+
+.om-sa-tune-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: var(--motion-radius-sm, 6px);
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-tune-link-btn:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+}
+
+.om-sa-tune-btn-tonal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--motion-radius-md);
+  background: color-mix(in srgb, var(--motion-text) 9%, transparent);
+  color: var(--motion-text);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-tune-btn-tonal:hover:not(:disabled) {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 15%, transparent), var(--motion-hover));
+}
+
+.om-sa-tune-btn-tonal:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.om-sa-tune-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-tune-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.om-sa-tune-btn-primary:disabled {
+  background: color-mix(in srgb, var(--motion-text) 9%, transparent);
+  color: var(--motion-muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.om-sa-tune-readonly-tag {
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-text) 7%, transparent);
+  white-space: nowrap;
+}
+
+/* Secondary Right-Edge Docked Full-Parameter Drawer (solid opaque surface, zero glass) */
+.om-sa-viewer-stage[data-tuning-open] {
+  flex-direction: row;
+}
+
+.om-sa-viewer-stage[data-tuning-open] > .om-sa-viewer-stage-body {
+  flex: 1 1 auto;
+}
+
+.om-sa-tune-drawer {
+  width: 280px;
+  max-width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--motion-panel);
+  border-left: 1px solid var(--motion-border-subtle);
+  min-height: 0;
+}
+
+@container sa-viewer (max-width: 780px) {
+  .om-sa-tune-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(280px, 90%);
+    min-width: 0;
+    z-index: 6;
+    box-shadow: var(--motion-shadow-lg);
+  }
+}
+
+.om-sa-tune-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-8) var(--motion-space-12);
+  border-bottom: 1px solid var(--motion-border-subtle);
+  flex-shrink: 0;
+}
+
+.om-sa-tune-drawer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-strong);
+}
+
+.om-sa-tune-drawer-presets {
+  padding: var(--motion-space-8) var(--motion-space-12) 0;
+  flex-shrink: 0;
+}
+
+.om-sa-tune-drawer-warn {
+  margin: var(--motion-space-8) var(--motion-space-12) 0;
+  padding: 6px var(--motion-space-10);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-warning-soft);
+  color: var(--motion-warning);
+  font-size: var(--motion-text-xs);
+}
+
+.om-sa-tune-drawer-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--motion-space-10) var(--motion-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-12);
+}
+
+.om-sa-tune-drawer .om-sa-tune-row {
+  background: var(--motion-inset);
+}
+
+.om-sa-tune-drawer .om-sa-tune-row[data-flash] {
+  background: color-mix(in srgb, var(--motion-accent) 12%, var(--motion-inset));
+}
+
+.om-sa-tune-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-6);
+}
+
+.om-sa-tune-group-label {
+  font-size: 11px;
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-muted);
+  letter-spacing: 0.03em;
+}
+
+.om-sa-tune-drawer-foot {
+  padding: var(--motion-space-10) var(--motion-space-12);
+  border-top: 1px solid var(--motion-border-subtle);
+  flex-shrink: 0;
+}
+
+/* Preview Topbar Trigger Button (dirty dot indicator, borderless tonal active state) */
+.om-sa-tune-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-tune-trigger:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+}
+
+.om-sa-tune-trigger[data-active] {
+  background: color-mix(in srgb, var(--motion-accent) 14%, transparent);
+  color: var(--motion-accent);
+}
+
+.om-sa-tune-dirty-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--motion-warning);
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-sa-tune-collapsed,
+  .om-sa-tune-preset-btn,
+  .om-sa-tune-row,
+  .om-sa-tune-link-btn,
+  .om-sa-tune-btn-tonal,
+  .om-sa-tune-btn-primary,
+  .om-sa-tune-trigger {
+    transition: none;
+  }
+}

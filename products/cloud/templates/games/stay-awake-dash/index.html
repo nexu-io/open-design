@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121329">
+  <title>Stay Awake Rush</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Stay Awake Rush">
+    <canvas id="scene" aria-label="An animated forest and incoming drowsiness waves"></canvas>
+
+    <header class="soundbar" aria-label="Game controls">
+      <button id="sound" class="utility" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-on" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="sound-off" d="m17 10 4 4m0-4-4 4"/>
+        </svg>
+      </button>
+      <button id="pause" class="utility" type="button" aria-label="Pause game" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6v12m6-12v12"/></svg>
+      </button>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="wordmark">
+        <p class="eyebrow"><span></span> DAWN PATROL <span></span></p>
+        <h1 id="game-title">STAY AWAKE <em>RUSH</em></h1>
+        <p class="subtitle" lang="zh-CN">绝不打瞌睡挑战</p>
+      </div>
+      <div class="launch">
+        <div class="stage-picker">
+          <button id="previous" class="step" type="button" aria-label="Previous stage">‹</button>
+          <div class="stage-readout">
+            <span id="stage-number" class="eyebrow"></span>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="following" class="step" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true">▸</span></button>
+        <p class="title-tip">Tap the glowing side to dodge a sleepy wave.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run stats" hidden>
+      <div class="run-meta">
+        <div><span class="eyebrow">SCORE</span><strong id="score">0</strong></div>
+        <div><span id="run-stage" class="eyebrow"></span><strong id="progress"></strong></div>
+      </div>
+      <div class="meter-row">
+        <label for="energy">AWAKE</label><meter id="energy" min="0" max="100" value="100">100%</meter>
+        <span id="energy-value">100%</span>
+      </div>
+    </section>
+
+    <div id="cue" class="cue" aria-hidden="true" hidden>
+      <div id="cue-word" class="cue-word"></div>
+      <div class="timer"><div id="cue-time"></div></div>
+    </div>
+    <span class="sr-only" id="announcement" role="status"></span>
+
+    <div id="actions" class="actions" hidden>
+      <button id="left" class="action left" type="button" aria-label="Dodge left">
+        <span aria-hidden="true" class="arrow">←</span><span>LEFT <kbd>←</kbd></span>
+      </button>
+      <button id="right" class="action right" type="button" aria-label="Dodge right">
+        <span aria-hidden="true" class="arrow">→</span><span>RIGHT <kbd>→</kbd></span>
+      </button>
+    </div>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="report">
+        <p id="overlay-stage" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-description"></p>
+        <dl id="results" class="results" hidden>
+          <div><dt>RUN SCORE</dt><dd id="final-score"></dd></div>
+          <div><dt>STAGE BEST</dt><dd id="best-score"></dd></div>
+        </dl>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="report-actions">
+          <button id="retry" type="button">Restart</button>
+          <button id="stages" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

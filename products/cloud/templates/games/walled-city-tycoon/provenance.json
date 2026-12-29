@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "walled-city-tycoon",
+    "title": "Walled City Tycoon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "58872cec74e67552e233149abf5258aa40dee0b6cb9ed7143e52f97dcff470f9"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "82cd60e047f4a01468e71c8733949e76331c8ddd56c558293d731618f7ff599e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3186078433979c1f66644ce3292438dc2b6429059045d6fe23a3c7596f67e6e4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0d024b402b3ba1256d46b2ca25c754a83914ede1e415cf596f12495dd88deb6d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "beefd85d6afe26cbd70d6c8b25289750c365e461337513f36314f3837d349daf"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "337a7f6a1e9cd3d9c3a7051c0aea27ee76ef7bc934047cb080c71d799cb32bad"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "90634303670aa75abc88a35262d8fe15af6f2f5d95cd6e48197dda72b8508fb3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6a9a350c1bba83fc1c3c32b17948207a2cc2825edf200d6f32aebda703fc0740"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Step onto the hardwood, charge your power gauge with perfect timing, and sink swish after swish for blazing arcade basketball streaks.">
+  <meta name="theme-color" content="#071019">
+  <title>Hoop Dunk Master</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Hoop Dunk Master">
+    <canvas id="court" tabindex="0" aria-label="Basketball court. Hold Space or press and hold the court to charge, then release to shoot."></canvas>
+
+    <section class="title" id="title" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> ARCADE BASKETBALL</p>
+        <h1 id="game-title">HOOP DUNK <em>MASTER</em></h1>
+        <p class="intro">Find your rhythm. Own the hardwood.</p>
+      </div>
+      <div class="title-actions">
+        <label class="stage-choice"><span>STARTING STAGE</span><select id="stage"></select></label>
+        <button class="primary" id="play">PLAY <span aria-hidden="true">▶</span></button>
+        <p class="help"><kbd>SPACE</kbd> or touch · Hold to charge, release in the sweet spot</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Scoreboard" hidden>
+      <div class="stage-label"><span class="eyebrow" id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="tallies">
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+        <div><span>MADE</span><strong id="made">0 / 3</strong></div>
+        <div><span>SHOTS LEFT</span><strong id="shots">0</strong></div>
+        <div><span>STREAK</span><strong id="streak">0</strong></div>
+      </div>
+    </section>
+
+    <section id="power" class="power" aria-label="Shot power" hidden>
+      <div class="power-heading"><span>SHOT POWER</span><span id="shot-hint">HOLD TO CHARGE</span></div>
+      <div class="track" aria-hidden="true">
+        <div id="fill"></div><div id="sweet"></div><div id="needle"></div>
+      </div>
+      <p id="charge-help">Hold Space or touch the court. Release in the green.</p>
+    </section>
+
+    <div class="tools">
+      <button id="pause" hidden>Pause</button>
+      <button id="sound" aria-pressed="true" aria-label="Sound">Sound on</button>
+    </div>
+
+    <section id="overlay" class="overlay" aria-labelledby="status-title" hidden>
+      <div class="result">
+        <p class="eyebrow" id="status-kicker"></p>
+        <h2 id="status-title" tabindex="-1"></h2>
+        <p id="status-copy"></p>
+        <div class="result-actions">
+          <button class="primary" id="continue"></button>
+          <button class="secondary" id="menu">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

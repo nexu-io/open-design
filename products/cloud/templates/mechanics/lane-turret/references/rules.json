@@ -1,0 +1,48 @@
+{
+  "source": {
+    "game": "lane-turret",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/lane-turret/index.html",
+    "anchors": [
+      "update",
+      "input",
+      "waveCleared",
+      "finalWave"
+    ],
+    "notes": "Settlement helpers are also defined in logic.js."
+  },
+  "state": [
+    "wave",
+    "waveTime",
+    "spawned",
+    "enemies",
+    "health",
+    "kills",
+    "power",
+    "fireInterval",
+    "spread"
+  ],
+  "branches": [
+    "A wave clears after six seconds, once 5 + wave enemies have spawned and none remain.",
+    "A card drops after each seven kills. Catch it to choose power, fire interval, or spread and a life.",
+    "Zero lives ends the run immediately. Wave ten clears the game."
+  ],
+  "events": {
+    "waveCleared": [
+      "wave",
+      "health"
+    ],
+    "upgradeChosen": [
+      "power",
+      "fireInterval",
+      "spread",
+      "health"
+    ],
+    "defenseEnded": [
+      "wave",
+      "won"
+    ]
+  },
+  "ends": "Win after clearing wave ten. Lose when the last life is gone.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

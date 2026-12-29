@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090713">
+  <meta name="description" content="Chart ten missions or make a galaxy of your own in a live 3D space sandbox.">
+  <title>Galaxy Map Explorer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="app" data-phase="ready">
+    <canvas id="universe" aria-label="Interactive 3D galaxy map"></canvas>
+    <div class="veil"></div>
+    <div class="frame-lines" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="wordmark"><span class="brand-icon" data-icon="atlas"></span><span>GALAXY <strong>ATLAS</strong></span></div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><i></i> INTERACTIVE STAR ATLAS</p>
+        <h1 id="game-title">Galaxy Map<br><em>Explorer</em></h1>
+        <p class="lede">Build a galaxy, one orbit at a time.</p>
+      </div>
+
+      <div class="hero-caption caption-moon" aria-hidden="true"><i></i><span>01 / SATELLITE</span></div>
+      <div class="hero-caption caption-star" aria-hidden="true"><i></i><span>02 / PROTOSTAR</span></div>
+      <div class="map-caption" aria-hidden="true"><span class="map-cross">+</span> LIVE ORBITAL VIEW</div>
+
+      <div class="launch-panel">
+        <div class="mode-tabs" aria-label="Game mode">
+          <button id="mode-mission" type="button" aria-pressed="true"><span data-icon="orbit"></span> Missions</button>
+          <button id="mode-sandbox" type="button" aria-pressed="false"><span data-icon="infinity"></span> Free Build</button>
+        </div>
+        <label id="stage-field" class="stage-field">
+          <span id="sector-number">01</span>
+          <span class="stage-label"><small>SELECT SYSTEM</small><strong id="stage-name"></strong></span>
+          <select id="stage-select" aria-label="Select system"></select>
+          <span class="chevrons" data-icon="chevrons"></span>
+        </label>
+        <p id="sandbox-note" class="sandbox-note" hidden>Build freely with all five tools.</p>
+        <button id="play" class="primary" type="button"><span data-icon="play"></span> PLAY <span class="play-arrow" data-icon="arrow"></span></button>
+      </div>
+      <div class="title-footer"><span><i></i> SYSTEMS ONLINE</span><button id="title-sound" type="button" class="sound-toggle" aria-label="Mute audio"></button></div>
+    </section>
+
+    <section id="play-screen" class="play-screen" aria-label="Galaxy controls" hidden>
+      <div class="hud">
+        <div class="hud-top">
+          <div class="score-block"><small>GALAXY SCORE</small><strong id="score">0</strong><span id="personal-best">BEST 0</span></div>
+          <div class="hud-actions">
+            <button id="game-sound" type="button" class="icon-button sound-toggle" aria-label="Mute audio"></button>
+            <button id="pause" type="button" class="icon-button" aria-label="Pause" data-icon="pause"></button>
+          </div>
+        </div>
+        <div class="mission-panel">
+          <div class="mission-heading"><div><p id="mission-tag" class="eyebrow"></p><h2 id="mission-name"></h2></div><div class="supply"><strong id="remaining"></strong><small>LEFT</small></div></div>
+          <p id="mission-field"></p>
+          <ul id="goals" class="goals" aria-label="Mission goals"></ul>
+          <div class="mission-progress" aria-hidden="true"><b id="progress"></b></div>
+        </div>
+      </div>
+      <div id="first-reticle" class="first-reticle" aria-hidden="true"><span></span><small>TAP MAP TO PLACE</small></div>
+      <div id="popups" class="popups" aria-live="off"></div>
+      <div class="control-dock">
+        <p class="camera-hint"><span data-icon="move"></span> Drag to rotate <b>·</b> Pinch or scroll to zoom</p>
+        <div class="dock-panel">
+          <div class="dock-top"><span>BUILD TOOLS</span><button id="undo" type="button" disabled><span data-icon="undo"></span> Undo</button></div>
+          <div id="tools" class="tools" role="group" aria-label="Celestial tools"></div>
+          <p id="tool-hint" class="tool-hint"></p>
+        </div>
+      </div>
+      <div id="toast" class="toast" role="status" hidden></div>
+    </section>
+
+    <section id="dialog-layer" class="dialog-layer" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <div id="dialog-symbol" class="dialog-symbol"></div>
+        <p id="dialog-tag" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button id="dialog-primary" type="button" class="primary"></button>
+        <div class="dialog-actions"><button id="dialog-secondary" type="button"></button><button id="dialog-atlas" type="button">Back to atlas</button></div>
+      </div>
+    </section>
+    <p id="render-error" class="render-error" role="alert" hidden>Enable WebGL 2 in your browser to open the 3D map.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+{
+  "id": "kids-doodle-studio",
+  "title": "Doodle Color Studio",
+  "description": "Pick bright brushes, trace playful outlines, and fill charming illustrations with vibrant colors in a relaxing creative studio.",
+  "genre": "casual",
+  "genreId": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap color swatches and brush tools, then drag across the canvas to paint and decorate every artwork.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "趣味画画涂鸦达人",
+      "description": "轻松治愈创意涂鸦画板：自由挑选多彩画笔与可爱线稿模板，随心涂色创作专属童趣画作。",
+      "controls": "点击右侧选择颜料与画笔、橡皮工具，在画布上滑动涂色或自由创作。"
+    },
+    "ja": {
+      "title": "お絵かきカラー・スタジオ",
+      "description": "カラフルなブラシと可愛い下絵を選んで自由に塗り絵を楽しめる、ほのぼの癒やしのクリエイティブお絵かきスタジオ！",
+      "controls": "右側のカラーパレットやペン・消しゴムを選んで、キャンバス上をなぞって楽しく塗ろう。"
+    },
+    "ko": {
+      "title": "두들 컬러 드로잉 스튜디오",
+      "description": "화사한 브러시와 귀여운 밑그림을 골라 다채로운 색으로 채워 넣는 힐링 크리에이티브 그림 스튜디오!",
+      "controls": "색상과 브러시 도구를 탭한 뒤 캔버스를 드래그해 나만의 작품을 색칠하고 꾸며 보세요."
+    },
+    "es": {
+      "title": "Estudio de Dibujo y Color",
+      "description": "Elige pinceles vibrantes, rellena adorables dibujos y da vida a coloridas ilustraciones en un relajante estudio creativo.",
+      "controls": "Toca colores y herramientas de pincel y desliza por el lienzo para pintar y decorar cada lámina."
+    },
+    "fr": {
+      "title": "Atelier Dessin et Couleur",
+      "description": "Choisissez des pinceaux éclatants et coloriez d'adorables illustrations dans un atelier créatif apaisant.",
+      "controls": "Touchez les couleurs et pinceaux, puis glissez sur la toile pour peindre chaque dessin."
+    },
+    "de": {
+      "title": "Kreativ-Malstudio",
+      "description": "Wähle leuchtende Pinsel, male niedliche Motive aus und gestalte farbenfrohe Kunstwerke in einem entspannten Kreativstudio.",
+      "controls": "Tippe auf Farben und Pinselwerkzeuge und ziehe über die Leinwand, um jedes Bild bunt auszumalen."
+    },
+    "pt-br": {
+      "title": "Estúdio de Desenho e Cores",
+      "description": "Escolha pincéis vibrantes e pinte ilustrações adoráveis com cores vivas em um estúdio criativo relaxante.",
+      "controls": "Toque nas cores e ferramentas de pincel e deslize pela tela para colorir cada desenho."
+    },
+    "ru": {
+      "title": "Студия Рисования и Раскрасок",
+      "description": "Выбирайте яркие кисти и раскрашивайте милые иллюстрации сочными цветами в уютной творческой студии.",
+      "controls": "Нажимайте на цвета и инструменты кисти, затем водите по холсту, чтобы раскрасить рисунок."
+    },
+    "it": {
+      "title": "Studio Disegno e Colori",
+      "description": "Scegli pennelli vivaci e colora adorabili illustrazioni con tinte brillanti in un rilassante studio creativo.",
+      "controls": "Tocca colori e strumenti pennello, poi trascina sulla tela per dipingere e decorare ogni disegno."
+    },
+    "tr": {
+      "title": "Renkli Çizim Stüdyosu",
+      "description": "Rahatlatıcı yaratıcı stüdyoda parlak fırçalar seçin ve sevimli çizimleri canlı renklerle doldurun.",
+      "controls": "Renk ve fırça araçlarına dokunun, ardından her resmi boyamak için tuval üzerinde sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-casual",
+    "mechanic-action-arcade",
+    "format-2d"
+  ]
+}

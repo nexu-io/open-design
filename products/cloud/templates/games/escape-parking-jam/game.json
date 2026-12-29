@@ -1,0 +1,79 @@
+{
+  "id": "escape-parking-jam",
+  "title": "Escape Parking Jam",
+  "description": "Outsmart tight city parking jams across dozens of clever levels—slide sedans and trucks in sequence to reach the street.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag cars forward or backward along their axis to clear a clean escape path to the exit.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "逃出拥堵停车场",
+      "description": "烧脑益智《逃出停车场》：巧妙腾挪横竖交错的轿车与卡车，为你的座驾开辟一条通向出口的畅通大道！",
+      "controls": "按住车辆前后拖动腾出空位，将目标车辆顺利驶出停车场。"
+    },
+    "ja": {
+      "title": "大渋滞パーキング脱出",
+      "description": "ぎっしり塞がれた都市駐車場から愛車を脱出させよう！セダンやトラックを巧みにスライドして出口への道を開く頭脳パズル。",
+      "controls": "車を車体の向きに沿って前後にドラッグし、ゴール出口まで一直線の脱出路を切り開こう。"
+    },
+    "ko": {
+      "title": "주차 지옥 탈출 퍼즐",
+      "description": "수십 개의 기발한 도심 주차장 정체를 돌파하세요! 승용차와 트럭을 순서대로 밀어 출구로 향하는 길을 여세요.",
+      "controls": "차량을 앞뒤 방향으로 드래그해 빈 공간을 만들고 목표 차량을 출구로 빼내세요."
+    },
+    "es": {
+      "title": "Escapa del Atasco Parking",
+      "description": "Supera aparcamientos apretados en decenas de ingeniosos niveles: desliza autos y camiones en orden para llegar a la calle.",
+      "controls": "Arrastra los vehículos hacia adelante o atrás en su eje para despejar una ruta limpia hasta la salida."
+    },
+    "fr": {
+      "title": "Évasion du Parking Bouché",
+      "description": "Déjouez des embouteillages serrés à travers des dizaines de niveaux malins : faites glisser berlines et camions jusqu'à la sortie.",
+      "controls": "Glissez les véhicules dans leur axe pour libérer un chemin dégagé vers la rue."
+    },
+    "de": {
+      "title": "Flucht aus dem Parkstau",
+      "description": "Meistere enge Parkplatz-Staus in Dutzenden cleveren Levels – verschiebe Autos und Lkw in der richtigen Reihenfolge bis zur Ausfahrt.",
+      "controls": "Ziehe Fahrzeuge entlang ihrer Fahrtrichtung vor oder zurück, um einen freien Fluchtweg zur Ausfahrt zu schaffen."
+    },
+    "pt-br": {
+      "title": "Fuga do Estacionamento Lotado",
+      "description": "Supere congestionamentos apertados em dezenas de fases criativas: deslize carros e caminhões na ordem certa até a saída.",
+      "controls": "Arraste os veículos para frente ou para trás no próprio eixo até abrir caminho livre para a rua."
+    },
+    "ru": {
+      "title": "Побег с Забитой Парковки",
+      "description": "Решите десятки хитрых парковочных пробок: раздвигайте седаны и грузовики в нужном порядке, чтобы выехать на улицу.",
+      "controls": "Перетаскивайте машины вперёд или назад вдоль их оси, чтобы расчистить путь к выезду."
+    },
+    "it": {
+      "title": "Fuga dal Parcheggio Intasato",
+      "description": "Supera ingorghi cittadini in decine di livelli ingegnosi: fai scorrere auto e camion in sequenza per raggiungere l'uscita.",
+      "controls": "Trascina i veicoli avanti o indietro lungo il loro asse per aprire un passaggio libero verso la strada."
+    },
+    "tr": {
+      "title": "Park Sıkışmasından Kaçış",
+      "description": "Onlarca zekice bölümde sıkı otopark düğümlerini çözün; sokağa çıkmak için arabaları ve kamyonları sırayla kaydırın.",
+      "controls": "Çıkışa giden temiz bir yol açmak için araçları eksenleri boyunca ileri veya geri sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-simulation",
+    "mechanic-parking-sort",
+    "format-anime"
+  ],
+  "genreId": "simulation"
+}

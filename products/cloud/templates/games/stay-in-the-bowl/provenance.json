@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stay-in-the-bowl",
+    "title": "Stay in the Bowl"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "98d92ddaf4d4225bd1044dff99b26803c5f725dd1fe26489f6e97afe605664be"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cb8cdcb66396e03df2f5866d059e6622ff749e69503a55d05e70c11d5efc4dec"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7106649f231a8d606a0b83f22f35160a2a5f969781f257d3e10391bf0d667c8f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f34498843c4ee0ac30ea3dcfa991b299e310be76e63e4f7a5467cc4b3d96246f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a446ccd6c118fdd8d16bf749f069514abae5e095783d82578c6c953ab2772e2d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "90f2fbca552151d76ad1d98a2f7fbd2d81916f1614a7a811746bfd17285bd86f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e9c8839978219f4dfc76202d101eba360311b951175a78fd8a1f400ae27f6c44"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "80cc067886fa3653f75fe81640aa8e5712d91ada68989caa1a16ce3ad5f24959"
+    }
+  ]
+}

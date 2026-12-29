@@ -1,0 +1,111 @@
+/* Shared by the pre-JavaScript shell and React loading boundaries. */
+html, body, #root { margin: 0; width: 100%; height: 100%; }
+.motion-loading {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--motion-space-16);
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--motion-space-24);
+  border-radius: inherit;
+  background: var(--motion-bg);
+  color: var(--motion-text);
+}
+.motion-loading-mark {
+  display: block;
+  width: min(192px, 68vw);
+  height: var(--motion-space-32);
+  background: var(--motion-accent);
+  -webkit-mask: url('./brand/loading-wordmark.svg') center / contain no-repeat;
+  mask: url('./brand/loading-wordmark.svg') center / contain no-repeat;
+}
+.motion-loading-mark[data-opendesign-loading] {
+  background: transparent;
+  -webkit-mask: none;
+  mask: none;
+}
+.motion-loading .motion-loading-mark:not([data-opendesign-loading]) {
+  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard) infinite alternate;
+}
+.motion-loading[data-overlay] { position: absolute; inset: 0; background: transparent; }
+.motion-loading[data-fixed] { position: fixed; inset: 0; z-index: 10000; }
+/* A full-page transition uses the light shell tone rather than an almost
+   entirely white content canvas while the startup mark is decoding. */
+:where([data-theme="paper"], [data-theme="light"]) .motion-loading[data-full-page] {
+  background: var(--motion-shell);
+}
+.motion-loading-label {
+  color: var(--motion-muted);
+  font: var(--motion-text-sm)/var(--motion-leading-body) var(--motion-font-sans);
+  text-align: center;
+}
+/* The first paint has the same narrow inset as the ready workspace. */
+#root:has(> .motion-loading) { display: flow-root; }
+#root > .motion-loading { width: calc(100% - var(--motion-space-8)); height: calc(100% - var(--motion-space-8)); margin: var(--motion-space-4); border-radius: var(--motion-radius-step-10); }
+body:has(#root > .motion-loading) { background: var(--motion-shell); }
+
+/* Frameless preview-stage first-frame indicator: gentle breathing brand mark, no card or text. */
+.motion-preview-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  animation: motion-preview-loading-enter var(--motion-duration-fast) var(--motion-ease-out) 60ms forwards;
+}
+.motion-preview-loading-mark {
+  display: block;
+  width: var(--motion-space-40);
+  height: var(--motion-space-40);
+  background: var(--motion-accent);
+  -webkit-mask: url('./brand/loading-mark.svg') center / contain no-repeat;
+  mask: url('./brand/loading-mark.svg') center / contain no-repeat;
+  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard) infinite alternate;
+}
+@keyframes motion-preview-loading-enter {
+  to { opacity: 1; }
+}
+@keyframes motion-preview-mark-breathe {
+  from { opacity: 0.92; transform: scale(1); }
+  to { opacity: 0.42; transform: scale(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-loading .motion-loading-mark:not([data-opendesign-loading]) {
+    opacity: 0.9;
+    animation: none;
+  }
+  .motion-preview-loading {
+    opacity: 1;
+    animation: none;
+  }
+  .motion-preview-loading-mark {
+    opacity: 0.85;
+    animation: none;
+  }
+}
+
+/* The pre-React recovery action must work before shared React controls load. */
+.motion-loading button.motion-loading-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--motion-control);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.motion-loading button.motion-loading-label:focus-visible {
+  outline: 1px solid var(--motion-focus);
+  outline-offset: var(--motion-space-4);
+}
+.motion-loading button.motion-loading-label:disabled {
+  cursor: default;
+}

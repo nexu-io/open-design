@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a121d">
+  <title>Heroes Tactics War</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="shell" data-phase="title" aria-label="Heroes Tactics War">
+    <canvas id="world" aria-label="Hex battlefield"></canvas>
+    <header class="masthead">
+      <div class="wordmark"><span class="crest" aria-hidden="true"><i></i></span><span>Heroes Tactics War</span></div>
+      <div class="mast-actions">
+        <button id="sound" class="tool" type="button" aria-pressed="false">Sound on</button>
+        <button id="pause" class="tool" type="button" hidden>Pause</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section id="title-panel" class="title-panel" aria-labelledby="game-title">
+        <p class="eyebrow"><span class="gem"></span> The Ashen Crown campaign</p>
+        <h1 id="game-title">Heroes<br><em>Tactics War</em></h1>
+        <p class="intro">Raise your banner. Command paladins, griffins, and spellcasters across a realm under siege.</p>
+        <div class="title-rule" aria-hidden="true"><i></i></div>
+        <div class="selectors">
+          <label>Battlefield<select id="stage"></select></label>
+          <label>Difficulty<select id="mode"></select></label>
+        </div>
+        <button id="play" type="button" class="primary play">Play <span aria-hidden="true">›</span></button>
+      </section>
+
+      <aside id="command" class="command" hidden aria-label="Legion orders">
+        <div class="briefing">
+          <p class="eyebrow"><span class="gem"></span> <span id="region"></span></p>
+          <h2 id="battle-title"></h2>
+          <p id="stage-note" class="muted"></p>
+        </div>
+        <div class="roster-head"><span>Your legion</span><span id="round"></span></div>
+        <div id="roster" class="roster"></div>
+        <p id="orders" class="orders" aria-live="polite"></p>
+      </aside>
+
+      <section class="theater" aria-label="Battlefield">
+        <div class="theater-header">
+          <div><span class="eyebrow" id="arena-kicker">The first front</span><strong id="arena-name"></strong></div>
+          <div class="sides"><span id="ally-count"></span><b></b><span id="enemy-count"></span></div>
+        </div>
+        <div id="arena"></div>
+        <div class="legend"><span><i class="mark ally"></i>Your legion</span><span><i class="mark foe"></i>Ash Legion</span><span><i class="mark ward"></i>Ward · −20% damage</span></div>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <div id="title-foot" class="campaign-foot"><span id="stage-number"></span><span id="stage-progress" class="progress" aria-label="Campaign position"></span></div>
+      <div id="battle-foot" class="battle-foot" hidden>
+        <div class="score"><span>Score</span><strong id="score">0</strong></div>
+        <div class="battle-actions">
+          <button id="skill" class="secondary" type="button" hidden></button>
+          <button id="advance" class="primary" type="button"></button>
+        </div>
+      </div>
+    </footer>
+
+    <dialog id="outcome" aria-labelledby="outcome-title">
+      <p id="outcome-kicker" class="eyebrow"></p>
+      <h2 id="outcome-title"></h2>
+      <p id="outcome-note" class="muted"></p>
+      <div id="rewards" class="rewards"></div>
+      <div class="dialog-actions">
+        <button id="return-title" class="secondary" type="button">Campaign map</button>
+        <button id="outcome-main" class="primary" type="button"></button>
+      </div>
+    </dialog>
+  </main>
+</body>
+</html>

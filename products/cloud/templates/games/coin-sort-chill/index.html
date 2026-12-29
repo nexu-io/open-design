@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102820">
+  <title>Coin Sort Chill</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Coin Sort Chill">
+    <canvas id="scene" aria-label="Coin sorting board. Use arrow keys to move between wells and Enter to select."></canvas>
+    <section class="screen" id="title-screen" aria-labelledby="title">
+      <div class="title-card">
+        <p class="eyebrow">THE QUIET MINT</p>
+        <h1 id="title">Coin Sort<br><em>Chill</em></h1>
+        <p class="subtitle">Sort a little. Shine a lot.</p>
+        <div class="stage-picker">
+          <label for="stage">Stage</label>
+          <select id="stage"></select>
+        </div>
+        <button class="primary" id="play" type="button">Play</button>
+      </div>
+    </section>
+    <section class="screen" id="hud" aria-label="Game controls" hidden>
+      <header class="scoreboard">
+        <p id="stage-label" class="eyebrow"></p>
+        <div class="meters">
+          <div><small>Score</small><strong id="score">0</strong></div>
+          <div><small>Minted</small><strong id="minted">0 / 2</strong></div>
+          <div><small>Moves</small><strong id="moves">0</strong></div>
+        </div>
+      </header>
+      <p id="guidance" class="guidance" role="status"></p>
+      <nav class="controls" aria-label="Round actions">
+        <button id="undo" type="button">Undo</button>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+        <button id="pause" type="button">Pause</button>
+      </nav>
+    </section>
+    <section class="screen modal" id="result-screen" aria-labelledby="result-title" hidden>
+      <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-copy">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" id="result-primary" type="button"></button>
+        <div class="result-actions">
+          <button id="result-secondary" type="button"></button>
+          <button id="stages" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "values": [
+    {
+      "id": "baseSpeed",
+      "group": "Speed & Flow",
+      "label": "Base Speed",
+      "type": "number",
+      "value": 0.31,
+      "min": 0.18,
+      "max": 0.6,
+      "step": 0.01
+    },
+    {
+      "id": "boostBonus",
+      "group": "Speed & Flow",
+      "label": "Boost Surge",
+      "type": "number",
+      "value": 0.15,
+      "min": 0.05,
+      "max": 0.4,
+      "step": 0.01
+    },
+    {
+      "id": "spawnInterval",
+      "group": "Pacing & Difficulty",
+      "label": "Spawn Interval",
+      "type": "number",
+      "value": 0.95,
+      "min": 0.45,
+      "max": 1.8,
+      "step": 0.05,
+      "unit": "s"
+    },
+    {
+      "id": "maxHits",
+      "group": "Pacing & Difficulty",
+      "label": "Shield Hearts",
+      "type": "number",
+      "value": 3,
+      "min": 1,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "id": "shakeScale",
+      "group": "Impact & Feedback",
+      "label": "Camera Shake",
+      "type": "number",
+      "value": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.1,
+      "unit": "x"
+    },
+    {
+      "id": "invulnSec",
+      "group": "Impact & Feedback",
+      "label": "Hit Recovery",
+      "type": "number",
+      "value": 1.1,
+      "min": 0.4,
+      "max": 2.4,
+      "step": 0.1,
+      "unit": "s"
+    }
+  ],
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "values": {
+        "baseSpeed": 0.24,
+        "boostBonus": 0.12,
+        "spawnInterval": 1.35,
+        "maxHits": 5,
+        "shakeScale": 0.6,
+        "invulnSec": 1.6
+      }
+    },
+    "arcade": {
+      "label": "Arcade",
+      "values": {
+        "baseSpeed": 0.31,
+        "boostBonus": 0.15,
+        "spawnInterval": 0.95,
+        "maxHits": 3,
+        "shakeScale": 1,
+        "invulnSec": 1.1
+      }
+    },
+    "turbo": {
+      "label": "Turbo",
+      "values": {
+        "baseSpeed": 0.46,
+        "boostBonus": 0.26,
+        "spawnInterval": 0.6,
+        "maxHits": 2,
+        "shakeScale": 1.6,
+        "invulnSec": 0.7
+      }
+    }
+  }
+}

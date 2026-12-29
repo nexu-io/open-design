@@ -1,0 +1,28 @@
+{
+  "specVersion": "1",
+  "name": "opentv",
+  "title": "OpenTV",
+  "version": "0.1.3",
+  "od": {
+    "kind": "product",
+    "capabilities": ["session@1", "billing@1", "i18n@1", "storage@1", "events@1"],
+    "optionalCapabilities": ["models@1", "tracking@1", "chrome@1", "projects@1"],
+    "app": {
+      "mount": { "expose": "./App", "version": "1" },
+      "nav": [{ "path": "/", "label": "OpenTV" }]
+    },
+    "storage": {
+      "schemaVersion": 1,
+      "legacyKeys": [
+        { "key": "canvasMinimapVisible", "legacy": "opentv.canvasMinimapVisible" },
+        { "key": "agent.favorites.v1", "legacy": "opentv.agent.favorites.v1" },
+        { "key": "agent.memory.v1", "legacy": "opentv.agent.memory.v1" },
+        { "key": "theme", "legacy": "opentv.theme" },
+        { "key": "locale", "legacy": "opentv.locale" },
+        { "key": "userPresets", "legacy": "opentv.userPresets" },
+        { "key": "canvasInputMode", "legacy": "opentv.canvasInputMode" },
+        { "key": "canvasScrollbarMode", "legacy": "opentv.canvasScrollbarMode" }
+      ]
+    }
+  }
+}

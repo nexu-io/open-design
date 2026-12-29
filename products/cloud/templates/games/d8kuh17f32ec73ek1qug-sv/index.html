@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111226">
+  <title>Motorcycle Road 2</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Motorcycle Road 2">
+    <canvas id="road" aria-label="Three-lane motorcycle road"></canvas>
+    <div class="masthead" aria-hidden="true"><span class="mark"><i></i><i></i><i></i></span> SUNSET CIRCUIT</div>
+
+    <section id="title" class="screen" aria-label="Start game">
+      <header class="hero">
+        <div class="hero-rule"></div>
+        <h1><span>MOTORCYCLE</span><span>ROAD <em>2</em></span></h1>
+        <p>Dodge traffic. Grab coins. Hit turbo.</p>
+      </header>
+      <div class="launch">
+        <div class="stage">
+          <button id="prev" class="arrow" aria-label="Previous stage">‹</button>
+          <div class="stage-copy" aria-live="polite">
+            <small id="stage-number"></small>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="next" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <button id="play" class="primary">PLAY <span class="triangle" aria-hidden="true"></span></button>
+        <p class="controls">TAP OR SWIPE TO STEER <span>·</span> A / D OR ← / →</p>
+      </div>
+    </section>
+
+    <div id="hud" hidden>
+      <div class="telemetry">
+        <div><small>DISTANCE</small><strong><span id="distance">0</span><sub> m</sub></strong></div>
+        <div><small>COINS</small><strong class="coins"><span id="coins">0</span></strong></div>
+        <div><small>SPEED</small><strong><span id="speed">0</span><sub> km/h</sub></strong></div>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Stage distance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="ride-label"><span id="route"></span><span id="boost" hidden>TURBO</span></div>
+    </div>
+
+    <div id="steering" hidden>
+      <button id="left" aria-label="Steer left">‹</button>
+      <button id="pause" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+      <button id="right" aria-label="Steer right">›</button>
+    </div>
+
+    <section id="summary" class="screen summary" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <small id="result-label"></small>
+        <h2 id="result-title"></h2>
+        <div id="run-stats"></div>
+        <button id="continue" class="primary"></button>
+        <button id="menu" class="secondary">STAGE SELECT</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

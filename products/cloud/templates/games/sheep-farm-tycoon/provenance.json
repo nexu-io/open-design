@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sheep-farm-tycoon",
+    "title": "Sheep Farm Tycoon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bf87cf6c8db1816a64602ed9c5129c3ba31e39ebaca12ead10882cfbc8bf6adc"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e63818ff5314136529bf3fd2c884262c18c62b2694b193956fc38eebad9cd22c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "138b81cfbd1288a5d35e7a1551f6065791c2921b9fb5205c21ad6a52cdf70ada"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bfe758c543400d7ae530517f3743ba1b18abcecc6e60b08f4fdd972f7bc6737d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "56e0a3768e6580adeb5a42eac0d680699861b304a78f9f6d9b9f25fb00dcf831"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "54cbf25132bdf5a6b870c4ed5800026dbc11a7b20e0d63cea33f67980acae15a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d45cde0151a90d561aabc7ba6d546cc202dff0e822f0766b8f2cf8b45be1c0aa"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3f5c8add12368bd221ff66cdfac78694c5ceb2c35d98957cf02ec19e15f30290"
+    }
+  ]
+}

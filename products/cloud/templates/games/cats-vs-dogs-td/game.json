@@ -1,0 +1,79 @@
+{
+  "id": "cats-vs-dogs-td",
+  "title": "Cats vs Dogs Siege",
+  "description": "Classic backyard siege warfare between rival cats and dogs—gauge wind and power to toss hilarious projectiles across the fence.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and hold to charge your throw power, release to lob projectiles over the fence, and use power-up items.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "猫狗攻防大战",
+      "description": "经典童年怀旧策略攻防猫狗大战：看准风向蓄力投掷骨头罐头与神奇道具，把对手阵地砸个稀巴烂。",
+      "controls": "按住屏幕蓄力控制抛物线力度，松手投掷攻击对手，可点击上方道具触发加倍或回血。"
+    },
+    "ja": {
+      "title": "ねこvsいぬ 攻防大戦",
+      "description": "懐かしの庭先対決が蘇る！風向きと投げるパワーを見極め、塀の向こうのライバルへ愉快なアイテムを投げ込もう。",
+      "controls": "長押しで投擲パワーを溜め、指を離して放物線ショット。上部の強化アイテムも駆使しよう。"
+    },
+    "ko": {
+      "title": "고양이 vs 강아지 공방전",
+      "description": "추억의 클래식 뒷마당 투척 대결! 바람 방향과 힘 게이지를 조절해 울타리 너머 라이벌을 명중시키세요.",
+      "controls": "화면을 길게 눌러 파워를 충전하고 손을 떼 던지며 상단 특수 아이템으로 전세를 뒤집으세요."
+    },
+    "es": {
+      "title": "Asedio Gatos vs Perros",
+      "description": "Clásica guerra de patio entre gatos y perros rivales: calcula el viento y la potencia para lanzar proyectiles por encima de la valla.",
+      "controls": "Mantén pulsado para cargar la fuerza de lanzamiento, suelta para disparar y usa potenciadores."
+    },
+    "fr": {
+      "title": "Siège Chats contre Chiens",
+      "description": "Bataille de jardin culte entre chats et chiens rivaux : jaugez le vent et la puissance pour lancer des projectiles par-dessus la clôture.",
+      "controls": "Maintenez pour charger votre lancer, relâchez pour tirer en cloche et activez des bonus malicieux."
+    },
+    "de": {
+      "title": "Katzen gegen Hunde Duell",
+      "description": "Klassische Garten-Belagerung zwischen frechen Katzen und Hunden – schätze Wind und Kraft ab und wirf lustige Geschosse über den Zaun.",
+      "controls": "Halte gedrückt zum Aufladen deiner Wurfkraft, lass los für den Bogenwurf und nutze witzige Items."
+    },
+    "pt-br": {
+      "title": "Cerco Gatos vs Cães",
+      "description": "Clássica guerra de quintal entre gatos e cães rivais: calcule vento e força para arremessar projéteis hilários por cima da cerca.",
+      "controls": "Segure para carregar a força do arremesso, solte para lançar e use itens especiais."
+    },
+    "ru": {
+      "title": "Осада: Коты против Собак",
+      "description": "Классическая дворовая битва котов и псов: учитывайте ветер и силу броска, чтобы перебрасывать смешные снаряды через забор.",
+      "controls": "Удерживайте экран для зарядки броска, отпускайте для выстрела и применяйте бонусы."
+    },
+    "it": {
+      "title": "Assedio Gatti vs Cani",
+      "description": "Classica sfida da cortile tra gatti e cani rivali: valuta vento e potenza per lanciare buffi proiettili oltre la staccionata.",
+      "controls": "Tieni premuto per caricare la forza del lancio, rilascia per scagliare oltre il recinto e usa i bonus."
+    },
+    "tr": {
+      "title": "Kediler vs Köpekler Kuşatması",
+      "description": "Rakip kediler ve köpekler arasında klasik arka bahçe savaşı: rüzgarı ve gücü ölçüp çitin üzerinden eğlenceli atışlar yapın.",
+      "controls": "Atış gücünü doldurmak için basılı tutun, fırlatmak için bırakın ve güçlendirme eşyalarını kullanın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "format-anime"
+  ],
+  "genreId": "strategy"
+}

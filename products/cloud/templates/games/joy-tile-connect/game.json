@@ -1,0 +1,81 @@
+{
+  "id": "joy-tile-connect",
+  "title": "Joy Tile Connect",
+  "description": "Relaxing match-and-connect tile puzzle—link identical cute icons cleanly to peel open layered boards at your own pace.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap matching unblocked icons to clear pairs or triples and sweep the entire board clean.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "欢乐萌趣连连看",
+      "description": "轻松解压《欢乐连连看》：可爱卡通图标清爽排布，快速眼明手快配对消除，畅享停不下来的连击快感！",
+      "controls": "点击相同且未被阻挡的图标配对消除，清空整张棋盘即可过关。"
+    },
+    "ja": {
+      "title": "ハッピータイル・コネクト",
+      "description": "可愛いアイコンをサクサク繋いで消せる癒やし系パズル！自分のペースで軽快にコンボを決めて全消ししよう。",
+      "controls": "ブロックされていない同じ絵柄をタップしてペアや3つ揃えで消し、盤面をクリアしよう。"
+    },
+    "ko": {
+      "title": "조이 타일 커넥트",
+      "description": "귀여운 아이콘을 산뜻하게 짝지어 없애는 편안한 연결 퍼즐! 내 페이스대로 경쾌하게 보드를 비워 보세요.",
+      "controls": "막히지 않은 같은 아이콘을 탭해 짝이나 트리플로 지워 보드를 모두 비우세요."
+    },
+    "es": {
+      "title": "Conecta Fichas Alegre",
+      "description": "Relajante puzle de emparejar y conectar: une simpáticos iconos para despejar tableros por capas a tu propio ritmo.",
+      "controls": "Toca iconos idénticos desbloqueados para eliminar parejas o tríos y limpiar todo el tablero."
+    },
+    "fr": {
+      "title": "Connexion de Tuiles Joyeuse",
+      "description": "Puzzle relaxant d'association : reliez des icônes mignonnes pour vider des plateaux superposés à votre rythme.",
+      "controls": "Touchez les icônes libres identiques pour éliminer paires ou trios et nettoyer tout le tableau."
+    },
+    "de": {
+      "title": "Fröhliches Kachel-Verbinden",
+      "description": "Entspannendes Match-und-Verbinden-Puzzle – verknüpfe niedliche Symbole und räume geschichtete Felder im eigenen Tempo ab.",
+      "controls": "Tippe gleiche freie Symbole an, um Paare oder Drillinge zu lösen und das ganze Spielfeld zu leeren."
+    },
+    "pt-br": {
+      "title": "Conecta Peças Alegre",
+      "description": "Quebra-cabeça relaxante de combinar e conectar: una ícones fofos para limpar tabuleiros em camadas no seu ritmo.",
+      "controls": "Toque em ícones livres iguais para eliminar pares ou trios e limpar o tabuleiro inteiro."
+    },
+    "ru": {
+      "title": "Весёлые Парные Плитки",
+      "description": "Расслабляющая головоломка на соединение: находите милые одинаковые значки и очищайте слои в удобном темпе.",
+      "controls": "Нажимайте на открытые одинаковые значки, чтобы убирать пары или тройки и очистить поле."
+    },
+    "it": {
+      "title": "Connetti Tessere Allegro",
+      "description": "Rilassante rompicapo di abbinamento: collega simpatiche icone per ripulire griglie a strati al tuo ritmo.",
+      "controls": "Tocca icone libere identiche per eliminare coppie o tris fino a svuotare l'intero tabellone."
+    },
+    "tr": {
+      "title": "Neşeli Taş Eşleştirme",
+      "description": "Dinlendirici eşleştirme bulmacası: kendi temponuzda katmanlı tahtaları temizlemek için sevimli simgeleri birleştirin.",
+      "controls": "Çiftleri veya üçlüleri temizleyip tüm tahtayı boşaltmak için engelsiz aynı simgelere dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ]
+}

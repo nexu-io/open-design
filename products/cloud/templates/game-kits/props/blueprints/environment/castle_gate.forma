@@ -1,0 +1,39 @@
+# @title: Fortress Stone Gate
+# @desc: Modular castle gatehouse with boolean arch opening, 5 beveled merlons, buttressed piers, and twin glowing sconces
+# @movable:
+# @param wall_w = 4.80 | 3.6..6.4 | Gatehouse width (m)
+# @param arch_r = 0.95 | 0.65..1.4 | Arch opening radius (m)
+wall_w = 4.80
+arch_r = 0.95
+
+_arch_cut = box(arch_r*2, 1.6, 2.0, z0=0) | add(cyl(arch_r, 1.6, segs=22, axis=y) | move(0, 0, 2.0))
+
+wall = box(wall_w, 1.00, 3.70, z0=0)
+  | bevel("vertical", 0.08)
+  | cut(_arch_cut)
+  | add(box(0.64, 1.12, 0.50) | bevel("top_rim", 0.04) | move(-wall_w*0.40, 0, 3.95) | array(5, (wall_w*0.20, 0, 0)))
+  | mat("primary", color=(0.82, 0.80, 0.76), metallic=0.03, roughness=0.86)
+
+# Sloped flanking piers + cornice ledge
+_pier = loft([
+  (0.0, [(-0.62, -0.72), (0.62, -0.72), (0.62, 0.72), (-0.62, 0.72)]),
+  (1.2, [(-0.56, -0.64), (0.56, -0.64), (0.56, 0.64), (-0.56, 0.64)]),
+  (3.6, [(-0.50, -0.56), (0.50, -0.56), (0.50, 0.56), (-0.50, 0.56)])
+]) | bevel("top_rim", 0.04)
+piers = (_pier | move(-wall_w*0.42, 0, 0)) | add(_pier | move(wall_w*0.42, 0, 0))
+  | add(box(wall_w + 0.25, 1.24, 0.22) | bevel("top_rim", 0.03) | move(0, 0, 3.62))
+  | mat("secondary", color=(0.34, 0.37, 0.44), metallic=0.06, roughness=0.78)
+
+# Arch keystone trim & iron portcullis bars
+trim_iron = (box(0.32, 1.14, 0.36) | bevel("top_rim", 0.03) | move(0, 0, 2.0 + arch_r + 0.08))
+  | add(cyl(0.045, 0.72, segs=8) | move(-arch_r*0.65, 0, 2.65) | array(4, (arch_r*0.433, 0, 0)))
+  | mat("trim", color=(0.22, 0.24, 0.28), metallic=0.82, roughness=0.35)
+
+# Twin wall banners + glowing wall lanterns
+banners = (box(0.46, 0.06, 1.25) | move(-arch_r - 0.58, -0.54, 2.45))
+  | add(box(0.46, 0.06, 1.25) | move(arch_r + 0.58, -0.54, 2.45))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.08, roughness=0.72)
+
+lanterns = (cyl(0.11, 0.26, segs=6) | move(-arch_r - 0.58, -0.62, 1.62))
+  | add(cyl(0.11, 0.26, segs=6) | move(arch_r + 0.58, -0.62, 1.62))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

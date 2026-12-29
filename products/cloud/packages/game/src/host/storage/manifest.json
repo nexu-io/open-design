@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "local": {
+    "om.game-feed.next-tip.v1": "feed.next-tip.v1",
+    "om.game-feed.audio.v1": "feed.audio.v1",
+    "om.game-feed.reactions.v1": "feed.reactions.v1",
+    "om.game-feed.reactions.v2:*": "feed.reactions.v2:*",
+    "openmotion.game.community.visitedPending": "community.visited-pending",
+    "openmotion.game.community.seenIds": "community.seen-ids",
+    "openmotion.game.community.following": "community.following",
+    "openmotion.game.community.liked": "community.liked",
+    "openmotion.game.community.reactions": "community.reactions",
+    "openmotion.game.community.followedTopics": "community.followed-topics",
+    "openmotion.game.community.migrated": "community.migrated",
+    "og.remix-flow.copies.v2": "remix.copy.v2",
+    "og.remix-flow.copies.v2:*": "remix.copy.v2:*",
+    "og.remix-flow.ai-themes.v1": "remix.ai-themes.v1",
+    "og.remix-flow.ai-themes.v1:*": "remix.ai-themes.v1:*",
+    "og.remix-flow.strip.v1": "remix.strip.v1",
+    "opengame.share-guide.seen.v1": "share-guide.seen.v1",
+    "opengame.build-wait.v1": "build-wait.v1",
+    "opengame.build-wait.v1:*": "build-wait.v1:*",
+    "om.superAgent.favoriteModels.v1": "agent.favorite-models.v1",
+    "om.superAgent.agentMemory.v1": "agent.memory.v1",
+    "motion.super-agent.read-result.*": "agent.read-result:*"
+  },
+  "session": {
+    "openmotion.assets.has-my-games": "assets.has-my-games",
+    "om.game-feed.nudge-dismissed.v1": "feed.nudge-dismissed.v1",
+    "om.game-feed.seed.v1": "feed.seed.v1",
+    "openmotion.game.community.openTab": "community.open-tab",
+    "openmotion.game.community.openTarget": "community.open-target",
+    "og.remix-flow.session.v3": "remix.session.v3",
+    "og.remix-flow.session.v3:*": "remix.session.v3:*",
+    "openmotion.launchHostAgent": "agent.launch-host",
+    "motion.super-agent.viewed-presentation.*": "agent.viewed-presentation:*",
+    "om:sa-guest-send-draft": "agent.guest-send-draft",
+    "motion.super-agent.viewer-choice.*": "agent.viewer-choice:*"
+  }
+}

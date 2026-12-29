@@ -1,0 +1,80 @@
+{
+  "id": "idle-kingdoms-rpg",
+  "title": "Idle Kingdoms RPG",
+  "description": "Recruit legendary Three Kingdoms generals, forge mythic weapons, and conquer historic provinces in a rich idle strategy RPG.",
+  "genre": "story",
+  "genreId": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to recruit and upgrade generals, equip looted gear, and challenge chapter bosses while your squad auto-battles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "挂机三国策略",
+      "description": "经典挂机三国策略 RPG：招募名将排兵布阵、离线自动刷图爆神装，轻松养成横扫群雄关卡。",
+      "controls": "点击招募和升级武将、一键穿戴装备，点击挑战 Boss 推进战役关卡。"
+    },
+    "ja": {
+      "title": "放置三国志 RPG",
+      "description": "伝説の三国武将を集めて神装を鍛え、群雄割拠のステージを制覇する王道の放置戦略RPG。",
+      "controls": "タップで武将を募集・強化して装備を整え、オートバトルでボス戦や章ステージに挑もう。"
+    },
+    "ko": {
+      "title": "방치형 삼국지 RPG",
+      "description": "전설의 삼국지 명장을 영입하고 신화 장비를 단련해 천하를 평정하는 전략 방치형 RPG.",
+      "controls": "탭하여 장수를 영입·강화하고 장비를 장착한 뒤 자동 전투로 챕터 보스에 도전하세요."
+    },
+    "es": {
+      "title": "Idle Tres Reinos RPG",
+      "description": "Recluta generales legendarios de los Tres Reinos, forja armas míticas y conquista provincias en un profundo RPG estratégico idle.",
+      "controls": "Toca para reclutar y mejorar generales, equipa botín y desafía a los jefes de capítulo mientras tu escuadrón combate."
+    },
+    "fr": {
+      "title": "Idle Trois Royaumes RPG",
+      "description": "Recrutez des généraux légendaires des Trois Royaumes, forgez des armes mythiques et conquérez des provinces dans ce RPG idle stratégique.",
+      "controls": "Touchez pour recruter et améliorer vos généraux, équiper votre butin et défier les boss en combat automatique."
+    },
+    "de": {
+      "title": "Idle Drei Reiche RPG",
+      "description": "Rekrutiere legendäre Generäle der Drei Reiche, schmiede mythische Waffen und erobere Provinzen in diesem umfangreichen Strategie-Idle-RPG.",
+      "controls": "Tippe, um Generäle zu rekrutieren und aufzuwerten, rüste Beute aus und fordere Kapitelbosse im Autokampf heraus."
+    },
+    "pt-br": {
+      "title": "Idle Três Reinos RPG",
+      "description": "Recrute generais lendários dos Três Reinos, forje armas míticas e conquiste províncias neste completo RPG estratégico idle.",
+      "controls": "Toque para recrutar e evoluir generais, equipar saques e desafiar chefes de capítulo em batalhas automáticas."
+    },
+    "ru": {
+      "title": "Idle Троецарствие RPG",
+      "description": "Нанимайте легендарных полководцев Троецарствия, куйте мифическое оружие и покоряйте провинции в глубокой Idle RPG.",
+      "controls": "Нажимайте для найма и прокачки генералов, надевайте трофеи и бросайте вызов боссам глав в автобоях."
+    },
+    "it": {
+      "title": "Idle Tre Regni RPG",
+      "description": "Recluta generali leggendari dei Tre Regni, forgia armi mitiche e conquista province in un ricco RPG strategico idle.",
+      "controls": "Tocca per reclutare e potenziare generali, equipaggia il bottino e sfida i boss di capitolo mentre la squadra combatte."
+    },
+    "tr": {
+      "title": "Üç Krallık Idle RPG",
+      "description": "Üç Krallık'ın efsanevi generallerini toplayın, destansı silahlar dövün ve bu zengin strateji idle RPG'sinde eyaletleri fethedin.",
+      "controls": "Generalleri toplamak ve geliştirmek için dokunun, ganimetleri kuşanın ve otomatik savaşta bölüm patronlarına meydan okuyun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-rpg-idle",
+    "mechanic-slg-sim",
+    "format-anime"
+  ]
+}

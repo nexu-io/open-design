@@ -1,0 +1,38 @@
+# @title: Fantasy Treasure Chest
+# @desc: Beveled arched-lid loot chest with metal corner straps, lock clasp, and independent chest_lid node for opening animation
+# @movable: chest_lid
+# @param chest_w = 1.32 | 0.9..1.8 | Chest width (m)
+# @param chest_d = 0.84 | 0.6..1.2 | Chest depth (m)
+chest_w = 1.32
+chest_d = 0.84
+r = chest_d * 0.50
+
+# Tapered lower wooden chest body
+chest_base = loft([
+  (0.00, [(-chest_w*0.46, -chest_d*0.44), (chest_w*0.46, -chest_d*0.44), (chest_w*0.46, chest_d*0.44), (-chest_w*0.46, chest_d*0.44)]),
+  (0.56, [(-chest_w*0.50, -chest_d*0.50), (chest_w*0.50, -chest_d*0.50), (chest_w*0.50, chest_d*0.50), (-chest_w*0.50, chest_d*0.50)])
+]) | bevel("vertical", 0.04)
+  | mat("primary", color=(0.76, 0.66, 0.54), metallic=0.06, roughness=0.68)
+
+# Independent UPWARD domed barrel-vault chest_lid!
+_arch_pts = [(-r, 0.0), (-r*0.92, r*0.38), (-r*0.71, r*0.71), (-r*0.38, r*0.92), (0.0, r), (r*0.38, r*0.92), (r*0.71, r*0.71), (r*0.92, r*0.38), (r, 0.0)]
+chest_lid = extrude2d(_arch_pts, -chest_w*0.50, chest_w*0.50) | rot(90, 0, 0) | rot(0, 0, 90) | move(0, 0, 0.56)
+  | mat("secondary", color=(0.46, 0.36, 0.30), metallic=0.08, roughness=0.65)
+
+# Metallic binding bands around base and arched lid
+rb = r + 0.032
+_band_pts = [(-rb, 0.0), (-rb*0.92, rb*0.38), (-rb*0.71, rb*0.71), (-rb*0.38, rb*0.92), (0.0, rb), (rb*0.38, rb*0.92), (rb*0.71, rb*0.71), (rb*0.92, rb*0.38), (rb, 0.0)]
+_lid_band = extrude2d(_band_pts, -0.055, 0.055) | rot(90, 0, 0) | rot(0, 0, 90) | move(0, 0, 0.56)
+_base_band = box(0.11, chest_d + 0.06, 0.56, z0=0) | bevel("vertical", 0.02)
+metal_trim = (_lid_band | move(-chest_w*0.42, 0, 0)) | add(_lid_band | move(chest_w*0.42, 0, 0)) | add(_lid_band)
+  | add(_base_band | move(-chest_w*0.42, 0, 0)) | add(_base_band | move(chest_w*0.42, 0, 0))
+  | add(box(chest_w + 0.07, chest_d + 0.07, 0.07) | move(0, 0, 0.55))
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.88, roughness=0.26)
+
+# Ornate front lockplate
+lockplate = box(0.24, 0.08, 0.28) | bevel("vertical", 0.03) | move(0, -chest_d*0.53, 0.55)
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.55, roughness=0.30)
+
+# Glowing keyhole gem
+lock_gem = cyl(0.065, 0.06, segs=6, axis=y) | move(0, -chest_d*0.57, 0.55)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.12)

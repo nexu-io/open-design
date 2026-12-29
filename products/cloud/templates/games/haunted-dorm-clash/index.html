@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101123">
+  <title>Haunted Dorm Clash</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Haunted Dorm Clash">
+    <canvas id="game" aria-label="Dorm floor plan. Use number keys 1 to 6 to enter a vacant room. In your room, use the arrow keys to pick a tile and Enter to build or upgrade." tabindex="-1"></canvas>
+    <div class="utility">
+      <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+      <button id="pause" class="quiet" type="button" hidden>Pause</button>
+    </div>
+
+    <section id="title" class="overlay title" aria-labelledby="game-title">
+      <header class="title-copy">
+        <p class="eyebrow"><span></span> SURVIVAL TOWER DEFENSE</p>
+        <h1 id="game-title">Haunted<br>Dorm <em>Clash</em></h1>
+        <p class="subtitle" lang="zh-CN">猛鬼大作战</p>
+      </header>
+      <div class="launch">
+        <div class="night-heading">
+          <span>SELECT NIGHT</span>
+          <span id="night-name"></span>
+        </div>
+        <div id="nights" class="nights" role="group" aria-label="Select night"></div>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true">›</span></button>
+        <p class="hint">Claim a bed. Build your defenses. Survive until dawn.</p>
+      </div>
+    </section>
+
+    <header id="hud" class="hud" hidden>
+      <div class="readouts">
+        <div><span id="phase"></span><strong id="timer"></strong></div>
+        <div><span>COINS</span><strong class="gold" id="coins"></strong></div>
+        <div><span>DOOR</span><strong class="mint" id="door-health"></strong></div>
+      </div>
+      <div class="threat"><span>NEON GHOST</span><progress id="ghost-health" aria-label="Ghost health"></progress></div>
+    </header>
+
+    <section id="controls" class="controls" aria-label="Room defenses" hidden>
+      <div id="shop" class="shop"></div>
+      <div class="selection">
+        <div>
+          <strong id="instruction"></strong>
+          <small id="description"></small>
+        </div>
+        <button id="upgrade" class="quiet" type="button" hidden></button>
+      </div>
+    </section>
+    <div id="notice" class="notice" role="status" hidden></div>
+
+    <section id="dialog" class="overlay modal" aria-labelledby="result" hidden>
+      <div class="panel">
+        <p id="result-kicker" class="eyebrow"></p>
+        <h2 id="result" tabindex="-1"></h2>
+        <p id="result-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="secondary">
+          <button id="retry" class="quiet" type="button">Restart</button>
+          <button id="return" class="quiet" type="button">Night select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

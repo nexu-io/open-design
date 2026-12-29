@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091510">
+  <title>Tycoon of Doom</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" data-phase="title" aria-label="Tycoon of Doom">
+    <canvas id="field" aria-label="Salvage yard. Tap a plant to fill the next order, or use keys 1 through 3."></canvas>
+    <section id="title" class="overlay" aria-labelledby="brand">
+      <header class="masthead">
+        <div class="eyebrow"><i></i> THE RECLAMATION DIVISION</div>
+        <h1 id="brand">TYCOON <span>OF</span><br><strong>DOOM</strong></h1>
+        <p>Build an empire from what’s left.</p>
+      </header>
+      <div class="title-dock dock">
+        <label for="sector" class="caption">SELECT SECTOR</label>
+        <div class="sector-picker">
+          <button id="previous" type="button" aria-label="Previous sector">‹</button>
+          <div class="select-shell"><select id="sector"></select></div>
+          <button id="following" type="button" aria-label="Next sector">›</button>
+        </div>
+        <p id="brief"></p>
+        <button id="play" type="button" class="primary"><span>PLAY SHIFT</span><i class="triangle"></i></button>
+        <div class="dock-note"><i></i> SALVAGE <b></b> SELL <b></b> EXPAND</div>
+      </div>
+    </section>
+    <section id="hud" class="overlay" aria-label="Shift controls" hidden>
+      <header class="shift-head">
+        <div class="caption"><i></i> <span id="sector-label"></span></div>
+        <div class="shift-name" id="sector-name"></div>
+        <div class="readouts">
+          <div><small>SALES</small><strong id="sales"></strong></div>
+          <div><small>TIME LEFT</small><strong id="time"></strong></div>
+          <button id="pause" type="button" class="pause" aria-label="Pause shift"><i></i><i></i></button>
+        </div>
+        <div class="meter" aria-hidden="true"><div id="progress"></div></div>
+      </header>
+      <div class="play-dock dock">
+        <div class="order-head"><span class="caption">DISPATCH QUEUE</span><span id="combo"></span></div>
+        <div id="orders" class="orders" aria-label="Upcoming orders"></div>
+        <div id="hint">Tap the matching plant. Fill orders from left to right.</div>
+        <button type="button" id="upgrade" class="upgrade"></button>
+      </div>
+    </section>
+    <section id="modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-card dock">
+        <div id="modal-label" class="caption"></div>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button id="modal-primary" type="button" class="primary"></button>
+        <div class="secondary">
+          <button id="retry" type="button">Restart</button>
+          <button id="back" type="button">Sectors</button>
+        </div>
+      </div>
+    </section>
+    <button id="sound" type="button" aria-label="Mute audio" aria-pressed="false" title="Mute audio"></button>
+  </main>
+</body>
+</html>

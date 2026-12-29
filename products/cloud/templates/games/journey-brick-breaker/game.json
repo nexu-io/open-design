@@ -1,0 +1,79 @@
+{
+  "id": "journey-brick-breaker",
+  "title": "Monkey King Bricks",
+  "description": "Mythic Journey-to-the-West brick-breaker adventure—bounce enchanted orbs off your cloud paddle to smash demon formations.",
+  "genre": "casual",
+  "genreId": "arcade",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Slide your paddle horizontally to keep the magic orb bouncing and grab power-up scrolls.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "西游弹球打砖块",
+      "description": "国风神话《西游打砖块》：操控筋斗云挡板反弹灵珠，轰碎重重妖魔砖阵并接取分身宝物一路西行闯关！",
+      "controls": "左右滑动控制底部挡板反弹灵珠，拾取增益法宝清空全部砖块。"
+    },
+    "ja": {
+      "title": "西遊記ブロック崩し",
+      "description": "神話『西遊記』モチーフの爽快ブロック崩し！筋斗雲パドルで霊珠を跳ね返し、妖魔のブロック陣を打ち砕こう。",
+      "controls": "パドルを左右にスライドして霊珠を打ち返し、落ちてくる巻物バフを拾って全ブロックを消去しよう。"
+    },
+    "ko": {
+      "title": "서유기 벽돌깨기 어드벤처",
+      "description": "동양 신화 서유기 테마의 신나는 벽돌깨기! 근두운 패들로 영주를 튕겨 요괴 블록 진영을 시원하게 깨부수세요.",
+      "controls": "하단 패들을 좌우로 밀어 영주를 받아내고 떨어지는 비급 아이템을 획득하세요."
+    },
+    "es": {
+      "title": "Rompebloques Rey Mono",
+      "description": "Mítica aventura rompe-ladrillos inspirada en Viaje al Oeste: rebota orbes mágicos en tu nube para destrozar bloques demoníacos.",
+      "controls": "Desliza la plataforma horizontalmente para mantener el orbe en juego y recoger pergaminos de poder."
+    },
+    "fr": {
+      "title": "Casse-Briques Roi Singe",
+      "description": "Aventure mythique de casse-briques inspirée de La Pérégrination vers l'Ouest : renvoyez l'orbe magique sur votre nuage.",
+      "controls": "Glissez votre raquette nuage à l'horizontale pour faire rebondir l'orbe et attraper les parchemins bonus."
+    },
+    "de": {
+      "title": "Affenkönig-Steinbrecher",
+      "description": "Mythisches Brick-Breaker-Abenteuer im Stil der Reise nach Westen – lass Zauberkugeln von deiner Wolke gegen Dämonenblöcke abprallen.",
+      "controls": "Bewege dein Wolken-Paddel seitwärts, halte die Zauberkugel im Spiel und fange Schriftrollen-Boni auf."
+    },
+    "pt-br": {
+      "title": "Quebra-Blocos Rei Macaco",
+      "description": "Aventura mítica de quebra-blocos inspirada em Jornada ao Oeste: rebata orbes mágicos na sua nuvem contra blocos demoníacos.",
+      "controls": "Deslize sua barra horizontalmente para rebater o orbe e coletar pergaminhos de poder."
+    },
+    "ru": {
+      "title": "Арканоид Короля Обезьян",
+      "description": "Мифический арканоид по мотивам «Путешествия на Запад»: отбивайте волшебный шар от облачной платформы в ряды демонических блоков.",
+      "controls": "Двигайте платформу влево и вправо, ловите усиливающие свитки и разбейте все блоки."
+    },
+    "it": {
+      "title": "Spaccamattoni Re Scimmia",
+      "description": "Mitica avventura spacca-mattoni ispirata al Viaggio in Occidente: fai rimbalzare sfere magiche dalla tua nuvola sui blocchi nemici.",
+      "controls": "Scorri la barra nuvola in orizzontale per respingere la sfera e raccogliere pergamene potenzianti."
+    },
+    "tr": {
+      "title": "Maymun Kral Tuğla Kırıcı",
+      "description": "Batıya Yolculuk esintili mitolojik tuğla kırma macerası: büyülü küreleri bulut raketinizden sektirip blokları parçalayın.",
+      "controls": "Kürenin sekmesini sürdürmek ve güç parşömenlerini yakalamak için raketinizi yatay kaydırın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-anime"
+  ]
+}

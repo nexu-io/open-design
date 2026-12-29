@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "find-the-cow",
+    "title": "Find the Cow"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "7426e48ace90afe9643a24bcab1710253ba5bade860eddafc93c1a3b9d33321c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f1fb472bda11e66a37eab26e51c5c464fccd1556f1fd9c7ddfb9a6cb2cb5ae34"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bf31739e4fff4f0332992d3650368eb02933f461c9e7e77f3a099fbf5a638676"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "525cf448c3dc4b43659cebef530a1eeabe90a3375ca9a26bbd8e1891663074ff"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3e27c8e0f16cff68ea69b95c30f380dff907427995b6db9cb363e22d265c2410"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bfd781cd4c610661b7dc8e5fc62c73413ca08b23bbde15148378869b7c1b9806"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dbf8cae899fa6c804cd866b325f907186bc88c5da9bef4918e278ac72f92088d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f1bc82784ad86317f063d9429b723078684339491a47856d7527544546954e2"
+    }
+  ]
+}

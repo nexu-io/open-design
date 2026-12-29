@@ -1,0 +1,87 @@
+{
+  "id": "river-pals-sail",
+  "title": "River Pals Sail",
+  "description": "Send color-coded animal boats out of a crowded harbor pier so waiting passengers can board their matching vessel and set sail.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unblocked colored boats to move them to the boarding dock where matching animal passengers climb aboard.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "动物排队上船",
+      "description": "海内外飙升榜爆款 Bus Jam 港口版：调度挤在码头的各色小船驶向登船位，接走对应颜色排队的萌宠乘客扬帆起航。",
+      "controls": "点击前方无阻挡的彩色小船驶入码头停泊位，对应颜色的小动物会自动登船，坐满即发船清空。"
+    },
+    "ja": {
+      "title": "動物たちが順番に船に乗る",
+      "description": "混雑した港の埠頭から色分けされた動物ボートを出発させ、待っている乗客たちがそれぞれ対応する色の船に乗り込んで出航できるようにする。",
+      "controls": "障害物のない色付きのボートをタップして埠頭に移動させ、同じ色の小動物が自動的に乗船します。ボートが満員になると出航し、乗客を降ろします。"
+    },
+    "ko": {
+      "title": "동물들, 배에 타기 위해 줄을 서다",
+      "description": "혼잡한 항구 부두에서 색상으로 구분된 동물 모양의 배들을 내보내어 대기 중인 승객들이 자신의 색상에 맞는 배에 탑승하여 항해를 시작할 수 있도록 하세요.",
+      "controls": "막히지 않은 색상의 작은 배들을 탭하여 부두에 이동시키면, 해당 색상의 동물 승객들이 자동으로 배에 올라탑니다. 배가 가득 차면 출발합니다."
+    },
+    "de": {
+      "title": "Flussfreunde in See",
+      "description": "Schicken Sie farblich gekennzeichnete Tierboote von einem überfüllten Hafendock aus los, damit wartende Passagiere ihr entsprechendes Schiff besteigen und in See stechen können.",
+      "controls": "Tippen Sie auf die unblockierten farbigen Boote, um sie in die Anlegestelle zu bewegen – dort steigen die passenden tierischen Passagiere automatisch ein. Sobald alle Plätze belegt sind, legt das Boot ab und leert sich."
+    },
+    "fr": {
+      "title": "Les amis du fleuve à la voile",
+      "description": "Envoyez des bateaux animaux codés par couleur depuis un quai bondé, afin que les passagers en attente puissent monter à bord du bateau de leur couleur correspondante et lever l'ancre.",
+      "controls": "Cliquez sur les bateaux colorés non bloqués pour les diriger vers le quai d'embarquement ; les animaux de la même couleur monteront automatiquement à bord. Lorsque le bateau est plein, il part."
+    },
+    "ru": {
+      "title": "Речные друзья под парусом",
+      "description": "Отправляйте суда с животными, обозначенные по цвету, с переполненной причала порта, чтобы ожидающие пассажиры смогли сесть на соответствующие суда и отправиться в путь.",
+      "controls": "Нажмите на незаблокированные цветные лодки, чтобы переместить их к причалу для посадки; животные соответствующего цвета автоматически садятся на борт. Как только все места заняты, лодка отправляется в путь."
+    },
+    "es": {
+      "title": "Amigos del río a vela",
+      "description": "Envía barcos de animales codificados por color desde un muelle abarrotado, para que los pasajeros en espera puedan abordar el barco que corresponde a su color y zarpar.",
+      "controls": "Haz clic en los barcos de colores que no estén bloqueados para moverlos hasta el muelle de embarque; los animales de colores correspondientes subirán automáticamente al barco. Una vez que estén todos a bordo, el barco zarpará y los pasajeros serán descargados."
+    },
+    "pt-br": {
+      "title": "Amigos do rio a vela",
+      "description": "Envie barcos de animais codificados por cor a partir de um cais lotado, para que os passageiros em espera possam embarcar em seus respectivos veículos e zarpar.",
+      "controls": "Clique em barcos coloridos que não estejam bloqueados para movê-los até o cais de embarque, onde os animais de cor correspondente subirão automaticamente a bordo. Quando todos estiverem presentes, o barco partirá."
+    },
+    "it": {
+      "title": "Gli amici del fiume in barca",
+      "description": "Invia barche per animali codificate per colore da un molo affollato, in modo che i passeggeri in attesa possano imbarcarsi sulla barca corrispondente al proprio animale e salpare.",
+      "controls": "Tocca le barche colorate non bloccate per spostarle verso il molo di imbarco: gli animali dello stesso colore saliranno automaticamente a bordo e, non appena il barco sarà pieno, partirà per svuotarsi."
+    },
+    "tr": {
+      "title": "Nehir Dostları Yelkende",
+      "description": "Kalabalık bir liman iskelesinden renk kodlu hayvan botlarını gönderin; böylece bekleyen yolcular eşleşen botlarına binip yola çıkabilirler.",
+      "controls": "Engelsiz renkli tekneleri tıklayarak iskeleye götürün; aynı renkteki hayvan yolcuları otomatik olarak tekneye binerler. Tekne dolunca yola çıkar ve boşalır."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

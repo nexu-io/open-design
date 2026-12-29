@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "eagle-eye-spotter",
+    "title": "Eagle Eye Spotter"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "12479be7fcd8fad69c075b7cbb1b87ce136d3be76791340aeafecd916d79c7be"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "78eeef9c5762c6935cb6687702bb3d7f58fca2283bd09bc0b57866a24c7b8d24"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "191ac7b78c06de0fdf67e612d5527e40c22fad8e7fd5641e735ff3dfb3e9224d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fe398af4ccbbc7ef8c4c5a540d0846551395c835590f2e56ea27066399b6cc72"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "807942c287c264ad581d642417d828d6c5d7f0c8f6c1180659fcac2a85963a02"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "45ee3ef3c04cb6fbd5e48b0de9ca04f3d0628d31457a2fdce982d70d1d1933c1"
+    },
+    {
+      "path": "src/props.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f44d54d1c2abd036f45150711504fa94f747cfafa5a6b2c1e912346c418b3d25"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d037b7ca56801a51f42ab6e220f9df79befc8c5c180bc65f80c8a3c43f897101"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "19e6116edb78d6e24366b216a6df34f904f7cfefe3aebc1a2607c5c95c6afab3"
+    }
+  ]
+}

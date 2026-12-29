@@ -1,0 +1,80 @@
+{
+  "id": "n2itqfitdhkxnjx0qw8trf-sv",
+  "title": "Tree Fractal",
+  "description": "Canvas-based interactive generative art app. It shows a full-screen black canvas with fourfold radial neon branching/fractal \"tree\" patterns. Pointer/tap input grows the latest branch structure; when it becomes dense it fades and a new structure starts. Each interaction emits soft Tone.js synth notes that rise with branch depth. Built with React/Vite, a playable runtime wrapper, auto-start game state, no external assets, and mobile-safe full-screen touch/canvas handling.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/1dabfada71e3ba47081b6dd34bd66f382aaae507e5d6b0101de2201fbcece550",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "分形霓虹树",
+      "description": "一款基于画布的交互式生成艺术应用。在全屏黑色画布上呈现四重径向霓虹分形“树枝”图案，点击或轻触即可让最新的枝干结构不断生长；当枝桠变得繁密后便会渐隐，随后开启新的生长周期。每次交互都会触发柔和的合成器音符，音高随分形深度递增。应用基于 React 与 Vite 及自适应运行时打造，自动进入运行状态，无需外部素材，并针对移动端全屏触控体验进行了优化。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ツリー・フラクタル",
+      "description": "キャンバスベースのインタラクティブなジェネレーティブアートアプリ。全画面の漆黒キャンバスに、4方向に放射状に広がるネオン色のフラクタルツリー模様を描き出します。クリックやタップ操作で最新の枝が伸び、密度が高まるとフェードアウトして新たな構造が芽生えます。操作するたびに枝の深さに合わせて音階が上がる柔らかなTone.jsシンセ音が響きます。外部アセットなしのReact/Vite製で、自動開始対応のプレイ可能なランタイムラッパーとモバイルに優しい全画面タッチ操作を備えています。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "트리 프랙탈",
+      "description": "캔버스 기반의 인터랙티브 제너레이티브 아트 앱입니다. 전체 화면의 검은 캔버스 위에 4방향 방사형으로 뻗어 나가는 네온 빛 프랙탈 나무 패턴이 펼쳐집니다. 포인터나 터치 입력으로 가장 최근 가지를 자라게 할 수 있으며, 구조가 빽빽해지면 서서히 사라지고 새로운 형태가 시작됩니다. 상호작용할 때마다 가지 깊이에 따라 음정이 높아지는 부드러운 Tone.js 신스 음이 울립니다. 외부 에셋 없이 React/Vite로 제작되었으며, 자동 시작 런타임 래퍼와 모바일에 최적화된 전체 화면 터치 처리를 지원합니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Baum-Fraktal",
+      "description": "Eine interaktive Generative-Art-App auf Canvas-Basis. Auf einem bildschirmfüllenden schwarzen Hintergrund entfalten sich vierfach radial verzweigte Neon-Fraktalbaum-Muster. Per Klick oder Tippen wächst die aktuelle Aststruktur; wird sie zu dicht, verblasst sie und eine neue entsteht. Jede Interaktion erzeugt sanfte Tone.js-Synth-Töne, die mit der Verzweigungstiefe ansteigen. Entwickelt mit React/Vite, spielbarem Runtime-Wrapper, automatischem Start, ohne externe Assets und mit mobilfreundlicher Vollbild-Touch-Steuerung.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Fractale Arborescente",
+      "description": "Une application d'art génératif interactive sur canvas. Un canevas noir plein écran révèle des motifs d'arbres fractals néon à symétrie radiale quadruple. Un clic ou un toucher fait pousser la dernière ramification ; lorsqu'elle devient dense, elle s'estompe pour laisser place à une nouvelle structure. Chaque interaction émet de douces notes synthé Tone.js qui montent selon la profondeur des branches. Conçue avec React/Vite et un wrapper d'exécution à démarrage automatique, sans ressources externes et avec gestion tactile plein écran adaptée au mobile.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Фрактальное дерево",
+      "description": "Интерактивное приложение генеративного искусства на базе Canvas. На полноэкранном чёрном фоне расцветают четырёхлучевые радиальные неоновые фрактальные «деревья». Каждое нажатие выращивает текущую структуру ветвей; когда она становится густой, рисунок плавно тает и начинается новый. Взаимодействие сопровождается мягкими нотами синтезатора Tone.js, высота которых растёт с глубиной ветвления. Создано на React/Vite с автозапуском, без внешних ассетов и с адаптивным сенсорным управлением на весь экран.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Árbol Fractal",
+      "description": "Aplicación interactiva de arte generativo basada en canvas. Muestra un lienzo negro a pantalla completa con patrones radiales cuádruples de árboles fractales en neón. Al tocar o hacer clic crece la ramificación actual; cuando se vuelve densa se desvanece y comienza una nueva estructura. Cada interacción emite suaves notas sintetizadas con Tone.js que suben de tono según la profundidad de las ramas. Desarrollada con React/Vite, inicio automático, sin recursos externos y control táctil a pantalla completa apto para móviles.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Árvore Fractal",
+      "description": "Aplicativo interativo de arte generativa em canvas. Exibe uma tela preta em tela cheia com padrões radiais quádruplos de árvores fractais em neon. Toques ou cliques fazem os novos galhos crescerem; quando a estrutura fica densa, ela desaparece suavemente e outra começa. Cada interação emite notas suaves de sintetizador Tone.js que sobem conforme a profundidade dos galhos. Feito em React/Vite com inicialização automática, sem recursos externos e suporte completo a toque em tela cheia no celular.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Albero Frattale",
+      "description": "Un'app interattiva di arte generativa su canvas. Mostra una tela nera a schermo intero con motivi radiali quadrupli di alberi frattali al neon. Ogni tocco o clic fa crescere la ramificazione attuale; quando diventa fitta svanisce e nasce una nuova struttura. Ogni interazione produce dolci note synth Tone.js che salgono con la profondità dei rami. Sviluppata con React/Vite, avvio automatico, nessun asset esterno e gestione touch a schermo intero ottimizzata per mobile.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Fraktal Ağaç",
+      "description": "Canvas tabanlı etkileşimli bir üretken sanat uygulaması. Tam ekran siyah tuval üzerinde dört yönlü radyal neon dallanma ve fraktal ağaç desenleri sunar. Tıklama veya dokunma ile en son dal yapısı büyür; yoğunlaştığında solar ve yeni bir yapı başlar. Her etkileşim, dal derinliğiyle yükselen yumuşak Tone.js synth notaları çalar. Harici varlık olmadan React/Vite, otomatik başlayan oynanabilir çalışma zamanı sarmalayıcısı ve mobil uyumlu tam ekran dokunmatik kontrolle geliştirilmiştir.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

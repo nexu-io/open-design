@@ -1,0 +1,207 @@
+{
+  "id": "tpl-short-drama-9x16",
+  "name": "霓虹雨夜 · 9:16 都市悬疑短剧模板",
+  "description": "霓虹雨夜都市悬疑短剧：从一句话梗概自动拆解 3 幕分镜，串联 Nano Banana 3 关键帧、Seedance 2.0 竖屏视频、BytePlus TTS 中文对白与竖屏成片。",
+  "category": "short-drama",
+  "kind": "short-drama",
+  "aspectRatio": "9:16",
+  "author": "OpenTV",
+  "badge": "热门范例",
+  "estCost": "~$0.21",
+  "posterGradient": "linear-gradient(135deg, #09131f 0%, #122a40 48%, #3c1238 100%)",
+  "posterAccent": "#38bdf8",
+  "posterTag": "悬疑短剧",
+  "tags": [
+    "霓虹雨夜",
+    "短剧",
+    "悬疑",
+    "AI导演"
+  ],
+  "i18n": {
+    "en-US": {
+      "name": "Neon Rain · 9:16 Cyber Suspense Short Drama",
+      "description": "Break down a one-line premise into 3 vertical beats with Nano Banana 3 keyframes, Seedance 2.0 motion, BytePlus TTS dialogue, and a vertical final cut.",
+      "badge": "Popular",
+      "posterTag": "NOIR DRAMA",
+      "tags": [
+        "short-drama",
+        "ai-director",
+        "low-cost"
+      ]
+    }
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "nodes": [
+    {
+      "id": "n-premise",
+      "type": "text",
+      "position": {
+        "x": 80,
+        "y": 240
+      },
+      "data": {
+        "label": "剧情梗概",
+        "nodeType": "text",
+        "status": "idle",
+        "prompt": "霓虹雨夜，侦探林夜在天台接到神秘线人电话，必须在三分钟内赶到旧码头拦截加密芯片。",
+        "presets": {
+          "styleId": "style-cinematic-neon",
+          "paletteId": "palette-teal-amber",
+          "compositionId": "comp-vertical-rule-thirds"
+        }
+      }
+    },
+    {
+      "id": "n-char-linye",
+      "type": "image",
+      "position": {
+        "x": 80,
+        "y": -180
+      },
+      "data": {
+        "label": "角色三视图 · 林夜",
+        "nodeType": "image",
+        "role": "character",
+        "status": "idle",
+        "mode": "text-to-image",
+        "model": "google/nano-banana-3/text-to-image",
+        "aspectRatio": "16:9",
+        "prompt": "Character turnaround reference sheet (front view, side profile, back view) on clean neutral studio background, East Asian male detective Lin Ye in late 20s wearing dark black trench coat with upturned collar, subtle scar above right eyebrow, damp black hair, consistent proportions and outfit details, ultra detailed"
+      }
+    },
+    {
+      "id": "n-director",
+      "type": "director",
+      "position": {
+        "x": 560,
+        "y": 240
+      },
+      "data": {
+        "label": "AI 导演台",
+        "nodeType": "director",
+        "status": "idle",
+        "model": "deepseek-v4.1-flash",
+        "aspectRatio": "9:16",
+        "autoCreateWorkflow": true,
+        "prompt": "拆解为 3 个强冲突竖屏短剧镜头，保留林夜黑风衣角色一致性。"
+      }
+    },
+    {
+      "id": "n-keyframe-1",
+      "type": "image",
+      "position": {
+        "x": 1100,
+        "y": 80
+      },
+      "data": {
+        "label": "开场关键帧",
+        "nodeType": "image",
+        "status": "idle",
+        "mode": "image-to-image",
+        "model": "google/nano-banana-3/edit",
+        "aspectRatio": "9:16",
+        "prompt": "Vertical 9:16 cinematic film still, East Asian detective in black trench coat standing on wet neon rooftop in rain, teal and amber reflections, 35mm lens"
+      }
+    },
+    {
+      "id": "n-clip-1",
+      "type": "video",
+      "position": {
+        "x": 1510,
+        "y": 80
+      },
+      "data": {
+        "label": "分镜 1 视频",
+        "nodeType": "video",
+        "status": "idle",
+        "model": "doubao-seedance-2-0",
+        "aspectRatio": "9:16",
+        "resolution": "720p",
+        "durationSec": 5,
+        "prompt": "Slow dolly-in toward the detective as rain falls across neon lights."
+      }
+    },
+    {
+      "id": "n-tts-1",
+      "type": "audio",
+      "position": {
+        "x": 1510,
+        "y": 700
+      },
+      "data": {
+        "label": "角色对白配音",
+        "nodeType": "audio",
+        "status": "idle",
+        "model": "byteplus-tts-2",
+        "mode": "text-to-speech",
+        "voiceId": "zh_male_m191_uranus_bigtts",
+        "speakerVoice": "zh_male_m191_uranus_bigtts",
+        "audioTrackKind": "voiceover",
+        "dialogueText": "信号只有三十秒，告诉我芯片现在在谁手里。",
+        "prompt": "信号只有三十秒，告诉我芯片现在在谁手里。"
+      }
+    },
+    {
+      "id": "n-editor",
+      "type": "editor",
+      "position": {
+        "x": 2010,
+        "y": 200
+      },
+      "data": {
+        "label": "竖屏成片",
+        "nodeType": "editor",
+        "status": "idle",
+        "aspectRatio": "9:16",
+        "resolution": "1080p",
+        "fps": 24
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "source": "n-premise",
+      "target": "n-director"
+    },
+    {
+      "id": "e-char-dir",
+      "source": "n-char-linye",
+      "target": "n-director",
+      "sourceHandle": "out_image",
+      "targetHandle": "ref_image"
+    },
+    {
+      "id": "e-2",
+      "source": "n-director",
+      "target": "n-keyframe-1"
+    },
+    {
+      "id": "e-char-kf1",
+      "source": "n-char-linye",
+      "target": "n-keyframe-1",
+      "sourceHandle": "out_image",
+      "targetHandle": "ref_image"
+    },
+    {
+      "id": "e-3",
+      "source": "n-keyframe-1",
+      "target": "n-clip-1"
+    },
+    {
+      "id": "e-4",
+      "source": "n-director",
+      "target": "n-tts-1"
+    },
+    {
+      "id": "e-5",
+      "source": "n-clip-1",
+      "target": "n-editor"
+    },
+    {
+      "id": "e-6",
+      "source": "n-tts-1",
+      "target": "n-editor"
+    }
+  ]
+}

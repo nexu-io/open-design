@@ -1,0 +1,457 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script data-og-skin>
+/* 1-click remix adapter, same in every template that ships looks; the game itself is untouched.
+   ?skin=<id> reads the pictures below from skins/<id>/assets/ (a picture the look lacks stays the original),
+   and the Studio's remix panel is told when the game is ready, and can start it with og-start. */
+(function () {
+  var cfg = {"skins":["navy","garden","castle"],"files":["00.webp","01.webp","02.webp","03.webp","04.webp","05.webp","06.webp","07.webp","08.webp","09.webp","10.webp","11.webp","12.webp","13.webp","14.webp","15.webp"],"hero":{"file":"02.webp","name":"02","align":"bottom"},"params":[["lives",1,15,7],["fire",0.5,3,1],["enemy",0.5,2,1],["spawn",0.5,2,1]]};
+  var q = new URLSearchParams(location.search).get("skin");
+  var skin = q && cfg.skins.indexOf(q) >= 0 ? q : "";
+  window.OG_SKIN = skin; // the theme in play ("" for the original), for games that tone their scene by theme
+  var src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"), heroImages = [], fileImages = {};
+  if (skin || cfg.hero) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true, enumerable: src.enumerable, get: src.get,
+      set: function (value) {
+        var m = /^(\.\/)?assets\/([^\/?#]+)$/.exec(String(value));
+        // Remember the hero's picture objects, so a hero the player picks can be swapped into them.
+        if (m && cfg.hero && m[2] === cfg.hero.file && heroImages.indexOf(this) < 0) heroImages.push(this);
+        // Every listed picture is remembered too, so a theme drawn in the Studio can be swapped in live.
+        if (m && cfg.files.indexOf(m[2]) >= 0) { var list = fileImages[m[2]] = fileImages[m[2]] || []; if (list.indexOf(this) < 0) list.push(this); }
+        if (m && skin && cfg.files.indexOf(m[2]) >= 0) {
+          // If the look's copy fails, retry the original before the game's own onerror hears about it.
+          var img = this, original = String(value), gameOnError = img.onerror;
+          img.onerror = function () { img.onerror = gameOnError; src.set.call(img, original); };
+          value = (m[1] || "") + "skins/" + skin + "/assets/" + m[2];
+        }
+        src.set.call(this, value);
+      },
+    });
+    if (skin && cfg.keyart) document.write("<style>.keyart{background-image:url('skins/" + skin + "/assets/" + cfg.keyart + "')!important}</style>");
+  }
+  // Tunable numbers: the game reads OG_TUNE; the address carries the player's values on load (?speed=1.4),
+  // and the remix panel changes them live with og-tune, without restarting the round.
+  var tune = window.OG_TUNE = {};
+  (cfg.params || []).forEach(function (p) {
+    var v = parseFloat(new URLSearchParams(location.search).get(p[0]));
+    tune[p[0]] = isFinite(v) ? Math.min(p[2], Math.max(p[1], v)) : p[3];
+  });
+  if (parent === window) return;
+  // The remix panel sometimes loads this frame before it has a size; games that size their canvas from the
+  // window then start with NaN and stop. Start over once the frame has been laid out.
+  if (!innerWidth || !innerHeight) {
+    addEventListener("resize", function again() { if (innerWidth && innerHeight) { removeEventListener("resize", again); location.reload(); } });
+    return;
+  }
+  // The same can happen mid-game when the Studio lays the panel out again: the frame is 0×0 for a moment and the
+  // game's resize handler divides by zero. Such a resize never reaches the game; the next real size does.
+  addEventListener("resize", function (e) { if (!innerWidth || !innerHeight) e.stopImmediatePropagation(); }, true);
+  var tell = function (event, mode) { try { parent.postMessage({ type: "og-state", event: event, mode: mode }, "*"); } catch (e) {} };
+  var button = function () { var b = document.getElementById("start"); return b && !b.disabled && b.offsetParent !== null ? b : null; };
+  var started = false;
+  var markStarted = function () { if (!started) { started = true; tell("level_start", "play"); } };
+  addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#start")) markStarted(); }, true);
+  // The player's hero: fitted into the original picture's size (keeping its proportions) so the game draws it unstretched.
+  var heroTurn = 0;
+  var swapHero = function (url) {
+    var pic = new Image(), turn = ++heroTurn;
+    // The theme's own hero is a file under assets/; anything else (a preset, an upload, an AI drawing) is the
+    // player's. Games whose hero has several poses draw the player's one picture with code motion instead.
+    var own = String(url).split(/[?#]/)[0], tail = "assets/" + cfg.hero.file;
+    // The theme's own hero may come as "assets/x", "./assets/x" or a longer path ending in "/assets/x".
+    window.__ogHeroCustom = !(own === tail || own === "./" + tail || own.slice(-tail.length - 1) === "/" + tail);
+    pic.onload = function () {
+      if (turn !== heroTurn) return; // a later pick arrived first; it wins
+
+      heroImages.forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        // "fill" (a texture, like Stack the Moon's stone) covers the whole picture; otherwise proportions are kept.
+        var fill = cfg.hero.align === "fill", k = Math.min(w / pic.naturalWidth, h / pic.naturalHeight), dw = fill ? w : pic.naturalWidth * k, dh = fill ? h : pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, cfg.hero.align === "bottom" ? h - dh : (h - dh) / 2, dw, dh);
+        // A frame without its own origin cannot read the canvas back; then the picture goes in as it is.
+        try { src.set.call(img, c.toDataURL("image/png")); } catch (err) { src.set.call(img, url); }
+      });
+    };
+    src.set.call(pic, url); // not through the setter above, so the loader is never registered as a hero picture
+  };
+  // A picture of a drawn theme: fitted into the original picture's size so the game draws it where it drew the
+  // original. Backdrops fill that size ("cover"); cut-outs keep their proportions ("contain").
+  var fileTurn = {};
+  var swapFile = function (file, url, fit) {
+    var pic = new Image(), turn = fileTurn[file] = (fileTurn[file] || 0) + 1;
+    pic.onload = function () {
+      if (turn !== fileTurn[file]) return;
+      (fileImages[file] || []).forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var k = (fit === "cover" ? Math.max : Math.min)(w / pic.naturalWidth, h / pic.naturalHeight), dw = pic.naturalWidth * k, dh = pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        try { src.set.call(img, c.toDataURL(fit === "cover" ? "image/jpeg" : "image/png", 0.9)); } catch (err) { src.set.call(img, url); }
+      });
+      if (file === cfg.keyart) {
+        var style = document.getElementById("og-keyart") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "og-keyart" }));
+        style.textContent = ".keyart{background-image:url('" + String(url).replace(/'/g, "%27") + "')!important}";
+      }
+    };
+    // Set straight on the element, so this loader is never itself registered as a picture to replace.
+    src.set.call(pic, url);
+  };
+  var fileFor = function (name) { for (var i = 0; i < cfg.files.length; i++) if (cfg.files[i].replace(/\.[^.]+$/, "") === name) return cfg.files[i]; return ""; };
+  var heldByPanel = false, panelHold = false, startWanted = false;
+  var go = function () { if (started || panelHold) return; startWanted = false; if (window.__omGame) { window.__omGame.start(); markStarted(); } else if (button()) button().click(); };
+  // Let the game draw a couple of frames of its own first; starting before its first frame can stall its loop.
+  var later = function (fn) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(fn, 150); }); }); };
+  var running = function () { try { return ["playing", "play", "upgrade"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // Only a pause, never a finished round: resuming an ended game would replay its fall.
+  var pausedNow = function () { try { return ["paused", "pause"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // In Studio, grabbing a slider takes focus from the game, and these games pause themselves on blur.
+  // Players tune while they play: a number that arrives right after such a blur carries the game on.
+  // Any other blur (another window, a hidden tab) and the panel's own hold keep the game's pause.
+  var blurPaused = false;
+  addEventListener("blur", function (e) {
+    if (e.target !== window) return;
+    blurPaused = running() && !panelHold;
+    if (!blurPaused) return;
+    // The game's own blur pause focuses its menu button. Hiding that focused button on resume would pull focus
+    // into this frame, away from the slider, so the button is not focused for this one pause.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    setTimeout(function () { HTMLElement.prototype.focus = focus; }, 0);
+  }, true);
+  // Back in the game, a pause the player then chooses is theirs. (A game focusing its own pause menu is not that.)
+  addEventListener("focus", function (e) { if (e.target === window) blurPaused = false; }, true);
+  var carryOn = function () {
+    // Games without resume() toggle with pause(); pausedNow() makes sure that toggle resumes.
+    var go = typeof window.resume === "function" ? window.resume : typeof window.pause === "function" ? window.pause : null;
+    if (!blurPaused || panelHold || document.hidden || !pausedNow() || !go) return;
+    blurPaused = false;
+    // resume() may focus the canvas; that would pull focus back from the slider the player is using.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    try { go(); } finally { HTMLElement.prototype.focus = focus; }
+  };
+  addEventListener("message", function (e) {
+    var type = e.data && e.data.type;
+    // While the Agent edits a copy the panel asks the game to hold still; games with their own pause() follow.
+    // Some games' pause() toggles, and they pause themselves on blur: only pause a running game, only undo our own pause.
+    // A start asked for while the panel holds the game waits for og-resume.
+    if (type === "og-pause") { panelHold = true; if (!heldByPanel && running() && typeof window.pause === "function") { window.pause(); heldByPanel = !running(); } return; }
+    if (type === "og-resume") { panelHold = false; if (heldByPanel && !running()) (typeof window.resume === "function" ? window.resume : window.pause)(); heldByPanel = false; if (startWanted) later(go); return; }
+    if (type === "og-tune" && e.data.params && typeof e.data.params === "object") {
+      (cfg.params || []).forEach(function (p) {
+        var v = Number(e.data.params[p[0]]), old = tune[p[0]];
+        if (!isFinite(v)) return;
+        v = Math.min(p[2], Math.max(p[1], v));
+        if (v === old) return;
+        tune[p[0]] = v;
+        // Numbers a game only reads at the start of a round (a time limit) get the difference applied right away.
+        if (typeof window.__ogTuned === "function") window.__ogTuned(p[0], old, v);
+        carryOn();
+      });
+      return;
+    }
+    // A small frame of the game for the remix panel's theme card (null when the canvas cannot be read).
+    if (type === "og-snapshot") {
+      var shot = null, game = document.querySelector("canvas");
+      try {
+        var sw = Math.min(640, Math.max(64, e.data.width | 0 || 320)), sh = Math.min(360, Math.max(36, e.data.height | 0 || 180));
+        var sc = document.createElement("canvas"); sc.width = sw; sc.height = sh;
+        sc.getContext("2d").drawImage(game, 0, 0, sw, sh);
+        shot = sc.toDataURL("image/webp", 0.72);
+      } catch (err) {}
+      try { parent.postMessage({ type: "og-snapshot", id: e.data.id, src: shot }, "*"); } catch (err) {}
+      return;
+    }
+    if (type === "og-asset" && typeof e.data.src === "string" && e.data.name !== (cfg.hero && cfg.hero.name) && fileFor(e.data.name)) {
+      swapFile(fileFor(e.data.name), e.data.src, e.data.fit === "cover" ? "cover" : "contain");
+      return;
+    }
+    if (type === "og-asset" && cfg.hero && e.data.name === cfg.hero.name && typeof e.data.src === "string") {
+      swapHero(e.data.src);
+      // Picking a hero in the panel takes focus from the game, and these games pause themselves on blur;
+      // unless the panel holds the game, carry on so the player sees the new hero running.
+      if (!panelHold && started && pausedNow() && typeof window.resume === "function") window.resume();
+      return;
+    }
+    if (type !== "og-start" || started) return;
+    startWanted = true;
+    later(go);
+  });
+  var wait = setInterval(function () {
+    var game = window.__omGame, ready = document.readyState === "complete" && (game ? game.state().assetsReady >= 16 : button());
+    if (!ready) return;
+    clearInterval(wait);
+    var phase = game ? game.state().phase : "";
+    tell("ready", game ? (phase === "ready" ? "menu" : "play") : "menu");
+  }, 100);
+})();
+</script><link rel="icon" href="data:,"><title>Lane Turret</title><style>/* Standalone authored game artwork; independent of Studio chrome. */
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090f1c;touch-action:none}body{display:flex;align-items:center;justify-content:center}canvas{display:block;width:min(100vw,56.25vh);height:min(100vh,177.77778vw);width:min(100vw,56.25dvh);height:min(100dvh,177.77778vw);touch-action:none;user-select:none;image-rendering:pixelated}</style><script src="./sdk.js"></script></head><body><canvas aria-label="Lane Turret"></canvas><script type="module">
+import { killPoints, waveCleared, finalWave, runSelfTests } from "./logic.js";
+const META = { "id": "lane-turret", "title": "Lane Turret", "zh": "星港三线炮台", "hint": "左右拖动瞄准，拾取卡片后三选一升级", "enHint": "Drag to aim. Tap one of three upgrade cards." };
+const canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
+const zh = navigator.language.toLowerCase().startsWith('zh'), T = (a, b) => zh ? a : b;
+document.documentElement.lang = zh ? 'zh-CN' : 'en';
+document.title = T(META.zh, META.title);
+const W = 360, H = 640;
+let phase = 'ready', elapsed = 0, score = 0, last = 0, shake = 0, muted = false, audio = null, activePointer = null, px = 180, py = 520;
+// All artwork is local. Incomplete/failed image loads retain the playable canvas fallback.
+const art = Array.from({ length: 16 }, (_, i) => { const im = new Image(); im.src = './assets/' + String(i).padStart(2, '0') + '.webp'; return im; });
+let flash = 0;
+function sprite(i, x, y, w, h, alpha = 1) { const im = art[i]; if (!im.complete || !im.naturalWidth)
+    return false; c.save(); c.globalAlpha = alpha; c.imageSmoothingEnabled = META.id !== 'gate-legion' && META.id !== 'lane-turret'; c.drawImage(im, x, y, w, h); c.restore(); return true; }
+function tile(i, x, y, w, h, size = 96, offset = 0) { const im = art[i]; if (!im.complete || !im.naturalWidth)
+    return false; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); for (let yy = y - size + offset % size; yy < y + h; yy += size)
+    for (let xx = x; xx < x + w; xx += size)
+        c.drawImage(im, xx, yy, size, size); c.restore(); return true; }
+function impact(x, y, color = '#fff4b0', amount = 24) { burst(x, y, color, amount); flash = reduced ? 0 : .11; shake = reduced ? 0 : Math.max(shake, 4); }
+function tutorial(ms) { if (!(phase === 'ready' || phase === 'playing' && elapsed < 3))
+    return; let x = 180 + (reduced ? 0 : Math.sin(ms / 400) * 53); panel(36, 461, 288, 37, '#112236'); text(T(META.hint, META.enHint), 180, 485, 11, '#fff8d4'); if (!sprite(13, x - 18, 501, 48, 58))
+    text('☝', x, 540, 40); text('↔', 180, 548, 28, '#ffe49c'); }
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let particles = [], labels = [], result = '', hint = META.hint;
+function fit() { let d = Math.min(devicePixelRatio || 1, 2), r = canvas.getBoundingClientRect(); canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d); }
+addEventListener('resize', fit);
+fit();
+function wake() { if (!audio) {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (A)
+        try {
+            audio = new A();
+        }
+        catch { }
+} if (audio?.state === 'suspended')
+    audio.resume().catch(() => { }); }
+function tone(f = 520) { if (muted || !audio || audio.state !== 'running')
+    return; let o = audio.createOscillator(), g = audio.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, audio.currentTime); o.frequency.exponentialRampToValueAtTime(f * .5, audio.currentTime + .16); g.gain.setValueAtTime(.045, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .18); o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + .2); }
+function burst(x, y, color = '#ffe296', n = 14) { for (let i = 0; i < n; i++)
+    particles.push({ x, y, vx: (Math.random() - .5) * 170, vy: (Math.random() - .7) * 160, t: .65, color }); if (particles.length > 220)
+    particles.splice(0, particles.length - 220); }
+function pop(text, x = 180, y = 330, color = '#fff0a8') { labels.push({ text, x, y, color, t: 1 }); tone(); }
+function hit() { shake = reduced ? 0 : 10; flash = reduced ? 0 : .16; tone(130); }
+function end(win, text) { phase = win ? 'won' : 'lost'; result = text; activePointer = null; tone(win ? 780 : 140); }
+function start() { if (phase === 'ready')
+    phase = 'playing'; }
+function restart() { phase = 'ready'; elapsed = 0; score = 0; particles = []; labels = []; shake = 0; flash = 0; result = ''; activePointer = null; px = 180; py = 520; init(); }
+function rect(x, y, w, h, color) { c.fillStyle = color; c.fillRect(x, y, w, h); }
+function circle(x, y, r, color) { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+function text(s, x, y, size = 18, color = '#f8f5e7', align = 'center') { c.save(); c.fillStyle = color; c.font = `800 ${size}px system-ui,sans-serif`; c.textAlign = align; c.lineJoin = 'round'; c.strokeStyle = '#132131'; c.lineWidth = Math.max(2, size * .14); c.strokeText(s, x, y); c.fillText(s, x, y); c.restore(); }
+function panel(x, y, w, h, color = '#17243e') { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, 12); c.fill(); }
+function person(x, y, color = '#67c7ff', s = 1) { rect(x - 3 * s, y - 9 * s, 6 * s, 6 * s, '#ffe1b0'); rect(x - 5 * s, y - 3 * s, 10 * s, 9 * s, color); rect(x - 5 * s, y + 6 * s, 3 * s, 5 * s, color); rect(x + 2 * s, y + 6 * s, 3 * s, 5 * s, color); }
+function pointer(e) { let r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); if (activePointer !== null)
+    return; wake(); const p = pointer(e); if (p.x > 302 && p.y < 58) {
+    muted = !muted;
+    return;
+} if (phase === 'won' || phase === 'lost') {
+    if (p.y > 380 && p.y < 454) {
+        restart();
+        start();
+    }
+    return;
+} activePointer = e.pointerId; canvas.setPointerCapture(e.pointerId); px = p.x; py = p.y; start(); input(p, true); });
+canvas.addEventListener('pointermove', e => { if (e.pointerId !== activePointer)
+    return; let p = pointer(e); px = p.x; py = p.y; if (phase === 'playing')
+    input(p, false); });
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    canvas.addEventListener(event, e => { if (e.pointerId === activePointer)
+        activePointer = null; });
+const omPhase = () => phase === 'won' ? 'win' : phase === 'lost' ? 'loss' : phase;
+const omState = () => { const s = snapshot(); return { phase: omPhase(), running: phase === 'playing', tick: Math.round(elapsed * 60), score, elapsed: Number(elapsed.toFixed(2)), muted, assetsReady: art.filter(im => im.complete && im.naturalWidth).length, selfId: 'player-1', players: { 'player-1': { connected: true, x: px, z: 560 } }, ...s }; };
+window.__omGame = { getState: omState, state: omState, getStats: () => ({ tick: Math.round(elapsed * 60), score, phase: omPhase() }), start, restart, runSelfTests };
+function frame(ms) {
+    const dt = document.hidden ? 0 : Math.min(.033, Math.max(0, (ms - last) / 1000 || 0));
+    last = ms;
+    if (phase === 'playing') {
+        elapsed += dt;
+        update(dt);
+    }
+    c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    c.save();
+    if (shake > 0) {
+        c.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+        shake = Math.max(0, shake - dt * 28);
+    }
+    draw();
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.t -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 200 * dt;
+        if (p.t <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+        circle(p.x, p.y, 2, p.color);
+    }
+    for (let i = labels.length - 1; i >= 0; i--) {
+        let p = labels[i];
+        p.t -= dt;
+        p.y -= dt * 50;
+        text(p.text, p.x, p.y, 23 + Math.sin(Math.min(1, (1 - p.t) * 4) * Math.PI) * 8, p.color);
+        if (p.t <= 0)
+            labels.splice(i, 1);
+    }
+    c.restore();
+    if (flash > 0) {
+        c.save();
+        c.globalAlpha = Math.min(.38, flash * 2);
+        rect(0, 100, 360, 540, '#ffffff');
+        c.restore();
+        flash = Math.max(0, flash - dt);
+    }
+    panel(10, 10, 340, 48, '#101b2d');
+    sprite(12, 8, 7, 344, 55);
+    panel(24, 64, 312, 29, '#17283d');
+    text(T(META.zh, META.title), 22, 39, 16, '#ffffff', 'left');
+    text(muted ? T('静音', 'OFF') : T('声音', 'SND'), 325, 39, 12);
+    text(hud(), 180, 84, 16);
+    tutorial(ms);
+    if (phase === 'ready') {
+        panel(14, 565, 332, 58);
+        text(T('触摸即可开始', 'Touch to begin'), 180, 604, 14, '#8fe6bd');
+    }
+    if (phase === 'won' || phase === 'lost') {
+        rect(0, 100, 360, 540, '#06101fe8');
+        text(phase === 'won' ? T('挑战成功', 'SUCCESS') : T('挑战结束', 'RUN OVER'), 180, 270, 30);
+        text(result, 180, 320, 16);
+        text(T('得分 ', 'SCORE ') + score, 180, 354, 22, '#ffe299');
+        panel(65, 386, 230, 60, '#23745b');
+        text(T('再来一局 ↻', 'PLAY AGAIN ↻'), 180, 423, 21);
+    }
+    requestAnimationFrame(frame);
+}
+let explosions = [], turret, enemies, bullets, cards, choices, wave, waveTime, spawned, fire, health, power, rate, spread, kills, upgrades;
+window.__ogTuned = (id, o, n) => { if (id !== 'lives') return; if (phase === 'ready') health = n; else if (phase === 'playing') health = Math.max(1, health + n - o); };
+function init() { explosions = []; turret = 180; enemies = []; bullets = []; cards = []; choices = false; wave = 1; waveTime = 0; spawned = 0; fire = 0; health = OG_TUNE.lives; power = 1; rate = .23; spread = 1; kills = 0; upgrades = 0; }
+function input(p, down) { if (choices) {
+    if (down && p.y >= 270 && p.y <= 420) {
+        let i = Math.floor((p.x - 12) / 112);
+        if (i < 0 || i > 2)
+            return;
+        if (i === 0)
+            power++;
+        if (i === 1)
+            rate = Math.max(.075, rate * .78);
+        if (i === 2) {
+            spread = Math.min(5, spread + 1);
+            health = Math.min(Math.max(10, OG_TUNE.lives), health + 1);
+        }
+        choices = false;
+        upgrades++;
+        pop(T('升级完成', 'UPGRADED'));
+    }
+    return;
+} turret = Math.max(25, Math.min(335, p.x)); }
+function snapshot() { return { wave, health, kills, power, fireInterval: rate, spread, upgradeChoices: choices, upgrades, enemies: enemies.length, cards: cards.length }; }
+function hud() { return T('波次 ', 'WAVE ') + wave + '/10   ♥' + health + '   ' + T('击杀 ', 'KILLS ') + kills; }
+function update(dt) { for (const ex of explosions)
+    ex.t += dt; explosions = explosions.filter(ex => ex.t < .4); if (choices)
+    return; waveTime += dt; fire -= dt; while (spawned < 5 + wave && waveTime >= spawned * .42 / OG_TUNE.spawn) {
+    let lane = (spawned + wave) % 3;
+    enemies.push({ x: 60 + lane * 120, y: 100, hp: 1 + Math.floor(wave / 3), max: 1 + Math.floor(wave / 3), kind: spawned % 3, flash: 0, speed: 46 + wave * 4 });
+    spawned++;
+} if (fire <= 0) {
+    fire = rate / OG_TUNE.fire;
+    for (let i = 0; i < spread; i++)
+        bullets.push({ x: turret, y: 552, vx: (i - (spread - 1) / 2) * 70 });
+    tone(190);
+} for (let b of bullets) {
+    b.y -= 470 * dt;
+    b.x += b.vx * dt;
+} for (let e of enemies) {
+    e.flash = Math.max(0, (e.flash || 0) - dt);
+    e.y += e.speed * OG_TUNE.enemy * dt;
+    for (let b of bullets) {
+        if (b.y > -30 && Math.abs(b.x - e.x) < 21 && Math.abs(b.y - e.y) < 22) {
+            e.hp -= power;
+            e.flash = .1;
+            b.y = -100;
+            burst(e.x, e.y, '#88e0ff', 3);
+            if (e.hp <= 0)
+                break;
+        }
+    }
+    if (e.hp <= 0) {
+        kills++;
+        score += killPoints();
+        explosions.push({ x: e.x, y: e.y, t: 0 });
+        impact(e.x, e.y, '#ffe295', 22);
+        if (kills % 7 === 0)
+            cards.push({ x: e.x, y: e.y });
+        e.dead = true;
+    }
+    else if (e.y >= 548) {
+        health--;
+        e.dead = true;
+        hit();
+        if (health <= 0) {
+            end(false, T('防线失守 · 波次 ', 'Defense breached · wave ') + wave);
+            return;
+        }
+    }
+} enemies = enemies.filter(e => !e.dead); bullets = bullets.filter(b => b.y > -25 && b.x > -20 && b.x < 380); for (let card of cards) {
+    card.y += 125 * dt;
+    if (card.y > 515 && Math.abs(card.x - turret) < 48) {
+        card.dead = true;
+        choices = true;
+        pop(T('选择升级卡', 'CHOOSE AN UPGRADE'));
+    }
+    else if (card.y > 625)
+        card.dead = true;
+} cards = cards.filter(a => !a.dead); if (waveCleared(waveTime, spawned, wave, enemies.length)) {
+    if (finalWave(wave)) {
+        end(true, T('十波守住了星港', 'Starport defended: ten waves'));
+        return;
+    }
+    wave++;
+    waveTime = 0;
+    spawned = 0;
+    pop(T('新一波 ', 'WAVE ') + wave);
+} }
+function draw() { rect(0, 0, 360, 640, '#10172e'); tile(0, 0, 95, 360, 545, 180, elapsed * 12); for (let i = 0; i < 44; i++) {
+    const y = (i * 79 + elapsed * (i % 3 ? 22 : 45)) % 640;
+    rect((i * 83) % 360, y, i % 4 ? 1 : 2, 2, '#a3c7e5');
+} for (const x of [60, 180, 300]) {
+    rect(x - 47, 100, 94, 456, '#15233c9c');
+    for (let i = 0; i < 11; i++)
+        rect(x - 1, 100 + (i * 46 + elapsed * 25) % 445, 2, 14, '#43849a');
+} tile(1, 0, 559, 360, 81, 90); rect(0, 558, 360, 3, '#7cdbdf'); for (const e of enemies) {
+    const idx = 4 + (e.kind || 0), w = e.kind === 2 ? 53 : e.kind === 1 ? 49 : 41;
+    sprite(idx, e.x - w / 2, e.y - 22, w, 43);
+    if (e.flash > 0) {
+        c.save();
+        c.globalAlpha = e.flash * 5;
+        c.globalCompositeOperation = 'screen';
+        sprite(idx, e.x - w / 2, e.y - 22, w, 43);
+        c.restore();
+        circle(e.x, e.y, 9, '#ffffffe0');
+    }
+    rect(e.x - 18, e.y - 28, 36, 4, '#26334d');
+    rect(e.x - 18, e.y - 28, 36 * e.hp / e.max, 4, '#f3c37d');
+} for (const b of bullets) {
+    c.save();
+    c.shadowColor = '#a0fff1';
+    c.shadowBlur = 8;
+    rect(b.x - 2, b.y - 10, 4, 16, '#b0fff4');
+    c.restore();
+} for (const a of cards)
+    sprite(7, a.x - 17, a.y - 22, 34, 44); for (const ex of explosions) {
+    const frame = Math.min(3, Math.floor(ex.t / .1)), sz = 50 + frame * 12;
+    sprite(8 + frame, ex.x - sz / 2, ex.y - sz / 2, sz, sz);
+} if (window.__ogHeroCustom) sprite(2, turret - 32 - (spread > 1 ? 4 : 0), 536 - (spread > 1 ? 6 : 0), 64 + (spread > 1 ? 8 : 0), 74 + (spread > 1 ? 6 : 0)); else sprite(spread > 1 ? 3 : 2, turret - 32, 536, 64, 74); if (choices) {
+    rect(0, 100, 360, 540, '#091326ed');
+    text(T('选择一张升级卡', 'CHOOSE ONE UPGRADE'), 180, 235, 20);
+    const titles = [T('火力 +1', 'POWER +1'), T('射速 +28%', 'RATE +28%'), T('散射 + 修复', 'SPREAD + HP')];
+    for (let i = 0; i < 3; i++) {
+        panel(12 + i * 112, 270, 106, 150, ['#6a4867', '#355f76', '#426d5c'][i]);
+        sprite(7, 26 + i * 112, 277, 78, 106);
+        text(['✦', '»', '↟'][i], 65 + i * 112, 322, 32);
+        text(titles[i], 65 + i * 112, 365, 12);
+        text(T('点击选择', 'TAP'), 65 + i * 112, 402, 12, '#f8e8b9');
+    }
+} }
+init();
+requestAnimationFrame(frame);
+</script></body></html>

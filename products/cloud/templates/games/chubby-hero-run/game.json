@@ -1,0 +1,87 @@
+{
+  "id": "chubby-hero-run",
+  "title": "Chubby Hero Quest",
+  "description": "Join plucky Chubby Hero on a lively 3D adventure packed with bouncy platforms, coin trails, and cheeky monsters guarding every milestone.",
+  "genre": "platformer",
+  "style": "3d",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag or swipe to steer, jump across moving platforms, collect coins, and clear each adventure stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "胖奥的冒险",
+      "description": "魔性欢乐 3D 动作闯关胖奥的冒险：陪呆萌胖奥翻山越岭躲陷阱、拾金币打小怪，开启轻松解压的奇幻冒险之旅！",
+      "controls": "拖动或滑动控制胖奥移动与跳跃，躲开沿途机关小怪收集金币一路闯关。"
+    },
+    "ja": {
+      "title": "ぽっちゃりヒーローの冒険",
+      "description": "勇敢なチャビーヒーローと一緒に、弾力あるプラットフォーム、コインが散らばる道、そして各ステージを守るいたずら好きなモンスターたちが登場する、活気に満ちた3Dアドベンチャーへ出かけましょう！",
+      "controls": "ドラッグまたはスワイプして移動やジャンプを操作し、動くプラットフォームを飛び越えながらコインを集め、各ステージをクリアしよう。"
+    },
+    "ko": {
+      "title": "파운티 히어로의 모험",
+      "description": "대담한 팻히어로와 함께 튕기는 플랫폼, 금화가 가득한 길, 그리고 각 미션 지점을 지키고 있는 장난기 많은 몬스터들이 가득한 생동감 넘치는 3D 어드벤처를 떠나보세요!",
+      "controls": "드래그하거나 스와이프하여 이동과 점프를 조절하고, 움직이는 플랫폼을 뛰어넘으며 동전을 수집하여 각 레벨을 클리어하세요."
+    },
+    "de": {
+      "title": "Chubby Heroes Abenteuer",
+      "description": "Begleiten Sie den mutigen Chubby Hero auf eine lebhafte 3D-Abenteuerreise, die voller springfähiger Plattformen, Goldspuren sowie frechster Monster ist, die an jeder Etappe auf Sie warten.",
+      "controls": "Ziehen oder streichen Sie, um den Dicken Helden zu steuern, springen Sie über bewegliche Plattformen, sammeln Sie Münzen und meistern Sie so jede Abenteuerstufe."
+    },
+    "fr": {
+      "title": "L'Aventure de Chubby Hero",
+      "description": "Rejoignez le courageux Chubby Hero dans une aventure 3D pleine de plateformes élastiques, de pistes menant à des trésors et de monstres espiègles qui gardent chaque étape du chemin.",
+      "controls": "Faites glisser ou déplacez pour diriger le gros héros, sautez sur les plateformes en mouvement, collectez les pièces et passez chaque étape de l'aventure."
+    },
+    "ru": {
+      "title": "Приключения толстяка О",
+      "description": "Присоединяйтесь к смелому пухленькому герою в захватывающем 3D приключении, полном подпрыгивающих платформ, следов с монетами и дерзких монстров, охраняющих каждый этап пути.",
+      "controls": "Тяните или проводите пальцем, чтобы управлять движениями Пухлого Героя, прыгайте через движущиеся платформы, собирайте монеты и преодолевайте каждый этап приключения."
+    },
+    "es": {
+      "title": "La Aventura de Chubby Hero",
+      "description": "Únete al valiente Chubby Hero en una emocionante aventura en 3D llena de plataformas resbaladizas, rastros de monedas y monstruos traviesos que protegen cada etapa del camino.",
+      "controls": "Arrastra o desliza el control para guiar a Chubby Hero, salta sobre plataformas en movimiento, recoge monedas y supera cada etapa de la aventura."
+    },
+    "pt-br": {
+      "title": "A Aventura do Gordo Herói",
+      "description": "Junte-se ao corajoso Chubby Hero em uma aventura 3D cheia de plataformas saltitantes, trilhas repletas de moedas e monstros travessos guardando cada etapa do caminho.",
+      "controls": "Arraste ou deslize para controlar o movimento e os saltos do Chubby Hero, evite os obstáculos e monstros pelo caminho, colete moedas e complete cada fase da aventura."
+    },
+    "it": {
+      "title": "L'avventura di Chubby Hero",
+      "description": "Unisciti al coraggioso Chubby Hero in un’avventura 3D piena di piattaforme elastiche, tracce di monete e mostri birichini che sorvegliano ogni tappa del percorso.",
+      "controls": "Trascina o sfiora lo schermo per guidare il grassoccio eroe, salta sulle piattaforme in movimento, raccogli le monete e supera ogni livello dell’avventura."
+    },
+    "tr": {
+      "title": "Şişman Kahraman'ın Macerası",
+      "description": "Cesur ve sevimli Chubby Hero ile birlikte, zıplayan platformlar, para yolları ve her engeli koruyan yaramaz canavarların yer aldığı bu eğlenceli 3D maceraya katılın!",
+      "controls": "Hareket etmek için sürükleyin veya kaydırın, hareketli platformların üzerinden zıplayın, madeni paralar toplayın ve her macera aşamasını geçin."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-organizing-unpack",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

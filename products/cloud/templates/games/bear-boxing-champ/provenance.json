@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bear-boxing-champ",
+    "title": "Bear Boxing Champ"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "260ae845b0eadff85bee4e62f4ba7b3cd1df39c0f2d2e8c19dc1e7f029e26bad"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0dc959a6cdb59aa231d4df3644cdb2d8de8c6062b722bde14a56033f275e4c61"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5d2e169ca04162fb00ecc28d77eeda14abcf40141f0a53438db864a98c25cbb"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9b9458c5f5100009937ba62a1502be6b851a27f2cdadae9d96acba86a2a95007"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d3e73abb8baa19e34cd50df1eb4fc2c62dfc6a954a716291f9a1443a9d3a3a1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1823ef6f2935cbec03ab7f8b390f2bde71c45f3875397f234b69862cb277a36a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1692ce9cc354903010513d6cdc7f24aa6006d4217fb83cadb2c8d360f77a800f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d2f594a7faeea1893ec673a790ac2af1292b3e646c2ed82c62a62f3ec33bb53"
+    }
+  ]
+}

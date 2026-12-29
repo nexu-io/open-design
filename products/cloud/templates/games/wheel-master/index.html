@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10151e">
+  <meta name="description" content="Upgrade your wheel and smash through obstacles. Tap or swipe to play.">
+  <title>Wheel Master</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" data-phase="title">
+    <canvas id="track" aria-label="Wheel Master 3D course"></canvas>
+    <div class="grade" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+
+    <section id="garage" aria-labelledby="hero">
+      <div class="series"><span class="mark" aria-hidden="true"></span>Wheel Master Circuit</div>
+      <h1 id="hero">Wheel<span>Master</span></h1>
+      <p class="premise">Upgrade your wheel. Smash through steel.</p>
+
+      <div class="stage-card">
+        <div class="stage-index" aria-hidden="true"><strong id="stage-index">01</strong><span>/ 10</span></div>
+        <div class="stage-choice">
+          <label for="stage">Select stage</label>
+          <select id="stage" aria-describedby="briefing"></select>
+        </div>
+      </div>
+      <button class="primary" id="start" type="button"><span class="play-icon" aria-hidden="true"></span>Play</button>
+      <p class="briefing" id="briefing"></p>
+    </section>
+
+    <div id="garage-footer">
+      <p>Tap, swipe or use arrow keys</p>
+      <button class="quiet sound" type="button" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+    </div>
+
+    <header id="hud" hidden aria-label="Run stats">
+      <div class="stage-readout"><span id="run-index"></span><strong id="run-name"></strong></div>
+      <div class="score-readout"><span>Score</span><strong id="score">0</strong></div>
+      <div class="wheel-readout">
+        <div><span>Power</span><strong id="power">1</strong></div>
+        <div><span>Hull</span><strong id="hull" aria-label="3 hull remaining"><i></i><i></i><i></i></strong></div>
+      </div>
+    </header>
+
+    <div id="drive-panel" hidden>
+      <div class="run-progress">
+        <div><span>Course progress</span><span id="progress-text">0%</span></div>
+        <progress id="progress" max="100" value="0" aria-label="Course progress"></progress>
+      </div>
+      <div class="drive-actions">
+        <button class="quiet" id="pause" type="button">Pause</button>
+        <button class="boost" id="boost" type="button" disabled aria-label="Overdrive, 0 of 3 charge">
+          <span>Overdrive</span><span id="charge" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+      </div>
+      <p id="drive-hint" class="drive-hint"></p>
+    </div>
+
+    <section id="dialog" aria-labelledby="result-title" hidden>
+      <div class="dialog-inner">
+        <div id="result-stage" class="series"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-description"></p>
+        <dl id="result-stats">
+          <div><dt>Score</dt><dd id="final-score"></dd></div>
+          <div><dt>Best</dt><dd id="best"></dd></div>
+          <div><dt>Best combo</dt><dd id="final-combo"></dd></div>
+        </dl>
+        <button class="primary" id="result-action" type="button"></button>
+        <div class="dialog-links">
+          <button class="quiet" id="stages" type="button">Stage select</button>
+          <button class="quiet" id="retry" type="button">Restart</button>
+          <button class="quiet sound" type="button" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+    <p id="notice" role="status" hidden></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "village-defense",
+    "title": "Village Defense"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6cf64593da87700f8b82870a5e8a46975aa6910ee2ae5a4c24972e16435659df"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98fb95bbd54a9b4274704224b2d6df73c5d994a7801e24e290378655789224ad"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b7337b647c96dc7c9dc5a352863361c101587921710cdefb59196df160e7043f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f1a63ebff8ca657dafbabd3e0821e5b89aabf4fb1c6e970c557bc837450d7071"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d6972c7af6a1cb3a16998a269187bb26f155447a829682a5e2f12e31fe5735ba"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0717d050dbc794d19cf607c34db8c095b657991d85208819973a838d166f9cfd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "edb2c37f6e615a42d9f6e715952e8f9448f31e8395757a1640e69d4c7c220284"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f7a8022bd8c72fc777dfb9df87b24280a57ef2cf8a10212f0c90d6cfcd45c6ce"
+    }
+  ]
+}

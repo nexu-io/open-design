@@ -1,0 +1,41 @@
+/* Styled consistently with the rail's existing comment-load-failure block
+   (`.empty`/`.emptyFailed`): a compact, centered-text block rather than the
+   security banner's edge-to-edge `.notice` strip these previously reused. */
+.notice {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px 16px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--share-color-surface-alt);
+  color: var(--share-color-body);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+.notice[data-tone="alert"] {
+  background: #fdf1f1;
+  color: #c94e4e;
+}
+.text {
+  min-width: 0;
+}
+.action {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--share-radius-pill);
+  font-size: 12px;
+}
+.secondaryAction {
+  flex: none;
+  height: 28px;
+  padding: 0 4px;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+}

@@ -1,0 +1,295 @@
+/* Wave 2 monetization non-blocking strips (E21 wait-state & E22 returning-user) and template usage counters.
+ * Aligned with the shared Studio commercialization baseline (PR 1876 / PR 1936):
+ * borderless tonal surface, brand-green CTA outside campaigns, obsidian-violet surface + crisp white CTA during Year-End.
+ * Uses design-system --motion-* tokens exclusively — zero hardcoded colors. */
+
+.om-wave2-upsell-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8) var(--motion-space-12);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--motion-space-10) var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-inset);
+  color: var(--motion-text);
+}
+
+.om-wave2-upsell-strip[data-compact="true"] {
+  padding: var(--motion-space-8) var(--motion-space-12);
+  gap: var(--motion-space-6) var(--motion-space-10);
+}
+
+.om-wave2-upsell-strip[data-campaign="year-end"] {
+  background:
+    radial-gradient(
+      ellipse 88% 200% at 92% 50%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-violet) 15%, transparent) 48%,
+      transparent 82%
+    ),
+    var(--motion-yearend-arcade-ink-deep);
+  color: var(--motion-yearend-arcade-headline);
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 10%, var(--motion-inset)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-inset)) 100%
+  );
+  color: var(--motion-strong);
+}
+
+.om-wave2-upsell-strip[data-surface="returning"] {
+  max-width: 780px;
+  margin-inline: auto;
+  margin-top: var(--motion-space-10);
+}
+
+.om-wave2-upsell-strip[data-surface="wait"] {
+  margin-top: var(--motion-space-8);
+}
+
+.om-wave2-upsell-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.om-wave2-upsell-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--motion-creation-home-accent);
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-icon {
+  color: var(--motion-success);
+}
+
+.om-wave2-upsell-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.om-wave2-upsell-title-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.om-wave2-upsell-title {
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1.35;
+  color: var(--motion-strong);
+}
+
+.om-wave2-upsell-strip[data-compact="true"] .om-wave2-upsell-title {
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-title {
+  color: var(--motion-yearend-arcade-headline);
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-title {
+  color: var(--motion-strong);
+}
+
+.om-wave2-upsell-subtitle {
+  font-size: var(--motion-text-xs);
+  line-height: 1.4;
+  color: var(--motion-muted);
+}
+
+.om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-subtitle {
+  color: var(--motion-yearend-arcade-white);
+  opacity: 0.76;
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-subtitle {
+  color: var(--motion-muted);
+  opacity: 1;
+}
+
+.om-wave2-upsell-discount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 20px;
+  padding: 0 var(--motion-space-6);
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent);
+  color: var(--motion-yearend-arcade-badge-fg);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-discount {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
+  color: var(--motion-yearend-arcade-extrude-1);
+}
+
+.om-wave2-upsell-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-shrink: 0;
+}
+
+.om-wave2-upsell-strip .om-wave2-upsell-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-4);
+  height: 28px;
+  min-height: 28px;
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-creation-home-accent);
+  color: var(--motion-creation-home-accent-ink);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-wave2-upsell-strip .om-wave2-upsell-cta:hover,
+.om-wave2-upsell-strip .om-wave2-upsell-cta:focus-visible {
+  background: color-mix(in srgb, var(--motion-strong) 12%, var(--motion-creation-home-accent));
+  color: var(--motion-creation-home-accent-ink);
+}
+
+.om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta {
+  background: var(--motion-yearend-arcade-white);
+  color: var(--motion-yearend-arcade-ink-deep);
+}
+
+.om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:hover,
+.om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:focus-visible {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 12%, var(--motion-yearend-arcade-white));
+  color: var(--motion-yearend-arcade-ink-deep);
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:hover,
+:where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:focus-visible {
+  background: var(--motion-action-hover);
+  color: var(--motion-on-action);
+}
+
+.om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-dismiss {
+  color: var(--motion-yearend-arcade-white);
+  opacity: 0.72;
+}
+
+.om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-dismiss:hover {
+  color: var(--motion-yearend-arcade-white);
+  opacity: 1;
+}
+
+:where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-dismiss {
+  color: var(--motion-muted);
+  opacity: 1;
+}
+
+/* E22: Minimal bottom metadata row (never covers artwork) */
+.om-template-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  width: 100%;
+  min-width: 0;
+  padding: var(--motion-space-6) var(--od-space-2) 0;
+  box-sizing: border-box;
+}
+
+.om-template-card-meta-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.35;
+  color: var(--motion-text);
+  text-align: left;
+}
+
+.om-template-card-meta .om-home-design-title {
+  margin-top: 0;
+  font-size: var(--motion-text-sm);
+}
+
+.om-motion-template-meta {
+  padding: 0;
+  margin-bottom: var(--od-space-14);
+}
+
+.om-motion-template-meta > h3.om-template-card-meta-title {
+  margin: 0;
+  font-size: var(--motion-text-body);
+  color: var(--motion-strong);
+}
+
+.om-home-template-grid .om-home-template-card.om-hub-showcase-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: visible;
+  background: transparent;
+}
+
+.om-home-template-grid .om-home-template-card.om-hub-showcase-card .om-hub-showcase-media {
+  width: 100%;
+  border-radius: var(--motion-radius-lg);
+  overflow: hidden;
+}
+
+.om-template-usage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-2);
+  flex: none;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-regular);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--motion-dim);
+  white-space: nowrap;
+}
+
+.om-template-usage-badge > svg {
+  flex: none;
+  opacity: 0.72;
+}

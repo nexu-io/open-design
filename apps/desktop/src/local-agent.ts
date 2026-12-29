@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
-import { localChatDirectory, SafeJsonFile } from "@open-design/desktop-adapters";
-import { dialog, powerMonitor, powerSaveBlocker, type BrowserWindow, type Session } from "electron";
+import { localChatDirectory, retireLocalChats, sweepLocalChats, SafeJsonFile } from "@open-design/desktop-adapters";
+import * as electron from "electron";
+import type { BrowserWindow, Session } from "electron";
 import type { LocalStartInput, LocalTarget } from "@open-design/bridge-contract";
 import type { DesktopShellRuntime } from "./main.js";
 import type { Cloud, LocalEvent } from "./local-cloud.js";
@@ -56,7 +57,7 @@ export function confirmLocalQuit(win: BrowserWindow, runtime: DesktopShellRuntim
   if (!active.has(runtime)) return true;
   const text = zh ? copy.zh : copy.en;
   try {
-    return dialog.showMessageBoxSync(win, {
+    return electron.dialog.showMessageBoxSync(win, {
       message: text.quit, buttons: text.quitButtons, defaultId: 0, cancelId: 0, noLink: true,
     }) === 1;
   } catch { console.warn("Quit confirmation unavailable"); return false; }
@@ -93,7 +94,7 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
       existing.port = port;
       return existing.started;
     }
-    throw new CapabilityDenied("CONFLICT");
+    throw new CapabilityDenied("CONFLICT", existing.input.chatId !== input.chatId ? "localAgent.busy" : undefined);
   }
   const { account, workspace, hydration, profile, cloud } = port;
   const controller = new AbortController();
@@ -108,9 +109,10 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
   const suspend = () => { if (active.get(runtime) === item) void stopLocalAgent(runtime, true); };
   const detach = runtime.appScope.addCleanup(suspend);
   let blocker: number | undefined;
-  powerMonitor.on("suspend", suspend);
+  electron.powerMonitor.on("suspend", suspend);
   const changed = (_: unknown, cookie: Electron.Cookie) => { if (cookie.name === "om_session") stop(); };
   profile.cookies.on("changed", changed);
+  cloud.revoked?.addEventListener("abort", stop, { once: true });
   const timer = setInterval(() => {
     const { session, boot } = runtime.getState();
     if (session.phase !== "Active" || session.activeAccountId !== account || session.hydrationId !== hydration ||
@@ -119,16 +121,17 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
 
   async function execute(): Promise<void> {
     signal.throwIfAborted();
-    try { blocker = powerSaveBlocker.start("prevent-app-suspension"); }
+    try { blocker = electron.powerSaveBlocker.start("prevent-app-suspension"); }
     catch { console.warn("Automatic sleep prevention unavailable"); }
     await cloud.verify(signal);
     if (!port.valid() || signal.aborted) return denied();
     const cwd = await localChatDirectory(runtime.dataRootDir, account, workspace, input.chatId);
     if (!port.valid() || signal.aborted) return denied();
+    chatRecord(join(dirname(cwd), "chat.json")).writeIfMissing(input.chatId);
     const grant = await cloud.create(input, port.device);
     item.id = grant.turnId;
     if (signal.aborted) {
-      await cloud.finish("stopped", AbortSignal.timeout(1200));
+      if (!cloud.revoked?.aborted) await cloud.finish("stopped", AbortSignal.timeout(1200));
       return denied();
     }
     const turn = item.turn = new LocalTurn(driver, cwd, input, cloud, grant, event => {
@@ -143,16 +146,40 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
   }).finally(() => {
     controller.abort();
     clearInterval(timer);
-    powerMonitor.off("suspend", suspend);
+    electron.powerMonitor.off("suspend", suspend);
     if (blocker !== undefined) {
-      try { powerSaveBlocker.stop(blocker); }
+      try { electron.powerSaveBlocker.stop(blocker); }
       catch { console.warn("Could not release sleep blocker"); }
     }
     profile.cookies.off("changed", changed);
+    cloud.revoked?.removeEventListener("abort", stop);
     detach();
     active.delete(runtime);
   });
   return started.promise;
+}
+
+function chatRecord(filePath: string) {
+  return new SafeJsonFile({
+    filePath, schema: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
+    currentReaderVersion: 1, currentWriterVersion: 1, lockTimeoutMs: 0,
+  });
+}
+
+export async function forgetLocal(runtime: DesktopShellRuntime, account: string, chat?: { workspace: string; id: string }): Promise<void> {
+  const item = active.get(runtime);
+  if (item?.owner.account === account && (!chat || item.owner.workspace === chat.workspace && item.input.chatId === chat.id))
+    await stopLocalAgent(runtime);
+  await retireLocalChats(runtime.dataRootDir, account, chat);
+}
+
+export async function reconcileLocal(runtime: DesktopShellRuntime, port: LocalPort, signal: AbortSignal): Promise<void> {
+  await sweepLocalChats(runtime.dataRootDir, port.account, port.workspace, async (path, matches) => {
+    if (!port.valid() || signal.aborted) return;
+    const id = chatRecord(path).read()?.data;
+    if (id && matches(id) && await port.cloud.deleted(id, signal) && port.valid())
+      await forgetLocal(runtime, port.account, { workspace: port.workspace, id });
+  });
 }
 
 export function localActions(runtime: DesktopShellRuntime, port: LocalPort): {

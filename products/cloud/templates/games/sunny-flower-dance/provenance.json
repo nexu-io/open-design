@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sunny-flower-dance",
+    "title": "Groovy Sunflower"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "149081a0a7950b0e86d5f21c986d6acaf94660640342b31fb647bbbecff4566a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "450f0df8bab25b46c53a92096f04e2275daf0ccbae1943ec61a89413a61fb34d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b141998d344e3e64ee3a12579ea78d9232f37f8ce8c18cc443d59bd68e44e455"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "80198778ceeb42338757fca70166fc0b1a6577a73ff226ffbefc8ecfb1a38fdd"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0fcd6e26518ec4c27732e4c848ad160f49d2c9c0560ee0592205ef9849834a22"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6ace6d3cabc36bba6e2cc0d304e48c920ac2f6f97e7ac68e63c866bf2a715d66"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5a751bc16fef469ddb14f55f5a6b349c8d91542d3f8739f93ef21c8ef76d7c66"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aac160baa394af3aadab6b0a0cc3cff1fccf00641713f36715732c2bfb218769"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f28ead05100217498d0432674d74fd5109f9e04c0dc504496488531bbd2671df"
+    }
+  ]
+}

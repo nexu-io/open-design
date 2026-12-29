@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "roll-ball-home",
+    "title": "Roll Ball Home"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9093879c08eddd8c1f4c09ec27417b36f16f01dfe617c957f762b64de7561753"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "62d2c2fd47d0dc6798441812f95a9d46bdeb7f2f6cb55c5c1e23ef5cb07e4876"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5e0b67c4c4999455fde57e863289e902e6157bb6f71910219389996d778cf9d9"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a033118e693d27be06c71c2e10cf2cb7c8dc2752c3a0ea53ca18ee40fd572dd8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d36376b3d5e4016e2eada49f4118e34347ee9cb3d59175db66d3dc2647c62fa8"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "316c4d55e7d04a73087ab1840c119c8be1c4b4285643eadb717cf2ffc661263a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cb088b95b3d6e8b20e76601a198b8a63692771426240e4a23619581a429c9e4b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e3d0d44148c7f718a4fd9dc53f9d1e5b639c91a1d1175f22f2fd07d8837668d"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

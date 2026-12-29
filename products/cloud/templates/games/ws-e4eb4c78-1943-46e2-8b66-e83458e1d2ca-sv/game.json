@@ -1,0 +1,80 @@
+{
+  "id": "ws-e4eb4c78-1943-46e2-8b66-e83458e1d2ca-sv",
+  "title": "Critter Clash",
+  "description": "Critter Clash is a browser canvas arena fighter using uploaded animal images. Players choose from five critters or random select, then fight a randomly chosen rival in a 60-second round. Controls: A/D move, W jump, J light, K heavy, L block; touch buttons mirror inputs. Includes HUD health bars, timer, restart/select buttons, hit sparks, screen shake, AI opponent, and image-load placeholders. Bright arcade style with responsive layout.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/63cc6d8aed9b284564eda8187e958a785d84f017188861e96c7675214f0a1d96",
+  "entry": "index.html",
+  "controls": "A/D to move, W to jump, J light attack, K heavy attack, L to block, or use on-screen touch buttons.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "萌兽擂台战",
+      "description": "《萌兽擂台战》是一款基于浏览器画布打造的动物格斗竞技游戏。玩家可从五只小动物中任选或随机抽取角色，与随机匹配的对手展开 60 秒回合制对决。支持键盘 A/D 移动、W 跳跃、J 轻击、K 重击、L 格挡，并提供镜像触控按钮。游戏包含血条、倒计时、重开与选人按钮、打击火花、震屏特效、AI 对手及图片加载占位显示，整体采用明快街机风格与响应式布局。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "クリッター・クラッシュ",
+      "description": "『クリッター・クラッシュ』は、可愛い動物たちから1体を選んで戦うブラウザ向け2Dアリーナ格闘ゲームです。5種類のキャラクターまたはランダムから選び、AIのライバルと60秒間のラウンドで激突します。体力ゲージやタイマー、ヒットスパーク、画面揺れなど、明るいアーケードスタイルの演出が魅力です。",
+      "controls": "A/Dで移動、Wでジャンプ、Jで弱攻撃、Kで強攻撃、Lでガード（タッチボタンにも対応）。"
+    },
+    "ko": {
+      "title": "크리터 클래시",
+      "description": "크리터 클래시는 동물 캐릭터를 골라 60초 라운드 동안 AI 라이벌과 맞붙는 브라우저 캔버스 아레나 대전 게임입니다. 다섯 마리의 크리터 중 하나 또는 무작위 캐릭터를 선택해 싸울 수 있으며, 체력 바, 타이머, 타격 스파크, 화면 흔들림 효과가 어우러진 경쾌한 아케이드 스타일을 자랑합니다.",
+      "controls": "A/D 이동, W 점프, J 약공격, K 강공격, L 가드(터치 버튼도 동일하게 지원)."
+    },
+    "es": {
+      "title": "Critter Clash",
+      "description": "Critter Clash es un juego de lucha en arena para navegador protagonizado por animales. Elige entre cinco criaturas o selección aleatoria y enfréntate a un rival de IA en asaltos de 60 segundos. Luce un estilo arcade colorido con barras de vida, temporizador, chispas de impacto y vibración de pantalla.",
+      "controls": "A/D para moverte, W saltar, J golpe ligero, K golpe fuerte, L bloquear (o usa los botones táctiles)."
+    },
+    "fr": {
+      "title": "Critter Clash",
+      "description": "Critter Clash est un jeu de combat en arène sur navigateur mettant en scène des animaux. Choisissez parmi cinq créatures ou optez pour l'aléatoire et affrontez un rival contrôlé par l'IA pendant un round de 60 secondes. Style arcade vif avec barres de vie, chrono, étincelles d'impact et secousses d'écran.",
+      "controls": "A/D se déplacer, W sauter, J attaque légère, K attaque lourde, L bloquer (ou boutons tactiles)."
+    },
+    "de": {
+      "title": "Critter Clash",
+      "description": "Critter Clash ist ein Browser-Arena-Kampfspiel mit Tierkämpfern. Wähle aus fünf Kreaturen oder per Zufall und tritt in einer 60-Sekunden-Runde gegen einen KI-Rivalen an. Bunte Arcade-Optik mit Lebensbalken, Timer, Trefferfunken und Bildschirmwackeln sorgt für knackige Gefechte.",
+      "controls": "A/D bewegen, W springen, J leichter Angriff, K schwerer Angriff, L blocken (oder Touch-Tasten nutzen)."
+    },
+    "pt-br": {
+      "title": "Critter Clash",
+      "description": "Critter Clash é um jogo de luta em arena no navegador com personagens animais. Escolha entre cinco bichinhos ou seleção aleatória e enfrente um rival controlado por IA em uma rodada de 60 segundos. Visual arcade vibrante com barras de vida, cronômetro, faíscas de impacto e tremor de tela.",
+      "controls": "A/D para mover, W pular, J golpe leve, K golpe forte, L defender (ou use os botões na tela)."
+    },
+    "ru": {
+      "title": "Битва зверушек",
+      "description": "Critter Clash — браузерный аренный файтинг со зверушками. Выберите одного из пяти бойцов или случайного персонажа и сразитесь с ИИ-соперником в 60-секундном раунде. Яркий аркадный стиль дополняют полосы здоровья, таймер, искры от ударов и встряска экрана.",
+      "controls": "A/D — движение, W — прыжок, J — лёгкая атака, K — тяжёлая атака, L — блок (или сенсорные кнопки)."
+    },
+    "it": {
+      "title": "Critter Clash",
+      "description": "Critter Clash è un picchiaduro da arena su browser con combattenti animali. Scegli tra cinque creature o affidati alla selezione casuale e sfida un rivale IA in un round da 60 secondi. Stile arcade vivace con barre della vita, timer, scintille d'impatto e tremolio dello schermo.",
+      "controls": "A/D per muoverti, W saltare, J attacco leggero, K attacco pesante, L parata (o pulsanti touch)."
+    },
+    "tr": {
+      "title": "Critter Clash",
+      "description": "Critter Clash, hayvan dövüşçülerin yer aldığı bir tarayıcı arena dövüş oyunudur. Beş yaratıktan birini veya rastgele seçimi belirleyip 60 saniyelik rauntta yapay zeka rakibe karşı savaşın. Can barları, sayaç, vuruş kıvılcımları ve ekran sarsıntısıyla canlı bir arcade tarzı sunar.",
+      "controls": "A/D hareket, W zıplama, J hafif saldırı, K ağır saldırı, L blok (veya dokunmatik tuşlar)."
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "watermelon-merge-3d",
+    "title": "Mega Melon 3D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "55999e8e7556ab86fe37f59b2db7b02ed41a404f5ae62d026e0879353ae99fef"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7e8de55c3f0a0af6c4c8a07547c03e59edeb16ce238d0ac07a01127b7b03b9e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e86277f66057ffc3f28cb0451d987a4e404987a2b21d5c2477bd383da774f324"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84c4bfca32a1f899b125e6073edeb3102454f37012fc89577b88f761392a1cc4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "402e69e1495449d3756238671c0292c7460fe675127e8f2fd2e5ca8e43b58fb1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e974599c9f404998b8c93f797e25e4b5907936fed6fe345919b399c7f819ea17"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "106f5e7ef588fdc41ddb52ca67d99038ea58f4b1f0cbf3740cc6f1cd5e844d50"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffb0e35786ca068f75c5a986d112ff1ba9ebfbf1c9aaab2a38afb923c77a6e1b"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

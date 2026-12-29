@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090c25">
+  <title>Star Pop Party</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Star Pop Party">
+    <canvas id="playfield" aria-label="Star board. Use arrow keys to move and Enter to pop a group."
+      aria-describedby="play-help" tabindex="-1"></canvas>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <h1 id="game-title"><span>Star Pop</span> <span>Party</span></h1>
+        <p class="chinese-title" lang="zh-CN">一起消灭星星</p>
+      </div>
+      <div class="launch">
+        <div class="stage-heading">
+          <span id="stage-label">Choose a stage</span>
+          <span id="stage-name"></span>
+        </div>
+        <div id="stages" class="stages" role="group" aria-labelledby="stage-label"></div>
+        <button id="play" class="primary play" type="button">Play <i class="play-icon" aria-hidden="true"></i></button>
+        <p class="launch-hint">Tap matching stars in groups of two or more.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Stage status" hidden>
+      <div class="hud-heading">
+        <span id="level-number" class="level-number"></span>
+        <span id="level-name" class="level-name"></span>
+      </div>
+      <div class="score-row">
+        <div><span class="metric">Score</span><strong id="score">0</strong></div>
+        <div class="target"><span class="metric">Target</span><strong id="target"></strong></div>
+      </div>
+      <progress id="progress" aria-label="Progress toward stage target" value="0" max="1"></progress>
+      <div class="board-label"><span id="remaining"></span><span id="goal-status"></span></div>
+    </section>
+
+    <div id="toolbar" class="toolbar">
+      <button id="sound" class="quiet sound" type="button" aria-pressed="true"><i class="sound-icon" aria-hidden="true"></i><span>Sound on</span></button>
+      <button id="pause" class="quiet pause" type="button" hidden><i class="pause-icon" aria-hidden="true"></i>Pause</button>
+    </div>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-copy">
+        <div id="dialog-mark" class="dialog-mark" aria-hidden="true"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <div id="result-score" class="result-score" hidden></div>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="dialog-actions">
+          <button id="retry" class="quiet" type="button">Restart</button>
+          <button id="menu" class="quiet" type="button">Stage select</button>
+        </div>
+      </section>
+    </div>
+
+    <p id="play-help" class="sr-only">Pop larger groups for more points. Clear all stars for 500 bonus points. A stage ends when no matching groups remain.</p>
+    <output id="announcement" class="sr-only" aria-live="polite"></output>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

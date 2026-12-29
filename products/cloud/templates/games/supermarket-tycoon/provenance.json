@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "supermarket-tycoon",
+    "title": "Supermarket Tycoon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a1032f4b859ae49be48aa87c6cbb4a53c5baf22fae521797c595c6768b028013"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "80c1d51c3f6fd6cbaa3be0b807b5e3c0ae6c55551530e389c16138e6163df90e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cabb6e648529dc9eb4f60a4abc46ad78e3e4410fa85c8ba66f4be952b6eec0ee"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cdbfbf909f67635a5391947de6627c7ac227297a135c7af8831f646500f88a23"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2f4f67393cf25f0aeceb434b3f1a041b6a39801d025fc6f3e72949ab1621b641"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4c242a6a2a01b40127639d9c2f482d79bd1e87a4e52f980eb25b926bac9f6e63"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "76ec4406dab0eb6611e08e61af6ff74efa3edd9d8a05e2073c6a1fde3e2844dd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "324b59baecc3d8b63eec872abc49f50c2a797c61155e83ed991cde40e6e29fc2"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e2ff9857a6d4b7c2457445068a0cd34a884fc7a1e7abb4c3ba7e0b655f340c6"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

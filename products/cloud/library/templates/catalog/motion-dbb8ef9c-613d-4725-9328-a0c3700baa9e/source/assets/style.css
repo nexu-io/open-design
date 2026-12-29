@@ -1,0 +1,25 @@
+@font-face {
+  font-family: Inter;
+  src: url('Inter-variable-latin.woff2') format('woff2');
+  font-weight: 100 900;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #010207; }
+.canvas { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #010207; }
+.scene { position: absolute; inset: 0; opacity: 0; }
+#glass-art, #glass-flare { position: absolute; inset: 0; width: 1280px; height: 720px; }
+#glass-art { z-index: 0; }
+#glass-flare { z-index: 2; pointer-events: none; }
+.welcome {
+  position: absolute;
+  z-index: 1;
+  left: 170px;
+  top: 321px;
+  color: #f6f9ff;
+  font: 400 72px/1 Inter, Arial, sans-serif;
+  letter-spacing: -2.15px;
+  white-space: nowrap;
+  text-shadow: 0 0 8px rgba(178, 219, 255, .35);
+  transform-origin: left center;
+  transform: scaleX(.94);
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101326">
+  <title>Drift Speed Circuit</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Drift Speed Circuit">
+    <canvas id="track" aria-label="Race track. Hold to drift and release at the apex."></canvas>
+
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>DRIFT SPEED <strong>CIRCUIT</strong></span>
+    </header>
+
+    <section id="hud" class="hud" aria-label="Race dashboard" hidden>
+      <div class="race-data">
+        <div><span>COURSE</span><strong id="race-name"></strong></div>
+        <div><span>TIME LEFT</span><strong id="time"></strong></div>
+        <div><span>SCORE</span><strong id="score"></strong></div>
+      </div>
+      <div id="progress" class="track-progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="integrity" id="integrity" aria-label="Car integrity"><i></i><i></i><i></i><i></i></div>
+      <div class="telemetry">
+        <div class="speed"><strong id="speed">000</strong><span>KM/H</span></div>
+        <div class="timing">
+          <strong id="cue">FULL THROTTLE</strong>
+          <div class="timing-track" id="timing-track"><i class="timing-zone"></i><i class="timing-dot"></i></div>
+          <span id="cue-note">HOLD TO DRIFT</span>
+        </div>
+        <div class="combo"><strong id="combo">×0</strong><span>CHAIN</span></div>
+      </div>
+    </section>
+
+    <section class="title overlay" id="title-panel" aria-labelledby="title">
+      <p class="eyebrow"><i></i> SUNSET TOUR</p>
+      <h1 id="title">DRIFT<br>SPEED<span> CIRCUIT</span></h1>
+      <div class="course-picker">
+        <button id="prev" type="button" aria-label="Previous course"><span aria-hidden="true">‹</span></button>
+        <div aria-live="polite"><span id="course-no"></span><strong id="course-name"></strong><small id="course-info"></small></div>
+        <button id="next" type="button" aria-label="Next course"><span aria-hidden="true">›</span></button>
+      </div>
+      <button class="primary" id="play" type="button">PLAY <span aria-hidden="true">›</span></button>
+      <p class="help">Hold to drift <b>·</b> Release at the apex</p>
+    </section>
+
+    <section class="result overlay" id="result-panel" aria-labelledby="result-title" hidden>
+      <p class="eyebrow" id="result-kicker"></p>
+      <h2 id="result-title"></h2>
+      <p class="result-info" id="result-info"></p>
+      <button class="primary" type="button" id="result-action"></button>
+      <button class="secondary" type="button" id="result-other"></button>
+    </section>
+
+    <div class="utility">
+      <button type="button" id="sound" aria-pressed="true" aria-label="Sound on">SOUND ON</button>
+      <button type="button" id="pause" aria-label="Pause race" hidden>PAUSE <span aria-hidden="true">Ⅱ</span></button>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

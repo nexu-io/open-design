@@ -1,0 +1,79 @@
+{
+  "id": "immortal-cultivation-rpg",
+  "title": "Immortal Path RPG",
+  "description": "Cultivate spiritual energy, forge ancient artifacts, and battle demon realms in this fast-paced eastern fantasy idle RPG.",
+  "genre": "story",
+  "genreId": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to meditate, equip spiritual gear, unlock realm breakthroughs, and send your cultivator into auto-battles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "修了个仙",
+      "description": "国风修仙放置 RPG：打坐聚灵突破境界、炼丹锻宝挑战妖魔秘境，一路飞升证道。",
+      "controls": "点击修炼聚灵、装备法宝与功法，点击挑战关卡自动战斗并突破境界。"
+    },
+    "ja": {
+      "title": "修仙の道 RPG",
+      "description": "霊気を練り、古の法宝を鍛え、妖魔の秘境を制覇する爽快な東洋ファンタジー放置RPG。",
+      "controls": "タップで瞑想して霊力を集め、法宝や功法を装備してステージのオートバトルと境界突破に挑戦しよう。"
+    },
+    "ko": {
+      "title": "신선의 길 RPG",
+      "description": "영기를 수련하고 고대 보물을 단련해 요마 비경을 정복하는 쾌속 동양 판타지 방치형 RPG.",
+      "controls": "탭하여 수련하고 영보와 공법을 장착한 뒤 자동 전투 스테이지와 경지 돌파에 도전하세요."
+    },
+    "es": {
+      "title": "Sendero Inmortal RPG",
+      "description": "Cultiva energía espiritual, forja artefactos ancestrales y conquista reinos demoníacos en este ágil RPG idle de fantasía oriental.",
+      "controls": "Toca para meditar, equipa reliquias espirituales, desbloquea avances de reino y envía a tu cultivador a combates automáticos."
+    },
+    "fr": {
+      "title": "Voie Immortelle RPG",
+      "description": "Cultivez l'énergie spirituelle, forgez des artefacts anciens et affrontez les royaumes démoniaques dans ce RPG idle de fantasy orientale.",
+      "controls": "Touchez pour méditer, équipez vos reliques spirituelles, franchissez de nouveaux paliers et lancez des combats automatiques."
+    },
+    "de": {
+      "title": "Pfad der Unsterblichen RPG",
+      "description": "Sammle spirituelle Energie, schmiede antike Artefakte und bezwinge Dämonenreiche in diesem rasanten fernöstlichen Fantasy-Idle-RPG.",
+      "controls": "Tippe zum Meditieren, rüste Geisterausrüstung aus, schalte Reichsdurchbrüche frei und schicke deinen Kultivator in automatische Kämpfe."
+    },
+    "pt-br": {
+      "title": "Caminho Imortal RPG",
+      "description": "Cultive energia espiritual, forje artefatos antigos e vença reinos demoníacos neste ágil RPG idle de fantasia oriental.",
+      "controls": "Toque para meditar, equipe relíquias espirituais, desbloqueie avanços de reino e envie seu cultivador para batalhas automáticas."
+    },
+    "ru": {
+      "title": "Путь Бессмертного RPG",
+      "description": "Накапливайте духовную энергию, куйте древние артефакты и покоряйте царства демонов в динамичной восточной фэнтези Idle RPG.",
+      "controls": "Нажимайте для медитации, экипируйте духовные реликвии, прорывайтесь на новые уровни и отправляйте героя в автобои."
+    },
+    "it": {
+      "title": "Sentiero Immortale RPG",
+      "description": "Coltiva energia spirituale, forgia artefatti antichi e sfida regni demoniaci in questo dinamico RPG idle fantasy orientale.",
+      "controls": "Tocca per meditare, equipaggia reliquie spirituali, sblocca nuovi livelli di ascensione e manda il tuo coltivatore in battaglia automatica."
+    },
+    "tr": {
+      "title": "Ölümsüz Yol RPG",
+      "description": "Bu tempolu doğu fantastik idle RPG'sinde ruhsal enerji geliştirin, kadim eserler dövün ve iblis diyarlarını fethedin.",
+      "controls": "Meditasyon yapmak için dokunun, ruhsal ekipmanları kuşanın, seviye atlayın ve savaşçınızı otomatik savaşlara gönderin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-rpg-idle",
+    "format-anime"
+  ]
+}

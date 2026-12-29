@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pill-syringe-sort",
+    "title": "Pill & Syringe Sort"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2a35a3a62b4f533b59ba3bf61e48bdcd861541d8b9da9fcaed3a9fb6cb5d6b3f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4574a6e365fdca866bfd5fee775e987988009a9c5a4fa5689749687585dc4d2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df5f5621aed15a580b1511831251bff90cdccfd5073328ff0182fd36523833ac"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d2c2e8648a36dab247b1d50f960c969f9da355c913063e5a8567c3d67b8a157c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1be68c6e577b331472f9f17b0cb2207710c9bdc2d2fbb62f8962d0044c3327e2"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3725295d0e20a44fd5d94a32e543333cdcd5ddba84d3fa5ade508786050b9b0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "720ff31712db5265dd7cf4ebdcd1a3300b75ecf74267b1a1e3f5e4c6364008b3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e6ad492003795c1660b37c13cd71eb281f58be016392ba0317f88562ee80fbb4"
+    }
+  ]
+}

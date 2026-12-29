@@ -1,0 +1,98 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #f3f5ff;
+  background: #070615;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 49% 25%, #22143b, transparent 58%), radial-gradient(ellipse at bottom, #161334, #070615 72%);
+}
+[hidden] { display: none !important; }
+.cabinet {
+  position: relative;
+  isolation: isolate;
+  width: min(100vw, 56.25dvh);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  container-type: inline-size;
+  box-shadow: 0 0 0 1px #8974eb36, 0 0 65px #7751ed26, 0 25px 80px #0009;
+  -webkit-user-select: none;
+  user-select: none;
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:focus-visible, select:focus-visible { outline: 2px solid #9afff5; outline-offset: 3px; }
+.hud { position: absolute; inset: 2.8% 7.2% auto; pointer-events: none; }
+.readouts { display: flex; justify-content: space-between; align-items: start; }
+.readouts span, .eyebrow, .stage-picker label, .secondary {
+  font-size: clamp(9px, 2.45cqw, 12px);
+  letter-spacing: .18em;
+  font-weight: 760;
+  color: #aaa8d3;
+}
+.readouts strong { display: block; font-size: 6cqw; line-height: 1.08; font-variant-numeric: tabular-nums; text-shadow: 0 0 13px #8b8fff88; }
+.readouts .right { text-align: right; }
+#multiplier { color: #88ffec; }
+.goal { margin-top: 1.7%; height: 4px; background: #25214e; border-radius: 9px; overflow: hidden; }
+.goal i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #9066ff, #6effdf); transition: width 220ms ease-out; }
+.details { margin-top: 1.1%; }
+.details span { font-size: 2.35cqw; letter-spacing: .09em; }
+.deck { position: absolute; bottom: 1.4%; left: 7%; right: 7%; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.utility {
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  width: max(36px, 10cqw);
+  height: max(36px, 9cqw);
+  border: 0;
+  border-radius: 9px;
+  background: #1e1940;
+  color: #ddd8ff;
+}
+.utility:hover, .secondary:hover { background: #332758; }
+.pause-icon { width: 10px; height: 12px; border-inline: 3px solid currentColor; }
+.sound-icon { position: relative; width: 15px; height: 14px; background: currentColor; clip-path: polygon(0 34%, 28% 34%, 62% 0, 62% 100%, 28% 66%, 0 66%, 0 34%, 78% 34%, 78% 15%, 100% 36%, 100% 64%, 78% 85%, 78% 66%, 86% 58%, 86% 42%, 78% 34%); }
+#sound[aria-pressed="true"] .sound-icon { opacity: .42; }
+.balls { display: flex; gap: 8px; }
+.balls i { width: 8px; height: 8px; border-radius: 50%; background: #393357; }
+.balls .live { background: #a8fff3; box-shadow: 0 0 10px #55f8d9; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, #0a071eea 6%, #0b0826c9 53%, #0b082649 100%); pointer-events: none; }
+.panel { width: 82%; text-align: center; pointer-events: auto; }
+.emblem { position: relative; margin: 0 auto 5.5cqw; width: 18cqw; height: 13cqw; display: grid; place-items: center; }
+.emblem i { width: 10cqw; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 33% 24%, white, #b5fff7 12%, #63e4fc 34%, #a271ff 64%, #23175b 89%); box-shadow: 0 0 23px #a282ffad; }
+.emblem::after { content: ""; position: absolute; width: 100%; height: 43%; border: 1.5px solid #86ffeb; border-top-color: #a37dff78; border-radius: 50%; transform: rotate(-28deg); box-shadow: 0 0 10px #87ffe46b; }
+.eyebrow { color: #88fae9; display: flex; justify-content: center; align-items: center; gap: 10px; }
+.eyebrow i { width: 4px; height: 4px; background: currentColor; transform: rotate(45deg); }
+h1, h2 { margin: 3cqw 0 7cqw; font-weight: 950; line-height: .9; letter-spacing: -.065em; text-shadow: 0 0 32px #ab8dff74; }
+h1 { font-size: 15cqw; }
+h1 em { display: block; font-size: 17cqw; font-style: italic; letter-spacing: -.035em; margin-left: -.07em; color: #a6fff3; background: linear-gradient(#edfffc 14%, #71f9e8 51%, #519af8 91%); background-clip: text; -webkit-text-fill-color: transparent; }
+.stage-picker { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; min-height: 54px; margin-bottom: 3cqw; background: #1b1537e8; border-radius: 11px; }
+.stage-picker button { height: 44px; border: 0; background: transparent; color: #a6ffef; font-size: 28px; line-height: 1; border-radius: 8px; }
+.stage-picker button:hover { background: #392959; }
+.stage-picker label { display: grid; gap: 3px; padding: 5px 0; }
+select { width: 100%; text-align: center; border: 0; background: transparent; color: #f3efff; font-size: clamp(12px, 3.65cqw, 17px); font-weight: 780; letter-spacing: 0; cursor: pointer; appearance: none; }
+option { background: #211940; color: #fff; }
+.primary { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; min-height: 47px; height: 14cqw; border: 0; border-radius: 11px; background: linear-gradient(165deg, #c9fff2, #64e6e3 70%, #8ad7ff); box-shadow: inset 0 1px 0 #fff, 0 6px 0 #327fa6, 0 9px 25px #57ddf367; color: #101d35; font-weight: 950; letter-spacing: .14em; }
+.primary:hover { filter: brightness(1.13); }
+.primary:active { transform: translateY(2px); }
+.primary i { width: 11px; height: 12px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.instructions { margin: 5.5cqw 0 0; color: #c5bfdf; font-size: clamp(10px, 3cqw, 15px); }
+.instructions b { display: inline-block; vertical-align: middle; margin: 0 6px; width: 3px; height: 3px; border-radius: 50%; background: #86ffec; }
+h2 { font-size: 11cqw; margin-bottom: 4cqw; }
+.result p { color: #c5bfdf; margin: 0 0 7cqw; font-variant-numeric: tabular-nums; }
+.secondary { display: block; min-height: 40px; width: 100%; border: 0; border-radius: 8px; background: transparent; margin-top: 4cqw; }
+@media (max-height: 500px) {
+  .cabinet { width: min(100vw, 56.25dvh); }
+  .emblem { margin-bottom: 2cqw; }
+  h1 { margin-bottom: 4cqw; }
+  .stage-picker, .stage-picker button, .primary { min-height: 29px; height: 12cqw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal i { transition: none; }
+}

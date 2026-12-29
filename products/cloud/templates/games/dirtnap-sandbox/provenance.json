@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "dirtnap-sandbox",
+    "title": "Dirtnap | Sandbox"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a4c3a02dadedc0ddd1490e2cba36c11bfaec40ec18f0510cf49cdb9746d6a89"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98e3063edb9e7db327467329451c940a57f2aeb2b9c4a93d6268254fa2d29c08"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b90e5dda7bd007d5f61c6f8b79474158658326644a0d6b2119f8e7893316f6a3"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "36ca239ed5391926e20f183fde0907f2628efc7901a15a4dbdf79c78ad62715a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d23087b8e32e35b04615d11122b7b7893269ee078cbaafdb9d3fe3242b122625"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9539a33e8749ce22b6c8f335e363dcd4f430460ef4bf99866c24ba049f1887a8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c591a0e595a3b13299fb3d6d4b310e6af6c3b3a3f78dd32a8de29d0de71ec514"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

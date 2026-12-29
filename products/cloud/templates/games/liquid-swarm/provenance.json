@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "liquid-swarm",
+    "title": "Liquid Swarm"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6b64931f28c423c0bf3db8fbc7146be568a16279d7b29736a60df6213828987"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2b0545444fc28bc2ff177fcf3eab5cf935705467bd03dcbab7d3678a00193957"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "548f6f54951dfd7b48d366334a08c113201e3a316ef47efc058ba6a8617dada4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3fbf8d8a2cdab63297a16aaa1198715ef2dfbb4259e9ba579bd7644f3745412e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "05737b3c5e83f9e763d208c84927a5acc3f711ae8a1e58811f3b8536f0867639"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2399d6cc4df9c2624c5351005004fb089ea9a8f49c8dce63307aa46b5b3fcc20"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e487ea2898c420ae71290a3ad11debe7ab67286445e4533d28823f06c765d520"
+    }
+  ]
+}

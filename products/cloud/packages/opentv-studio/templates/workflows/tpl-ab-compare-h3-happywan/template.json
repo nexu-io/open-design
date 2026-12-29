@@ -1,0 +1,84 @@
+{
+  "id": "tpl-ab-compare-h3-happywan",
+  "name": "Seedance 2.0 vs HappyWan 同镜双模型对比模板",
+  "description": "同一张关键帧同时分叉到 Seedance 2.0 与 Alibaba HappyWan，一键 A/B 盲测动态表现与成本。",
+  "category": "commercial",
+  "kind": "video",
+  "aspectRatio": "9:16",
+  "author": "OpenTV",
+  "badge": "双模型对比",
+  "estCost": "~$0.30",
+  "posterGradient": "linear-gradient(135deg, #0b1918 0%, #11342e 52%, #1d4e38 100%)",
+  "posterAccent": "#34d399",
+  "posterTag": "模型盲测",
+  "tags": ["A/B对比", "Seedance 2.0", "HappyWan", "选型"],
+  "i18n": {
+    "en-US": {
+      "name": "Seedance 2.0 vs HappyWan · Side-by-Side Model Benchmark",
+      "description": "Fork the exact same keyframe into Seedance 2.0 and Alibaba HappyWan to compare motion quality and unit economics.",
+      "badge": "A/B Compare",
+      "posterTag": "A/B BENCHMARK",
+      "tags": ["benchmark", "seedance-2-0", "happywan"]
+    }
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "nodes": [
+    {
+      "id": "ab-prompt",
+      "type": "text",
+      "position": { "x": 80, "y": 420 },
+      "data": {
+        "label": "镜头创意描述",
+        "nodeType": "text",
+        "status": "idle",
+        "prompt": "Cyberpunk neon alley in heavy rain, glowing holographic signage reflecting on wet asphalt, dramatic camera push-in."
+      }
+    },
+    {
+      "id": "ab-keyframe",
+      "type": "image",
+      "position": { "x": 560, "y": 260 },
+      "data": {
+        "label": "基准关键帧",
+        "nodeType": "image",
+        "status": "idle",
+        "model": "google/nano-banana-3/text-to-image",
+        "aspectRatio": "9:16",
+        "prompt": "Vertical 9:16 cyberpunk alley in rain, glowing cyan and amber neon signs, wet pavement reflections, cinematic composition"
+      }
+    },
+    {
+      "id": "ab-h3",
+      "type": "video",
+      "position": { "x": 970, "y": 80 },
+      "data": {
+        "label": "方案 A · Seedance 2.0",
+        "nodeType": "video",
+        "status": "idle",
+        "model": "doubao-seedance-2-0",
+        "aspectRatio": "9:16",
+        "durationSec": 5,
+        "prompt": "Smooth cinematic dolly forward, shimmering neon rain puddles."
+      }
+    },
+    {
+      "id": "ab-happywan",
+      "type": "video",
+      "position": { "x": 970, "y": 700 },
+      "data": {
+        "label": "方案 B · HappyWan",
+        "nodeType": "video",
+        "status": "idle",
+        "model": "alibaba/happywan/image-to-video",
+        "aspectRatio": "9:16",
+        "durationSec": 5,
+        "prompt": "Smooth cinematic dolly forward, shimmering neon rain puddles."
+      }
+    }
+  ],
+  "edges": [
+    { "id": "abe-1", "source": "ab-prompt", "target": "ab-keyframe" },
+    { "id": "abe-2", "source": "ab-keyframe", "target": "ab-h3" },
+    { "id": "abe-3", "source": "ab-keyframe", "target": "ab-happywan" }
+  ]
+}

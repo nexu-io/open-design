@@ -1,0 +1,1168 @@
+<!doctype html>
+<!--
+  OpenDesign Desktop Splash
+  Embeds the OpenDesign startup wordmark WebGL reveal shader (1705x291 artwork),
+  adapted for light/dark themes and configured to play strictly once before
+  settling on the static wordmark.
+-->
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';"
+    />
+    <title>OpenDesign</title>
+    <style>
+      :root,
+      html[data-theme="light"] {
+        --sp-bg: #f8f8f6;
+        --sp-surface: #ffffff;
+        --sp-surface-subtle: #ededeb;
+        --sp-border: rgba(18, 22, 26, 0.11);
+        --sp-text: #1b1d1f;
+        --sp-muted: #727a82;
+        --sp-step: #9aa2a8;
+        --sp-track: rgba(18, 22, 26, 0.1);
+        --sp-fill: #007106;
+        --sp-cursor: #007106;
+        --sp-sweep-edge: #00a80b;
+        --sp-sweep-core: #58ff5e;
+        --sp-accent: #007106;
+        --sp-accent-ink: #ffffff;
+        --sp-accent-soft: rgba(0, 113, 6, 0.1);
+        --sp-danger: #dc2626;
+        --sp-danger-bg: #fef2f2;
+        --sp-danger-border: rgba(220, 38, 38, 0.28);
+      }
+
+      html[data-theme="dark"] {
+        --sp-bg: #141517;
+        --sp-surface: #1d1f22;
+        --sp-surface-subtle: #25282c;
+        --sp-border: rgba(255, 255, 255, 0.11);
+        --sp-text: #eef0ed;
+        --sp-muted: #8f969c;
+        --sp-step: #6e757b;
+        --sp-track: rgba(255, 255, 255, 0.1);
+        --sp-fill: #58ff5e;
+        --sp-cursor: #58ff5e;
+        --sp-sweep-edge: #2ee639;
+        --sp-sweep-core: #d4ffca;
+        --sp-accent: #007106;
+        --sp-accent-ink: #ffffff;
+        --sp-accent-soft: rgba(135, 234, 92, 0.14);
+        --sp-danger: #f87171;
+        --sp-danger-bg: rgba(220, 38, 38, 0.14);
+        --sp-danger-border: rgba(248, 113, 113, 0.32);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--sp-bg);
+        color: var(--sp-text);
+        font-family: "Albert Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        opacity: 1;
+        transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      body[data-leaving="true"] {
+        opacity: 0;
+      }
+
+      /* Invisible drag strip at top + quiet close button */
+      .om-drag-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 46px;
+        -webkit-app-region: drag;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 14px;
+        z-index: 20;
+      }
+
+      .om-close-btn {
+        -webkit-app-region: no-drag;
+        appearance: none;
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--sp-muted);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        font-size: 17px;
+        line-height: 1;
+        opacity: 0.4;
+        transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
+      }
+
+      .om-close-btn:hover {
+        opacity: 1;
+        background: var(--sp-surface-subtle);
+        color: var(--sp-text);
+      }
+
+      html[data-embedded="true"] .om-close-btn {
+        display: none;
+      }
+
+      /* Center stage: keeps the wordmark dead-center during boot */
+      .om-stage {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 0 32px;
+        transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      #splash-logo {
+        position: relative;
+        height: min(40px, 14vw);
+        width: auto;
+        aspect-ratio: 1705 / 291;
+        flex-shrink: 0;
+      }
+
+      #splash-logo canvas,
+      #splash-logo img {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      /* The WebGL canvas only carries the one-off reveal. Once it settles, the
+         vector artwork takes over so the wordmark stays sharp at any scale. */
+      #splash-logo img {
+        opacity: 0;
+        user-select: none;
+      }
+
+      /* Fade the vector in over the still-opaque canvas, then drop the canvas.
+         Fading both at once dips the wordmark to ~75% brightness mid-way. */
+      #splash-logo canvas {
+        transition-delay: 160ms;
+      }
+
+      html[data-logo-static="true"] #splash-logo img {
+        opacity: 1;
+      }
+
+      html[data-logo-static="true"] #splash-logo canvas {
+        opacity: 0;
+      }
+
+      /* Boot progress bar & step counter */
+      .boot-footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 54px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        pointer-events: none;
+        transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      body[data-mode="signin"] .boot-footer,
+      body[data-mode="error"] .boot-footer {
+        opacity: 0;
+        visibility: hidden;
+      }
+
+      .boot-progress {
+        position: relative;
+        width: 184px;
+        height: 2.5px;
+        border-radius: 999px;
+        background: var(--sp-track);
+        overflow: hidden;
+      }
+
+      .boot-progress-fill {
+        width: 38%;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--sp-fill);
+        opacity: 0.85;
+        transition: width 320ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      .boot-progress-fill[data-indeterminate="true"] {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 42%;
+        animation: od-progress-slide 1.35s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+        will-change: transform;
+      }
+
+      @keyframes od-progress-slide {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(260%);
+        }
+      }
+
+      .boot-stage {
+        color: var(--sp-muted);
+        font-size: 13px;
+        line-height: 1.4;
+        letter-spacing: 0.01em;
+        text-align: center;
+        transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      .boot-stage-step {
+        color: var(--sp-step);
+        font-variant-numeric: tabular-nums;
+        margin-right: 8px;
+      }
+
+      .boot-stage-step:empty {
+        display: none;
+      }
+
+      .boot-dots .dot {
+        display: inline-block;
+        animation: boot-dot 1.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+      }
+      .boot-dots .dot:nth-child(2) { animation-delay: 0.2s; }
+      .boot-dots .dot:nth-child(3) { animation-delay: 0.4s; }
+
+      body[data-mode="welcome"] .boot-dots {
+        display: none;
+      }
+
+      @keyframes boot-dot {
+        0%, 60%, 100% { opacity: 0.25; }
+        30% { opacity: 1; }
+      }
+
+      /* Integrated sign-in / error panels */
+      .om-panel {
+        width: min(440px, calc(100vw - 48px));
+        margin-top: 32px;
+        padding: 20px 22px;
+        border-radius: 16px;
+        border: 1px solid var(--sp-border);
+        background: var(--sp-surface);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+        display: none;
+        flex-direction: column;
+        gap: 14px;
+        -webkit-app-region: no-drag;
+      }
+
+      body[data-mode="signin"] .om-panel-signin {
+        display: flex;
+      }
+
+      body[data-mode="error"] .om-panel-error {
+        display: flex;
+      }
+
+      .om-panel-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .om-panel-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        color: var(--sp-text);
+      }
+
+      .om-panel-sub {
+        margin: 4px 0 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--sp-muted);
+      }
+
+      .om-pill {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--sp-accent-soft);
+        color: var(--sp-accent);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+
+      html[data-theme="dark"] .om-pill {
+        color: #87ea5c;
+      }
+
+      .om-auth-pending {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--sp-surface-subtle);
+        border: 1px solid var(--sp-border);
+        font-size: 12.5px;
+      }
+
+      .om-auth-pending[data-visible="true"] {
+        display: flex;
+      }
+
+      .om-auth-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: var(--sp-text);
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: var(--sp-surface);
+        border: 1px solid var(--sp-border);
+      }
+
+      .om-signin-error {
+        display: none;
+        margin: 0;
+        padding: 9px 12px;
+        border-radius: 10px;
+        background: var(--sp-danger-bg);
+        border: 1px solid var(--sp-danger-border);
+        color: var(--sp-danger);
+        font-size: 12.5px;
+        line-height: 1.45;
+      }
+
+      .om-signin-error[data-visible="true"] {
+        display: block;
+      }
+
+      .om-btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .om-btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 15px;
+        border-radius: 10px;
+        border: 1px solid var(--sp-border);
+        background: var(--sp-surface-subtle);
+        color: var(--sp-text);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        transition: opacity 140ms ease, background 140ms ease, border-color 140ms ease;
+      }
+
+      .om-btn:hover {
+        opacity: 0.92;
+      }
+
+      .om-btn:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
+      .om-btn-primary {
+        background: var(--sp-accent);
+        border-color: var(--sp-accent);
+        color: var(--sp-accent-ink);
+      }
+
+      .om-error-detail {
+        margin: 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--sp-danger-bg);
+        border: 1px solid var(--sp-danger-border);
+        color: var(--sp-danger);
+        font-size: 12.5px;
+        line-height: 1.5;
+        word-break: break-word;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        body,
+        .om-stage,
+        #splash-logo,
+        #splash-logo canvas,
+        #splash-logo img,
+        .boot-footer,
+        .boot-stage,
+        .boot-progress-fill,
+        .boot-dots .dot,
+        .om-panel {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body data-mode="booting">
+    <div class="om-drag-bar">
+      <button type="button" class="om-close-btn" id="close-splash-btn" aria-label="Close window">&times;</button>
+    </div>
+
+    <main class="om-stage" role="status" aria-live="polite">
+      <div id="splash-logo" role="img" aria-label="OpenDesign">
+        <canvas id="splash-canvas" aria-hidden="true"></canvas>
+        <img id="splash-logo-img" alt="" aria-hidden="true" draggable="false" />
+      </div>
+
+      <!-- Integrated OpenDesign Sign-In Panel -->
+      <section class="om-panel om-panel-signin" id="view-signin" aria-label="Sign in to OpenDesign">
+        <div class="om-panel-head">
+          <div>
+            <h1 class="om-panel-title" id="signin-title">Sign in to OpenDesign</h1>
+            <p class="om-panel-sub" id="signin-subtitle">
+              Connect your account for cloud AI models, live web deployment, and MCP sharing.
+            </p>
+          </div>
+          <span class="om-pill" id="signin-agents-pill" hidden></span>
+        </div>
+
+        <div class="om-auth-pending" id="signin-pending-box" data-visible="false">
+          <div>
+            <strong id="signin-pending-label">Complete sign-in in your browser…</strong>
+            <div class="om-panel-sub" style="margin-top: 2px;">Waiting for OAuth confirmation</div>
+          </div>
+          <span class="om-auth-code" id="signin-user-code" hidden></span>
+        </div>
+
+        <p class="om-signin-error" id="signin-error" data-visible="false"></p>
+
+        <div class="om-btn-row">
+          <button type="button" class="om-btn om-btn-primary" id="signin-start-btn">
+            Sign in with OpenDesign
+          </button>
+          <a class="om-btn" id="signin-browser-link" href="#" target="_blank" rel="noreferrer" hidden>
+            Open browser
+          </a>
+          <button type="button" class="om-btn" id="signin-cancel-btn" hidden>
+            Cancel
+          </button>
+          <button type="button" class="om-btn" id="continue-local-btn">
+            Continue locally
+          </button>
+        </div>
+      </section>
+
+      <!-- Startup Recovery Panel -->
+      <section class="om-panel om-panel-error" id="error-panel" aria-label="Startup error">
+        <h1 class="om-panel-title">Could not start OpenDesign</h1>
+        <p class="om-error-detail" id="error-detail">OpenDesign Cloud could not be reached.</p>
+        <div class="om-btn-row">
+          <button type="button" class="om-btn om-btn-primary" id="retry-btn">
+            Retry startup
+          </button>
+          <button type="button" class="om-btn" id="export-logs-btn">
+            Export logs
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <div class="boot-footer" id="boot-footer">
+      <div class="boot-progress" aria-hidden="true">
+        <div class="boot-progress-fill" id="boot-progress-fill" data-indeterminate="true" data-pct="0"></div>
+      </div>
+      <div class="boot-stage" id="boot-stage">
+        <span class="boot-stage-step" id="boot-stage-step"></span><span id="boot-stage-text">Connecting to OpenDesign Cloud</span><span class="boot-dots" aria-hidden="true"><span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></span>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embedded') === '1') {
+          document.documentElement.setAttribute('data-embedded', 'true');
+        }
+        const requestedTheme = params.get('theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const activeTheme = requestedTheme === 'light' || requestedTheme === 'dark'
+          ? requestedTheme
+          : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', activeTheme);
+
+        const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const logoHost = document.getElementById('splash-logo');
+        const logoCanvas = document.getElementById('splash-canvas');
+        const logoImg = document.getElementById('splash-logo-img');
+
+        // Exact OpenDesign 1705x291 wordmark artwork and WebGL reveal shader,
+        // adapted for light/dark themes and played strictly once per launch.
+        const LOGO_SVG_B64 = "PHN2ZyB3aWR0aD0iMTcwNSIgaGVpZ2h0PSIyOTEiIHZpZXdCb3g9IjAgMCAxNzA1IDI5MSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzEzODlfNTc0KSI+CjxwYXRoIGQ9Ik0xMDM0LjAxIDMwLjA5OTlDMTA1My4zNyAzMC4wOTk5IDEwNzAuMDggMzMuNzgzNiAxMDg0LjEzIDQxLjE1MUMxMDk4LjM1IDQ4LjUxODMgMTEwOS4zMSA1OS4wNTUzIDExMTcuMDIgNzIuNzYxOUMxMTI0LjkgODYuMjk3MyAxMTI4Ljg0IDEwMi4zMTcgMTEyOC44NCAxMjAuODIxQzExMjguODQgMTM5LjE1NCAxMTI0LjkgMTU1LjAwMiAxMTE3LjAyIDE2OC4zNjZDMTEwOS4zMSAxODEuNzMgMTA5OC4zNSAxOTIuMDEgMTA4NC4xMyAxOTkuMjA2QzEwNzAuMDggMjA2LjQwMiAxMDUzLjM3IDIxMCAxMDM0LjAxIDIxMEg5NjkuNzYxVjMwLjA5OTlIMTAzNC4wMVpNMTAzNC4wMSAxODQuNTU3QzEwNTQuNTcgMTg0LjU1NyAxMDcwLjMzIDE3OC45ODkgMTA4MS4zIDE2Ny44NTJDMTA5Mi40NCAxNTYuNTQ0IDEwOTggMTQwLjg2NyAxMDk4IDEyMC44MjFDMTA5OCAxMDAuNjA0IDEwOTIuNDQgODQuNjY5NiAxMDgxLjMgNzMuMDE4OUMxMDcwLjMzIDYxLjM2ODMgMTA1NC41NyA1NS41NDMgMTAzNC4wMSA1NS41NDNIMTAwMC4zNFYxODQuNTU3SDEwMzQuMDFaIiBmaWxsPSIjMjAyMDIwIi8+CjxwYXRoIGQ9Ik0xMjA4Ljc5IDIxMS43OTlDMTE5NS45NCAyMTEuNzk5IDExODQuNjMgMjA4Ljk3MiAxMTc0Ljg2IDIwMy4zMThDMTE2NS4yNyAxOTcuNjY0IDExNTcuNzMgMTg5Ljc4MyAxMTUyLjI1IDE3OS42NzRDMTE0Ni45NCAxNjkuNTY1IDExNDQuMjggMTU3LjkxNSAxMTQ0LjI4IDE0NC43MjJDMTE0NC4yOCAxMzIuMjE1IDExNDYuOTQgMTIxLjA3OCAxMTUyLjI1IDExMS4zMTJDMTE1Ny41NiAxMDEuNTQ2IDExNjQuOTMgOTMuODM2IDExNzQuMzUgODguMTgyQzExODMuNzcgODIuNTI4IDExOTQuNDggNzkuNzAxIDEyMDYuNDcgNzkuNzAxQzEyMTguNjQgNzkuNzAxIDEyMjkuMzUgODIuMzU2NiAxMjM4LjYgODcuNjY4QzEyNDcuODUgOTIuOTc5MyAxMjU1LjA1IDEwMC40MzIgMTI2MC4xOSAxMTAuMDI3QzEyNjUuNSAxMTkuNDUgMTI2OC4xNSAxMzAuNDE2IDEyNjguMTUgMTQyLjkyM0MxMjY4LjE1IDE0NC45NzkgMTI2OC4wNyAxNDcuMjA2IDEyNjcuOSAxNDkuNjA1QzEyNjcuNzMgMTUxLjgzMiAxMjY3LjQ3IDE1NC4yMzEgMTI2Ny4xMyAxNTYuODAxSDExNzUuNjNDMTE3Ni40OSAxNjIuNzk4IDExNzguMzggMTY4LjAyMyAxMTgxLjI5IDE3Mi40NzhDMTE4NC4zNyAxNzYuNzYxIDExODguMjMgMTgwLjEwMiAxMTkyLjg1IDE4Mi41MDFDMTE5Ny40OCAxODQuOSAxMjAyLjc5IDE4Ni4wOTkgMTIwOC43OSAxODYuMDk5QzEyMTUuOTggMTg2LjA5OSAxMjIyLjQxIDE4NC42NDMgMTIyOC4wNiAxODEuNzNDMTIzMy44OSAxNzguODE3IDEyMzcuOTEgMTc0Ljk2MiAxMjQwLjE0IDE3MC4xNjVMMTI2NS41OCAxNzguNjQ2QzEyNjAuNDQgMTg4LjkyNiAxMjUyLjgyIDE5Ny4wNjQgMTI0Mi43MSAyMDMuMDYxQzEyMzIuNiAyMDguODg2IDEyMjEuMjkgMjExLjc5OSAxMjA4Ljc5IDIxMS43OTlaTTEyMzYuNTQgMTMzLjE1N0MxMjM2LjM3IDEyNy44NDYgMTIzNC45MiAxMjMuMDQ4IDEyMzIuMTcgMTE4Ljc2NUMxMjI5LjQzIDExNC40ODIgMTIyNS44MyAxMTEuMTQxIDEyMjEuMzggMTA4Ljc0MkMxMjE2LjkzIDEwNi4xNzIgMTIxMS45NiAxMDQuODg3IDEyMDYuNDcgMTA0Ljg4N0MxMjAxLjY4IDEwNC44ODcgMTE5Ny4xNCAxMDYuMDg2IDExOTIuODUgMTA4LjQ4NUMxMTg4LjU3IDExMC44ODQgMTE4NC44OSAxMTQuMjI1IDExODEuOCAxMTguNTA4QzExNzguODkgMTIyLjYyIDExNzcgMTI3LjUwMyAxMTc2LjE1IDEzMy4xNTdIMTIzNi41NFoiIGZpbGw9IiMyMDIwMjAiLz4KPHBhdGggZD0iTTEzMDYuNzIgMTY4LjYyM0MxMzA3LjkyIDE3My40MiAxMzA5Ljk4IDE3Ny4xMDQgMTMxMi44OSAxNzkuNjc0QzEzMTUuOTcgMTgyLjI0NCAxMzE5LjMyIDE4NC4wNDMgMTMyMi45MSAxODUuMDcxQzEzMjYuNTEgMTg1LjkyOCAxMzI5Ljk0IDE4Ni4zNTYgMTMzMy4xOSAxODYuMzU2QzEzMzkuODggMTg2LjM1NiAxMzQ1LjEgMTg1LjA3MSAxMzQ4Ljg3IDE4Mi41MDFDMTM1Mi44MSAxNzkuNzYgMTM1NC43OCAxNzYuMzMzIDEzNTQuNzggMTcyLjIyMUMxMzU0Ljc4IDE2OC43OTQgMTM1My41IDE2Ni4xMzkgMTM1MC45MyAxNjQuMjU0QzEzNDguMzYgMTYyLjM2OSAxMzQ1LjAyIDE2MC45MTMgMTM0MC45IDE1OS44ODVDMTMzNi45NiAxNTguNjg2IDEzMzIuODUgMTU3LjQ4NiAxMzI4LjU3IDE1Ni4yODdDMTMyMy45NCAxNTUuMDg4IDEzMTguOTcgMTUzLjcxNyAxMzEzLjY2IDE1Mi4xNzVDMTMwOC41MiAxNTAuNjMzIDEzMDMuNjQgMTQ4LjQ5MSAxMjk5LjAxIDE0NS43NUMxMjk0LjM5IDE0My4wMDkgMTI5MC42MiAxMzkuNDk2IDEyODcuNyAxMzUuMjEzQzEyODQuNzkgMTMwLjkzIDEyODMuMzQgMTI1LjYxOCAxMjgzLjM0IDExOS4yNzlDMTI4My4zNCAxMTEuMjI2IDEyODUuNTYgMTA0LjI4NyAxMjkwLjAyIDk4LjQ2MkMxMjk0LjQ3IDkyLjQ2NTMgMTMwMC41NSA4Ny44MzkzIDEzMDguMjYgODQuNTg0QzEzMTUuOTcgODEuMzI4NiAxMzI0LjYzIDc5LjcwMSAxMzM0LjIyIDc5LjcwMUMxMzQ1LjcgNzkuNzAxIDEzNTUuNjQgODIuMDk5NiAxMzY0LjAzIDg2Ljg5N0MxMzcyLjQzIDkxLjY5NDMgMTM3OC41MSA5OC43MTkgMTM4Mi4yOCAxMDcuOTcxTDEzNTYuODQgMTE2LjE5NUMxMzU1LjY0IDExMy43OTYgMTM1My44NCAxMTEuNzQgMTM1MS40NCAxMTAuMDI3QzEzNDkuMjEgMTA4LjMxNCAxMzQ2LjQ3IDEwNy4xMTQgMTM0My4yMiAxMDYuNDI5QzEzNDAuMTMgMTA1LjU3MiAxMzM2Ljk2IDEwNS4xNDQgMTMzMy43MSAxMDUuMTQ0QzEzMjguMjMgMTA1LjE0NCAxMzIzLjYgMTA2LjI1OCAxMzE5LjgzIDEwOC40ODVDMTMxNi4wNiAxMTAuNzEyIDEzMTQuMTggMTEzLjg4MiAxMzE0LjE4IDExNy45OTRDMTMxNC4xOCAxMjAuMDUgMTMxNC43OCAxMjEuODQ5IDEzMTUuOTcgMTIzLjM5MUMxMzE3LjM1IDEyNC45MzMgMTMxOS4xNCAxMjYuMjE4IDEzMjEuMzcgMTI3LjI0NkMxMzIzLjYgMTI4LjEwMyAxMzI2LjI1IDEyOC45NTkgMTMyOS4zNCAxMjkuODE2QzEzMzIuNDIgMTMwLjUwMSAxMzM1LjY4IDEzMS4zNTggMTMzOS4xIDEzMi4zODZDMTM0NC41OSAxMzMuOTI4IDEzNDkuOTggMTM1LjY0MSAxMzU1LjMgMTM3LjUyNkMxMzYwLjc4IDEzOS4yMzkgMTM2NS43NSAxNDEuNDY3IDEzNzAuMiAxNDQuMjA4QzEzNzQuODMgMTQ2Ljk0OSAxMzc4LjQzIDE1MC41NDcgMTM4MSAxNTUuMDAyQzEzODMuNzQgMTU5LjQ1NyAxMzg1LjI4IDE2NS4xMTEgMTM4NS42MiAxNzEuOTY0QzEzODUuNjIgMTc5LjMzMSAxMzgzLjQ4IDE4Ni4wOTkgMTM3OS4yIDE5Mi4yNjdDMTM3NC45MSAxOTguMjY0IDEzNjguNzUgMjAzLjA2MSAxMzYwLjY5IDIwNi42NTlDMTM1Mi44MSAyMTAuMDg2IDEzNDMuMzkgMjExLjc5OSAxMzMyLjQyIDIxMS43OTlDMTMxOS43NCAyMTEuNzk5IDEzMDguODYgMjA5LjA1OCAxMjk5Ljc4IDIwMy41NzVDMTI5MC43IDE5OC4wOTIgMTI4NC41NCAxODkuMjY5IDEyODEuMjggMTc3LjEwNEwxMzA2LjcyIDE2OC42MjNaIiBmaWxsPSIjMjAyMDIwIi8+CjxwYXRoIGQ9Ik0xNTUzLjI4IDgxLjVIMTU3OS40OVYxOTAuNzI1QzE1NzkuNDkgMjA1LjI4OCAxNTc1LjkgMjE3Ljc5NiAxNTY4LjcgMjI4LjI0N0MxNTYxLjUgMjM4Ljg3IDE1NTEuMTQgMjQ3LjAwOCAxNTM3LjYgMjUyLjY2MkMxNTI0LjA3IDI1OC40ODcgMTUwNy43OSAyNjEuNCAxNDg4Ljc3IDI2MS40TDE0ODQuNCAyMzYuNDcxQzE1MDUuOTkgMjM1Ljk1NyAxNTIyLjM2IDIzMS44NDUgMTUzMy40OSAyMjQuMTM1QzE1NDQuOCAyMTYuNDI1IDE1NTAuNDUgMjA1LjM3NCAxNTUwLjQ1IDE5MC45ODJWMTkwLjcyNUgxNTUzLjc5QzE1NDkuODUgMTk2LjU1IDE1NDQuMTEgMjAxLjUxOSAxNTM2LjU4IDIwNS42MzFDMTUyOS4yMSAyMDkuNzQzIDE1MjAuMzggMjExLjc5OSAxNTEwLjEgMjExLjc5OUMxNDk4LjggMjExLjc5OSAxNDg4Ljc3IDIwOS4wNTggMTQ4MC4wNCAyMDMuNTc1QzE0NzEuMyAxOTguMDkyIDE0NjQuNDQgMTkwLjM4MiAxNDU5LjQ4IDE4MC40NDVDMTQ1NC42OCAxNzAuNTA4IDE0NTIuMjggMTU4Ljk0MyAxNDUyLjI4IDE0NS43NUMxNDUyLjI4IDEzMi41NTcgMTQ1NC42OCAxMjAuOTkyIDE0NTkuNDggMTExLjA1NUMxNDY0LjQ0IDEwMS4xMTggMTQ3MS4zIDkzLjQwNzYgMTQ4MC4wNCA4Ny45MjVDMTQ4OC43NyA4Mi40NDIzIDE0OTguOCA3OS43MDEgMTUxMC4xIDc5LjcwMUMxNTE2LjQ0IDc5LjcwMSAxNTIyLjE4IDgwLjU1NzYgMTUyNy4zMiA4Mi4yNzFDMTUzMi42NCA4My44MTMgMTUzNy4yNiA4NS45NTQ2IDE1NDEuMiA4OC42OTZDMTU0NS4zMSA5MS4yNjYgMTU0OC42NSA5NC4xNzg2IDE1NTEuMjIgOTcuNDM0TDE1NTMuMjggODEuNVpNMTQ4My4zOCAxNDUuNzVDMTQ4My4zOCAxNTcuNTcyIDE0ODYuNDYgMTY3LjE2NyAxNDkyLjYzIDE3NC41MzRDMTQ5OC44IDE4MS45MDEgMTUwNy4wMiAxODUuNTg1IDE1MTcuMyAxODUuNTg1QzE1MjMuMyAxODUuNTg1IDE1MjguNzggMTg0LjA0MyAxNTMzLjc1IDE4MC45NTlDMTUzOC43MiAxNzcuNzA0IDE1NDIuNzQgMTczLjA3OCAxNTQ1LjgzIDE2Ny4wODFDMTU0OC45MSAxNjEuMDg0IDE1NTAuNDUgMTUzLjk3NCAxNTUwLjQ1IDE0NS43NUMxNTUwLjQ1IDEzNy4xODMgMTU0OC45MSAxMjkuOTg3IDE1NDUuODMgMTI0LjE2MkMxNTQyLjc0IDExOC4xNjUgMTUzOC42MyAxMTMuNjI1IDE1MzMuNDkgMTEwLjU0MUMxNTI4LjUyIDEwNy40NTcgMTUyMy4xMyAxMDUuOTE1IDE1MTcuMyAxMDUuOTE1QzE1MDcuMDIgMTA1LjkxNSAxNDk4LjggMTA5LjU5OSAxNDkyLjYzIDExNi45NjZDMTQ4Ni40NiAxMjQuMTYyIDE0ODMuMzggMTMzLjc1NyAxNDgzLjM4IDE0NS43NVoiIGZpbGw9IiMyMDIwMjAiLz4KPHBhdGggZD0iTTE0MDQuMzMgODEuNUgxNDMzLjM3VjIxMEgxNDA0LjMzVjgxLjVaTTE0MTguOTggNjEuOTY4QzE0MTMuNjcgNjEuOTY4IDE0MDkuMjEgNjAuMTY5IDE0MDUuNjIgNTYuNTcxQzE0MDIuMDIgNTIuOTczIDE0MDAuMjIgNDguNjg5NiAxNDAwLjIyIDQzLjcyMUMxNDAwLjIyIDM4LjQwOTYgMTQwMi4wMiAzMy45NTUgMTQwNS42MiAzMC4zNTdDMTQwOS4yMSAyNi43NTkgMTQxMy42NyAyNC45NiAxNDE4Ljk4IDI0Ljk2QzE0MjQuMTIgMjQuOTYgMTQyOC40OSAyNi43NTkgMTQzMi4wOSAzMC4zNTdDMTQzNS42OCAzMy45NTUgMTQzNy40OCAzOC40MDk2IDE0MzcuNDggNDMuNzIxQzE0MzcuNDggNDguNjg5NiAxNDM1LjY4IDUyLjk3MyAxNDMyLjA5IDU2LjU3MUMxNDI4LjQ5IDYwLjE2OSAxNDI0LjEyIDYxLjk2OCAxNDE4Ljk4IDYxLjk2OFoiIGZpbGw9IiMyMDIwMjAiLz4KPHBhdGggZD0iTTE1OTMuMjIgODEuNUgxNjE5LjQzTDE2MjEuNDkgOTQuMDkzQzE2MjUuNzcgODkuNjM4MyAxNjMwLjgzIDg2LjEyNiAxNjM2LjY1IDgzLjU1NkMxNjQyLjY1IDgwLjk4NiAxNjQ5LjA3IDc5LjcwMSAxNjU1LjkzIDc5LjcwMUMxNjY2LjA0IDc5LjcwMSAxNjc0LjY5IDgxLjg0MjYgMTY4MS44OCA4Ni4xMjZDMTY4OS4yNSA5MC4yMzggMTY5NC45MSA5Ni40MDYgMTY5OC44NSAxMDQuNjNDMTcwMi43OSAxMTIuNjgzIDE3MDQuNzYgMTIyLjc5MSAxNzA0Ljc2IDEzNC45NTZWMjEwSDE2NzUuNzJWMTM4LjgxMUMxNjc1LjcyIDEyOC4wMTcgMTY3My40OSAxMTkuODc5IDE2NjkuMDMgMTE0LjM5NkMxNjY0Ljc1IDEwOC45MTMgMTY1OC4yNCAxMDYuMTcyIDE2NDkuNSAxMDYuMTcyQzE2NDAuNTkgMTA2LjE3MiAxNjMzLjgyIDEwOC45OTkgMTYyOS4yIDExNC42NTNDMTYyNC41NyAxMjAuMTM2IDE2MjIuMjYgMTI4LjI3NCAxNjIyLjI2IDEzOS4wNjhWMjEwSDE1OTMuMjJWODEuNVoiIGZpbGw9IiMyMDIwMjAiLz4KPHBhdGggZD0iTTQ0MS4wMDEgMjExLjc5OUM0MjguMzIyIDIxMS43OTkgNDE2LjQxNCAyMDkuNTcxIDQwNS4yNzggMjA1LjExN0MzOTQuMTQxIDIwMC42NjIgMzg0LjM3NSAxOTQuNDA4IDM3NS45OCAxODYuMzU2QzM2Ny43NTYgMTc4LjEzMiAzNjEuMjQ1IDE2OC40NTEgMzU2LjQ0OCAxNTcuMzE1QzM1MS44MjIgMTQ2LjAwNyAzNDkuNTA5IDEzMy41ODUgMzQ5LjUwOSAxMjAuMDVDMzQ5LjUwOSAxMDYuNjg2IDM1MS44MjIgOTQuNDM1NCAzNTYuNDQ4IDgzLjI5ODhDMzYxLjI0NSA3MS45OTA4IDM2Ny43NTYgNjIuMjI0OCAzNzUuOTggNTQuMDAwOEMzODQuMzc1IDQ1Ljc3NjggMzk0LjE0MSAzOS40Mzc0IDQwNS4yNzggMzQuOTgyOEM0MTYuNDE0IDMwLjUyODEgNDI4LjMyMiAyOC4zMDA4IDQ0MS4wMDEgMjguMzAwOEM0NTMuNjc5IDI4LjMwMDggNDY1LjUwMSAzMC41MjgxIDQ3Ni40NjcgMzQuOTgyOEM0ODcuNjAzIDM5LjQzNzQgNDk3LjI4NCA0NS43NzY4IDUwNS41MDggNTQuMDAwOEM1MTMuOTAzIDYyLjIyNDggNTIwLjQxNCA3MS45OTA4IDUyNS4wNCA4My4yOTg4QzUyOS44MzcgOTQuNDM1NCA1MzIuMjM2IDEwNi42ODYgNTMyLjIzNiAxMjAuMDVDNTMyLjIzNiAxMzMuNTg1IDUyOS44MzcgMTQ2LjAwNyA1MjUuMDQgMTU3LjMxNUM1MjAuNDE0IDE2OC40NTEgNTEzLjkwMyAxNzguMTMyIDUwNS41MDggMTg2LjM1NkM0OTcuMjg0IDE5NC40MDggNDg3LjYwMyAyMDAuNjYyIDQ3Ni40NjcgMjA1LjExN0M0NjUuNTAxIDIwOS41NzEgNDUzLjY3OSAyMTEuNzk5IDQ0MS4wMDEgMjExLjc5OVpNNDQxLjAwMSAxODUuODQyQzQ1Mi42NTEgMTg1Ljg0MiA0NjMuMDE3IDE4My4xODYgNDcyLjA5OCAxNzcuODc1QzQ4MS4xNzggMTcyLjM5MiA0ODguMjg5IDE2NC43NjggNDkzLjQyOSAxNTUuMDAyQzQ5OC41NjkgMTQ1LjA2NCA1MDEuMTM5IDEzMy40MTQgNTAxLjEzOSAxMjAuMDVDNTAxLjEzOSAxMDYuNTE0IDQ5OC41NjkgOTQuODYzOCA0OTMuNDI5IDg1LjA5NzhDNDg4LjI4OSA3NS4zMzE4IDQ4MS4xNzggNjcuNzkzMSA0NzIuMDk4IDYyLjQ4MThDNDYzLjAxNyA1Ni45OTkxIDQ1Mi42NTEgNTQuMjU3OCA0NDEuMDAxIDU0LjI1NzhDNDI5LjM1IDU0LjI1NzggNDE4Ljk4NCA1Ni45OTkxIDQwOS45MDQgNjIuNDgxOEM0MDAuODIzIDY3Ljc5MzEgMzkzLjYyNyA3NS4zMzE4IDM4OC4zMTYgODUuMDk3OEMzODMuMTc2IDk0Ljg2MzggMzgwLjYwNiAxMDYuNTE0IDM4MC42MDYgMTIwLjA1QzM4MC42MDYgMTMzLjQxNCAzODMuMTc2IDE0NS4wNjQgMzg4LjMxNiAxNTUuMDAyQzM5My42MjcgMTY0Ljc2OCA0MDAuODIzIDE3Mi4zOTIgNDA5LjkwNCAxNzcuODc1QzQxOC45ODQgMTgzLjE4NiA0MjkuMzUgMTg1Ljg0MiA0NDEuMDAxIDE4NS44NDJaIiBmaWxsPSIjMjAyMDIwIi8+CjxwYXRoIGQ9Ik03NTQuNzg3IDIxMS43OTlDNzQxLjkzNyAyMTEuNzk5IDczMC42MjkgMjA4Ljk3MiA3MjAuODYzIDIwMy4zMThDNzExLjI2OCAxOTcuNjY0IDcwMy43MjkgMTg5Ljc4MiA2OTguMjQ3IDE3OS42NzRDNjkyLjkzNSAxNjkuNTY1IDY5MC4yOCAxNTcuOTE0IDY5MC4yOCAxNDQuNzIyQzY5MC4yOCAxMzIuMjE0IDY5Mi45MzUgMTIxLjA3OCA2OTguMjQ3IDExMS4zMTJDNzAzLjU1OCAxMDEuNTQ2IDcxMC45MjUgOTMuODM1OCA3MjAuMzQ5IDg4LjE4MThDNzI5Ljc3MiA4Mi41Mjc4IDc0MC40OCA3OS43MDA4IDc1Mi40NzQgNzkuNzAwOEM3NjQuNjM4IDc5LjcwMDggNzc1LjM0NyA4Mi4zNTY0IDc4NC41OTkgODcuNjY3OEM3OTMuODUxIDkyLjk3OTEgODAxLjA0NyAxMDAuNDMyIDgwNi4xODcgMTEwLjAyN0M4MTEuNDk4IDExOS40NSA4MTQuMTU0IDEzMC40MTUgODE0LjE1NCAxNDIuOTIzQzgxNC4xNTQgMTQ0Ljk3OSA4MTQuMDY4IDE0Ny4yMDYgODEzLjg5NyAxNDkuNjA1QzgxMy43MjUgMTUxLjgzMiA4MTMuNDY4IDE1NC4yMzEgODEzLjEyNiAxNTYuODAxSDcyMS42MzRDNzIyLjQ5IDE2Mi43OTcgNzI0LjM3NSAxNjguMDIzIDcyNy4yODggMTcyLjQ3OEM3MzAuMzcyIDE3Ni43NjEgNzM0LjIyNyAxODAuMTAyIDczOC44NTMgMTgyLjUwMUM3NDMuNDc5IDE4NC44OTkgNzQ4Ljc5IDE4Ni4wOTkgNzU0Ljc4NyAxODYuMDk5Qzc2MS45ODMgMTg2LjA5OSA3NjguNDA4IDE4NC42NDIgNzc0LjA2MiAxODEuNzNDNzc5Ljg4NyAxNzguODE3IDc4My45MTMgMTc0Ljk2MiA3ODYuMTQxIDE3MC4xNjVMODExLjU4NCAxNzguNjQ2QzgwNi40NDQgMTg4LjkyNiA3OTguODE5IDE5Ny4wNjQgNzg4LjcxMSAyMDMuMDYxQzc3OC42MDIgMjA4Ljg4NiA3NjcuMjk0IDIxMS43OTkgNzU0Ljc4NyAyMTEuNzk5Wk03ODIuNTQzIDEzMy4xNTdDNzgyLjM3MSAxMjcuODQ1IDc4MC45MTUgMTIzLjA0OCA3NzguMTc0IDExOC43NjVDNzc1LjQzMiAxMTQuNDgxIDc3MS44MzQgMTExLjE0IDc2Ny4zOCAxMDguNzQyQzc2Mi45MjUgMTA2LjE3MiA3NTcuOTU2IDEwNC44ODcgNzUyLjQ3NCAxMDQuODg3Qzc0Ny42NzYgMTA0Ljg4NyA3NDMuMTM2IDEwNi4wODYgNzM4Ljg1MyAxMDguNDg1QzczNC41NjkgMTEwLjg4MyA3MzAuODg2IDExNC4yMjQgNzI3LjgwMiAxMTguNTA4QzcyNC44ODkgMTIyLjYyIDcyMy4wMDQgMTI3LjUwMyA3MjIuMTQ4IDEzMy4xNTdINzgyLjU0M1oiIGZpbGw9IiMyMDIwMjAiLz4KPHBhdGggZD0iTTgyOC4yMTkgODEuNDk5OEg4NTQuNDMzTDg1Ni40ODkgOTQuMDkyOEM4NjAuNzcyIDg5LjYzODEgODY1LjgyNiA4Ni4xMjU4IDg3MS42NTIgODMuNTU1OEM4NzcuNjQ4IDgwLjk4NTggODg0LjA3MyA3OS43MDA4IDg5MC45MjcgNzkuNzAwOEM5MDEuMDM1IDc5LjcwMDggOTA5LjY4OCA4MS44NDI0IDkxNi44ODQgODYuMTI1OEM5MjQuMjUxIDkwLjIzNzggOTI5LjkwNSA5Ni40MDU4IDkzMy44NDYgMTA0LjYzQzkzNy43ODYgMTEyLjY4MiA5MzkuNzU3IDEyMi43OTEgOTM5Ljc1NyAxMzQuOTU2VjIxMEg5MTAuNzE2VjEzOC44MTFDOTEwLjcxNiAxMjguMDE3IDkwOC40ODggMTE5Ljg3OCA5MDQuMDM0IDExNC4zOTZDODk5Ljc1IDEwOC45MTMgODkzLjI0IDEwNi4xNzIgODg0LjUwMiAxMDYuMTcyQzg3NS41OTIgMTA2LjE3MiA4NjguODI1IDEwOC45OTkgODY0LjE5OSAxMTQuNjUzQzg1OS41NzMgMTIwLjEzNSA4NTcuMjYgMTI4LjI3NCA4NTcuMjYgMTM5LjA2OFYyMTBIODI4LjIxOVY4MS40OTk4WiIgZmlsbD0iIzIwMjAyMCIvPgo8cGF0aCBkPSJNNTczLjkxOSAxOTAuOTgyTDU3Ny4yNiAxOTAuMjExVjI2MS40SDU0OC4yMTlWODEuNDk5OEg1NzQuNDMzTDU3Ni40ODkgOTcuNDMzOEM1ODAuNzcyIDkyLjQ2NTEgNTg2LjM0IDg4LjI2NzQgNTkzLjE5NCA4NC44NDA4QzYwMC4wNDcgODEuNDE0MSA2MDguMzU3IDc5LjcwMDggNjE4LjEyMyA3OS43MDA4QzYyOS4yNTkgNzkuNzAwOCA2MzkuMTExIDgyLjQ0MjEgNjQ3LjY3OCA4Ny45MjQ4QzY1Ni40MTYgOTMuNDA3NCA2NjMuMTgzIDEwMS4xMTcgNjY3Ljk4MSAxMTEuMDU1QzY3Mi45NDkgMTIwLjgyMSA2NzUuNDM0IDEzMi4zODYgNjc1LjQzNCAxNDUuNzVDNjc1LjQzNCAxNTguOTQyIDY3Mi45NDkgMTcwLjUwNyA2NjcuOTgxIDE4MC40NDVDNjYzLjE4MyAxOTAuMzgyIDY1Ni41MDEgMTk4LjA5MiA2NDcuOTM1IDIwMy41NzVDNjM5LjM2OCAyMDkuMDU3IDYyOS40MzEgMjExLjc5OSA2MTguMTIzIDIxMS43OTlDNjA3Ljg0MyAyMTEuNzk5IDU5OC45MzMgMjA5LjgyOCA1OTEuMzk1IDIwNS44ODhDNTgzLjg1NiAyMDEuNzc2IDU3OC4wMzEgMTk2LjgwNyA1NzMuOTE5IDE5MC45ODJaTTY0NC4zMzcgMTQ1Ljc1QzY0NC4zMzcgMTMzLjkyOCA2NDEuMTY3IDEyNC4zMzMgNjM0LjgyOCAxMTYuOTY2QzYyOC42NiAxMDkuNTk4IDYyMC42OTMgMTA1LjkxNSA2MTAuOTI3IDEwNS45MTVDNjA0Ljc1OSAxMDUuOTE1IDU5OS4xMDUgMTA3LjQ1NyA1OTMuOTY1IDExMC41NDFDNTg4Ljk5NiAxMTMuNjI1IDU4NC45NyAxMTguMDc5IDU4MS44ODYgMTIzLjkwNUM1NzguODAyIDEyOS43MyA1NzcuMjYgMTM3LjAxMiA1NzcuMjYgMTQ1Ljc1QzU3Ny4yNiAxNTQuMzE2IDU3OC44MDIgMTYxLjU5OCA1ODEuODg2IDE2Ny41OTVDNTg0Ljk3IDE3My40MiA1ODguOTk2IDE3Ny44NzUgNTkzLjk2NSAxODAuOTU5QzU5OS4xMDUgMTg0LjA0MyA2MDQuNzU5IDE4NS41ODUgNjEwLjkyNyAxODUuNTg1QzYyMC42OTMgMTg1LjU4NSA2MjguNjYgMTgxLjkwMSA2MzQuODI4IDE3NC41MzRDNjQxLjE2NyAxNjcuMTY2IDY0NC4zMzcgMTU3LjU3MiA2NDQuMzM3IDE0NS43NVoiIGZpbGw9IiMyMDIwMjAiLz4KPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xNDUuNSAwQzIyNS44NTcgMCAyOTEgNjUuMTQyNiAyOTEgMTQ1LjVDMjkxIDIyNS44NTcgMjI1Ljg1NyAyOTEgMTQ1LjUgMjkxSDE5LjM1ODFDOC42NDM4NSAyOTEgMC4wMDA2ODE5ODIgMjgyLjM1OCAwLjAwMDYxNjQ0MiAyNzEuNjQ0QzAuMDAwNDE3OTM5IDIzOS4xOTMgMS41MDYyNGUtMDkgMTc0LjUyMyAwIDE0NS41QzAgNjUuMTQyNiA2NS4xNDI2IDUuMjA2OWUtMDYgMTQ1LjUgMFpNMTQ1LjUwMSAyOS4xMDA0QzgxLjIxNDcgMjkuMTAwNCAyOS4xMDA0IDgxLjIxNDcgMjkuMTAwNCAxNDUuNTAxQzI5LjEwMDUgMjA5Ljc4NiA4MS4yMTQ3IDI2MS45IDE0NS41MDEgMjYxLjlDMjA5Ljc4NiAyNjEuOSAyNjEuOSAyMDkuNzg2IDI2MS45IDE0NS41MDFDMjYxLjkgODEuMjE0NyAyMDkuNzg2IDI5LjEwMDQgMTQ1LjUwMSAyOS4xMDA0WiIgZmlsbD0iIzIwMjAyMCIvPgo8cGF0aCBkPSJNMTM3LjkzNCAyMTUuMDRMOTQuMzExOSAxMDAuMjQ3QzkyLjkwMDIgOTYuNTMxNyA5Ni41Mjg2IDkyLjg4OTUgMTAwLjIxOSA5NC4zMTcyTDIxNS4wNjcgMTM4Ljc0OUMyMTkuNzkzIDE0MC41NzggMjE4LjQ5MSAxNDcuNjMzIDIxMy40MjcgMTQ3LjYzM0gxNDYuNzY5VjIxMy40QzE0Ni43NjkgMjE4LjQ5OSAxMzkuNzQ0IDIxOS44MDQgMTM3LjkzNCAyMTUuMDRaIiBmaWxsPSIjMjAyMDIwIi8+CjwvZz4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfMTM4OV81NzQiPgo8cmVjdCB3aWR0aD0iMTcwNSIgaGVpZ2h0PSIyOTEiIGZpbGw9IndoaXRlIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cg==";
+        const VERT = "\nprecision highp float;\nattribute vec3 position;\nvoid main() { gl_Position = vec4(position, 1.0); }\n";
+        const FRAG = "\nprecision highp float;\nuniform sampler2D src;\nuniform vec2 resolution;\nuniform vec2 offset;\nuniform float time;\nuniform float enterTime;\nuniform float leaveTime;\n\nuniform int mode;\nuniform float speed;\nuniform float delay;\nuniform float width;\nuniform vec3 accent;\nuniform vec3 accent2;\nuniform vec3 baseCol;\nuniform vec2 mouse;\nuniform float hover;\nuniform float spot;\n\n#define TRAIL 24\nuniform vec2 trail[TRAIL];\nuniform float trailW[TRAIL];\n\n#define W width\n#define LAYERS 3.0\n\nvec4 readTex(vec2 uv) {\n  if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return vec4(0);\n  return texture2D(src, uv);\n}\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(4859., 3985.))) * 3984.); }\nfloat sdBox(vec2 p, float r) { vec2 q = abs(p) - r; return min(length(q), max(q.y, q.x)); }\n\nfloat dir = 1.;\nvec2 mp = vec2(0.);\nvec2 tp[TRAIL];\n\nvec2 pxToP(vec2 px) {\n  vec2 uv = (px - offset) / resolution;\n  vec2 q = uv * 2. - 1.;\n  q.y *= resolution.y / resolution.x;\n  return q;\n}\n\nfloat toRangeT(vec2 p, float scale) {\n  float d;\n  if (mode == 0) d = p.x / (scale * 2.) + .5;\n  else if (mode == 1) d = 1. - (p.y / (scale * 2.) + .5);\n  else if (mode == 2) d = length(p) / scale;\n\n  else d = dot(p, vec2(0.7071, 0.7071)) / (scale * 2.) + .5;\n  d = dir > 0. ? d : (1. - d);\n  return d;\n}\n\nvec4 cell(vec2 p, vec2 pi, float scale, float t, float edge) {\n  vec2 pc = pi + .5;\n\n  vec2 uvc = pc / scale;\n  uvc.y /= resolution.y / resolution.x;\n  uvc = uvc * 0.5 + 0.5;\n  if (uvc.x < 0. || uvc.x > 1. || uvc.y < 0. || uvc.y > 1.) return vec4(0);\n  float alpha = smoothstep(.0, .1, texture2D(src, uvc).a);\n\n  float x = toRangeT(pi, scale);\n  float n = hash(pi);\n  float SPREAD = W * 2.2;\n  float anim = smoothstep(W * 2., .0, abs(x + n * SPREAD - t));\n\n  vec2 cellP = pc / scale;\n  float spotA = 0.;\n  for (int i = 0; i < TRAIL; i++) {\n    float w = trailW[i];\n    if (w <= 0.) continue;\n    vec2 rel = cellP - tp[i];\n    float ang = atan(rel.y, rel.x);\n    float wob = 1.\n      + 0.30 * sin(3. * ang + time * 1.6)\n      + 0.16 * sin(5. * ang - time * 1.1 + 1.3);\n    float reach = spot * 0.8 * wob;\n    spotA = max(spotA, smoothstep(reach, reach * 0.4, length(rel)) * w);\n  }\n  anim = max(anim, spotA * hover);\n\n  float tone = 0.5 + 0.5 * sin(time * 2.0 + n * 6.2831)\n                   + 0.18 * sin(time * 3.7 + n * 12.566);\n  tone = clamp(tone, 0., 1.);\n  vec3 cellAccent = mix(accent, accent2, tone);\n  vec4 color = vec4(mix(baseCol, cellAccent, anim), 1.) * anim;\n\n  float pull = hover * smoothstep(spot * 1.4, 0., length(cellP - mp));\n  vec2 mag = normalize(mp - cellP + 1e-5) * pull * 0.18;\n  vec2 bp = p - pc - mag;\n\n  float sd = sdBox(bp, .38);\n  color *= mix(1., clamp(.3 / abs(sd), 0., 10.), edge * pow(anim, 9.));\n  color += vec4(cellAccent, 1.) * anim * smoothstep(.55, .0, abs(sd)) * 0.07;\n\n  return color * alpha;\n}\n\nvec4 cellsColor(vec2 p, float scale, float t) {\n  vec2 pi = floor(p);\n  vec2 d = vec2(0, 1);\n  vec4 cc = vec4(0);\n  cc += cell(p, pi, scale, t, .2) * 4.;\n  cc += cell(p, pi + d.xy, scale, t, .9);\n  cc += cell(p, pi - d.xy, scale, t, .9);\n  cc += cell(p, pi + d.yx, scale, t, .9);\n  cc += cell(p, pi - d.yx, scale, t, .9);\n  return cc / 8.;\n}\n\nvec4 draw(vec2 uv, vec2 p, float t, float scale) {\n  vec4 c = readTex(uv);\n  vec2 pi = floor(p * scale);\n  float n = hash(pi);\n  t = t * (1. + W * 4.) - W * 2.;\n  float x = toRangeT(pi, scale);\n  float a1 = smoothstep(t, t - W, x + n * W);\n  c *= a1;\n  c += cellsColor(p * scale, scale, t) * 1.1;\n  return c;\n}\n\nvoid main() {\n  vec2 uv = (gl_FragCoord.xy - offset) / resolution;\n  vec2 p = uv * 2. - 1.;\n  p.y *= resolution.y / resolution.x;\n\n  mp = pxToP(mouse);\n  for (int i = 0; i < TRAIL; i++) tp[i] = pxToP(trail[i]);\n\n  float t;\n  if (leaveTime > 0.) { dir = -1.; t = clamp(leaveTime * speed, 0., 1.); }\n  else { t = clamp((enterTime - delay) * speed, 0., 1.); }\n  t = (fract(t * .99999) - 0.5) * dir + 0.5;\n\n  gl_FragColor = vec4(0.);\n  for (float i = 0.; i < LAYERS; i++) {\n    float s = cos(i) * 11. + 32.;\n    gl_FragColor += draw(uv, p, t, abs(s));\n  }\n  gl_FragColor /= LAYERS;\n  gl_FragColor *= smoothstep(0., 0.01, t);\n}\n";
+
+        const ACCENT = [0.529, 0.918, 0.361];
+        const ACCENT2 = [0.816, 1.0, 0.71];
+        const BASE = [0.184, 0.471, 0.114];
+        const TRAIL = 24;
+        const ENTRANCE_SECONDS = 0.8;
+        const MIN_ENTER = 0.06;
+
+        let stopped = false;
+        let freezeStatic = false;
+        let playedOnce = false;
+        const wordImg = new Image();
+        const wordCanvas = document.createElement('canvas');
+        let gl = null;
+        let program = null;
+        let vertexBuffer = null;
+        let texture = null;
+        let uni = {};
+        let raf = 0;
+        let startTime = 0;
+        let playStartTime = 0;
+        let elapsedBeforePause = 0;
+        let sizedW = 0;
+        let sizedH = 0;
+        let observedPx = null;
+        let resizeObserver = null;
+
+        function buildThemedLogoSrc(theme) {
+          const ink = theme === 'dark' ? '#eef0ed' : '#202020';
+          const svg = atob(LOGO_SVG_B64).replace(/#202020/g, ink);
+          return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        function hostSize() {
+          if (!logoHost) return { w: 0, h: 0 };
+          const rect = logoHost.getBoundingClientRect();
+          return {
+            w: Math.max(1, Math.round(rect.width)),
+            h: Math.max(1, Math.round(rect.height)),
+          };
+        }
+
+        function rasteriseWordmark(pxW, pxH) {
+          wordCanvas.width = pxW;
+          wordCanvas.height = pxH;
+          const ctx = wordCanvas.getContext('2d');
+          if (!ctx) return;
+          ctx.clearRect(0, 0, pxW, pxH);
+          if (wordImg.naturalWidth > 0 && wordImg.naturalHeight > 0) {
+            const s = Math.min(pxW / wordImg.naturalWidth, pxH / wordImg.naturalHeight);
+            const dw = wordImg.naturalWidth * s;
+            const dh = wordImg.naturalHeight * s;
+            ctx.drawImage(wordImg, (pxW - dw) / 2, (pxH - dh) / 2, dw, dh);
+          }
+        }
+
+        function compileShader(type, source) {
+          if (!gl) return null;
+          const shader = gl.createShader(type);
+          if (!shader) return null;
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            console.error('[splash] shader compile failed:', gl.getShaderInfoLog(shader));
+            gl.deleteShader(shader);
+            return null;
+          }
+          return shader;
+        }
+
+        function uploadTexture() {
+          if (!gl || !texture) return;
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wordCanvas);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+
+        function renderWebglFrame(timeSec, enterTime) {
+          if (!gl || !sizedW) return;
+          gl.uniform1f(uni.time, timeSec);
+          gl.uniform1f(uni.enterTime, enterTime);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+
+        function cancelLogoRaf() {
+          if (raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          }
+        }
+
+        function renderSettledWordmark() {
+          playedOnce = true;
+          cancelLogoRaf();
+          document.documentElement.setAttribute('data-logo-static', 'true');
+        }
+
+        function resizeLogo() {
+          if (!logoCanvas || !gl || playedOnce) return;
+          const size = hostSize();
+          if (size.w < 2 || size.h < 2) return;
+          const ratio = window.devicePixelRatio || 1;
+          const pxW = Math.max(1, observedPx ? observedPx.w : Math.round(size.w * ratio));
+          const pxH = Math.max(1, observedPx ? observedPx.h : Math.round(size.h * ratio));
+          if (pxW === sizedW && pxH === sizedH) return;
+          sizedW = pxW;
+          sizedH = pxH;
+          logoCanvas.width = pxW;
+          logoCanvas.height = pxH;
+          gl.viewport(0, 0, pxW, pxH);
+          rasteriseWordmark(pxW, pxH);
+          uploadTexture();
+          gl.uniform2f(uni.resolution, pxW, pxH);
+        }
+
+        function frame() {
+          raf = 0;
+          if (stopped) return;
+          if (freezeStatic || motionQuery.matches || playedOnce) {
+            renderSettledWordmark();
+            return;
+          }
+          if (document.hidden) return;
+          resizeLogo();
+          if (!sizedW) {
+            raf = requestAnimationFrame(frame);
+            return;
+          }
+          const now = performance.now();
+          const elapsed = elapsedBeforePause + (now - playStartTime) / 1000;
+          if (elapsed >= ENTRANCE_SECONDS) {
+            // Play strictly once: settle onto the finished static wordmark and stop rAF.
+            renderSettledWordmark();
+            return;
+          }
+          const x = Math.min(1, Math.max(0, elapsed / ENTRANCE_SECONDS));
+          const eased = 1 - (1 - x) * (1 - x);
+          const enterTime = MIN_ENTER + eased * (1 - MIN_ENTER);
+          renderWebglFrame((now - startTime) / 1000, enterTime);
+          raf = requestAnimationFrame(frame);
+        }
+
+        function syncLogoAnimationState() {
+          const shouldBeStatic = stopped || freezeStatic || motionQuery.matches || playedOnce;
+          document.documentElement.setAttribute('data-logo-static', shouldBeStatic ? 'true' : 'false');
+          if (stopped) {
+            cancelLogoRaf();
+            return;
+          }
+          if (freezeStatic || motionQuery.matches) {
+            renderSettledWordmark();
+            return;
+          }
+          if (document.hidden) {
+            if (!playedOnce && raf) {
+              elapsedBeforePause += (performance.now() - playStartTime) / 1000;
+              cancelLogoRaf();
+            }
+            return;
+          }
+          if (gl && !playedOnce && !raf) {
+            playStartTime = performance.now();
+            raf = requestAnimationFrame(frame);
+          }
+        }
+
+        function startLogoWebgl() {
+          if (!logoHost || !logoCanvas || stopped) return;
+          try {
+            gl = logoCanvas.getContext('webgl', {
+              alpha: true,
+              antialias: false,
+              premultipliedAlpha: true,
+              preserveDrawingBuffer: true,
+            });
+          } catch {
+            gl = null;
+          }
+          if (!gl) {
+            renderSettledWordmark();
+            return;
+          }
+          const vs = compileShader(gl.VERTEX_SHADER, VERT);
+          const fs = compileShader(gl.FRAGMENT_SHADER, FRAG);
+          if (!vs || !fs) {
+            gl = null;
+            renderSettledWordmark();
+            return;
+          }
+          program = gl.createProgram();
+          gl.attachShader(program, vs);
+          gl.attachShader(program, fs);
+          gl.linkProgram(program);
+          gl.deleteShader(vs);
+          gl.deleteShader(fs);
+          if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            console.error('[splash] program link failed:', gl.getProgramInfoLog(program));
+            gl = null;
+            renderSettledWordmark();
+            return;
+          }
+          gl.useProgram(program);
+
+          vertexBuffer = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+          gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, 1, 0]),
+            gl.STATIC_DRAW,
+          );
+          const loc = gl.getAttribLocation(program, 'position');
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+          uni = {};
+          const names = [
+            'src', 'resolution', 'offset', 'time', 'enterTime', 'leaveTime',
+            'mode', 'speed', 'delay', 'width', 'accent', 'accent2', 'baseCol',
+            'mouse', 'hover', 'spot',
+          ];
+          for (let i = 0; i < names.length; i++) {
+            uni[names[i]] = gl.getUniformLocation(program, names[i]);
+          }
+          uni.trail = gl.getUniformLocation(program, 'trail[0]');
+          uni.trailW = gl.getUniformLocation(program, 'trailW[0]');
+
+          texture = gl.createTexture();
+          gl.activeTexture(gl.TEXTURE0);
+          gl.uniform1i(uni.src, 0);
+
+          gl.uniform2f(uni.offset, 0, 0);
+          gl.uniform1f(uni.leaveTime, 0);
+          gl.uniform1i(uni.mode, 3);
+          gl.uniform1f(uni.speed, 1);
+          gl.uniform1f(uni.delay, 0);
+          gl.uniform1f(uni.width, 0.2);
+          gl.uniform3f(uni.accent, ACCENT[0], ACCENT[1], ACCENT[2]);
+          gl.uniform3f(uni.accent2, ACCENT2[0], ACCENT2[1], ACCENT2[2]);
+          gl.uniform3f(uni.baseCol, BASE[0], BASE[1], BASE[2]);
+          gl.uniform2f(uni.mouse, -10000, -10000);
+          gl.uniform1f(uni.hover, 0);
+          gl.uniform1f(uni.spot, 0.28);
+          const trail = new Float32Array(TRAIL * 2);
+          for (let t = 0; t < trail.length; t++) trail[t] = -10000;
+          gl.uniform2fv(uni.trail, trail);
+          gl.uniform1fv(uni.trailW, new Float32Array(TRAIL));
+
+          sizedW = 0;
+          sizedH = 0;
+          resizeLogo();
+          if (playedOnce || freezeStatic || motionQuery.matches) {
+            renderSettledWordmark();
+            return;
+          }
+          startTime = performance.now();
+          playStartTime = startTime;
+          if (!document.hidden) {
+            raf = requestAnimationFrame(frame);
+          }
+        }
+
+        function onContextLost(event) {
+          event.preventDefault();
+          cancelLogoRaf();
+          gl = null;
+          sizedW = 0;
+          sizedH = 0;
+          renderSettledWordmark();
+        }
+
+        function onContextRestored() {
+          if (stopped) return;
+          startLogoWebgl();
+        }
+
+        if (logoCanvas) {
+          logoCanvas.addEventListener('webglcontextlost', onContextLost);
+          logoCanvas.addEventListener('webglcontextrestored', onContextRestored);
+        }
+        window.addEventListener('resize', resizeLogo);
+        if (typeof ResizeObserver === 'function' && logoCanvas) {
+          resizeObserver = new ResizeObserver((entries) => {
+            const entry = entries[entries.length - 1];
+            const box = entry && entry.devicePixelContentBoxSize && entry.devicePixelContentBoxSize[0];
+            if (box) observedPx = { w: box.inlineSize, h: box.blockSize };
+            resizeLogo();
+          });
+          try {
+            resizeObserver.observe(logoCanvas, { box: 'device-pixel-content-box' });
+          } catch {
+            resizeObserver.observe(logoCanvas);
+          }
+        }
+
+        wordImg.onload = startLogoWebgl;
+        wordImg.onerror = () => {
+          console.error('[splash] logo failed to load');
+        };
+        const logoSrc = buildThemedLogoSrc(activeTheme);
+        wordImg.src = logoSrc;
+        if (logoImg) logoImg.src = logoSrc;
+
+        function onReducedMotionChange() {
+          syncLogoAnimationState();
+        }
+
+        function onVisibilityChange() {
+          syncLogoAnimationState();
+        }
+
+        syncLogoAnimationState();
+        motionQuery.addEventListener('change', onReducedMotionChange);
+        document.addEventListener('visibilitychange', onVisibilityChange);
+
+        window.__omSplashStopLogo = function () {
+          stopped = true;
+          cancelLogoRaf();
+          syncLogoAnimationState();
+        };
+        window.__odSplashStopLogo = window.__omSplashStopLogo;
+
+        // Splash stage + integrated sign-in / recovery controller
+        const STEP_META = {
+          engine: { index: 1, total: 4, pct: 25 },
+          agents: { index: 2, total: 4, pct: 55 },
+          account: { index: 3, total: 4, pct: 80 },
+          ready: { index: 4, total: 4, pct: 100 },
+        };
+
+        let pollTimer = null;
+        const desktop = () => window.__OPENMOTION_DESKTOP__;
+
+        function renderAccountState(account) {
+          const startBtn = document.getElementById('signin-start-btn');
+          const cancelBtn = document.getElementById('signin-cancel-btn');
+          const browserLink = document.getElementById('signin-browser-link');
+          const pendingBox = document.getElementById('signin-pending-box');
+          const pendingLabel = document.getElementById('signin-pending-label');
+          const codeEl = document.getElementById('signin-user-code');
+          const errEl = document.getElementById('signin-error');
+          const titleEl = document.getElementById('signin-title');
+
+          if (!account) return;
+          const isAuth = account.state === 'authorizing';
+          const isExpired = account.state === 'reauth-required';
+
+          if (titleEl) {
+            titleEl.textContent = isExpired
+              ? 'OpenDesign sign-in expired'
+              : isAuth
+                ? 'Authorizing OpenDesign…'
+                : 'Sign in to OpenDesign';
+          }
+
+          if (pendingBox) pendingBox.dataset.visible = isAuth ? 'true' : 'false';
+          if (pendingLabel) {
+            pendingLabel.textContent = account.syncing
+              ? 'Authorized — syncing your workspace…'
+              : 'Complete sign-in in your browser…';
+          }
+
+          if (codeEl) {
+            if (account.userCode && !account.syncing) {
+              codeEl.textContent = account.userCode;
+              codeEl.hidden = false;
+            } else {
+              codeEl.hidden = true;
+            }
+          }
+
+          if (startBtn) {
+            startBtn.hidden = isAuth;
+            startBtn.disabled = false;
+            startBtn.textContent = isExpired ? 'Sign in again' : 'Sign in with OpenDesign';
+          }
+          if (cancelBtn) cancelBtn.hidden = !isAuth || Boolean(account.syncing);
+          if (browserLink) {
+            if (isAuth && account.authorizationUrl && !account.syncing) {
+              browserLink.href = account.authorizationUrl;
+              browserLink.hidden = false;
+            } else {
+              browserLink.hidden = true;
+            }
+          }
+          if (errEl) {
+            if (!isAuth && account.error) {
+              errEl.textContent = account.error;
+              errEl.dataset.visible = 'true';
+            } else {
+              errEl.dataset.visible = 'false';
+            }
+          }
+
+          if (isAuth && !pollTimer) {
+            pollTimer = setInterval(async () => {
+              const api = desktop();
+              if (!api?.splashRefreshAccount) return;
+              try {
+                const updated = await api.splashRefreshAccount();
+                if (updated?.state === 'signed-in') {
+                  clearInterval(pollTimer);
+                  pollTimer = null;
+                  window.__updateDesktopSplash({
+                    step: 'ready',
+                    mode: 'welcome',
+                    status: 'Opening OpenDesign Studio',
+                    account: {
+                      state: 'signed-in',
+                      name: updated.user?.name,
+                      email: updated.user?.email,
+                      plan: updated.plan,
+                    },
+                  });
+                  setTimeout(() => {
+                    void api.splashContinueToStudio?.();
+                  }, 480);
+                } else {
+                  renderAccountState(updated);
+                }
+              } catch {
+                // Retry on next tick.
+              }
+            }, 1300);
+          } else if (!isAuth && pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+          }
+        }
+
+        window.__updateDesktopSplash = function (progress) {
+          if (!progress || typeof progress !== 'object') return;
+          const mode = progress.mode || (progress.errorMessage ? 'error' : 'booting');
+          document.body.setAttribute('data-mode', mode);
+
+          const shouldFreeze = mode === 'signin' || mode === 'error';
+          if (shouldFreeze !== freezeStatic) {
+            freezeStatic = shouldFreeze;
+            syncLogoAnimationState();
+          }
+
+          const meta = STEP_META[progress.step] || STEP_META.ready;
+          const fillEl = document.getElementById('boot-progress-fill');
+          const stepEl = document.getElementById('boot-stage-step');
+          const textEl = document.getElementById('boot-stage-text');
+
+          if (fillEl) {
+            if (mode === 'booting' && progress.step === 'ready') {
+              fillEl.setAttribute('data-indeterminate', 'true');
+            } else {
+              fillEl.removeAttribute('data-indeterminate');
+              const prevPct = Number(fillEl.dataset.pct || '0');
+              const nextPct = mode === 'booting' ? Math.max(prevPct, meta.pct) : meta.pct;
+              fillEl.dataset.pct = String(nextPct);
+              fillEl.style.width = nextPct + '%';
+            }
+          }
+          if (stepEl) {
+            stepEl.textContent = mode === 'booting' && progress.step === 'ready' ? '' : (meta.index + '/' + meta.total);
+          }
+          if (textEl) {
+            let cleanLabel = String(progress.status || 'Connecting to OpenDesign Cloud').replace(/[.…]+$/, '');
+            if (mode === 'welcome' && progress.account) {
+              const who = progress.account.name || progress.account.email || '';
+              if (who) cleanLabel = 'Welcome back, ' + who;
+            }
+            textEl.textContent = cleanLabel;
+          }
+
+          if (mode === 'signin') {
+            const pill = document.getElementById('signin-agents-pill');
+            if (pill && typeof progress.agentsCount === 'number' && progress.agentsCount > 0) {
+              pill.textContent = progress.agentsCount + ' local AI agent' + (progress.agentsCount === 1 ? '' : 's') + ' ready';
+              pill.hidden = false;
+            }
+            renderAccountState(progress.account || { state: 'signed-out' });
+          }
+
+          if (mode === 'error') {
+            const detail = document.getElementById('error-detail');
+            if (detail && progress.errorMessage) {
+              detail.textContent = progress.errorMessage;
+            }
+          }
+        };
+
+        document.getElementById('close-splash-btn')?.addEventListener('click', () => {
+          window.close();
+        });
+
+        document.getElementById('retry-btn')?.addEventListener('click', () => {
+          const fillEl = document.getElementById('boot-progress-fill');
+          if (fillEl) {
+            fillEl.setAttribute('data-indeterminate', 'true');
+          }
+          window.__updateDesktopSplash({
+            step: 'ready',
+            mode: 'booting',
+            status: 'Connecting to OpenDesign Cloud',
+          });
+          const localPage = window.__OPENMOTION_LOCAL_PAGE__;
+          const api = desktop();
+          if (localPage?.retryStartup) {
+            void localPage.retryStartup();
+          } else if (api?.splashRetry) {
+            void api.splashRetry();
+          } else {
+            window.location.hash = 'retry=' + Date.now();
+          }
+        });
+
+        document.getElementById('export-logs-btn')?.addEventListener('click', async () => {
+          const localPage = window.__OPENMOTION_LOCAL_PAGE__;
+          const api = desktop();
+          if (localPage?.exportDiagnostics) {
+            await localPage.exportDiagnostics();
+          } else if (api?.exportLogs) {
+            await api.exportLogs();
+          }
+        });
+
+        document.getElementById('continue-local-btn')?.addEventListener('click', () => {
+          const api = desktop();
+          if (api?.splashContinueToStudio) {
+            void api.splashContinueToStudio();
+          }
+        });
+
+        document.getElementById('signin-start-btn')?.addEventListener('click', async () => {
+          const btn = document.getElementById('signin-start-btn');
+          const api = desktop();
+          if (!api?.splashStartSignIn) return;
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Opening browser…';
+          }
+          try {
+            const account = await api.splashStartSignIn();
+            renderAccountState(account);
+          } catch (err) {
+            renderAccountState({
+              state: 'signed-out',
+              error: err instanceof Error ? err.message : String(err),
+            });
+          }
+        });
+
+        document.getElementById('signin-cancel-btn')?.addEventListener('click', async () => {
+          const api = desktop();
+          if (!api?.splashCancelSignIn) return;
+          try {
+            const account = await api.splashCancelSignIn();
+            renderAccountState(account);
+          } catch {
+            // Ignore cancel failure.
+          }
+        });
+
+        document.getElementById('signin-browser-link')?.addEventListener('click', event => {
+          const link = document.getElementById('signin-browser-link');
+          const href = link?.getAttribute('href');
+          const api = desktop();
+          if (href && href !== '#' && api?.openExternal) {
+            event.preventDefault();
+            void api.openExternal(href);
+          }
+        });
+
+        function teardownSplashResources() {
+          stopped = true;
+          cancelLogoRaf();
+          if (pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          if (resizeObserver) {
+            resizeObserver.disconnect();
+            resizeObserver = null;
+          }
+          window.removeEventListener('resize', resizeLogo);
+          if (logoCanvas) {
+            logoCanvas.removeEventListener('webglcontextlost', onContextLost);
+            logoCanvas.removeEventListener('webglcontextrestored', onContextRestored);
+          }
+          if (gl) {
+            if (texture) gl.deleteTexture(texture);
+            if (vertexBuffer) gl.deleteBuffer(vertexBuffer);
+            if (program) gl.deleteProgram(program);
+            texture = null;
+            vertexBuffer = null;
+            program = null;
+            gl = null;
+          }
+          motionQuery.removeEventListener('change', onReducedMotionChange);
+          document.removeEventListener('visibilitychange', onVisibilityChange);
+          syncLogoAnimationState();
+        }
+
+        window.addEventListener('pagehide', teardownSplashResources);
+        window.addEventListener('beforeunload', teardownSplashResources);
+      })();
+    </script>
+  </body>
+</html>

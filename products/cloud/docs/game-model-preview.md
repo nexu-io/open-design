@@ -1,0 +1,21 @@
+# Isolated Game model previews
+
+The mounted product renders posters or the built-in 3D emblem in lists. Opening a visible inspector starts a single preview. Game keeps the asset reader, size limits and workspace resolver in the parent. Only the isolated page loads the WebGL inspectors and decoders. The GLB and interchange viewers use separate lazy imports. Studio still uses its local viewers.
+
+## Build and verify
+
+From the root with the locked root and Game dependencies installed, run `npm run build:game:model-preview`. Deploy the contents of `packages/game-model-preview/dist` together at `/model-preview/v1/` on a dedicated HTTPS origin. The release inventory `assets.json` records paths, byte lengths and SHA-256 digests for every other output, including notices, workers and WASM. Keep previous hashed files available while old documents are active. The frame is outside the npm package and the hosted product build.
+
+Run `node --test packages/game-model-preview/preview.test.mjs tests/cloud/game-model-preview.test.ts` after building. The browser test uses local Playwright Chromium and intercepted test origins. Run `npm run test:game` to check the mounted dependency graph. It rejects Three.js, model-viewer and the Studio renderer entry points.
+
+## Platform checklist before enablement
+
+- **Registration.** Register the exact frame origin and versioned path against the Game release. Use a dedicated static host without user content, app cookies, redirects or service workers. Keep the frame inventory and rollback version with the release record.
+- **Shell.** Allow that origin in the shell's `frame-src` and the private object delivery origin in `connect-src`. The child must allow only the intended shell origins in its response `frame-ancestors`. Serve the child with its own restrictive policy. It needs same-origin scripts and modules, WebAssembly compilation, blob workers, local decoder fetches, blob/data image and buffer reads, and styles for the viewer and shared controls. Serve WASM as `application/wasm`. No remote Lottie loader is supported.
+- **Gateway.** Forward authenticated JSON `POST /api/game/games/model-preview-ticket` to Game's `/cloud-api/games/model-preview-ticket` with the matching session, workspace and validated app origin. The JSON body has one Game-relative `path` for an asset version, conversation upload or raw workspace file. Each external glTF companion needs its own ticket. Preserve 204 for disabled previews. Forward only the JSON response containing `frameUrl` and `downloadUrl`. Keep tickets and query strings out of logs.
+- **Storage.** Require private objects and a lifecycle rule expiring the `model-previews/` prefix including noncurrent versions after a failed cleanup or replica restart. Game schedules deletion after 120 seconds and signs one GET for 90 seconds. Allow credential-free CORS GET from the shell, without redirects. Keep the frame host separate from storage. The parent limits individual models and companions to 48 MiB, BVH to 4 MiB and glTF with companions to 96 MiB.
+- **Contract.** Use the existing Game host transport and account lifetime. No new shell capability is needed. Only the exact frame origin receives a MessagePort. After the version handshake, the parent sends file blobs, local paths and display metadata. The frame cannot request additional files. The parent removes the frame on hide, account change or unmount.
+- **Budget.** Check the signed npm product separately against 102,400 bytes gzip on first load and 2,000,000 bytes gzip total. No exception is requested for the viewer.
+- **Test.** After platform approval and deployment, set Game's optional `GAME_MODEL_PREVIEW_ORIGIN` to the registered origin with no path. Verify GLB animation, Draco, Meshopt, KTX2, glTF companion textures, offline failures, expired tickets, account changes and frame blocking. Confirm no model scripts run in the shell and no binary passes through the gateway. Clear the setting to disable new previews and roll back the frame release independently.
+
+Without the setting, object storage or the cloud bridge, the endpoint returns 204 for authenticated requests. The product shows a localized unavailable state. Network and rendering failures offer retry. A blocked or unresponsive frame times out after 60 seconds.

@@ -1,0 +1,155 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  color-scheme: dark;
+  color: #f7efe0;
+  background: #101b20;
+  font-synthesis: none;
+  --amber: #ffd38e;
+  --muted: #c3d1d2;
+  --ink: #131e23;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #33494c, #101b20 72%);
+}
+.cabinet {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: min(100vw, 56.25vh, 560px);
+  width: min(100vw, 56.25dvh, 560px);
+  aspect-ratio: 9 / 16;
+  background: var(--ink);
+  box-shadow: 0 24px 100px #000b;
+  container-type: inline-size;
+}
+canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--amber); outline-offset: -4px; }
+button, select { font: inherit; color: inherit; }
+button {
+  border: 0;
+  border-radius: 2cqw;
+  padding: 0;
+  cursor: pointer;
+  background: #17282e;
+}
+button:disabled { opacity: .48; cursor: default; }
+button:not(:disabled):hover { filter: brightness(1.15); }
+button:not(:disabled):active { filter: brightness(.92); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+p, h1, h2 { margin: 0; }
+.title, .hud { position: absolute; inset: 0; pointer-events: none; }
+.title h1 {
+  position: absolute;
+  top: 4%;
+  left: 9.5%;
+  font-size: 14cqw;
+  font-weight: 900;
+  letter-spacing: -.07em;
+  line-height: .86;
+  text-shadow: 0 .9cqw 0 #111d22, 0 1.3cqw 4cqw #0009;
+}
+.title h1 span { margin-left: .045em; color: var(--amber); }
+.title > p {
+  position: absolute;
+  top: 19%;
+  left: 10%;
+  color: var(--amber);
+  font-size: 3cqw;
+  font-weight: 750;
+  letter-spacing: .17em;
+}
+.launch, .dialog {
+  padding: 4cqw 4.6cqw 3.7cqw;
+  border-radius: 4cqw;
+  background: linear-gradient(140deg, #263d43f5, #142329f7 64%);
+  box-shadow: inset 0 1px #ffdda84a, 0 2cqw 6cqw #111b2280;
+}
+.launch {
+  position: absolute;
+  bottom: 5%;
+  left: 8%;
+  right: 8%;
+  pointer-events: auto;
+}
+.stage-picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2.3cqw;
+  margin-bottom: 2.4cqw;
+  font-size: 3.2cqw;
+  color: var(--muted);
+}
+.stage-picker select {
+  width: 100%;
+  min-height: 9cqw;
+  min-width: 0;
+  padding: 0 1.4cqw;
+  border: 0;
+  border-radius: 1.8cqw;
+  background: #101e24;
+  color: #fff3dd;
+  font-weight: 700;
+}
+.range { font-variant-numeric: tabular-nums; }
+.primary {
+  width: 100%;
+  min-height: 13cqw;
+  color: #302013;
+  background: linear-gradient(#ffe3a6, #f4b860);
+  box-shadow: inset 0 1px #fff4d9, 0 1cqw 0 #905623;
+  font-size: 5cqw;
+  font-weight: 850;
+}
+.primary span { margin-left: 1.3cqw; }
+.launch p { margin-top: 3.2cqw; text-align: center; font-size: 3.25cqw; color: var(--muted); }
+.hud { padding: 7.7cqw 9.5cqw 0; }
+.eyebrow {
+  color: var(--amber);
+  font-size: 2.9cqw;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.hud h2, .dialog h2 {
+  font-size: 9.4cqw;
+  font-weight: 850;
+  letter-spacing: -.055em;
+  line-height: 1.08;
+}
+.hud h2 { margin: .7cqw 0 2cqw; }
+.metrics {
+  display: flex;
+  gap: 4cqw;
+  font-size: 3.25cqw;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.metrics b { color: #fff3dd; font-size: 3.8cqw; }
+.meter { height: 1.15cqw; margin-top: 2.4cqw; border-radius: 1cqw; background: #070f13; overflow: hidden; }
+.meter div { width: 100%; height: 100%; background: linear-gradient(90deg, #c1844c, var(--amber)); }
+.tools { position: absolute; bottom: 3.5%; left: 9.5%; right: 9.5%; }
+.tools p {
+  min-height: 5.2cqw;
+  text-align: center;
+  color: #f0e4cf;
+  font-size: 3.25cqw;
+}
+.tools nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.3cqw; }
+.tools button, .secondary {
+  min-height: 10.5cqw;
+  font-size: 3.55cqw;
+  font-weight: 700;
+  box-shadow: inset 0 1px #ffffff20;
+}
+.tools button[aria-pressed=false] { color: #9eadae; }
+.scrim { position: absolute; inset: 0; display: grid; place-items: center; background: #101b20a8; }
+.dialog { width: 81%; padding: 6cqw; }
+.dialog h2 { margin: 1.5cqw 0 2.5cqw; }
+.dialog p { color: var(--muted); font-size: 4cqw; margin-bottom: 5cqw; }
+.secondary { width: 100%; margin-top: 3.6cqw; }

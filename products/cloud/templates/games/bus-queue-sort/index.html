@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101e35">
+  <title>Bus Queue Sort</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Bus Queue Sort">
+    <canvas id="board" width="390" height="720" aria-label="Passenger queue, boarding bays and parking lanes" aria-describedby="parking-help"></canvas>
+    <header class="hud" id="hud" hidden>
+      <div class="hud-copy">
+        <p class="overline" id="stage-number"></p>
+        <h2 id="stage-name"></h2>
+        <div class="fare-total"><span id="boarded"></span><span id="score"></span></div>
+        <div class="progress" aria-hidden="true"><i id="meter"></i></div>
+      </div>
+    </header>
+    <section class="title-card" id="title-card" aria-labelledby="title">
+      <p class="overline title-kicker"><span class="route-mark" aria-hidden="true"></span> HARBOR TRANSIT CO.</p>
+      <h1 id="title">BUS QUEUE<br><em>SORT</em></h1>
+      <p class="tagline">Clear the lot. Get everyone aboard.</p>
+      <label class="stage-picker">
+        <span class="overline">STAGE</span>
+        <select id="stage-picker" aria-label="Stage"></select>
+        <span class="chevron" aria-hidden="true"></span>
+      </label>
+      <button class="primary" id="play" type="button">PLAY <span class="play-mark" aria-hidden="true"></span></button>
+    </section>
+    <section class="modal-layer" id="modal-layer" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <p class="overline" id="dialog-label"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-description"></p>
+        <button class="primary" id="dialog-main" type="button"></button>
+        <button class="text-button" id="dialog-secondary" type="button"></button>
+      </div>
+    </section>
+    <p class="parking-help" id="parking-help" hidden>Tap a bus at the front of its lane.</p>
+    <div class="toolbar">
+      <button class="tool" id="sound" type="button" aria-pressed="false">Sound on</button>
+      <button class="tool" id="pause" type="button" hidden>Pause</button>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "star-escape-3d",
+    "title": "Star Escape 3D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a68a34e4bfb92322589ef057aeed0559b2cbddb54691801d7b3a0bcac702be4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "80560fe7a62c6eba8123d5923ee557088d739b0c78b462e4cd393f456b13ae0c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b7d78a2b745a342e2e78409131322e318c8f9e33346e2e99ee87018e0cfd15dc"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "645f2944619a1a2ac52835f5ed97f2fbfd12eb5f3182b831ac84af943866fdb7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "380f5ac25c53a5141e9ea8350d9935d3d8c8943ba44fed90579f9878fa134282"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd56958b0ca8b30ad2478853a4fc571646816b67867026fceb3abdc48b26a096"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0dddb08c2672237ea429dfec6d9c5b5fa01ae6b24f59691c4f24f1ee085794f0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "20aa461bf62506e7b1d9ffe51c25745c0af7478895b66c3c669b3b91ebbfa855"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

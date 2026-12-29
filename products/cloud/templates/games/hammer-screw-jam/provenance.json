@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hammer-screw-jam",
+    "title": "Hammer & Screw Jam"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22bf3eb65acded842ce5e866fd63385721b211dff6b5682fdd49191fee2a4eca"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e85fae616e8c2b71d8983cbc226206e896e1b5d0549d45c96dffb81978d4c43"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c0e1b72ad56ff32e5d427ea960dd26060fbb67b420c416526d4e718f4dd24d3"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "514fd7ea7d2f6b9e023df9c5ffd4af8318784b6fa609f16fa64ca0a2439b5409"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "83a6b783064054b4b02e7a6ef621ece09516ee3a61f35043e315ce7e9da60c4e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "883cf6d123f107856fe31be89ca32ba8c1b47ea784022a23ee5946afb03d4ade"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc671a93dee4d660dee045c0459d5a203640e0a3ab54f1e9b4602119dda9042e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a37edcb4a0912e28f343c48f8c54e80fb1dcded82e16ba4e2b134d253660604"
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "id": "monkey-dash-3d",
+  "title": "Monkey Dash 3D",
+  "description": "Sprint through lush jungle bridges and temple ruins as a nimble monkey—vault over rolling logs, scoop up golden bananas, and dash through speed rings.",
+  "genre": "platformer",
+  "style": "3d",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe to change lanes, leap across gaps, and collect golden bananas along the jungle track.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "猴子快跑 3D",
+      "description": "动感丛林 3D 猴子快跑：化身机灵小猴在热带雨林与神庙赛道极速狂奔，腾空跃过滚木狂收香蕉冲刺高分！",
+      "controls": "滑动屏幕左右变道并起跳越过障碍，收集沿途金香蕉挑战极限跑酷纪录。"
+    },
+    "ja": {
+      "title": "モンキーダッシュ 3D",
+      "description": "機敏な猿になって茂ったジャングルの橋や神殿の遺跡を駆け抜けましょう。転がる丸太を飛び越え、金色のバナナを集め、スピードリングのコースを疾走して高得点を目指しましょう！",
+      "controls": "スワイプして車線を変更し、隙間を飛び越え、ジャングルの道中でゴールデンバナナを集めながら限界に挑戦しよう。"
+    },
+    "ko": {
+      "title": "원숭이 달리기 3D",
+      "description": "날렵한 원숭이가 되어 울창한 정글의 다리들과 사원의 폐허를 질주하세요. 구르는 통나무들을 뛰어넘고 황금색 바나나들을 줍으며 스피드 링을 통과해 최고 점수를 획득해 보세요!",
+      "controls": "스와이프하여 차선을 변경하고, 틈을 넘어뛰며 정글 길을 따라 황금 바나나를 수집하세요."
+    },
+    "de": {
+      "title": "Affenlauf 3D",
+      "description": "Sprinten Sie als geschickter Affe über üppige Dschungelbrücken und Tempelruinen – springen Sie über rollende Baumstämme, sammeln Sie goldene Bananen und durchqueren Sie Geschwindigkeitsringe mit Höchstgeschwindigkeit.",
+      "controls": "Wische, um die Spur zu wechseln. Spring über Lücken und sammle auf der Dschungelstrecke goldene Bananen."
+    },
+    "fr": {
+      "title": "Course du singe 3D",
+      "description": "Dépassez à toute vitesse les ponts de la jungle luxuriante et les ruines de temples en tant que singe agile : sautez par-dessus les troncs roulants, ramassez des bananes dorées et traversez les anneaux de vitesse pour marquer de hauts points !",
+      "controls": "Faites glisser l'écran pour changer de voie, sautez par-dessus les obstacles et ramassez les bananes dorées tout au long du parcours de la jungle."
+    },
+    "ru": {
+      "title": "Обезьяний забег 3D",
+      "description": "Мчитесь по изумрудным джунглевым мостам и руинам храмов в облике ловкого обезьяньего персонажа: прыгайте через катящиеся бревна, собирайте золотые бананы и пробегайте мимо скоростных кольцов!",
+      "controls": "Прокручивайте экран влево или вправо, чтобы сменить полосу движения, прыгайте через препятствия и собирайте золотые бананы по пути в джунглях."
+    },
+    "es": {
+      "title": "Carrera del mono 3D",
+      "description": "Corre a toda velocidad a través de exuberantes puentes en la jungla y ruinas de templos como un mono ágil: salta sobre troncos rodantes, recoge plátanos dorados y atraviesa anillos de velocidad para obtener la máxima puntuación.",
+      "controls": "Desliza la pantalla para cambiar de carril, salta sobre los espacios vacíos y recoge plátanos dorados a lo largo del camino de la jungla."
+    },
+    "pt-br": {
+      "title": "Corrida do macaco 3D",
+      "description": "Corra pelas pontes da selva exuberante e pelas ruínas dos templos como um macaco ágil: salte sobre troncos rolantes, colete bananas douradas e cruze os anéis de velocidade para marcar muitos pontos!",
+      "controls": "Deslize a tela para mudar de faixa, salte sobre os espaços vazios e colete bananas douradas ao longo da trilha na selva."
+    },
+    "it": {
+      "title": "Corsa della scimmia 3D",
+      "description": "Corri a tutta velocità attraverso ponti nella fitta giungla e rovine di templi, trasformato in un agile scimmione: salta oltre tronchi rotolanti, raccogli banane dorate e supera gli anelli di velocità per ottenere il punteggio più alto!",
+      "controls": "Fai scorrere lo schermo per cambiare corsia, salta oltre gli ostacoli e raccogli le banane dorate lungo il percorso nella giungla."
+    },
+    "tr": {
+      "title": "Maymun Koşusu 3D",
+      "description": "Hızlı bir maymun olarak yeşil orman köprülerinin ve tapınak harabelerinin üzerinden koşun; yuvarlanan kütüklerin üzerinden atlayın, altın muzları toplayın ve hız halkalarının arasından hızla ilerleyin!",
+      "controls": "Şerit değiştirmek için ekranı sağa/sola kaydırın, boşlukların üzerinden atlayın ve orman yolunda altın muzları toplayarak akrobatik koşu rekorunu kırmaya çalışın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "format-3d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "corgi-dash-run",
+  "title": "Corgi Dash Run",
+  "description": "Dash down sunny park paths with an adorable short-legged Corgi—leap puddles, grab tasty bone treats, and sprint for cheerful endless scores.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or swipe to dodge obstacles, leap hurdles, and scoop up bones along the park lane.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "冲吧柯基小狗",
+      "description": "萌翻全场的治愈系冲吧柯基小狗：操控圆屁股小柯基一路撒欢奔跑、越过障碍叼骨头，开心减压一整天！",
+      "controls": "点击或滑动操控小柯基跳跃变道躲避障碍，一路收集美味狗骨头刷新高分。"
+    },
+    "ja": {
+      "title": "コーギー・ダッシュ・ラン",
+      "description": "太陽の照る公園の小道を、可愛らしい短足のコーギーと一緒に駆け抜けましょう。水たまりを飛び越え、おいしい骨のおやつをゲットし、楽しく終わりのないスコアを目指して疾走しましょう！",
+      "controls": "タップまたはスワイプして障害物を避け、ハードルを飛び越え、公園の道沿いで美味しい骨を集めて高得点を目指そう。"
+    },
+    "ko": {
+      "title": "달려라 코기 강아지",
+      "description": "사랑스러운 짧은 다리를 가진 코기와 함께 햇살 가득한 공원 길을 달려보세요. 물웅덩이를 뛰어넘고 맛있는 뼈 간식을 챙기며, 끝없이 즐거운 게임을 즐기세요!",
+      "controls": "탭하거나 스와이프하여 장애물을 피하고 허들을 뛰어넘으며 공원 길을 따라 맛있는 뼈들을 주워 모아 점수를 올리세요."
+    },
+    "de": {
+      "title": "Los, kleiner Corgi!",
+      "description": "Sprinten Sie über sonnige Parkwege mit einem niedlichen, kurzbeinigen Corgi – springen Sie über Pfützen, schnappen Sie leckere Knochen und erreichen Sie immer wieder fröhliche, endlose Highscores.",
+      "controls": "Tippen oder swippen Sie, um Hindernisse zu umgehen, Hürden zu überwinden und auf dem Weg durch den Park Leckerbissen aufzusammeln."
+    },
+    "fr": {
+      "title": "Courons, petit Corgi !",
+      "description": "Dévalez les allées ensoleillées des parcs avec un adorable Corgi aux pattes courtes : sautez dans les flaques d’eau, attrapez des os délicieux et courez sans fin pour accumuler des points joyeux !",
+      "controls": "Cliquez ou glissez pour esquiver les obstacles, sauter par-dessus les haies et ramasser des os le long du chemin du parc."
+    },
+    "ru": {
+      "title": "Вперед, маленький корги!",
+      "description": "Мчитесь по солнечным аллеям парка вместе с милым корги с короткими ножками: прыгайте через лужи, ловите вкусные косточки и гоняйтесь за бесконечным количеством очков!",
+      "controls": "Нажимайте или проводите пальцем, чтобы избегать препятствий, прыгать через барьеры и собирать вкусные кости вдоль дорожки в парке."
+    },
+    "es": {
+      "title": "¡Corre, pequeño Corgi!",
+      "description": "Corre por los senderos soleados del parque junto a un adorable Corgi de patas cortas: salta charcos, atrapa deliciosos bocadillos de hueso y corre sin cesar para obtener puntos interminables y llenos de diversión.",
+      "controls": "Toca o desliza para esquivar obstáculos, saltar vallas y recoger huesos de perro a lo largo del camino del parque."
+    },
+    "pt-br": {
+      "title": "Corra, Corgi!",
+      "description": "Corra pelas trilhas ensolaradas do parque com um adorável Corgi de pernas curtas: pule em poças d’água, pegue deliciosos ossos como recompensa e sprinte para alcançar pontuações infinitas e divertidas o dia todo!",
+      "controls": "Toque ou deslize para evitar obstáculos, pular barreiras e coletar ossos ao longo do caminho do parque."
+    },
+    "it": {
+      "title": "Corri, cucciolo Corgi!",
+      "description": "Corri lungo i sentieri soleggiati del parco con un adorabile Corgi a zampe corte: salta nelle pozzanghere, afferra deliziosi bocconcini di osso e scatta verso punti sempre maggiori per divertirti a lungo!",
+      "controls": "Tocca o sfiora lo schermo per evitare gli ostacoli, saltare gli ostacoli e raccogliere le ossa lungo il percorso del parco."
+    },
+    "tr": {
+      "title": "Hücum Et, Küçük Corgi!",
+      "description": "Güneşli park yollarında sevimli kısa bacaklı bir Corgi ile birlikte koşun; su birikintilerinin üzerinden atlayın, lezzetli kemikleri kapın ve bitmek bilmeyen eğlenceli anlar için hızla koşun!",
+      "controls": "Engellerden kaçınmak, engelleri aşmak ve park yolunda bulunan kemikleri toplamak için tıklayın veya kaydırın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

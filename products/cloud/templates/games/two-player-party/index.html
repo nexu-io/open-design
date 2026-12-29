@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1020">
+  <meta name="description" content="Challenge a friend on the same screen or battle smart bots across brisk head-to-head mini-games packed with instant laughs and reflex duels.">
+  <title>2-Player Party Arcade</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="2-Player Party Arcade">
+    <canvas id="arena" aria-hidden="true"></canvas>
+    <header class="masthead" aria-hidden="true"><span class="mark"><i></i><i></i><i></i><i></i></span><span>DUEL<br>CIRCUIT</span></header>
+
+    <section id="title" class="layer title-layer" aria-labelledby="title-heading">
+      <div class="title-copy">
+        <p class="eyebrow">2-PLAYER</p>
+        <h1 id="title-heading">PARTY<br><em>ARCADE</em></h1>
+        <p class="tagline">One screen. Two rivals.</p>
+      </div>
+      <div class="setup">
+        <div class="setup-label">OPPONENT</div>
+        <div class="modes" role="group" aria-label="Opponent">
+          <button type="button" data-mode="bot" aria-pressed="true">VS BOT</button>
+          <button type="button" data-mode="local" aria-pressed="false">2 PLAYERS</button>
+        </div>
+        <div class="setup-label stage-label"><label for="stages">STAGE</label><span id="stage-count"></span></div>
+        <div class="stage-row">
+          <button id="previous" type="button" aria-label="Previous stage"><i class="chevron left"></i></button>
+          <div class="select-wrap"><select id="stages" aria-describedby="stage-rule"></select><i class="chevron down"></i></div>
+          <button id="next" type="button" aria-label="Next stage"><i class="chevron"></i></button>
+        </div>
+        <p id="stage-rule" class="stage-rule"></p>
+        <button id="play" class="primary" type="button"><i class="triangle"></i>PLAY</button>
+      </div>
+    </section>
+
+    <section id="hud" class="layer hud" aria-label="Match" hidden>
+      <div class="scoreboard">
+        <div class="score player-one"><span>P1</span><strong id="score-one">00</strong></div>
+        <div class="clock"><strong id="time">00</strong><span id="stage-short"></span></div>
+        <div class="score player-two"><span id="rival">BOT</span><strong id="score-two">00</strong></div>
+      </div>
+      <p id="instruction" class="instruction"></p>
+      <div id="announcer" class="announcer" role="status" aria-atomic="true"></div>
+      <div class="inputs">
+        <span><kbd>A</kbd> / TAP LEFT</span><span id="right-input"><kbd>L</kbd> / TAP RIGHT</span>
+      </div>
+      <div class="match-controls">
+        <button id="sound" type="button" aria-pressed="true">SOUND ON</button>
+        <button id="pause" type="button">PAUSE</button>
+      </div>
+    </section>
+
+    <section id="dialog" class="layer dialog" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-label" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-action" class="primary" type="button"></button>
+        <button id="menu" type="button">STAGE SELECT</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

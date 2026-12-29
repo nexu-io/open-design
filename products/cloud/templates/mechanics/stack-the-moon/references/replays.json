@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "perfect-streak",
+      "label": "A third perfect placement restores six pixels and reaches the milestone",
+      "labelZh": "第三次完美落点恢复六像素并达到目标",
+      "actions": [
+        100,
+        5,
+        2,
+        29
+      ],
+      "expected": {
+        "width": 106,
+        "streak": 3,
+        "score": 30,
+        "milestone": true,
+        "lost": false
+      },
+      "detail": "A third perfect placement restores six pixels and reaches the milestone.",
+      "detailZh": "第三次完美落点恢复六像素并达到目标。"
+    },
+    {
+      "id": "trim",
+      "label": "An offset exactly at the perfect threshold trims the stone",
+      "labelZh": "刚好踩在完美阈值上时会切掉石边",
+      "actions": [
+        100,
+        7,
+        2,
+        3
+      ],
+      "expected": {
+        "width": 93,
+        "streak": 0,
+        "score": 4,
+        "milestone": false,
+        "lost": false
+      },
+      "detail": "An offset exactly at the perfect threshold trims the stone.",
+      "detailZh": "刚好踩在完美阈值上时会切掉石边。"
+    },
+    {
+      "id": "edge-contact",
+      "label": "An edge touch has zero overlap and ends the run",
+      "labelZh": "边缘刚好相碰却没有重叠，本局结束",
+      "actions": [
+        100,
+        100,
+        0,
+        9
+      ],
+      "expected": {
+        "width": 100,
+        "streak": 0,
+        "score": 9,
+        "milestone": false,
+        "lost": true
+      },
+      "detail": "An edge touch has zero overlap and ends the run.",
+      "detailZh": "边缘刚好相碰却没有重叠，本局结束。"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "happy-village-life",
+  "title": "Happy Village Life",
+  "description": "Run a cozy countryside homestead—tend gardens, upgrade rural shops, host lively neighbors, and build a thriving village life.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap fields, workshops, and town orders to collect profits, unlock new buildings, and grow your homestead.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "王大爷的幸福生活",
+      "description": "接地气田园乡村模拟经营：帮王大爷打理农家小院、种菜养禽开小卖部，把普通村落一步步发展成幸福新农村！",
+      "controls": "点击种植收获农作物、接待乡邻订单并不断升级小院建筑扩大规模。"
+    },
+    "ja": {
+      "title": "のんびり田舎村ライフ",
+      "description": "温かい田舎の農園を経営しよう！野菜を育てて村のお店を拡張し、ご近所さんと賑やかで幸せな村づくり。",
+      "controls": "畑やお店、村の注文をタップして収穫・収益回収し、新しい施設を次々と解放しよう。"
+    },
+    "ko": {
+      "title": "행복한 시골 마을 라이프",
+      "description": "정겨운 시골 농가를 운영하세요! 텃밭을 가꾸고 마을 상점을 확장하며 이웃과 함께 번창하는 행복한 마을을 만들어 보세요.",
+      "controls": "밭과 작업장, 마을 주문을 탭해 수익을 모으고 새 건물을 열어 농장을 키워나가세요."
+    },
+    "es": {
+      "title": "Vida Feliz en el Pueblo",
+      "description": "Gestiona una acogedora granja rural: cuida huertos, mejora tiendas locales, atiende vecinos alegres y haz prosperar tu aldea.",
+      "controls": "Toca cultivos, talleres y encargos del pueblo para cobrar ganancias, desbloquear edificios y ampliar tu finca."
+    },
+    "fr": {
+      "title": "Vie Heureuse au Village",
+      "description": "Gérez une ferme chaleureuse à la campagne : cultivez vos potagers, agrandissez les boutiques locales et faites prospérer tout le village.",
+      "controls": "Touchez champs, ateliers et commandes du village pour encaisser vos revenus et débloquer de nouveaux bâtiments."
+    },
+    "de": {
+      "title": "Glückliches Dorfleben",
+      "description": "Führe einen gemütlichen Bauernhof auf dem Land – pflege Gärten, baue Dorfläden aus, empfange fröhliche Nachbarn und lass dein Dorf aufblühen.",
+      "controls": "Tippe auf Felder, Werkstätten und Dorfaufträge, um Gewinne einzusammeln, neue Gebäude freizuschalten und deinen Hof zu vergrößern."
+    },
+    "pt-br": {
+      "title": "Vida Feliz na Vila",
+      "description": "Gerencie uma aconchegante fazenda no interior: cuide de hortas, melhore lojinhas rurais, receba vizinhos e faça a vila prosperar.",
+      "controls": "Toque em plantações, oficinas e pedidos da vila para coletar lucros, liberar construções e expandir seu sítio."
+    },
+    "ru": {
+      "title": "Счастливая Деревня",
+      "description": "Управляйте уютным сельским хозяйством: ухаживайте за огородом, развивайте деревенские лавки и превратите посёлок в процветающий край.",
+      "controls": "Нажимайте на грядки, мастерские и заказы жителей, чтобы собирать прибыль и открывать новые постройки."
+    },
+    "it": {
+      "title": "Vita Felice in Villaggio",
+      "description": "Gestisci un'accogliente fattoria di campagna: cura gli orti, potenzia le botteghe locali e fai fiorire un vivace villaggio.",
+      "controls": "Tocca campi, laboratori e ordini dei vicini per raccogliere profitti, sbloccare edifici e far crescere la tenuta."
+    },
+    "tr": {
+      "title": "Mutlu Köy Hayatı",
+      "description": "Sıcacık bir kır çiftliğini yönetin; bahçelere bakın, köy dükkanlarını geliştirin, komşuları ağırlayın ve köyünüzü büyütün.",
+      "controls": "Kazanç toplamak, yeni binalar açmak ve çiftliğinizi büyütmek için tarlalara, atölyelere ve siparişlere dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-simulation",
+    "mechanic-runner-parkour",
+    "format-anime"
+  ],
+  "genreId": "story"
+}

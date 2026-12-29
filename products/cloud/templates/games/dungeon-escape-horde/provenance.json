@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "dungeon-escape-horde",
+    "title": "Dungeon Escape Horde"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "7cfc0e136c23e5db4cdb37b107a9fee4a7ed19a1b4143727f3701ff2bfdbbd40"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bd3770fe73cf1bb03d8faa4a795c9e1fc01983b78eca77ba410d858b80ea5bdc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a3d0fd8299877d90b44475224349cc146b53845313b544546f6890d3cef7ed96"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94d015670ec5f1a1c13e9a7d0341856724ccefbf496d4def6494d7c34c42d992"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "40979595a55b4f519f9947aff878c21e11c0849ecbc009fc1bf25b68fd4fba7f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "916576dd7142cf814b3c7d640ac625b1b5e0968109b5dda2e977162e31df5b2b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "120523a65314899bc857e23fc358d365c57b532fba87657838770b28e90ab008"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2771bd66af29ba2e4a02094b157610733476843901d2d7c73b5677f753fe0752"
+    }
+  ]
+}

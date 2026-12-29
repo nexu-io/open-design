@@ -28,6 +28,12 @@ hooks.deregister();
 it("selects exactly one reviewed source per packaged version", () => {
   for (const n of [1, 2, 3, 4]) assert.deepEqual(packagedSource("1.0.0-beta." + n), source);
   assert.equal(packagedSource("1.0.0-beta.999").url, "https://desktop-updates-test.open-design.ai/next/");
+  assert.equal(packagedSource("1.0.0-beta.1000").url, packagedSource("1.0.0-beta.999").url);
+  for (const version of ["1.0.0-beta.5", "1.0.0-beta.10", "1.0.1-beta.1"]) {
+    assert.deepEqual(packagedSource(version), {
+      channel: "beta", url: "https://desktop-updates.open-design.ai/next/", publicKeyPem: source.publicKeyPem,
+    });
+  }
   assert.equal(packagedSource("1.0.0-beta.3").publicKeyPem, source.publicKeyPem);
 });
 
@@ -169,7 +175,7 @@ it("bounds retries on a connected interface and never overlaps an in-flight chec
   win.emit("closed");
 });
 
-for (const version of ["1.0.0-beta.3", "1.0.0-beta.999"]) {
+for (const version of ["1.0.0-beta.3", "1.0.0-beta.5", "1.0.0-beta.999"]) {
   it("retries a stalled manifest on an online interface after 30 seconds: " + version, async t => {
     const root = mkdtempSync(join(tmpdir(), "update-stall-"));
     app.getPath = () => join(root, "profile");

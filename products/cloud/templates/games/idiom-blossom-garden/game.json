@@ -1,0 +1,80 @@
+{
+  "id": "idiom-blossom-garden",
+  "title": "Idiom Blossom Garden",
+  "description": "Solve poetic Chinese idiom puzzles to nurture rare classical blossoms and decorate a tranquil ink-wash courtyard.",
+  "genre": "story",
+  "genreId": "story",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Complete each idiom grid to earn sunlight and water drops that bloom new flowers in your garden.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "成语与花语雅集",
+      "description": "雅致古风《成语与花》：每答对一关妙趣成语就能浇灌珍稀名花，在诗情画意的书香小院享受慢时光。",
+      "controls": "点击填字完成成语关卡获得养分，培育并收集各色古风花卉。"
+    },
+    "ja": {
+      "title": "花と成語の雅な庭",
+      "description": "風雅な成語パズルを解いて可憐な花々を育て、水墨画のような静かな中庭を彩る癒やしの言葉パズル。",
+      "controls": "成語マスを埋めて光と水を集め、お庭に珍しい古典花を咲かせよう。"
+    },
+    "ko": {
+      "title": "성어와 꽃의 정원",
+      "description": "아름다운 사자성어 퍼즐을 풀어 희귀한 고전 꽃을 키우고 고즈넉한 정원을 꾸미는 힐링 워드 퍼즐.",
+      "controls": "성어 퍼즐을 완성해 햇살과 물방울을 모아 정원에 새 꽃을 피워 보세요."
+    },
+    "es": {
+      "title": "Jardín de Modismos y Flores",
+      "description": "Resuelve poéticos acertijos de modismos chinos para cultivar flores clásicas y decorar un tranquilo patio de tinta.",
+      "controls": "Completa cada cuadrícula de modismos para ganar sol y agua que hagan florecer tu jardín."
+    },
+    "fr": {
+      "title": "Jardin Fleuri des Proverbes",
+      "description": "Résolvez de poétiques grilles de proverbes chinois pour cultiver des fleurs rares et décorer une cour paisible.",
+      "controls": "Complétez chaque grille pour gagner soleil et eau et faire éclore de nouvelles fleurs."
+    },
+    "de": {
+      "title": "Sprichwort-Blütengarten",
+      "description": "Löse poetische chinesische Redewendungsrätsel, um seltene klassische Blüten zu pflegen und einen ruhigen Gartenhof zu schmücken.",
+      "controls": "Vervollständige jedes Wortgitter, um Sonnenlicht und Wassertropfen für neue Gartenblumen zu sammeln."
+    },
+    "pt-br": {
+      "title": "Jardim Florido de Provérbios",
+      "description": "Resolva poéticos quebra-cabeças de provérbios chineses para cultivar flores raras e decorar um pátio sereno.",
+      "controls": "Complete cada grade de provérbios para ganhar sol e água e fazer novas flores desabrocharem."
+    },
+    "ru": {
+      "title": "Цветочный Сад Пословиц",
+      "description": "Решайте поэтические загадки с китайскими идиомами, чтобы выращивать редкие цветы и украшать уютный дворик.",
+      "controls": "Заполняйте сетки пословиц, получая свет и воду для расцвета новых растений в саду."
+    },
+    "it": {
+      "title": "Giardino Fiorito dei Proverbi",
+      "description": "Risolvi poetici cruciverba di proverbi cinesi per coltivare fiori classici rari e decorare un cortile sereno.",
+      "controls": "Completa ogni griglia per ottenere sole e acqua con cui far sbocciare nuovi fiori."
+    },
+    "tr": {
+      "title": "Deyim Çiçek Bahçesi",
+      "description": "Nadir klasik çiçekler yetiştirmek ve huzurlu avlunuzu süslemek için şiirsel deyim bulmacalarını çözün.",
+      "controls": "Bahçenizde yeni çiçekler açtıracak güneş ve su kazanmak için her deyim tablosunu tamamlayın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-2d"
+  ]
+}

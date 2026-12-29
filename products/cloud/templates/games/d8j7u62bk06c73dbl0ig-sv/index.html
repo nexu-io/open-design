@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Curbed Courbet Breakdown</title>
+  <link rel="icon" href="./assets/specimen.webp" type="image/webp">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="lab">
+    <header class="masthead">
+      <span class="wordmark"><i class="lab-mark" aria-hidden="true"></i> COURBET LAB</span>
+      <span class="edition">INTERACTIVE IMAGE STUDIES</span>
+    </header>
+    <div class="workspace">
+      <section class="intro">
+        <div id="title-copy">
+          <p class="eyebrow">THE DEFORMATION LAB</p>
+          <h1>Curbed<br> Courbet <em>Breakdown</em></h1>
+          <p class="intro-description">Bend the grid. Stretch the image.<br>See what’s left when the lines disappear.</p>
+        </div>
+        <div id="game-copy" hidden>
+          <p id="game-label" class="eyebrow">STUDY 01</p>
+          <h2 id="game-title"></h2>
+          <p id="game-hint" class="intro-description" role="status"></p>
+        </div>
+      </section>
+
+      <section class="exhibit" aria-label="Interactive deformation canvas">
+        <div class="exhibit-heading"><span><b class="red-dot"></b> LIVE SPECIMEN</span><span>10 × 10 MESH</span></div>
+        <div class="stage-slot">
+          <div id="viewport">
+            <canvas id="canvas" width="500" height="500" aria-label="Image deformation stage"></canvas>
+            <div id="beacon" aria-hidden="true" hidden><i></i></div>
+            <div id="popups" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="exhibit-caption"><span id="specimen-name">01 / COBALT FOLD</span><span id="exhibit-state">LIVE PREVIEW</span></div>
+        <ol class="process" aria-label="Deformation phases">
+          <li><b>01</b> Bend</li><li><b>02</b> Stretch</li><li><b>03</b> Reveal</li>
+        </ol>
+      </section>
+
+      <section class="controls" aria-label="Game controls">
+        <div id="title-controls">
+          <div class="selection">
+            <label>STAGE <select id="stage" aria-label="Stage"></select></label>
+            <label>MODE <select id="mode" aria-label="Mode"><option value="challenge">Challenge</option><option value="free">Free play</option></select></label>
+          </div>
+          <button id="play" class="primary" type="button">Play <span aria-hidden="true">→</span></button>
+        </div>
+        <div id="game-controls" hidden>
+          <div class="meters">
+            <div><span>SCORE</span><strong id="score">0</strong></div>
+            <div><span>COMBO</span><strong id="combo">0×</strong></div>
+            <div><span id="stability-label">STABILITY</span><strong id="stability">3 / 3</strong></div>
+          </div>
+          <button id="game-button" class="primary" type="button"><span id="game-button-label">Pause</span><span aria-hidden="true">→</span></button>
+        </div>
+        <div class="utility">
+          <button id="upload" type="button"><i class="upload-icon" aria-hidden="true"></i> Upload image</button>
+          <button id="sound" type="button" aria-pressed="false">Sound on</button>
+          <button id="menu" type="button" hidden>Menu</button>
+          <span id="best">BEST 0</span>
+        </div>
+        <input id="image" type="file" accept="image/*" hidden>
+        <div id="notice" role="status" hidden></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

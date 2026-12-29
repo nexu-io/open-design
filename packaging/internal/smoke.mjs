@@ -1,6 +1,7 @@
 import { displayName, internalName, appId } from '../../apps/desktop/src/next-identity.ts';
 import { legacyChannels } from './legacy-channels.mjs';
 import { archivePath, digest, verifiedArchive } from './output.mjs';
+import { teamBuild } from './cloud-build.mjs';
 import { scanTree } from './public-scan.mjs';
 import { inventory } from './inventory.mjs';
 import assert from 'node:assert/strict';
@@ -29,9 +30,11 @@ const env = mac ? { HOME: home, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: c
 if (mac) execFileSync('ditto', ['-x', '-k', archive, cwd]);
 else execFileSync('7z', ['x', archive, '-o' + cwd]);
 
-scanTree(cwd, JSON.parse(readFileSync(join(out, 'addresses.json'))));
+const team = teamBuild(target, process.argv[2] ?? target);
+const modulePath = join(cwd, 'payload', mac ? displayName + '.app/Contents/Resources' : 'resources', 'app/dist/cloud-build.js');
+scanTree(cwd, JSON.parse(readFileSync(join(out, 'addresses.json'))), cwd, team ? modulePath : undefined);
 assert.deepEqual(inventory(cwd), JSON.parse(readFileSync(join(out, 'inventory.json'))));
-console.log('Extracted installer passed public output scan and inventory check');
+console.log('Extracted installer passed output scan and inventory check');
 
 function install(input = 'INSTALL\n', environment = env) {
   const options = { cwd, env: environment, input, timeout: 120000, stdio: ['pipe', 'inherit', 'inherit'] };

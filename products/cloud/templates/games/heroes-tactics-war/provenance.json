@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "heroes-tactics-war",
+    "title": "Heroes Tactics War"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "88398f6e5b8e7250186cede7bd3947185633d39907459560f190f5d6fcfec864"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a80904807852245ba8cb56164d7024d76bcaa094fc42a6443e120dc2fccd85d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffdf518d75d9fe6839e79d3664c39fdc6295490f8cd8295671ad358a71001a7c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "12967c6ab7a9fe2adb329183a9769ebacba6ad784e33cfaacdbea5869b5072b0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51791a2da338db811ef4ba49098a74ebf28c36784f75cb0b0c31df4bef604b18"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f64228a56d6432a06692c8aee4187d4d9dace160717a50153da75291d0daf15"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "181541a15660b495eaabf3725bb2e870e3801c240c57a7412ba147ad79af7014"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "20b22bc5fdf01c69861b4bb9c916025b71c5b1c25e6f60a3086a4d0c3177274a"
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2d4843">
+  <title>Animal Tower Stack</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="stage" aria-label="Animal Tower Stack">
+    <canvas id="game-canvas" aria-label="Animal stacking playfield"></canvas>
+
+    <header id="hud" class="hud" hidden>
+      <div class="stats">
+        <div><span class="stat-label">SCORE</span><output id="score">0</output></div>
+        <div><span class="stat-label">LEVEL</span><output id="level">1</output></div>
+        <div id="hearts" class="hearts" aria-label="3 hearts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 13C-1.5 7.4 6.1 1.7 12 7c5.9-5.3 13.5.4 7.8 6Z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 13C-1.5 7.4 6.1 1.7 12 7c5.9-5.3 13.5.4 7.8 6Z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 13C-1.5 7.4 6.1 1.7 12 7c5.9-5.3 13.5.4 7.8 6Z"/></svg>
+        </div>
+      </div>
+      <div class="utilities">
+        <button id="mute" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false" title="Sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-wave" d="M16 8c2.4 2.2 2.4 5.8 0 8m2.7-10.4c3.5 3.5 3.5 9.3 0 12.8"/><path class="sound-off" d="m16.5 10 4 4m0-4-4 4"/></svg>
+        </button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause game" title="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+        </button>
+        <button id="restart" class="icon-button" type="button" aria-label="Restart game" title="Restart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6"/></svg>
+        </button>
+        <span id="active-mode" class="active-mode"></span>
+      </div>
+    </header>
+
+    <div id="controls" class="controls" hidden>
+      <div class="objective"><span id="height">0 m</span><span class="progress"><span id="progress"></span></span><span id="goal">19 m</span></div>
+      <div class="control-row">
+        <button id="rotate" class="button secondary" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 1 7m-1-7V5m0 5h5"/></svg>
+          ROTATE
+        </button>
+        <button id="drop" class="button primary" type="button">
+          DROP
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m-5-5 5 5 5-5m-12 9h14"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <h1 id="game-title">Animal<br><em>Tower Stack</em></h1>
+        <p class="tagline">How high can your little herd go?</p>
+        <div class="mode-pills" role="group" aria-label="Game mode">
+          <button type="button" data-mode="classic" aria-pressed="true" aria-describedby="mode-hint">Classic Tower</button>
+          <button type="button" data-mode="windy" aria-pressed="false" aria-describedby="mode-hint">Windy Peaks</button>
+          <button type="button" data-mode="tiny" aria-pressed="false" aria-describedby="mode-hint">Tiny Target</button>
+        </div>
+        <p id="mode-hint" class="mode-hint" aria-live="polite">A broad perch and still skies.</p>
+        <button id="play" class="button primary play-button" type="button">
+          Play
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="m9 5 11 7-11 7z"/></svg>
+        </button>
+      </div>
+      <p class="title-help">Drag to aim <span></span> Rotate to balance <span></span> Release to drop</p>
+    </section>
+
+    <section id="result" class="overlay" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <svg class="result-icon" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 3c3 13 8 18 21 21-13 3-18 8-21 21C21 32 16 27 3 24 16 21 21 16 24 3Z"/>
+          <path d="M24 16v16m-8-8h16"/>
+        </svg>
+        <h2 id="result-title"></h2>
+        <p id="result-description"></p>
+        <button id="result-action" class="button primary" type="button"></button>
+        <button id="return-title" class="return-title" type="button">Choose mode</button>
+      </div>
+    </section>
+    <p id="announcer" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>

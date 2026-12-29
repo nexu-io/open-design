@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c1413">
+  <title>Judge Idiom Court · 请老爷断案</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="stage" aria-label="请老爷断案">
+    <canvas id="court" width="390" height="780" aria-hidden="true"></canvas>
+    <section id="title-screen" aria-label="选择案卷">
+      <header class="masthead"><span class="crest" aria-hidden="true">衙</span><span>临安公堂<small>LIN’AN MAGISTRATE</small></span></header>
+      <div class="title-copy">
+        <p class="eyebrow">成语断案集</p>
+        <h1>请老爷断案</h1>
+        <p class="subtitle" lang="en">JUDGE IDIOM COURT</p>
+        <p class="intro">填成语，查证词，升堂断案。</p>
+      </div>
+      <div class="setup">
+        <div class="choice"><label for="case-select">案卷</label><select id="case-select"></select></div>
+        <div class="choice"><label for="mode-select">模式</label><select id="mode-select"><option value="story">慢审 · 可求助</option><option value="challenge">严审 · 三次容错</option></select></div>
+        <button id="play" class="primary" type="button"><strong>开堂审案</strong><span lang="en">PLAY</span></button>
+        <p id="record" class="record"></p>
+      </div>
+    </section>
+    <section id="game-screen" aria-label="案卷审理" hidden>
+      <header class="court-hud">
+        <div class="hud-heading"><span class="crest" aria-hidden="true">衙</span><div><strong id="case-index"></strong><small id="rank"></small></div></div>
+        <div class="score-strip"><span>案分 <b id="score">0</b></span><span class="resolve"><span class="sr-only">容错</span><span id="lives"></span></span></div>
+      </header>
+      <article class="dossier">
+        <p id="beat" class="eyebrow"></p>
+        <h2 id="case-title"></h2>
+        <p id="story" aria-live="polite"></p>
+        <span class="office-seal" aria-hidden="true">临安<br>卷宗</span>
+      </article>
+      <div class="board-caption"><span>成语证词</span><b id="word-count"></b></div>
+      <div id="board-input"></div>
+      <p id="notice" class="notice" role="status"></p>
+      <div class="rack-caption"><span>候选字牌</span><span id="blank-count"></span></div>
+      <div id="hand-input"></div>
+      <footer class="court-tools">
+        <button id="hint" type="button"></button>
+        <button id="mute" type="button" aria-pressed="false">音效 开</button>
+        <button id="pause" type="button">暂歇</button>
+      </footer>
+    </section>
+    <div id="result-screen" class="scrim" hidden>
+      <section class="ruling" role="dialog" aria-modal="true" aria-labelledby="ruling-title">
+        <span id="ruling-stamp" class="ruling-stamp" aria-hidden="true"></span>
+        <p id="ruling-label" class="eyebrow"></p>
+        <h2 id="ruling-title"></h2>
+        <p id="ruling-story"></p>
+        <p id="ruling-score"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="return" type="button" class="return">返回案卷</button>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

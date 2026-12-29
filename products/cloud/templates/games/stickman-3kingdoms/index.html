@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151311">
+  <title>Stickman Three Kingdoms</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" data-phase="title" aria-label="Stickman Three Kingdoms">
+    <canvas id="field" width="1280" height="720" aria-label="Three Kingdoms battlefield"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="brand"><span class="seal" lang="zh">蜀</span><span>THREE KINGDOMS<br><small>WAR CHRONICLES</small></span></div>
+      <div class="title-content">
+        <p class="eyebrow"><span></span> THE SHU CAMPAIGN</p>
+        <h1 id="title"><span>STICKMAN</span><br>THREE<br>KINGDOMS</h1>
+        <p class="subtitle" lang="zh">火 柴 人 三 国</p>
+        <p class="intro">Lead Zhao Yun and the Shu vanguard through ten battles for the Three Kingdoms.</p>
+      </div>
+      <div class="title-actions">
+        <label class="stage-picker" for="stage-select"><span>BATTLEFIELD</span><select id="stage-select"></select></label>
+        <button class="primary" id="play"><span class="triangle" aria-hidden="true"></span> Play</button>
+        <p class="stage-note" id="stage-note"></p>
+      </div>
+      <div class="portrait-caption"><span></span><div>ZHAO YUN<br><small>SHU VANGUARD</small></div></div>
+      <div class="title-footer"><span>MOVE <b>WASD / ARROWS</b></span><span>STRIKE <b>J</b></span><span>SWEEP <b>K</b></span><span>RALLY <b>L</b></span></div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Battle status" hidden>
+      <div class="profile"><span class="seal" lang="zh">趙</span><div><strong>Zhao Yun</strong><div class="health" id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i></i></div><small id="legion"></small></div></div>
+      <div class="objective"><span id="chapter"></span><strong id="battle"></strong><small id="enemies"></small></div>
+      <div class="score"><span>SCORE</span><strong id="score">0</strong></div>
+    </section>
+
+    <div class="tools" id="tools" hidden>
+      <button type="button" id="mute" class="quiet" aria-pressed="false">Sound on</button>
+      <button type="button" id="pause" class="quiet" aria-label="Pause battle">Pause</button>
+    </div>
+    <div class="controls" id="controls" hidden aria-label="Battle controls">
+      <div class="dpad" aria-label="Movement">
+        <button data-hold="up" aria-label="Move up">↑</button><button data-hold="left" aria-label="Move left">←</button>
+        <button data-hold="down" aria-label="Move down">↓</button><button data-hold="right" aria-label="Move right">→</button>
+      </div>
+      <div class="combat" aria-label="Combat">
+        <button data-hold="attack" class="strike"><span>Strike</span><small>J</small></button>
+        <button data-command="skill"><span>Sweep</span><small id="skill-status">K</small></button>
+        <button data-command="rally"><span>Rally</span><small id="rally-status">L</small></button>
+      </div>
+    </div>
+    <section class="modal" id="modal" hidden aria-labelledby="modal-title">
+      <div class="dialog">
+        <p class="eyebrow" id="modal-stage"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-summary"></p>
+        <div class="dialog-actions">
+          <button class="primary" id="modal-primary"></button>
+          <button class="quiet" id="retry">Retry battle</button>
+          <button class="quiet" id="campaign">Battlefields</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

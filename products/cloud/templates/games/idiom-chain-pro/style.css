@@ -1,0 +1,76 @@
+:root {
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #fff6dd;
+  background: #173d34;
+  color-scheme: dark;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { display: grid; place-items: center; }
+button, select { font: inherit; }
+button { cursor: pointer; color: inherit; }
+button:focus-visible, select:focus-visible, dl:focus-visible { outline: 2px solid #fff1ac; outline-offset: 3px; }
+h1, h2, p, dl, dd { margin: 0; }
+[hidden] { display: none !important; }
+#canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#stage { position: relative; width: min(100vw, 100dvh * 430 / 764); aspect-ratio: 430 / 764; container-type: inline-size; isolation: isolate; }
+.layer, .hit-layer { position: absolute; inset: 0; }
+.hit-layer { pointer-events: none; }
+.hit-layer button {
+  position: absolute;
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  border-radius: 13%;
+  padding: 0;
+  touch-action: manipulation;
+}
+.hit-layer button:hover { background: #fff5ca1c; }
+.hit-layer button:active { background: #a6d2b235; }
+.hero { position: absolute; top: 10%; width: 100%; text-align: center; }
+.series { display: flex; align-items: center; justify-content: center; gap: 2.4cqw; font-size: 2.8cqw; font-weight: 700; letter-spacing: .21em; color: #f7d797; }
+.seal { display: grid; place-items: center; width: 6.6cqw; aspect-ratio: 1; border-radius: 23%; font-size: 4.2cqw; letter-spacing: 0; color: #ffedcd; background: linear-gradient(145deg,#c75e49,#8b322d); box-shadow: inset 0 0 0 1px #ffca9277, 0 2px 8px #0e241e80; }
+.hero h1 { margin-top: 2.2cqw; color: #fff4d5; font-family: "Songti SC", STSong, SimSun, serif; font-size: 11.3cqw; font-weight: 800; letter-spacing: .035em; text-shadow: 0 3px 0 #1a392e, 0 7px 21px #081e18b0; }
+.hero-copy { margin-top: 2.6cqw; font-size: 3.25cqw; letter-spacing: .36em; color: #f3dcae; }
+.setup { position: absolute; top: 71.6%; left: 8.4%; right: 8.4%; display: grid; grid-template-columns: 1fr auto; gap: 2.4cqw; }
+.stage-select, .mode { display: flex; align-items: center; min-width: 0; height: 10.4cqw; border-radius: 2.5cqw; background: #173f35e8; box-shadow: inset 0 1px #f0daac3b; }
+.stage-select { padding-left: 3cqw; gap: 1.3cqw; }
+.stage-select > span { flex-shrink: 0; color: #e7c990; font-size: 2.75cqw; }
+.stage-select select { flex: 1; min-width: 0; height: 100%; padding: 0 1cqw; color: #fff4d6; border: 0; background: transparent; font-size: 3.35cqw; font-weight: 650; }
+.stage-select option { background: #204c40; color: #fff4d6; }
+.mode { padding: .85cqw; gap: .5cqw; }
+.mode button { height: 100%; padding: 0 2.4cqw; border: 0; border-radius: 1.9cqw; background: transparent; color: #ebdcc0; font-size: 3.1cqw; font-weight: 650; }
+.mode button:hover, .game-footer button:hover, .quiet:hover { background: #fff1cf25; }
+.mode button[aria-pressed="true"] { background: #cde0be; color: #234538; box-shadow: inset 0 1px #fff5cf; }
+.primary { position: relative; grid-column: 1 / -1; height: 13cqw; border: 0; border-radius: 2.7cqw; color: #263b2f; background: linear-gradient(#ffe8a9, #efc478 57%, #dca052); box-shadow: inset 0 1px #fff4c4, inset 0 -3px #985b3d65, 0 7px 16px #091c1675; font-size: 4.6cqw; font-weight: 800; letter-spacing: .1em; }
+.primary:hover { filter: brightness(1.08); }
+.primary:active { filter: brightness(.96); }
+.primary span { margin-left: 1.5cqw; font-size: 2.6cqw; letter-spacing: .15em; opacity: .8; }
+.primary i { position: absolute; right: 6%; top: calc(50% - 1.05cqw); width: 2.05cqw; height: 2.05cqw; border-top: 2px solid; border-right: 2px solid; transform: rotate(45deg); }
+#mode-note { grid-column: 1 / -1; text-align: center; color: #f8e7c3; font-size: 2.85cqw; }
+.game-header { position: absolute; top: 6%; left: 8%; }
+.game-header p { color: #f0cf8f; font-size: 3cqw; letter-spacing: .18em; font-weight: 700; }
+.game-header h2 { color: #fff4d7; font-family: "Songti SC", STSong, SimSun, serif; font-size: 8.1cqw; line-height: 1.25; letter-spacing: .16em; }
+.stats { position: absolute; top: 16.25%; left: 8.2%; right: 8.2%; height: 7.1%; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; border-radius: 2cqw; background: #102f28b5; box-shadow: inset 0 1px #fbdd9a36; padding-block: 1cqw; }
+.stats div { display: grid; align-content: center; gap: .38cqw; }
+.stats div + div { box-shadow: -1px 0 #ffd59733; }
+.stats span { color: #efd6a6; font-size: 2.7cqw; }
+.stats strong { font-size: 4.5cqw; font-variant-numeric: tabular-nums; line-height: 1.12; }
+#clue { position: absolute; top: 26.55%; left: 8%; right: 8%; color: #59482e; font-size: 2.66cqw; font-weight: 700; text-align: center; }
+.tray-label { position: absolute; top: 71.9%; left: 8%; right: 8%; display: flex; align-items: center; justify-content: space-between; color: #f8e4bb; }
+.tray-label span:first-child { font-size: 3.5cqw; font-weight: 750; letter-spacing: .14em; }
+.tray-label span:last-child { font-size: 2.9cqw; }
+.game-footer { position: absolute; left: 8%; right: 8%; top: 89%; display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+#attempts { color: #f0d6a7; font-size: 3cqw; }
+.game-footer button, .quiet { border: 0; border-radius: 2cqw; background: #102e2780; min-height: 10cqw; padding: 0 3.6cqw; font-size: 3.25cqw; }
+.result { display: grid; place-items: center; background: #0b221caa; }
+.dialog { display: grid; justify-items: stretch; gap: 3cqw; width: 85%; padding: 6cqw; border-radius: 4cqw; background: linear-gradient(150deg,#315f4e,#173b31 75%); box-shadow: inset 0 1px #ebce97a0, 0 20px 52px #0b1f1aba; text-align: center; }
+#result-kicker { color: #f0cd88; font-size: 3cqw; font-weight: 750; letter-spacing: .18em; }
+#result-title { font: 800 9cqw "Songti SC", STSong, SimSun, serif; }
+#result-summary { color: #f7e6c2; font-size: 3.45cqw; }
+#dictionary { display: grid; gap: 2.5cqw; max-height: 45cqw; overflow: auto; overscroll-behavior: contain; padding: 2.5cqw; border-radius: 2cqw; background: #122e26ad; text-align: left; scrollbar-color: #d3aa68 #243e35; }
+#dictionary div { display: grid; grid-template-columns: 5em 1fr; gap: 1cqw; font-size: 3.2cqw; }
+#dictionary dt { color: #f8d890; font-weight: 700; }
+#dictionary dd { color: #fff1d1; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,0 +1,80 @@
+{
+  "id": "classic-2048-zen",
+  "title": "Classic 2048 Zen",
+  "description": "Timeless 4x4 sliding number puzzle with silky animations—slide and merge matching tiles to reach 2048 and chase endless scores.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe up, down, left, or right (or use arrow keys) to slide all tiles and merge matching numbers.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "经典 2048 极简版",
+      "description": "丝滑耐玩《经典 2048》：清爽极简盘面与清脆合体动画，上下左右滑动合并数字一路冲击 2048 与更高纪录。",
+      "controls": "向四个方向滑动或按键盘方向键移动全部方块，相同数字相撞即合并翻倍。"
+    },
+    "ja": {
+      "title": "クラシック 2048 ゼン",
+      "description": "滑らかな手触りの定番4×4数字パズル！同じ数字のタイルをスワイプで合体させ、2048とその先のハイスコアを目指そう。",
+      "controls": "上下左右にスワイプ（または方向キー）してタイルを動かし、同じ数字をぶつけて合体させよう。"
+    },
+    "ko": {
+      "title": "클래식 2048 젠",
+      "description": "부드러운 애니메이션으로 즐기는 정통 4x4 숫자 퍼즐! 같은 숫자 타일을 합쳐 2048과 최고 기록에 도전하세요.",
+      "controls": "상하좌우로 스와이프(또는 방향키)해 타일을 밀어 같은 숫자를 합치세요."
+    },
+    "es": {
+      "title": "2048 Clásico Zen",
+      "description": "El atemporal puzle numérico 4x4 con animaciones fluidas: desliza y combina fichas iguales para alcanzar 2048 y superar récords.",
+      "controls": "Desliza arriba, abajo, izquierda o derecha (o usa las flechas) para mover todas las fichas y sumar pares iguales."
+    },
+    "fr": {
+      "title": "2048 Classique Zen",
+      "description": "L'indémodable puzzle numérique 4x4 aux animations fluides : glissez et fusionnez les tuiles identiques jusqu'à 2048 et au-delà.",
+      "controls": "Glissez haut, bas, gauche ou droite (ou utilisez les flèches) pour déplacer et combiner les tuiles."
+    },
+    "de": {
+      "title": "Klassisches 2048 Zen",
+      "description": "Zeitloses 4x4-Zahlenpuzzle mit seidenweichen Animationen – verschiebe und kombiniere Kacheln bis 2048 und weit darüber hinaus.",
+      "controls": "Wische nach oben, unten, links oder rechts (oder Pfeiltasten), um alle Kacheln zu schieben und gleiche Zahlen zu verschmelzen."
+    },
+    "pt-br": {
+      "title": "2048 Clássico Zen",
+      "description": "O clássico quebra-cabeça numérico 4x4 com animações suaves: deslize e junte peças iguais para chegar a 2048 e ir além.",
+      "controls": "Deslize para cima, baixo, esquerda ou direita (ou use as setas) para mover e fundir números iguais."
+    },
+    "ru": {
+      "title": "Классическая 2048 Дзен",
+      "description": "Вечная числовая головоломка 4x4 с плавной анимацией: сдвигайте и объединяйте одинаковые плитки до 2048 и выше.",
+      "controls": "Смахивайте вверх, вниз, влево или вправо (или жмите стрелки), чтобы сдвигать и складывать плитки."
+    },
+    "it": {
+      "title": "2048 Classico Zen",
+      "description": "L'intramontabile rompicapo numerico 4x4 con animazioni fluide: fai scorrere e fondi le tessere fino a 2048 e oltre.",
+      "controls": "Scorri su, giù, sinistra o destra (o usa le frecce) per spostare e combinare i numeri uguali."
+    },
+    "tr": {
+      "title": "Klasik 2048 Zen",
+      "description": "İpeksi animasyonlarla zamansız 4x4 sayı bulmacası: 2048'e ve sonsuz rekorlara ulaşmak için eşleşen taşları birleştirin.",
+      "controls": "Tüm taşları kaydırmak ve aynı sayıları birleştirmek için dört yöne kaydırın veya ok tuşlarını kullanın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-2d"
+  ],
+  "genreId": "puzzle"
+}

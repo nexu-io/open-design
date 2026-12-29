@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ladder-climb-pro",
+    "title": "Ladder Climb Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "530b38a909754dabf7ddd2b76608463b73726ec851a74d8ca5e940f74e932b51"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f592b193a143e5fe69a542485fba47b47019d3d2e60fbc8c5300bae539565f1f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "601008fd47b17cd58fe73479e6369e975e3873d2c1efdee61400a1c27f31191d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "08b8c829ca5bd4abd4e8ec21137661e06e659bd611710209e53675c4dde645ee"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd11c74dda2faec20aaca5603d9da908d3e5565e0221dd723e9692f038e6d512"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c476e71e6477f5d88af3e0bceb3c7c9eb4965b55effe4fa62a54ce3c9b5ee502"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "83d895f2279d9ca87f12911ba562c99b351fb33722a18e7f652951e3020269d0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e739ffe4159290a64f97a308ee3eacd7dca3e2bf7f01708831a37641d15140c7"
+    }
+  ]
+}

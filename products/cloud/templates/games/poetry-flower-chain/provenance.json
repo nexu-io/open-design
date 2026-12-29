@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "poetry-flower-chain",
+    "title": "Poetry Flower Chain"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "df1218869d24d5a624000323d411273d66eae810062de36fe43cbe2f06b749b8"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bed40ffe83cf465053b4fa3756eaae66164cd9c6087518e7d87407cea5ea16a3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d5a04e6774104d6590a1a39415d2c24a85bb3ddbb1b77da31a323c3299a5b6b6"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2a7bd9a13332929de49aca3671153c655f915354301f3f4bbb8457c9f60ba995"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "74037b9f0f952f2a55224bf83b92affdbf9234135a20cba71c884594755f0413"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07379025c4195b2da892fc103f960b8f32637c97a617bfa734c67f6f100ecb1c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "81a9b9005e544366fb729866b24262e696ff992f6caa4a8c5c91add6afd5d269"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "45af1686516930caea268e6ae75ec5ad2a164b1cfe18e07695294d919d9dc3fa"
+    }
+  ]
+}

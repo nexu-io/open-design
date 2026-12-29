@@ -1,0 +1,88 @@
+{
+  "id": "chamber-block-clear",
+  "title": "Chamber Block Clear",
+  "description": "Outsmart tight stone-chamber puzzles by sliding interlocking jewel blocks toward matching exits before the move counter runs out.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag colored chamber blocks across the grid to match them with same-color perimeter exits and clear every tile.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "密室方块大消除",
+      "description": "烧脑华容道式密室推块消除：在狭小机关密室里巧挪异形彩块，对准边缘同色出口逐个粉碎清屏。",
+      "controls": "手指拖动彩色方块在棋盘内移动，贴近同色边缘出口即可消除，清空所有方块过关。"
+    },
+    "ja": {
+      "title": "密室ブロック大消滅",
+      "description": "移動カウンターがゼロになる前に、連動する宝石ブロックを同色の出口に向かって滑らせて、難解な石の密室パズルを解いていこう。",
+      "controls": "グリッド上で色付きのチェンバーブロックをドラッグして、同じ色の出口に合わせて移動させ、すべてのブロックを消去してクリアしましょう。"
+    },
+    "ko": {
+      "title": "밀실 블록 대소멸",
+      "description": "이동 횟수가 다 소진되기 전에 서로 맞물리는 보석 블록들을 맞는 출구 쪽으로 미끄러뜨려 어려운 돌방 퍼즐들을 해결하세요.",
+      "controls": "그리드 위에서 색상이 맞는 챔버 블록들을 이동시켜 같은 색상의 출구와 맞추면 모든 타일을 제거할 수 있습니다."
+    },
+    "de": {
+      "title": "Kammer der Blöcke",
+      "description": "Übertreffe raffinierte Steinraumrätsel, indem du ineinander greifende Juwelenblöcke in Richtung passender Ausgänge schiebst, bevor die Zeit abläuft.",
+      "controls": "Verschieben Sie die farbigen Kästchen über das Gitter, bis sie den Ausgängen derselben Farbe entsprechen, und entfernen Sie so alle Felder, um das Level zu bestehen."
+    },
+    "fr": {
+      "title": "Chambre des blocs",
+      "description": "Déjouez les énigmes complexes de cette chambre aux pierres en faisant glisser les blocs colorés qui s’emboîtent les uns dans les autres vers les sorties de la même couleur avant que le décompte des mouvements ne soit épuisé.",
+      "controls": "Faites glisser les blocs colorés sur le gril pour les aligner avec les sorties du même bord de couleur et éliminez ainsi tous les carreaux pour réussir le niveau."
+    },
+    "ru": {
+      "title": "Комната блоков",
+      "description": "Обыграйте сложные каменные головоломки, перемещая соединяющиеся между собой цветные блоки к выходам того же цвета, пока не иссякнет время.",
+      "controls": "Перетаскивайте цветные квадратики по сетке, чтобы они совпали с выходами того же цвета, и убирайте все клетки."
+    },
+    "es": {
+      "title": "Cámara de bloques",
+      "description": "Supera los complicados acertijos de habitaciones de piedra deslizando bloques de joyas que se encajan entre sí hacia las salidas del mismo color antes de que se agote el tiempo.",
+      "controls": "Arrastra los bloques de colores por el tablero para que coincidan con las salidas del mismo color y así eliminar todas las piezas."
+    },
+    "pt-br": {
+      "title": "Câmara dos blocos",
+      "description": "Superace os desafios dos quebra-cabeças complicados de blocos de pedra deslizando os blocos coloridos interligados em direção às saídas correspondentes, antes que o cronômetro acabe.",
+      "controls": "Arraste os blocos coloridos pela grade para que eles se alinhem com as saídas da mesma cor e elimine todos os quadrados para passar no nível."
+    },
+    "it": {
+      "title": "Stanza dei blocchi",
+      "description": "Supera gli intricati enigmi delle stanze di pietra muovendo abilmente i blocchi colorati in modo che si allineino con le uscite corrispondenti, prima che esaurisca il tempo a disposizione.",
+      "controls": "Trascina i blocchi colorati all’interno della griglia per farli coincidere con le uscite del perimetro dello stesso colore e elimina tutti i blocchi per superare il livello."
+    },
+    "tr": {
+      "title": "Blok Odası",
+      "description": "Hareket sayacı tükendiğinde, birbirine kenetlenmiş mücevher bloklarını uygun çıkışlara doğru kaydırarak bu zorlu taş odası bulmacalarını ustaca çözün.",
+      "controls": "Renkli odaları ızgaranın üzerinde sürükleyerek aynı renkteki çıkış noktalarıyla eşleştirin ve tüm kareleri temizleyerek seviyeyi geçin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

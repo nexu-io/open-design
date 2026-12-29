@@ -1,0 +1,87 @@
+{
+  "id": "earn-100-million",
+  "title": "Earn 100 Million",
+  "description": "Start with pocket change and hunt market bargains—buy low, sell high across quirky commodities, invest in booming industries, and race to hit your first 100 million.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap market listings to buy undervalued goods, advance days to watch prices swing, and invest profits into businesses.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "挣他一个亿",
+      "description": "现象级魔性经商模拟挣他一个亿：低买高卖倒腾爆款商品、抓准市场行情投资开公司，立个小目标先挣他一个亿！",
+      "controls": "低价买入热门货物、高价抛售赚取差价，投资实业资产冲击先挣一个亿的小目标。"
+    },
+    "ja": {
+      "title": "彼に1億を稼がせよう",
+      "description": "小銭から始めて、市場で掘り出し物を探そう。珍しい商品を安く買って高く売り、成長中の産業に投資して最初の1億を目指そう。",
+      "controls": "市場に出回っている安値の商品を購入し、価格が変動するのを数日待ってから売却し、得た利益を事業に投じましょう。"
+    },
+    "ko": {
+      "title": "1억 벌기",
+      "description": "푼돈으로 시작해 시장에서 특이한 상품을 싸게 사서 비싸게 파세요. 성장하는 산업에 투자하며 첫 1억을 모아 보세요.",
+      "controls": "저평가된 상품을 구매하기 위해 시장 목록을 탭하세요. 가격 변동을 관찰하기 위해 며칠 뒤에 다시 확인하세요. 그리고 얻은 이익을 사업에 투자하여 먼저 1억을 벌어보세요."
+    },
+    "de": {
+      "title": "Erfolg mit hundert Millionen",
+      "description": "Fangen Sie mit Kleingeld an und suchen Sie nach günstigen Gelegenheiten auf dem Markt – kaufen Sie billig ein und verkaufen Sie teuer mit exotischen Waren, investieren Sie in boomende Branchen und streben Sie danach, Ihre ersten 100 Millionen zu verdienen.",
+      "controls": "Tippen Sie auf Marktlisten, um unterbewertete Waren zu kaufen, verfolgen Sie die Preisschwankungen über mehrere Tage und investieren Sie die Gewinne in Geschäftsprojekte – so erreichen Sie schnell das kleine Ziel, erst einmal 100 Millionen zu verdienen."
+    },
+    "fr": {
+      "title": "Gagner 100 millions",
+      "description": "Pars avec quelques pièces, déniche des bonnes affaires et revends au meilleur prix. Investis tes gains dans des secteurs en plein essor pour atteindre tes premiers 100 millions.",
+      "controls": "Cliquez sur les annonces du marché pour acheter des biens sous-évalués, attendez quelques jours pour observer les fluctuations des prix, puis investissez vos profits dans des entreprises."
+    },
+    "ru": {
+      "title": "Заработайте сто миллионов",
+      "description": "Начните с копеек и ищите выгодные возможности на рынке: покупайте дешево и продавайте дорого, занимайтесь торговлей необычными товарами, инвестируйте в перспективные отрасли и стремитесь быстро заработать свои первые 100 миллионов.",
+      "controls": "Нажимайте на объявления на рынке, чтобы покупать недооцененные товары, откладывайте покупки на более поздние даты, чтобы наблюдать за изменениями цен, а полученную прибыль инвестируйте в бизнес."
+    },
+    "es": {
+      "title": "Ganar cien millones",
+      "description": "Comience con un poco de dinero y busque oportunidades en el mercado: compre barato y venda caro con productos originales o poco comunes, invierta en industrias en auge y apresúrese a alcanzar sus primeros 100 millones.",
+      "controls": "Haz clic en los anuncios del mercado para comprar bienes subvaluados, adelanta los plazos de compra para observar cómo fluctúan los precios, e invierte las ganancias en negocios."
+    },
+    "pt-br": {
+      "title": "Ganhe 100 Milhões",
+      "description": "Comece com um pequeno capital e busque oportunidades no mercado: compre barato e venda caro em produtos inusitados, invista em setores em expansão e corra para alcançar seus primeiros 100 milhões.",
+      "controls": "Clique nas listagens de mercado para comprar produtos subvalorizados, adie as compras alguns dias para observar as flutuações de preços e invista os lucros em negócios."
+    },
+    "it": {
+      "title": "Guadagnare cento milioni",
+      "description": "Inizia con pochi soldi e cerca le opportunità di mercato: compra a basso prezzo e vendi a alto prezzo, investi in settori in forte crescita e corri verso il tuo primo obiettivo: guadagnare 100 milioni!",
+      "controls": "Tocca gli annunci di mercato per acquistare beni sottocostituiti, aspetta alcuni giorni per osservare le fluttuazioni dei prezzi, e investi i profitti in attività imprenditoriali."
+    },
+    "tr": {
+      "title": "On Milyon Kazanın",
+      "description": "Cebinizdeki küçük parayla başlayın ve piyasadaki fırsatları değerlendirin; ilginç ürünlerde ucuza alıp pahalıya satın, hızla gelişen sektörlere yatırım yapın ve ilk 100 milyonunuzu kazanmak için yarışın.",
+      "controls": "Piyasadaki düşük değerli ürünleri satın almak için piyasa listelerini inceleyin, fiyatların değişimini takip etmek için birkaç gün bekleyin ve elde edilen kârları işletmelere yatırın."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

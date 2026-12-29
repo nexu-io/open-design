@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123e48">
+  <title>Candy Island Match</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" data-state="title">
+    <canvas id="scene" aria-label="Match-three candy board" tabindex="-1"></canvas>
+    <button class="sound icon-button" id="sound" type="button" data-action="mute" aria-label="Mute sound" aria-pressed="false"><span class="speaker"></span><span class="sound-wave"></span></button>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <header class="wordmark">
+        <p class="overline">Match 3 Puzzle</p>
+        <h1 id="title"><span>Candy</span><span>Island Match</span></h1>
+      </header>
+      <section class="map" aria-labelledby="map-title">
+        <div class="map-top">
+          <h2 id="map-title">Island Map</h2>
+          <span class="map-progress" id="map-progress"></span>
+        </div>
+        <div class="map-route" id="map-route" role="group" aria-label="Select an island stage">
+          <span class="route-line"></span>
+        </div>
+        <div class="map-foot">
+          <div class="map-destination">
+            <span class="map-name" id="map-name"></span>
+            <span class="map-goal" id="map-goal"></span>
+          </div>
+          <button class="primary play-button" type="button" data-action="start">Play<span class="play-arrow"></span></button>
+        </div>
+      </section>
+    </section>
+
+    <section class="play-screen" id="play-screen" aria-label="Stage information" hidden>
+      <header class="stage-heading">
+        <p class="overline" id="stage-number"></p>
+        <h2 id="stage-name"></h2>
+      </header>
+      <div class="hud" id="hud">
+        <div class="moves"><span>Moves</span><strong id="moves">0</strong></div>
+        <div class="targets"><span>Goal</span><div id="goals"></div></div>
+        <div class="score"><span>Score</span><strong id="score">0</strong></div>
+      </div>
+      <footer class="play-footer">
+        <p id="stage-tip">Swipe two candies to match three.</p>
+        <div class="play-actions">
+          <button class="small-button" type="button" data-action="pause"><span class="pause-mark"></span>Pause</button>
+          <button class="small-button" type="button" data-action="restart"><span class="restart-mark"></span>Restart</button>
+        </div>
+      </footer>
+    </section>
+
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-card">
+        <canvas id="medal" width="208" height="156" aria-hidden="true"></canvas>
+        <p class="overline" id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p class="overlay-description" id="overlay-description"></p>
+        <button class="primary" id="overlay-primary" type="button"></button>
+        <div class="overlay-actions">
+          <button type="button" id="overlay-restart" class="text-button" data-action="restart">Restart</button>
+          <button type="button" class="text-button" data-action="map">Island Map</button>
+        </div>
+      </div>
+    </div>
+    <p id="live" role="status" class="visually-hidden"></p>
+  </main>
+</body>
+</html>

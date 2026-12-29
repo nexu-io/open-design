@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#063841">
+  <title>Bubble Bath Pop</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Bubble Bath Pop">
+    <canvas id="arena" aria-label="Bubble arena. Drag and release to shoot. With a keyboard, aim with the arrow keys, shoot with Space, and swap with X."></canvas>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="wordmark">
+        <h1 id="game-title"><span>Bubble Bath</span><strong data-lettering="POP">POP</strong></h1>
+      </div>
+      <div class="start-panel">
+        <label class="stage-field" for="stage">
+          <span>Stage</span>
+          <select id="stage"></select>
+        </label>
+        <button type="button" class="primary" id="play">PLAY <span class="play-icon" aria-hidden="true"></span></button>
+        <p>Aim and shoot to pop matching bubbles.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Round progress" hidden>
+      <div class="readout"><span id="stage-label"></span><strong id="score">0</strong></div>
+      <div class="round-actions">
+        <button type="button" class="pill" id="sound" aria-pressed="false" aria-label="Mute sound">Sound on</button>
+        <button type="button" class="pill" id="pause" aria-label="Pause game"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+      <div class="objective">
+        <span>Pop target</span><strong id="progress-label"></strong>
+        <progress id="progress" aria-label="Pop target progress" value="0" max="1"></progress>
+      </div>
+      <div class="launcher-controls">
+        <button type="button" class="pill" id="swap">Swap <span aria-hidden="true">⇄</span></button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <p class="eyebrow" id="overlay-stage"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button type="button" class="primary" id="continue"></button>
+        <button type="button" class="secondary" id="exit">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

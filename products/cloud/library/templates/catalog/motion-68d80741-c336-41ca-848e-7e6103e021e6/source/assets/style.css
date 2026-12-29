@@ -1,0 +1,60 @@
+:root {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #000000;
+}
+
+#film {
+  position: relative;
+  width: 1080px;
+  height: 1350px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--background);
+}
+
+#icon-stage {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 1080px;
+  height: 1350px;
+  overflow: visible;
+  fill: var(--foreground);
+  shape-rendering: geometricPrecision;
+}
+
+.scene {
+  opacity: 0;
+}
+
+#lightning {
+  opacity: 1;
+}
+
+#pupil,
+#eye-ghost-pupil {
+  fill: var(--background);
+}
+
+#eye-ghost,
+#pupil {
+  opacity: 0;
+}
+
+#original-audio {
+  display: none;
+}

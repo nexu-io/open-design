@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#131820">
+  <title>Doomsday Zombie Rush</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game-shell" id="game-shell" data-phase="ready" aria-label="Doomsday Zombie Rush">
+    <canvas id="field" aria-label="Highway checkpoint. Drag to move or use WASD and arrow keys."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="world-labels" id="world-labels" aria-hidden="true"></div>
+    <div class="damage-flash" id="damage-flash" aria-hidden="true"></div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <header class="title-copy">
+        <div class="signal"><span></span> HIGHWAY 07 <i></i> QUARANTINE DISTRICT</div>
+        <h1 id="game-title">Doomsday <strong>Zombie Rush</strong></h1>
+        <p>Hold the barricade. Survive the horde.</p>
+      </header>
+      <div class="launch-panel">
+        <div class="mission">
+          <label for="stage">SELECT STAGE</label>
+          <span id="stage-waves"></span>
+        </div>
+        <div class="stage-control">
+          <span class="stage-index" id="stage-index" aria-hidden="true">01</span>
+          <select id="stage" aria-describedby="briefing"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <p class="briefing" id="briefing"></p>
+        <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span> Play</button>
+        <footer class="launch-footer">
+          <span>DRAG TO MOVE <i></i> AUTO-FIRE</span>
+          <button class="audio-button" id="audio-title" type="button" aria-pressed="true">Sound on</button>
+        </footer>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Mission status" hidden>
+      <div class="hud-top">
+        <div class="wave-heading">
+          <div class="signal"><span></span> <b id="sector"></b></div>
+          <div class="wave-title" id="wave-title"></div>
+          <div class="wave-track" id="wave-track" aria-hidden="true"></div>
+        </div>
+        <button id="pause" class="pause-button" type="button" aria-label="Pause game"><span aria-hidden="true"></span></button>
+      </div>
+      <div class="metrics">
+        <div class="meter">
+          <div><span>INTEGRITY</span><b id="integrity-text"></b></div>
+          <div class="track"><span id="integrity"></span></div>
+        </div>
+        <div class="meter">
+          <div><span>HEALTH</span><b id="health-text"></b></div>
+          <div class="track"><span id="health"></span></div>
+        </div>
+        <div class="wallet"><span>CASH</span><b id="cash"></b></div>
+      </div>
+      <div class="combo" id="combo" hidden></div>
+      <div class="field-callout" id="callout" role="status" hidden></div>
+      <div class="field-footer">
+        <div><span>SCORE</span><b id="score">0</b></div>
+        <button type="button" class="dash-button" id="dash">Dash</button>
+      </div>
+    </section>
+
+    <div id="joystick" class="joystick" hidden aria-hidden="true"><span id="stick"></span></div>
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="debrief">
+        <div class="signal"><span></span> <b id="overlay-kicker"></b></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <div class="debrief-score" id="debrief-score" hidden>
+          <div><span>SCORE</span><b id="final-score"></b></div>
+          <div><span>INFECTED DOWN</span><b id="final-kills"></b></div>
+        </div>
+        <button type="button" class="primary" id="overlay-action"></button>
+        <div class="debrief-actions">
+          <button type="button" id="stages">Stage select</button>
+          <button type="button" class="audio-button" id="audio-pause" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+    <p class="fatal" id="fatal" role="alert" hidden>3D graphics could not start. Enable WebGL and reload to play.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

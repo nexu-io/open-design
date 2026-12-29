@@ -1,0 +1,87 @@
+{
+  "id": "stickman-3kingdoms",
+  "title": "Stickman Three Kingdoms",
+  "description": "Clash across lively stickman battlefields starring iconic Three Kingdoms warriors—unleash sweeping spear combos and rally legions to conquer China.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use directional and attack/skill buttons to slash through rival stickman squads and command troops.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "火柴人三国",
+      "description": "魔性横版动作火柴人三国：简约带感的火柴人武将化身三国名将，大招连放率领大军冲锋陷阵爽感十足！",
+      "controls": "点击左右移动与攻击技能按钮操作火柴人武将冲锋斩敌，带领军团推平敌阵。"
+    },
+    "ja": {
+      "title": "マッチ棒人間三国",
+      "description": "象徴的な三国時代の武将たちが登場する活気あふれる戦場で戦いを繰り広げよう。強力な槍技の連撃を繰り出し、軍隊を率いて中国を征服しよう。",
+      "controls": "方向キーと攻撃/スキルキーを使って敵のマッチ棒人間部隊を切り裂き、部隊を指揮して敵陣を突破しましょう。"
+    },
+    "ko": {
+      "title": "매치맨 삼국",
+      "description": "상징적인 삼국시대 전사들이 등장하는 생동감 넘치는 전장에서 화려한 창술을 펼치며 대군을 이끌고 중국을 정복해 나가세요.",
+      "controls": "방향키와 공격/스킬 버튼을 사용하여 적 스틱맨 부대를 공격하고 부대를 지휘하세요."
+    },
+    "de": {
+      "title": "Stickman Drei Reiche",
+      "description": "Kämpfe auf lebendigen Schlachtfeldern mit Stoffpuppen, auf denen legendäre Krieger der Drei Reiche antreten – setze umfassende Speerkombinationen ein und führe Legionen an, um China zu erobern.",
+      "controls": "Verwenden Sie die Richtungs- sowie Angriffs-/Fähigkeits-Tasten, um die gegnerischen Streitkräfte zu besiegen und Ihre Truppen zu kommandieren."
+    },
+    "fr": {
+      "title": "Stickman Trois Royaumes",
+      "description": "Engagez-vous dans des batailles dynamiques au format horizontal avec des personnages en bâton représentant des guerriers emblématiques des Trois Royaumes : lancez des combinaisons de coups de lance puissants et rassemblez vos légions pour conquérir la Chine.",
+      "controls": "Utilisez les boutons directionnels ainsi que ceux d’attaque et de compétences pour foncer sur les troupes adverses et diriger vos soldats."
+    },
+    "ru": {
+      "title": "Стикмены: Три царства",
+      "description": "Сражайтесь на живописных полях битвы с участием знаменитых воинов эпохи Трёх царств — выполняйте мощные комбинации ударов копьём и объединяйте армии, чтобы завоевать Китай.",
+      "controls": "Используйте кнопки направления движения, а также атаки и способностей, чтобы атаковать вражеские отряды из марионеток и командовать войсками."
+    },
+    "es": {
+      "title": "Los Tres Reinos de los Muñecos de Fósforo",
+      "description": "Lucha en vibrantes campos de batalla donde los icónicos guerreros de los Tres Reinos se enfrentan en enfrentamientos dinámicos: desata combos devastadores con lanzas y reúne legiones para conquistar China.",
+      "controls": "Usa los botones de dirección y los de ataque/habilidad para atacar a las tropas enemigas y dirigir a tus soldados."
+    },
+    "pt-br": {
+      "title": "Stickman Três Reinos",
+      "description": "Lute em campos de batalha vibrantes com personagens de palito que representam guerreiros icônicos dos Três Reinos: utilize combos poderosos de lanças e reúna suas legiões para conquistar a China.",
+      "controls": "Use os botões de direção e os botões de ataque/habilidade para atacar as tropas rivais e comandar suas próprias forças."
+    },
+    "it": {
+      "title": "Stickman Tre Regni",
+      "description": "Scontratevi in vivaci campi di battaglia dove i personaggi dei Tre Regni si sfidano in battaglie epiche: utilizzate potenti combinazioni di attacchi con la lancia e guidate le vostre legioni verso la conquista della Cina.",
+      "controls": "Utilizza i pulsanti direzionali e quelli per gli attacchi/skill per attaccare le squadre avversarie di stickman e comandare le truppe."
+    },
+    "tr": {
+      "title": "Çubuk Adam Üç Krallık",
+      "description": "Ünlü Üç Krallık savaşçılarının yer aldığı canlı savaş alanlarında mücadele edin; etkileyici mızrak kombinasyonları kullanın ve ordularınızı yönlendirerek Çin’i fethedin.",
+      "controls": "Yön tuşlarını ve saldırı/skilleme butonlarını kullanarak rakip çubuk adam birliklerini yok edin ve birliklerinizi komuta edin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-action-arcade",
+    "mechanic-slg-sim",
+    "format-2d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

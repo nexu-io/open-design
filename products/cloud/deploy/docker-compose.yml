@@ -1,0 +1,43 @@
+name: openmotion
+
+services:
+  openmotion:
+    container_name: openmotion
+    image: ${OPENMOTION_IMAGE:-openmotion:local}
+    build:
+      context: ..
+      secrets: [npm_registry]
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    environment:
+      # The same port is used inside and outside the container, so the URLs the
+      # server and MCP return open unchanged in the host browser.
+      PORT: ${OPENMOTION_PORT:-4173}
+      # Used by Studio's host-side MCP commands to enter this exact container.
+      APP_CONTAINER_NAME: openmotion
+      # Keep Chromium sandboxed unless a local operator explicitly opts out.
+      OPENDESIGN_ALLOW_UNSANDBOXED_EXPORT: ${OPENDESIGN_ALLOW_UNSANDBOXED_EXPORT:-0}
+      DO_NOT_TRACK: ${DO_NOT_TRACK:-}
+      APP_COMMUNITY_FEED_URL: ${APP_COMMUNITY_FEED_URL:-}
+      APP_FEEDS_OFFLINE: ${APP_FEEDS_OFFLINE:-}
+    ports:
+      # Loopback only. This is what keeps other machines out: the Studio has no
+      # sign-in, so do not publish the port on another interface.
+      - "127.0.0.1:${OPENMOTION_PORT:-4173}:${OPENMOTION_PORT:-4173}"
+    volumes:
+      - openmotion_data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp:./chromium-seccomp.json
+    mem_limit: ${OPENMOTION_MEM_LIMIT:-4g}
+    pids_limit: 1024
+    shm_size: 1g
+
+volumes:
+  openmotion_data:
+
+secrets:
+  npm_registry:
+    environment: OPENGAME_NPM_REGISTRY

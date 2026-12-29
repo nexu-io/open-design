@@ -1,0 +1,87 @@
+{
+  "id": "video-jigsaw",
+  "title": "Video Jigsaw",
+  "description": "Assemble live moving-video puzzle tiles while the clip plays in real time—track motion across seams and lock every animated piece into one seamless cinema frame.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag animated video puzzle pieces onto matching slots by following the live moving footage until the full video plays seamlessly.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "动态视频拼图",
+      "description": "会动的创意视频拼图！每一块拼图都在实时播放动态画面，顺着画面运动轨迹把碎片拼成一段完整流畅的动态影片。",
+      "controls": "观察碎片中的动态画面走向，拖动拼图块到对应位置吸附拼接，还原完整播放的视频即可过关。"
+    },
+    "ja": {
+      "title": "ダイナミックビデオパズル",
+      "description": "クリップがリアルタイムで再生される中、動く動画パズルのタイルを組み合わせていきましょう。接合部を通じて動きを追跡し、すべてのアニメーションパーツをシームレスな1つの映像フレームに統合してください。",
+      "controls": "動く映像に沿ってアニメーション付きのパズルピースを該当するスロットにドラッグして、動画がスムーズに再生されるようにしてください。"
+    },
+    "ko": {
+      "title": "동적 비디오 퍼즐",
+      "description": "클립이 실시간으로 재생되는 동안 동적인 비디오 퍼즐 조각들을 조합하세요. 이때 각 조각의 움직임을 따라가며 모든 애니메이션 요소들을 매끄럽고 일관된 하나의 영상 프레임으로 완성시키세요.",
+      "controls": "실시간으로 움직이는 영상을 따라 애니메이션 비디오 퍼즐 조각들을 맞는 위치로 드래그하여 영상이 매끄럽게 재생될 때까지 조립하세요."
+    },
+    "de": {
+      "title": "Dynamisches Video-Puzzle",
+      "description": "Setzen Sie die beweglichen Videopuzzleteile zusammen, während der Clip in Echtzeit abgespielt wird – verfolgen Sie die Bewegungen der einzelnen Teile und fügen Sie sie zu einem fließenden, zusammenhängenden Filmbild zusammen.",
+      "controls": "Draggen Sie die animierten Puzzleteile an die passenden Stellen und folgen Sie dabei den sich bewegenden Bildern, bis das gesamte Video reibungslos abgespielt wird."
+    },
+    "fr": {
+      "title": "Puzzle vidéo dynamique",
+      "description": "Assemblez des pièces de puzzle vidéo animées en temps réel, tandis que la vidéo joue en temps réel également : suivez le mouvement des images à travers les joints, et assemblez chaque pièce animée pour former une seule et même image cinématographique fluide et cohérente.",
+      "controls": "Faites glisser les pièces du puzzle vidéo animé dans les emplacements correspondants en suivant les images en mouvement en temps réel, jusqu’à ce que la vidéo complète se joue sans interruption."
+    },
+    "ru": {
+      "title": "Динамическая видеопазл",
+      "description": "Собирайте элементы живого видеопазла, пока клип воспроизводится в реальном времени: следите за движением элементов вдоль их краёв и объединяйте все анимированные части в единый, плавный кинематографический кадр.",
+      "controls": "Перетащите анимированные фрагменты видеопазла в соответствующие слоты, следуя движению изображений в реальном времени, пока весь видео не начнёт воспроизводиться бесперебойно."
+    },
+    "es": {
+      "title": "Puzle de Video Dinámico",
+      "description": "Construye piezas de un rompecabezas de video dinámico en tiempo real mientras el clip se reproduce. Sigue el movimiento de las imágenes a través de las juntas entre las piezas y une cada elemento animado para formar un único fotograma fluido y sin interrupciones.",
+      "controls": "Arrastra los trozos del rompecabezas de video animado hasta los huecos correspondientes, siguiendo los movimientos reales de la imagen, hasta que todo el video se reproduzca sin interrupciones."
+    },
+    "pt-br": {
+      "title": "Puzzle de Vídeo Dinâmico",
+      "description": "Monte peças de um quebra-cabeça de vídeo dinâmico em tempo real, enquanto o clipe é reproduzido. Siga o movimento das imagens através das junções e una todas as peças animadas em uma única cena cinematográfica perfeita.",
+      "controls": "Arraste as peças do quebra-cabeça de vídeo animado para os espaços correspondentes, seguindo as imagens em movimento ao vivo, até que o vídeo inteiro seja reproduzido sem interrupções."
+    },
+    "it": {
+      "title": "Puzzle Video Dinamico",
+      "description": "Assembla i pezzi di questo puzzle video dinamico in tempo reale, mentre il filmato viene riprodotto in tempo reale: segue il percorso di movimento dei singoli elementi e unisce tutti i pezzi in un’unica immagine cinematografica fluida e senza interruzioni.",
+      "controls": "Trascina i pezzi del puzzle video animato nelle posizioni corrispondenti, seguendo le immagini in movimento in tempo reale, fino a quando l’intero video non viene riprodotto senza interruzioni."
+    },
+    "tr": {
+      "title": "Hareketli Video Puzzle",
+      "description": "Klip gerçek zamanlı olarak oynanırken canlı, hareketli video parçalarını bir araya getirin; hareketleri takip ederek tüm animasyonlu parçaları pürüzsüz bir sinema karesi haline getirin.",
+      "controls": "Canlı hareket eden görüntüleri takip ederek, animasyonlu video parçalarını uygun yerlere sürükleyin ve tüm video sorunsuz bir şekilde oynatılana kadar yerleştirin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

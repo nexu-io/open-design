@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ludo-aero-chess",
+    "title": "Aeroplane Chess Ludo"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "885269ed2a73d97a15866e4b58232766ddc8d4fc353c341df172e1cbbb662567"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0e6e1c600a7cc8cf05c0452b6d2729b3ac74e0d7eba139d3774a4db9cd2475bb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9195ed24f8066183ed9812ec4972ed2db4243d067f83a95ee0b240761ae9801a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98f2e701bc85a17517f01b56438d1e18f47303e0852a8978ea6f8eaf374f50ba"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae60b6e872c1ddb773f2b2e864fab9a0507e3aa0ab217944b676ccc533d1ab0d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b9cc8298ae73e9646342d382cbac432ef40dc59ab6c0d40fbe7d0ac4b58e186c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52e9964d153cbb12ce1172898097c96cd3e632844891ec00ebffd430e6fe71ab"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f0acfc56463ec0472ae9c2ce3f60420f122cf960882044ab7bd2aa9d407857ba"
+    }
+  ]
+}

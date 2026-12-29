@@ -1,0 +1,88 @@
+{
+  "id": "paper-cut-master",
+  "title": "Paper Cut Master",
+  "description": "Slice colored origami sheets with one clean geometric cut to match exact target silhouettes and drop excess pieces cleanly away.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and drag across the paper sheet to draw a straight cut line and carve out the required shape.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "剪纸大师",
+      "description": "创意物理切割益智剪纸大师：看准目标虚线一刀利落裁开彩色折纸，考验空间直觉与精准手感超级解压！",
+      "controls": "按住拖动拉出直线一刀裁剪彩纸，精准切出目标图案与比例即可完美过关。"
+    },
+    "ja": {
+      "title": "切り紙マスター",
+      "description": "色とりどりの折り紙を、目標のシルエットにぴったり合うように、一筆できれいに幾何学的に切り抜き、余分な部分はすっきりと取り除きましょう。",
+      "controls": "紙の上を押しながらドラッグして直線の切り込み線を引き、必要な形を切り取りましょう。"
+    },
+    "ko": {
+      "title": "종이접기 대가",
+      "description": "정확한 목표 윤곽에 맞춰 색상이 있는 종이접기 시트를 깔끔한 기하학적 동작으로 한 번에 잘라내고, 남은 조각들은 깔끔하게 제거하세요.",
+      "controls": "종이 위를 클릭하고 드래그하여 직선 모양의 자르기 선을 그려 원하는 모양을 정확하게 잘라내세요."
+    },
+    "de": {
+      "title": "Papierkunstmeister",
+      "description": "Schneiden Sie farbige Origami-Bögen mit einem präzisen, geometrischen Schnitt genau an den Konturen des Ziels entlang auf und entfernen Sie die überschüssigen Teile sauber.",
+      "controls": "Drücken Sie und ziehen Sie über das Papier, um eine gerade Schnittlinie zu ziehen und die gewünschte Form auszuschneiden."
+    },
+    "fr": {
+      "title": "Maître du papier découpé",
+      "description": "Découpez des feuilles d'origami colorées avec une seule coupe géométrique nette pour correspondre exactement aux silhouettes ciblées, puis jetez les morceaux inutiles de manière ordonnée.",
+      "controls": "Appuyez et faites glisser votre doigt sur la feuille de papier pour tracer une ligne de coupe droite et découper ainsi la forme souhaitée."
+    },
+    "ru": {
+      "title": "Мастер вырезания из бумаги",
+      "description": "Разрежьте цветные листы оригами одним аккуратным геометрическим надрезом, чтобы они идеально соответствовали контурам целевых объектов, а излишки материала аккуратно уберите.",
+      "controls": "Нажмите и проведите курсор по листу бумаги, чтобы нарисовать прямую линию разреза, и вырежьте нужную форму."
+    },
+    "es": {
+      "title": "Maestro del Corte en Papel",
+      "description": "Corte hojas de origami de colores con un único y preciso corte geométrico para que se ajusten perfectamente a las siluetas de los objetivos y deshagase de los trozos sobrantes de manera ordenada.",
+      "controls": "Presiona y arrastra sobre el papel para trazar una línea recta de corte y así obtener la forma deseada."
+    },
+    "pt-br": {
+      "title": "Mestre do Corte de Papel",
+      "description": "Corte as folhas de origami coloridas com um único corte geométrico preciso, de modo que correspondam exatamente às silhuetas desejadas, e jogue os pedaços excedentes de forma ordenada para o lado.",
+      "controls": "Pressione e arraste sobre o papel para desenhar uma linha reta de corte e recortar o formato desejado."
+    },
+    "it": {
+      "title": "Maestro del Taglio di Carta",
+      "description": "Taglia le foglie di origami colorate con un unico e preciso taglio geometrico, in modo da corrispondere esattamente alle silhouette dei bersagli desiderati, e getta via i pezzi in eccesso in modo ordinato.",
+      "controls": "Premi e trascina sulla carta per disegnare una linea di taglio dritta e ricavare la forma desiderata."
+    },
+    "tr": {
+      "title": "Kağıt Kesme Ustası",
+      "description": "Renkli origami kağıtlarını, hedefin siluetine tam olarak uyan tek bir düz geometrik kesikle kesin ve fazla parçaları düzgün bir şekilde kenara atın.",
+      "controls": "Kağıt üzerinde basıp sürükleyerek düz bir kesim çizgi çizin ve gerekli şekli oluşturun."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

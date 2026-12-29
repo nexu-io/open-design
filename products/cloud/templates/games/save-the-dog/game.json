@@ -1,0 +1,89 @@
+{
+  "id": "save-the-dog",
+  "title": "Save the Pup",
+  "description": "Sketch one continuous physics shield in mid-air to shelter an adorable pup from relentless angry honeybees for ten tense seconds.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold and drag to draw a single continuous protective line around the dog, then release to test your barrier against the bees.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "画线救狗",
+      "description": "全球爆火创意物理画线解谜：一笔画出一道坚固防线护住呆萌狗狗，在蜂巢狂蜂猛烈撞击下撑满倒计时即可过关。",
+      "controls": "按住屏幕一笔画出保护罩或遮挡墙，松手后线条自动具备物理碰撞，护住狗狗不被蜜蜂蛰到即可。"
+    },
+    "ja": {
+      "title": "線を引いて犬を救う",
+      "description": "空中に連続した物理シールドを描き出し、10秒間という緊迫した時間の中で、可愛らしい子犬を容赦ない怒りの蜂から守り抜きましょう。",
+      "controls": "犬の周りをなぞるように保持してドラッグすると、連続した保護線が引かれます。手を離すと、その線に物理的な衝突効果が発生し、犬が蜂に刺されないように守ってくれます。"
+    },
+    "ko": {
+      "title": "선을 그려 강아지를 구하다",
+      "description": "공중에 연속된 물리 보호막을 그려서 10초 동안 귀여운 강아지를 맹렬히 공격하는 벌들로부터 보호하세요.",
+      "controls": "개 주변을 따라 연속적인 보호선을 그리기 위해 화면을 잡고 드래그한 후 손을 놓으면, 그 선이 물리적 충돌 기능을 갖추어 벌들이 개를 쏘지 못하도록 보호해 줍니다."
+    },
+    "de": {
+      "title": "Rette den Welpen",
+      "description": "Zeichnen Sie in der Luft einen durchgehenden, physikalisch basierenden Schutzschild, um einen niedlichen Welpen zehn angespannte Sekunden lang vor den erbarmungslosen, wütenden Bienen zu schützen.",
+      "controls": "Halten Sie die Maustaste gedrückt und ziehen Sie, um einen durchgehenden Schutzwall um den Hund zu zeichnen. Lassen Sie dann die Maustaste los, um die Wirksamkeit Ihrer Barriere gegen die Bienen zu testen."
+    },
+    "fr": {
+      "title": "Sauve le chiot",
+      "description": "Tracez un bouclier physique continu en l’air pour protéger un chiot adorable des attaques incessantes de abeilles en colère pendant dix secondes tendues.",
+      "controls": "Maintenez enfoncé l'écran et tirez pour tracer une ligne de protection continue autour du chien, puis lâchez pour tester votre barrière contre les abeilles."
+    },
+    "ru": {
+      "title": "Спаси щенка",
+      "description": "Нарисуйте в воздухе непрерывный физический щит, чтобы защитить милого щенка от безжалостных злых пчел в течение десяти напряженных секунд.",
+      "controls": "Удерживайте клавишу и проводите ею по экрану, чтобы нарисовать непрерывную защитную линию вокруг собаки, затем отпустите клавишу — защитная стена автоматически обретёт свойства физического препятствия и защитит собаку от укусов пчёл."
+    },
+    "es": {
+      "title": "Salva al cachorro",
+      "description": "Dibuja un escudo físico continuo en el aire para proteger a un adorable perrito de las ataques implacables de las abejas enojadas durante diez segundos de tensión.",
+      "controls": "Mantén presionado el botón y arrastra para dibujar una línea protectora continua alrededor del perro; suelta el botón para probar cómo funciona tu barrera contra las abejas."
+    },
+    "pt-br": {
+      "title": "Salve o filhote",
+      "description": "Desenhe um escudo físico contínuo no ar para proteger um cachorrinho adorável de abelhas zangadas e implacáveis por dez segundos tensos.",
+      "controls": "Segure e arraste para desenhar uma única linha protetora contínua ao redor do cachorro, depois solte para testar sua barreira contra as abelhas."
+    },
+    "it": {
+      "title": "Salva il cucciolo",
+      "description": "Disegna uno scudo fisico continuo a mezz’aria per proteggere un adorabile cucciolo dalle aggressive api infuriate per dieci secondi di tensione.",
+      "controls": "Tenete premuto lo schermo e trascinate per disegnare una linea protettiva continua intorno al cane, poi rilasciate per verificare se la barriera è efficace contro le api."
+    },
+    "tr": {
+      "title": "Yavru Köpeği Kurtar",
+      "description": "Havada sürekli bir fizik kalkanı çizerek, sevimli bir yavru köpeği on saniye boyunca öfkeli arıların saldırılarından koruyun.",
+      "controls": "Köpeğin etrafında tek bir, kesintisiz koruma çizgisi çizmek için ekrana basılı tutup sürükleyin; ardından bırakarak engelinizin arılar karşısındaki etkinliğini test edin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-roguelike-td",
+    "mechanic-puzzle-casual",
+    "mechanic-sports-ball",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

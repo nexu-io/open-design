@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempDisposableSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { SourceMap } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { checkAddition } from './check.mjs';
 import { stage } from './stage.mjs';
+import { exportMaps } from './private-maps.mjs';
 import { indexScripts } from './symbols.mjs';
 import { ingestHost, projectId } from '../../packages/desktop-adapters/src/telemetry/destination.ts';
 
@@ -51,7 +52,7 @@ test('matches a staged exception to the original TypeScript with no message, loc
   } finally { Error.stackTraceLimit = limit; }
 
   const instance = { root: dir.path, target: 'a'.repeat(64), platform: 'win32', arch: 'x64', chip: 'x64',
-    channel: 'test', version: '1.0.0-beta.5', hourlyLimit: 10 };
+    channel: 'test', version: '1.0.0-beta.6', hourlyLimit: 10 };
   const run = createJournal(instance);
   run('allow', 1);
   run({ fault: 'main.crashed', frames }, 2);
@@ -110,3 +111,49 @@ test('the public package gate rejects private maps, inline sources and the actua
   writeFileSync(file + '.MAP', '{}');
   assert.throws(() => checkAddition(file + '.MAP'), /Private diagnostics/);
 });
+
+test('protected export skips unconfigured apps and rejects stale or mismatched maps', () => {
+  using dir = mkdtempDisposableSync(join(realpathSync(tmpdir()), 'protected-maps-'));
+  const app = join(dir.path, 'app');
+  const disabled = join(dir.path, 'disabled');
+  stage(repo, disabled, electron);
+  assert.equal(exportMaps(disabled, dir.path), false);
+  stage(repo, app, electron, 'https://' + '0'.repeat(32) + '@' + ingestHost + '/' + projectId);
+  assert.throws(() => exportMaps(app, app), /separate runner/);
+  using inside = mkdtempDisposableSync(join(repo, 'symbol-test-'));
+  assert.throws(() => execFileSync(process.execPath, [join(repo, 'packaging/internal/symbols.mjs'), app, inside.path],
+    { stdio: 'pipe' }), /separate runner/);
+  assert.throws(() => exportMaps(app, inside.path), /separate runner/);
+  assert.deepEqual(readdirSync(inside.path), []);
+  assert.equal(exportMaps(app, dir.path), true);
+  assert.throws(() => exportMaps(app, dir.path), /EEXIST/);
+  using fresh = mkdtempDisposableSync(join(realpathSync(tmpdir()), 'fresh-maps-'));
+  writeFileSync(join(app, 'dist/electron.js'), 'changed');
+  assert.throws(() => exportMaps(app, fresh.path), /Mismatched packaged script/);
+  assert.deepEqual(readdirSync(fresh.path), []);
+});
+
+for (const target of ['repository', 'app']) {
+  test('both exporters reject a case alias of the ' + target + ' without creating maps', t => {
+    using dir = mkdtempDisposableSync(join(realpathSync(tmpdir()), 'alias-test-'));
+    const app = join(dir.path, 'app');
+    stage(repo, app, electron, 'https://' + '0'.repeat(32) + '@' + ingestHost + '/' + projectId);
+    const parent = target === 'repository' ? repo : app;
+    const name = basename(parent);
+    const alias = join(dirname(parent), name === name.toUpperCase() ? name.toLowerCase() : name.toUpperCase());
+    if (alias === parent) return t.skip('Directory name has no case variant');
+    if (!existsSync(alias)) return t.skip('Case-sensitive filesystem has no matching alias');
+    const original = statSync(parent, { bigint: true });
+    const other = statSync(alias, { bigint: true });
+    if (original.dev !== other.dev || original.ino !== other.ino)
+      return t.skip('Case-sensitive filesystem resolves the names to distinct directories');
+
+    using inside = mkdtempDisposableSync(join(parent, 'symbol-test-'));
+    const destination = join(alias, basename(inside.path));
+    assert.throws(() => execFileSync(process.execPath,
+      [join(repo, 'packaging/internal/symbols.mjs'), app, destination], { stdio: 'pipe' }), /separate runner/);
+    assert.deepEqual(readdirSync(inside.path), []);
+    assert.throws(() => exportMaps(app, destination), /separate runner/);
+    assert.deepEqual(readdirSync(inside.path), []);
+  });
+}

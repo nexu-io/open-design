@@ -9,11 +9,16 @@ import { failThreeStarts } from "./update-failed-starts.mjs";
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "update-restart-")));
 process.on("exit", () => rmSync(root, { recursive: true, force: true }));
 function launch(mode) {
-  return spawnSync(electron, [...process.argv.slice(2), "--user-data-dir=" + root, join(import.meta.dirname, "update-smoke.mjs"), mode], {
-    timeout: 30000, encoding: "utf8", env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root, OD_SMOKE_ROOT: root },
+  const floor = mode.startsWith("--floor-");
+  const profile = floor ? join(root, mode.slice(2).replace(/-resume$/, "")) : root;
+  return spawnSync(electron, [...process.argv.slice(2), "--user-data-dir=" + profile, join(import.meta.dirname, floor ? "startup-update-smoke.mjs" : "update-smoke.mjs"), mode], {
+    timeout: 30000, encoding: "utf8", env: { ...process.env, HOME: profile, XDG_CONFIG_HOME: profile, OD_SMOKE_ROOT: profile },
   });
 }
-for (const mode of ["--proxy", "--cross-origin", "--frame-empty", "--frame-dirty", "--frame-nested",
+for (const mode of ["--floor-win", "--floor-win-resume", "--floor-win", "--floor-win-resume",
+  "--floor-mac-before", "--floor-mac-before-resume", "--floor-mac-swap", "--floor-mac-swap-resume",
+  "--floor-prepare", "--floor-storage", "--floor-open", "--floor-fail", "--floor-revoke", "--floor-clear", "--floor-quit", "--floor-install", "--floor-install-resume",
+  "--proxy", "--cross-origin", "--frame-empty", "--frame-dirty", "--frame-nested",
   "--frame-slow", "--frame-rich", "--frame-inactive",
   "--frame-controlled", "--frame-cleared", "--frame-prefilled", "--frame-late", "--frame-multiple", "--frame-stall",
   "--timeout", "--interleaved", "--prepare", "--install-error", "--upgrade", "--restart", "--safe-mode"]) {

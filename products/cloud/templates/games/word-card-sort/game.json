@@ -1,0 +1,89 @@
+{
+  "id": "word-card-sort",
+  "title": "Word & Pic Solitaire",
+  "description": "Flip, drag, and group mixed word and picture cards by shared topic into target category slots in a clever solitaire-style sorting puzzle.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag matching word or picture cards onto their category cards or empty sorting slots; tap the deck to flip fresh cards.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "词图归类消消乐",
+      "description": "纸牌接龙 × 联想分类脑洞玩法：翻开桌面词卡与图卡，把同一主题的卡片成组归位收齐，越排越上头。",
+      "controls": "拖动同主题词卡或图卡叠放归类，将类别卡放进目标槽并凑齐全部子卡即可清空；点击牌堆可翻新牌。"
+    },
+    "ja": {
+      "title": "単語と画像の分類パズル",
+      "description": "同じテーマの単語カードと画像カードをフリップしたりドラッグしたりして、賢いソリテアスタイルの並べ替えパズルで目的のカテゴリースロットに分類してください。",
+      "controls": "同じテーマの単語カードや画像カードをそれぞれのカテゴリーカードや空の分類スロットにドラッグして並べ替え、カテゴリーカードを目標のスロットに置いてすべてのサブカードを揃えればクリアです。デッキをタップすると新しいカードが表示されます。"
+    },
+    "ko": {
+      "title": "단어와 그림 분류 퍼즐",
+      "description": "똑똑한 솔리테어 스타일의 정렬 퍼즐에서, 주제가 같은 혼합된 단어 카드와 그림 카드를 플립하고 드래그하여 목표 카테고리 슬롯에 분류하세요.",
+      "controls": "동일한 주제의 단어 카드나 그림 카드를 해당 분류 카드나 빈 정렬 슬롯 위로 드래그하여 분류하세요. 카드 덱을 탭하면 새로운 카드가 나옵니다."
+    },
+    "de": {
+      "title": "Wort- und Bildsolitär",
+      "description": "Kippen, ziehen und gruppieren Sie gemischte Wörter- und Bildkarten nach gemeinsamen Themen in die vorgesehenen Kategoriefächer dieses cleveren Solitaire-Sortierpuzzles.",
+      "controls": "Draggen Sie passende Wörter- oder Bildkarten auf ihre entsprechenden Kategoriekarten oder leere Sortierslots. Tippen Sie auf den Kartenstapel, um neue Karten aufzurufen."
+    },
+    "fr": {
+      "title": "Solitaire en mots et images",
+      "description": "Retournez, faites glisser et regroupez les cartes de mots et d’images mélangées, classées par thème commun, dans les cases correspondantes d’un puzzle de tri au style solitaire original et amusant.",
+      "controls": "Faites glisser les cartes de mots ou d'images correspondantes sur leurs cartes de catégorie ou dans les emplacements vides de tri ; tapotez le tas de cartes pour en obtenir de nouvelles."
+    },
+    "ru": {
+      "title": "Пасьянс из слов и картинок",
+      "description": "Перевертайте, перетаскивайте и объединяйте карты со словами и изображениями по общей теме в соответствующие категории в этой умной игре-головоломке в стиле карточной игры.",
+      "controls": "Перетащите карты с соответствующими тематическими надписями или изображениями на карты соответствующих категорий или в пустые слоты для сортировки; нажмите на колоду, чтобы получить новые карты."
+    },
+    "es": {
+      "title": "Solitario de palabras e imágenes",
+      "description": "Gira, arrastra y agrupa las cartas de palabras y imágenes según su temática común para colocarlas en las casillas correspondientes de una ingeniosa rompecabezas de clasificación al estilo de solitario.",
+      "controls": "Arrastra las tarjetas de palabras o imágenes que coincidan con su temática y colócalas sobre las tarjetas de categoría correspondientes o en los espacios vacíos de clasificación; toca el mazo para obtener nuevas tarjetas."
+    },
+    "pt-br": {
+      "title": "Paciência de palavras e figuras",
+      "description": "Vire, arraste e agrupe cartões com palavras e imagens, organizados por temas comuns, nos espaços destinados a cada categoria, em um quebra-cabeça inteligente no estilo de solitário.",
+      "controls": "Arraste as cartas de palavras ou imagens que correspondam às suas cartas de categoria ou para os espaços vazios de classificação; toque no baralho para trocar as cartas por novas."
+    },
+    "it": {
+      "title": "Solitario con parole e immagini",
+      "description": "Girala, trascinala e raggruppa le carte con parole e immagini, selezionate in base al tema comune, per inserirle nelle rispettive categorie in questo intelligente puzzle di ordinamento nello stile dei giochi solitari.",
+      "controls": "Trascina le carte con parole o immagini corrispondenti sulle carte delle rispettive categorie o negli spazi di ordinamento vuoti; tocca il mazzo per far apparire nuove carte."
+    },
+    "tr": {
+      "title": "Sözcük ve Resim Soliteri",
+      "description": "Akıllıca tasarlanmış bu solitaire tarzı sıralama bulmacasında, karışık kelimeler ve resim kartlarını ortak konularına göre çevirin, sürükleyin ve hedef kategorilere yerleştirin.",
+      "controls": "Eşleşen kelime veya resim kartlarını kategorilerine ait kartların üzerine veya boş sıralama yuvalarına sürükleyin; yeni kartlar görmek için kart destesine dokunun."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

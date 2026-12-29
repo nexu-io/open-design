@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cyber-wooden-fish",
+    "title": "Cyber Wooden Fish"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "08fca55e9f61caec7c0f236860440605bb09de7203539ff93a958a54c24cb9de"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e9851e305e584256aaec7d0f33cb544c83cb110afac8991d950fbe7e35bd54c7"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7dca82724f635015f584674926f59c4d5788a28215d9d04068022ed35bd0beed"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "47dfd007c98e66f77c1b66f3a303198d8ad704bcfc3b3f896fec23825114749a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "23b4c4aaa056bdec3529cd304e728a349b5ff821e3eb38f55f8938bcd159c092"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "915e022b04241a71f1902e0ce6dbbdcca195ad29b40365ffe2eebecbc6e5d89b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "01ab3de1427d82d081eb0e2ea88e473d020a8308916875d5fc909691ad3b168d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a110de1d9298735e6feecd0bae62d2d3f6cb092d39c6c473ed53d277152b3bd7"
+    }
+  ]
+}

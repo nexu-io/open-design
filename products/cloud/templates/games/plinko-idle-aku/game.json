@@ -1,0 +1,80 @@
+{
+  "id": "plinko-idle-aku",
+  "title": "Plinko Idle",
+  "description": "Drop balls through a Plinko board and collect rewards from the buckets below. Spend earnings on extra balls, gravity, automatic drops, and multipliers. Complete achievements and prestige for permanent bonuses that improve later runs.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/0d6cbf601e9928f5ce1035a19e4693962e7b952a1386010b34394b7cb39d6222",
+  "entry": "index.html",
+  "controls": "Tap to drop balls and buy upgrades; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "放置弹珠机",
+      "description": "从钉板上方投下弹珠，接住下方奖槽掉落的丰厚奖励。用收益解锁更多弹珠、强化重力、开启自动投球并提升倍率；完成成就与转生系统，还能获得让后续每一轮收益飙升的永久加成。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "プリンコ・アイドル",
+      "description": "プリンコボードの上からボールを落とし、下のバケットから報酬を集めましょう。稼いだ報酬で追加ボール、重力、自動ドロップ、倍率などをアップグレードできます。実績を達成してプレステージを行えば、以降のランをさらに強化する永続ボーナスが手に入ります。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "플링코 아이들",
+      "description": "플링코 보드에 공을 떨어뜨려 아래 바구니에서 보상을 모아 보세요. 모은 수익으로 추가 공, 중력, 자동 낙하, 배율 등을 업그레이드할 수 있습니다. 업적을 달성하고 프레스티지를 진행하면 이후 플레이를 계속 강화하는 영구 보너스를 얻게 됩니다.",
+      "controls": "터치하거나 스와이프해 조작하며 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Plinko Idle",
+      "description": "Lass Kugeln durch ein Plinko-Brett fallen und sammle die Belohnungen aus den Körben am unteren Rand ein. Investiere deine Einnahmen in zusätzliche Kugeln, Schwerkraft, automatische Abwürfe und Multiplikatoren. Schließe Erfolge ab und nutze Prestige für dauerhafte Boni in späteren Durchläufen.",
+      "controls": "Zum Spielen tippen oder wischen und den Anweisungen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Plinko Idle",
+      "description": "Lâchez des billes sur un plateau de Plinko et récoltez les récompenses dans les paniers du bas. Dépensez vos gains pour ajouter des billes, ajuster la gravité, activer les lancers automatiques et augmenter les multiplicateurs. Débloquez des succès et passez en prestige pour obtenir des bonus permanents.",
+      "controls": "Touchez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Plinko Idle",
+      "description": "Сбрасывайте шарики на доску Плинко и собирайте награды из нижних ячеек. Тратьте заработок на дополнительные шарики, гравитацию, автосброс и множители. Выполняйте достижения и используйте престиж, чтобы получать постоянные бонусы для следующих забегов.",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Plinko Idle",
+      "description": "Deja caer bolas por un tablero de Plinko y recoge recompensas en los cubos inferiores. Invierte tus ganancias en bolas extra, gravedad, caídas automáticas y multiplicadores. Completa logros y haz prestigio para conseguir bonificaciones permanentes en tus próximas partidas.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Plinko Idle",
+      "description": "Solte bolas por um tabuleiro de Plinko e colete recompensas nos baldes abaixo. Gaste seus ganhos em bolas extras, gravidade, quedas automáticas e multiplicadores. Complete conquistas e faça prestígio para desbloquear bônus permanentes nas próximas partidas.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Plinko Idle",
+      "description": "Lascia cadere le palline su una tavola Plinko e raccogli le ricompense nei contenitori in basso. Spendi i guadagni in palline extra, gravità, cadute automatiche e moltiplicatori. Completa gli obiettivi e usa il prestigio per ottenere bonus permanenti nelle partite successive.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Plinko Idle",
+      "description": "Plinko tahtasından toplar bırakın ve alttaki kovalardan ödüller toplayın. Kazançlarınızı ekstra toplar, yer çekimi, otomatik düşüşler ve çarpanlar için harcayın. Başarımları tamamlayıp prestij yaparak sonraki turlarınızı güçlendiren kalıcı bonuslar kazanın.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "water-pour-bottles",
+    "title": "Color Pour Bottles"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "307106474b142174542c418fca47018f27c20ea6c04727bf6c1216fd3b9ffad7"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5740f07b80f3ab6d03537962d5ec35b5ad91dcf52d88a26ebf52abcb3846b6ae"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "34fc49bdf8a08784803442e6247c384270a39b25af7caee5608b21da0dbcf92a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "70671a5c47175578c933dedaf554baac1c3a852b02d06d849d8d72fb59c6e05b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c6d50ffd7a37e0116120f208efadb7074bcc163dc68432bf6367edbac1fec95"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e6e6038caa2db6dbfa8c12e3e57d7a01892eeb47f42be0354aeae5979d5003fc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "89877856d6cbb3ebb6994687429bcdc9b9db8b97582dfd2d418bb384bff8127b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da3ef8e996c123e5c819d2aeb50169f28e1506c0fef1538a832c2875c3c80347"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "block-blast",
+    "title": "Block Blast: Board Sweeper"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9cad69c705ce4b2f4d0521e2072276f994a8ceafca15fa0f5d3ec8b3eed876f3"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6d7c21772a5cbffe7acc9aed62d2677bdd5d4e991f234469d3a1960004bd4349"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3c68285cf145e496d971a732ff091edd93f34b0bbec6c74bfc07109195c743f8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "efc2ba7520c385fe195f1fa0cdb798f2190e46a723ad0360412fe6caf8ff0da4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6989d7caddb2ea4298cdca7ed251c049c481bb5f610ed9218b88f199292c8263"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f58e70e937ca41f3167adb21592f0a7a05f7cf8c24aa3b7f2d0ddc22c86c2937"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "02a7df10e49123842986b747bb957a4433b8fae07ef2cc4e56f14d5d27c8c882"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eaad7c49be4339b1591dd43369096555155e2e42ca4a24b2bf85cb0f0751c237"
+    }
+  ]
+}

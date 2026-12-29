@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "garden-makeover-match",
+    "title": "Garden Makeover Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "512e4699c595a83a29491f7cb69abac8d613c7059ffce91be999a95c40e20521"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ea37ad937a23ea1186b67f194160f43289bd0b5daaa026eb9c0752632bd908b1"
+    },
+    {
+      "path": "src/art.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ee299bcc3493657c0bf13e94a735e7ad65f33e94a8b64081e6a5fa4f0230387"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6857fa83e8311a35403b5a6908e0b90d78dcef5a7b3a237df66437519363a77f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51e98cc9121691b43687f8d57f9380c4c6a67009fa9d49e9c459ba161b6a2046"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d8979f9c900152f919df615238167dfde0ddaa069791cc192a72d77a7dcb2fbe"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e92ff7614d32ca54ad7d62b242c104039729510bf21f4b35d3300493def2f69"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af924b4ad20aba065b507e536e023be9d642dcd430e66a7d50604720030a50ad"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e80e5c8d27e5dcac16ddc3ca08859fd19e983639b6ce62221ef0271e827d24ea"
+    }
+  ]
+}

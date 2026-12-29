@@ -1,0 +1,180 @@
+.om-pa-dot-orb,
+.om-pa-drawer-orb,
+.om-pa-mini-icon {
+  contain: layout style;
+}
+
+.om-pa-dot-orb {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  /* The face supplies hover feedback. Suppress Studio's button wash but keep the focus ring. */
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:root[data-motion-ui][data-motion-studio] #root .om-pa-dot-orb,
+:root[data-motion-ui][data-motion-studio] #root .om-pa-dot-orb:is(:hover, :active, :focus, :focus-visible, [data-highlighted]) {
+  background: transparent;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-dot-orb:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-pa-dot-orb:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--motion-focus);
+}
+
+.om-pa-sprig {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.om-pa-greeting,
+.om-pa-expression {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Compensate for the transparent margins without changing button or row geometry. */
+.om-pa-topbar .om-pa-sprig,
+.om-pa-mini-icon svg {
+  transform: scale(1.18);
+}
+
+.om-pa-mini-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.om-pa-mini-icon svg {
+  display: block;
+}
+
+.om-pa-mini-icon[data-paused='true'] {
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-pa-mini-icon {
+    transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+  }
+}
+
+.om-pa-dot-orb[data-popup-open] .om-pa-sprig {
+  visibility: hidden;
+}
+
+.om-pa-material-popup {
+  --wheel: min(248px, 100vw - 24px, 100dvh - 24px, var(--wheel-limit, 248px));
+  width: var(--wheel);
+  height: var(--wheel);
+  border-radius: var(--motion-radius-full);
+}
+
+.om-pa-material-popup[data-centered] {
+  --wheel-limit: max(210px, var(--anchor-height) + 120px);
+}
+
+.om-pa-material-wheel {
+  --radius: calc(var(--wheel) * .32);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* Feather the edge of the opaque disk without blurring the artwork or page. */
+.om-pa-material-wheel::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-floating-surface);
+  box-shadow: var(--motion-shadow-md);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.om-pa-material-wheel .om-pa-material-choice,
+.om-pa-material-wheel .om-pa-material-current {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  cursor: pointer;
+}
+
+.om-pa-material-wheel .om-pa-material-current {
+  width: 38%;
+  height: 38%;
+}
+
+.om-pa-material-wheel .om-pa-material-choice {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 21%;
+  height: 21%;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--radius)) rotate(calc(-1 * var(--angle)));
+}
+
+.om-pa-material-choice svg {
+  display: block;
+  width: 86%;
+  height: 86%;
+}
+
+.om-pa-material-choice[aria-pressed='true'] {
+  background: radial-gradient(closest-side, var(--motion-inset) 55%, transparent);
+}
+
+.om-pa-material-choice:is(:hover, :focus-visible) svg {
+  transform: scale(1.15);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-pa-material-popup .om-pa-material-current {
+    transition: transform var(--motion-duration-slow) var(--motion-ease-out);
+  }
+
+  .om-pa-material-popup .om-pa-material-choice {
+    transition: transform var(--motion-duration-slow) var(--motion-ease-out) var(--motion-duration-control),
+      opacity var(--motion-duration-normal) var(--motion-ease-out) var(--motion-duration-control);
+  }
+
+  .om-pa-material-choice svg {
+    transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+  }
+
+  .om-pa-material-popup:is([data-starting-style], [data-ending-style]) .om-pa-material-current {
+    transform: scale(.75);
+  }
+
+  .om-pa-material-popup:not([data-centered]):is([data-starting-style], [data-ending-style]) .om-pa-material-current {
+    transform: translateY(calc((var(--anchor-height) - var(--wheel)) / 2)) scale(.75);
+  }
+
+  .om-pa-material-popup:is([data-starting-style], [data-ending-style]) .om-pa-material-choice {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(0) rotate(calc(-1 * var(--angle))) scale(.4);
+  }
+}

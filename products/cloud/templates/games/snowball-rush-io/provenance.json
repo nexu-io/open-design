@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "snowball-rush-io",
+    "title": "Snowball Rush IO"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "542b00557fd045b36e5b2d61c0bd1d44780604d38d62fb7889f7f9807c141c3a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "889c54b3e31cd176f6a247b58cfba60704a9020ac04b16b9b8c51e1b55bb5a5f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffdadf4a7e07af395856c22558b06b8d24cf84d52e8a1e2c53f19919755ae229"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "96ecc7b5eb2a7de1ef0767fe51bafd18e36bc6b2c14c35c3bb7574ee2338f46d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fad1b8f291b764f4165a6140dd9ebd499e36990cdce44c0551312c7d3ccaf926"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06828f7a84d0bf2e13d00f7ae0a7aa706d063086a4460d4ad3072c6490500f11"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d188fad5c46a0a2f2526f58e93acceed21b72db4bf58ecdb9299bd475003fa60"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2dae587f1f3eb87bae244bd0a8aa909c579b3c0c5920497f03403bec1245f59b"
+    }
+  ]
+}

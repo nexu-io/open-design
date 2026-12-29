@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idle-gun-survivor",
+    "title": "Idle Gun Survivor"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0777fa228545c25b3077280dfb6cddf1acb32b821c87066d9a31e7957710be7d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bb7d728d4877e6dc5a81754dcc438849bbd6714620c60b9150e3793e42e125e8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4a5c2be743ba4df0bde01315fb47a766809aae17c408ca46f2bde9f9ddca894"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52786fdddbf6f84d851e663a00f03995b10f792ef0d2c5352bc19fb61078cd54"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc2edae89092e75d587d0a2c8a32f6037f45c899c7c733823df8154df54ebd0a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3af518ef1dee0b378a7a234b6d3634396ab5852273666d2120ff64ef1d17a5a4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1bdc47136fdbf35e8a34270b19e328cac3dd4c89fbe5a4507a9e84db638894a2"
+    }
+  ]
+}

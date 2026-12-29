@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "plinko-idle-aku",
+    "title": "Plinko Idle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7213fb1a30fde88b486d30e9624d7ea472124f049027913bb32546ff6b1271c7"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eef593d871a332bbcede7e621d58c85cdc0b11907fbe605b5a653cd620182902"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "634683c677daaea23ce3ad17c3eca471837084638c22551b6358ba6fbf5b281e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4efbd5ca1141c4038ff98d5289b1133de924c845f005ff278925f73e2f53d357"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da6c0cd53aabac8150298bd5b9d506d08bfbda2cacd09a33d0f1b31ef8075117"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7a41062121e9b55476baed50df825e5195fd17ce3b3245ac30b486ba446bb587"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccce34c8f7de377b2c91cf4e8ce3dce0e6313ee76a23782d78662b2f402eaf3c"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "paper-maze-klotski",
+    "title": "Paper Maze Klotski"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0504ee47590ad84c32febac445a0119864682961d95089369aa2670ee126d815"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "190396a5529b5187780d4a0707c8a13c923a8170e5fe8e189d268c0b6656679e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6ffeb8574679c0b4181d2c9265b7f0ec08f8b94c565b482c35e4f8b1fa819d8e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4cf84a285f6da4829165215b8323d4c5432400290636b42cb2d26edd434bb326"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2c536f607867ff083e9c426ab03948b0ac210bc1fd65ebc8dd213b7e078ea607"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "68dec13c4f47d5035b1b9cdc376c6464609f770207f49d9649e561862973cb7a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4c047defb355133916cebb9a8ebba25b76323ea70289926f506f9f6777a3cd68"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d494498c2a05edb1580ada95c011107c52970dc4effc3c36afb12f2a26f8f0fa"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d645e25f2bcabc66134e104bc2c27644c0acd338133ad8c6fc8b8cde2fb7966d"
+    }
+  ]
+}

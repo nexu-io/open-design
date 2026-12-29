@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092d30">
+  <title>Duck King Arena</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Duck King Arena">
+    <canvas id="arena" width="450" height="800" aria-label="Animated duck battle arena"></canvas>
+
+    <section id="title" class="layer">
+      <div class="title-lockup">
+        <div class="eyebrow"><span></span> POND FIGHT CLUB <span></span></div>
+        <h1>DUCK KING<br><em>ARENA</em></h1>
+        <div class="subtitle" lang="zh">最强鸭王</div>
+      </div>
+      <div class="panel title-panel">
+        <p class="eyebrow">THE ROAD TO THE CROWN</p>
+        <p class="intro">Train your duck, gear up, and take on ten pond rivals for the golden crown.</p>
+        <label class="stage-label" for="stage">STARTING STAGE</label>
+        <select id="stage"></select>
+        <button class="gold" data-action="start">PLAY <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="layer" hidden aria-label="Match">
+      <div class="round-label"><span id="round"></span><span id="score"></span></div>
+      <div class="meters">
+        <div class="fighter-meter">
+          <div><b>YOU</b><span id="player-hp"></span></div>
+          <progress id="player-meter" aria-label="Your health"></progress>
+        </div>
+        <div class="fighter-meter rival">
+          <div><b id="rival-name"></b><span id="rival-hp"></span></div>
+          <progress id="rival-meter" aria-label="Rival health"></progress>
+        </div>
+      </div>
+      <button class="pause" data-action="pause" aria-label="Pause">Ⅱ</button>
+      <div class="bottom">
+        <div id="camp" class="panel control-panel" hidden>
+          <div class="panel-heading"><h2>Training Camp</h2><span id="coins"></span></div>
+          <p id="camp-tip"></p>
+          <div class="actions upgrades">
+            <button data-action="train">Train <small id="drills"></small></button>
+            <button data-action="upgrade">Gear <small id="gear"></small></button>
+          </div>
+          <button class="gold" data-action="fight">ENTER ARENA <span aria-hidden="true">›</span></button>
+        </div>
+        <div id="combat" class="panel control-panel" hidden>
+          <div class="panel-heading"><h2 id="cue" aria-live="polite"></h2><span id="energy-text"></span></div>
+          <progress id="energy" max="100" aria-label="Burst charge"></progress>
+          <div class="actions moves">
+            <button class="gold" data-action="attack">Peck <small>1</small></button>
+            <button data-action="guard">Guard <small>2</small></button>
+            <button data-action="special">Burst <small>3</small></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="dialog" class="layer scrim" hidden aria-label="Match status">
+      <div class="panel dialog-panel">
+        <p id="status-label" class="eyebrow"></p>
+        <h2 id="status-title"></h2>
+        <p id="status-copy"></p>
+        <button id="continue" class="gold"></button>
+        <button data-action="title">Stage Select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

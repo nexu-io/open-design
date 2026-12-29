@@ -1,0 +1,472 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import test, { type TestContext } from 'node:test';
+import { createApp } from '../src/app.js';
+import type { DesignAuthContext } from '../src/contracts/auth.js';
+import type { QueryResultRow, TransactionalDb } from '../src/db/types.js';
+import { createSqlitePgDb } from './helpers/design-db.js';
+import { createMockAuthorizeDesign } from './helpers/fake-auth.js';
+import { createMemoryShelf } from './helpers/memory-shelf.js';
+
+const SERVICE_TOKEN = 'test-superagent-token-opend-7989';
+
+const ACTOR = {
+  workspaceId: 'ws_personal_7989',
+  userId: 'user_7989',
+  appUserId: 'user_7989',
+  workspaceMemberId: 'member_7989',
+  workspaceType: 'personal' as const,
+  effectiveWriteAccess: 'writable' as const,
+  displayName: 'QA Verifier',
+};
+
+const AUTH_CONTEXT: DesignAuthContext = {
+  appUserId: ACTOR.appUserId,
+  workspaceId: ACTOR.workspaceId,
+  workspaceMemberId: ACTOR.workspaceMemberId,
+  workspaceType: 'personal',
+  role: 'owner',
+  effectiveWriteAccess: 'writable',
+  membershipVersion: null,
+};
+
+async function createSuperAgentSqliteDb(t: TestContext): Promise<TransactionalDb> {
+  const base = createSqlitePgDb(t);
+  await base.query("ALTER TABLE design_projects ADD COLUMN scenario TEXT NOT NULL DEFAULT 'prototype'");
+  await base.query('ALTER TABLE design_projects ADD COLUMN design_system_id TEXT');
+  await base.query("ALTER TABLE design_projects ADD COLUMN origin_source TEXT NOT NULL DEFAULT 'blank'");
+  await base.query('ALTER TABLE design_projects ADD COLUMN exports_shelf_project_id TEXT');
+  await base.query('ALTER TABLE design_project_versions ADD COLUMN prompt TEXT');
+  const rewrite = (sql: string) => sql.replace(/\bGREATEST\s*\(/gi, 'MAX(');
+  const wrapQueryable = (q: Pick<TransactionalDb, 'query'>): Pick<TransactionalDb, 'query'> => ({
+    query<R extends QueryResultRow>(text: string, values?: readonly unknown[]) {
+      return q.query<R>(rewrite(text), values);
+    },
+  });
+  return {
+    query<R extends QueryResultRow>(text: string, values?: readonly unknown[]) {
+      return base.query<R>(rewrite(text), values);
+    },
+    withTransaction(fn) {
+      return base.withTransaction(tx => fn(wrapQueryable(tx)));
+    },
+  };
+}
+
+async function startFixture(t: TestContext) {
+  const db = await createSuperAgentSqliteDb(t);
+  const shelf = createMemoryShelf();
+  const authorize = createMockAuthorizeDesign(AUTH_CONTEXT);
+  const server = createApp(
+    'https://preview.example',
+    { postgres: async () => {}, redis: async () => {}, storage: async () => {} },
+    {
+      db,
+      shelf,
+      superAgentServiceToken: SERVICE_TOKEN,
+      bindAuthorize: () => authorize,
+      appPublicOrigin: 'https://app.example',
+    },
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const { port } = server.address() as AddressInfo;
+
+  async function req(
+    method: string,
+    path: string,
+    opts: { headers?: Record<string, string>; body?: unknown } = {},
+  ): Promise<{ status: number; text: string; json: Record<string, unknown> }> {
+    const payload = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
+    return new Promise((resolve, reject) => {
+      const out = httpRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          path,
+          method,
+          headers: {
+            host: 'app.example',
+            ...(payload !== undefined
+              ? { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(payload)) }
+              : {}),
+            ...opts.headers,
+          },
+        },
+        res => {
+          const chunks: Buffer[] = [];
+          res.on('data', chunk => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+          res.on('end', () => {
+            const text = Buffer.concat(chunks).toString('utf8');
+            let parsed: Record<string, unknown> = {};
+            try {
+              parsed = text ? JSON.parse(text) as Record<string, unknown> : {};
+            } catch {
+              // Non-JSON file stream response.
+            }
+            resolve({ status: res.statusCode ?? 0, text, json: parsed });
+          });
+        },
+      );
+      out.on('error', reject);
+      if (payload !== undefined) out.write(payload);
+      out.end();
+    });
+  }
+
+  const callInternal = (action: string, body: unknown) =>
+    req('POST', `/api/internal/design/${action}`, {
+      headers: { 'x-internal-service-token': SERVICE_TOKEN },
+      body,
+    });
+
+  return { db, shelf, req, callInternal };
+}
+
+test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edits into preview, reload, and history', async t => {
+  const { db, shelf, req, callInternal } = await startFixture(t);
+  const projectId = randomUUID();
+
+  // Step 1: SuperAgent creates the blank Design project (Shelf rev 1).
+  const created = await callInternal('projects/create', {
+    actor: ACTOR,
+    project: {
+      id: projectId,
+      title: 'Minimal Fixture Project',
+      scenario: 'prototype',
+      entry: 'index.html',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    },
+    files: [{ path: 'index.html', contentBase64: Buffer.from('<h1>Starter</h1>').toString('base64') }],
+  });
+  assert.equal(created.status, 200);
+  assert.equal(created.json.revision, '1');
+  const shelfProjectId = (created.json.project as { shelfProjectId: string }).shelfProjectId;
+  assert.ok(shelfProjectId);
+
+  // Step 2: Pilot writes 6 fixture files directly into Shelf (advancing Shelf rev 1 -> 2).
+  const sixFiles = [
+    { path: 'index.html', data: '<!doctype html><html><body><h1>Original Fixture Heading</h1></body></html>', contentType: 'text/html; charset=utf-8' },
+    { path: 'styles.css', data: 'h1 { color: #111; }', contentType: 'text/css; charset=utf-8' },
+    { path: 'script.js', data: 'console.log("fixture");', contentType: 'text/javascript; charset=utf-8' },
+    { path: 'fixture.md', data: '# Fixture Notes', contentType: 'text/markdown; charset=utf-8' },
+    { path: 'README.md', data: '# Minimal Fixture', contentType: 'text/markdown; charset=utf-8' },
+    { path: 'tokens.json', data: '{"accent":"#63fe13"}', contentType: 'application/json; charset=utf-8' },
+  ];
+  const pilotRev2 = await shelf.commit({
+    projectId: shelfProjectId,
+    requestId: 'pilot-create-6-files',
+    baseRevision: '1',
+    puts: sixFiles,
+  });
+  assert.equal(pilotRev2.revision, '2');
+
+  // Contract 2 projects/files/snapshot MUST read live Shelf HEAD (rev 2, 6 files), never stale PG head_revision (rev 1).
+  const snap2 = await callInternal('projects/files/snapshot', { actor: ACTOR, projectId });
+  assert.equal(snap2.status, 200);
+  assert.equal(snap2.json.revision, '2');
+  const snap2Files = snap2.json.files as Array<{ path: string; sha256: string; size: number }>;
+  assert.equal(snap2Files.length, 6);
+
+  // Contract 2 projects/files/read without explicit revision reads live Shelf HEAD (rev 2); explicit revision=1 reads v1.
+  const readHead2 = await callInternal('projects/files/read', { actor: ACTOR, projectId, filePath: 'index.html' });
+  assert.equal(readHead2.status, 200);
+  assert.ok(Buffer.from(String(readHead2.json.contentBase64), 'base64').toString('utf8').includes('Original Fixture Heading'));
+
+  const readHist1 = await callInternal('projects/files/read', { actor: ACTOR, projectId, filePath: 'index.html', revision: '1' });
+  assert.equal(readHist1.status, 200);
+  assert.equal(Buffer.from(String(readHist1.json.contentBase64), 'base64').toString('utf8'), '<h1>Starter</h1>');
+
+  // SuperAgent records v2 via Contract 2 projects/versions/add.
+  const pilotTurnKey = 'a'.repeat(64);
+  const v2Id = randomUUID();
+  const addV2 = await callInternal('projects/versions/add', {
+    actor: ACTOR,
+    projectId,
+    pilotTurnKey,
+    version: {
+      id: v2Id,
+      number: 2,
+      label: 'v2',
+      source: 'agent',
+      createdAt: Date.now(),
+      summary: 'Agent edit',
+      prompt: null,
+      restoredFrom: null,
+      revision: '2',
+      files: snap2Files.map(f => ({ path: f.path, sha256: '"sha256:' + f.sha256 + '"', size: f.size })),
+    },
+  });
+  assert.equal(addV2.status, 200);
+  const { rows: [stored] } = await db.query<{ files_manifest: Array<{ blobSha256: string }> }>(
+    'SELECT files_manifest FROM design_project_versions WHERE version_id=$1', [v2Id]);
+  assert.deepEqual(stored!.files_manifest.map(file => file.blobSha256), snap2Files.map(file => file.sha256));
+
+  // Step 3: Pilot submits an h1-only edit directly to Shelf (rev 2 -> 3).
+  const pilotRev3 = await shelf.commit({
+    projectId: shelfProjectId,
+    requestId: 'pilot-edit-h1-only',
+    baseRevision: '2',
+    puts: [
+      {
+        path: 'index.html',
+        data: '<!doctype html><html><body><h1>Updated H1 Heading</h1></body></html>',
+        contentType: 'text/html; charset=utf-8',
+      },
+    ],
+  });
+  assert.equal(pilotRev3.revision, '3');
+
+  const snap3 = await callInternal('projects/files/snapshot', { actor: ACTOR, projectId });
+  assert.equal(snap3.status, 200);
+  assert.equal(snap3.json.revision, '3');
+  const snap3Files = snap3.json.files as Array<{ path: string; sha256: string; size: number }>;
+  assert.equal(snap3Files.length, 6);
+
+  const v3Id = randomUUID();
+  const addV3 = await callInternal('projects/versions/add', {
+    actor: ACTOR,
+    projectId,
+    pilotTurnKey,
+    version: {
+      id: v3Id,
+      number: 3,
+      label: 'v3',
+      source: 'agent',
+      createdAt: Date.now(),
+      summary: 'Agent edit',
+      prompt: null,
+      restoredFrom: null,
+      revision: '3',
+      files: snap3Files.map(f => ({ path: f.path, sha256: f.sha256, size: f.size })),
+    },
+  });
+  assert.equal(addV3.status, 200);
+
+  // Browser preview / reload / reopen endpoints MUST all observe rev 3 and the updated h1.
+  const detail = await req('GET', `/api/design/projects/${projectId}?workspaceId=${ACTOR.workspaceId}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.json.headRevision, '3');
+  assert.equal(detail.json.currentVersionId, v3Id);
+  assert.equal((detail.json.filesManifest as unknown[]).length, 6);
+
+  const state = await req('GET', `/api/design/projects/${projectId}/state?workspaceId=${ACTOR.workspaceId}`);
+  assert.equal(state.status, 200);
+  assert.equal(state.json.headRevision, '3');
+  assert.equal(state.json.currentVersionId, v3Id);
+  assert.equal(state.json.versionCount, 3);
+
+  const previewHtml = await req('GET', `/api/design/projects/${projectId}/file?workspaceId=${ACTOR.workspaceId}&filePath=index.html`);
+  assert.equal(previewHtml.status, 200);
+  assert.ok(previewHtml.text.includes('Updated H1 Heading'));
+
+  // Version history lists v3, v2, v1 and historical v2 remains readable.
+  const versions = await req('GET', `/api/design/projects/${projectId}/versions?workspaceId=${ACTOR.workspaceId}`);
+  assert.equal(versions.status, 200);
+  const versionRows = (versions.json as unknown as Array<{ version_id: string; shelf_revision: string; request_id: string | null }>);
+  assert.deepEqual(versionRows.map(v => v.shelf_revision), ['3', '2', '1']);
+  assert.deepEqual(versionRows.slice(0, 2).map(v => v.request_id), [
+    `pilot-turn:${pilotTurnKey}:${v3Id}`, `pilot-turn:${pilotTurnKey}:${v2Id}`,
+  ]);
+
+  const v2Html = await req(
+    'GET',
+    `/api/design/projects/${projectId}/file?workspaceId=${ACTOR.workspaceId}&filePath=index.html&versionId=${v2Id}`,
+  );
+  assert.equal(v2Html.status, 200);
+  assert.ok(v2Html.text.includes('Original Fixture Heading'));
+
+  // Step 4: Subsequent manual source edit via browser POST /snapshot succeeds without 409 conflict and advances to rev 4.
+  const manualSave = await req('POST', `/api/design/projects/${projectId}/snapshot`, {
+    body: {
+      workspaceId: ACTOR.workspaceId,
+      requestId: `manual-${randomUUID()}`,
+      expectedRevision: '3',
+      source: 'manual',
+      label: 'index.html',
+      puts: [
+        {
+          path: 'index.html',
+          content: '<!doctype html><html><body><h1>Manual Source Edit H1</h1></body></html>',
+          contentType: 'text/html; charset=utf-8',
+        },
+      ],
+    },
+  });
+  assert.equal(manualSave.status, 200);
+  assert.equal(manualSave.json.revision, '4');
+
+  const reloadedHtml = await req('GET', `/api/design/projects/${projectId}/file?workspaceId=${ACTOR.workspaceId}&filePath=index.html`);
+  assert.equal(reloadedHtml.status, 200);
+  assert.ok(reloadedHtml.text.includes('Manual Source Edit H1'));
+
+  // Step 5: Direct Shelf commit to rev 5 + Contract 2 commit with basis='5' succeeds (no false 409),
+  // stale basis='3' is still rejected with 409, and share-source reads live HEAD.
+  const directRev5 = await shelf.commit({
+    projectId: shelfProjectId,
+    requestId: 'pilot-midturn-rev5',
+    baseRevision: '4',
+    puts: [{ path: 'README.md', data: '# Updated README', contentType: 'text/markdown; charset=utf-8' }],
+  });
+  assert.equal(directRev5.revision, '5');
+
+  const staleCommit = await callInternal('projects/commit', {
+    actor: ACTOR,
+    projectId,
+    basis: '3',
+    puts: [{ path: 'README.md', contentBase64: Buffer.from('# Stale').toString('base64') }],
+    deletes: [],
+    requestKey: 'stale-basis-commit',
+  });
+  assert.equal(staleCommit.status, 409);
+
+  const midTurnCommit = await callInternal('projects/commit', {
+    actor: ACTOR,
+    projectId,
+    basis: '5',
+    puts: [{ path: 'DESIGN.md', contentBase64: Buffer.from('# System').toString('base64') }],
+    deletes: [],
+    requestKey: 'apply-system-after-pilot',
+  });
+  assert.equal(midTurnCommit.status, 200);
+  assert.equal(midTurnCommit.json.revision, '6');
+
+  // Out-of-order addVersion for an older revision must never regress current_version_id.
+  const afterRev6 = await req('GET', `/api/design/projects/${projectId}?workspaceId=${ACTOR.workspaceId}`);
+  const v6Id = afterRev6.json.currentVersionId;
+  const historicalVersion = {
+    actor: ACTOR,
+    projectId,
+    version: {
+      id: randomUUID(),
+      number: 5,
+      label: 'v5',
+      source: 'agent',
+      createdAt: Date.now(),
+      summary: 'Backfill v5',
+      prompt: null,
+      restoredFrom: null,
+      revision: '5',
+      files: [],
+    },
+  };
+  const lateSave = await callInternal('projects/versions/add', { ...historicalVersion, requireCurrent: true });
+  assert.equal(lateSave.status, 409);
+  const oldAdd = await callInternal('projects/versions/add', historicalVersion);
+  assert.equal(oldAdd.status, 200);
+  const staleReview = await callInternal('projects/comments/review', {
+    actor: ACTOR, projectId, versionId: oldAdd.json.versionId, comments: [{ id: 'stale-note', body: 'Note' }],
+  });
+  assert.equal(staleReview.status, 403);
+  const afterBackfill = await req('GET', `/api/design/projects/${projectId}?workspaceId=${ACTOR.workspaceId}`);
+  assert.equal(afterBackfill.json.headRevision, '6');
+  assert.equal(afterBackfill.json.currentVersionId, v6Id);
+
+  // Share source reflects live Shelf HEAD even after another direct Shelf commit (rev 7).
+  const directRev7 = await shelf.commit({
+    projectId: shelfProjectId,
+    requestId: 'pilot-rev7-before-share',
+    baseRevision: '6',
+    puts: [{ path: 'index.html', data: '<h1>Rev 7 Live</h1>', contentType: 'text/html; charset=utf-8' }],
+  });
+  assert.equal(directRev7.revision, '7');
+
+  const shareSrc = await callInternal('projects/share-source', { actor: ACTOR, projectId });
+  assert.equal(shareSrc.status, 200);
+  assert.equal((shareSrc.json.project as { revision: string }).revision, '7');
+
+  // Step 6 (OPEND-7996 + read-only SSOT): Team workspace members can read/mount `visibility='team'`
+  // projects read-only (`writable: false`) via Contract 2, while writes/commits/versions/delete stay
+  // strictly owner-only and `visibility='private'` remains invisible to non-owners.
+  await db.query("UPDATE design_projects SET visibility = 'team' WHERE project_id = $1", [projectId]);
+  const TEAMMATE = {
+    workspaceId: ACTOR.workspaceId,
+    userId: 'user_teammate_2',
+    appUserId: 'usr_teammate_2',
+    workspaceMemberId: 'mem_teammate_2',
+    workspaceType: 'team' as const,
+    effectiveWriteAccess: 'writable' as const,
+    displayName: 'Teammate Two',
+  };
+
+  const teammateGet = await callInternal('projects/get', { actor: TEAMMATE, projectId });
+  assert.equal(teammateGet.status, 200);
+  assert.equal((teammateGet.json.project as { id: string; shelfProjectId: string; writable?: boolean } | null)?.id, projectId);
+  assert.equal((teammateGet.json.project as { shelfProjectId: string } | null)?.shelfProjectId, shelfProjectId);
+  assert.equal((teammateGet.json.project as { writable?: boolean } | null)?.writable, false);
+
+  const teammateSnap = await callInternal('projects/files/snapshot', { actor: TEAMMATE, projectId });
+  assert.equal(teammateSnap.status, 200);
+  assert.equal(teammateSnap.json.revision, '7');
+
+  // Non-owner team members MUST NOT overwrite or mutate another member's team project via Contract 2.
+  const teammateCommit = await callInternal('projects/commit', {
+    actor: TEAMMATE,
+    projectId,
+    basis: '7',
+    puts: [{ path: 'index.html', contentBase64: Buffer.from('<h1>Hacked by teammate</h1>').toString('base64') }],
+    deletes: [],
+    requestKey: 'teammate-illegal-commit',
+  });
+  assert.equal(teammateCommit.status, 403);
+
+  const teammateAddVersion = await callInternal('projects/versions/add', {
+    actor: TEAMMATE,
+    projectId,
+    version: {
+      id: randomUUID(),
+      number: 8,
+      label: 'v8',
+      source: 'agent',
+      createdAt: Date.now(),
+      summary: 'Illegal version write',
+      prompt: null,
+      restoredFrom: null,
+      revision: '7',
+      files: [],
+    },
+  });
+  assert.equal(teammateAddVersion.status, 403);
+
+  // Non-owner team members MUST NOT load share-source to publish another member's team project (OPEND-8291).
+  const teammateShareSource = await callInternal('projects/share-source', { actor: TEAMMATE, projectId });
+  assert.equal(teammateShareSource.status, 200);
+  assert.equal(teammateShareSource.json.found, true);
+  assert.equal(teammateShareSource.json.forbidden, true);
+  assert.equal(teammateShareSource.json.project, undefined);
+
+  // Cross-workspace callers must see found:false (no 403/404 project existence oracle).
+  const OUTSIDER = {
+    workspaceId: 'ws_other_tenant',
+    userId: 'user_outsider',
+    appUserId: 'usr_outsider',
+    workspaceMemberId: 'mem_outsider',
+    workspaceType: 'team' as const,
+    effectiveWriteAccess: 'writable' as const,
+    displayName: 'Outsider',
+  };
+  const outsiderShareSource = await callInternal('projects/share-source', { actor: OUTSIDER, projectId });
+  assert.equal(outsiderShareSource.status, 200);
+  assert.equal(outsiderShareSource.json.found, false);
+  assert.equal(outsiderShareSource.json.forbidden, undefined);
+
+  // Hard delete stays strictly owner-only even for team projects.
+  const teammateDelete = await callInternal('projects/delete', { actor: TEAMMATE, projectId });
+  assert.equal(teammateDelete.status, 403);
+
+  // Switching visibility back to private immediately blocks teammate access (including share-source without oracle).
+  await db.query("UPDATE design_projects SET visibility = 'private' WHERE project_id = $1", [projectId]);
+  const privateGet = await callInternal('projects/get', { actor: TEAMMATE, projectId });
+  assert.equal(privateGet.status, 200);
+  assert.equal(privateGet.json.project, null);
+
+  const privateShareSource = await callInternal('projects/share-source', { actor: TEAMMATE, projectId });
+  assert.equal(privateShareSource.status, 200);
+  assert.equal(privateShareSource.json.found, false);
+  assert.equal(privateShareSource.json.forbidden, undefined);
+});

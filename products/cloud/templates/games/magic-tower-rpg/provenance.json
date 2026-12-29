@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "magic-tower-rpg",
+    "title": "Magic Tower Classic"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f18b05acce7c0299a4282f465e91859624fc24c31b32208a5d1d125f1b742427"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f601314502554705a366f910783b523867dc5ad3ae25ca2a3d098cdc54aa03ec"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52c41bd53034776177ec2f1664b203760e1a65f56bc9d9a400801d37622cb433"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4c765369285e859445fb96a5b4b94c9c707812853e2393316de13d0ea5813451"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a862ef3b8f6f298a253639d8dc9ca7468a96371bd60ce4b055c9119553b2a14e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ba598da86721337c543704724dcee44da69b3d883fb3e01e7612850b47ea0bb4"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3cf67e2aaec345c2bf67c14d7c85936d364642823e89fe7df58d62891f3ceb1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f4cdadf8a52585a71f50feefb339d4049840548c7b3558e07a5f041a2a1251b4"
+    }
+  ]
+}

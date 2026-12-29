@@ -1,3 +1,4 @@
+import { cloud } from "./cloud.js";
 import { BrowserWindow, dialog, type Session } from "electron";
 import { displayName } from "./next-identity.js";
 
@@ -83,6 +84,7 @@ export async function signInWindow(
   parent: BrowserWindow, zh: boolean, pending: Session, signal: AbortSignal,
   readCookie: () => Promise<Electron.Cookie>,
 ): Promise<Electron.Cookie> {
+  if (cloud !== "production") throw new LoginCancelled();
   signal.throwIfAborted();
   pending.setPermissionRequestHandler((_view, _permission, respond) => respond(false));
   pending.setPermissionCheckHandler(() => false);

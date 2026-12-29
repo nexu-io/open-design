@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122729">
+  <title>Village Guard TD</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Village Guard TD">
+    <canvas id="field" aria-label="Village battlefield. Tap a pad or use the arrow keys to select a building site."></canvas>
+
+    <header id="hud" hidden>
+      <div class="meters">
+        <div><span class="icon coin" aria-hidden="true"></span><span>Gold<strong id="gold"></strong></span></div>
+        <div><span class="icon shield" aria-hidden="true"></span><span>Village<strong id="lives"></strong></span></div>
+        <div><span class="icon pennant" aria-hidden="true"></span><span>Wave<strong id="wave"></strong></span></div>
+      </div>
+      <div class="field-status">
+        <div><strong id="stage-name"></strong><small id="wave-note"></small></div>
+        <button id="send-wave" class="quiet" type="button">Send wave</button>
+      </div>
+    </header>
+
+    <section id="title-panel" class="overlay" aria-labelledby="title">
+      <div class="card title-card">
+        <div class="crest" aria-hidden="true"><i></i></div>
+        <h1 id="title">Village Guard<span>TD</span></h1>
+        <p class="title-copy">Build your defenses.<br>Hold the village till dawn.</p>
+        <div class="selectors">
+          <label>Stage<select id="stage-select"></select></label>
+          <label>Mode<select id="mode-select"></select></label>
+        </div>
+        <p id="stage-note" class="stage-note"></p>
+        <button id="play" class="primary" type="button">Play<span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <footer id="controls" hidden>
+      <div class="command">
+        <div class="command-copy"><strong id="command-title"></strong><small id="command-note"></small></div>
+        <div id="build-choices" class="choices" hidden>
+          <button id="bow" class="action" type="button">Watchtower<small>62 gold</small></button>
+          <button id="sling" class="action" type="button">Stone Tower<small>83 gold</small></button>
+        </div>
+        <button id="upgrade" class="action" type="button" hidden>Upgrade<small id="upgrade-cost"></small></button>
+      </div>
+      <div class="tools">
+        <button id="gate" class="quiet" type="button">Barricade<small id="gate-cost"></small></button>
+        <button id="rally" class="quiet rally" type="button">Reinforcements<small id="rally-status"></small></button>
+        <button id="pause" class="quiet icon-button" type="button" aria-label="Pause"><i class="pause-mark" aria-hidden="true"></i></button>
+      </div>
+    </footer>
+
+    <section id="outcome" class="overlay shade" aria-labelledby="outcome-title" hidden>
+      <div class="card outcome-card">
+        <div class="crest" aria-hidden="true"><i></i></div>
+        <h2 id="outcome-title" tabindex="-1"></h2>
+        <p id="outcome-note"></p>
+        <div id="summary" class="summary" hidden>
+          <span>Score<strong id="score"></strong></span>
+          <span>Raiders stopped<strong id="kills"></strong></span>
+        </div>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="result-links">
+          <button id="retry" class="quiet" type="button">Restart</button>
+          <button id="stages" class="quiet" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <button id="sound" class="quiet sound" type="button" aria-pressed="false">Sound off</button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

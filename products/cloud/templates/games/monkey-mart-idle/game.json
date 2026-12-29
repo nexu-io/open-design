@@ -1,0 +1,89 @@
+{
+  "id": "monkey-mart-idle",
+  "title": "Monkey Mart Idle",
+  "description": "Run a lively cartoon supermarket staffed by energetic monkeys—harvest bananas, fill stalls, ring up shoppers, and unlock bustling new aisles.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag on screen with the virtual joystick to move your monkey manager, harvest produce, restock stands, and collect coins.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "猴子集市",
+      "description": "全球爆火萌猴经营超市神作：操控小猴现摘香蕉玉米、搬运补货上架、收银数钱雇帮手，打造最热闹的森林百货集市！",
+      "controls": "按住拖动摇杆控制小猴移动，靠近果树自动采摘并搬运到货架与收银台收钱升级店铺。"
+    },
+    "ja": {
+      "title": "モンキーマーケット",
+      "description": "元気いっぱいの猿たちが働く、活気に満ちたカートゥーンスーパーマーケットを経営しましょう。バナナを収穫し、商品を陳列し、お客様の会計を行い、新しい商品コーナーを次々とオープンさせていきましょう。",
+      "controls": "仮想ジョイスティックを画面に沿ってドラッグすると、モンキーマネージャーを動かして果物を収穫し、棚を補充し、コインを集めることができます。"
+    },
+    "ko": {
+      "title": "원숭이 시장",
+      "description": "에너지 넘치는 원숭이들로 구성된 이 카툰 슈퍼마켓에서 바나나를 수확하고, 진열대를 채우며, 고객들의 계산을 도와주고, 새로운 통로들을 열어나가보세요.",
+      "controls": "가상 조이스틱을 화면 위에서 드래그하여 원숭이 매니저를 이동시키고, 과일을 수확하며, 진열대를 보충하고, 동전을 모으세요."
+    },
+    "de": {
+      "title": "Affenmarkt",
+      "description": "Leiten Sie einen lebhaften Zeichentrick-Supermarkt, in dem energiegeladene Affen arbeiten: Ernten Sie Bananen, füllen Sie die Regale auf, buchen Sie die Einkäufe ab und öffnen Sie neue, belebte Gänge.",
+      "controls": "Bewegen Sie Ihren Affenmanager mit dem virtuellen Joystick auf dem Bildschirm, ernten Sie die Früchte, auffüllen Sie die Regale und sammeln Sie Münzen."
+    },
+    "fr": {
+      "title": "Marché aux Singes",
+      "description": "Gérez un supermarché de dessins animés animé par des singes énergiques : récoltez des bananes, remplissez les étagères, encaissez les clients et déverrouillez de nouveaux rayons animés.",
+      "controls": "Faites glisser le joystick virtuel sur l'écran pour déplacer votre singe gestionnaire, récolter les fruits, reconstituer les étagères et collecter des pièces."
+    },
+    "ru": {
+      "title": "Монkeys Market",
+      "description": "Управляйте оживленным мультяшным супермаркетом, в котором работают энергичные обезьяны: собирайте бананы, заполняйте полки, оформляйте покупки и открывайте новые отделы!",
+      "controls": "Перемещайте своего обезьяньего менеджера по экрану, используя виртуальный джойстик, собирайте урожай, пополняйте товарные полки и собирайте монеты."
+    },
+    "es": {
+      "title": "Mercado de Monos",
+      "description": "Dirige un animado supermercado de dibujos animados donde trabajan monos llenos de energía: cosecha plátanos, rellena los estantes, atiende a los clientes y desbloquea nuevos pasillos llenos de actividad.",
+      "controls": "Arrastra el joystick virtual en la pantalla para mover a tu mono gerente, recoger los frutos, reponer los estantes y acumular monedas."
+    },
+    "pt-br": {
+      "title": "Feira dos Macacos",
+      "description": "Gerencie um supermercado animado de desenhos animados, onde macacos energéticos colhem bananas, preenchem as prateleiras, registram as compras dos clientes e desbloqueiam novos corredores movimentados.",
+      "controls": "Arraste pelo tela com o joystick virtual para mover seu macaco gerente, colher os frutos, reabastecer os estandes e coletar moedas."
+    },
+    "it": {
+      "title": "Mercato delle Scimmie",
+      "description": "Gestisci un vivace supermercato a cartoni animati popolato da scimmie energiche: raccogli banane, riempisci gli scaffali, registra le vendite e sblocca nuove corsie piene di attività.",
+      "controls": "Trascina lo joystick virtuale sullo schermo per muovere il tuo manager scimmia, raccogliere la produzione, rifornire gli scaffali e raccogliere le monete."
+    },
+    "tr": {
+      "title": "Maymun Pazarı",
+      "description": "Enerjik maymunlar tarafından yönetilen bu canlı çizgi film tarzı süpermarkette muz hasat edin, rafları doldurun, müşterilerin ödemelerini yapın ve hareketli yeni reyonları açın.",
+      "controls": "Sanal joystick'u ekranda sürükleyerek maymun yöneticinizi hareket ettirin, meyveleri toplayın, rafları yeniden doldurun ve madeni paraları toplayın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "mechanic-rpg-idle",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

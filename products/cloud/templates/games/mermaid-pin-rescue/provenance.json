@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mermaid-pin-rescue",
+    "title": "Mermaid Pin Rescue"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3b236000c7b7092727f262d26142b9d16c72f457f15387e767733f563fd34910"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d12e00fffdbe8b68b717675bd2910e85b10e8fef37422bdfc609184f25551fdb"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53804ea99a6b13f8300f012b36017df7ad5e695f6084f4442738baf98508c900"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4f6e6b864c3c8d72db1545ae094a53ee607098c6ce7e5cb92ab6719a4089c13e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5176a09ef7bdadb42a596af4d0316c7610c9a7a15ac94cd94f7c249ab953adf"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f0abf5561a504de8604d16374c6ee838dad81d3e0c05ad57a741f998cdb8164c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c2a60fb6a31dd93814752923d5bfe9b873832c42510682af7a4728d5d67f7b5c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ec080e72c97ad427501e2a799cb7abc308a79584c9ef69af12cf9f14aab89a8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "641c1224d6e5128b49c93fd63faf347ee93413d05531ed76722844f9b6220668"
+    }
+  ]
+}

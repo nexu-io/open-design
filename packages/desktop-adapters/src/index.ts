@@ -63,7 +63,7 @@ export {
 } from "./transfer/network-proxy.js";
 export type { HttpsGetResult, PacProxyRoute } from "./transfer/network-proxy.js";
 
-export { readUpdateAttempt, UpdateInstallFailure } from "./updater/recovery.js";
+export { handOffUpdate, readUpdateAttempt, saveRecovery, UpdateInstallFailure } from "./updater/recovery.js";
 export { resolveEffectiveUpdateArch, checkUpdateLocation, prepareUpdate, selectUpdateTarget } from "./updater/index.js";
 export type { EffectiveUpdateArchResult } from "./updater/index.js";
 
@@ -88,7 +88,7 @@ export type {
 export { TelemetryGate } from "./telemetry/index.js";
 export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
 export type { ExportDiagnosticBundleOptions } from "./telemetry/diagnostics.js";
-export { updateFailureKind } from "./updater/failure.js";
+export { UpdateFailure, updateFailureKind } from "./updater/failure.js";
 export { checkUpdateManifest, assetRedirect, MissingUpdateError, cleanUpdateStaging, checkReleaseTime, isUpdateVersion, stageUpdate, updateFeedUrl } from "./updater/feed.js";
 export type { UpdateReader, UpdateRelease, UpdateSource, UpdateTarget } from "./updater/feed.js";
 export * from "./updater/feed-v2.js";
@@ -104,5 +104,5 @@ export type { Agent, Command, Program } from "./os-security/agent-cli.js";
 export { backupPath, prepareAgentDirectory } from "./storage/agent-config.js";
 export { changeAgent, drainAgentChanges, hasAgentChanges, inspect, stopAgentCleanup, type Action } from "./storage/agent-change.js";
 export { agentPaths, checkBackups, recoveryWarning } from "./storage/agent-recovery.js";
-export { mediaOutcome } from "./os-security/media-outcome.js";
-export { startCodexWorker, localChatDirectory, CodexSignedOut, CodexUnavailable, CodexIncompatible, type CodexWorker, type CodexMessage } from "./os-security/codex-worker.js";
+export { mediaObservation, mediaOutcome } from "./os-security/media-outcome.js";
+export { startCodexWorker, localChatDirectory, retireLocalChats, sweepLocalChats, CodexSignedOut, CodexUnavailable, CodexIncompatible, type CodexWorker, type CodexMessage } from "./os-security/codex-worker.js";

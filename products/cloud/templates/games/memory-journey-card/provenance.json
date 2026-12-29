@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "memory-journey-card",
+    "title": "Memory Journey Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9fa470447cdeed7d84f2b656aae390c54d987c817332c014b1ab8e80c9a17361"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c190b3691e3a432819a092beef3097276c104dbfcf71997879ae7d1017e3eb53"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d62ac496d608c77e4470c9bc3b40ab600b2730de96bab6c64b9e5d09dfe60ec0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ad5c0083e28b32e5bd98cbbdbec6fe0f6525f8f480844a9269bf9da7bf052dae"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a4182627e37cdc7164ffda4c2b2777aed8fd66b0635e8bec9aa0d24b5cb2e771"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3e47f38cc1cf95f8dd3103cdbba1746219000c66af892f745f6deb22994d3d4"
+    },
+    {
+      "path": "src/postcards.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6c08a0377e901b94366770070428aaeb68dc0a6133cef44887a47477b2ba5e75"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a0231b7822b0bbd80ccf4088a4ff28f48d91ff726700cc99d9b7b7bbe3e1973"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3c1cb92b2c4970d0a4141429e9c3ba0147dd800dd25857d778c2cbd353b51c52"
+    }
+  ]
+}

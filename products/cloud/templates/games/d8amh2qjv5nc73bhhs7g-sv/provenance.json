@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8amh2qjv5nc73bhhs7g-sv",
+    "title": "Parkour Runner"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f052e860995bab208d61fc8417835e1b8671dc6a2975d7215daf846953e5b5ad"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cdc79b0569a4b4b3746914d6e61acc315c45bb1c6c10b4492c437475df936455"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94d9bd701c4cc5010d7b6a259f50b77ef0d7eafa044cddcc465db76cc790c3af"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "224f89dc1e3e7012ddb3bb7bb37db60f064354fd19ab1ca1df1f6e122beddd9f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a69c01488b5586c7d9c52b89a22f9e9c6bc3173297075b3de99572ed05a9912"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3898b235bfc8cdda7f26e399d521a80ddf73db7a3c95f0b19a56408ba4aebe7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53ccd3b6f3c47650b528cb65102c3fd1704a7ef1604fdf50d781cee642eb3a20"
+    }
+  ]
+}

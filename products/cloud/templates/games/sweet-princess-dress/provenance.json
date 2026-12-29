@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sweet-princess-dress",
+    "title": "Sweet Princess Dress-Up"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "dd9ea88ee788ab7302bc30f8351056eed4bc2fa1d52ef38724f83fb76e182b13"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a56b776d1b4151eaaac512baa6c8edd4c6aee45e1406f6a67df220adf86da3e0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a636a38b4492bfa45281d82e775c9ebe8a4f8e367355ffcb2494417f1dcfd13"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d24220c134dfddcfc2a184d537772f32c6afb4da121f27c7457d8b6816ac00eb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8e904c698884ce3025fa3f533ed4e7e486f02e9ca08fbbe39674cebea81a917"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a01856739938637327737a682714084fa77311e35f9c347f48492406f97fcf4f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b6348b4940fd57356daff430e828b8a2a9f71852b37f63e93920afe85da10e19"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d66d09bcfa6c8a3d8afbaa4292204fb923462cae9496c8e6159a2134cb45b292"
+    }
+  ]
+}

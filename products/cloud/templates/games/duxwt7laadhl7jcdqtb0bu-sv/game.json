@@ -1,0 +1,80 @@
+{
+  "id": "duxwt7laadhl7jcdqtb0bu-sv",
+  "title": "Ears Are Buzzing",
+  "description": "Interactive canvas toy: a black full-screen \"accelerating core\" particle ring. Hold/touch to speed up glowing orbital arcs/shapes, click/tap to cycle neon styles, and double click/tap to add particles up to eight. HUD shows velocity, energy, and count; idle hints explain controls. Uses React, canvas game loop, Tone.js synth/noise audio after interaction, no external assets, with loading/timeout overlays and mobile touch/scroll locks.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/890369506e445eaa4418e664843be79b2c275176b79f779aba24db130c0b032b",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "耳鸣核心共振",
+      "description": "一款全屏纯黑背景的互动粒子声画玩具，围绕“加速核心”轨道粒子环展开。长按可让发光轨道弧线不断加速旋转，单击切换霓虹视觉风格，双击可额外添加最多八颗粒子。界面实时展示速度、能量与粒子数量，并在交互后触发合成器与白噪音音效。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "イアーズ・アー・バジング",
+      "description": "漆黒の画面に「加速するコア」の粒子リングが広がるインタラクティブ・トイ。長押しやタッチで光る軌道アークを加速し、タップやクリックでネオンスタイルを切り替え、ダブルタップで粒子を最大8個まで追加できます。速度・エネルギー・粒子数表示と操作連動のシンセ音響を楽しめます。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "귀가 윙윙거려",
+      "description": "어두운 전체 화면 위에 '가속하는 코어' 입자 고리가 펼쳐지는 인터랙티브 토이입니다. 화면을 누르고 있으면 빛나는 궤도 호가 빨라지고, 탭이나 클릭으로 네온 스타일을 전환하며, 두 번 탭해 입자를 최대 8개까지 추가할 수 있습니다. 속도·에너지 표시와 반응형 신스 사운드를 함께 즐겨보세요.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Ears Are Buzzing",
+      "description": "Ein interaktives Canvas-Spielzeug mit einem bildschirmfüllenden „beschleunigenden Kern“ aus leuchtenden Partikelringen. Halten zum Beschleunigen der Orbit-Bögen, Tippen zum Wechseln der Neon-Stile und Doppeltippen zum Hinzufügen von bis zu acht Partikeln – begleitet von Geschwindigkeits-HUD und interaktivem Synth-Audio.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Ears Are Buzzing",
+      "description": "Un jouet interactif plein écran mettant en scène un « noyau accélérateur » d'anneaux de particules. Maintenez pour accélérer les arcs lumineux, touchez pour changer de style néon et double-touchez pour ajouter jusqu'à huit particules, avec affichage de vitesse et audio synthétique réactif.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Звон в ушах",
+      "description": "Интерактивная полноэкранная игрушка с кольцом частиц «ускоряющегося ядра» на чёрном фоне. Удерживайте, чтобы ускорить светящиеся орбиты, нажимайте для смены неоновых стилей и делайте двойной клик, чтобы добавить до восьми частиц под реактивный синтезаторный звук.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Zumbido en los Oídos",
+      "description": "Un juguete interactivo a pantalla completa con un anillo de partículas de «núcleo acelerador» sobre fondo negro. Mantén pulsado para acelerar los arcos orbitales, toca para alternar estilos de neón y haz doble toque para añadir hasta ocho partículas con HUD de energía y sonido sintetizado reactivo.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Zumbido nos Ouvidos",
+      "description": "Um brinquedo interativo em tela cheia com um anel de partículas de “núcleo acelerador” no fundo preto. Segure para acelerar os arcos orbitais, toque para alternar estilos neon e dê toque duplo para adicionar até oito partículas, com painel de velocidade e áudio sintetizado reativo.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Fischio alle Orecchie",
+      "description": "Un giocattolo interattivo a schermo intero con un anello di particelle a «nucleo accelerante» su sfondo nero. Tieni premuto per accelerare gli archi orbitali, tocca per cambiare stile neon e fai doppio tocco per aggiungere fino a otto particelle con HUD e audio synth reattivo.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Kulaklar Çınlıyor",
+      "description": "Siyah tam ekranda dönen 'hızlanan çekirdek' parçacık halkasına sahip etkileşimli görsel-işitsel oyuncak. Yörünge yaylarını hızlandırmak için basılı tutun, neon stillerini değiştirmek için dokunun ve sekiz parçacığa kadar eklemek için çift dokunun; hız ve enerji göstergesi ile etkileşimli synth sesi sunar.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

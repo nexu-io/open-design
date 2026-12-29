@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "lipstick-pin-hit",
+    "title": "Lipstick Pin Hit"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "65b8207b8b6d630cc27f7b86126cf4368d27b902279c932d29a77b595dfcc3a1"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06449f08c26bbdebbd0687488942468bb56401a764994e840bf13844eca91f29"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a98963947a7f9224e4a67cc2eb53d0b1f9d6e268501b36e2895bbcc4c094ab7f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "079bf4b5fed0879efab5c68bc81708b5f4d6d59b8c057ba326c7cb499937af9e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1c0741d7fd135ee2e7ffd545e170919dcce4b35bc57cd4ca9c3d0ec205b5d3e1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "83cbfbcc9c463e86338dcbdd0ead9af1f6ef646a88404013c5ac9f544fd6d6b2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2da800b9a6b4fd8cea14796bdf9c1cf0bfa00d1cc5af78b116dccfb5dca0eabc"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a75732bb1e08c3b336dfa1787366544cd635215b45c931402cee38548e4037c4"
+    }
+  ]
+}

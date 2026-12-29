@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "daily-match-pop",
+    "title": "Daily Match Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8520771965b7be0ce70a137a92bc26e4d0a3e65e5507b2dd48d20a896963e466"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "861a53e8a6926f2fd5673fca8570152051662db03c30efb938fcb1b939796f3d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ddffe81fc0fd0d365a88b3d4475f0b39769cfe5a1c938cde2c602d7712207772"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b9ce3f04a767ddac6084d5182e21ddf79a5d69d6b5dca87d0978443c395a2ecf"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5f4c01b7cdf70a98cbe74b1d3992dfaa51c06c252c356b7af205ca916853b8ff"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "57266c8f029077162d8448ae8a75ee5fbd1f1a9afe8531c6148808d4adabb514"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7a4a1ed0d14083c66b94b0b66fb50f2ae0b100326a87483d51e0f43477247b4e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f595e419e7e751ae2986e1207087e18f9ce7b9d6880ac66a8dc5bf7af59f750d"
+    }
+  ]
+}

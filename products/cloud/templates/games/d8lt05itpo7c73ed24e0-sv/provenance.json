@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8lt05itpo7c73ed24e0-sv",
+    "title": "Amama"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f9c046bb5722694e35c4fd4840c4c7876f321ba096c6df29982bc979bba3d886"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a0340e783f00f9c5621a50b9f6432f4e8004e415cc4a41654f2fd74f28087e9"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "36b87f07007b303554680fb97e9adf9849f4cf24be6cb04ca1a6aa59bd1062d1"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5668a5f464f3b996d46a6af3c6eaa62c864e4b90ed89a1fbc6217dbb2dc0dc79"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "beabb6ab8fa6562ef7a8413af777197f045f8a35304def1b681a69777ba05466"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e1eacc518f9592405eff8488078f97d2e8fbe5e0b50c8a92866043a0e0a5794"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c5c162a4a34ff31e94bb6c4d28bae2f0b18f342f01935bddb11fa29b9d8dbfeb"
+    }
+  ]
+}

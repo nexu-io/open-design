@@ -1,0 +1,87 @@
+{
+  "id": "queen-run-3d",
+  "title": "Catwalk Queen Run 3D",
+  "description": "Dash down glamorous 3D runway courses—pick stylish outfits, collect sparkling accessories, dodge messy mud traps, and strike a winning pose at the finale.",
+  "genre": "platformer",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe left and right to steer along the runway, grab matching fashion items, and avoid obstacles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "奔跑吧美少女 3D",
+      "description": "抖音超火 3D 变装跑酷美少女：在缤纷赛道收集时尚穿搭与闪耀配饰、躲避障碍陷阱，惊艳亮相终点 T 台拿下全场最高分！",
+      "controls": "左右滑动控制角色在赛道奔跑，挑选高分穿搭道具并避开障碍冲向终点。"
+    },
+    "ja": {
+      "title": "走れ！美少女3D",
+      "description": "華やかな3Dのランウェイコースを駆け抜けよう。おしゃれな衣装を選び、キラキラと輝くアクセサリーを集め、ぬかるんだトラップを避け、フィナーレでは見事なポーズで最高得点を目指そう！",
+      "controls": "左右にスワイプしてトラックを進み、マッチするファッションアイテムを集めながら障害物を避けてください。"
+    },
+    "ko": {
+      "title": "달려라! 미소녀 3D",
+      "description": "화려한 3D 런웨이 코스를 질주해보세요. 스타일리시한 의상을 골라 입고 반짝이는 액세서리를 수집하며, 더러운 진흙 트랩을 피해 결승선에서 멋진 포즈를 취해 최고점을 얻어보세요!",
+      "controls": "왼쪽과 오른쪽으로 스와이프하여 트랙을 따라 달리고, 매칭되는 패션 아이템을 줍으며 장애물을 피해 결승선을 향해 나아가세요."
+    },
+    "de": {
+      "title": "Lauf, Schönheit 3D",
+      "description": "Sprinte down glamoröse 3D-Runway-Pisten – wähle stylische Outfits aus, sammle glänzende Accessoires, weiche schlammigen Fallen aus und posiere siegreich im Finale.",
+      "controls": "Schwippen Sie nach links und rechts, um entlang der Laufbahn zu navigieren, passende Modeartikel aufzunehmen und Hindernisse zu umgehen."
+    },
+    "fr": {
+      "title": "Coursez, jeunes beautés 3D",
+      "description": "Dévalez des pistes de course 3D glamourisées : choisissez des tenues stylées, ramassez des accessoires scintillants, esquivez les pièges boueux et adoptez une pose gagnante à la fin.",
+      "controls": "Faites glisser votre doigt vers la gauche ou la droite pour diriger votre personnage le long de la piste, ramassez les accessoires de mode qui correspondent et évitez les obstacles pour atteindre la ligne d’arrivée."
+    },
+    "ru": {
+      "title": "Беги, красавица! 3D",
+      "description": "Мчитесь по очаровательным 3D трассам для парадов — выбирайте стильные наряды, собирайте блестящие аксессуары, избегайте грязных ловушек и принимайте победоносную позу на финише.",
+      "controls": "Просвайпывайте влево и вправо, чтобы управлять движением персонажа по дорожке для бега, собирайте соответствующие модные предметы и избегайте препятствий, направляясь к финишу."
+    },
+    "es": {
+      "title": "¡Corre, hermosa joven! 3D",
+      "description": "Corre por deslumbrantes pistas 3D: elige atuendos estilosos, recoge accesorios brillantes, esquiva trampas de lodo y adopta una pose ganadora en la final.",
+      "controls": "Desliza hacia la izquierda y hacia la derecha para guiar al personaje a lo largo de la pista, recoge los accesorios de moda que coincidan con su atuendo y evita los obstáculos para llegar a la meta."
+    },
+    "pt-br": {
+      "title": "Corra, Garota Bonita 3D",
+      "description": "Corra pelas deslumbrantes pistas 3D: escolha roupas estilosas, colete acessórios brilhantes, evite armadilhas de lama e assuma uma pose vitoriosa na final.",
+      "controls": "Deslize para a esquerda e para a direita para controlar a corrida da personagem pela passarela, pegue os itens de moda que combinem e evite os obstáculos."
+    },
+    "it": {
+      "title": "Corri, bella ragazza 3D",
+      "description": "Corri lungo affascinanti piste 3D: scegli abiti alla moda, raccogli accessori scintillanti, evita trappole fangose e assume una posa vincente alla fine della gara.",
+      "controls": "Sfiora a sinistra e a destra per guidare il personaggio lungo la pista, raccogli gli oggetti di moda abbinati e evita gli ostacoli per raggiungere la meta."
+    },
+    "tr": {
+      "title": "Hadi Koş, Güzel Kız 3D",
+      "description": "Şık kıyafetler seçin, parlayan aksesuarları toplayın, çamurlu tuzaklardan kaçının ve finalde kazanan bir poz verin. Büyüleyici 3D pistlerde yarışın!",
+      "controls": "Sola ve sağa kaydırarak pist boyunca ilerleyin, uyumlu moda eşyalarını toplayın ve engellerden kaçının."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

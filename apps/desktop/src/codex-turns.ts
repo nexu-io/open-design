@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
-import { session } from "electron";
+import * as electron from "electron";
 import { systemProxy } from "./local-proxy.js";
 import { DriverFailure } from "./local-driver.js";
 import type { DriverInput, DriverProbe, LocalAgentDriver } from "./local-driver.js";
@@ -23,6 +23,7 @@ async function initialize(worker: CodexWorker): Promise<DriverProbe["auth"]> {
 }
 
 async function proxy() {
+  const { session } = electron;
   if (!session.defaultSession) return;
   return systemProxy(url => session.defaultSession.resolveProxy(url), "https://chatgpt.com/");
 }

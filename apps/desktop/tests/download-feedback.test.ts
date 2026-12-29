@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { initializeCloud, readCloud, studio } from "../dist/cloud.js";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -944,6 +945,29 @@ it("truncates download names at grapheme boundaries and trims the new Windows ta
     if (/\.[a-z]{3}$/.test(name)) {
       assert.ok(leaf.endsWith(name.slice(-4)));
       assert.match(leaf.slice(0, -4), /^(?:x|👩‍💻|é)+$/u);
+    }
+  }
+});
+
+it("admits only exact same-origin HTTP downloads initiated by local Studio", t => {
+  const { win, begin, downloads } = setup(t);
+  const root = realpathSync(dirname(app.getPath("userData")));
+  t.after(() => initializeCloud(root, true));
+  for (const id of ["production", "test", "local"] as const) {
+    readCloud(root, false).save!(id);
+    initializeCloud(root, false);
+    win.webContents.getURL = () => studio;
+    const origin = new URL(studio).origin;
+    for (const base of ["http://127.0.0.1:5173/", "http://localhost:5173/", "http://user@127.0.0.1:5173/",
+      "http://127.1:5173/", "http://127.0.0.1:5174/", "http://example.org/"]) {
+      const item = begin(100, 0, base + "export", origin);
+      assert.equal(item.prevented, base !== studio);
+      if (base === studio) {
+        assert.equal(downloads.directCount, 1);
+        item.emit("done", {}, "cancelled");
+        assert.equal(begin(100, 0, base + "export", "http://127.0.0.1:5174").prevented, true);
+      }
+      assert.equal(downloads.directCount, 0);
     }
   }
 });

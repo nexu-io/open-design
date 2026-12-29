@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "monster-match-mega",
+    "title": "Monster Pop Arcade"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "906f307ef9626f6ec8953ae9ff774c5fcf37352b7027aecda2b240184cfb6d05"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4bfb6c1d93a549d86c0c88fb0a805b5d8e5a3a77e7f864be5b633380fd9af93e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f42748477b205526ec3dcd894cbc52eed3487ae8cd2403d30ea97d5e0e5a33ba"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c49b38482c4b90f98557be22c5d2ae3b0221f6c4be70075cb75c691536d71229"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "905dec47f888a7c8bcd5b9166e8a1c2c657c1becb936c9d5a6c7dfe987008da1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c1b6f1dd418dd8d0d57a83fc499ad298bff55b167cfde309f8fd14a2840f577d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98bdc99aeed49de1ad44e5217fccae9e8cd9fd40a0a7fcbb496f2a0ffd48ee5c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2f1f7b61d8107eb732d754957b3f2674bf0ecd866f77838c55b84c6f3572d964"
+    }
+  ]
+}

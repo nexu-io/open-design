@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "totoro-magic-tale",
+    "title": "Forest Spirit Magic"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a37c476692614ef2fd45f806168832302d38780781a5b8931c84c1e487120e68"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1da6f3ec6c978f05f7a4710e260f5df89fe2560991db40c67652b69921590d5e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5425ebc9e79a56b9a505c4f10e50e398c63501f97fe6e7c0cfd2e490eff3e14e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "badd568773bba6ad4cb34abd6147ecb9d91890adabedb7a4e2f8392d404bae46"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a97d6a9f3e13bbb86077c309f3afe3ab0958439dde5c5544d248cb3c623636d5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aba264d79e21eb1e8812936748ebade6984c0837826339a741330976f4df55ae"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7e78793268a6626baeac8537adb26d54aef76d74107e6b121189315c4a1fed7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "27baccfc41ffe16cb805b6a807e52cacdc9466689dceffed510a21d4aa4d3034"
+    }
+  ]
+}

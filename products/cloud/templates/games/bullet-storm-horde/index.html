@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1118">
+  <title>Bullet Storm Horde</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="game" aria-label="Bullet Storm Horde">
+    <canvas id="arena" aria-label="Battlefield. Drag to move, or use WASD or the arrow keys."></canvas>
+    <section id="title" class="title-screen" aria-labelledby="title-name">
+      <header class="masthead">
+        <p class="eyebrow"><span class="signal"></span> HORDE SURVIVAL</p>
+        <h1 id="title-name"><span>BULLET</span><span>STORM</span><small>HORDE</small></h1>
+        <p class="subtitle" lang="zh-CN">还有谁突突突</p>
+      </header>
+      <div class="title-controls">
+        <div class="mission">
+          <div class="mission-top">
+            <label for="stage">OPERATION</label>
+            <div class="modes" role="group" aria-label="Game mode">
+              <button id="campaign" aria-pressed="true">Stages</button>
+              <button id="endless" aria-pressed="false">Endless</button>
+            </div>
+          </div>
+          <div class="stage-row">
+            <button id="previous" class="arrow" aria-label="Previous stage">‹</button>
+            <div class="stage-select">
+              <select id="stage"></select>
+              <span id="stage-meta"></span>
+            </div>
+            <button id="next" class="arrow" aria-label="Next stage">›</button>
+          </div>
+        </div>
+        <button id="play" class="primary play"><i aria-hidden="true"></i> PLAY</button>
+        <footer class="title-footer">
+          <span>Drag to move <b>·</b> Auto-fire</span>
+          <button id="sound" class="text-button" aria-pressed="true">Sound on</button>
+        </footer>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="hud-top">
+        <div class="score"><small>SCORE</small><strong id="score">0</strong></div>
+        <div class="timer"><strong id="clock">0:00</strong><small id="wave">WAVE 01</small></div>
+        <button id="pause" class="icon-button pause" aria-label="Pause"><i aria-hidden="true"></i></button>
+      </div>
+      <div class="meters">
+        <div class="health"><span id="hp"></span></div>
+        <div class="rank"><strong id="level">LV 1</strong><div class="xp"><span id="xp"></span></div></div>
+      </div>
+      <div id="boss" class="boss" hidden><span>HORDE COMMANDER</span><div><i id="boss-hp"></i></div></div>
+      <button id="surge" class="surge" disabled><small>SPACE</small><strong>SURGE</strong><span id="charge">0%</span></button>
+    </section>
+
+    <div id="overlay" class="scrim" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">
+        <p id="dialog-tag" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <div id="choices" class="choices"></div>
+        <div class="dialog-actions">
+          <button id="continue" class="primary"></button>
+          <button id="retry" class="secondary">Restart</button>
+          <button id="home" class="text-button">Title screen</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="./src/config.js"></script>
+  <script src="./src/game.js"></script>
+  <script src="./src/renderer.js"></script>
+  <script src="./src/audio.js"></script>
+  <script src="./src/main.js"></script>
+</body>
+</html>

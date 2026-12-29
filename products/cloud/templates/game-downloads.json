@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "games": {
+    "arrow-pop-clear": {
+      "sha256": "624f1090e5bd24556525f87fce7846f0af5b3bcde096905dca608079b7c5bab8",
+      "bytes": 11996187
+    },
+    "d8clo3vilsvc739fvhc0-sv": {
+      "sha256": "8c9592a952589e12daa6c9eb64033e7bf03c6ec6b98f8e2611144f1ddf1c90ff",
+      "bytes": 1342652,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/8c9592a952589e12daa6c9eb64033e7bf03c6ec6b98f8e2611144f1ddf1c90ff"
+    },
+    "d8foe067vcbs73ernvc0-sv": {
+      "sha256": "3f2a4d94e41c2a6e14d813ca4579b9a62458963f886838a67413414d9a80a6cf",
+      "bytes": 694310,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/3f2a4d94e41c2a6e14d813ca4579b9a62458963f886838a67413414d9a80a6cf"
+    },
+    "d8gpehi89h8s73e5nscg-sv": {
+      "sha256": "4ac463ffbe6dd02c2f163fc8d1c5a8293ea6f1e2cf19997c88fab018f6bfa73c",
+      "bytes": 562976,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/4ac463ffbe6dd02c2f163fc8d1c5a8293ea6f1e2cf19997c88fab018f6bfa73c"
+    },
+    "d8id9s4ce6kc739mh1mg-sv": {
+      "sha256": "87b4c6dc25fd0391c0413eca6e3901aaa7c3576774b1ed3986e9b99393b34805",
+      "bytes": 551492,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/87b4c6dc25fd0391c0413eca6e3901aaa7c3576774b1ed3986e9b99393b34805"
+    },
+    "d8ldj7itpo7c73ecq7j0-sv": {
+      "sha256": "71d7ff00d1bf2852a340757b363e8f1ec7e0eda40205c2bca6a26cfe007b1f0f",
+      "bytes": 1113835,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/71d7ff00d1bf2852a340757b363e8f1ec7e0eda40205c2bca6a26cfe007b1f0f"
+    },
+    "d8mnfi81cgvc738udncg-sv": {
+      "sha256": "deacbb589536c473d6471923c166d2ae4508796e7bd8fa8433199e3bdd834060",
+      "bytes": 529203,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/deacbb589536c473d6471923c166d2ae4508796e7bd8fa8433199e3bdd834060"
+    },
+    "d8n3r3updqmc73cv1740-sv": {
+      "sha256": "f5e69555c053043c94222375547db113dc9c4d6ef83a115abcafd42a54692702",
+      "bytes": 633536,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/f5e69555c053043c94222375547db113dc9c4d6ef83a115abcafd42a54692702"
+    },
+    "d8nhoopvo8bs73bivshg-sv": {
+      "sha256": "5a846d76383a051314780825708fab4eacb7b3a601a5bccba91b5a498d7d303d",
+      "bytes": 550622,
+      "format": "html",
+      "url": "https://r.open-design.ai/files/5a846d76383a051314780825708fab4eacb7b3a601a5bccba91b5a498d7d303d"
+    },
+    "gold-miner": {
+      "sha256": "96f7f100db489638fe93d44697e8976aed683f1272ba3b2881494a397804531d",
+      "bytes": 6013083
+    },
+    "school-tycoon-3d": {
+      "sha256": "115057f5a88fb95022aa6f5232575923a5d4f53c812894c295e18ff4549e3ce3",
+      "bytes": 76813701
+    },
+    "shaman-block-pop": {
+      "sha256": "0e91235b12ca419afe26d4e1c6498379d3799db009cbdb8178cfb0d9dc27af51",
+      "bytes": 3758287
+    },
+    "vice-beach-motor-club": {
+      "sha256": "49c64c08bc170304a55c29c555cf7bae410fffbc4f071a49644df9dfb5c498a8",
+      "bytes": 836374
+    }
+  }
+}

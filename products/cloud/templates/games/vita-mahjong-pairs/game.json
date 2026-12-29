@@ -1,0 +1,88 @@
+{
+  "id": "vita-mahjong-pairs",
+  "title": "Vita Mahjong Pairs",
+  "description": "Relax with crisp oversized Mahjong tiles inspired by the global Vita Mahjong phenomenon—pair matching free tiles cleanly across layered boards to clear every handcrafted layout.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap two identical uncovered Mahjong tiles with at least one open side to match and clear them from the board.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "麻将对对碰 Vita",
+      "description": "海外长青榜霸榜神作 Vita 大字麻将对对碰：清晰大牌面一眼看清，轻松配对消除多层国风麻将牌局，老少皆宜超解压！",
+      "controls": "点击两张相同且未被左右夹住或遮挡的大号麻将牌即可配对消除，清空整盘牌面通关。"
+    },
+    "ja": {
+      "title": "マージャン ペアペア ヴィータ",
+      "description": "世界的なVita麻雀ブームにインスパイアされた、クリアで大判な麻雀牌でリラックスしましょう。層になった盤面の上でフリータイルを素早くマッチさせ、一つ一つ手作業で作られたレイアウトをクリアしていきましょう。",
+      "controls": "同じで左右に隠されていない、または遮られていない大きなマジョン牌を2枚タップしてマッチさせ、盤上から消去してください。"
+    },
+    "ko": {
+      "title": "마작 대대결 Vita",
+      "description": "전 세계적으로 인기를 끌고 있는 Vita 마작 트렌드에서 영감을 받아 제작된 깨끗하고 큰 마작 타일들과 함께 편안하게 즐기세요. 여러 층으로 구성된 보드 위에서 자유롭게 타일을 매칭하여 하나하나의 게임판을 깨끗이 정리해 나가보세요.",
+      "controls": "최소 한 면이 열려 있는 두 개의 동일한 마작 타일을 탭하여 매칭시켜 보드에서 제거하세요."
+    },
+    "de": {
+      "title": "Mahjong Pairs Vita",
+      "description": "Entspannen Sie sich mit hochwertigen, überdimensionalen Mahjongsteinen, inspiriert vom weltweiten Erfolg von Vita Mahjong – kombinieren Sie frei verfügbare Steine geschickt auf den mehrschichtigen Spielbrettern, um jedes handgefertigte Spielbild zu bereinigen.",
+      "controls": "Tippen Sie zwei identische, unbedeckte Mahjong-Tiles mit mindestens einer offenen Kante an, um sie zu kombinieren und vom Spielbrett zu entfernen."
+    },
+    "fr": {
+      "title": "Mahjong Pairs Vita",
+      "description": "Détendez-vous avec des tuiles de mahjong de grande taille, inspirées du phénomène mondial Vita Mahjong : associez facilement les tuiles libres sur les plateaux stratifiés pour nettoyer chaque configuration soigneusement conçue.",
+      "controls": "Cliquez sur deux tuiles de mahjong de taille grande identiques et non coincées ni obscurcies sur les côtés pour les faire correspondre et les éliminer du plateau."
+    },
+    "ru": {
+      "title": "Маджонг: Пары Vita",
+      "description": "Расслабьтесь под звуки четких, крупных плиток для маджонана, созданных под вдохновением всемирного успеха игры Vita Mahjong. С легкостью соединяйте свободные плитки на многоуровневых досках, чтобы очистить каждый уровень этой вручную созданной игровой сетки. Игра подойдет всем – от детей до взрослых и обязательно поможет расслабиться!",
+      "controls": "Нажмите на две одинаковые незакрытые маджонг-карты, у которых хотя бы одна сторона свободна, чтобы соединить их и убрать с игровой доски."
+    },
+    "es": {
+      "title": "Mahjong Pairs Vita",
+      "description": "Relájese con las nítidas piezas de mahjong de gran tamaño, inspiradas en el fenómeno mundial de Vita Mahjong: combine libremente las piezas sueltas a lo largo de las tablas estratificadas para despejar cada composición hecha a mano.",
+      "controls": "Haz clic en dos fichas de mahjong grandes idénticas que no estén bloqueadas ni ocultas por otras fichas para emparejarlas y eliminarlas del tablero. Debes utilizar tres fichas por nivel para completar la partida."
+    },
+    "pt-br": {
+      "title": "Mahjong Pairs Vita",
+      "description": "Relaxe com peças de mahjong grandes e nítidas, inspiradas no fenômeno mundial do Vita Mahjong: combine as peças livremente em placas com várias camadas para limpar todas as configurações criadas com cuidado.",
+      "controls": "Clique em duas peças de mahjong grandes idênticas e que não estejam bloqueadas nem cobertas por outras peças para combiná-las e removê-las do tabuleiro."
+    },
+    "it": {
+      "title": "Mahjong Pairs Vita",
+      "description": "Rilassati con piastrelle da mahjong di grandi dimensioni, ispirate al fenomeno mondiale di Vita Mahjong: abbina liberamente le piastrelle sparse su più livelli per eliminare ogni disposizione creata con cura.",
+      "controls": "Tocca due tessere di mahjong grandi identiche e non bloccate né nascoste su un lato per abbinarle e rimuoverle dal tabellone."
+    },
+    "tr": {
+      "title": "Mahjong Pairs Vita",
+      "description": "Küresel Vita Mahjong fenomeninden ilham alan, net ve büyük boyutlu Mahjong taşlarıyla rahatlayın. Katmanlı tahtalarda serbestçe taşları eşleştirerek her bir dizaynı temizleyin. Her yaştan kişinin keyifle oynayabileceği, stres atmanıza yardımcı olan bir oyun!",
+      "controls": "En az bir açık kenarı olan iki aynı Mahjong taşına tıklayarak onları eşleştirin ve tahtadan temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-board-card",
+    "format-2d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "b2wi5bsrgeusgdtgsx171o-sv",
+  "title": "Static",
+  "description": "Title screen: the word STATIC in script over a burst of blue and purple electric arcs, with a START button and the note 'WARNING: HIGH VOLTAGE'.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/10ef47c328bb4fc85edcc6b9c7ec3038be8bfd2f6c960d5fabde68b32031554f",
+  "entry": "index.html",
+  "controls": "Click or tap START and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "静电高压",
+      "description": "开场画面在蓝紫色电弧迸发中呈现手写风格的“静电”字样，配有“开始”按钮以及“警告：高电压”的提示标语。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スタティック",
+      "description": "青と紫の激しい放電アークを背景に、筆記体の「STATIC」ロゴと「WARNING: HIGH VOLTAGE」の警告、そしてSTARTボタンが目を引く高電圧テーマの体験型ゲームです。",
+      "controls": "クリックまたはタップで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "스태틱",
+      "description": "푸른빛과 보랏빛 전기 아크가 튀는 배경 위에 필기체 STATIC 로고와 'WARNING: HIGH VOLTAGE' 경고 문구, START 버튼이 돋보이는 고전압 콘셉트의 게임입니다.",
+      "controls": "클릭하거나 스와이프해 조작하고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Static",
+      "description": "Ein Spiel im Hochspannungs-Design: Der Titelbildschirm präsentiert den geschwungenen Schriftzug STATIC vor blauen und violetten Lichtbögen, begleitet von einem START-Button und dem Warnhinweis „WARNING: HIGH VOLTAGE“.",
+      "controls": "Zum Starten und Spielen klicken oder wischen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Static",
+      "description": "Une expérience sous haute tension dont l'écran-titre affiche le mot STATIC en lettres cursives sur une gerbe d'arcs électriques bleus et violets, accompagné d'un bouton START et de la mention « WARNING: HIGH VOLTAGE ».",
+      "controls": "Cliquez ou touchez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Static",
+      "description": "Игра в стилистике высокого напряжения: на стартовом экране красуется надпись STATIC на фоне сине-фиолетовых электрических разрядов, кнопка START и предупреждение «WARNING: HIGH VOLTAGE».",
+      "controls": "Нажимайте или проводите по экрану и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Static",
+      "description": "Un juego de temática eléctrica cuya pantalla de título muestra la palabra STATIC en caligrafía sobre un estallido de arcos azules y morados, junto a un botón START y el aviso «WARNING: HIGH VOLTAGE».",
+      "controls": "Haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Static",
+      "description": "Um jogo com visual eletrizante cuja tela inicial exibe a palavra STATIC estilizada sobre raios elétricos azuis e roxos, acompanhada do botão START e do aviso \"WARNING: HIGH VOLTAGE\".",
+      "controls": "Clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Static",
+      "description": "Un gioco ad alta tensione che si apre con la scritta STATIC in corsivo su un'esplosione di archi elettrici blu e viola, accompagnata dal pulsante START e dall'avviso \"WARNING: HIGH VOLTAGE\".",
+      "controls": "Clicca o trascina per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Static",
+      "description": "Açılış ekranında mavi ve mor elektrik arkları üzerinde el yazısı STATIC logosu, START düğmesi ve 'WARNING: HIGH VOLTAGE' uyarısı bulunan yüksek voltaj temalı bir oyun.",
+      "controls": "Oynamak için tıkla veya kaydır, oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

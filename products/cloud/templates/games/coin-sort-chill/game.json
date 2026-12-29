@@ -1,0 +1,81 @@
+{
+  "id": "coin-sort-chill",
+  "title": "Coin Sort Chill",
+  "description": "Pure tactile ASMR sorting—stack matching coins into neat slots and watch full piles merge cleanly into gleaming higher tiers.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap coin stacks to transfer matching colors into target slots until complete stacks merge.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "解压硬币整理消除",
+      "description": "极度舒适强迫症福音《硬币解压整理》：将杂乱彩色硬币归类叠齐，凑满一整摞瞬间清脆合成升级！",
+      "controls": "点击挑选同色硬币移动到对应槽位，堆满同色硬币自动合成消除。"
+    },
+    "ja": {
+      "title": "コイン整頓チルパズル",
+      "description": "気持ちよすぎるASMRコイン整理パズル！同じ色のコインをスロットにきっちり積み上げ、満タンで一気に気持ちよく合成しよう。",
+      "controls": "コインの山をタップして同色スロットへ移動させ、1列揃えて爽快マージを決めよう。"
+    },
+    "ko": {
+      "title": "코인 소트 칠 퍼즐",
+      "description": "마음이 편안해지는 ASMR 코인 정리 퍼즐! 같은 색 코인을 깔끔하게 쌓아 올려 가득 찬 더미를 시원하게 합체하세요.",
+      "controls": "코인 더미를 탭해 같은 색 슬롯으로 옮기고 가득 찬 더미를 자동으로 합체하세요."
+    },
+    "es": {
+      "title": "Ordena Monedas Chill",
+      "description": "Relajante puzle ASMR de clasificación: apila monedas del mismo color en ranuras ordenadas y disfruta fusionando pilas completas.",
+      "controls": "Toca las pilas de monedas para mover colores iguales a ranuras libres hasta completar fusiones."
+    },
+    "fr": {
+      "title": "Tri de Pièces Zen",
+      "description": "Puzzle ASMR ultra-satisfaisant : empilez des pièces assorties dans des emplacements nets et fusionnez les piles complètes.",
+      "controls": "Touchez les piles de pièces pour déplacer les mêmes couleurs dans les cases libres jusqu'à la fusion."
+    },
+    "de": {
+      "title": "Münzen-Sortier-Spaß",
+      "description": "Entspannendes ASMR-Sortierpuzzle – stapele passende Münzen in ordentliche Fächer und erlebe befriedigende Verschmelzungen.",
+      "controls": "Tippe auf Münzstapel, um gleiche Farben in Zielfächer umzusortieren, bis volle Stapel sauber verschmelzen."
+    },
+    "pt-br": {
+      "title": "Organiza Moedas Zen",
+      "description": "Quebra-cabeça ASMR relaxante de organização: empilhe moedas da mesma cor em espaços alinhados e curta fusões perfeitas.",
+      "controls": "Toque nas pilhas de moedas para transferir cores iguais aos espaços livres até fundir a pilha completa."
+    },
+    "ru": {
+      "title": "Сортировка Монет Релакс",
+      "description": "Уютная ASMR-головоломка: раскладывайте одинаковые монеты по аккуратным ячейкам и наблюдайте, как полные стопки сливаются воедино.",
+      "controls": "Нажимайте на стопки монет, чтобы переносить одинаковые цвета в свободные ячейки до слияния."
+    },
+    "it": {
+      "title": "Ordina Monete Relax",
+      "description": "Rilassante rompicapo ASMR di ordinamento: impila monete uguali in slot ordinati e guarda le pile complete fondersi con precisione.",
+      "controls": "Tocca le pile di monete per spostare colori uguali negli spazi liberi finché non si fondono."
+    },
+    "tr": {
+      "title": "Madeni Para Sıralama",
+      "description": "Rahatlatıcı ASMR sıralama bulmacası: eşleşen paraları düzenli yuvalara dizin ve dolu yığınların tatmin edici birleşmesini izleyin.",
+      "controls": "Aynı renkleri hedef yuvalara taşıyıp yığınları birleştirmek için para destelerine dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-2d"
+  ],
+  "genreId": "puzzle"
+}

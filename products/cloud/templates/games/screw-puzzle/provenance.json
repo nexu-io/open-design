@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "screw-puzzle",
+    "title": "Screw Jam: Unbolt Everything"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "995652e7588719c7bf95bf1c8deebbcbcfe243c248c135db949d0da17c20ee4e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7cd425d50c5fff1b0272b1bcbbbc71c956792371b9e32f543b90130b340fb05"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1dd1fdbe7ce93ac153828c63caa7452b94daced712aa923f84194e6f21076cb1"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d3811f44be110eeae781a3a923371249f00e70ceaf74e00f8b559ed1c321888e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3ff8213749d6bff49d4960cb8a7b762ce1ccdaf94113fc1c2d30b72643075a2a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3b5fd3b1dd9aac48707f3c1f8ff02eec4a86f4f9226252ab5e93b2c8f3317c40"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "92c350e819513ac370f462299e5de7ef614047b354f2d85e4e16224dece7c268"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c1a49e4c86c7cefbf04a494d7ca62de54bdcf9cedb8d0b372b710d00ab0d3e00"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "crazy-crowd-brawl",
+  "title": "Crazy Crowd Brawl",
+  "description": "Recruit a growing gang across chaotic urban arenas, outnumber rival squads, smash into brawls with hilarious physics, and dominate the entire street map.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag on screen to steer your squad around the arena, absorb neutral fighters, and overwhelm smaller enemy groups.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "疯狂打群架",
+      "description": "魔性爆笑 3D 街头打群架：四处招兵买马壮大你的小弟军团，见人就干以多打少横扫全场成为街头最强老大！",
+      "controls": "按住屏幕拖动控制队伍走位，收编散落队友壮大阵营，围攻并击败场上所有对手。"
+    },
+    "ja": {
+      "title": "クレイジー・クラウド・ブロウル",
+      "description": "混沌とした都市の舞台で仲間を集めてギャングを拡大し、敵対勢力を数で圧倒し、笑える物理法則を活かした乱闘で戦い、街中全体を支配しよう！",
+      "controls": "画面をドラッグして部隊をアリーナ内で移動させ、中立な戦闘員を吸収し、小規模な敵グループを圧倒しましょう。"
+    },
+    "ko": {
+      "title": "미친 집단 싸움",
+      "description": "혼란스러운 도시 공간에서 점점 더 커지는 갱단을 결성하고, 상대 팀보다 더 많은 인원으로 전투에 참여하세요. 유쾌한 물리 엔진을 활용한 난투극 속에서 압도적인 힘으로 전체 거리 지도를 장악해 보세요!",
+      "controls": "화면을 드래그하여 팀을 이동시키고, 중립적인 전투원들을 흡수하여 작은 적 그룹들을 압도하세요."
+    },
+    "de": {
+      "title": "Verrückte Massenschlägereien",
+      "description": "Rekrutiere eine wachsende Bande in chaotischen Stadtgebieten, übertrifft rivalisierende Gruppen in der Anzahl der Mitglieder, stürz dich in Kämpfe mit lustiger Physik-Engine und beherrsche schließlich die gesamte Straßenkarte.",
+      "controls": "Ziehen Sie auf dem Bildschirm, um Ihre Truppe durch die Arena zu dirigieren, übernehmen Sie neutrale Kämpfer und überwältigen Sie kleinere feindliche Gruppen."
+    },
+    "fr": {
+      "title": "Bagarre en groupe folle",
+      "description": "Recrutez une bande de plus en plus nombreuse dans des arènes urbaines chaotiques, surpassez en nombre les équipes rivales, engagez-vous dans des bagarres avec des effets physiques hilarants, et dominez toute la carte de la ville.",
+      "controls": "Faites glisser votre doigt sur l'écran pour diriger votre escouade dans l'arène, intégrez les combattants neutres et submergez les groupes ennemis plus petits."
+    },
+    "ru": {
+      "title": "Сумасшедшие драки в толпе",
+      "description": "Набирайте всё большую банду на хаотичных городских улицах, превосходьте по численности соперничающие группировки, вступайте в драки с использованием смешных физических законов и доминируйте на всей уличной карте.",
+      "controls": "Просто проводите пальцем по экрану, чтобы направлять свою группу по арене, присоединяйте нейтральных бойцов и уничтожайте меньшие группы врагов."
+    },
+    "es": {
+      "title": "Lucha en Multitud Loco",
+      "description": "Recluta a un grupo cada vez más numeroso en caóticas arenas urbanas, supera en número a los equipos rivales, participa en peleas con físicas graciosas y divertidas, y domina toda la zona del mapa urbano.",
+      "controls": "Arrastra por la pantalla para guiar a tu escuadrón por el campo de batalla, incorpora a los combatientes neutrales y aplasta a los grupos enemigos más pequeños."
+    },
+    "pt-br": {
+      "title": "Briga Massiva Louca",
+      "description": "Recrute um grupo cada vez maior em arenas urbanas caóticas, supere em número as equipes rivais, participe de brigas com física hilária e domine toda a área da rua.",
+      "controls": "Arraste pela tela para guiar sua equipe pelo campo de batalha, assimile os combatentes neutros e domine os grupos inimigos menores."
+    },
+    "it": {
+      "title": "Feroce rissa di gruppo",
+      "description": "Recruita una banda in crescita nelle caotiche aree urbane, supera in numero le squadre rivali, immergiti in risse caratterizzate da fisiche divertenti e domina l’intera mappa della città.",
+      "controls": "Trascina lo schermo per guidare la tua squadra nell’arena, assorbi i combattenti neutrali e sopraffai i gruppi nemici più piccoli."
+    },
+    "tr": {
+      "title": "Çılgın Kalabalık Kavgası",
+      "description": "Kaotik şehir ortamlarında giderek büyüyen bir çete kurun, rakip takımlardan daha fazla üye toplayın, komik fizik kuralları eşliğinde kavgalara katılın ve tüm sokak haritasını ele geçirin!",
+      "controls": "Ekrana dokunarak takımınızı arenada yönlendirin, tarafsız savaşçıları bünyenize katın ve daha küçük düşman gruplarını yenin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sausage-runner-2d",
+    "title": "Sausage Runner"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0afa910c0b93c47608a3f945cfe939dada7d1724a33bc3348d726c9d908dd735"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df3cd37dd06afb203a28cde052a03abf27753c49b4aed0b710301e2e7ac0bde4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "90777bd179b263393b2b367005c5823b3680c1d8f69e7f39f2ea5b1aec8aec0a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5bb56316349407ec9c48d51c553e2749d8472e0b613068a4fd03a2c1802c16f8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d74b73a36c8c4b96bbe7ff718950469ebc01428ac1110485ec5edcdb3486e99a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "83e8ea51362356853cc137e35391b05dbdfb3643ee09d99a0fb0cd9abd98204d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2c79ad42433ddefb053060a9f1e3cdba347748f1c7cdc94c765358d6196a96ca"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e70cd960e5a9ff809feb3ea109b86516f235444ecba1620c4d2d239ddde7b408"
+    }
+  ]
+}

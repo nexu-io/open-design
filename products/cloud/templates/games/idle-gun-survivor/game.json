@@ -1,0 +1,80 @@
+{
+  "id": "idle-gun-survivor",
+  "title": "Idle Gun Survivor",
+  "description": "Sprint forward and unleash relentless firepower. Upgrade your weapons, merge epic gear, and choose powerful roguelike skills to survive endless waves of enemies across diverse worlds.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/fdaf984ea1edcbf4ae625e50c3f88a6f36c724d7c8f7757a8219cf894920d96e",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "放置枪战幸存者",
+      "description": "一路向前冲刺并倾泻猛烈火力！升级武器、合成史诗装备，并选择强力肉鸽技能，在风格各异的世界中抵御源源不断的敌潮，努力生存下去。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "アイドル・ガン・サバイバー",
+      "description": "前方へ突き進み、容赦ない火力を解き放て！武器を強化し、エピック装備を合成して、強力なローグライクスキルを選び抜き、多彩なワールドに押し寄せる無限の敵ウェーブを生き延びよう。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "방치형 건 서바이버",
+      "description": "앞으로 질주하며 거침없는 화력을 퍼부으세요! 무기를 업그레이드하고 에픽 장비를 합성하며 강력한 로그라이크 스킬을 선택해, 다채로운 월드에서 끝없이 몰려오는 적의 웨이브를 버텨내세요.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Idle Gun Survivor",
+      "description": "Stürme voran und entfessle gnadenlose Feuerkraft! Verbessere deine Waffen, verschmelze epische Ausrüstung und wähle mächtige Roguelike-Fähigkeiten, um endlose Gegnerwellen in abwechslungsreichen Welten zu überleben.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Idle Gun Survivor",
+      "description": "Foncez vers l'avant et déchaînez une puissance de feu implacable ! Améliorez vos armes, fusionnez des équipements épiques et choisissez de puissantes compétences roguelike pour survivre à des vagues infinies d'ennemis à travers divers mondes.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Idle Gun Survivor",
+      "description": "Мчитесь вперёд и обрушьте на врагов шквал огня! Улучшайте оружие, объединяйте эпическое снаряжение и выбирайте мощные навыки в духе рогалика, чтобы выжить среди бесконечных волн противников в самых разных мирах.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Idle Gun Survivor",
+      "description": "Corre hacia adelante y desata una potencia de fuego implacable. Mejora tus armas, fusiona equipo épico y elige poderosas habilidades roguelike para sobrevivir a oleadas interminables de enemigos en mundos muy diversos.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Idle Gun Survivor",
+      "description": "Avance em disparada e libere um poder de fogo implacável. Melhore suas armas, funda equipamentos épicos e escolha habilidades roguelike poderosas para sobreviver a ondas infinitas de inimigos em diversos mundos.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Idle Gun Survivor",
+      "description": "Scatta in avanti e scatena una potenza di fuoco implacabile. Potenzia le tue armi, fondi equipaggiamenti epici e scegli potenti abilità roguelike per sopravvivere a ondate infinite di nemici attraverso mondi diversi.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Idle Gun Survivor",
+      "description": "İleri atılın ve amansız bir ateş gücü salın! Silahlarınızı yükseltin, destansı ekipmanları birleştirin ve farklı dünyalarda bitmek bilmeyen düşman dalgalarına karşı hayatta kalmak için güçlü roguelike yetenekleri seçin.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

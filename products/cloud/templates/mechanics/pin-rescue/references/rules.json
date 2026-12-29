@@ -1,0 +1,41 @@
+{
+  "source": {
+    "game": "pin-rescue",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/pin-rescue/index.html",
+    "anchors": [
+      "setup",
+      "input",
+      "update"
+    ],
+    "notes": "Settlement helpers in logic.js: goldPoints, vaultDelivered, finalVault."
+  },
+  "state": [
+    "level",
+    "pins",
+    "drops",
+    "stones",
+    "delivered",
+    "levelTime"
+  ],
+  "branches": [
+    "A water droplet is consumed for each lava droplet that turns to stone.",
+    "Lava contact is checked before a coin is delivered at y = 582.",
+    "Ten deliveries settle the vault. Only the fifth vault wins the game."
+  ],
+  "events": {
+    "lavaCooled": [
+      "stones"
+    ],
+    "coinDelivered": [
+      "level",
+      "delivered"
+    ],
+    "vaultEnded": [
+      "level",
+      "result"
+    ]
+  },
+  "ends": "Deliver all ten coins in each of five vaults. Timeout or a burned coin loses.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

@@ -44,6 +44,16 @@ registerHooks({
         export async function startCodexWorker(...args) {
           const receive = args[2];
           args[2] = message => {
+            if (message.method === "thread/tokenUsage/updated") {
+              const total = message.params?.tokenUsage?.total;
+              const counts = [total?.inputTokens, total?.outputTokens, total?.cachedInputTokens];
+              if (counts.every(Number.isSafeInteger)) console.log("Input, output, cached input", ...counts);
+            }
+            if (message.method === "account/rateLimits/updated") {
+              const limits = message.params?.rateLimits;
+              const values = [limits?.primary?.usedPercent, limits?.secondary?.usedPercent];
+              console.log("Reported quota percentages", ...values.filter(Number.isFinite));
+            }
             if (message.method === "error" || message.method === "turn/completed") {
               const error = message.params?.turn?.error ?? message.params?.error;
               if (error) {
@@ -237,6 +247,7 @@ const server = createServer(async (req, res) => {
   assert.ok(req.headers.cookie === "om_session=fixture-A" && !req.headers.authorization);
   if (path === "/studio/auth/me") return reply(identity);
   const base = "/studio/cloud-api/super-agent/chats/chat/local-turns";
+  if (path + "/local-turns" === base) return reply({ conversation: { id: "chat" } });
   if (path === base) {
     assert.match(body.attemptId, /^[0-9a-f-]{36}$/);
     assert.notEqual(attempt, body.attemptId);
@@ -292,7 +303,7 @@ globalThis.fixtureOrigin = "http://127.0.0.1:" + server.address().port;
 // actual policy evaluator and actual document response evidence.
 const keyFile = join(root, "fixture.pem");
 const pem = execFileSync("openssl", ["req", "-x509", "-nodes", "-newkey", "rsa:2048", "-days", "1",
-  "-keyout", keyFile, "-subj", "/CN=apps.open-design.ai", "-addext", "subjectAltName=DNS:apps.open-design.ai"], { stdio: ["ignore", "pipe", "ignore"] });
+  "-keyout", keyFile, "-subj", "/CN=apps.open-design.ai", "-addext", "subjectAltName=DNS:apps.open-design.ai,DNS:preview.example"], { stdio: ["ignore", "pipe", "ignore"] });
 const cert = pem.subarray(pem.indexOf("-----BEGIN CERTIFICATE"));
 const pin = createHash("sha256").update(new X509Certificate(cert).publicKey
   .export({ type: "spki", format: "der" })).digest("base64");
@@ -304,13 +315,20 @@ const site = https({ cert, key: readFileSync(keyFile) }, (req, res) => {
   }
   res.setHeader("Content-Type", "text/html");
   res.setHeader("X-OD-Desktop-Privilege", "studio-v1");
+  if (req.headers.host === "preview.example") {
+    return res.end(`<!doctype html><script>
+      let result = "unsafe";
+      try { parent.odLocalAgentV1.invoke("host.info"); } catch { result = "blocked"; }
+      parent.postMessage({preview:result}, "https://apps.open-design.ai");
+    </script>`);
+  }
   res.end('<!doctype html><title>Studio local turn</title><button style="width:160px;height:70px">Send</button>');
 });
 rmSync(keyFile);
 site.listen(0, "127.0.0.1");
 await once(site, "listening");
 app.commandLine.appendSwitch("no-proxy-server");
-app.commandLine.appendSwitch("host-resolver-rules", "MAP apps.open-design.ai:443 127.0.0.1:" + site.address().port + ", MAP * ~NOTFOUND");
+app.commandLine.appendSwitch("host-resolver-rules", "MAP apps.open-design.ai:443 127.0.0.1:" + site.address().port + ", MAP preview.example:443 127.0.0.1:" + site.address().port + ", MAP * ~NOTFOUND");
 app.commandLine.appendSwitch("ignore-certificate-errors-spki-list", pin);
 
 function pair() {
@@ -416,6 +434,23 @@ async function check() {
   }
   await tool.promise;
   await saving.promise;
+  const preview = async kind => {
+    const value = await js(`new Promise(resolve=>{
+      const frame=document.querySelector("iframe")??document.createElement("iframe");
+      frame.sandbox="allow-scripts allow-same-origin";
+      frame.style="position:fixed;left:220px;top:8px";
+      window.addEventListener("message", function onReply(e) {
+        if (e.source !== frame.contentWindow || e.origin !== "https://preview.example") return;
+        removeEventListener("message",onReply); resolve(e.data.preview);
+      });
+      frame.src="https://preview.example/" + ${JSON.stringify(kind)};
+      document.body.append(frame);
+    })`);
+    assert.equal(value, "blocked");
+    assert.ok((await js('odLocalAgentV1.invoke("host.info")')).ok);
+  };
+  await preview("motion");
+  await preview("design");
   stage = "reload";
   const { exportDiagnosticBundle } = await import("@open-design/desktop-adapters");
   const zip = join(data, "diagnostics.zip");
@@ -429,7 +464,26 @@ async function check() {
     odLocalAgentV1.invoke("localAgent.v1.replay", {chatId:"chat",turnId:"turn",afterSeq:0})`);
   assert.deepEqual(replay.data.events, saved);
   console.log("Reload replay", replay.data.events.length);
+  await preview("game");
+  console.log("Cross-origin previews blocked, host ready");
   const before = saved.length;
+  if (slow) {
+    // Reopen the Studio document during the pending call as a user returning
+    // after closing the last macOS editor would. Re-read the saved prefix.
+    win.hide();
+    setTimeout(async () => {
+      const loaded = once(win.webContents, "did-finish-load");
+      win.webContents.reload();
+      await loaded;
+      while (!await js("!!window.odLocalAgentV1")) await delay(50);
+      const next = await js(`window.received=[]; odLocalAgentV1.subscribe(e=>received.push(e));
+        odLocalAgentV1.invoke("localAgent.v1.replay", {chatId:"chat",turnId:"turn",afterSeq:0})`);
+      assert.deepEqual(next.data.events, saved);
+      assert.equal(saved.length, before);
+      console.log("Reconnected during pending tool", next.data.events.length);
+      await preview("game");
+    }, 270000);
+  }
   await renewed.promise;
   release.resolve();
   await completed.promise;
@@ -452,6 +506,14 @@ async function check() {
   const stop = await js('odLocalAgentV1.invoke("localAgent.v1.stop",{chatId:"chat",turnId:"stop"})');
   assert.ok(stop.ok);
   await stopped.promise;
+  const sameOrigin = await js(`new Promise(resolve=>{
+    const frame=document.createElement("iframe");
+    frame.srcdoc="<p>Untrusted</p>";
+    frame.onload=async()=>resolve(await odLocalAgentV1.invoke("host.info"));
+    document.body.append(frame);
+  })`);
+  assert.equal(sameOrigin.ok, false);
+  console.log("Same-origin srcdoc revokes access");
   assert.equal(childCount, 2);
   assert.equal(seen.size, 1);
   assert.equal(exits, 2);

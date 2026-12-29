@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142e28">
+  <title>Cats vs Dogs Siege</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="stage" aria-label="Cats vs Dogs Siege">
+    <canvas id="scene" tabindex="0" aria-label="Backyard arena" aria-describedby="instructions"></canvas>
+
+    <section id="title" class="layer" aria-labelledby="game-title">
+      <div class="league"><span class="paw" aria-hidden="true"></span> BACKYARD LEAGUE</div>
+      <div class="title-card">
+        <h1 id="game-title"><span>CATS <i>VS</i> DOGS</span><strong>SIEGE</strong></h1>
+        <p>Read the wind. Rule the yard.</p>
+        <label class="picker"><span>STAGE</span><select id="stage-picker" aria-label="Stage"></select></label>
+        <button type="button" class="primary" id="play">PLAY <span aria-hidden="true">›</span></button>
+      </div>
+      <div class="rivals" aria-hidden="true"><span>THE CATS</span><span>THE DOGS</span></div>
+      <div class="starter" id="instructions">
+        <b>Hold to charge · Release to throw</b>
+        <span>Arc your shot over the fence.</span>
+      </div>
+    </section>
+
+    <section id="hud" class="layer" aria-label="Match controls" hidden>
+      <header class="match-header">
+        <button type="button" class="square pause" id="pause" aria-label="Pause"><i aria-hidden="true"></i></button>
+        <div class="match-title"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+        <button type="button" class="square sound" id="sound" aria-label="Mute sound" aria-pressed="false"><i aria-hidden="true"></i></button>
+      </header>
+      <div class="health" aria-label="Health">
+        <div class="fighter">
+          <div><b>CAT</b><span id="cat-health"></span></div>
+          <div class="life"><i id="cat-bar"></i></div>
+        </div>
+        <div class="versus" aria-hidden="true">VS</div>
+        <div class="fighter dog">
+          <div><b>DOG</b><span id="dog-health"></span></div>
+          <div class="life"><i id="dog-bar"></i></div>
+        </div>
+      </div>
+      <div class="wind"><span class="wind-arrow" id="wind-arrow" aria-hidden="true"></span><b id="wind-label"></b></div>
+
+      <div class="deck">
+        <div class="turn-line"><b id="turn" role="status">Your shot</b><span id="score"></span></div>
+        <div class="charge-meter"><div id="charge-bar"></div><i id="charge-guide"></i></div>
+        <button type="button" id="throw" class="throw">HOLD TO THROW</button>
+        <div class="supplies" aria-label="Power-ups">
+          <button type="button" data-item="tin" title="Boost your next hit"><i class="item-icon tin" aria-hidden="true"></i><span>Fish Tin</span><b></b></button>
+          <button type="button" data-item="sock" title="Calm the wind and trace your throw"><i class="item-icon sock" aria-hidden="true"></i><span>Wind Sock</span><b></b></button>
+          <button type="button" data-item="milk" title="Recover 26 health"><i class="item-icon milk" aria-hidden="true"></i><span>Milk Break</span><b></b></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay layer" role="dialog" aria-modal="true" aria-labelledby="outcome-title" hidden>
+      <div class="outcome">
+        <span id="outcome-kicker"></span>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-copy"></p>
+        <button type="button" class="primary" id="continue"></button>
+        <button type="button" class="back" id="menu">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

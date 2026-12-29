@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pixel-air-strike",
+    "title": "Pixel Air Strike"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f82c3f0a9560d51b6fab42748c4740bc82063fb7283933f6866b30086124a6f7"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c52a0206da508bb862b2c02bb5d6ac4fe61772d8edd228deba8dcb286ab7ebcb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4ed4492d99f8cf0acf546122157269dc4ab39b61b2408d4439835e98281f5d07"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "220c672b43c77eec13f3283bb3c76160e4e8158e08778c4d2d103f945dfc396d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98101e1305ce7c8ee18020a8248f7ad0615853e8b25a68d66c8536e2f3ab191a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9709ac8b49dc664be7631ef705e9f1d54506ccaa19bfb50b08fb1e4df84cbaf8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5bbbb8e42b918ef1a73160746c6e91abcc31d4acdb7233240572fa5f560cb661"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9635254e09e969b8072d964eb6ee01188e1c3239ea2f947230b0ef814b91a04f"
+    }
+  ]
+}

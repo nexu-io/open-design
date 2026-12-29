@@ -1,0 +1,89 @@
+{
+  "id": "chinese-chess-solo",
+  "title": "Chinese Chess Solo",
+  "description": "Match wits against a built-in offline Xiangqi AI across classic wooden boards—command chariots, cannons, and knights to outflank the rival general and deliver checkmate.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap any red piece to highlight valid moves across the board, then tap a target intersection to advance or capture.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "中国象棋单机版",
+      "description": "国民国粹经典单机中国象棋：随时随地离线开局楚河汉界博弈，车马炮步步为营挑战智能电脑棋手绝杀将死！",
+      "controls": "点击红方棋子查看可落子位置，再点击目标交叉点完成走棋、吃子或将军。"
+    },
+    "ja": {
+      "title": "中国象棋シングルプレイヤーバージョン",
+      "description": "クラシックな木製ボードの上で、内蔵されたオフライン中国象棋AIと知恵比べをしましょう。戦車、砲、騎士を操り、敵将を側面から攻撃してチェックメイトを決めましょう。",
+      "controls": "赤色の駒をタップすると、盤上で有効な移動先がハイライトされます。次に目標の交差点をタップすると、前進または取りに行くことができます。"
+    },
+    "ko": {
+      "title": "중국 체스 싱글 플레이어 버전",
+      "description": "고전적인 목재 보드 위에서 내장된 오프라인 중국장기 AI와 지혜를 겨루세요. 전차, 대포, 기사를 활용해 상대 장수를 우회 공격하여 체크메이트를 성공시키세요.",
+      "controls": "빨간색 말을 탭하면 보드 전체에서 가능한 수들이 강조 표시되며, 목표 위치를 탭하면 해당 말을 전진시키거나 상대 말을 잡을 수 있습니다."
+    },
+    "de": {
+      "title": "Chinesisches Schach solo",
+      "description": "Beweisen Sie Ihr strategisches Geschick gegen eine integrierte Offline-Xiangqi-KI auf klassischen Holzschachbrettern – führen Sie Streitwagen, Kanonen und Springer und umgehen Sie den gegnerischen General, um schließlich Schachmatt zu setzen.",
+      "controls": "Tippen Sie auf ein rotes Spielstein, um die zulässigen Züge auf dem Brett anzuzeigen, und tippen Sie anschließend auf das Zielkreuz, um zu ziehen, einen Stein zu fangen oder Schachmatt zu setzen."
+    },
+    "fr": {
+      "title": "Échecs chinois en solo",
+      "description": "Affrontez une intelligence artificielle intégrée au jeu, conçue pour jouer au Xiangqi en mode hors ligne, sur des échiquiers en bois classiques. Dirigez vos chars, canons et cavaliers pour encercler le général adverse et le mettre en échec et mat.",
+      "controls": "Tapotez n’importe quelle pièce rouge pour mettre en évidence les coups possibles sur l’échiquier, puis tapotez un point de croisement cible pour avancer ou capturer une pièce."
+    },
+    "ru": {
+      "title": "Китайские шахматы для одного",
+      "description": "Соревнуйтесь в умении играть в китайский шахматы с встроенным офлайн-ИИ на классических досках. Командуйте колесницами, пушками и конями, чтобы обойти противника с фланга и нанести решающий удар.",
+      "controls": "Нажмите на любую красную фигуру, чтобы отобразить все допустимые ходы на доске, затем нажмите на целевую точку, чтобы совершить ход, захватить фигуру или добиться шаха."
+    },
+    "es": {
+      "title": "Ajedrez chino en solitario",
+      "description": "Desafía tu ingenio contra una IA integrada para jugar al Xiangqi en modo sin conexión, en tableros clásicos de madera. Comanda carros, cañones y caballos para flanquear al general enemigo y lograr la victoria con un jaque mate.",
+      "controls": "Toque cualquier pieza roja para resaltar las posiciones válidas en el tablero, y luego toque el punto de intersección objetivo para mover, capturar o dar jaque."
+    },
+    "pt-br": {
+      "title": "Xadrez chinês solo",
+      "description": "Desafie sua inteligência contra uma IA de Xiangqi off-line integrada, em tabuleiros clássicos de madeira. Comande carruagens, canhões e cavaleiros para flanquear o general adversário e alcançar o mate!",
+      "controls": "Toque em qualquer peão vermelho para destacar as jogadas possíveis no tabuleiro e, em seguida, toque no ponto de interseção desejado para avançar ou capturar um peão adversário."
+    },
+    "it": {
+      "title": "Scacchi cinesi in solitaria",
+      "description": "Sfida la tua intelligenza contro un’intelligenza artificiale offline preinstallata per il Xiangqi, su classici scacchiere in legno: comanda carri, cannoni e cavalieri per aggirare il generale avversario e portare il re in scacco matto.",
+      "controls": "Tocca qualsiasi pezzo rosso per evidenziare le mosse possibili sul tabellone, quindi tocca il punto di intersezione desiderato per muoverti, catturare un pezzo avversario o realizzare la mossa del “shah”."
+    },
+    "tr": {
+      "title": "Tek Kişilik Çin Satrancı",
+      "description": "Klasik ahşap tahtalarda, yerleşik çevrimdışı Çin Satrancı AI’siyle zeka yarışına girin; atlarınızı, toplarınızı ve şövalyelerinizi kullanarak rakip generalin flanğını ele geçirin ve matı sağlayın.",
+      "controls": "Tahtadaki geçerli hamleleri görmek için herhangi bir kırmızı piyonu tıklayın; ardından ilerlemek veya düşman piyonunu yakalamak için hedef kesişimi seçin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-shooting-fps",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

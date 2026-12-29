@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16372d">
+  <meta name="description" content="Sort flowers on sunny garden shelves and match three before time runs out.">
+  <title>Blossom Bloom Match · 花朵消除</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="garden" aria-label="Blossom Bloom Match">
+    <canvas id="field" width="400" height="720" tabindex="-1" aria-label="Garden shelves" aria-describedby="keyboard-help"></canvas>
+    <p id="keyboard-help" class="sr-only">Use Left and Right to choose a pot, Up and Down to choose a flower, and Enter to pick up or plant it. Escape cancels a selection or pauses the game.</p>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <h1 id="game-title">Blossom<span>Bloom Match</span></h1>
+        <p>Sort flowers into matching sets of three.</p>
+      </div>
+      <div class="start-card">
+        <label class="stage-control">
+          <span class="micro">CHOOSE A STAGE</span>
+          <select id="stages" aria-label="Choose a stage"></select>
+        </label>
+        <button id="play" class="primary" type="button">Play <i class="play-mark" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="round" aria-label="Round information" hidden>
+      <header class="hud" aria-label="Score and time">
+        <div><span class="micro">STAGE</span><b id="stage-number">01</b></div>
+        <div class="timer"><span class="micro">TIME</span><b id="time">0:55</b></div>
+        <div><span class="micro">SCORE</span><b id="score">0</b></div>
+        <progress id="time-left" aria-label="Time remaining"></progress>
+      </header>
+
+      <div class="stage-caption">
+        <h2 id="stage-name"></h2>
+        <p id="remaining"></p>
+      </div>
+
+      <div id="first-tip" class="lesson">
+        <b>Find the matching pair</b>
+        <p>Drag a single rose into the pot with two roses.</p>
+      </div>
+
+      <footer class="tray">
+        <button id="pause" class="secondary" type="button"><i class="pause-mark" aria-hidden="true"></i> Pause</button>
+        <p id="round-tip" aria-live="polite"></p>
+      </footer>
+    </section>
+
+    <button id="sound" class="sound secondary" type="button" aria-label="Mute sound" aria-pressed="false"><i class="sound-mark" aria-hidden="true"></i></button>
+
+    <div id="curtain" class="curtain" hidden>
+      <section id="round-dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <p id="dialog-kicker" class="micro"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-body"></p>
+        <button id="dialog-primary" class="primary" type="button"></button>
+        <div class="dialog-links">
+          <button id="retry" class="secondary" type="button">Restart</button>
+          <button id="stages-back" class="secondary" type="button">Stages</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

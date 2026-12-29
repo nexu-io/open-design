@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "alien-sniper-3d",
+    "title": "Alien Sniper Watch"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "200185e31669bb5d63983d3929a233c48507d3f810839d50fb58b8f80778a7ca"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ed5af91eaaf11ec2618f504841beb7156f4659bc4b5e1a73c6c870ae9157e895"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccc54391f8ea246cef0a2914786bda42b58d54893bebe337a8bb623bb450606b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8355dec6b817d8017f0a2761aed241d9be820fca051c2c86db73c85611db984"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ece4d18ce287f86839572e6c9774cf9057dea67fb6611158155418fe57a75f7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e463e67399ea6125f0a9318d066dbfac90aa826e3f7ddb3160f2a8d2021f0c19"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df92ca3bc4de1759c9bbfd46394307d0d571be88cf077cc8b7bf20c95d9cc288"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eda11c87bcacb6f6fc8785c7f6019c97bedbff9d46fa2724d7b34eedc240b733"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0ba2b922cffa066d54e840a46d38f730a96fa190491c413738e3c14e88a8f3f8"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

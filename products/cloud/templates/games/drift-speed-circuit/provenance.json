@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "drift-speed-circuit",
+    "title": "Drift Speed Circuit"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4b7c15343b5fe42366be755818b0974dc44c3a629ed45b2a810e78ae3a1e6502"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ce067e91afb87f2db3d8f4e0359ac90568d3c0b62349fd3fa8aba72d7b5ec6e2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d4ac6ce847521c5c11480159a51e8812ec665669f4cd8be216b9872e758cdb3c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "805c46da423a3277d7c75117ccdaa0b1128fe09fe18ae18bf45365d0ece7995a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f4a0f1c4cdf535f648b83891a643cac9811c790fd4f3e320ba4909253e318d02"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "285ce767e10fc787c6aaed224ed8de632cb5388b266f3dba34b6125773c02f89"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07b10e06638c33856fcde58731033467a02caad9a411c80955d94bd2e32dae68"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2414ced4744183a0af859792e3c85bdbdd003a79a48fe9a5f8f2c81f1d8f903f"
+    }
+  ]
+}

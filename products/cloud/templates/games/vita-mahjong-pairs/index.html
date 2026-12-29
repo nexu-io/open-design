@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153e38">
+  <title>Vita Mahjong Pairs</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" data-phase="ready" aria-label="Vita Mahjong Pairs">
+    <canvas id="board" tabindex="-1" aria-label="Mahjong board. Use arrow keys to move and Enter to select a tile." aria-describedby="board-guide"></canvas>
+
+    <header class="masthead">
+      <span class="seal" aria-hidden="true"><span></span></span>
+      <span>VITA MAHJONG <small>PAIRS</small></span>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <p class="eyebrow"><span></span> THE GARDEN COLLECTION</p>
+      <h1 id="game-title">Vita Mahjong<br><em>Pairs</em></h1>
+      <p class="intro">Find a matching pair. Clear the garden.</p>
+      <label class="stage-label" for="stage">CHOOSE A STAGE</label>
+      <div class="title-actions">
+        <select id="stage"></select>
+        <button id="play" class="primary" type="button" data-action="start">Play <span aria-hidden="true">›</span></button>
+      </div>
+      <p id="stage-preview" class="stage-preview"></p>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Stage progress" hidden>
+      <div class="level-info"><span id="stage-number" class="eyebrow"></span><strong id="stage-name"></strong></div>
+      <div class="metrics">
+        <div><span>PAIRS LEFT</span><strong id="remaining"></strong></div>
+        <div><span>SCORE</span><strong id="score"></strong></div>
+      </div>
+    </section>
+
+    <footer id="controls" class="controls" hidden>
+      <p id="board-guide">Match two uncovered tiles with an open side.</p>
+      <div class="tools">
+        <button id="hint" type="button" data-action="hint">Hint</button>
+        <button id="undo" type="button" data-action="undo">Undo</button>
+        <button id="shuffle" type="button" data-action="shuffle">Shuffle <span id="shuffles"></span></button>
+        <button id="pause" type="button" data-action="pause">Pause</button>
+      </div>
+    </footer>
+    <button id="sound" class="sound" type="button" aria-pressed="false">Sound on</button>
+    <p id="announcement" class="sr-only" role="status"></p>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <p id="dialog-stage" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <div class="dialog-actions">
+          <button id="dialog-primary" class="primary" type="button"></button>
+          <button id="dialog-retry" type="button" data-action="restart">Restart</button>
+          <button type="button" data-action="title">Stages</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

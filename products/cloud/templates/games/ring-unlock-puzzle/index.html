@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8ebf3">
+  <meta name="description" content="Rotate slotted metal rings to free them from a mechanical lock.">
+  <title>Ring Unlock Puzzle</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Ring Unlock Puzzle">
+    <canvas id="machine" tabindex="0" aria-label="Ring lock. Drag a ring to rotate it. Use up and down to select, left and right to rotate, and Enter to release."></canvas>
+    <header class="masthead">
+      <button type="button" class="icon-button sound" id="sound" aria-label="Mute sound" aria-pressed="false"><span aria-hidden="true"></span></button>
+      <span class="masthead-name">RING UNLOCK</span>
+    </header>
+
+    <section class="intro" id="intro" aria-labelledby="title">
+      <h1 id="title">Ring Unlock<span>Puzzle</span></h1>
+      <p>Rotate the rings. Free them one by one.</p>
+    </section>
+
+    <section class="stage-heading" id="stage-heading" aria-labelledby="active-name" hidden>
+      <p class="micro" id="stage-number"></p>
+      <h2 id="active-name"></h2>
+      <p id="stage-rule">Match a gap to a lit pin, then let go.</p>
+    </section>
+
+    <section class="launch glass" id="launch" aria-label="Choose a stage and play">
+      <div class="stage-picker">
+        <button type="button" class="icon-button previous" id="previous" aria-label="Previous stage"><span aria-hidden="true"></span></button>
+        <label for="stage" class="stage-label">
+          <span class="micro" id="stage-count"></span>
+          <select id="stage" aria-label="Stage"></select>
+        </label>
+        <button type="button" class="icon-button next" id="next" aria-label="Next stage"><span aria-hidden="true"></span></button>
+      </div>
+      <div class="launch-actions">
+        <button type="button" class="mode" id="mode" aria-label="Time Trial" aria-pressed="false"><span class="mode-face" aria-hidden="true"></span><span id="mode-name">Relaxed</span></button>
+        <button type="button" class="primary" id="play">Play <span class="chevron" aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <section class="instrument glass" id="instrument" aria-label="Puzzle progress" hidden>
+      <div class="readouts">
+        <div><span class="micro">Rings free</span><strong id="rings-free"></strong></div>
+        <div class="score"><span class="micro">Score</span><strong id="score"></strong></div>
+        <div class="clock" id="clock" hidden><span class="micro">Time left</span><strong id="time"></strong></div>
+      </div>
+      <div class="segments" id="segments" aria-hidden="true"></div>
+      <div class="tools">
+        <button type="button" id="pause">Pause</button>
+        <button type="button" id="hint">Hint</button>
+      </div>
+    </section>
+
+    <section class="result" id="result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card glass">
+        <p class="micro" id="result-tag"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button type="button" class="primary" id="result-primary"></button>
+        <div class="result-actions">
+          <button type="button" id="replay">Restart</button>
+          <button type="button" id="menu">Stages</button>
+        </div>
+      </div>
+    </section>
+    <p class="sr-only" id="notice" role="status"></p>
+  </main>
+</body>
+</html>

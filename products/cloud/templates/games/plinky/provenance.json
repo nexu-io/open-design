@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "plinky",
+    "title": "Plinky"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "be8a37ed5467ec006ec86cb4752dde6605bb0594a7dac57d472a7dd11041bb6c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dfffdaf732216c3900f85a9e50ce98278f12c9451b6932d3a8b4a42086682d2d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c35d30b07fd0196b566f4f3fe3415d2ff7e83c6b43d8dabece579fc6eca2678d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "29bcc11e7fd4b0561849b0f9ec407439556421f6d0321b6ac8786fe6f89067ca"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "caeb80b17caa76d628449b8f498afcbf3c37232a840599bb98f1e117309fa17f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "388ca89968c4f2d030db32f574a9f83f2770b32b40311c61a168cd03f4664d30"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "afd7c29d4107542eb8678288e778e2332905d546e003c9ef0e47a3727d724773"
+    }
+  ]
+}

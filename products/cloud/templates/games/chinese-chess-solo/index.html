@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#162522">
+  <title>Chinese Chess Solo</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Chinese Chess Solo">
+    <canvas id="board" tabindex="-1" aria-label="Xiangqi board. Use arrow keys to move and Enter to select."></canvas>
+    <div id="frame">
+      <header class="masthead">
+        <span class="seal small-seal" aria-hidden="true" lang="zh">棋</span>
+        <div><strong>Chinese Chess Solo</strong><span>XIANGQI · SOLO OFFLINE</span></div>
+      </header>
+
+      <div id="hud" hidden>
+        <div class="matchbar">
+          <div class="stage"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+          <div class="score"><span>SCORE</span><strong id="score">0</strong></div>
+        </div>
+        <div class="turn-card">
+          <span class="side-light" aria-hidden="true"></span>
+          <div><strong id="status" role="status"></strong><span id="hint"></span></div>
+        </div>
+        <div class="toolbar">
+          <button type="button" id="pause">Pause</button>
+          <button type="button" id="mute" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+
+      <section id="overlay" class="overlay" aria-labelledby="overlay-title">
+        <div class="overlay-mark" aria-hidden="true"><span class="seal" id="overlay-seal" lang="zh">弈</span></div>
+        <p class="eyebrow" id="overlay-kicker" lang="zh">中國象棋 · 單機</p>
+        <h1 id="overlay-title">Chinese Chess<br>Solo</h1>
+        <p class="overlay-copy" id="overlay-copy">Outplay the Jade General.</p>
+        <div id="stage-picker" class="stage-picker">
+          <label for="level">STAGE</label>
+          <select id="level"></select>
+        </div>
+        <button type="button" class="primary" id="primary">Play</button>
+        <button type="button" class="secondary" id="secondary" hidden>Stage select</button>
+      </section>
+
+      <footer class="footnote"><span>RED · PLAYER</span><span aria-hidden="true"></span><span>JADE · COMPUTER</span></footer>
+    </div>
+  </main>
+</body>
+</html>

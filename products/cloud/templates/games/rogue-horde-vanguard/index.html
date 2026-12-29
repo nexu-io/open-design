@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1519">
+  <title>Rogue Horde Vanguard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="arena" data-phase="title" aria-label="Rogue Horde Vanguard">
+    <canvas id="field" aria-label="Battlefield. Drag to move or use WASD and arrow keys. Space to dash."></canvas>
+    <section id="home" aria-label="Main menu">
+      <header class="masthead">
+        <div class="overline"><i class="sigil" aria-hidden="true"></i> THE HOLLOW FRONT</div>
+        <h1><span>ROGUE HORDE</span><strong>VANGUARD</strong></h1>
+        <p class="subtitle">Outrun the swarm. Break the siege.</p>
+      </header>
+      <div class="deployment">
+        <div class="sector-top"><span class="overline">SELECT STAGE</span><span id="sector-count"></span></div>
+        <div class="sector">
+          <button id="previous" class="arrow" aria-label="Previous stage">‹</button>
+          <div class="sector-name"><strong id="stage-name"></strong><small id="stage-brief"></small></div>
+          <button id="next" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <button id="start" class="primary"><i class="play-mark" aria-hidden="true"></i> PLAY</button>
+        <p class="controls">Drag to move <b></b> Weapons fire automatically</p>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Battle status" hidden>
+      <div class="topline">
+        <button id="pause" class="utility" aria-label="Pause" title="Pause"><i class="pause-mark" aria-hidden="true"></i></button>
+        <div class="mission"><span id="stage-label" class="overline"></span><strong id="wave-label"></strong></div>
+        <time id="clock"></time>
+      </div>
+      <div class="boss" id="boss" hidden><span id="boss-name"></span><div id="boss-fill"></div></div>
+      <div id="announcement" role="status"></div>
+      <div class="bottomline">
+        <div class="meters">
+          <div class="scoreline"><span class="overline">SCORE</span><strong id="score"></strong><span id="combo"></span></div>
+          <div class="meter health"><span>HP</span><progress id="health" aria-label="Health"></progress><b id="health-number"></b></div>
+          <div class="meter experience"><span id="level"></span><progress id="xp" aria-label="Experience"></progress></div>
+        </div>
+        <button id="dash" class="utility dash" aria-label="Dash" title="Dash (Space)">
+          <i class="dash-mark" aria-hidden="true"></i><span id="dash-label">DASH</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="overlay" aria-labelledby="panel-title" role="dialog" aria-modal="true" hidden>
+      <div class="panel">
+        <div id="panel-kicker" class="overline"></div>
+        <h2 id="panel-title" tabindex="-1"></h2>
+        <p id="panel-copy"></p>
+        <div id="panel-actions"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

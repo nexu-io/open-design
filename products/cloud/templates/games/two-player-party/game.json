@@ -1,0 +1,87 @@
+{
+  "id": "two-player-party",
+  "title": "2-Player Party Arcade",
+  "description": "Challenge a friend on the same screen or battle smart bots across brisk head-to-head mini-games packed with instant laughs and reflex duels.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Pick a mini-game and tap your half of the screen to outplay your opponent or AI rival.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "双人同屏派对",
+      "description": "聚会破冰神器双人同屏派对：一部设备就能同屏互怼 PK，涵盖多款快节奏反应对抗小游戏，越玩越嗨！",
+      "controls": "选择喜欢的对抗玩法，点击各自半区屏幕与好友或电脑展开极速反应对决。"
+    },
+    "ja": {
+      "title": "ダブルプレイヤーパーティー",
+      "description": "同じ画面で友達に挑戦したり、瞬時に笑いと反射神経を試すスピード感あふれるミニゲームで賢いボットたちと対戦しましょう。",
+      "controls": "お気に入りのミニゲームを選んで、自分の使っている画面部分をタップして、対戦相手やAIライバルを打ち負かしましょう。"
+    },
+    "ko": {
+      "title": "쌍방 플레이 파티",
+      "description": "같은 화면에서 친구와 대결하거나, 즉각적인 웃음과 반사 싸움이 가득한 빠른 속도의 미니게임에서 스마트 봇들과 싸워보세요.",
+      "controls": "마이니게임을 선택한 후 자신이 맡은 화면 영역을 탭하여 상대방이나 AI 적을 이겨내세요."
+    },
+    "de": {
+      "title": "Zweier-Party auf derselben Leinwand",
+      "description": "Fordern Sie einen Freund auf derselben Leinwand heraus oder kämpfen Sie gegen intelligente Bots in schnellen Kopf-an-Kopf-Minispiele, die mit sofortigen Lachern und Reflexduellen aufwarten.",
+      "controls": "Wähle ein Minispiel aus und tippe auf deinen Bildschirmbereich, um deinen Gegner oder den AI-Rivalen zu besiegen."
+    },
+    "fr": {
+      "title": "Partie en duo sur le même écran",
+      "description": "Défiez un ami sur le même écran ou affrontez des bots intelligents dans des mini-jeux rapides et dynamiques, pleins de moments drôles et de duels de réflexes.",
+      "controls": "Choisissez un mini-jeu et tapotez votre moitié d'écran pour surpasser votre adversaire ou votre rival IA."
+    },
+    "ru": {
+      "title": "Партия для двоих на одном экране",
+      "description": "Вызовите друга на одном экране или сразитесь с умными ботами в динамичных мини-играх, наполненных моментами смеха и требующих быстрых реакций.",
+      "controls": "Выберите желаемую мини-игру и нажмите на свою половину экрана, чтобы победить соперника или искусственного интеллекта."
+    },
+    "es": {
+      "title": "Fiesta de dos jugadores en la misma pantalla",
+      "description": "Desafía a un amigo en la misma pantalla o lucha contra bots inteligentes en emocionantes minijuegos de enfrentamiento directo, repletos de momentos divertidos y pruebas de reflejos rápidos.",
+      "controls": "Elige un minijuego y toca la mitad de la pantalla que te corresponde para superar a tu oponente o rival IA."
+    },
+    "pt-br": {
+      "title": "Festa de Dois Jogadores na Mesma Tela",
+      "description": "Desafie um amigo na mesma tela ou lute contra robôs inteligentes em minijogos emocionantes e cheios de momentos hilários e desafios de reflexo.",
+      "controls": "Escolha um minijogo e toque na sua metade da tela para superar seu oponente ou rival AI."
+    },
+    "it": {
+      "title": "Festa a due su lo stesso schermo",
+      "description": "Sfida un amico sullo stesso schermo o combatti contro intelligenti bot in minigiochi ad alta velocità, pieni di momenti divertenti e duelli basati sulla reattività.",
+      "controls": "Scegli un minigioco e tocca la tua metà dello schermo per battere il tuo avversario o il rivale controllato dall’intelligenza artificiale."
+    },
+    "tr": {
+      "title": "İki Kişilik Aynı Ekran Partisi",
+      "description": "Aynı ekranda bir arkadaşınıza meydan okuyun veya anlık komik anlar ve hızlı refleks mücadelelerinin yer aldığı bu hızlı tempolu mini oyunlarda akıllı botlarla savaşın.",
+      "controls": "Bir mini-oyun seçin ve ekranınızın kendi yarısına dokunarak rakibinizi veya yapay zeka düşmanınızı yenebilirsiniz."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

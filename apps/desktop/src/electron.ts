@@ -1,7 +1,10 @@
+import { initializeCloud, cloud, markCloudWindow } from "./cloud.js";
+import { cloudMenu } from "./cloud-menu.js";
 import { startDesktop, notifyDatabaseRecovery } from "./startup-storage.js";
 import { bundledReportSource } from "./report-policy.js";
 import { attachReportEvents, trackMainWindows } from "./window-health.js";
-import { useChinese } from "./native-options.js";
+import { useChinese as chinese } from "./native-options.js";
+import { beforeStudio } from "./startup-update.js";
 import { confirmRevealBackup } from "./updater.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -24,6 +27,7 @@ import { createWindowState } from "./window-state.js";
 startDesktop(launchDesktop);
 function launchDesktop(): void {
   const { protocols, distributionId } = loadDistributionManifest();
+  const selection = initializeCloud(app.getPath("userData"), app.isPackaged);
   const root = configureDesktopPaths(app);
   configureSpelling();
   const args = sanitizeProcessArgv(process.argv, protocols);
@@ -38,7 +42,8 @@ function launchDesktop(): void {
     return;
   }
   const testBuild = app.name === internalName;
-  const bindActivation = attachLinks(activation === "open", scheme);
+  const opening = new AbortController();
+  const bindActivation = attachLinks(activation === "open", scheme, () => opening.abort());
   const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
     distributionId, () => app.isReady() ? net.isOnline() : undefined);
   if (reports) attachReportEvents(app, reports);
@@ -68,10 +73,18 @@ function launchDesktop(): void {
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   const forcedOff = safeMode || runtime.policy.disableHardwareAcceleration;
   if (forcedOff || !hardwareAccelerationEnabled()) app.disableHardwareAcceleration();
-  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login, ready) => {
+  fireAndLog(app.whenReady().then(async () => {
+    if (await beforeStudio(runtime, opening.signal)) return;
+    await openAccountWindows(root, runtime, createEditor);
+  }).catch(async error => {
+    reports?.record("main.startup", error);
+    await reports?.finish(false);
+    app.exit(1);
+  }), "startup");
+  function createEditor(profile: Electron.Session, login: (switchAccount?: boolean) => void, ready: () => boolean) {
     const win = new BrowserWindow({
       minWidth: 480, minHeight: 480,
-      ...windowChromeOptions(process.platform),
+      ...(cloud === "production" && windowChromeOptions(process.platform)),
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -82,11 +95,12 @@ function launchDesktop(): void {
     installStudioPermissions(win.webContents);
     attachWindowTheme(win);
     attachWindowState(win);
-    attachWindowChrome(win, process.platform);
+    if (cloud === "production") attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
-    const zh = useChinese();
+    const zh = chinese();
+    markCloudWindow(win, zh);
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
       checkUpdateBackup = false;
@@ -119,9 +133,10 @@ function launchDesktop(): void {
         notice.acknowledge();
       }).catch(() => {});
     });
-    attachContextMenu(win, zh, runtime.manifest.storageOrigins);
+    attachContextMenu(win, zh, cloud === "production" ? runtime.manifest.storageOrigins : []);
+    const jobs = cloud === "production" && !!bundledReportSource && !safeMode;
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
-      ready, [preferencesMenu(win, zh, forcedOff, reports, !!bundledReportSource && !safeMode)], runtime);
+      ready, [...cloudMenu(win, zh, selection), preferencesMenu(win, zh, forcedOff, reports, jobs)], runtime);
     const open = attachStudio(win, zh, login, safeMode, reports, launch, ready);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
@@ -130,9 +145,5 @@ function launchDesktop(): void {
     });
     bindActivation(runtime, win, ready);
     return { win, open };
-  })).catch(async error => {
-    reports?.record("main.startup", error);
-    await reports?.finish(false);
-    app.exit(1);
-  }), "startup");
+  }
 }

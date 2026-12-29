@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "barehand-fish-catch",
+    "title": "Barehand Fish Catch"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b39e0e6ae039f438c996f68fdc8b87960eac621d6b56f1be462ae9558eeae1ce"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a87e229b926f77d9f891a5de9c3e9909538b6e86f3545ce4ae029462d80e0bd5"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1d114658b078b609a636fbe16ae2f3e5ab4713807e8731bb96b91ee929ffc4f0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "241632b9b4264c8bee97faf1faddda03492514a2a946f77e538b7a87b39869f0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7dab5cc2b3924bdee190140460a79c6aa5493bd5b19ff80db6efecaeaef2884d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c8ceb46f06949ea47732d50cc9eebc0484d7c070ff11a80f3c42fcdf7d089ca9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a75c78f1034a65e1b47315c967e0833789d112e0bff995627ffe8d61ba07b6f5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffd7c585179190bdda12e456d2cfdb6c122edd1a5584f5baefe9cfbdcc27a555"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e45e2e8072d7a2445655a2fe81ef8b0f3efd41b8f32829ad9ce3505a443f3191"
+    }
+  ]
+}

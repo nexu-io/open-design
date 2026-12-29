@@ -41,5 +41,7 @@ it("uses the configured HTTPS route and honors multi-day rate limits", async () 
   assert.equal(received[0].path, "/api/" + projectId + "/envelope/");
   const body = JSON.parse(received[0].body.split("\n")[2]);
   assert.deepEqual(body.tags, { product_domain: "design", surface: "desktop", version: packet.session.version, channel: "test" });
+  assert.deepEqual(body.sdk, { name: "opendesign.desktop", version: "1", settings: { infer_ip: "never" } });
+  assert.deepEqual(body.user, { geo: { region: "withheld" } });
   assert.deepEqual(body.fingerprint, ["desktop", packet.session.version, packet.kind]);
 });

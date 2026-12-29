@@ -106,6 +106,7 @@ test('production graph includes new transitive dependencies, fails closed on mis
 
 test('the workflow gates the actual installed main and packaging scripts', async () => {
   assert.match(source('verify.sh'), /guard-packaging/);
+  assert.match(source('verify.sh'), /^checked node --test --test-concurrency=1 packaging\/internal\/\*\.test\.mjs$/m);
   const { inspect } = await import('./guard-packaging.mjs');
   for (const probe of ['ipcMain', 'safeStorage.encryptString()', 'AUTHORIZED_BRAND',
     'require("node:vm")', 'import "node:wasi"', 'require("node:sqlite")',

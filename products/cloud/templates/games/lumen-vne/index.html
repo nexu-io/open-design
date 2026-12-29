@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081318">
+  <title>Lumen · 微光求生</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell" data-screen="title" aria-label="Lumen">
+    <div class="stage">
+      <canvas id="field" width="1280" height="720" aria-label="Lumen arena. Tap or drag to move. Use the arrow keys or WASD to move with a keyboard."></canvas>
+    </div>
+    <header class="masthead">
+      <span class="brand"><i class="gem" aria-hidden="true"></i> LUMEN</span>
+      <span class="mast-divider"></span>
+      <span class="chinese" lang="zh-CN">微光求生</span>
+    </header>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="title-story">
+        <p class="eyebrow"><span></span> LIGHT SURVIVAL</p>
+        <h1 id="title">Lumen<span>.</span></h1>
+        <p class="tagline">Keep your light alive.</p>
+        <p class="intro">Outlast the shadows as your light fades.<br class="wide"> Collect their motes to burn a little longer.</p>
+      </div>
+      <div class="title-actions">
+        <div class="launch">
+          <label class="selector">
+            <span>STAGE</span>
+            <select id="stage-select" aria-label="Stage"></select>
+          </label>
+          <button type="button" class="primary play" id="play"><i class="play-icon" aria-hidden="true"></i> Play</button>
+        </div>
+        <p class="controls"><i class="control-icon" aria-hidden="true"></i> <span class="touch-copy">Tap or swipe to move <b>·</b> Weapons auto-fire</span><span class="key-copy">Tap, drag or use WASD <b>·</b> Weapons auto-fire</span></p>
+      </div>
+      <div class="signal" aria-hidden="true"><i></i><span>THE LIGHT CORE</span></div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Run stats" hidden>
+      <div class="light-stat">
+        <div class="hud-heading"><span><i class="gem" aria-hidden="true"></i> LIGHT</span><strong id="light-value">100%</strong></div>
+        <div class="meter" role="meter" aria-label="Light" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="light-fill"></div></div>
+      </div>
+      <div class="objective">
+        <span id="stage-name">THE LAST SIGNAL</span>
+        <strong id="time-value">0:32</strong>
+        <span>TO DAWN</span>
+      </div>
+      <div class="score-stat">
+        <span> SCORE </span><strong id="score-value">0</strong>
+        <span id="level-value">LV 1</span>
+      </div>
+      <div class="run-progress" title="Time until the next upgrade"><div id="level-fill"></div></div>
+    </section>
+
+    <div class="notice" id="notice" role="status" hidden></div>
+
+    <div class="play-tools" id="play-tools" hidden>
+      <div class="control-group">
+        <button type="button" class="quiet" id="pause"><i class="pause-icon" aria-hidden="true"></i> Pause</button>
+        <button type="button" class="quiet" id="sound" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i><span>Sound on</span></button>
+      </div>
+      <button type="button" class="dash" id="dash" aria-label="Dash, costs 5 light"><i class="bolt" aria-hidden="true"></i><span>Dash</span><kbd>Space</kbd></button>
+    </div>
+
+    <footer class="title-foot" id="title-foot">
+      <div class="bank"><i class="gem" aria-hidden="true"></i><strong id="shards">0</strong><span>SHARDS</span></div>
+      <div class="bank record"><span>BEST</span><strong id="best">0</strong></div>
+    </footer>
+
+    <section class="overlay" id="overlay" aria-labelledby="panel-title" hidden>
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <p class="eyebrow" id="panel-kicker"></p>
+        <h2 id="panel-title" tabindex="-1"></h2>
+        <p class="panel-summary" id="panel-summary"></p>
+        <div class="choices" id="choices" hidden></div>
+        <div class="panel-actions" id="panel-actions" hidden>
+          <button type="button" class="primary" id="continue"></button>
+          <button type="button" class="quiet" id="retry">Restart</button>
+          <button type="button" class="quiet" id="return">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

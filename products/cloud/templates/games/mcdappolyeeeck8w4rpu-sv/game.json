@@ -1,0 +1,80 @@
+{
+  "id": "mcdappolyeeeck8w4rpu-sv",
+  "title": "Dreamy Backroom",
+  "description": "Dreamy-backroom is a React/Three.js interactive 3D vignette: a pastel foggy room with floating glowing koi and stacks of CRT monitors. Users orbit/zoom the camera and drag koi or CRT stacks via pointer/touch. CRT screens use animated custom shaders for clouds, ocean waves, and sunset effects with scanlines. Scene uses soft pink/purple lighting, fog, shadows, and minimal UI; it is an atmospheric sandbox rather than a game with goals.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/b919dfa41d4f5157ed47aebfa266e8f7eec9dbd19e3b739ac9711fa30d13a44a",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "梦幻后室",
+      "description": "《梦幻后室》是一个基于 React 与 Three.js 打造的交互式 3D 微景体验：柔和粉雾笼罩的房间里漂浮着发光锦鲤与成堆的复古显像管显示器。玩家可通过指针或触控旋转、缩放视角，并拖拽锦鲤或显示器堆；屏幕内通过自定义动态着色器呈现带扫描线的云海、浪涛与日落画面。场景运用柔和粉紫光影、雾效、阴影与极简界面，更像是一个沉浸式氛围沙盒，而非设有固定目标的传统游戏。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ドリーミー・バックルーム",
+      "description": "Dreamy-backroomは、ReactとThree.jsで作られたインタラクティブな3D小景体験。パステルカラーの霧に包まれた部屋の中を、光る鯉と積み重なったCRTモニターが漂います。ポインターやタッチ操作でカメラを回転・ズームしたり、鯉やCRTの束をドラッグして動かしたりできます。CRT画面には、走査線つきの雲・海の波・夕焼けを描くアニメーション付きカスタムシェーダーを採用。柔らかなピンクと紫のライティング、霧、影、ミニマルなUIで構成された、ゴールに縛られない雰囲気重視のサンドボックスです。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "드리미 백룸",
+      "description": "Dreamy-backroom은 React와 Three.js로 구현된 인터랙티브 3D 비네트 공간입니다. 파스텔 톤 안개가 감도는 방 안에 빛나는 비단잉어와 쌓여 있는 CRT 모니터들이 떠다닙니다. 마우스나 터치로 카메라를 회전·확대하고 잉어나 CRT 더미를 직접 드래그해 움직일 수 있습니다. CRT 화면에는 스캔라인이 들어간 구름, 파도, 노을 효과를 표현하는 애니메이션 커스텀 셰이더가 적용되어 있습니다. 부드러운 분홍·보라빛 조명과 안개, 그림자, 최소한의 UI가 어우러진 목표 없는 감성 샌드박스입니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Dreamy Backroom",
+      "description": "Dreamy-backroom ist eine interaktive 3D-Vignette auf Basis von React und Three.js: ein nebelverhangener Raum in Pastelltönen mit schwebenden, leuchtenden Koi und gestapelten CRT-Monitoren. Per Zeiger oder Touch kannst du die Kamera drehen, zoomen und Koi oder Monitorstapel verschieben. Die Bildschirme zeigen animierte Custom-Shader mit Wolken, Meereswellen und Sonnenuntergängen samt Scanlines. Sanftes rosa-violettes Licht, Nebel, Schatten und eine minimalistische Oberfläche machen das Ganze eher zu einer stimmungsvollen Sandbox als zu einem Spiel mit festen Zielen.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Dreamy Backroom",
+      "description": "Dreamy-backroom est une vignette 3D interactive conçue avec React et Three.js : une pièce brumeuse aux teintes pastel où flottent des carpes koï lumineuses et des piles de moniteurs CRT. À la souris ou au tactile, orientez et zoomez la caméra et déplacez les koïs ou les piles d'écrans. Les écrans CRT affichent des shaders animés sur mesure représentant nuages, vagues et couchers de soleil avec lignes de balayage. Éclairage rose-violet doux, brume, ombres et interface épurée composent un bac à sable atmosphérique plutôt qu'un jeu à objectifs.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Грёзы в Закулисье",
+      "description": "Dreamy-backroom — интерактивная 3D-сцена на React и Three.js: пастельная туманная комната со светящимися парящими карпами кои и стопками ЭЛТ-мониторов. Мышью или касанием можно вращать и приближать камеру, а также перетаскивать карпов и стопки мониторов. На экранах работают анимированные шейдеры с облаками, морскими волнами и закатами со сканлайнами. Мягкое розово-фиолетовое освещение, туман, тени и минимальный интерфейс создают атмосферную песочницу без строгих игровых целей.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Trastienda de Ensueño",
+      "description": "Dreamy-backroom es una viñeta 3D interactiva hecha con React y Three.js: una sala brumosa en tonos pastel con peces koi luminosos flotando y pilas de monitores CRT. Puedes rotar y hacer zoom con la cámara y arrastrar los koi o los monitores con el puntero o el tacto. Las pantallas CRT reproducen shaders animados personalizados de nubes, olas del mar y atardeceres con líneas de escaneo. La iluminación suave en rosa y morado, la niebla, las sombras y una interfaz mínima dan forma a un sandbox atmosférico más que a un juego con objetivos.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Sala dos Sonhos",
+      "description": "Dreamy-backroom é uma vinheta 3D interativa em React/Three.js: uma sala enevoada em tons pastel com carpas koi brilhantes flutuando e pilhas de monitores CRT. Você gira e aproxima a câmera e arrasta as carpas ou as pilhas de monitores por toque ou ponteiro. As telas CRT usam shaders animados personalizados para nuvens, ondas do mar e pôr do sol com linhas de varredura. Iluminação suave em rosa e roxo, névoa, sombras e interface minimalista formam um sandbox atmosférico, sem objetivos rígidos.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Retroscena da Sogno",
+      "description": "Dreamy-backroom è una vignetta 3D interattiva in React e Three.js: una stanza nebbiosa dai toni pastello con carpe koi luminose fluttuanti e pile di monitor CRT. Puoi ruotare e zoomare la telecamera e trascinare koi o monitor tramite puntatore o tocco. Gli schermi CRT mostrano shader animati personalizzati con nuvole, onde oceaniche e tramonti con scanline. Luci soffuse rosa e viola, nebbia, ombre e interfaccia minimale creano un sandbox atmosferico più che un gioco con obiettivi.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Düşsel Arka Oda",
+      "description": "Dreamy-backroom, React ve Three.js ile hazırlanmış etkileşimli bir 3D sahnedir: süzülen parlak koi balıkları ve üst üste dizili CRT monitörlerle dolu pastel sisli bir oda. Fare veya dokunma ile kamerayı döndürüp yakınlaştırabilir, koi balıklarını veya CRT yığınlarını sürükleyebilirsiniz. CRT ekranlarda tarama çizgili bulutlar, okyanus dalgaları ve gün batımı efektleri için özel animasyonlu gölgelendiriciler kullanılır. Yumuşak pembe/mor aydınlatma, sis, gölgeler ve sade arayüzüyle hedefli bir oyundan ziyade atmosferik bir sanal alandır.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

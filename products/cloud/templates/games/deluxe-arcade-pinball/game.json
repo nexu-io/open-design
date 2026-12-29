@@ -1,0 +1,79 @@
+{
+  "id": "deluxe-arcade-pinball",
+  "title": "Deluxe Arcade Pinball",
+  "description": "Crisp arcade pinball physics—time your left and right flippers to bounce steel balls into high-scoring bumpers and ramps.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap left and right sides of the screen (or Z/M keys) to swing flippers and keep the ball alive.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "精品复古弹球",
+      "description": "纯粹街机物理手感《精品弹球》：精准控制左右挡板将钢珠轰入高分弹柱与倍增轨道，停不下来的复古爽感！",
+      "controls": "点击屏幕左右两侧控制左右弹板击球，尽量不让弹球落入底洞。"
+    },
+    "ja": {
+      "title": "デラックス・ピンボール",
+      "description": "手応え抜群の王道アーケードピンボール！左右フリッパーを的確に操り、光るバンパーや高得点ランプへ鋼球を叩き込め。",
+      "controls": "画面左右タップ（またはZ/Mキー）でフリッパーを動かし、ボールを落とさずハイスコアを稼ごう。"
+    },
+    "ko": {
+      "title": "디럭스 아케이드 핀볼",
+      "description": "정통 아케이드 핀볼의 짜릿한 물리 손맛! 좌우 플리퍼를 타이밍 맞춰 튕겨 고득점 범퍼와 램프를 공략하세요.",
+      "controls": "화면 좌우(또는 Z/M 키)를 탭해 플리퍼를 움직이며 공을 떨어뜨리지 않고 점수를 쌓으세요."
+    },
+    "es": {
+      "title": "Pinball Arcade Deluxe",
+      "description": "Auténtica física de pinball arcade: sincroniza las paletas izquierda y derecha para lanzar bolas de acero por rampas y rebotadores.",
+      "controls": "Toca el lado izquierdo o derecho de la pantalla (o teclas Z/M) para accionar las paletas y mantener la bola en juego."
+    },
+    "fr": {
+      "title": "Flipper Arcade Deluxe",
+      "description": "Physique de flipper arcade ultra-précise : actionnez vos batteurs gauche et droit pour viser bumpers lumineux et rampes bonus.",
+      "controls": "Touchez à gauche et à droite de l'écran (ou touches Z/M) pour frapper la bille et prolonger la partie."
+    },
+    "de": {
+      "title": "Deluxe Arcade-Flipper",
+      "description": "Knackige Flipper-Physik – triff mit linkem und rechtem Flipper die besten Winkel für Highscore-Bumper und Rampen.",
+      "controls": "Tippe links und rechts auf den Bildschirm (oder Z/M), um die Flipper zu bewegen und die Kugel im Spiel zu halten."
+    },
+    "pt-br": {
+      "title": "Pinball Arcade Deluxe",
+      "description": "Física autêntica de pinball arcade: acione os flippers esquerdo e direito no tempo certo para acertar bumpers e rampas de pontuação.",
+      "controls": "Toque nos lados esquerdo e direito da tela (ou teclas Z/M) para rebater e manter a bola em jogo."
+    },
+    "ru": {
+      "title": "Делюкс Аркадный Пинбол",
+      "description": "Реалистичная физика классического пинбола: вовремя отбивайте стальной шарик флипперами в яркие бамперы и призовые рампы.",
+      "controls": "Нажимайте на левую и правую части экрана (или Z/M), чтобы управлять флипперами и удерживать шар в игре."
+    },
+    "it": {
+      "title": "Flipper Arcade Deluxe",
+      "description": "Fisica flipper arcade impeccabile: sincronizza le alette sinistra e destra per lanciare la sfera su bumper e rampe ad alto punteggio.",
+      "controls": "Tocca il lato sinistro o destro dello schermo (o tasti Z/M) per muovere le alette e tenere viva la pallina."
+    },
+    "tr": {
+      "title": "Deluxe Arcade Langırt",
+      "description": "Net arcade pinball fiziği: çelik topu yüksek puanlı tamponlara ve rampalara göndermek için sol ve sağ paletleri tam zamanlayın.",
+      "controls": "Paletleri sallamak ve topu oyunda tutmak için ekranın soluna ve sağına (veya Z/M tuşlarına) dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-2d"
+  ],
+  "genreId": "arcade"
+}

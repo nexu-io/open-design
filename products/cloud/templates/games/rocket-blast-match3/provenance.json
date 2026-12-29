@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "rocket-blast-match3",
+    "title": "Rocket Blast Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b3df46e6f7f2b6bf4a7c09c3960491d1933798787e7bb204270efd06f932d513"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7d0c1fee9e980358f0dcda7f8486ddb945bea6ce5f5ff6aae2d8dbe22fb8c5d8"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "813c537799fba2a611c2acdab53c4b0d2abb9e594dfe6d1de28bcbc8481fb9af"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccba7a0ff85d89ae86163b0c8ded66f04a5079bc893bef3185d2fa967490791e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7fb90cb56d122b45f053375b22435085e7c54282c69ebfa5c404184d6d45117e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0470400aa17a11ed777b3760831a9ccc52e801a097c64542ee0073731ae805cc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bdc71cda3578274dc336574f80651dcbe7e96511653df107d5a7eb3cd0c24d4f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fab2dde53eb7c61c619e605fb5fa8b5a25727942a82692a5f1dc49aee7c6b6d3"
+    }
+  ]
+}

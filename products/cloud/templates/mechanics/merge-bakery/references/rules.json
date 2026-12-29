@@ -1,0 +1,45 @@
+{
+  "source": {
+    "game": "merge-bakery",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/merge-bakery/index.html",
+    "anchors": [
+      "down",
+      "up",
+      "update",
+      "orderReward",
+      "ovenReady"
+    ],
+    "notes": "Includes Phase 1 live remix tuning."
+  },
+  "state": [
+    "board",
+    "customers",
+    "coins",
+    "elapsed",
+    "ovenCooldown"
+  ],
+  "branches": [
+    "Bake one dough into an empty cell only when the oven is ready.",
+    "Merge matching tiers 0 to 3 into the next tier. Tier 4 is final.",
+    "Only a matching order earns coins. Orders refresh after 28 seconds.",
+    "Check the sales goal before declaring a timeout loss."
+  ],
+  "events": {
+    "pastryMerged": [
+      "tier"
+    ],
+    "orderServed": [
+      "tier",
+      "reward",
+      "coins"
+    ],
+    "roundEnded": [
+      "coins",
+      "goal",
+      "won"
+    ]
+  },
+  "ends": "Reach the sales goal to win. The round ends when time runs out.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

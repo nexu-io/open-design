@@ -1,0 +1,87 @@
+{
+  "id": "catch-fish",
+  "title": "Catch the Big Fish",
+  "description": "Spot and collect three matching 3D sea creatures from a tumbling ocean heap before the timer expires, chaining quick matches for combo stars.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap three matching 3D fish or marine toys to collect them into the bottom slots and clear every target before time runs out.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "抓大鱼",
+      "description": "抓大鹅同款 3D 物理堆叠找物三消：在满满一盆呆萌海洋生物中眼疾手快凑齐三连消除，限时冲击高星。",
+      "controls": "点击堆叠中的同款 3D 小鱼或海洋玩具收入槽位，集齐三个自动消除；注意别把槽位塞满。"
+    },
+    "ja": {
+      "title": "捕まえろ！大きな魚",
+      "description": "タイマーが切れる前に、転がり落ちてくる海の生物の山から3つの同じ3D海生物を見つけて集めましょう。素早い連鎖消去でコンボスターを獲得できます。",
+      "controls": "同じ種類の3Dフィッシュや海洋関連のおもちゃを3つタップして下段のスロットに集め、時間切れになる前にすべてのターゲットをクリアしてください。"
+    },
+    "ko": {
+      "title": "잡아라, 큰 물고기!",
+      "description": "타이머가 만료되기 전에 뒤엉킨 바다 생물들 속에서 세 개의 일치하는 3D 해양 생물을 찾아 모으세요. 빠른 연속 제거를 통해 콤보 스타를 획득할 수 있습니다.",
+      "controls": "시간이 다 되기 전에 같은 종류의 3D 물고기나 해양 장난감을 세 개씩 찾아 아래 슬롯에 넣어 모두 제거하세요. 슬롯을 너무 가득 채우지 않도록 주의하세요."
+    },
+    "de": {
+      "title": "Fang den großen Fisch",
+      "description": "Entdecken und sammeln Sie innerhalb der Zeitvorgabe drei passende 3D-Meerestiere aus einem durcheinanderliegenden Haufen, um durch schnelle Kombinationen zusätzliche Sterne zu erhalten.",
+      "controls": "Tippen Sie drei passende 3D-Fische oder Meeresspielzeuge an, um sie in die unteren Fächer zu sammeln und alle Ziele rechtzeitig zu eliminieren, bevor die Zeit abläuft."
+    },
+    "fr": {
+      "title": "Attrapez la grosse bête",
+      "description": "Déplacez-vous rapidement dans ce tas déroutant de créatures marines 3D et rassemblez trois éléments identiques avant que le temps ne soit écoulé pour obtenir des étoiles supplémentaires grâce à des combinaisons réussies.",
+      "controls": "Cliquez sur trois poissons 3D ou jouets marins identiques pour les placer dans les emplacements en bas de l'écran et éliminer tous les objets visés avant que le temps ne soit écoulé."
+    },
+    "ru": {
+      "title": "Лови большую рыбу",
+      "description": "Найдите и соберите три одинаковых 3D морских существ среди беспорядочно разбросанных на дне океана, пока не истечет время. Быстрые комбинации помогут получить дополнительные звезды.",
+      "controls": "Нажмите на три одинаковых 3D-рыбки или морских игрушек, чтобы поместить их в нижние слоты и убрать все цели до истечения времени."
+    },
+    "es": {
+      "title": "Atrapa al pez grande",
+      "description": "Busca y reúne tres criaturas marinas 3D que coincidan entre un montón desordenado de ellas antes de que se agote el tiempo; acumula combinaciones rápidas para obtener estrellas adicionales.",
+      "controls": "Haz clic en tres peces 3D o juguetes marinos idénticos para colocarlos en los espacios de abajo y eliminar todos los objetivos antes de que se agote el tiempo."
+    },
+    "pt-br": {
+      "title": "Pegue o Peixe Grande",
+      "description": "Encontre e colete três criaturas marinhas 3D que combinem entre si dentro de um monte desordenado de seres marinhos antes que o tempo acabe, conectando as eliminações rápidas para ganhar estrelas extras.",
+      "controls": "Clique em três peixes 3D ou brinquedos marinhos iguais para coletá-los nos espaços na parte inferior e elimine todos os objetivos antes que o tempo acabe."
+    },
+    "it": {
+      "title": "Cattura il pesce grosso",
+      "description": "Riconosci e raccogli tre creature marine 3D che si abbinano tra loro da un mucchio disordinato presenti nell’oceano, prima che scada il tempo a disposizione: accumula combinazioni veloci per ottenere stelle bonus.",
+      "controls": "Tocca tre pesci 3D o giocattoli marini identici per inserirli nelle caselle in basso e eliminare tutti gli obiettivi prima che scada il tempo."
+    },
+    "tr": {
+      "title": "Büyük Balığı Yakala",
+      "description": "Zaman aşımı olmadan, devrilen deniz canlıları yığınından üç adet eşleşen 3D deniz canlısını bulup toplayın ve hızlı eşleştirmeler yaparak kombine yıldızlar kazanın.",
+      "controls": "Zaman tükenmeden önce üç adet eşleşen 3D balık veya deniz oyuncaklarını seçin ve bunları alttaki yuvalara yerleştirerek tüm hedefleri temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

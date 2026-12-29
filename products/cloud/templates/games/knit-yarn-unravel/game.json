@@ -1,0 +1,89 @@
+{
+  "id": "knit-yarn-unravel",
+  "title": "Knit Yarn Unravel",
+  "description": "Unravel chunky woven yarn models strand by strand—match spool colors cleanly to untangle every vibrant thread in ultra-satisfying puzzle levels.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap colored yarn pins and spools in the right sequence to unravel matching wool layers without jamming the holding slots.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "拆个毛线",
+      "description": "抖音爆火解压拆毛线闯关：按颜色顺序一根根抽丝剥茧拆掉毛线织物，卷满同色线轴一秒强迫症狂喜！",
+      "controls": "点击对应颜色的毛线节点按顺序拆解并收入上方同色线轴，合理规划空位清光全部毛线。"
+    },
+    "ja": {
+      "title": "毛糸をほぐす",
+      "description": "太い編み込まれた毛糸のモデルを一本一本ほぐしていきましょう。コイルの色を正確に合わせながら、鮮やかな糸一本一本を解きほぐして、超満足のいくパズルステージをクリアしていきましょう。",
+      "controls": "保持保持スロットが詰まらないように、正しい順番で色付きの毛糸ピンやスピンをタップして、同じ色の毛糸層を順番に解きほぐし、上にある同色の糸軸に収納してください。空いているスペースを上手く使って、すべての毛糸を片付けましょう。"
+    },
+    "ko": {
+      "title": "실을 풀다",
+      "description": "뭉친 직물을 한 가닥씩 풀어내세요. 각 스테이지에서 실의 색상을 정확히 매칭하여 생생한 실들을 하나하나 풀어나가보세요. 매우 만족스러운 퍼즐 레벨들에서 이를 완수해보세요!",
+      "controls": "잡는 슬롯에 걸리지 않도록 올바른 순서대로 색상이 맞는 양모 핀과 스풀을 눌러 해당 양모 층을 차례대로 풀어내세요."
+    },
+    "de": {
+      "title": "Entwirren des Strickgarns",
+      "description": "Löse die dicken, gewebten Garnmodelle Faden für Faden auf – stimme die Farben der Spulen genau ab, um jedes leuchtende Fädchen in äußerst befriedigenden Rätselleveln zu entwirren.",
+      "controls": "Tippen Sie die farbigen Wollnadeln und Spulen in der richtigen Reihenfolge an, um die entsprechenden Wollschichten aufzulösen, ohne dass die Halterungen verstopfen."
+    },
+    "fr": {
+      "title": "Détisser le fil de laine",
+      "description": "Détachez les fils épais des modèles tricotés, un par un – alignez soigneusement les couleurs des bobines pour démêler chaque fil éclatant dans des niveaux de puzzle extrêmement satisfaisants.",
+      "controls": "Cliquez sur les broches et les bobines de laine de la bonne couleur dans l’ordre approprié pour défaire les couches de laine correspondantes, en veillant à ne pas bloquer les fentes de retenue."
+    },
+    "ru": {
+      "title": "Распутай пряжу",
+      "description": "Разворачивайте массивные ткани, сделанные из плетеной пряжи, нить за нитью – соответствуйте цветам бобинок, чтобы аккуратно распутать каждую яркую нить на уровнях головоломки, приносящих огромное удовлетворение.",
+      "controls": "Нажимайте на цветные шпильки и катушки шерсти в правильном порядке, чтобы развязать соответствующие слои шерсти, не застревая при этом в пазах для их крепления."
+    },
+    "es": {
+      "title": "Desenredar el hilo de lana",
+      "description": "Desenreda los gruesos modelos de hilo tejido, hilo por hilo: coincide los colores de los carretes para desenredar cada hilo vibrante en niveles de puzle extremadamente satisfactorios.",
+      "controls": "Haga clic en los pinzas y carretes de lana de colores en el orden correcto para desenredar las capas de lana correspondientes, sin bloquear las ranuras de sujeción."
+    },
+    "pt-br": {
+      "title": "Desfazer a lã",
+      "description": "Desfieça os modelos feitos de lã trançada grossa, fio a fio – combine as cores dos carretéis de forma ordenada para desembaraçar cada fio vibrante, em níveis de quebra-cabeças extremamente satisfatórios.",
+      "controls": "Clique nos botões e bobinas de lã coloridos na sequência correta para desfazer as camadas de lã correspondentes, sem bloquear os slots de fixação."
+    },
+    "it": {
+      "title": "Svolgere i gomitoli di lana",
+      "description": "Svolgi i modelli realizzati con filati intrecciati, un filo alla volta: abbinando con precisione i colori dei rotoli, sciogli ogni singolo filo in livelli di puzzle estremamente soddisfacenti.",
+      "controls": "Tocca i pin e i rotoli di lana colorati nella sequenza corretta per smontare gli strati di lana corrispondenti, senza intasare le fessure di fissaggio."
+    },
+    "tr": {
+      "title": "Yünü Çöz",
+      "description": "Kalın örgü iplik modellerini lif lif ayırın; bobin renklerini eşleştirerek son derece tatmin edici bulmaca seviyelerinde her bir canlı ipliği çözün.",
+      "controls": "Tutma yuvalarını tıkamadan, eşleşen yün katmanlarını doğru sırayla çözün ve üstteki aynı renkli iplik makaralarına yerleştirin; boşlukları akıllıca kullanarak tüm yünleri temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

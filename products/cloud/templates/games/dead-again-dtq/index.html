@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080e16">
+  <title>Dead Again</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" class="game" data-phase="title">
+    <canvas id="arena" width="1280" height="720" tabindex="-1" aria-label="Dead Again cemetery playfield"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <header class="masthead">
+      <div class="brand"><i class="sigil" aria-hidden="true"></i> Survival arcade</div>
+      <button id="sound" class="quiet sound" type="button" aria-label="Mute sound" aria-pressed="false">
+        <span class="sound-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+    </header>
+
+    <section id="title-panel" class="title-panel" aria-labelledby="game-title">
+      <div class="hero">
+        <p class="eyebrow"><span></span> Make it to dawn</p>
+        <h1 id="game-title">Dead<br><em>Again</em></h1>
+        <p class="lede">Outrun the horde. Gather weapons.<br>Survive until the sun comes up.</p>
+        <button id="play" class="primary play" type="button"><i class="triangle" aria-hidden="true"></i> Play</button>
+      </div>
+      <div class="selector">
+        <div class="selector-top">
+          <span class="eyebrow">Select stage</span>
+          <span id="stage-count" class="count">01 / 09</span>
+        </div>
+        <div class="stage-row">
+          <button id="prev" class="step quiet" type="button" aria-label="Previous stage"><i aria-hidden="true"></i></button>
+          <div class="stage-info" aria-live="polite">
+            <h2 id="stage-name">Last Light</h2>
+            <p id="stage-call">Hold the ruined cemetery.</p>
+          </div>
+          <button id="next" class="step quiet" type="button" aria-label="Next stage"><i aria-hidden="true"></i></button>
+        </div>
+        <div id="stages" class="stages" aria-label="Stages"></div>
+      </div>
+      <footer class="instructions">
+        <p><span class="kbd">WASD</span><span class="desktop-copy"> or drag to move</span><span class="mobile-copy">Tap or swipe to move</span></p>
+        <p><span class="kbd">Space</span><span class="desktop-copy"> to burst</span><span class="mobile-copy">Tap Burst to clear space</span></p>
+        <p class="best">Best <strong id="best">000000</strong></p>
+      </footer>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="vitals">
+        <div class="health" id="health" aria-label="Health"></div>
+        <span id="weapon">Lantern</span>
+      </div>
+      <div class="timer">
+        <span id="hud-stage" class="eyebrow"></span>
+        <strong id="time">00:35</strong>
+        <div class="progress"><i id="progress"></i></div>
+      </div>
+      <div class="tally"><span class="eyebrow">Score</span><strong id="score">000000</strong></div>
+      <div class="run-controls">
+        <button id="pause" type="button" class="quiet pause"><i aria-hidden="true"></i> Pause</button>
+        <p>Auto-fire active</p>
+        <button id="burst" type="button" class="burst"><i aria-hidden="true"></i><span id="burst-text">Burst</span></button>
+      </div>
+    </section>
+
+    <section id="run-panel" class="run-panel" role="dialog" aria-modal="true" aria-labelledby="run-title" hidden>
+      <div class="run-card">
+        <p id="run-kicker" class="eyebrow"></p>
+        <h2 id="run-title"></h2>
+        <p id="run-summary"></p>
+        <button id="run-action" class="primary" type="button"></button>
+        <button id="run-menu" class="quiet" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

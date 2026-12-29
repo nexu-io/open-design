@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0915">
+  <title>Spiral Circles</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body data-scene="title">
+  <main>
+    <canvas id="field" aria-label="Spiral playfield. Drag here or use the arrow keys to move the spiral." tabindex="0"></canvas>
+
+    <header class="masthead">
+      <span class="orbit-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Interactive sound toy</span>
+    </header>
+
+    <section id="title" aria-labelledby="heading">
+      <div class="intro">
+        <h1 id="heading">Spiral<span>Circles</span></h1>
+        <p>Touch and drag to explore the spiral.</p>
+      </div>
+      <div class="launch">
+        <label class="mode" for="mode">
+          <span class="mode-label">Mode <span id="mode-count"></span></span>
+          <span class="mode-name" id="mode-name" aria-hidden="true"></span>
+          <select id="mode" aria-label="Spiral mode"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button class="primary" id="play"><span class="play-mark" aria-hidden="true"></span>Play</button>
+        <p class="sound-hint"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Drag to play soft synth notes</p>
+      </div>
+    </section>
+
+    <div id="hud" class="hud" hidden>
+      <div class="hud-copy"><strong id="active-mode"></strong><span id="guide">Touch and drag to explore the spiral.</span></div>
+      <button id="sound" aria-label="Sound" aria-pressed="true">Sound on</button>
+      <button id="pause" aria-label="Pause"><span class="pause-mark" aria-hidden="true"></span></button>
+    </div>
+
+    <section id="paused" class="overlay" aria-labelledby="pause-title" hidden>
+      <div class="panel">
+        <h2 id="pause-title">Paused</h2>
+        <button class="primary" id="resume">Resume</button>
+        <button class="secondary" id="back">Choose mode</button>
+      </div>
+    </section>
+
+    <div id="loading" class="overlay" role="status" hidden>
+      <div class="panel"><p id="load-message">Loading the backdrop…</p><button class="secondary" id="continue" hidden>Continue</button></div>
+    </div>
+  </main>
+</body>
+</html>

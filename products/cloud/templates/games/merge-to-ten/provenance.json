@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "merge-to-ten",
+    "title": "Merge to Ten"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a1032f4b859ae49be48aa87c6cbb4a53c5baf22fae521797c595c6768b028013"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "eb34ea3f5fe607e2c7b68efd8123d72b4389c571c4f79e7145f04263679b5f94"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c58601bee83950b4bf18837adade6991fa2e844d341401ad9f5855fc05b6e404"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "912b21728e11926228d5d031911db65ae2cfec6d529131b0514463a9a059d991"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4f330f6c8e5ddc377f6f739c6caa77c9b1111295ada3622a79b56f6e812f86c0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aaabb4110350feab676cebd55b721337e6ce64974f26a1da371bceaeb7fcffc5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "093c21f1e92129d1a7027f6ddc2ea34c4f81125e846fe8a04c1aea8cc27cb912"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f05bf9490e43b854a0beb73660bf331dd2a57297035ab760630285db2f527855"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2a99a68ee5e485d41e11e3e704e5d76a07688a9325086148a09217c5735f7ede"
+    }
+  ]
+}

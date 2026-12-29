@@ -1,0 +1,87 @@
+{
+  "id": "knife-throw-frenzy",
+  "title": "Knife Throw Frenzy",
+  "description": "Sink gleaming throwing knives into spinning wooden targets and boss wheels—thread tight gaps, slice bonus apples, and never hit another blade.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap anywhere to fling a knife straight up into the rotating target without colliding with embedded blades.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "疯狂甩飞刀",
+      "description": "国民级魔性见缝插针甩飞刀：看准旋转木桩的缝隙一键连射飞刀、切爆苹果、干碎强力 Boss 轮盘根本停不下来！",
+      "controls": "点击屏幕向上掷出飞刀扎入旋转靶盘，避开已有飞刀插满全部飞刀即可破关。"
+    },
+    "ja": {
+      "title": "クレイジー・ナイフ投げ",
+      "description": "回転する木製の標的やボス用の回転盤に飛び刀を突き刺しましょう。狭い隙間を縫うように飛ばし、ボーナスアップ用のリンゴも一刀で切り裂き、他の刃には絶対当たらないようにしましょう。",
+      "controls": "画面の任意の場所をタップすると、刺さっている刃に当たることなく、回転するターゲットに向かってナイフが直線的に飛んでいきます。"
+    },
+    "ko": {
+      "title": "미친 듯이 날리는 칼날",
+      "description": "빠르게 회전하는 나무 표적과 보스의 바퀴에 날카로운 투척용 칼을 정확히 던져 넣으세요. 좁은 틈새를 노려 보너스 아이템을 획득하면서도 다른 물체에는 절대 닿지 않도록 조심하세요.",
+      "controls": "원하는 곳을 탭하면 박혀 있는 다른 날카로운 칼날들과 부딪히지 않고 회전하는 표적으로 날카로운 칼을 곧장 던질 수 있습니다."
+    },
+    "de": {
+      "title": "Verrücktes Messerwerfen",
+      "description": "Versenke glänzende Wurfscheiben in rotierende Holzziele und Boss-Räder – schlänge dich durch enge Lücken, schneide Bonus-Äpfel in Stücke und verfehle dabei nie ein anderes Objekt.",
+      "controls": "Tippen Sie einfach irgendwo auf dem Bildschirm, um ein Messer direkt in das rotierende Ziel zu werfen, ohne mit bereits dort befindlichen Messern zusammenzustoßen."
+    },
+    "fr": {
+      "title": "Folie des lancers de couteaux",
+      "description": "Enfoncez des couteaux qui brillent dans des cibles en bois en rotation ou dans les roues des boss : glissez-les à travers des interstices étroits, coupez les pommes bonus, et ne touchez jamais une autre lame.",
+      "controls": "Tapotez n’importe où pour lancer un couteau droit vers la cible rotative, en évitant de heurter les lames déjà en place."
+    },
+    "ru": {
+      "title": "Сумасшедшее метание ножей",
+      "description": "Вонзайте сверкающие бумеранги в вращающиеся деревянные мишени и колеса боссов — просовывайте их в узкие щели, разрезайте бонусные яблоки и ни в коем случае не попадайте в другие лезвия.",
+      "controls": "Нажмите в любом месте экрана, чтобы метнуть нож прямо в вращающуюся мишень, не столкнувшись при этом с уже находящимися там лезвиями."
+    },
+    "es": {
+      "title": "Lanzamiento de cuchillos enloquecido",
+      "description": "Introduce afilados cuchillos voladores en objetivos de madera en movimiento y ruedas de los jefes enemigos; deslízate por rendijas estrechas, corta las manzanas bonus y… ¡nunca golpees otra hoja!",
+      "controls": "Haz clic en cualquier lugar para lanzar un cuchillo directamente hacia el blanco giratorio, evitando así chocar con las cuchillas ya incrustadas."
+    },
+    "pt-br": {
+      "title": "Lançamento Frenético de Facas",
+      "description": "Afunde facas brilhantes em alvos de madeira em movimento e rodas dos chefes inimigos — encaixe-se em fendas estreitas, corte maçãs bônus e nunca atinja outra lâmina.",
+      "controls": "Toque em qualquer lugar para lançar uma faca diretamente para o alvo giratório, evitando que ela colida com as facas já inseridas."
+    },
+    "it": {
+      "title": "Frenesia del lancio di coltelli",
+      "description": "Infilza con precisione coltelli da lancio nei bersagli in legno in movimento e nelle ruote dei boss: fai passare i coltelli attraverso fessure strette, taglia le mele bonus e… non colpisci mai un’altra lama!",
+      "controls": "Tocca qualsiasi punto dello schermo per lanciare un coltello dritto verso il bersaglio rotante, evitando di colpire le lame già presenti."
+    },
+    "tr": {
+      "title": "Çılgın Bıçak Fırlatma",
+      "description": "Parlayan fırlatma bıçaklarını dönen ahşap hedeflere ve boss tekerleklerine fırlatın; dar aralıklardan geçirin, bonus elmaları doğrayın ve asla başka bir bıçağa dokunmayın.",
+      "controls": "Yerleştirilmiş bıçaklarla çarpışmadan, ekranın herhangi bir yerine dokunarak bıçağı dönen hedefe doğru fırlatın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

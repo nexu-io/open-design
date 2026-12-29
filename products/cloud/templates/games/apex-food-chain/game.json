@@ -1,0 +1,87 @@
+{
+  "id": "apex-food-chain",
+  "title": "Apex Food Chain",
+  "description": "Start as a tiny critter and devour smaller creatures to evolve step by step—dodge apex predators until you grow into the ultimate king of the food chain.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to steer around the ecosystem, eat smaller targets to level up, and avoid higher-tier predators.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "顶级食物链",
+      "description": "超上头大鱼吃小鱼进化顶级食物链：从小生物开局不断吞噬弱小进化变身，躲避天敌一路吃成称霸全场的顶级掠食者！",
+      "controls": "拖动控制生物移动，吞噬比自己弱小的目标不断进化升级，躲开强敌登顶食物链。"
+    },
+    "ja": {
+      "title": "トップフードチェーン",
+      "description": "小さな生き物として始まり、小さな生物たちを次々と食べて段階的に進化していきましょう。頂点に立つ捕食者たちを避けながら、食物連鎖の究極の王に成長していきましょう！",
+      "controls": "生態系の中を移動するにはドラッグ操作を使い、自分より弱い獲物を食べてレベルアップし、上位の捕食者を避けながら食物連鎖の頂点を目指そう。"
+    },
+    "ko": {
+      "title": "최고의 먹이사슬",
+      "description": "작은 생명체로 시작하여 더 작은 존재들을 먹으며 점차 진화해 나가세요. 최고의 포식자들을 피하며 결국은 먹이사슬의 최고 군주가 되세요!",
+      "controls": "생태계 내에서 이동하려면 드래그하세요. 자신보다 약한 목표물을 먹어 레벨을 올리고, 더 강력한 포식자는 피하세요."
+    },
+    "de": {
+      "title": "Spitzen Nahrungskette",
+      "description": "Beginne als winziges Lebewesen und verschlinge kleinere Kreaturen, um Schritt für Schritt zu evolvierten. Entgehe den mächtigsten Raubtieren, bis du zum ultimativen König der Nahrungskette aufgestiegen bist.",
+      "controls": "Ziehen Sie, um sich im Ökosystem zu bewegen, fressen Sie kleinere Beute, um aufzusteigen, und meiden Sie Raubtiere höherer Stufe."
+    },
+    "fr": {
+      "title": "Chaîne alimentaire de pointe",
+      "description": "Démarrez en tant que minuscule créature et dévorez les êtres plus petits pour évoluer pas à pas. Fuyez vos prédateurs suprêmes jusqu’à devenir le roi incontesté de la chaîne alimentaire.",
+      "controls": "Déplacez-le pour vous frayer un chemin dans l’écosystème, mangez des proies plus faibles pour monter de niveau et évitez les prédateurs de niveau supérieur."
+    },
+    "ru": {
+      "title": "Верхняя часть пищевой цепи",
+      "description": "Начните как крошечное существо и постепенно пожирайте более мелких созданий, чтобы эволюционировать. Избегайте сильнейших хищников, пока не станете верховным королем пищевой цепи.",
+      "controls": "Перетаскивайте контролируемое существо, чтобы двигаться по экосистеме, питайтесь более слабыми целями, чтобы повышать уровень, и избегайте хищников более высокого уровня."
+    },
+    "es": {
+      "title": "La cadena alimenticia superior",
+      "description": "Comienza como una criatura diminuta y devora a otras criaturas más pequeñas para evolucionar paso a paso. Esquiva a los depredadores más poderosos hasta que te conviertas en el rey supremo de la cadena alimenticia.",
+      "controls": "Arrastra el control para desplazarte por el ecosistema, devora a objetivos más débiles para subir de nivel y evita a los depredadores de rango superior."
+    },
+    "pt-br": {
+      "title": "Cadeia Alimentar de Ponta",
+      "description": "Comece como uma criatura minúscula e devore seres menores para evoluir passo a passo. Esquive-se dos predadores mais poderosos até se tornar o rei supremo da cadeia alimentar.",
+      "controls": "Arraste para se locomover pelo ecossistema, devore alvos menores para subir de nível e fuja de predadores de nível mais alto."
+    },
+    "it": {
+      "title": "Cima della catena alimentare",
+      "description": "Inizia come una piccolissima creatura e devora quelle più piccole per evolvere passo dopo passo… Schiva i predatori più potenti fino a diventare il re assoluto della catena alimentare.",
+      "controls": "Trascina per muoverti all’interno dell’ecosistema, mangia i bersagli più deboli per salire di livello e evita i predatori di livello superiore."
+    },
+    "tr": {
+      "title": "Zirve Besin Zinciri",
+      "description": "Küçücük bir yaratık olarak başlayın ve daha küçük canlıları yiyerek adım adım evrimleşin; üst düzey yırtıcılardan kaçınarak besin zincirinin nihai kralı olana kadar ilerleyin!",
+      "controls": "Ekosistemde hareket etmek için sürükleyin, seviyenizi yükseltmek için kendinizden küçük hedefleri yiyin ve daha güçlü yırtıcılardan kaçının."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

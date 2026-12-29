@@ -1,0 +1,558 @@
+/* Shared model menu, trigger and parameter layout for Design Studio and image creation. */
+.om-sa-model-group-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--motion-muted);
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+.om-sa-model-group-dot[data-ready] {
+  background: var(--motion-success);
+  opacity: 1;
+}
+
+.om-sa-model-menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-4);
+  padding: var(--motion-space-6) var(--motion-space-8);
+  border-top: 1px solid var(--motion-border-subtle);
+}
+
+.om-sa-popover-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--motion-space-6);
+}
+
+.om-sa-popover-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--od-space-6);
+  min-height: 30px;
+  padding: 4px var(--motion-space-10);
+  border-radius: var(--motion-radius-md);
+  border: 1px solid var(--motion-border-subtle);
+  background: var(--motion-inset);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1;
+  text-transform: capitalize;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), border-color var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-popover-pill:hover:not([data-active]) {
+  background: var(--motion-hover);
+  border-color: var(--motion-border);
+  color: var(--motion-text);
+}
+
+.om-sa-popover-pill[data-active] {
+  background: light-dark(var(--motion-raised), var(--motion-chrome-active));
+  border-color: var(--motion-border);
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-semibold);
+}
+
+.om-sa-popover-pill[data-locked] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--motion-muted);
+  opacity: 0.85;
+}
+
+.om-sa-popover-pill[data-locked]:hover {
+  background: var(--motion-hover);
+  color: var(--motion-text);
+  opacity: 1;
+}
+
+.om-sa-popover-link-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-6) var(--motion-space-8);
+  border-radius: var(--motion-radius-md);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  white-space: nowrap;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-popover-link-row > span:nth-child(2) {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.om-sa-popover-link-row > svg:last-child {
+  color: var(--motion-muted);
+}
+
+.om-sa-popover-link-row:hover {
+  background: var(--motion-hover);
+}
+
+.om-sa-composer-top-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  max-width: 100%;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--motion-space-12);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--motion-border-subtle) 85%, transparent);
+  background: var(--design-card);
+  color: var(--motion-text);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: var(--motion-shadow-xs);
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), border-color var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out), box-shadow var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-composer-top-pill:hover:not(:disabled) {
+  background: var(--motion-hover);
+  border-color: var(--motion-border);
+  box-shadow: var(--motion-shadow-sm);
+}
+
+.om-sa-composer-top-pill[data-active] {
+  background: light-dark(var(--motion-raised), var(--motion-chrome-active));
+  border-color: var(--motion-border);
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-semibold);
+}
+
+.om-sa-composer-top-pill > svg,
+.om-sa-pill-swap > svg,
+.om-sa-pill-ratio-icon {
+  color: var(--motion-muted);
+  flex-shrink: 0;
+}
+
+.om-sa-composer-top-pill[data-active] > svg,
+.om-sa-composer-top-pill[data-active] .om-sa-pill-swap > svg,
+.om-sa-composer-top-pill[data-active] .om-sa-pill-ratio-icon {
+  color: currentColor;
+}
+
+.om-sa-pill-chevron {
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-composer-top-pill[data-open] .om-sa-pill-chevron,
+.om-sa-mode-param-trigger[data-open] .om-sa-pill-chevron {
+  transform: rotate(180deg);
+}
+
+.om-sa-composer-top-pill-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-sa-mode-param-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.om-sa-mode-param-avatar .om-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 0;
+}
+
+.om-sa-mode-popover {
+  width: min(312px, calc(100vw - 24px));
+  padding: 0;
+  border-radius: var(--motion-radius-lg);
+  border: 1px solid color-mix(in srgb, var(--motion-border-subtle) 85%, transparent);
+  background: light-dark(var(--motion-panel), var(--motion-floating-surface));
+  box-shadow: var(--motion-shadow-lg);
+}
+
+.om-sa-mode-model-popover {
+  width: min(340px, calc(100vw - 24px));
+}
+
+.om-sa-mode-menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--motion-space-10);
+  gap: var(--motion-space-10);
+}
+
+.om-sa-mode-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 var(--motion-space-8);
+  border-bottom: 1px solid var(--motion-border-subtle);
+}
+
+.om-sa-mode-menu-count {
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  background: var(--motion-inset);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.om-sa-mode-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-6);
+}
+
+.om-sa-mode-model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.om-sa-mode-popover .om-sa-mode-menu {
+  max-height: min(440px, 68vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.om-sa-param-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+}
+
+.om-sa-param-clear-btn {
+  padding: 2px var(--motion-space-6);
+  border-radius: var(--motion-radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.4;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-param-clear-btn:hover:not(:disabled) {
+  background: var(--motion-hover);
+  color: var(--motion-text);
+}
+
+.om-sa-param-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--motion-accent-soft);
+  color: var(--motion-accent);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1;
+}
+
+.om-sa-ratio-pills {
+  flex-wrap: wrap;
+}
+
+.om-sa-ratio-mini {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 2px;
+  border: 1.5px solid currentColor;
+  opacity: 0.72;
+}
+
+.om-parameter-popover .om-sa-ratio-mini {
+  opacity: 1;
+}
+
+/* Keep both panes anchored while model-specific controls change. */
+.om-sa-creation-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: min(40rem, calc(100vw - var(--motion-space-24)));
+  height: min(440px, var(--available-height, 68dvh), 68dvh);
+}
+
+.om-sa-creation-settings > .om-sa-mode-menu {
+  min-width: 0;
+  max-height: none;
+}
+
+.om-parameter-popover > .om-sa-mode-menu {
+  padding: var(--motion-space-12);
+  gap: var(--motion-space-12);
+}
+
+.om-sa-creation-settings .om-picker-search {
+  flex: none;
+}
+
+:is(.om-sa-creation-settings, .om-sa-motion-settings) .om-sa-mode-menu-head {
+  flex: 0 0 auto;
+  min-height: var(--motion-space-24);
+  padding: 0;
+}
+
+.om-sa-creation-settings .om-sa-mode-menu-head .om-sa-popover-label {
+  font-size: var(--motion-text-sm);
+  color: var(--motion-strong);
+}
+
+.om-sa-creation-settings .om-sa-model-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.om-sa-creation-settings .om-sa-mode-model-list {
+  flex: 1 1 auto;
+  max-height: none;
+  overflow-y: auto;
+}
+
+/* In the light theme the inset and hover surfaces coincide. Give the current
+   model and each pressed parameter a distinct surface in both studios. */
+[data-motion-studio] .om-sa-creation-settings.om-parameter-popover :is(.om-parameter-choices, [role="listbox"]) > button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: light-dark(var(--motion-raised), var(--motion-hover));
+}
+
+.om-sa-creation-settings .om-sa-mode-model-row {
+  align-items: center;
+}
+
+.om-sa-creation-settings .om-sa-mode-model-row > svg {
+  margin-top: 0;
+}
+
+.om-sa-creation-settings > .om-sa-mode-menu + .om-sa-mode-menu {
+  border-inline-start: 1px solid var(--motion-border-subtle);
+}
+
+:is(.om-sa-creation-settings, .om-sa-motion-settings) .om-sa-param-field-head {
+  min-height: var(--motion-space-20);
+}
+
+.om-sa-creation-settings .om-sa-popover-pills .om-sa-popover-pill {
+  flex-basis: auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.om-parameter-popover .om-sa-mode-field {
+  gap: var(--motion-space-8);
+}
+
+.om-parameter-popover .om-sa-popover-label {
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-regular);
+  color: var(--motion-strong);
+}
+
+.om-parameter-popover .om-sa-popover-pill[aria-pressed="true"] {
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-parameter-popover [role="option"] :is(strong, .om-sa-game-choice-check),
+.om-parameter-popover .om-sa-mode-model-row > svg {
+  color: inherit;
+}
+
+[data-motion-studio] .om-parameter-popover [role="option"] :is(.om-sa-mode-model-avatar, .om-sa-game-choice-visual) {
+  color: inherit;
+  background: transparent;
+}
+
+.om-sa-creation-settings .om-sa-ratio-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.om-sa-creation-settings .om-sa-ratio-pills:has(> :nth-child(6)) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+:is(.om-sa-creation-settings, .om-sa-motion-settings) .om-sa-ratio-pills .om-sa-popover-pill {
+  display: grid;
+  grid-template-rows: var(--motion-space-16) auto;
+  justify-items: center;
+  gap: var(--motion-space-4);
+  padding: var(--motion-space-6) var(--motion-space-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 37rem) {
+  .om-sa-creation-settings {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+    max-height: min(var(--available-height, 75dvh), 75dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .om-sa-creation-settings > .om-sa-mode-menu {
+    overflow: visible;
+  }
+
+  .om-sa-creation-settings > .om-sa-mode-menu + .om-sa-mode-menu {
+    border-inline-start: 0;
+    border-top: 1px solid var(--motion-border-subtle);
+  }
+
+  .om-sa-creation-settings > .om-sa-mode-menu:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .om-sa-creation-settings .om-sa-mode-menu > .om-sa-model-menu-foot {
+    grid-area: 1 / 2;
+    border: 0;
+    padding: 0;
+  }
+
+  .om-sa-creation-settings .om-sa-model-col {
+    grid-column: 1 / -1;
+  }
+
+  .om-sa-creation-settings .om-sa-mode-model-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    max-height: 10rem;
+    overflow-y: auto;
+  }
+
+  .om-sa-creation-settings .om-sa-mode-model-row {
+    min-height: var(--motion-control);
+    gap: var(--motion-space-4);
+    padding: var(--motion-space-6);
+  }
+
+  .om-sa-creation-settings .om-sa-mode-model-copy strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .om-sa-creation-settings .om-sa-mode-model-copy > span:last-child,
+  .om-sa-creation-settings .om-sa-mode-menu-head .om-sa-mode-menu-count {
+    display: none;
+  }
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--motion-muted);
+  box-shadow: none;
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill:not([data-style-trigger]):hover:not(:disabled) {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+  border-color: transparent;
+  color: var(--motion-strong);
+  box-shadow: none;
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-active],
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-open] {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 7%, transparent), var(--motion-chrome-active));
+  border-color: color-mix(in srgb, var(--motion-border-subtle) 85%, transparent);
+  color: var(--motion-strong);
+  box-shadow: none;
+  font-weight: var(--motion-weight-medium);
+}
+
+/* Match Marketing Studio's borderless ghost select for Design Studio's Style & Theme trigger. */
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-style-trigger] {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 var(--motion-space-8);
+  gap: var(--motion-space-4);
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: transparent;
+  color: var(--motion-muted);
+  box-shadow: none;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-style-trigger] > svg {
+  color: currentColor;
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-style-trigger] .om-sa-pill-chevron {
+  opacity: 0.6;
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-style-trigger]:hover:not(:disabled) {
+  background: transparent;
+  border: 0;
+  color: var(--motion-muted);
+  box-shadow: none;
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-style-trigger]:is([data-active], [data-open]),
+.om-sa-design-footer-controls .om-sa-composer-top-pill[data-style-trigger]:is([data-active], [data-open]):hover:not(:disabled) {
+  background: transparent;
+  border: 0;
+  color: var(--motion-strong);
+  box-shadow: none;
+  font-weight: var(--motion-weight-medium);
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill:has(.om-sa-mode-param-avatar) {
+  color: var(--motion-strong);
+  max-width: 100%;
+}
+
+.om-sa-design-footer-controls .om-sa-composer-top-pill:has(.om-sa-mode-param-avatar) .om-sa-composer-top-pill-label {
+  max-width: 16rem;
+}
+
+.om-sa-mode-menu > .om-sa-model-menu-foot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--motion-space-6) 0 0;
+}
+
+.om-sa-popover-label {
+  display: block;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+}

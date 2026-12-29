@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#dce6c9">
+  <title>Tile Stack: Can You Beat Lv.2?</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" data-phase="title" aria-label="Tile Stack">
+    <canvas id="field" width="390" height="693" tabindex="0" aria-label="Tile board. Use arrow keys to move and Enter to pick a tile."></canvas>
+    <div class="toolbar">
+      <button id="mute" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-wave" d="M16 9c1.6 1.6 1.6 4.4 0 6m2.8-8.2a7.6 7.6 0 0 1 0 10.4"/><path class="sound-off" d="m16 9 5 6m0-6-5 6"/></svg>
+      </button>
+      <button id="pause" class="icon-button during-play" type="button" aria-label="Pause game">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12" stroke-width="3.4"/></svg>
+      </button>
+    </div>
+
+    <header class="hud during-play">
+      <div class="stage-chip"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="score-chip"><span>SCORE</span><strong id="score"></strong></div>
+      <div class="progress"><span id="progress-fill"></span></div>
+      <p id="board-note"></p>
+    </header>
+
+    <div class="tray-label during-play"><span>HARVEST TRAY</span><span id="tray-count"></span></div>
+    <div class="powers during-play" aria-label="Power-ups">
+      <button type="button" data-action="undo" title="Return the last tile and reverse its match">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5m-5-5h10a5 5 0 0 1 0 10h-3"/></svg><span>Undo</span><small></small>
+      </button>
+      <button type="button" data-action="pop_out" title="Move three tiles to the shelf">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15v5h14v-5m-7 1V4M7.5 8.5 12 4l4.5 4.5"/></svg><span>Pop-out</span><small></small>
+      </button>
+      <button type="button" data-action="shuffle" title="Rearrange the tiles on the board">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3c5 0 5 12 10 12h3m-3-3 3 3-3 3M4 18h3c5 0 5-12 10-12h3m-3-3 3 3-3 3"/></svg><span>Shuffle</span><small></small>
+      </button>
+    </div>
+
+    <section class="title-card" aria-labelledby="game-title">
+      <p class="eyebrow"><span></span> THE STRAWBERRY PATCH <span></span></p>
+      <h1 id="game-title">Tile Stack</h1>
+      <p class="challenge">Can you beat Lv.2?</p>
+      <p class="tagline">Pick exposed tiles. Match three of a kind.</p>
+      <label class="stage-picker"><span>STAGE</span><select id="stage-select" aria-label="Starting stage"></select></label>
+      <button class="primary" type="button" data-action="start">Play <span aria-hidden="true">▸</span></button>
+    </section>
+
+    <div class="modal-layer" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="result-seal" aria-hidden="true"></div>
+        <p class="eyebrow result-kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p class="result-copy"></p>
+        <div class="result-stats" hidden>
+          <div><span>STAGE SCORE</span><strong id="result-score"></strong></div>
+          <div><span>MOVES</span><strong id="result-moves"></strong></div>
+        </div>
+        <button class="primary result-primary" type="button"></button>
+        <button class="secondary result-rescue" type="button" hidden></button>
+        <div class="modal-links">
+          <button type="button" data-action="restart">Restart</button>
+          <button type="button" data-action="title">Stage select</button>
+        </div>
+      </section>
+    </div>
+    <p class="sr-only" id="announcement" aria-live="polite"></p>
+  </main>
+</body>
+</html>

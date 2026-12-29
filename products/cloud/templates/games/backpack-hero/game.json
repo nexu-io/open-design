@@ -1,0 +1,90 @@
+{
+  "id": "backpack-hero",
+  "title": "Backpack Hero",
+  "description": "Arrange and merge swords, bows, and daggers inside your grid backpack between waves, then unleash auto-battles across 15 escalating monster raids.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag weapons and extra bag slots into your backpack, merge matching weapons to level up, tap Refresh for new gear, and hit Battle to fight.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "背包英雄",
+      "description": "爆款格子背包合成肉鸽：每波战前自由摆放并合成升级剑、弓、匕首与扩容格，迎战 15 波怪物大军。",
+      "controls": "拖拽武器与背包格放入背包，拖到同级武器上合成进阶；点刷新换装备，点开战迎击波次敌人。"
+    },
+    "ja": {
+      "title": "バックパックヒーロー",
+      "description": "波に合わせてグリッドバックパックの中に剣、弓、短剣を配置・合成し、15波にわたる段階的に強くなるモンスターの襲撃に自動戦闘を仕掛けよう。",
+      "controls": "武器や追加のバッグスロットをバックパックにドラッグし、同じレベルの武器を合わせてレベルアップさせましょう。新しい装備には「Refresh」をタップし、「Battle」をタップして敵と戦いましょう。"
+    },
+    "ko": {
+      "title": "배낭 영웅",
+      "description": "전투 사이에 그리드 백팩 안에 있는 검, 활, 단검들을 자유롭게 배치하고 합성하여, 점점 강해지는 15차례의 몬스터 공격에 맞서 자동 전투를 펼치세요.",
+      "controls": "무기와 여분의 가방 슬롯을 배낭에 드래그하여 같은 등급의 무기와 합성하여 레벨업하세요. 새로운 장비를 얻으려면 ‘새로고침’을 누르고, 전투를 시작하려면 ‘배틀’을 클릭하세요."
+    },
+    "de": {
+      "title": "Rucksackheld",
+      "description": "Arrangiere und kombiniere Schwerter, Bögen und Dolche in deinem Gitterrucksack zwischen den Angriffswellen – und führe anschließend automatische Kämpfe in insgesamt 15 aufsteigenden Monsterangriffswellen.",
+      "controls": "Ziehen Sie Waffen sowie zusätzliche Taschenfächer in Ihren Rucksack, verschmelzen Sie passende Waffen miteinander, um aufzusteigen, tippen Sie auf „Aktualisieren“, um neue Ausrüstung zu erhalten, und klicken Sie auf „Kampf“, um gegen die Gegner anzutreten."
+    },
+    "fr": {
+      "title": "Héros du sac à dos",
+      "description": "Disposez et combinez épées, arcs et poignards dans votre sac à dos à grille entre chaque vague d’attaques, puis déclenchez des batailles automatiques face à 15 vagues successives de monstres de plus en plus féroces.",
+      "controls": "Faites glisser les armes et les emplacements de sac supplémentaires dans votre sac à dos, combinez des armes de même niveau pour progresser, appuyez sur « Rafraîchir » pour obtenir de nouveaux équipements, puis cliquez sur « Combat » pour engager l’adversaire."
+    },
+    "ru": {
+      "title": "Герой с рюкзаком",
+      "description": "Расставьте мечи, луки и кинжалы в своем решетчатом рюкзаке перед каждой волной нападений монстров, а затем вступите в автоматические бои против 15 усиливающихся волн противников.",
+      "controls": "Перетащите оружие и дополнительные слоты для сумки в свой рюкзак, объединяйте одинаковое оружие для получения более сильной версии; нажмите «Обновить», чтобы получить новое снаряжение, а затем выберите вариант «Бой», чтобы начать сражение."
+    },
+    "es": {
+      "title": "Héroe del Mochilón",
+      "description": "Organiza y combina espadas, arcos y dagas dentro de tu mochila de cuadrículas entre cada oleada de ataque, y luego lanza ataques automáticos contra 15 oleadas crecientes de monstruos.",
+      "controls": "Arrastra las armas y los espacios adicionales para bolsos hacia tu mochila; fusiona armas del mismo nivel para subir de nivel. Pulsa “Actualizar” para obtener nuevo equipo y, luego, selecciona “Batalla” para entrar en combate."
+    },
+    "pt-br": {
+      "title": "Herói do Mochilão",
+      "description": "Organize e combine espadas, arcos e adagas dentro de sua mochila com estrutura em grade entre as ondas de ataques, e então lance batalhas automáticas contra 15 ondas crescentes de monstros.",
+      "controls": "Arraste armas e espaços extras para o seu backpack, combine armas iguais para subir de nível, clique em “Atualizar” para obter novos equipamentos e clique em “Lutar” para entrar no combate."
+    },
+    "it": {
+      "title": "Eroe del zaino",
+      "description": "Disponi e fonde spade, archi e pugnali all’interno del tuo zaino a griglia tra un’onda d’attacco e l’altra, per poi lanciare battaglie automatiche contro 15 ondate sempre più violente di mostri.",
+      "controls": "Trascina le armi e gli spazi per gli oggetti nel tuo zaino, fonde le armi dello stesso livello per avanzare di livello, fai clic su “Rinfresca” per ottenere nuove attrezzature e premi “Battaglia” per iniziare a combattere."
+    },
+    "tr": {
+      "title": "Sırt Çantası Kahramanı",
+      "description": "Dalgalar arasında ızgara şeklindeki sırt çantanızın içinde kılıçları, yayları ve hançerleri yerleştirip birleştirin; ardından 15 farklı seviyede gerçekleşen canavar saldırılarında otomatik savaşlara hazırlanın.",
+      "controls": "Silahları ve ekstra çanta yuvalarını sırt çantanıza taşıyın, aynı seviyedeki silahları birleştirerek seviye atlayın; yeni ekipmanlar için “Yenile” seçeneğine tıklayın ve savaşmaya başlamak için “Savaş” butonuna basın."
+    }
+  },
+  "genreId": "roguelike",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-roguelike",
+    "mechanic-match-merge",
+    "mechanic-roguelike-td",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

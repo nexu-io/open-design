@@ -1,0 +1,89 @@
+{
+  "id": "ultimate-stress-box",
+  "title": "Ultimate Stress Relief",
+  "description": "Unwind with an ultra-satisfying collection of tactile sorting, popping, and neat-stacking mini-puzzles engineered for pure ASMR zen.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap and drag items to tidy, match, and clear every relaxing stress-relief puzzle stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "最强解压馆",
+      "description": "抖音超火强迫症福音最强解压馆：汇聚整理收纳、清爽消除与趣味解压挑战，每一声清脆反馈都超级治愈！",
+      "controls": "按关卡提示点击或拖动整理消除物品，享受极致丝滑的解压治愈体验。"
+    },
+    "ja": {
+      "title": "最強解圧館",
+      "description": "純粋なASMR効果を目的として開発された、触感を楽しめる分類ゲームやポップ音が出るミニパズル、整然と積む楽しみのあるゲームが揃った、非常に満足度の高いコレクションでリラックスしましょう。",
+      "controls": "アイテムをタップしてドラッグして整理し、マッチさせて、すべてのリラックスできるストレス解消パズルステージをクリアしましょう。"
+    },
+    "ko": {
+      "title": "최강 압축 해제관",
+      "description": "촉각적인 분류, 터뜨리기, 깔끔하게 쌓기 등의 미니 퍼즐로 완벽한 ASMR 경험을 만끽하세요.",
+      "controls": "아이템을 탭하고 드래그하여 정리하고 매칭시켜 모든 편안한 스트레스 해소 퍼즐 스테이지를 클리어하세요."
+    },
+    "de": {
+      "title": "Die stärkste Entpackungsstätte",
+      "description": "Entspannen Sie sich mit einer ultrazufriedenstellenden Sammlung an taktilen Sortier-, Knall- und Aufbewahrungsminipuzzles, die speziell für ein reines ASMR-Erlebnis entwickelt wurden.",
+      "controls": "Tippen und ziehen Sie Gegenstände, um sie zu ordnen, abzustimmen und in jeder entspannenden, stresslindernden Puzzelstufe zu beseitigen."
+    },
+    "fr": {
+      "title": "La plus puissante salle de décompression",
+      "description": "Détendez-vous avec une collection ultra-satisfaisante de mini-puzzles tactiles qui vous feront trier, faire sauter des objets et les empiler soigneusement, conçus spécialement pour vous apporter un véritable sentiment de sérénité et de relaxation.",
+      "controls": "Cliquez et faites glisser les objets pour les organiser, les associer et les éliminer, et profitez d'une expérience de résolution de puzzles relaxante et réellement apaisante."
+    },
+    "ru": {
+      "title": "Самая мощная комната для расслабления",
+      "description": "Расслабьтесь с помощью удивительно увлекательной коллекции мини-головоломок, предназначенных для тактильных действий, щелчков и аккуратной укладки предметов – всё это создано специально для достижения состояния глубокого расслабления и умиротворения.",
+      "controls": "Нажимайте и перетаскивайте предметы, чтобы упорядочить их, совместить по цвету или другим критериям и очистить каждый уровень этой расслабляющей головоломки, помогающей снять стресс."
+    },
+    "es": {
+      "title": "La sala de descompresión más poderosa",
+      "description": "Relájese con una colección de minijuegos táctiles que ofrecen una experiencia de clasificación, detonación y apilamiento ordenado, diseñados exclusivamente para proporcionar un estado de relajación y armonía mental.",
+      "controls": "Toca y arrastra los objetos para organizarlos, emparejarlos y eliminarlos en cada nivel de este relajante juego de puzles que te ayuda a aliviar el estrés."
+    },
+    "pt-br": {
+      "title": "O Melhor Salão de Descompressão",
+      "description": "Relaxe com uma coleção super satisfatória de minijogos que envolvem classificação tátil, estouramentos e empilhamento ordenado, todos desenvolvidos especialmente para proporcionar uma sensação de paz e tranquilidade, ao estilo do ASMR.",
+      "controls": "Toque e arraste os itens para organizar, combinar e limpar todas as fases desse relaxante quebra-cabeças para aliviar o estresse."
+    },
+    "it": {
+      "title": "Il più potente negozio di decompressione",
+      "description": "Rilassati con una collezione di minigiochi tattili pensati apposta per offrire un vero e proprio stato di tranquillità e benessere mentale: giochi di ordinamento, di manipolazione di oggetti e di impilamento preciso, progettati esclusivamente per favorire questo stato di relax.",
+      "controls": "Tocca e trascina gli oggetti per sistemarli, abbinarli e eliminare tutti gli elementi presenti in ogni livello di questo rilassante gioco per alleviare lo stress."
+    },
+    "tr": {
+      "title": "En Güçlü Sıkıştırma Çözüm Merkezi",
+      "description": "Saf ASMR zihniyeti için tasarlanmış, dokunmatik şekilde sıralama, patlatma ve düzenli bir şekilde istifleme özelliklerine sahip bu mini bulmacalarla rahatlayın.",
+      "controls": "Her bir rahatlatıcı ve stres azaltıcı bulmaca aşamasında, eşyaları tıklayıp sürükleyerek düzenleyin, eşleştirin ve temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

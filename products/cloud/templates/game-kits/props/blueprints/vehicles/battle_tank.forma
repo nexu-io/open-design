@@ -1,0 +1,47 @@
+# @title: Armored Battle Tank
+# @desc: Sloped-armor sci-fi tank with armored tread pods, independent turret_head node, and muzzle brake
+# @movable: turret_head
+# @param barrel_len = 2.05 | 1.4..2.8 | Main cannon length (m)
+# @param hull_w = 1.95 | 1.6..2.4 | Main hull width (m)
+barrel_len = 2.05
+hull_w = 1.95
+
+# Sloped armored lower + upper hull
+hull = loft([
+  (0.24, [(-1.85, -hull_w*0.44), (1.75, -hull_w*0.44), (1.75, hull_w*0.44), (-1.85, hull_w*0.44)]),
+  (0.64, [(-1.95, -hull_w*0.50), (2.05, -hull_w*0.50), (2.05, hull_w*0.50), (-1.95, hull_w*0.50)]),
+  (0.96, [(-1.72, -hull_w*0.42), (1.45, -hull_w*0.42), (1.45, hull_w*0.42), (-1.72, hull_w*0.42)])
+]) | bevel("top_rim", 0.04)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.35, roughness=0.38)
+
+# Left + right armored track sponsons with rounded ends
+_track = extrude2d([(-1.75, 0.0), (1.75, 0.0), (2.05, 0.32), (1.85, 0.72), (-1.85, 0.72), (-2.05, 0.32)], -0.30, 0.30) | rot(90, 0, 0) | align_z0(0)
+tracks = (_track | move(0, -hull_w*0.56, 0)) | add(_track | move(0, hull_w*0.56, 0))
+  | mat("secondary", color=(0.26, 0.30, 0.38), metallic=0.55, roughness=0.52)
+
+# Independent rotating turret_head (centered at x=0, y=0 for direct Y-yaw rotation in Three.js!)
+_turret_body = loft([
+  (0.96, [(-0.98, -0.76), (0.88, -0.68), (0.88, 0.68), (-0.98, 0.76)]),
+  (1.48, [(-0.82, -0.58), (0.64, -0.50), (0.64, 0.50), (-0.82, 0.58)])
+]) | bevel("top_rim", 0.05)
+_hatch = cyl(0.28, 0.14, segs=12) | bevel("top_rim", 0.03) | move(-0.28, 0.24, 1.54)
+_barrel = pipe(0.11, 0.068, barrel_len) | rot(0, 90, 0) | move(0.75 + barrel_len*0.5, 0, 1.24)
+_muzzle = box(0.32, 0.28, 0.24) | bevel("vertical", 0.04) | cut(cyl(0.08, 0.40, segs=12, axis=x)) | move(0.75 + barrel_len, 0, 1.24)
+turret_head = _turret_body | add(_hatch) | add(_barrel) | add(_muzzle)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.35, roughness=0.38)
+
+# Side skirt armor accents + reactive plates
+armor_accent = (box(2.85, 0.10, 0.26) | bevel("top_rim", 0.03) | move(-0.05, -hull_w*0.72, 0.56))
+  | add(box(2.85, 0.10, 0.26) | bevel("top_rim", 0.03) | move(-0.05, hull_w*0.72, 0.56))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.25, roughness=0.36)
+
+# Rear radiator vents & metal trim
+trim_parts = (box(0.55, 0.95, 0.10) | move(-1.25, 0, 0.98))
+  | add(cyl(0.14, 0.10, segs=12) | move(0.22, -0.28, 1.50))
+  | mat("trim", color=(0.20, 0.23, 0.28), metallic=0.82, roughness=0.30)
+
+# Headlights & optic sensor core
+optics = (box(0.08, 0.24, 0.10) | move(1.98, -0.52, 0.72))
+  | add(box(0.08, 0.24, 0.10) | move(1.98, 0.52, 0.72))
+  | add(box(0.10, 0.22, 0.10) | move(0.78, 0.34, 1.38))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

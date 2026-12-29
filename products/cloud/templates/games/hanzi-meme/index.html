@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142a25">
+  <title>Ink &amp; Riddle · 汉字找梗</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="汉字找梗">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <section id="title-screen" class="layer title-screen" aria-labelledby="title">
+      <div class="masthead"><span class="seal">墨</span><span>墨间谜卷<small>THE INK SCROLL</small></span></div>
+      <div class="title-copy">
+        <div class="ornament">十 幅 字 谜</div>
+        <h1 id="title" lang="en">Ink <i>&amp;</i> Riddle</h1>
+        <p class="subtitle">汉 字 找 梗</p>
+        <p class="tagline">一字一景，落笔见谜。</p>
+      </div>
+      <div class="title-actions">
+        <button id="start" class="primary" type="button"><span>展开谜卷</span><small lang="en">PLAY</small></button>
+        <label class="chapter-picker"><span>选关</span><select id="stage" aria-label="选择关卡"></select></label>
+      </div>
+    </section>
+    <section class="layer game-screen" id="game-screen" aria-label="关卡" hidden>
+      <header class="hud">
+        <div class="hud-chapter"><span class="seal" id="seal">竹</span><span><small>谜卷进度</small><strong id="progress"></strong></span></div>
+        <div class="hud-score"><small>墨分</small><strong id="score"></strong></div>
+      </header>
+      <div class="clue">
+        <p id="chapter" class="ornament"></p>
+        <h2 id="level-title"></h2>
+        <p id="clue"></p>
+      </div>
+      <div id="board-controls" class="board-controls" role="group" aria-label="谜题操作"></div>
+      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+      <footer class="game-footer">
+        <button type="button" id="hint" class="quiet">提示</button>
+        <div id="ink-meter" class="ink-meter" role="meter" aria-label="剩余墨滴" aria-valuemin="0"></div>
+        <button type="button" id="pause" class="quiet">暂停</button>
+      </footer>
+    </section>
+    <button id="sound" class="quiet sound" type="button" aria-label="静音" aria-pressed="false">音效<span>开</span></button>
+    <div id="overlay" class="layer veil" hidden>
+      <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <span class="seal panel-seal" id="panel-seal"></span>
+        <h2 id="panel-title"></h2>
+        <p id="panel-copy"></p>
+        <button id="panel-primary" class="primary" type="button"></button>
+        <button id="panel-menu" class="quiet" type="button">回到卷首</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

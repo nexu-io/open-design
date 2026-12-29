@@ -1,0 +1,80 @@
+{
+  "id": "circle-word",
+  "title": "Circle Word",
+  "description": "Circle Word is a fast word-spotting puzzle with letters arranged in a ring. Swipe through the circle to connect letters and spell words of three to six letters before time runs out. Every correct word adds to your score, so scan the ring quickly and find as many hidden words as you can.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/80b704a3014d32066ce29993ead32ac4764de623b3f1872ddbac13e4894fefeb",
+  "entry": "index.html",
+  "controls": "Swipe across the letter ring to connect words and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "圆环拼词",
+      "description": "《圆环拼词》是一款节奏明快的拼词益智游戏，字母排列成一个圆环。在倒计时结束前滑动连接圆环上的字母，拼出 3 到 6 个字母的单词即可得分。快擦亮眼睛扫视圆环，尽可能多地找出隐藏单词吧。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "サークル・ワード",
+      "description": "リング状に並んだ文字をなぞって単語を作るスピード感あふれるワードパズル。制限時間内に3〜6文字の英単語を素早く見つけ出し、次々とスコアを伸ばしましょう。",
+      "controls": "文字の輪をスワイプまたはドラッグでつないで単語を作り、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "서클 워드",
+      "description": "원형으로 배치된 글자를 이어 단어를 완성하는 스피드 단어 퍼즐입니다. 제한 시간이 끝나기 전에 3~6글자 단어를 빠르게 찾아 점수를 쌓아 보세요.",
+      "controls": "글자 고리를 드래그하거나 스와이프해 단어를 연결하고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Circle Word",
+      "description": "Ein rasantes Worträtsel mit im Kreis angeordneten Buchstaben. Wische über den Ring, um Wörter mit drei bis sechs Buchstaben zu verbinden, bevor die Zeit abläuft, und finde so viele versteckte Begriffe wie möglich.",
+      "controls": "Über die Buchstaben im Kreis wischen oder ziehen, um Wörter zu bilden, und den Spielhinweisen folgen."
+    },
+    "fr": {
+      "title": "Circle Word",
+      "description": "Un jeu de lettres rapide où les lettres sont disposées en cercle. Reliez-les d'un glissement pour former des mots de trois à six lettres avant la fin du chrono et dénichez un maximum de mots cachés.",
+      "controls": "Glissez sur le cercle de lettres pour former des mots et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Круг слов",
+      "description": "Динамичная словесная головоломка, где буквы выстроены в кольцо. Проводите линию через буквы, составляя слова из трёх–шести букв до истечения времени, и находите как можно больше скрытых слов.",
+      "controls": "Проводите по кругу букв, чтобы составлять слова, и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Circle Word",
+      "description": "Un ágil pasatiempo de palabras con las letras dispuestas en anillo. Desliza el dedo para conectar letras y formar palabras de tres a seis letras antes de que se agote el tiempo.",
+      "controls": "Desliza por el círculo de letras para formar palabras y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Circle Word",
+      "description": "Um quebra-cabeça rápido de palavras com letras dispostas em círculo. Deslize para ligar as letras e formar palavras de três a seis letras antes que o tempo acabe.",
+      "controls": "Deslize pelo círculo de letras para formar palavras e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Circle Word",
+      "description": "Un veloce gioco di parole in cui le lettere sono disposte ad anello. Scorri sul cerchio per collegarle e formare parole da tre a sei lettere prima che scada il tempo.",
+      "controls": "Scorri lungo l'anello di lettere per formare parole e segui le istruzioni a schermo."
+    },
+    "tr": {
+      "title": "Circle Word",
+      "description": "Halka şeklinde dizilmiş harflerle oynanan hızlı bir kelime bulmacası. Süre dolmadan parmağını kaydırarak üç ila altı harfli kelimeler oluştur ve gizli kelimelerin tamamını bul.",
+      "controls": "Kelime oluşturmak için harf halkası üzerinde kaydır ve oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

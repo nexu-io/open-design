@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "zuma-marble-blast",
+    "title": "Zuma Marble Blast"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6592e0a10ffe36f97861777c11240fac965169205d97f5d7296b64d2c0651522"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6b5e3669f2d4d25629714af98419e674cca9d3bc06e576196c9ac7da0079ac91"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00779f08d74b6b83e574d5081449acb8e7fa132941dde3cffc3e29c02e0d1b1a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b028ed16ffe85bf48c24d73cefc18f8f6f64c2854682b940d623e061cbc0d7b8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "987af61a58b094532099c4ac26839957a9ef865be004659db072bc7d063e90be"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3d0b8c06f8b9f77a964032e42420e62c0d5abbac85e97320b9cf60f317d63a36"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3f48023a17c1fad4ba31834febb1732164b32936e306ae0d96773f45497f3fe"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4bb5856f593bc5052cfac020ad1c29bb71bcffa948e9c3f6eb2083d6dd9052d2"
+    }
+  ]
+}

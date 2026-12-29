@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "planet-knife-battle",
+    "title": "Planet Knife Battle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "200185e31669bb5d63983d3929a233c48507d3f810839d50fb58b8f80778a7ca"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b4e0a55afc87ebee89c34d4238eddc7fe26a0bf2fdef26bdcfeaf1c920fc211c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc37848cf2032fd4dd3d6ba9e1fd40a966f698040dc55c432d487ea4222cf92e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "85b382828572e010d0ff14d421a4565f39b1c8c67d7e76fe3b2254cee3626c08"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "229f0b9d4e012ad5c16edd873614b96b76359e56803f965aaeadfbbe919eb5c7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b065470afd08b227ccca8b03043db4cf6fe002bc7eabd3ece2ae6c20bac9aa5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "505fe7c1e91356ce6c4403b9f34382dd0916451e47c25af0f6c8dc0ee22caa76"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c3a4a56eedd2c2624134034023c21aa66651d1ea749a6464a738c47191ca8cb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "befd49e27b873d474560a44268823041fe1c2798cc299cc1d6c1065c8acd76c0"
+    }
+  ]
+}

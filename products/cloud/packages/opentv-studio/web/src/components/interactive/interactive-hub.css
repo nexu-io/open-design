@@ -1,0 +1,247 @@
+.otv-home-main:has(.otv-ig-hub) {
+  padding-block-start: 0;
+  padding-inline: 0;
+}
+
+.otv-home-container:has(.otv-ig-hub) {
+  max-width: none;
+}
+
+.otv-ig-hub {
+  --ig-gutter: var(--od-space-28);
+  flex: 1;
+  container: ig-hub / inline-size;
+  padding-inline: var(--ig-gutter);
+}
+
+@media (max-width: 720px) {
+  .otv-ig-hub {
+    --ig-gutter: var(--od-space-14);
+  }
+}
+
+.otv-ig-composer {
+  margin-block: var(--od-space-24) var(--od-space-32);
+}
+
+.otv-ig-composer .otv-source-text textarea {
+  max-height: 16em;
+}
+
+.otv-ig-composer .otv-composer-controls {
+  flex-wrap: wrap;
+  color: var(--otv-text-2);
+}
+
+.otv-ig-hub-body {
+  max-width: 1200px;
+  width: 100%;
+  margin-inline: auto;
+  padding-bottom: var(--od-space-32);
+  display: grid;
+  gap: var(--od-space-24);
+}
+
+.otv-ig-card h3 {
+  font-size: var(--od-text-md);
+  font-weight: 600;
+}
+
+.otv-ig-card :is(p, small, article > span),
+.otv-ig-trace-row small {
+  color: var(--otv-text-2);
+}
+
+.otv-ig-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--od-space-10);
+  padding: var(--od-space-8) var(--od-space-10);
+  border: 1px solid var(--otv-border-subtle);
+  border-radius: var(--otv-radius-lg);
+  background: var(--otv-surface-1);
+}
+
+.otv-ig-filter-controls {
+  margin-inline-start: auto;
+}
+
+.otv-ig-topology-card,
+.otv-ig-templates article > div:has(> svg) {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--otv-radius-md);
+  border: 1px solid var(--otv-border-subtle);
+  background: var(--otv-preview-dark-bg);
+}
+
+.otv-ig-topology-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.94;
+  transform: scale(1.01);
+  transition: transform 280ms ease, opacity 220ms ease, filter 220ms ease;
+}
+
+.otv-ig-topology-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--otv-stage-hud-bg) 0%, transparent 46%, transparent 100%);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.otv-ig-topology-hover-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 85% 88%, color-mix(in srgb, var(--otv-gold) 15%, transparent), transparent 65%),
+    linear-gradient(155deg, var(--otv-stage-hud-bg), var(--otv-preview-dark-bg));
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+.otv-ig-topology-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--od-space-6);
+  padding: var(--od-space-10);
+}
+
+.otv-ig-topology-graph {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--od-space-40) var(--od-space-12) var(--od-space-12);
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 220ms ease, transform 220ms ease;
+  pointer-events: none;
+}
+
+:is(.otv-ig-card, .otv-ig-topology-card):is(:hover, :focus-within) .otv-ig-topology-bg {
+  opacity: 0.42;
+  transform: scale(1.06);
+  filter: blur(1.5px);
+}
+
+:is(.otv-ig-card, .otv-ig-topology-card):is(:hover, :focus-within) .otv-ig-topology-hover-scrim,
+.otv-ig-topology-card--no-cover .otv-ig-topology-hover-scrim {
+  opacity: 0.84;
+}
+
+:is(.otv-ig-card, .otv-ig-topology-card):is(:hover, :focus-within) .otv-ig-topology-graph,
+.otv-ig-topology-card--no-cover .otv-ig-topology-graph {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otv-ig-topology-bg,
+  .otv-ig-topology-hover-scrim,
+  .otv-ig-topology-graph {
+    transition: none;
+  }
+}
+
+.otv-ig-templates article {
+  grid-template-rows: auto auto 1fr auto auto;
+  box-shadow: var(--otv-shadow-sm);
+}
+
+.otv-ig-templates article > p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.otv-ig-templates small {
+  color: var(--otv-success);
+}
+
+@container ig-hub (max-width: 480px) {
+  .otv-ig-templates button {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--otv-control-h);
+    white-space: normal;
+  }
+
+}
+
+.otv-recent-with-actions {
+  position: relative;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.otv-recent-with-actions button.otv-recent-project {
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: none;
+}
+
+.otv-film-menu {
+  position: absolute;
+  top: var(--od-space-6);
+  right: var(--od-space-6);
+  border-radius: 50%;
+  background: var(--otv-overlay);
+  color: var(--od-neutral-n0);
+}
+
+.otv-film-menu button {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .otv-recent-with-actions:not(:hover, :focus-within) .otv-film-menu {
+    opacity: 0;
+  }
+}
+
+.otv-recent-projects[data-expanded] {
+  grid-column: 1 / -1;
+}
+
+.otv-recent-projects[data-expanded] .otv-recent-track {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+  grid-auto-rows: clamp(116px, 13cqi, 144px);
+}
+
+.otv-home-hero-grid:has(.otv-recent-projects[data-expanded]) {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+
+.otv-ig-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-6);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.otv-ig-script-summary {
+  display: grid;
+  gap: var(--od-space-6);
+  padding: var(--od-space-10) var(--od-space-12);
+  border-radius: var(--otv-radius-md);
+  background: var(--otv-inset);
+  color: var(--otv-text-2);
+  overflow-wrap: anywhere;
+}

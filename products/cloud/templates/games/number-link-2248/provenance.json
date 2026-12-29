@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "number-link-2248",
+    "title": "Number Link 2248"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "5c9994a81151d49c4e49bc71bc638267ffdef15a727ec87e34ebca5f5eca1856"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "166db6cc4c8f3f12387f6b220b589797e69f1c81181bf2ca205cbbf7f66ccf8f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0da56f12e3a2fca7efcc6a0e15f222c09fc513b305f48160f4aa5ecaec8fab4d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5f107affc6462859217c687ebb4d08f27a84252590e23acbaa983ebce7a699c8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ede7a6a1b2f16fe71c5c386ed7827aee8a0e478a70dbdc34280c2670fb815c48"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cc50600294fc94805f7bdffc7c58ba0c6f973dc2f8164b212e6c540d91b2c0a4"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5559c70ca03e0ef78022c6541774b89d9373655f71c9e6f90a2063d611a2d63e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a4c5400dbd0fcedd9b90c6a3dcccc31a07b7d191cfb7474f9b8efd74b575d0c7"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "big-hero-squad",
+  "title": "Big Hero Squad",
+  "description": "Assemble a futuristic team of super-powered heroes—unleash energy beams and shield bursts against relentless robotic invaders.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "cyberpunk",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to move your hero squad, auto-fire plasma blasts, and trigger ultimate abilities.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "超能英雄战队",
+      "description": "科幻热血动作超能英雄战队：集结高科技超能战士联手释放能量光束，粉碎机械军团入侵守护未来都市！",
+      "controls": "拖动控制超能英雄走位走射，积满能量释放大招消灭一波波机械敌人。"
+    },
+    "ja": {
+      "title": "スーパーヒーローチーム",
+      "description": "未来感あふれる超能力ヒーローチームを結成し、容赦ないロボット侵略者たちに対してエネルギービームやシールドバーストで立ち向かおう。",
+      "controls": "ヒーローチームをドラッグして移動させ、プラズマ攻撃を自動で発射し、ウルトィメートブ能力を発動しましょう。"
+    },
+    "ko": {
+      "title": "슈퍼히어로 스쿼드",
+      "description": "미래지향적인 초능력 영웅들로 팀을 구성하여, 끊임없이 공격해 오는 로봇 침략자들에 맞서 에너지 빔과 보호막을 발사하세요!",
+      "controls": "영웅 팀을 이동시키려면 드래그하세요. 플라즈마 공격은 자동으로 발사되며, 충분한 에너지가 모이면 궁극기를 사용해 기계 적들을 일제히 제거할 수 있습니다."
+    },
+    "de": {
+      "title": "Superhelden-Team",
+      "description": "Bilde ein futuristisches Team superkräftiger Helden – setze Energiestrahlen und Schutzschildblitze ein, um die erbarmungslosen Roboterinvasoren zu besiegen.",
+      "controls": "Ziehen Sie, um Ihre Superhelden-Truppe zu bewegen, feuern Sie automatisch Plasmablitze ab und aktivieren Sie Ihre ultimativen Fähigkeiten."
+    },
+    "fr": {
+      "title": "Équipe des Héros Supers",
+      "description": "Assemblez une équipe futuriste de héros surpuissants : libérez des rayons d’énergie et des boules de protection pour repousser les invasions incessantes des robots.",
+      "controls": "Faites glisser votre équipe de héros pour les déplacer, lancez des décharges de plasma en automatique et activez vos capacités ultimes."
+    },
+    "ru": {
+      "title": "Команда супергероев",
+      "description": "Соберите футуристическую команду супергероев и использовайте энергетические лучи и защитные щиты, чтобы противостоять неумолимым роботизированным захватчикам.",
+      "controls": "Перетаскивайте, чтобы перемещать свою команду супергероев, автоматически стреляйте плазменными залпами и активируйте уникальные способности."
+    },
+    "es": {
+      "title": "Equipo de Héroes Superpoderosos",
+      "description": "Reúne a un equipo futurista de héroes con superpoderes: libera haces de energía y disparos de escudo contra los invasores robóticos implacables.",
+      "controls": "Arrastra para mover a tu escuadrón de héroes, dispara automáticamente los rayos de plasma y activa las habilidades definitivas."
+    },
+    "pt-br": {
+      "title": "Esquadrão de Heróis Superpoderosos",
+      "description": "Monte uma equipe futurista de heróis superpoderosos: libere feixes de energia e rajadas de escudos contra invasores robóticos implacáveis.",
+      "controls": "Arraste para mover sua equipe de heróis, dispare automaticamente rajadas de plasma e ative as habilidades especiais."
+    },
+    "it": {
+      "title": "Super Hero Squad",
+      "description": "Raccogli un team futuristico di eroi dotati di superpoteri: utilizza fasci di energia e scariche protettive per contrastare gli invasori robotici spietati.",
+      "controls": "Trascina per muovere la tua squadra di eroi, spara automaticamente raffiche di plasma e attiva le abilità speciali per eliminare i nemici."
+    },
+    "tr": {
+      "title": "Süper Kahraman Takımı",
+      "description": "Fütüristik bir süper kahraman takımı kurun; amansız robot istilacılara karşı enerji ışınları ve kalkan saldırılarıyla karşılık verin.",
+      "controls": "Kahraman takımınızı hareket ettirmek için sürükleyin, plazma saldırılarını otomatik olarak gerçekleştirin ve nihai yeteneklerinizi kullanın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

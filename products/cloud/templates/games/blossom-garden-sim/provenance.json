@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "blossom-garden-sim",
+    "title": "Blossom Garden Sim"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "149081a0a7950b0e86d5f21c986d6acaf94660640342b31fb647bbbecff4566a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "88ab7ea41fcf26baf7c77275b953ad963ebc115ee8b7eeb0432790f190215d6d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "217b1f89e462050d730b389da548b70f6956aa51b584877e68f03a6524a5bc06"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbb77a7005719402236573b5bf89f93d86a52e416d66ce91ebeaf106978cd7aa"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "faf65669d3855cc14c2cb203580cb5b47e8b7ba544a8baf97d647866cc302f27"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "27df7973d5b175ebaf05e870e9e76282671b64839b02bfd10acc1ead5efaa5f5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a891429503bfa293521d0aca5d23780c7e5531a8fc0744fa93fcd8c1eafb06bb"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e507634a075a084adc2cc9ccdd624e22624e59a5e57228248cea0d4852a3f0f8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c458032921ef3aee738f2d30bf1434b12c3e0347dbdd9f52d85d84af29f13d0"
+    }
+  ]
+}

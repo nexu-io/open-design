@@ -1,0 +1,87 @@
+{
+  "id": "save-the-pets",
+  "title": "Save the Pets",
+  "description": "Pull pins, clear blockers, and solve clever stage contraptions to rescue puppies, kittens, and cute critters before danger strikes.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or slide pins and obstacles in the right sequence to guide pets safely to the exit.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "救救萌宠",
+      "description": "治愈系 3D 解谜救救萌宠：仔细观察机关顺序，拉动障碍化解岩浆与陷阱，把可爱的小猫小狗全部平安救出！",
+      "controls": "按正确顺序点击或滑动机关挡板，化解危险把小动物们安全送到终点。"
+    },
+    "ja": {
+      "title": "モモたちを救って",
+      "description": "ピンを引いたり、障害物を取り除いたり、巧妙に仕掛けられたステージの仕組みを解いたりして、危険が及ぶ前に子犬や子猫、その他のかわいい生き物たちを救出しよう！",
+      "controls": "正しい順番でピンや障害物をタップまたはスワイプして、ペットたちを安全に出口まで導いてください。"
+    },
+    "ko": {
+      "title": "귀여운 애완동물들을 구해주세요",
+      "description": "핀을 당겨 장애물을 제거하고 영리한 스테이지 기믹들을 해결하여 위험이 닥치기 전에 강아지들과 고양이들, 그리고 귀여운 생명체들을 모두 구해내세요!",
+      "controls": "올바른 순서대로 핀과 장애물을 탭하거나 슬라이드하여 작은 동물들이 안전하게 출구까지 도착하도록 도와주세요."
+    },
+    "de": {
+      "title": "Rette die niedlichen Tiere",
+      "description": "Ziehe Hebel, entferne Hindernisse und löse raffinierte Mechanismen der Level, um Welpen, Kätzchen und andere niedliche Tiere vor dem Eintreten der Gefahr zu retten!",
+      "controls": "Tippen oder schieben Sie die Stifte und Hindernisse in der richtigen Reihenfolge, um die Tiere sicher zum Ausgang zu führen."
+    },
+    "fr": {
+      "title": "Sauvez les animaux mignons",
+      "description": "Retirez les pinces, éliminez les obstacles et résolvez les ingénieuses mécaniques des niveaux pour sauver les chiots, les chatons et ces adorables petites bêtes avant que le danger ne frappe.",
+      "controls": "Cliquez ou faites glisser les barrières et les obstacles dans le bon ordre pour guider les animaux en sécurité vers la sortie."
+    },
+    "ru": {
+      "title": "Спасите милых питомцев",
+      "description": "Отодвигайте блокирующие предметы, устраняйте препятствия и решайте умные механизмы на уровнях, чтобы спасти щенков, котят и других милых существ, прежде чем наступит опасность.",
+      "controls": "Нажимайте или проводите пиньяны и препятствия в правильном порядке, чтобы безопасно направить домашних животных к выходу."
+    },
+    "es": {
+      "title": "Salva a los animales adorables",
+      "description": "Retira los pasadores, elimina los obstáculos y resuelve las ingeniosas trampas de cada nivel para salvar a los cachorros, gatitos y otros animalitos adorables antes de que llegue el peligro.",
+      "controls": "Haga clic o deslice las barreras y los obstáculos en el orden correcto para guiar a los animales de manera segura hasta la salida."
+    },
+    "pt-br": {
+      "title": "Salve os Bichinhos Fofos",
+      "description": "Retire os pinos de fixação, elimine os obstáculos e resolva as engenhosas armadilhas de cada fase para salvar os filhotes de cachorro, gato e outros animais fofos antes que o perigo chegue.",
+      "controls": "Toque ou deslize as peças e os obstáculos na sequência correta para guiar os animais de estimação com segurança até a saída."
+    },
+    "it": {
+      "title": "Salva gli animali carini",
+      "description": "Tira i ganci, rimuovi gli ostacoli e risolvi gli ingegnosi meccanismi presenti nei livelli per salvare cuccioli di cane e gatto, nonché altri adorabili animali, prima che arrivi il pericolo.",
+      "controls": "Tocca o sposta le barriere e gli ostacoli nella sequenza corretta per guidare gli animali in sicurezza verso l’uscita."
+    },
+    "tr": {
+      "title": "Sevimli Hayvanları Kurtarın",
+      "description": "Tehlike gelmeden önce pull pin’leri kullanın, engelleri kaldırın ve zekice tasarlanmış mekanik düzenekleri çözerek yavru köpekleri, yavru kedileri ve sevimli hayvanları kurtarın!",
+      "controls": "Evcil hayvanları güvenli bir şekilde çıkışa ulaştırmak için pimleri ve engelleri doğru sırayla tıklayın veya kaydırın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

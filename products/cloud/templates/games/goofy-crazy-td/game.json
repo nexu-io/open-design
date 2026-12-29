@@ -1,0 +1,89 @@
+{
+  "id": "goofy-crazy-td",
+  "title": "Goofy Crazy TD",
+  "description": "Place wacky cartoon turrets along winding lanes and unleash absurdly powerful combos to send waves of goofy invaders flying.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap lane slots to deploy and upgrade quirky defense towers, merge firepower, and trigger special skills against incoming waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "憨憨疯狂塔防",
+      "description": "魔性搞笑卡通塔防：在弯道沿线排满脑洞炮塔与奇葩机关，花式升级打得蠢萌怪兽满天乱飞！",
+      "controls": "点击地图塔位建造并升级防御塔，合理组合火力与技能拦截全部怪物波次。"
+    },
+    "ja": {
+      "title": "ハンハンクレイジータワーディフェンス",
+      "description": "曲がりくねった道沿いに変わったカートゥーン風の砲塔を配置し、信じられないほど強力な連携攻撃で、バカげた侵略者たちを次々と吹き飛ばそう！",
+      "controls": "レーンのスロットをタップして個性的な防御塔を配置・アップグレードし、火力を効果的に組み合わせて襲来するモンスター波を迎え撃とう。"
+    },
+    "ko": {
+      "title": "바보 같은 미친 타워 방어",
+      "description": "구불구불한 길목에 기이한 캐릭터 터렛들을 배치하고, 말도 안 되게 강력한 연계 공격으로 바보 같은 침략자들을 하늘 위로 날려버리세요!",
+      "controls": "레인 슬롯을 탭하여 독특한 방어탑을 배치하고 업그레이드하여 화력을 효과적으로 조합하고, 다가오는 몬스터 물결에 맞서 특수 스킬을 사용하세요."
+    },
+    "de": {
+      "title": "Dummkopf-Wahnsinnige Türmeverteidigung",
+      "description": "Platzieren Sie verrückte Cartoon-Türme entlang der gewundenen Pfade und setzen Sie absurde, übermächtige Kombinationen ein, um Wellen nach Wellen von albernen Eindringlingen in die Luft zu schießen!",
+      "controls": "Tippen Sie auf die entsprechenden Felder auf der Karte, um seltsame Verteidigungstürme zu errichten und aufzurüsten, die Feuerkraft geschickt zu kombinieren und spezielle Fähigkeiten gegen heranrückende Monsterwellen einzusetzen."
+    },
+    "fr": {
+      "title": "La défense de tour folle et naïve",
+      "description": "Disposez de tourelles de dessins animés loufoques le long des pistes sinueuses et déclenchez des combinaisons incroyablement puissantes pour envoyer des vagues d’envahisseurs ridicules voler dans tous les sens !",
+      "controls": "Cliquez sur les emplacements de la carte pour construire et améliorer les tours de défense originales, combinez judicieusement les attaques et les compétences pour repousser toutes les vagues d’ennemis."
+    },
+    "ru": {
+      "title": "Тупой сумасшедший танкодром",
+      "description": "Расставьте экстравагантные мультяшные башни вдоль извилистых дорожек и используйте невероятно мощные комбинации атак, чтобы отправлять волны смешных захватчиков в полет!",
+      "controls": "Нажимайте на слоты на карте, чтобы разместить и улучшить необычные оборонительные башни, комбинируйте огневую мощь и использовайте специальные способности для противостояния приближающимся волнам монстров."
+    },
+    "es": {
+      "title": "Defensa de Torres Loco y Tonto",
+      "description": "Coloca torretas de dibujos animados estrafalarias a lo largo de los caminos sinuosos y desata combos absurdamente poderosos para hacer que olas de invasores ridículos vuelen por todas partes.",
+      "controls": "Haz clic en las casillas de la línea de ataque para desplegar y mejorar las torres de defensa, combine de manera estratégica el poder de fuego y las habilidades especiales para detener todas las oleadas de enemigos."
+    },
+    "pt-br": {
+      "title": "Defesa de Torres Louca e Engraçada",
+      "description": "Disponha torres de desenho animado estranhas ao longo das trilhas sinuosas e libere combinações absurdamente poderosas para fazer com que ondas de invasores ridículos voem para todos os lados.",
+      "controls": "Clique nas posições do mapa para construir e atualizar as torres de defesa, combine adequadamente o poder de fogo e as habilidades especiais para interceptar todas as ondas de monstros."
+    },
+    "it": {
+      "title": "Idioti Folli in Difesa delle Torri",
+      "description": "Disponi torrette cartoonesche stravaganti lungo i percorsi tortuosi e attiva combinazioni incredibilmente potenti per far volare via ondate di invasori ridicoli.",
+      "controls": "Tocca le posizioni sulla mappa per posizionare e potenziare le strane torri difensive, combinare al meglio le loro capacità offensive e attivare le abilità speciali per contrastare le ondate di mostri in arrivo."
+    },
+    "tr": {
+      "title": "Aptalca Çılgın Kule Savunması",
+      "description": "Kıvrımlı yollar boyunca tuhaf çizgi film taretleri yerleştirin ve inanılmaz güçlü kombinasyonlar kullanarak aptalca saldıran düşmanları uçurun!",
+      "controls": "Harita üzerindeki kule yuvalarına tıklayarak ilginç tasarımlı savunma kulelerini yerleştirin ve yükseltin; ateş gücünü mantıklı bir şekilde kombinleyerek gelen canavar dalgalarını durdurun ve özel yetenekleri kullanın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-word-trivia",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "color-up-hop",
+  "title": "Color Up Bounce",
+  "description": "Bounce a glowing color-shifting orb through rotating neon rings—pass only through matching color arcs as the tempo rises.",
+  "genre": "platformer",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap rhythmically to hop upward through matching color segments and collect star rings.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "炫彩点击跳跃",
+      "description": "极简炫彩虐心手感《Color Up》：把握精准点击节奏穿过同色旋转光环，一失足即碎，考验极限反应！",
+      "controls": "有节奏地点击屏幕让小球向上跳跃，穿过与自身颜色一致的缺口。"
+    },
+    "ja": {
+      "title": "カラーアップ・バウンス",
+      "description": "色が変わる光球を回転ネオンリングへ導け！同じ色のゲートだけをくぐり抜ける緊張感抜群のワンタップ・リズムジャンプ。",
+      "controls": "リズム良く画面をタップして上昇し、ボールと同じ色の隙間だけを通過しよう。"
+    },
+    "ko": {
+      "title": "컬러 업 바운스",
+      "description": "색이 변하는 빛의 공을 회전하는 네온 링 사이로 통과시키세요! 같은 색 구간만 뚫고 올라가는 짜릿한 리듬 점프.",
+      "controls": "리듬에 맞춰 화면을 탭해 공을 띄우고 같은 색 링 구간을 통과하며 별을 모으세요."
+    },
+    "es": {
+      "title": "Salto de Color Up",
+      "description": "Haz rebotar una esfera luminosa que cambia de color a través de aros giratorios de neón pasando solo por su mismo tono.",
+      "controls": "Toca con ritmo para saltar hacia arriba por los arcos del color correcto y atrapar estrellas."
+    },
+    "fr": {
+      "title": "Rebond Couleur Up",
+      "description": "Faites bondir une sphère caméléon à travers des anneaux néon rotatifs en ne traversant que les segments de la même couleur.",
+      "controls": "Touchez en rythme pour grimper à travers les arcs assortis et collecter des étoiles."
+    },
+    "de": {
+      "title": "Farbsprung Color Up",
+      "description": "Lass eine leuchtende farbwechselnde Kugel durch rotierende Neonringe hüpfen – passiere nur gleichfarbige Bögen bei steigendem Tempo.",
+      "controls": "Tippe rhythmisch, um durch passende Farbsegmente nach oben zu springen und Sternenringe zu sammeln."
+    },
+    "pt-br": {
+      "title": "Salto Color Up",
+      "description": "Faça uma esfera brilhante que muda de cor passar por anéis giratórios de néon atravessando apenas a cor correspondente.",
+      "controls": "Toque no ritmo para subir pelos trechos da mesma cor e coletar anéis estelares."
+    },
+    "ru": {
+      "title": "Цветной Прыжок Up",
+      "description": "Проведите светящийся шар сквозь вращающиеся неоновые кольца, пролетая только через сектора совпадающего цвета.",
+      "controls": "Ритмично нажимайте на экран, чтобы подпрыгивать сквозь нужные цвета и собирать звёзды."
+    },
+    "it": {
+      "title": "Rimbalzo Color Up",
+      "description": "Fai rimbalzare una sfera cangiante attraverso anelli neon rotanti passando solo nei settori dello stesso colore.",
+      "controls": "Tocca a ritmo per saltare verso l'alto nei segmenti corrispondenti e raccogliere stelle."
+    },
+    "tr": {
+      "title": "Renkli Zıplama Up",
+      "description": "Renk değiştiren parlak küreyi dönen neon halkalardan geçirin; hız arttıkça sadece eşleşen renk yaylarından geçin.",
+      "controls": "Eşleşen renk dilimlerinden yukarı zıplamak ve yıldız toplamak için ritmik dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-match-merge",
+    "mechanic-runner-parkour",
+    "format-2d"
+  ],
+  "genreId": "platformer"
+}

@@ -1,3 +1,4 @@
+import { cloud, studio } from "./cloud.js";
 import { displayName } from "./next-identity.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
@@ -85,6 +86,7 @@ export async function verifyLogin(
 ): Promise<VerifiedLogin> {
   signal.throwIfAborted();
   base = new URL(base).href.replace(/\/?$/, "/");
+  if (cloud !== "production" && (cloud === "local" || base !== studio || typeof launch !== "function")) throw failed();
   const pending = session.fromPartition("login-" + randomBytes(16).toString("hex"), { cache: false });
   try {
     const browser = typeof launch === "function";

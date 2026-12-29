@@ -1,0 +1,89 @@
+{
+  "id": "ace-archer-3d",
+  "title": "Ace Archer",
+  "description": "Dodge incoming projectiles across crisp roguelike dungeon rooms, stop to unleash rapid spread-shot volleys, and stack crazy arrow power-ups.",
+  "genre": "shooter",
+  "style": "3d",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag anywhere to dodge enemy shots and reposition; release to automatically loose rapid arrow volleys at the nearest enemy.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "王牌射手",
+      "description": "经典弓箭传说式肉鸽走位射击：单手拖动灵巧躲弹幕，停步瞬间自动连发散射神箭，叠加超爽词条一路清图打 Boss！",
+      "controls": "按住拖动控制射手走位躲避弹幕，松手即自动瞄准最近敌人连续射箭，升级任选强化技能。"
+    },
+    "ja": {
+      "title": "エースアーチャー",
+      "description": "クリアなローグライクダンジョンの部屋で飛来する弾丸を回避しながら、止まるたびに速射連発で散弾を浴びせ、さらに強力なアローのパワーアップを重ね合わせて、スムーズにステージをクリアしボスを倒そう！",
+      "controls": "敵の攻撃を避けたい場所にドラッグして位置を調整し、手を離すと最も近い敵に向かって連続して矢を放ちます。"
+    },
+    "ko": {
+      "title": "에이스 아처",
+      "description": "날아오는 탄환들을 로그라이크 스타일의 던전 공간에서 능숙하게 피하며, 멈춰서는 순간 빠른 속도로 연속 사격을 가하고, 강력한 화살 부스터들을 차곡차곡 쌓아가며 보스를 무찌르세요!",
+      "controls": "어디든 드래그하여 적의 공격을 피하고 위치를 이동시킬 수 있으며, 손을 놓으면 가장 가까운 적을 향해 연속적으로 화살을 발사합니다. 업그레이드를 통해 원하는 강화 스킬을 선택하여 사용할 수 있습니다."
+    },
+    "de": {
+      "title": "Meisterschütze",
+      "description": "Weiche heranfliegenden Projektile in den klaren, roguelike-artigen Dungeon-Räumen aus, halte an, um schnelle, breit gefächerte Pfeilsalven abzufeuern, und sammle außerdem coole Pfeil-Boosts, um so den Weg frei zu machen und den Boss zu besiegen!",
+      "controls": "Ziehen Sie beliebig, um Feuersalven der Gegner zu entkommen und Ihre Position zu ändern; lassen Sie los, um automatisch auf den nächstgelegenen Feind schnelle Pfeilsalven abzufeuern."
+    },
+    "fr": {
+      "title": "As du tir à l’arc",
+      "description": "Esquivez les projectiles qui vous visent dans les pièces des donjons au style roguelike, ralentissez pour lancer des salves de flèches rapides et efficaces, et accumulez des power-ups incroyables pour renforcer votre puissance de tir !",
+      "controls": "Tirez pour déplacer le tireur et esquiver les tirs ennemis, puis lâchez pour que des volées d’arbalètes soient automatiquement lancées contre l’ennemi le plus proche."
+    },
+    "ru": {
+      "title": "Мастер лука",
+      "description": "Избегайте приближающихся снарядов в просторах донжона в стиле roguelike, останавливайтесь, чтобы выпустить серии быстрых расстрелов, и накапливайте мощные бонусы, усиливающие эффективность ваших стрел.",
+      "controls": "Перетащите контроллер в любом направлении, чтобы уклоняться от вражеских выстрелов и изменять своё положение; отпустите контроллер, и система автоматически выпустит серию стрел в ближайшего врага."
+    },
+    "es": {
+      "title": "As del arco",
+      "description": "Esquiva los proyectiles que se acercan en los claros y definidos escenarios de los calabozos de este juego al estilo roguelike; detente para lanzar rápidas andanadas de flechas y acumula potenciadores que aumentarán enormemente la potencia de tus flechas, ¡así podrás despejar el mapa y derrotar al jefe!",
+      "controls": "Arrastra en cualquier dirección para esquivar los disparos enemigos y cambiar de posición; suelta el control para que se disparen automáticamente ráfagas de flechas hacia el enemigo más cercano."
+    },
+    "pt-br": {
+      "title": "Ás do arco",
+      "description": "Desvie-se de projéteis que vêm em sua direção nos quartos dos calabouços no estilo roguelike, pare por um instante para disparar rajadas de flechas dispersas rapidamente e acumule poderosos bônus relacionados às flechas para derrotar todos os inimigos e chegar ao Boss!",
+      "controls": "Arraste para qualquer lado para evitar os tiros inimigos e reposicionar-se; solte para disparar automaticamente uma sequência de flechas no inimigo mais próximo."
+    },
+    "it": {
+      "title": "Asso dell’arco",
+      "description": "Schiva i proiettili in arrivo nelle ambientazioni rupestri tipiche dei giochi di tipo roguelike, fermaarti per scatenare raffiche di frecce distribuite in modo rapido, e accumula potenziamenti incredibili per le tue frecce!",
+      "controls": "Trascina in qualsiasi direzione per evitare i colpi nemici e spostarti, poi rilascia per scagliare automaticamente una serie di frecce contro il nemico più vicino."
+    },
+    "tr": {
+      "title": "Usta Okçu",
+      "description": "Berrak ve roguelike tarzındaki zindan odalarında gelen fırlatılan mermilerden kaçının, duraklayıp hızlı ve yaygın atışlar yapın ve süper güçlü ok yeteneklerini biriktirin.",
+      "controls": "Düşman atışlarından kaçınmak ve konumunuzu değiştirmek için her yere sürükleyin; bıraktığınızda en yakındaki düşmana hızlı bir ok saldırısı başlatılır."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-parking-sort",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

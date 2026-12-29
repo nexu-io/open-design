@@ -1,0 +1,17 @@
+/* The Community entry on Explore: post cards in the page's own preview grid. */
+[data-motion-studio] .om-explore-community-card { height: auto; align-content: start; justify-content: stretch; white-space: normal; font-weight: inherit; }
+/* The cover slot keeps its ratio while the picture loads; a missing picture leaves the neutral tone and its mark. */
+.om-explore-community-card > .om-scene-tile-art { display: grid; place-items: center; aspect-ratio: 16 / 9; margin-bottom: 0; }
+.om-explore-community-cover-mark { grid-area: 1 / 1; color: var(--motion-dim); }
+.om-explore-community-card > .om-scene-tile-art > img { grid-area: 1 / 1; position: relative; width: 100%; height: 100%; object-fit: contain; }
+.om-explore-community-copy { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--motion-space-6); padding: var(--motion-space-12) var(--motion-space-4) 0; min-width: 0; }
+.om-explore-community-copy > strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  color: var(--motion-strong); font-size: var(--motion-text-heading); font-weight: var(--motion-weight-semibold); line-height: var(--motion-leading-body);
+}
+.om-explore-community-meta {
+  display: flex; align-items: center; gap: var(--motion-space-6); min-width: 0;
+  color: var(--motion-muted); font-size: var(--motion-text-sm); line-height: var(--motion-leading-body); white-space: nowrap;
+}
+.om-explore-community-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.om-explore-community-heat { display: inline-flex; flex: none; align-items: center; gap: var(--motion-space-2); margin-inline-start: var(--motion-space-4); color: var(--motion-warning); font-variant-numeric: tabular-nums; }

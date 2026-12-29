@@ -1,0 +1,87 @@
+{
+  "id": "planet-knife-battle",
+  "title": "Planet Knife Battle",
+  "description": "Hurl razor knives into spinning cosmic planets without nicking embedded blades—crack each rotating core open to collect rare galactic daggers.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap anywhere to launch a knife straight into the spinning planet while avoiding already stuck blades.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "星球飞刀大作战",
+      "description": "抖音魔性手速星球飞刀大作战：看准旋转星球空隙精准扎入飞刀，绝不撞刀一举劈开星球解锁炫酷神兵！",
+      "controls": "瞅准空隙点击屏幕射出飞刀扎入旋转星球，避开已插飞刀劈碎星球即可通关。"
+    },
+    "ja": {
+      "title": "星球飛刀大作戦",
+      "description": "回転する宇宙の惑星に剃刀のようなナイフを投げつけながら、その刃が傷つかないように注意深く操作し、回転している核心を割って貴重な銀河の短剣を集めよう。",
+      "controls": "回転している惑星に直撃させるには、どこをタップしても構いません。ただし、既に刺さっている飛刀は避けてください。"
+    },
+    "ko": {
+      "title": "행성 나이프 대전",
+      "description": "회전하는 우주 행성들 속으로 날카로운 비수들을 던져도 그 안에 박혀 있는 칼날들은 전혀 상하지 않습니다. 각각 회전하는 행성의 핵을 깨뜨려 희귀한 은하 도끼들을 수집하세요.",
+      "controls": "회전하는 행성에 날카로운 칼날을 날리려면 어디든 탭하세요. 이미 박혀 있는 칼날들은 피해야 합니다."
+    },
+    "de": {
+      "title": "Messerkampf der Planeten",
+      "description": "Werfe Rasiermesser auf rotierende kosmische Planeten, ohne dass die darin eingebetteten Klingen beschädigt werden – spreng jede rotierende Planetenkernöffnung auf und sammle die seltenen galaktischen Dolche.",
+      "controls": "Tippen Sie einfach irgendwo auf dem Bildschirm, um einen Dolch direkt in die rotierende Planetenkugel zu schießen – dabei sollten Sie bereits eingeführte Dolche vermeiden, um die Planetenkugel nicht zu zerstören."
+    },
+    "fr": {
+      "title": "Duel de couteaux planétaire",
+      "description": "Lancez des couteaux affûtés sur des planètes cosmiques en rotation sans jamais entailler les lames déjà présentes à leur surface – brisez chaque noyau en mouvement pour collecter ces rares dagues galactiques.",
+      "controls": "Tapotez n’importe où pour lancer un couteau droit vers la planète en rotation, tout en évitant les lames déjà plantées."
+    },
+    "ru": {
+      "title": "Планетарная битва ножей",
+      "description": "Метайте лезвия бритвы в вращающиеся космические планеты, не задевая встроенные лезвия; разрушайте каждый вращающийся ядро, чтобы собрать редкие галактические кинжалы.",
+      "controls": "Нажмите в любом месте экрана, чтобы выпустить нож прямо в вращающуюся планету, избегая при этом уже воткнутых там лезвий."
+    },
+    "es": {
+      "title": "Duelo de cuchillos planetario",
+      "description": "Lanza cuchillos afilados contra planetas cósmicos en rotación sin que las hojas incrustadas se dañen; abre cada núcleo giratorio para recolectar raras dagas galácticas.",
+      "controls": "Toca en cualquier lugar para lanzar un cuchillo directamente hacia el planeta en rotación, evitando al mismo tiempo los cuchillos que ya se encuentran incrustados en él."
+    },
+    "pt-br": {
+      "title": "Batalha planetária de facas",
+      "description": "Arremesse facas afiadas contra planetas cósmicos em rotação sem sequer arranhar as lâminas embutidas – quebre cada núcleo giratório para coletar raras adagas galácticas.",
+      "controls": "Toque em qualquer lugar para lançar uma faca diretamente na lua giratória, evitando as lâminas que já estão fixadas nela."
+    },
+    "it": {
+      "title": "Duello di coltelli planetario",
+      "description": "Lancia coltelli affilati verso pianeti cosmici in rotazione, senza mai ferire le lame incastonate al loro interno… Rompi ogni nucleo rotante per raccogliere rari pugnali galattici.",
+      "controls": "Tocca qualsiasi punto dello schermo per lanciare un coltello direttamente verso il pianeta in rotazione, evitando al contempo i coltelli già conficcati."
+    },
+    "tr": {
+      "title": "Gezegen Bıçak Savaşı",
+      "description": "Dönen kozmik gezegenlere bıçak fırlatın, ancak içlerindeki bıçakları çentirmeyin; her bir dönen gezegenin çekirdeğini kırarak nadir bulunan galaktik hançerleri toplayın.",
+      "controls": "Dönen gezegene doğru bir bıçak fırlatmak için herhangi bir yere dokunun; ancak zaten gezegene saplanmış olan bıçaklardan kaçının."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

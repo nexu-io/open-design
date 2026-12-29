@@ -1,0 +1,86 @@
+{
+  "id": "chibi-3kingdoms",
+  "title": "Chibi Three Kingdoms",
+  "description": "Recruit adorable chibi heroes of Wei, Shu, and Wu—chain dazzling ultimate combos in breezy side-scrolling brawls packed with loot.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap hero portraits when rage fills to unleash signature ultimates and push through each campaign stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "三国 Q 将",
+      "description": "萌系横版策略战斗三国 Q 将：收集软萌三国 Q 版名将组成梦幻战队，华丽全屏合击大招一路横推群雄！",
+      "controls": "排阵自动激战，怒气满格点击武将头像释放全屏华丽必杀技推图闯关。"
+    },
+    "ja": {
+      "title": "三国Q将",
+      "description": "魏、蜀、呉の可愛らしいチビヒーローたちを募集し、アイテムが豊富に獲得できる爽快な横スクロールバトルで華麗な連携技を繰り出そう！",
+      "controls": "怒りが満ちたらヒーローのプロフィールをタップしてオリジナルの必殺技を発動し、各ステージを突破しよう。"
+    },
+    "ko": {
+      "title": "삼국 Q 장수",
+      "description": "위, 촉, 오의 귀여운 캐릭터들을 모집하여, 보물이 가득한 측면 스크롤 전투에서 화려한 연계 공격을 펼치세요.",
+      "controls": "분노가 가득 차면 영웅들의 프로필을 탭하여 고유한 궁극기를 사용하여 각 캠페인 스테이지를 극복하세요."
+    },
+    "de": {
+      "title": "Drei Reiche Q-General",
+      "description": "Rekrutiere niedliche Chibi-Helden aus den Reichen Wei, Shu und Wu und setze atemberaubende Ultimate-Kombos in dynamischen Side-Scroll-Battles ein, die reich an Beute sind.",
+      "controls": "Tippen Sie die Heldenportraits an, sobald der Zorn auf dem Höhepunkt ist, um die charakteristischen ultimativen Fähigkeiten einzusetzen und so jede Kampagnephase zu meistern."
+    },
+    "fr": {
+      "title": "Trois Royaumes Q Généraux",
+      "description": "Recrutez des héros chibi adorables des royaumes de Wei, Shu et Wu, et enchaînez des combinaisons ultimes éblouissantes dans des batailles en vue latérale pleines de butins à collecter.",
+      "controls": "Tapotez les portraits des héros lorsque votre colère est à son comble pour déclencher leurs attaques ultimes spectaculaires et avancer ainsi à chaque étape de la campagne."
+    },
+    "ru": {
+      "title": "Три царства Q генералы",
+      "description": "Набирайте милых персонажей из царств Вэй, Шу и У и создавайте потрясающие комбинации атак в увлекательных боях с боковым видом, где вас ждёт множество бонусов.",
+      "controls": "Нажимайте на портреты героев, когда уровень гнева достигнет максимума, чтобы активировать их уникальные способности и преодолевать каждый этап кампании."
+    },
+    "es": {
+      "title": "Tres Reinos Q General",
+      "description": "Recluta adorables héroes en formato chibi de los reinos de Wei, Shu y Wu, y lanza deslumbrantes combos definitivos en emocionantes batallas de desplazamiento lateral, repletas de tesoros y oportunidades.",
+      "controls": "Toca los retratos de los héroes cuando tu ira esté al tope para desatar sus ataques especiales únicos y superar cada etapa de la campaña."
+    },
+    "pt-br": {
+      "title": "Três Reinos Q General",
+      "description": "Recrute adoráveis heróis em estilo chibi dos reinos de Wei, Shu e Wu — combine ataques poderosos em batalhas em tela lateral cheias de recompensas.",
+      "controls": "Toque nos retratos dos heróis quando a raiva estiver no máximo para liberar as técnicas especiais únicas e avançar em cada fase da campanha."
+    },
+    "it": {
+      "title": "Tre Regni Q Generale",
+      "description": "Recluta adorabili eroi in stile “chibi” dei regni di Wei, Shu e Wu: combina incredibili mosse finali in intense battaglie in modalità orizzontale, ricche di ricompense.",
+      "controls": "Tocca i ritratti degli eroi quando la rabbia raggiunge il massimo per attivare le loro mosse finali uniche e superare ogni fase della campagna."
+    },
+    "tr": {
+      "title": "Üç Krallık Q Generali",
+      "description": "Wei, Shu ve Wu krallıklarının sevimli chibi kahramanlarını toplayın; hazine dolu, yatay kaydırma tarzındaki savaşlarda göz kamaştırıcı kombinasyonlar kullanarak düşmanları yenein!",
+      "controls": "Öfkeniz tükendiğinde kahraman portrelerine tıklayarak özel ultimate yeteneklerinizi kullanın ve her seviyeyi aşarak ilerleyin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

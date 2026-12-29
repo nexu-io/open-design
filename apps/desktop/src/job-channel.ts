@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { randomUUID } from "node:crypto";
-import type { JobSignal } from "@open-design/bridge-contract";
+import type { JobReport, JobSignal } from "@open-design/bridge-contract";
+import { jobReportRetryable } from "@open-design/desktop-core";
 import type { WebContents } from "electron";
 import { parseJobObject } from "./job-json.js";
 import type { DocumentPort } from "./job-reports.js";
@@ -10,6 +11,8 @@ import type { DocumentPort } from "./job-reports.js";
 function receiver(generation: string, channel: string) {
   if (window !== window.top || !navigator.serviceWorker || navigator.serviceWorker.controller) return false;
   const queue: string[] = [];
+  const jobs: string[] = [];
+  let reading: string | null = null;
   let pending: ((value: string | null) => void) | undefined;
   function receive(event: MessageEvent) {
     if (event.source !== window || event.origin !== location.origin || typeof event.data !== "string" ||
@@ -33,11 +36,29 @@ function receiver(generation: string, channel: string) {
   navigator.serviceWorker.addEventListener("controllerchange", close);
   Object.defineProperty(window, generation, { configurable: true, value: {
     close,
-    read() {
-      return queue.shift() ?? new Promise<string | null>(resolve => { pending = resolve; });
+    async read() {
+      reading = null;
+      reading = queue.shift() ?? await new Promise<string | null>(resolve => { pending = resolve; });
+      return reading;
     },
-    ack(id: number, ok: boolean, retryable: boolean) {
+    ack(id: number, ok: boolean, retryable: boolean, slot: number) {
+      // Read the ID from the page's own accepted report. Only the numeric
+      // slot crosses back into this world in executable code.
+      if (ok && slot >= 0 && reading) jobs[slot] = JSON.parse(reading).input.jobId;
+      reading = null;
       window.postMessage({ type: "od-jobs-v1-ack", channel, id, ok, retryable }, location.origin);
+    },
+    reveal(slot: number) {
+      const jobId = jobs[slot];
+      if (!jobId) return;
+      // The page owns focus, including any text selection or IME composition.
+      let target: HTMLElement | undefined;
+      for (const element of Array.from(document.querySelectorAll("[data-od-job-id]"))) {
+        if (element.getAttribute("data-od-job-id") !== jobId) continue;
+        if (target || !(element instanceof HTMLElement)) return;
+        target = element;
+      }
+      target?.dispatchEvent(new Event("od-desktop-job-return", { bubbles: true }));
     },
     signal(name: JobSignal) {
       const target: EventTarget = window;
@@ -67,7 +88,12 @@ function install(channel: string) {
     async report(input: unknown) {
       if (closed || waiting.size >= 16) return { ok: false };
       const id = ++next;
-      const text = channel + JSON.stringify({ id, input });
+      let text: string;
+      try {
+        text = channel + JSON.stringify({ id, input });
+      } catch {
+        return { ok: false, error: { retryable: false } };
+      }
       if (text.length > 2048) return { ok: false, error: { retryable: false } };
       let retryable: boolean | undefined;
       const ok = await new Promise<boolean>(resolve => {
@@ -89,8 +115,11 @@ function install(channel: string) {
 }
 
 export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: () => void): {
-  retains(destination: string): boolean; reconcile(): void; close(): void;
+  retains(destination: string): boolean; reconcile(): void; reveal(jobId: string): void; close(): void;
 } {
+  // The port admits at most 512 distinct jobs. A notification always
+  // follows a previously accepted active sample on this same port.
+  const slots = new Map<string, number>();
   const frame = view.mainFrame;
   const key = JSON.stringify(port.generation);
   const channel = JSON.stringify("od-jobs-v1:" + randomUUID() + ":");
@@ -113,8 +142,16 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
       const result = await port.invoke(view, frame, port.generation, input);
       if (closed) return;
       // Expose only retryability. Never forward incident IDs or host error details.
-      const retryable = !result.ok && result.error.retryable;
-      await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ',' + retryable + ')');
+      const retryable = !result.ok && jobReportRetryable(result.error);
+      let slot = -1;
+      if (result.ok) {
+        const { jobId } = input as JobReport;
+        if (!slots.has(jobId)) {
+          slot = slots.size;
+          slots.set(jobId, slot);
+        }
+      }
+      await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ',' + retryable + ',' + slot + ')');
     }
   }
   const stop = () => { if (!closed) revoke(); };
@@ -124,6 +161,13 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
     close() {
       closed = true;
       if (!view.isDestroyed()) void isolated('window[' + key + ']?.close()').catch(stop);
+    },
+    reveal(jobId) {
+      const slot = slots.get(jobId);
+      if (slot !== undefined && !closed && port.valid()) {
+        // fail-open: a vanished DOM target leaves the original window focused.
+        void isolated('window[' + key + ']?.reveal(' + slot + ')').catch(() => {});
+      }
     },
     reconcile() {
       if (!closed && port.valid()) void signal("od-jobs-v1-reconcile").catch(stop);

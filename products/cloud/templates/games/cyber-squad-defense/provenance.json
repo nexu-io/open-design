@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cyber-squad-defense",
+    "title": "Cyber Squad Defense"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1604c95fd021a122adcbaa8f4e3626852a291f0504528b2a3fcae02203dfc212"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f93e0d8c9cd2fb4ed88cb54e7290741594100e0c399ca1c392d56d10cfb813ec"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e9422cc7e338cb4478fb3de6754b908b756ac3d604423d888f2f814280e3103"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a758b0c13ac5422706c465ba2a24f45807a2b7e0617fbbc0ca3c78aea47d21f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c1a0dfbd7a1558e539c25d8989ed280dec553fc401a98476508e13d50752caf4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "056734b70f7f765c06d1b14060640b292cfbcbd5d84ab28c7562c5e191d45023"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a5e042f39b67bc95bcdc937c1b45b6c7aa8d2e35f80f6ec3602b689cf10cdbfe"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "29b7787b9358b38d7749041221e48affd5266d6919c825c6c9e386b9237ce076"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+# @title: Twin-Head Street Lamp
+# @desc: A tapered utility pole with cantilever arms, shielded paired fixtures and illuminated lenses.
+# @movable:
+# @param pole_h = 2.9 | 2.0..4.4 | Pole height (m)
+pole_h = 2.9
+
+anchor = cyl(0.24, 0.12, segs=12, axis=z) | move(0, 0, 0.06) | bevel("top_rim", 0.027)
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+post = cone(0.105, 0.061, pole_h, z0=0.10)
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+base_sleeve = cyl(0.145, 0.26, segs=12, axis=z) | move(0, 0, 0.23)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+collar = cyl(0.14, 0.15, segs=12, axis=z) | move(0, 0, pole_h - 0.07)
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+arms = tube([(-0.90, 0, pole_h - 0.01), (-0.37, 0, pole_h - 0.01), (0, 0, pole_h - 0.20), (0.37, 0, pole_h - 0.01), (0.90, 0, pole_h - 0.01)], r=0.055)
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+housings = (box(0.43, 0.3, 0.15) | bevel("all", 0.055) | move(-0.78, 0, pole_h + 0.016))
+  | add(box(0.43, 0.3, 0.15) | bevel("all", 0.055) | move(0.78, 0, pole_h + 0.016))
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+lenses = (box(0.3, 0.2, 0.054) | bevel("all", 0.02) | move(-0.78, 0, pole_h - 0.063))
+  | add(box(0.3, 0.2, 0.054) | bevel("all", 0.02) | move(0.78, 0, pole_h - 0.063))
+  | mat("emissive", color=(0.42,0.87,0.94), emissive=(0.20,0.55,0.62), roughness=0.36)

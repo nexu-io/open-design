@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#102f28">
+  <title>Find The Hidden Cow</title>
+  <link rel="icon" href="./cover.webp" type="image/webp">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Find The Hidden Cow">
+    <canvas id="scene" aria-label="Puzzle scene"></canvas>
+    <header class="opening" id="opening">
+      <p class="kicker"><span></span> THE MEADOW HUNT</p>
+      <h1>Find The<br><em>Hidden Cow</em></h1>
+    </header>
+
+    <header class="hud" id="hud" hidden>
+      <div class="hud-top">
+        <button id="pause" class="square" type="button" aria-label="Pause"><i class="pause-icon"></i></button>
+        <span class="kicker">THE MEADOW HUNT</span>
+      </div>
+      <div class="meters">
+        <div><small>FOUND</small><strong id="found">0 / 4</strong></div>
+        <div class="timer"><small>TIME LEFT</small><strong id="time">0:42</strong></div>
+        <div><small>SCORE</small><strong id="score">0</strong></div>
+      </div>
+      <div class="time-track" role="presentation"><div id="time-fill"></div></div>
+    </header>
+
+    <div class="field-label"><span id="chapter-number"></span><span id="chapter-name"></span></div>
+
+    <section class="start-deck" id="start-deck" aria-label="Start game">
+      <p>Spot every hidden cow before time runs out.</p>
+      <label class="stage-control">
+        <span>STAGE</span>
+        <select id="stage" aria-label="Select stage"></select>
+        <i class="chevron"></i>
+      </label>
+      <button class="primary" id="play" type="button"><i class="play-icon"></i> Play</button>
+    </section>
+
+    <footer class="play-deck" id="play-deck" hidden>
+      <div class="target-card">
+        <canvas id="cow-guide" width="92" height="84" aria-hidden="true"></canvas>
+        <div><strong>Spot the cows</strong><small id="guide">Look for horns &amp; a snout.</small></div>
+      </div>
+      <button class="hint" id="hint" type="button"><i class="search-icon"></i> Hint <span id="hint-count">2</span></button>
+    </footer>
+
+    <section class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <p class="kicker" id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <button class="primary" id="overlay-main" type="button"></button>
+        <div class="result-actions">
+          <button id="retry" type="button">Restart</button>
+          <button id="home" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <button id="sound" class="square sound" type="button" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon"></i></button>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

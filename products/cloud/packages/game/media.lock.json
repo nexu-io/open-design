@@ -1,0 +1,2065 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "packages/design-system/brand/community-feishu.svg",
+      "sha256": "4497a04dc384ed558442763c065b351d9139a6f1687c56fbf093cead3825a529",
+      "bytes": 5460,
+      "contentType": "image/svg+xml",
+      "width": 16,
+      "height": 16,
+      "license": "packages/design-system/brand/BRANDKIT.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4497a04dc384ed558442763c065b351d9139a6f1687c56fbf093cead3825a529.svg"
+    },
+    {
+      "path": "packages/design-system/brand/favicon.svg",
+      "sha256": "2f8dfef768e616d969ca13691373eb63a4f61637640cd79d5b102a9dd4ed5d73",
+      "bytes": 996,
+      "contentType": "image/svg+xml",
+      "width": 323,
+      "height": 323,
+      "license": "packages/design-system/brand/BRANDKIT.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2f8dfef768e616d969ca13691373eb63a4f61637640cd79d5b102a9dd4ed5d73.svg"
+    },
+    {
+      "path": "packages/design-system/brand/opengame-logo.svg",
+      "sha256": "2d695c78029739fb8104acc87dedaf1e8439e3d7b6eb506c99c5f6b5f24309a9",
+      "bytes": 6641,
+      "contentType": "image/svg+xml",
+      "width": 134,
+      "height": 24,
+      "license": "packages/design-system/brand/BRANDKIT.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2d695c78029739fb8104acc87dedaf1e8439e3d7b6eb506c99c5f6b5f24309a9.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/bilibili.svg",
+      "sha256": "e135330905394388e165cd0f27107dd53485500077fcb9f95de805c4bcfe6b5e",
+      "bytes": 1374,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/e135330905394388e165cd0f27107dd53485500077fcb9f95de805c4bcfe6b5e.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/douyin.svg",
+      "sha256": "27da5ea093adceda38888343a5461af1fb3e38307bb044591523b7ce16e34b7f",
+      "bytes": 1775,
+      "contentType": "image/svg+xml",
+      "width": 256,
+      "height": 290,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/27da5ea093adceda38888343a5461af1fb3e38307bb044591523b7ce16e34b7f.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/google-ads.svg",
+      "sha256": "1dd75fc7301e1eb7a2b7a5cf4f2983639a26970089aaff9c50140eda5bcc43f3",
+      "bytes": 513,
+      "contentType": "image/svg+xml",
+      "width": 256,
+      "height": 230,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/1dd75fc7301e1eb7a2b7a5cf4f2983639a26970089aaff9c50140eda5bcc43f3.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/meta.svg",
+      "sha256": "2c573595f10f2d41cc4fdc8ae2a33bab32183e48395d9a0f98ba62ae069a6816",
+      "bytes": 2157,
+      "contentType": "image/svg+xml",
+      "width": 256,
+      "height": 171,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2c573595f10f2d41cc4fdc8ae2a33bab32183e48395d9a0f98ba62ae069a6816.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/qq.svg",
+      "sha256": "aa657c3d71226eacae1bb19443ccd9692f993a068ecdf67d018cdbb8389e540f",
+      "bytes": 983,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/aa657c3d71226eacae1bb19443ccd9692f993a068ecdf67d018cdbb8389e540f.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/reels.svg",
+      "sha256": "302802576c8e9bfd164b575505f56320ded031436dc6fd873e54c6f2088b5465",
+      "bytes": 2085,
+      "contentType": "image/svg+xml",
+      "width": 256,
+      "height": 256,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/302802576c8e9bfd164b575505f56320ded031436dc6fd873e54c6f2088b5465.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/shorts.svg",
+      "sha256": "3c67f212323b7090fa5506fdff02b2ff042b00b2406cb3b29e4ed0700b1db67b",
+      "bytes": 489,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/3c67f212323b7090fa5506fdff02b2ff042b00b2406cb3b29e4ed0700b1db67b.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/telegram.svg",
+      "sha256": "0371906103ad413bbd5ff3733ae664bf78a1f0fadb458a516e5a495745b59913",
+      "bytes": 1161,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/0371906103ad413bbd5ff3733ae664bf78a1f0fadb458a516e5a495745b59913.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/tiktok.svg",
+      "sha256": "27da5ea093adceda38888343a5461af1fb3e38307bb044591523b7ce16e34b7f",
+      "bytes": 1775,
+      "contentType": "image/svg+xml",
+      "width": 256,
+      "height": 290,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/27da5ea093adceda38888343a5461af1fb3e38307bb044591523b7ce16e34b7f.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/unity.svg",
+      "sha256": "31b41b2388eb9f2eb84e63fe2886e5ea4acd330abf04a0d3af08ff38c96d42d8",
+      "bytes": 430,
+      "contentType": "image/svg+xml",
+      "width": 256,
+      "height": 263,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/31b41b2388eb9f2eb84e63fe2886e5ea4acd330abf04a0d3af08ff38c96d42d8.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/wechat-minigame.svg",
+      "sha256": "6a3b590fde9ff0a6b2db28d4956ccd7eff8151663a6768b653419ed5697d6cca",
+      "bytes": 1424,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/6a3b590fde9ff0a6b2db28d4956ccd7eff8151663a6768b653419ed5697d6cca.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/wechat.svg",
+      "sha256": "0aafa136b6327201891cc89481dbc3168ec6e180795a1f819d1189a226274671",
+      "bytes": 2011,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/0aafa136b6327201891cc89481dbc3168ec6e180795a1f819d1189a226274671.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/x.svg",
+      "sha256": "b64295e36c1f5da3fe90cc5183e69022c780791d5dae2c8fce2f7199f21512a3",
+      "bytes": 240,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b64295e36c1f5da3fe90cc5183e69022c780791d5dae2c8fce2f7199f21512a3.svg"
+    },
+    {
+      "path": "packages/design-system/platforms/xiaohongshu.svg",
+      "sha256": "ab4c64c5b8409411a843d4132640b5f9b485c0dcec0a7b70a8a2fbcf83b1ca2e",
+      "bytes": 3574,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/platforms/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/ab4c64c5b8409411a843d4132640b5f9b485c0dcec0a7b70a8a2fbcf83b1ca2e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/ai302-color.svg",
+      "sha256": "35ede625cfc22335fc9b252e96dc7992e4e08a399bb7a714f8570f6779d19e11",
+      "bytes": 1484,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/35ede625cfc22335fc9b252e96dc7992e4e08a399bb7a714f8570f6779d19e11.svg"
+    },
+    {
+      "path": "packages/design-system/providers/aihubmix-color.svg",
+      "sha256": "e0ba11dd4b14fce9df434604cb081749b8f3347392d263d7d6f291b81f113f7f",
+      "bytes": 1441,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/e0ba11dd4b14fce9df434604cb081749b8f3347392d263d7d6f291b81f113f7f.svg"
+    },
+    {
+      "path": "packages/design-system/providers/amdradeoncloud-color.svg",
+      "sha256": "c2f14381718b04b9bcff714ec34f72f33da4b077c95354d506d4ede7a702fde6",
+      "bytes": 494,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c2f14381718b04b9bcff714ec34f72f33da4b077c95354d506d4ede7a702fde6.svg"
+    },
+    {
+      "path": "packages/design-system/providers/amp-color.svg",
+      "sha256": "b81c67c73ae952b838ba5a923f847ec57b6edbc338efa992174321f38f09076d",
+      "bytes": 521,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b81c67c73ae952b838ba5a923f847ec57b6edbc338efa992174321f38f09076d.svg"
+    },
+    {
+      "path": "packages/design-system/providers/anthropic.svg",
+      "sha256": "e833fdfa7e7187a86a05b870925067556a506dcd4239089aed73e1e58c9366a3",
+      "bytes": 368,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/e833fdfa7e7187a86a05b870925067556a506dcd4239089aed73e1e58c9366a3.svg"
+    },
+    {
+      "path": "packages/design-system/providers/antigravity-color.svg",
+      "sha256": "0b911f0ba819e5a4f4c1d59f28a6ead23f65cfdc86b0a41b380a9fc09498e383",
+      "bytes": 7635,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/0b911f0ba819e5a4f4c1d59f28a6ead23f65cfdc86b0a41b380a9fc09498e383.svg"
+    },
+    {
+      "path": "packages/design-system/providers/atlascloud.svg",
+      "sha256": "f4b4170259c722a970176763fd9f3b18fe34a661e063afb88ae340f4c7ff1474",
+      "bytes": 473,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f4b4170259c722a970176763fd9f3b18fe34a661e063afb88ae340f4c7ff1474.svg"
+    },
+    {
+      "path": "packages/design-system/providers/azure-color.svg",
+      "sha256": "abc639d094593943c1b201270f4903c74d02d2e26acf26abf592a29c222c5181",
+      "bytes": 1621,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/abc639d094593943c1b201270f4903c74d02d2e26acf26abf592a29c222c5181.svg"
+    },
+    {
+      "path": "packages/design-system/providers/baichuan-color.svg",
+      "sha256": "7d49311206402734850ed9dc112759780429bb363dcee31eccb5a92f428532a6",
+      "bytes": 571,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/7d49311206402734850ed9dc112759780429bb363dcee31eccb5a92f428532a6.svg"
+    },
+    {
+      "path": "packages/design-system/providers/baiducloud-color.svg",
+      "sha256": "2269f4c82a3a810f42691c82d0d5086961c2b684a2dcc1e7523cd9f8564e2f35",
+      "bytes": 717,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2269f4c82a3a810f42691c82d0d5086961c2b684a2dcc1e7523cd9f8564e2f35.svg"
+    },
+    {
+      "path": "packages/design-system/providers/bailian-color.svg",
+      "sha256": "5cc26dc961b2ecd0912f4e023c8ce745bcc52ac45b1c4baeadd7201f6b60de25",
+      "bytes": 1353,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/5cc26dc961b2ecd0912f4e023c8ce745bcc52ac45b1c4baeadd7201f6b60de25.svg"
+    },
+    {
+      "path": "packages/design-system/providers/bedrock-color.svg",
+      "sha256": "a149a5678ce2b5d821759aabca7b815867027a8231a76723b3673580e8177a60",
+      "bytes": 2270,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a149a5678ce2b5d821759aabca7b815867027a8231a76723b3673580e8177a60.svg"
+    },
+    {
+      "path": "packages/design-system/providers/burncloud-color.svg",
+      "sha256": "d51a3c8049a0a6e20fb1b33a249aced927a8682e568b61d4b83d1ccdfc0be01b",
+      "bytes": 997,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/d51a3c8049a0a6e20fb1b33a249aced927a8682e568b61d4b83d1ccdfc0be01b.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cerebras-color.svg",
+      "sha256": "355c2225284cd06c9cf4246110b60cb21bc86039872981e1be6bb82deec2ffa7",
+      "bytes": 1250,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/355c2225284cd06c9cf4246110b60cb21bc86039872981e1be6bb82deec2ffa7.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-ai-only.svg",
+      "sha256": "eb717a255136da584899784561200d57a23c51a4c28bd865516ddcc20c1ba039",
+      "bytes": 11767,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/eb717a255136da584899784561200d57a23c51a4c28bd865516ddcc20c1ba039.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-alayanew.svg",
+      "sha256": "20ffbfdc37e1ec5a92fc01ea6e6a8bd9ee4ef7783470da200d26d85a4057f83e",
+      "bytes": 2343,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/20ffbfdc37e1ec5a92fc01ea6e6a8bd9ee4ef7783470da200d26d85a4057f83e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-cherryin.svg",
+      "sha256": "c4cb64129fde42cd6a423b4826fb086de0609322e4de22747615ac28c9817512",
+      "bytes": 3629,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c4cb64129fde42cd6a423b4826fb086de0609322e4de22747615ac28c9817512.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-dmxapi.svg",
+      "sha256": "c6a3e99888553e092c8247c484f8f4b9370b1e741542b0ab1b9a4aaa30e3bc1e",
+      "bytes": 143813,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c6a3e99888553e092c8247c484f8f4b9370b1e741542b0ab1b9a4aaa30e3bc1e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-gpustack.svg",
+      "sha256": "96bfafb785c89d9e971eee5eca1b9fee1eb0093b7fb8d707f8afc3b8a17c47db",
+      "bytes": 15702,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/96bfafb785c89d9e971eee5eca1b9fee1eb0093b7fb8d707f8afc3b8a17c47db.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-intel.svg",
+      "sha256": "2e0f75de6dc19b909cb1764140f8374a122ba90557e394c9ec4d862639e04ebb",
+      "bytes": 3991,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2e0f75de6dc19b909cb1764140f8374a122ba90557e394c9ec4d862639e04ebb.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-lanyun.svg",
+      "sha256": "824c27316f5dcb0a2fd9e1216effab0d49d28cba72474ef5c3bfa9219247b1fa",
+      "bytes": 14546,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/824c27316f5dcb0a2fd9e1216effab0d49d28cba72474ef5c3bfa9219247b1fa.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-litellm.svg",
+      "sha256": "05878cbe9c64c53f65b306ee3769d13d4048b76cae472c57caedcca26ed452cc",
+      "bytes": 1652,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/05878cbe9c64c53f65b306ee3769d13d4048b76cae472c57caedcca26ed452cc.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-ocoolai.svg",
+      "sha256": "fbdc1c69abfaa92a2e0f3be4137229c60283500e94902b78e282c732f4948e09",
+      "bytes": 15588,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/fbdc1c69abfaa92a2e0f3be4137229c60283500e94902b78e282c732f4948e09.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-omlx.svg",
+      "sha256": "98bb864045c15848b60036bbdea68a1f6e6fbed4322a27a980693ce2b3178417",
+      "bytes": 1742,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/98bb864045c15848b60036bbdea68a1f6e6fbed4322a27a980693ce2b3178417.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-ph8.svg",
+      "sha256": "f50281ab3f0868fdf765e7c36a01fdac9ef83d06cbbda357fc7f8a252305badf",
+      "bytes": 8652,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f50281ab3f0868fdf765e7c36a01fdac9ef83d06cbbda357fc7f8a252305badf.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-rapid-mlx.svg",
+      "sha256": "d2260e0a46c91b303e94a51e029a4fd7bb5fce365cce9506c2985c7c60fd4df6",
+      "bytes": 44780,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/d2260e0a46c91b303e94a51e029a4fd7bb5fce365cce9506c2985c7c60fd4df6.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-tokendance.svg",
+      "sha256": "4ea8bde0baa4ba62aead81110f74f24f152d7c0a8828d0bb27d9b226162522bb",
+      "bytes": 1254,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4ea8bde0baa4ba62aead81110f74f24f152d7c0a8828d0bb27d9b226162522bb.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cherry-xirang.svg",
+      "sha256": "35630ba6ba30d6b3a83aa543fddb115e4b65383c4198ce9713f34e8ea733c217",
+      "bytes": 1545,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/35630ba6ba30d6b3a83aa543fddb115e4b65383c4198ce9713f34e8ea733c217.svg"
+    },
+    {
+      "path": "packages/design-system/providers/claude-color.svg",
+      "sha256": "a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364",
+      "bytes": 1696,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364.svg"
+    },
+    {
+      "path": "packages/design-system/providers/claudecode-color.svg",
+      "sha256": "670b3d8d749d0815ad8f7e62a59d51cb5e2053cb19403f3541a8aed7036a877f",
+      "bytes": 424,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/670b3d8d749d0815ad8f7e62a59d51cb5e2053cb19403f3541a8aed7036a877f.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cline.svg",
+      "sha256": "b8b4ea7e410ba49cfcdf88154242998691f012bf7987f1de24d61ad96ae8af2c",
+      "bytes": 751,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b8b4ea7e410ba49cfcdf88154242998691f012bf7987f1de24d61ad96ae8af2c.svg"
+    },
+    {
+      "path": "packages/design-system/providers/codebuddy-color.svg",
+      "sha256": "a4813730fcfa95f5c97821b451c1e04a9e5f3626b895ebfd63bd30f146629f2e",
+      "bytes": 1590,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a4813730fcfa95f5c97821b451c1e04a9e5f3626b895ebfd63bd30f146629f2e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/codex-color.svg",
+      "sha256": "4a2f43ce46b5b6e3722c95088f88d26ef91e6a8c2e598e70642a1c54367386e4",
+      "bytes": 1769,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4a2f43ce46b5b6e3722c95088f88d26ef91e6a8c2e598e70642a1c54367386e4.svg"
+    },
+    {
+      "path": "packages/design-system/providers/codex-mark.svg",
+      "sha256": "2fc34040914099e4206d389be2a545c5edbcad67e79344b5ed059166b02d2e73",
+      "bytes": 1611,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2fc34040914099e4206d389be2a545c5edbcad67e79344b5ed059166b02d2e73.svg"
+    },
+    {
+      "path": "packages/design-system/providers/comfyui-color.svg",
+      "sha256": "2f14161b0c6ce1c314b66cac785ac81948bf2b34b784b114e5df09b6797894c6",
+      "bytes": 840,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2f14161b0c6ce1c314b66cac785ac81948bf2b34b784b114e5df09b6797894c6.svg"
+    },
+    {
+      "path": "packages/design-system/providers/cursor.svg",
+      "sha256": "c39ee63dd6a38a9856bd97a1dcb863023eed2b353b9709742e000c8ac90d91d7",
+      "bytes": 548,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c39ee63dd6a38a9856bd97a1dcb863023eed2b353b9709742e000c8ac90d91d7.svg"
+    },
+    {
+      "path": "packages/design-system/providers/deepseek-color.svg",
+      "sha256": "deba5f98a5c1796e20fcac3149bcd7eb8a32f0bdd04d048819400b1f28bd1439",
+      "bytes": 2164,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/deba5f98a5c1796e20fcac3149bcd7eb8a32f0bdd04d048819400b1f28bd1439.svg"
+    },
+    {
+      "path": "packages/design-system/providers/devin-color.svg",
+      "sha256": "01f35b35c7079baba27065ec0d6020d00954212877f50b745e4e577d06c61c7a",
+      "bytes": 3308,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/01f35b35c7079baba27065ec0d6020d00954212877f50b745e4e577d06c61c7a.svg"
+    },
+    {
+      "path": "packages/design-system/providers/doubao-color.svg",
+      "sha256": "3cd31ba03ae44b8c29561597a3b863809efecb13fcdfd08407a086df86a69b55",
+      "bytes": 1153,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/3cd31ba03ae44b8c29561597a3b863809efecb13fcdfd08407a086df86a69b55.svg"
+    },
+    {
+      "path": "packages/design-system/providers/fal-color.svg",
+      "sha256": "577d952ac6f863d6b0dd129918597692230b2fe0633cb4ea0e0a5085aa3f8c7d",
+      "bytes": 692,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/577d952ac6f863d6b0dd129918597692230b2fe0633cb4ea0e0a5085aa3f8c7d.svg"
+    },
+    {
+      "path": "packages/design-system/providers/fireworks-color.svg",
+      "sha256": "f1c4782b86bc03a36323fd68ad6cc376c6b2ebe57b701cc958ebd6b8d37effd6",
+      "bytes": 592,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f1c4782b86bc03a36323fd68ad6cc376c6b2ebe57b701cc958ebd6b8d37effd6.svg"
+    },
+    {
+      "path": "packages/design-system/providers/gemini-color.svg",
+      "sha256": "8ab0a9bafec11f7e69bcb9fc4ffd8f1bc927d1ddcbbb6ff36dee5ae8b5a9d602",
+      "bytes": 2836,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8ab0a9bafec11f7e69bcb9fc4ffd8f1bc927d1ddcbbb6ff36dee5ae8b5a9d602.svg"
+    },
+    {
+      "path": "packages/design-system/providers/githubcopilot.svg",
+      "sha256": "bbc7fddc13448236e5edea8c399d2072dc40aa5da5bca07f7a2f412405c500a3",
+      "bytes": 2019,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/bbc7fddc13448236e5edea8c399d2072dc40aa5da5bca07f7a2f412405c500a3.svg"
+    },
+    {
+      "path": "packages/design-system/providers/grok.svg",
+      "sha256": "9175fc90c22655160231976c849f25a03b888d7cc0e04c5f1b987b659bb07c95",
+      "bytes": 756,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9175fc90c22655160231976c849f25a03b888d7cc0e04c5f1b987b659bb07c95.svg"
+    },
+    {
+      "path": "packages/design-system/providers/groq.svg",
+      "sha256": "078d5cf6e7a54905040c15ddacf5ea33c13042fe7739e820cedc2096e4406651",
+      "bytes": 568,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/078d5cf6e7a54905040c15ddacf5ea33c13042fe7739e820cedc2096e4406651.svg"
+    },
+    {
+      "path": "packages/design-system/providers/hermesagent.svg",
+      "sha256": "25c074d19ca9390d7135ea1db07b7bd801e8f1c6fca29bfee39ceab2355211b2",
+      "bytes": 19787,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/25c074d19ca9390d7135ea1db07b7bd801e8f1c6fca29bfee39ceab2355211b2.svg"
+    },
+    {
+      "path": "packages/design-system/providers/huggingface-color.svg",
+      "sha256": "5d39d66bb6c9b026d3cb5de7bd9978dad3906570df2aca8f00078a6f8a3d0f5e",
+      "bytes": 3768,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/5d39d66bb6c9b026d3cb5de7bd9978dad3906570df2aca8f00078a6f8a3d0f5e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/jina.svg",
+      "sha256": "dbb78d6217774ddde8c57a6f5c94a3294c59e99c4a1e6ec786e409648b9bdb84",
+      "bytes": 404,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/dbb78d6217774ddde8c57a6f5c94a3294c59e99c4a1e6ec786e409648b9bdb84.svg"
+    },
+    {
+      "path": "packages/design-system/providers/kilocode.svg",
+      "sha256": "aadd2abfafaca118d9049f05642c542448ea6bec719dcfa336f42941cd80505d",
+      "bytes": 653,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/aadd2abfafaca118d9049f05642c542448ea6bec719dcfa336f42941cd80505d.svg"
+    },
+    {
+      "path": "packages/design-system/providers/kimi-color.svg",
+      "sha256": "abfdabd5e15924ec40d919005b1bc4b0099a9bfa71eb721672966c0b082690dc",
+      "bytes": 782,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/abfdabd5e15924ec40d919005b1bc4b0099a9bfa71eb721672966c0b082690dc.svg"
+    },
+    {
+      "path": "packages/design-system/providers/kiro-color.svg",
+      "sha256": "f690d463b72faa021b42ae56b81d723a8d98556fbb64ac06161a995681a96889",
+      "bytes": 961,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f690d463b72faa021b42ae56b81d723a8d98556fbb64ac06161a995681a96889.svg"
+    },
+    {
+      "path": "packages/design-system/providers/lmstudio.svg",
+      "sha256": "4a575e8382b52ce742ac5d21d361a7d2a08cea7c12390ee1bbb755ef7d3cc25b",
+      "bytes": 1253,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4a575e8382b52ce742ac5d21d361a7d2a08cea7c12390ee1bbb755ef7d3cc25b.svg"
+    },
+    {
+      "path": "packages/design-system/providers/longcat-color.svg",
+      "sha256": "227f808520d700bc4dc762d8978a737ab149fb53cecb581d71548bacfd26722a",
+      "bytes": 819,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/227f808520d700bc4dc762d8978a737ab149fb53cecb581d71548bacfd26722a.svg"
+    },
+    {
+      "path": "packages/design-system/providers/minimax-color.svg",
+      "sha256": "7f7187fa6d9b341ac5f22f6c5a970523afb439dc45566d64eb4f4b9b604d6b01",
+      "bytes": 1570,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/7f7187fa6d9b341ac5f22f6c5a970523afb439dc45566d64eb4f4b9b604d6b01.svg"
+    },
+    {
+      "path": "packages/design-system/providers/mistral-color.svg",
+      "sha256": "722f74b289d95486b43662fe24fa883b333701296f618406cd0ed502299170b6",
+      "bytes": 655,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/722f74b289d95486b43662fe24fa883b333701296f618406cd0ed502299170b6.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/alibaba-color.svg",
+      "sha256": "635b39f6b50b1fb1f06666a1dde9eb965397b57a06c07020c7897284be21ec21",
+      "bytes": 1349,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/635b39f6b50b1fb1f06666a1dde9eb965397b57a06c07020c7897284be21ec21.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/bytedance-color.svg",
+      "sha256": "86aa438b06173660b2328684386182b4b856d4eca6519942141baf36f8bb0375",
+      "bytes": 893,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/86aa438b06173660b2328684386182b4b856d4eca6519942141baf36f8bb0375.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/chatglm-color.svg",
+      "sha256": "6e935f6ccad7a776edef259b33bbbfe5b51d6486318d4a0f423708ffe2a27287",
+      "bytes": 2485,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/6e935f6ccad7a776edef259b33bbbfe5b51d6486318d4a0f423708ffe2a27287.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/elevenlabs.svg",
+      "sha256": "2509f0268416088c73d6353938ea3530918891f1d5aa476598a22024fed18aa5",
+      "bytes": 155,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/2509f0268416088c73d6353938ea3530918891f1d5aa476598a22024fed18aa5.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/flux.svg",
+      "sha256": "51b24aeca423f336f77bb96890f36e817902f178eba815a3691d6ab6c261e4d9",
+      "bytes": 363,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/51b24aeca423f336f77bb96890f36e817902f178eba815a3691d6ab6c261e4d9.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/google-color.svg",
+      "sha256": "903e4cb0473e48176a5e9659cce425ef68b8c892b744df671a5a5f6c3a456f3f",
+      "bytes": 863,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/903e4cb0473e48176a5e9659cce425ef68b8c892b744df671a5a5f6c3a456f3f.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/happywan.svg",
+      "sha256": "cec819b14b90618340cbf57ed1563595921738d14880b9ff0e79e9469a9c1ac9",
+      "bytes": 9180,
+      "contentType": "image/svg+xml",
+      "width": 160,
+      "height": 160,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/cec819b14b90618340cbf57ed1563595921738d14880b9ff0e79e9469a9c1ac9.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/hunyuan-color.svg",
+      "sha256": "510e7bb438506b5aadfaf8b9551d1606efd5b4171161a64a64204c72a453658a",
+      "bytes": 1115,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/510e7bb438506b5aadfaf8b9551d1606efd5b4171161a64a64204c72a453658a.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/muse-color.svg",
+      "sha256": "c39c74b14ec4c5be771f75a45bf9d34c2e5fd99fe7aefedcb0fd409c3e6ac621",
+      "bytes": 2058,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c39c74b14ec4c5be771f75a45bf9d34c2e5fd99fe7aefedcb0fd409c3e6ac621.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/nano-banana-color.svg",
+      "sha256": "a47d0316e70c8f36b11360b7ff1b2c73a2e8acd0d1c805fbca285f5c0b5f859e",
+      "bytes": 1319,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a47d0316e70c8f36b11360b7ff1b2c73a2e8acd0d1c805fbca285f5c0b5f859e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/sandai.svg",
+      "sha256": "bbc8850558497e0645a75d2274a849c7cf303fafa9b3f9d5bb483beb9c324a93",
+      "bytes": 2831,
+      "contentType": "image/svg+xml",
+      "width": 320,
+      "height": 320,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/bbc8850558497e0645a75d2274a849c7cf303fafa9b3f9d5bb483beb9c324a93.svg"
+    },
+    {
+      "path": "packages/design-system/providers/models/suno.svg",
+      "sha256": "a278208e2be5cf41698e90e35d34aa3dffe634dae0b1c33609a57f644db94f3e",
+      "bytes": 233,
+      "contentType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a278208e2be5cf41698e90e35d34aa3dffe634dae0b1c33609a57f644db94f3e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/modelscope-color.svg",
+      "sha256": "21841ddba0c560ad44c4def00a66f2a9b31703438ba390ea0b8e01cfbf39b5e4",
+      "bytes": 632,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/21841ddba0c560ad44c4def00a66f2a9b31703438ba390ea0b8e01cfbf39b5e4.svg"
+    },
+    {
+      "path": "packages/design-system/providers/moonshot.svg",
+      "sha256": "435f41b74e6a87639b6bf860e9628f20cbe7d6229bece412d548f4cea3081852",
+      "bytes": 4028,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/435f41b74e6a87639b6bf860e9628f20cbe7d6229bece412d548f4cea3081852.svg"
+    },
+    {
+      "path": "packages/design-system/providers/newapi-color.svg",
+      "sha256": "b54496a735b49c4e5d7d1b5f00be9f33e0e4ef3f04a7c4c167dc9209dcae334b",
+      "bytes": 2443,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b54496a735b49c4e5d7d1b5f00be9f33e0e4ef3f04a7c4c167dc9209dcae334b.svg"
+    },
+    {
+      "path": "packages/design-system/providers/nvidia-color.svg",
+      "sha256": "8c941e4eb8b782eccaaea1240c059d20be33ab8eda28d7c9ed9b53ac802fe683",
+      "bytes": 1025,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8c941e4eb8b782eccaaea1240c059d20be33ab8eda28d7c9ed9b53ac802fe683.svg"
+    },
+    {
+      "path": "packages/design-system/providers/ollama.svg",
+      "sha256": "3a268218fb2e6e81fa31df70f70b51331625047794db81db21d35359428fae7a",
+      "bytes": 3290,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/3a268218fb2e6e81fa31df70f70b51331625047794db81db21d35359428fae7a.svg"
+    },
+    {
+      "path": "packages/design-system/providers/openai.svg",
+      "sha256": "a595df6b423920c67a7f8f73c063e4bfb72d415948097b6cac063a2366bb5186",
+      "bytes": 1687,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a595df6b423920c67a7f8f73c063e4bfb72d415948097b6cac063a2366bb5186.svg"
+    },
+    {
+      "path": "packages/design-system/providers/opencode.svg",
+      "sha256": "7cfa6e9d6726f7c9fa26c7d9aef0dfec52d20a137380454340f30f12ccbfd302",
+      "bytes": 235,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/7cfa6e9d6726f7c9fa26c7d9aef0dfec52d20a137380454340f30f12ccbfd302.svg"
+    },
+    {
+      "path": "packages/design-system/providers/openrouter-color.svg",
+      "sha256": "17bede1b89166f824ee06753dc526a3f5e18b769706deaab09d04a3a98de1a78",
+      "bytes": 357,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/17bede1b89166f824ee06753dc526a3f5e18b769706deaab09d04a3a98de1a78.svg"
+    },
+    {
+      "path": "packages/design-system/providers/perplexity-color.svg",
+      "sha256": "8353f3ab20822f1a933224b0ea32cc39f0c32d5740f4af8c254b0f418e0a3a70",
+      "bytes": 603,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8353f3ab20822f1a933224b0ea32cc39f0c32d5740f4af8c254b0f418e0a3a70.svg"
+    },
+    {
+      "path": "packages/design-system/providers/pi-text.svg",
+      "sha256": "8f5e1bb734360563ad2e3d15d3cc348aaa9488f26750b1fe7d2c3ebf3bb8472a",
+      "bytes": 314,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8f5e1bb734360563ad2e3d15d3cc348aaa9488f26750b1fe7d2c3ebf3bb8472a.svg"
+    },
+    {
+      "path": "packages/design-system/providers/poe-color.svg",
+      "sha256": "8a4b64f95c4c8d05eb90fbdd489acab747de6dfa2cf7b9c6f0ab28ea531939ac",
+      "bytes": 2144,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8a4b64f95c4c8d05eb90fbdd489acab747de6dfa2cf7b9c6f0ab28ea531939ac.svg"
+    },
+    {
+      "path": "packages/design-system/providers/ppio-color.svg",
+      "sha256": "a1735277c456430e099bdc397b29e817c27c3890a7d072926be3125812ce0942",
+      "bytes": 808,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a1735277c456430e099bdc397b29e817c27c3890a7d072926be3125812ce0942.svg"
+    },
+    {
+      "path": "packages/design-system/providers/qiniu-color.svg",
+      "sha256": "a3b7b47f1127448d32efee0abc38b495ed183518fb9847905fcad7b05839ba53",
+      "bytes": 649,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a3b7b47f1127448d32efee0abc38b495ed183518fb9847905fcad7b05839ba53.svg"
+    },
+    {
+      "path": "packages/design-system/providers/qoder-color.svg",
+      "sha256": "382c38756d9baf7d9ff0133324e7f81c8f248ff95e7fe01740f717ae630a3a68",
+      "bytes": 6197,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/382c38756d9baf7d9ff0133324e7f81c8f248ff95e7fe01740f717ae630a3a68.svg"
+    },
+    {
+      "path": "packages/design-system/providers/qwen-color.svg",
+      "sha256": "a158a0e3ed5b541e4f91384ece02c3acf0a0d81b7b11a46d77bafb248b09e32c",
+      "bytes": 1016,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a158a0e3ed5b541e4f91384ece02c3acf0a0d81b7b11a46d77bafb248b09e32c.svg"
+    },
+    {
+      "path": "packages/design-system/providers/siliconcloud-color.svg",
+      "sha256": "a02d8d7ccb81739fbc720e2e5daaf149013dd5088605dc2dce1b71df0784d424",
+      "bytes": 520,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a02d8d7ccb81739fbc720e2e5daaf149013dd5088605dc2dce1b71df0784d424.svg"
+    },
+    {
+      "path": "packages/design-system/providers/sophnet-color.svg",
+      "sha256": "ef90bf51bc6c55ca1208973e4e6bdc4690e949c4ee6d71d4c494eeb2372e56d2",
+      "bytes": 654,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/ef90bf51bc6c55ca1208973e4e6bdc4690e949c4ee6d71d4c494eeb2372e56d2.svg"
+    },
+    {
+      "path": "packages/design-system/providers/stepfun-color.svg",
+      "sha256": "f55afc0e6004c8854f76bd5bbcc0fce9fc0ed9316691d54fb02d088c24fab40d",
+      "bytes": 676,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f55afc0e6004c8854f76bd5bbcc0fce9fc0ed9316691d54fb02d088c24fab40d.svg"
+    },
+    {
+      "path": "packages/design-system/providers/together-color.svg",
+      "sha256": "27ccaf118a431c386b88418a34a4346afd9638dde10e3f2295db2eec1fa5898a",
+      "bytes": 582,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/27ccaf118a431c386b88418a34a4346afd9638dde10e3f2295db2eec1fa5898a.svg"
+    },
+    {
+      "path": "packages/design-system/providers/trae-color.svg",
+      "sha256": "c8027404ca835aa1653a77c7066c07107ce4e0f0c0f469906ab0a4ff23d93982",
+      "bytes": 378,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c8027404ca835aa1653a77c7066c07107ce4e0f0c0f469906ab0a4ff23d93982.svg"
+    },
+    {
+      "path": "packages/design-system/providers/vercel.svg",
+      "sha256": "4874d52d8b2ce7c309cbd10c424fee123b2c9483e76d76ad0dca41794483eb24",
+      "bytes": 225,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4874d52d8b2ce7c309cbd10c424fee123b2c9483e76d76ad0dca41794483eb24.svg"
+    },
+    {
+      "path": "packages/design-system/providers/vertexai-color.svg",
+      "sha256": "40f8bb6f7aca8d80ce2b0bd0d976e8e3ddeada3719758d262ea20075c11ad764",
+      "bytes": 2171,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/40f8bb6f7aca8d80ce2b0bd0d976e8e3ddeada3719758d262ea20075c11ad764.svg"
+    },
+    {
+      "path": "packages/design-system/providers/voyage-color.svg",
+      "sha256": "96423656ee32fb76eba43b9030612c997889b056912ddbc9b249f960adb2e333",
+      "bytes": 610,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/96423656ee32fb76eba43b9030612c997889b056912ddbc9b249f960adb2e333.svg"
+    },
+    {
+      "path": "packages/design-system/providers/wavespeed.svg",
+      "sha256": "841382cf03f135e5eb3ac8e34f94165c74a74d402ec2af315f7b3ecf97d7ef6e",
+      "bytes": 703,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/841382cf03f135e5eb3ac8e34f94165c74a74d402ec2af315f7b3ecf97d7ef6e.svg"
+    },
+    {
+      "path": "packages/design-system/providers/xiaomi-mark.svg",
+      "sha256": "9c93dcac2d1e160ce292a1807a4340541978a3d7231f3971a19447dac9e040af",
+      "bytes": 1734,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9c93dcac2d1e160ce292a1807a4340541978a3d7231f3971a19447dac9e040af.svg"
+    },
+    {
+      "path": "packages/design-system/providers/xiaomimimo.svg",
+      "sha256": "b04ad7dad52af2212c4567daf0ee6856f2c4625c92c680a27f9880295d558b71",
+      "bytes": 2544,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b04ad7dad52af2212c4567daf0ee6856f2c4625c92c680a27f9880295d558b71.svg"
+    },
+    {
+      "path": "packages/design-system/providers/zai.svg",
+      "sha256": "e748cb5108ce37b116d7a5ba97d37e0ae97eadf6849b0de11afb248e244a01e1",
+      "bytes": 319,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/e748cb5108ce37b116d7a5ba97d37e0ae97eadf6849b0de11afb248e244a01e1.svg"
+    },
+    {
+      "path": "packages/design-system/providers/zhipu-color.svg",
+      "sha256": "8174e65ff71647d5c705c920c953a82bd723d9e3e42887bdd4ffc9dfe51207a0",
+      "bytes": 3597,
+      "contentType": "image/svg+xml",
+      "width": 12,
+      "height": 12,
+      "license": "packages/design-system/providers/NOTICE.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8174e65ff71647d5c705c920c953a82bd723d9e3e42887bdd4ffc9dfe51207a0.svg"
+    },
+    {
+      "path": "studio/src/motion/game/art/fable-left-racer.webp",
+      "sha256": "5f8fc17a6ae39b9458a0b455a6bbd13dd7141fee4ad52c3159bea22646e9c2ed",
+      "bytes": 45398,
+      "contentType": "image/webp",
+      "width": 1280,
+      "height": 714,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/5f8fc17a6ae39b9458a0b455a6bbd13dd7141fee4ad52c3159bea22646e9c2ed.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-casual.webp",
+      "sha256": "e1631707223ee13cb483a1561e5c5ac439b471a82b20f096f030b9d0adcd7e41",
+      "bytes": 7092,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/e1631707223ee13cb483a1561e5c5ac439b471a82b20f096f030b9d0adcd7e41.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-figure-casual.webp",
+      "sha256": "50df006fef6dd4f3342bb85251271e8dd58482ed4896f820169bc48e5eb3d4ea",
+      "bytes": 37886,
+      "contentType": "image/webp",
+      "width": 384,
+      "height": 382,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/50df006fef6dd4f3342bb85251271e8dd58482ed4896f820169bc48e5eb3d4ea.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-figure-horror.webp",
+      "sha256": "138e982b038386038bd0fe3d200f5de39308e35bc167e93d948fcb36f4b145fa",
+      "bytes": 24124,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE and studio/src/motion/game/art/SOURCES.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/138e982b038386038bd0fe3d200f5de39308e35bc167e93d948fcb36f4b145fa.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-figure-platformer.webp",
+      "sha256": "23219c62936e69a7076e314bf9f949630585ae17cc532583e1fa08cedd5fba50",
+      "bytes": 27998,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE and studio/src/motion/game/art/SOURCES.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/23219c62936e69a7076e314bf9f949630585ae17cc532583e1fa08cedd5fba50.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-figure-racing.webp",
+      "sha256": "c192bcbea9bccc5c66b32e41e97313fc465328a3daf58f593529447c6aedea01",
+      "bytes": 34506,
+      "contentType": "image/webp",
+      "width": 384,
+      "height": 193,
+      "license": "LICENSE and studio/src/motion/game/art/SOURCES.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c192bcbea9bccc5c66b32e41e97313fc465328a3daf58f593529447c6aedea01.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-figure-shooter.webp",
+      "sha256": "dd431878f6adb729948b075477fec890180556f186d040e7d1af02d748faa5f5",
+      "bytes": 41086,
+      "contentType": "image/webp",
+      "width": 377,
+      "height": 384,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/dd431878f6adb729948b075477fec890180556f186d040e7d1af02d748faa5f5.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-figure-story.webp",
+      "sha256": "17be866ff7b9e583c223a21324de33aa56348fcf6897ace10c4219881d04c818",
+      "bytes": 58330,
+      "contentType": "image/webp",
+      "width": 383,
+      "height": 384,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/17be866ff7b9e583c223a21324de33aa56348fcf6897ace10c4219881d04c818.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-figure-strategy.webp",
+      "sha256": "fb66c4e089730e0b50c46e6cc51d241b78985bd68bae7f7f70feeab943175e93",
+      "bytes": 14178,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE and studio/src/motion/game/art/SOURCES.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/fb66c4e089730e0b50c46e6cc51d241b78985bd68bae7f7f70feeab943175e93.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-home-casual.webp",
+      "sha256": "81af030656f338135efc7041f4a5185655f20ffbed3babeb19cd02d52682d3e9",
+      "bytes": 18684,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/81af030656f338135efc7041f4a5185655f20ffbed3babeb19cd02d52682d3e9.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-home-horror.webp",
+      "sha256": "a448cc41fec765707c82e63839aaf1507b1eb01225ecec5a40cf6df43b5f73c5",
+      "bytes": 17552,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a448cc41fec765707c82e63839aaf1507b1eb01225ecec5a40cf6df43b5f73c5.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-home-platformer.webp",
+      "sha256": "ed749f8be1e5a4aa80591007ff5f0089bfbc96870c797dc641902021dba293b6",
+      "bytes": 20516,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/ed749f8be1e5a4aa80591007ff5f0089bfbc96870c797dc641902021dba293b6.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-home-racing.webp",
+      "sha256": "7f75221660ba4320229bcd9991aa8a173c7a7e8f8bbb6638f77fbed675cbe108",
+      "bytes": 24886,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/7f75221660ba4320229bcd9991aa8a173c7a7e8f8bbb6638f77fbed675cbe108.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-home-shooter.webp",
+      "sha256": "fef6de6ef9e0326629958d24d80f1f1bd376afd9a43d6dd5f9c4e7e67c716247",
+      "bytes": 18274,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/fef6de6ef9e0326629958d24d80f1f1bd376afd9a43d6dd5f9c4e7e67c716247.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-home-story.webp",
+      "sha256": "68e52529494449000ee871a54869d92c6003ee3202eaf7fb31dfc8fc3c35d3af",
+      "bytes": 19960,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/68e52529494449000ee871a54869d92c6003ee3202eaf7fb31dfc8fc3c35d3af.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-horror.webp",
+      "sha256": "a9a5008376e188b93d1fab5b3cc087c212e2c2472f970fe6650a7b0fe395eb2d",
+      "bytes": 21184,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a9a5008376e188b93d1fab5b3cc087c212e2c2472f970fe6650a7b0fe395eb2d.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-platformer.webp",
+      "sha256": "dea338b680f35e8f47cd7c7c6c1687113922468f5d88d35b437f6d426c344dd2",
+      "bytes": 11506,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/dea338b680f35e8f47cd7c7c6c1687113922468f5d88d35b437f6d426c344dd2.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-racing.webp",
+      "sha256": "0d46d9d71953fb4fea487dd54bbc8b833b04b2ab6ac76eee0daaff7965faf862",
+      "bytes": 16366,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/0d46d9d71953fb4fea487dd54bbc8b833b04b2ab6ac76eee0daaff7965faf862.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-shooter.webp",
+      "sha256": "1aa1c0ef703ee8b2e7024e38c8b1318b9dd6c058fca96545cbced374964b3925",
+      "bytes": 18788,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/1aa1c0ef703ee8b2e7024e38c8b1318b9dd6c058fca96545cbced374964b3925.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-story.webp",
+      "sha256": "839105b3f5d3ce5e19df4cec039f6751dc670be6d7322e87249a5fbac13807d6",
+      "bytes": 9414,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/839105b3f5d3ce5e19df4cec039f6751dc670be6d7322e87249a5fbac13807d6.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/genre-strategy.webp",
+      "sha256": "fb66c4e089730e0b50c46e6cc51d241b78985bd68bae7f7f70feeab943175e93",
+      "bytes": 14178,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE and studio/src/motion/game/art/SOURCES.md",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/fb66c4e089730e0b50c46e6cc51d241b78985bd68bae7f7f70feeab943175e93.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/guide-hand.webp",
+      "sha256": "c17d5aaa72ba6253f9c4d15af945ef3ba81872eeea60fdc4fdb8df4b7112420b",
+      "bytes": 5886,
+      "contentType": "image/webp",
+      "width": 110,
+      "height": 144,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c17d5aaa72ba6253f9c4d15af945ef3ba81872eeea60fdc4fdb8df4b7112420b.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/leaderboard-trophy.webp",
+      "sha256": "c10800f95110c3e9071f4ef82a69d8933bf6ce4c97987af784e2498ab52efd24",
+      "bytes": 35300,
+      "contentType": "image/webp",
+      "width": 440,
+      "height": 538,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c10800f95110c3e9071f4ef82a69d8933bf6ce4c97987af784e2498ab52efd24.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/setting-cyberpunk.webp",
+      "sha256": "4995d49d40209cda20e2e65145769084df4520b757a5d5da103517ddc44b1fea",
+      "bytes": 17012,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4995d49d40209cda20e2e65145769084df4520b757a5d5da103517ddc44b1fea.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/setting-fantasy.webp",
+      "sha256": "8489eba915c57b3c7c30629358b556de596f9e0e3059319398e97aece38a9939",
+      "bytes": 20152,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8489eba915c57b3c7c30629358b556de596f9e0e3059319398e97aece38a9939.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/setting-medieval.webp",
+      "sha256": "815714c12cdd89efcd265554c032908f6dc71203bc3840623a18336c0b518a82",
+      "bytes": 14412,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/815714c12cdd89efcd265554c032908f6dc71203bc3840623a18336c0b518a82.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/setting-modern.webp",
+      "sha256": "f435bc5155c7a6bdcfaac86b58076776f3a08e8b4ae95e3d378a2c57294f5e9d",
+      "bytes": 21368,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f435bc5155c7a6bdcfaac86b58076776f3a08e8b4ae95e3d378a2c57294f5e9d.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/setting-retro.webp",
+      "sha256": "9a6e1b6c8885241b265a2babc11e15243abd7363a43b20ad42deb774e6a6587f",
+      "bytes": 16614,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9a6e1b6c8885241b265a2babc11e15243abd7363a43b20ad42deb774e6a6587f.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/setting-space.webp",
+      "sha256": "62b61ae63309e063993de1b1ac326408459c72acacec0f3735f4736d07186b4f",
+      "bytes": 12096,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/62b61ae63309e063993de1b1ac326408459c72acacec0f3735f4736d07186b4f.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/style-3d.webp",
+      "sha256": "d225f16915a38a10299f4fa423154d54f94ce7ecea26df7e04a34ea88b31b9ed",
+      "bytes": 9128,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/d225f16915a38a10299f4fa423154d54f94ce7ecea26df7e04a34ea88b31b9ed.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/style-anime.webp",
+      "sha256": "d8ac27eda4fe5d38ea56c809ae0c3f45f893fa11134381f687fc7d9ec3c20c54",
+      "bytes": 11722,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/d8ac27eda4fe5d38ea56c809ae0c3f45f893fa11134381f687fc7d9ec3c20c54.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/style-ascii.webp",
+      "sha256": "b8fd15a23dc1d390197660fa4a2a30843fa9766d0bfc5d6a5679fc0ca9b81421",
+      "bytes": 25832,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b8fd15a23dc1d390197660fa4a2a30843fa9766d0bfc5d6a5679fc0ca9b81421.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/style-minimal.webp",
+      "sha256": "082583788297ef399d51f6653bc6dc0b4ea449d77344dfdf2aa3959c70917623",
+      "bytes": 7332,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/082583788297ef399d51f6653bc6dc0b4ea449d77344dfdf2aa3959c70917623.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/style-pixel.webp",
+      "sha256": "e10c37a540654e7b0b8f71ede75df73c8e2fa81dc3ee1dda0880f3dd29d203c0",
+      "bytes": 10736,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/e10c37a540654e7b0b8f71ede75df73c8e2fa81dc3ee1dda0880f3dd29d203c0.webp"
+    },
+    {
+      "path": "studio/src/motion/game/art/style-voxel.webp",
+      "sha256": "e0ac445c61bcc3b77f654f45459011c6eeec04da828b9e8182f58578b14c7c53",
+      "bytes": 10632,
+      "contentType": "image/webp",
+      "width": 256,
+      "height": 256,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/e0ac445c61bcc3b77f654f45459011c6eeec04da828b9e8182f58578b14c7c53.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/brushwild.webp",
+      "sha256": "4f20fe5fbc447771a1920789a9e0c87e4c5bf96aa1ae529c0e87be61f7aca36d",
+      "bytes": 71124,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @kevin_t_ngo https://x.com/kevin_t_ngo/status/2125321244686029289",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4f20fe5fbc447771a1920789a9e0c87e4c5bf96aa1ae529c0e87be61f7aca36d.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/cayley-flight.webp",
+      "sha256": "9332cb0fa9ecccf5c0401ab1acdd4216ab915b414f29393970fc82457253cf2a",
+      "bytes": 45750,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @lionel_mora https://x.com/lionel_mora/status/2120554787812860294",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9332cb0fa9ecccf5c0401ab1acdd4216ab915b414f29393970fc82457253cf2a.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/cinderwatch.webp",
+      "sha256": "830f4a415456963a92afca70681d952fc5e4208f0421e36e4063e3b7ba19c22e",
+      "bytes": 33808,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @kevin_t_ngo https://x.com/kevin_t_ngo/status/2125119969109418333",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/830f4a415456963a92afca70681d952fc5e4208f0421e36e4063e3b7ba19c22e.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/cloud-stunt-3d.webp",
+      "sha256": "5a14b09daa280d769b9b7801254016baaeaef303d41f56096498cb5b50cf2954",
+      "bytes": 35894,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @jev_chat https://x.com/jev_chat/status/2120015641151426838",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/5a14b09daa280d769b9b7801254016baaeaef303d41f56096498cb5b50cf2954.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/code-planet.webp",
+      "sha256": "87431295bc68f81f046c9cf4aa1f0ae5958e9f8a02a74012b0c2c46af70dc54c",
+      "bytes": 67738,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @KanaWorks_AI https://x.com/KanaWorks_AI/status/2121413647213932688",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/87431295bc68f81f046c9cf4aa1f0ae5958e9f8a02a74012b0c2c46af70dc54c.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/cozy-lisbon.webp",
+      "sha256": "846ab236a5df72acef8bfaaab3ca6565ce81dbbde9cacc0a8cecb7b91ded7530",
+      "bytes": 66726,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @goncalo_canhoto https://x.com/goncalo_canhoto/status/2119932946346094690",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/846ab236a5df72acef8bfaaab3ca6565ce81dbbde9cacc0a8cecb7b91ded7530.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/crosstown.webp",
+      "sha256": "4724c765809c9874f05ead5e050b1fc44244e8ba5f8ea3c484630fb1b67c85e0",
+      "bytes": 48452,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @mattshumer_ https://x.com/mattshumer_/status/2120282133503820150",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/4724c765809c9874f05ead5e050b1fc44244e8ba5f8ea3c484630fb1b67c85e0.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/dread-and-district.webp",
+      "sha256": "a4716240e3090cff7de51575817b355ab7064f71cd12a52fd072f630fac78923",
+      "bytes": 74686,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @emollick https://x.com/emollick/status/2120248525254742318",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a4716240e3090cff7de51575817b355ab7064f71cd12a52fd072f630fac78923.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/er-6-terrain-explorer.webp",
+      "sha256": "b8335a94fb0602c4cc028cede4b66a9e9da9c431b7e7f655f8aee98b002cc802",
+      "bytes": 36030,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @DilumSanjaya https://x.com/DilumSanjaya/status/2120561077385867663",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b8335a94fb0602c4cc028cede4b66a9e9da9c431b7e7f655f8aee98b002cc802.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/fall-line.webp",
+      "sha256": "7a572ce489dd20a78d487d801e6907c4829043197f97ad6495da78655eb21a05",
+      "bytes": 40898,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @BananaOfMercy https://x.com/BananaOfMercy/status/2123037856398733438",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/7a572ce489dd20a78d487d801e6907c4829043197f97ad6495da78655eb21a05.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/feed-the-backrooms.webp",
+      "sha256": "3bdb59c69ee8fca9fd6426eedd3c9cbf7f62fdc402b9da2c1decba8cddd350c4",
+      "bytes": 25760,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @LexnLin https://x.com/LexnLin/status/2119966127149429093",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/3bdb59c69ee8fca9fd6426eedd3c9cbf7f62fdc402b9da2c1decba8cddd350c4.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/fire-in-ice.webp",
+      "sha256": "11922190be9e8c76b2277672f6a4e50a46f545e19f3b5a0dc5e8f453fe9591b8",
+      "bytes": 24416,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @tkm_hmng8 https://x.com/tkm_hmng8/status/2120813043101946324",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/11922190be9e8c76b2277672f6a4e50a46f545e19f3b5a0dc5e8f453fe9591b8.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/firefly-jar.webp",
+      "sha256": "0133fe056fa73549f52f479410289be381c6f54291a864702ba47057bbdab60e",
+      "bytes": 37172,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @prasenx https://x.com/prasenx/status/2125980702336549056",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/0133fe056fa73549f52f479410289be381c6f54291a864702ba47057bbdab60e.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/goku-four-star-road.webp",
+      "sha256": "47ec1578d162b8499895c4ab4ff62d90c719adb528e569e2cb56d37fe0ac6e57",
+      "bytes": 39710,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @aniketjart https://x.com/aniketjart/status/2121793239175119279",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/47ec1578d162b8499895c4ab4ff62d90c719adb528e569e2cb56d37fe0ac6e57.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/hadal.webp",
+      "sha256": "b3bca1e9940a5c5e7f63dd4d42ca0ce17abeb77f68663d9c1134d0a04ed8070d",
+      "bytes": 28330,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @AravSrinivas https://x.com/AravSrinivas/status/2122713692324384793",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b3bca1e9940a5c5e7f63dd4d42ca0ce17abeb77f68663d9c1134d0a04ed8070d.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/hidden-layers.webp",
+      "sha256": "f240f538fff625565cc8e0894544d93a105fde684cffaa1a4860a188919b7b0f",
+      "bytes": 27654,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @ky__zo https://x.com/ky__zo/status/2122274109795054036",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f240f538fff625565cc8e0894544d93a105fde684cffaa1a4860a188919b7b0f.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/hitofude.webp",
+      "sha256": "516c1fc23dd020d9abb6f4b3350f1c2eedf0a9a7dc610f5a630364d8ef91b192",
+      "bytes": 25936,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @positronx_ https://x.com/positronx_/status/2120374208043876422",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/516c1fc23dd020d9abb6f4b3350f1c2eedf0a9a7dc610f5a630364d8ef91b192.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/i-would-have-gotten-away.webp",
+      "sha256": "c81ecb86118c1e5f047152278b3ea9a9546e7051964cb82665bbf997db4147a9",
+      "bytes": 43096,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @emollick https://x.com/emollick/status/2119876449494540554",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c81ecb86118c1e5f047152278b3ea9a9546e7051964cb82665bbf997db4147a9.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/indiranagar.webp",
+      "sha256": "f5b891b00fe794c156af0e47994c566dd9e68f8a748ad105e1b031d3485660de",
+      "bytes": 60854,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @anshu4321 https://x.com/anshu4321/status/2119938067758772403",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f5b891b00fe794c156af0e47994c566dd9e68f8a748ad105e1b031d3485660de.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/lanternfall.webp",
+      "sha256": "9c040f07c4eb5fd92dde9bcbf0345f6314287eddd6ebc73d291284e88e0b779d",
+      "bytes": 33930,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @loktar00 https://x.com/loktar00/status/2120192761542615271",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9c040f07c4eb5fd92dde9bcbf0345f6314287eddd6ebc73d291284e88e0b779d.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/lanterntown.webp",
+      "sha256": "1f99bf01b4b0b15732c75958d3ff4c8c99873eed99ca59b58a93bb58b7c4c624",
+      "bytes": 47486,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @makeshifted https://x.com/makeshifted/status/2125331267512377844",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/1f99bf01b4b0b15732c75958d3ff4c8c99873eed99ca59b58a93bb58b7c4c624.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/little-city.webp",
+      "sha256": "b56edfedf0f46d209941828bb9a04bddd4eef854c79172c3303b50dc0545961e",
+      "bytes": 50056,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @sprezzyyy https://x.com/sprezzyyy/status/2125321545665192054",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/b56edfedf0f46d209941828bb9a04bddd4eef854c79172c3303b50dc0545961e.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/little-prince.webp",
+      "sha256": "3e99de36a49ed25171ceccb3223fcf10953e8edf8c9a74a8ebbf0692877627bf",
+      "bytes": 64732,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @Saccc_c https://x.com/Saccc_c/status/2109962425512734739",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/3e99de36a49ed25171ceccb3223fcf10953e8edf8c9a74a8ebbf0692877627bf.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/lumenwake.webp",
+      "sha256": "435edf1097fac9eb2d256fc0bb9e066576f1dfae7555a04a2260258e229b932b",
+      "bytes": 44676,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @kevin_t_ngo https://x.com/kevin_t_ngo/status/2126132754849120655",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/435edf1097fac9eb2d256fc0bb9e066576f1dfae7555a04a2260258e229b932b.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/maad-maxxing.webp",
+      "sha256": "9caf867a63d572dbed57fabd5e1ef8795873d2c39a23652c5c0746d60f79be60",
+      "bytes": 15760,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @Andrew_Blumson https://x.com/Andrew_Blumson/status/2120599812512833557",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9caf867a63d572dbed57fabd5e1ef8795873d2c39a23652c5c0746d60f79be60.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/market-order.webp",
+      "sha256": "a1fadcf005900bcca686940bf2ade3997cdb76f87e66c7afc922c2548235c96b",
+      "bytes": 22772,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @emollick https://x.com/emollick/status/2123520499368263977",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/a1fadcf005900bcca686940bf2ade3997cdb76f87e66c7afc922c2548235c96b.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/mirror-earth.webp",
+      "sha256": "f1de7c81b8dfc64b765d02c3ad1e2860ac8022b636f15b6b47c37bca4fae90db",
+      "bytes": 44176,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @mattshumer_ https://x.com/mattshumer_/status/2119877065701036047",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f1de7c81b8dfc64b765d02c3ad1e2860ac8022b636f15b6b47c37bca4fae90db.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/mist-locked-mountain-gate.webp",
+      "sha256": "9316cf0c2d8f4fceba927aa978282bceaa7d24ef9d5349830d818693abec01fd",
+      "bytes": 57082,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @op7418 https://x.com/op7418/status/2120694045299327187",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9316cf0c2d8f4fceba927aa978282bceaa7d24ef9d5349830d818693abec01fd.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/omw-castle-valley.webp",
+      "sha256": "480bf39348cbc0fc71b79447277afe3e47a285fa940142ad289567c94cc264b1",
+      "bytes": 39966,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @__morse https://x.com/__morse/status/2122013410309153042",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/480bf39348cbc0fc71b79447277afe3e47a285fa940142ad289567c94cc264b1.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/papertrails.webp",
+      "sha256": "9676b79368cb90f67bd8e60fee0f9217bbc519e87b783e1c6ac603730741eb28",
+      "bytes": 52532,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @xikhar https://x.com/xikhar/status/2122682962647122403",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9676b79368cb90f67bd8e60fee0f9217bbc519e87b783e1c6ac603730741eb28.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/rambo-dino.webp",
+      "sha256": "9bea6c0bda20fda5a627eb2212d3b2a9c1e0a08a5264b825b039abcfbf2373c2",
+      "bytes": 13906,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @noclipepe https://x.com/noclipepe/status/2119927838321328577",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/9bea6c0bda20fda5a627eb2212d3b2a9c1e0a08a5264b825b039abcfbf2373c2.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/red-clay-chase.webp",
+      "sha256": "69c3348539e67318c4a3158e2abf4e776bcf554ea7fd141ae792c306ca44f235",
+      "bytes": 58250,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @noclipepe https://x.com/noclipepe/status/2124805085393813586",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/69c3348539e67318c4a3158e2abf4e776bcf554ea7fd141ae792c306ca44f235.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/rug-racers.webp",
+      "sha256": "f85094730f8b1a2753462664c4d74c750106e66f98ab633e89b06cbd674746a6",
+      "bytes": 30022,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @noclipepe https://x.com/noclipepe/status/2119728047754547326",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f85094730f8b1a2753462664c4d74c750106e66f98ab633e89b06cbd674746a6.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/saltline.webp",
+      "sha256": "77d4159c508033d741b30d2619a746099b667629796ab61cd2a4cd2057d2795b",
+      "bytes": 22152,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @felixrieseberg https://x.com/felixrieseberg/status/2119925633564463609",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/77d4159c508033d741b30d2619a746099b667629796ab61cd2a4cd2057d2795b.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/ship-42-catch.webp",
+      "sha256": "fb1ba638e30e451a588b351a473c440455044ba7c2404d0a1ccc62a303d2e7a0",
+      "bytes": 21182,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @emollick https://x.com/emollick/status/2122036763468214711",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/fb1ba638e30e451a588b351a473c440455044ba7c2404d0a1ccc62a303d2e7a0.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/shipwreck.webp",
+      "sha256": "629fa7aed1233ac715181a3098235c538f65916e989a3815f32c38afe92b1b8d",
+      "bytes": 22868,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @edwinarbus https://x.com/edwinarbus/status/2102463453176979794",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/629fa7aed1233ac715181a3098235c538f65916e989a3815f32c38afe92b1b8d.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/sky-islands.webp",
+      "sha256": "32548dfe4c050aa7900d858b1aca1a6383b936ffdfbee02ba5f949c6cc2c71d5",
+      "bytes": 28742,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @prasenx https://x.com/prasenx/status/2125637810011201981",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/32548dfe4c050aa7900d858b1aca1a6383b936ffdfbee02ba5f949c6cc2c71d5.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/sky-reach.webp",
+      "sha256": "eff41ade7ec57fd2abb915f4bb79b89f61a20a72a66c192b1f84358c0284d676",
+      "bytes": 26678,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @jonesiller https://x.com/Rubzem/status/2104253584737230926",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/eff41ade7ec57fd2abb915f4bb79b89f61a20a72a66c192b1f84358c0284d676.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/sr-71-teardown.webp",
+      "sha256": "050a0fcf47b585472a81f12fc87f20351c278e5762b1491a747b23c04b10b60d",
+      "bytes": 32572,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @konstantinsaifo https://x.com/konstantinsaifo/status/2120518933103182193",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/050a0fcf47b585472a81f12fc87f20351c278e5762b1491a747b23c04b10b60d.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/starfall-moba.webp",
+      "sha256": "718ccd169fe79b645256a4775f8c5b1494a4a29e4269c481ac9520cf047406d5",
+      "bytes": 16182,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @FuSheng_0306 https://x.com/FuSheng_0306/status/2121237878097207583",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/718ccd169fe79b645256a4775f8c5b1494a4a29e4269c481ac9520cf047406d5.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/starry-nightrider.webp",
+      "sha256": "ca42985b6ab352bc5ac33e65752ae1abe546b181f52a650729ecbca551271c00",
+      "bytes": 55472,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @ebbyamir https://x.com/ebbyamir/status/2120284261089673376",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/ca42985b6ab352bc5ac33e65752ae1abe546b181f52a650729ecbca551271c00.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/tachyon-sprint.webp",
+      "sha256": "ba93a21b0b71377cfda1c0e2da2fc2de2dd9b2ad152bbbb2ca25ffdde6e70736",
+      "bytes": 29844,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @_satyam_ai https://x.com/_satyam_ai/status/2123787482747764918",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/ba93a21b0b71377cfda1c0e2da2fc2de2dd9b2ad152bbbb2ca25ffdde6e70736.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/tennis-go-wild.webp",
+      "sha256": "eeb0040714a4f7f5023210d20d5df11b676d1ca48cb89cc4c53c3f631e809a22",
+      "bytes": 2826,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @photonstorm https://x.com/photonstorm/status/2120330010112434313",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/eeb0040714a4f7f5023210d20d5df11b676d1ca48cb89cc4c53c3f631e809a22.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/thunder-valley.webp",
+      "sha256": "8c1a795e8aee4536243861224ff568e32838e4918920870bca9b9b55c40b8d06",
+      "bytes": 55964,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @loktar00 https://x.com/loktar00/status/2120905457380507991",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8c1a795e8aee4536243861224ff568e32838e4918920870bca9b9b55c40b8d06.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/turbo-kart.webp",
+      "sha256": "55d88e6886daffb39a9cb286ee45fd991075fc9b201529234db25c108241207e",
+      "bytes": 24750,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @bridgemindai https://x.com/bridgemindai/status/2102451997395866021",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/55d88e6886daffb39a9cb286ee45fd991075fc9b201529234db25c108241207e.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/turbo-tails.webp",
+      "sha256": "8514a9dd97961478bb7ba95fca80be2a9c248e04abe0c13119b790b22801eee0",
+      "bytes": 35676,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @petergyang https://x.com/petergyang/status/2119901658394358005",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8514a9dd97961478bb7ba95fca80be2a9c248e04abe0c13119b790b22801eee0.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/uno-com-escada.webp",
+      "sha256": "0f764c0faead08383f303e0d584de389158b397820e6cc83806dd68904ced7cb",
+      "bytes": 24266,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @ViktorKav https://x.com/ViktorKav/status/2122647483281015155",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/0f764c0faead08383f303e0d584de389158b397820e6cc83806dd68904ced7cb.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/vice-86.webp",
+      "sha256": "3208aee565fee51d91155c2a7dc9b8ff08343d65e9c7e8c29e3148ba66d8d1dd",
+      "bytes": 23472,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @AravSrinivas https://x.com/AravSrinivas/status/2122338465648103676",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/3208aee565fee51d91155c2a7dc9b8ff08343d65e9c7e8c29e3148ba66d8d1dd.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/voidlight-depths.webp",
+      "sha256": "745645523e2de9dab5840a5fc3b99d4d529f97023ae225a485e83b7bb2fd3ee4",
+      "bytes": 26744,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @kevin_t_ngo https://x.com/kevin_t_ngo/status/2125982976483975534",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/745645523e2de9dab5840a5fc3b99d4d529f97023ae225a485e83b7bb2fd3ee4.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/voxel-musou.webp",
+      "sha256": "7b0d0df44944b65840f1b10c23c1630095a059720d85d496f2f47713075558e2",
+      "bytes": 86360,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 360,
+      "license": "Creator credit only: @BubuStd https://x.com/BubuStd/status/2102991290568954264",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/7b0d0df44944b65840f1b10c23c1630095a059720d85d496f2f47713075558e2.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/windblown.webp",
+      "sha256": "dca387b1b9731f36b57363465e0e5d19436e5393f3d4e84e238f864b23a792f4",
+      "bytes": 27584,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @nan_in_space https://x.com/nan_in_space/status/2120212714484330999",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/dca387b1b9731f36b57363465e0e5d19436e5393f3d4e84e238f864b23a792f4.webp"
+    },
+    {
+      "path": "studio/src/motion/game/community/xiyou-x.webp",
+      "sha256": "8c8ba186a5fbf83acd8cf38b118424dc835ebae5b824df84c0298593d67672c2",
+      "bytes": 48168,
+      "contentType": "image/webp",
+      "width": 640,
+      "height": 357,
+      "license": "Creator credit only: @PhyrexNi https://x.com/PhyrexNi/status/2122602578978709908",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/8c8ba186a5fbf83acd8cf38b118424dc835ebae5b824df84c0298593d67672c2.webp"
+    },
+    {
+      "path": "studio/src/super-agent/art/brass-screw.webp",
+      "sha256": "0855679711058b2692d7269a860d1b9dda35cb6b96a3d005e32e862b53309063",
+      "bytes": 3794,
+      "contentType": "image/webp",
+      "width": 108,
+      "height": 108,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/0855679711058b2692d7269a860d1b9dda35cb6b96a3d005e32e862b53309063.webp"
+    },
+    {
+      "path": "studio/src/super-agent/art/pegboard.webp",
+      "sha256": "678c91ab493bf40a6cc98a4dc52137a07c31f8a880a7c3f7e6617edde41db151",
+      "bytes": 19096,
+      "contentType": "image/webp",
+      "width": 522,
+      "height": 660,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/678c91ab493bf40a6cc98a4dc52137a07c31f8a880a7c3f7e6617edde41db151.webp"
+    },
+    {
+      "path": "studio/src/super-agent/art/wooden-plank.webp",
+      "sha256": "c9c2565221028de780fcb4ea2247ce3e3bd006132a1be5256ddc4c5d77128c71",
+      "bytes": 8366,
+      "contentType": "image/webp",
+      "width": 468,
+      "height": 144,
+      "license": "LICENSE (repository default)",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/c9c2565221028de780fcb4ea2247ce3e3bd006132a1be5256ddc4c5d77128c71.webp"
+    },
+    {
+      "path": "studio/src/super-agent/starter-thumbs/apex-drift-3d.webp",
+      "sha256": "6ab289fda34c996c3677b78ec796a3da16346ce327faced887944098fc824b67",
+      "bytes": 1362,
+      "contentType": "image/webp",
+      "width": 56,
+      "height": 56,
+      "license": "Starter thumbnail, see template cover in templates/games/apex-drift-3d/provenance.json",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/6ab289fda34c996c3677b78ec796a3da16346ce327faced887944098fc824b67.webp"
+    },
+    {
+      "path": "studio/src/super-agent/starter-thumbs/archero-bow-legend.webp",
+      "sha256": "3499aac56258ebff2b1f8e56cac2fc17cf558c93ba70ca639b0b17204d2cb174",
+      "bytes": 1358,
+      "contentType": "image/webp",
+      "width": 56,
+      "height": 56,
+      "license": "Starter thumbnail, see template cover in templates/games/archero-bow-legend/provenance.json",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/3499aac56258ebff2b1f8e56cac2fc17cf558c93ba70ca639b0b17204d2cb174.webp"
+    },
+    {
+      "path": "studio/src/super-agent/starter-thumbs/ninja-parkour-run.webp",
+      "sha256": "37bb303c9414fe984def55d9ffe0e45fa48545ef0859d9eda100c1327587bef9",
+      "bytes": 1462,
+      "contentType": "image/webp",
+      "width": 56,
+      "height": 56,
+      "license": "Starter thumbnail, see template cover in templates/games/ninja-parkour-run/provenance.json",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/37bb303c9414fe984def55d9ffe0e45fa48545ef0859d9eda100c1327587bef9.webp"
+    },
+    {
+      "path": "studio/src/super-agent/starter-thumbs/watermelon-merge-3d.webp",
+      "sha256": "f55ec659305ac9b75ea2e72558d3574a7d400b9f34c78027f64c930675156c98",
+      "bytes": 1460,
+      "contentType": "image/webp",
+      "width": 56,
+      "height": 56,
+      "license": "Starter thumbnail, see template cover in templates/games/watermelon-merge-3d/provenance.json",
+      "url": "https://releases.open-design.ai/open-game/media/sha256/f55ec659305ac9b75ea2e72558d3574a7d400b9f34c78027f64c930675156c98.webp"
+    }
+  ]
+}

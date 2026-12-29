@@ -1,0 +1,20 @@
+# @title: Field Medkit
+# @desc: A compact rescue case with molded bumpers, paired latches, a carry handle and raised medical cross.
+# @movable:
+# @param case_w = 1.02 | 0.84..1.44 | Case width (m)
+case_w = 1.02
+
+case = box(case_w, 0.63, 0.49) | bevel("all", 0.073) | move(0, 0, 0.285)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+seal = box(case_w + 0.013, 0.637, 0.079) | bevel("all", 0.028) | move(0, 0, 0.36)
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+bumpers = (box(0.17, 0.66, 0.17) | bevel("all", 0.036) | move(-case_w * 0.37, 0, 0.085))
+  | add(box(0.17, 0.66, 0.17) | bevel("all", 0.036) | move(case_w * 0.37, 0, 0.085))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+handle = extrude2d([(-0.24, 0), (-0.24, 0.15), (-0.17, 0.21), (0.17, 0.21), (0.24, 0.15), (0.24, 0), (0.14, 0), (0.14, 0.115), (-0.14, 0.115), (-0.14, 0)], -0.055, 0.055) | rot(90, 0, 0) | move(0, 0, 0.493)
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+latches = (box(0.14, 0.067, 0.13) | bevel("all", 0.018) | move(-case_w * 0.32, -0.324, 0.36))
+  | add(box(0.14, 0.067, 0.13) | bevel("all", 0.018) | move(case_w * 0.32, -0.324, 0.36))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+medical_cross = extrude2d([(-0.15, 0.21), (-0.053, 0.21), (-0.053, 0.135), (0.053, 0.135), (0.053, 0.21), (0.15, 0.21), (0.15, 0.315), (0.053, 0.315), (0.053, 0.39), (-0.053, 0.39), (-0.053, 0.315), (-0.15, 0.315)], -0.0195, 0.0195) | rot(90, 0, 0) | move(0, -0.331, 0)
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)

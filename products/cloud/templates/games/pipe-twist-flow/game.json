@@ -1,0 +1,88 @@
+{
+  "id": "pipe-twist-flow",
+  "title": "Pipe Twist Flow",
+  "description": "Rotate elbows, junctions, and straight conduits on a crisp puzzle grid to build a sealed circuit and send pressurized water rushing from source to outlet.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap any pipe segment to rotate it 90 degrees until every branch links cleanly into one leak-free flow path.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "转个水管",
+      "description": "经典解压逻辑接水管闯关：轻点旋转弯管与三通节点，严丝合缝接通整条水路瞬间畅通无阻，百玩不腻越玩越上头！",
+      "controls": "点击关卡中的任意水管片段旋转 90 度，将起点与终点的所有管路完整连通即可通关。"
+    },
+    "ja": {
+      "title": "水管を回して",
+      "description": "シャープなパズルグリッド上でエルボー、ジョイント、直管を回転させて密閉された回路を構築し、加圧された水を水源から出口まで流し出そう。",
+      "controls": "任意のパイプセグメントをタップして90度回転させ、すべての分岐が完全につながり、漏れのない流れ路ができるようにしてください。"
+    },
+    "ko": {
+      "title": "물관 돌리기",
+      "description": "깔끔하게 정렬된 퍼즐 그리드 위에서 엘보우, 접합부, 직선 파이프를 회전시켜 밀폐된 수로를 구축한 후, 압력이 가해진 물을 출발지에서 목적지까지 흘려보내세요.",
+      "controls": "어떤 파이프 세그먼트든 탭하여 90도 돌리세요. 모든 분기점이 서로 매끄럽게 연결되어 누수가 없는 하나의 흐름 경로가 완성되면 클리어됩니다."
+    },
+    "de": {
+      "title": "Dreh den Wasserrohrschlauch",
+      "description": "Drehen Sie Ellbogen, Verbindungsstellen und gerade Rohre in einem präzisen Puzzlesystem, um einen dichten Wasserkreislauf zu schaffen und so Wasser unter Druck von der Quelle zum Ausgang zu leiten.",
+      "controls": "Tippen Sie auf ein beliebiges Rohrsegment, um es um 90 Grad zu drehen, bis alle Verzweigungen zu einem undichten, durchgängigen Flussweg zusammenführen."
+    },
+    "fr": {
+      "title": "Tourne le tuyau",
+      "description": "Faites tourner les coudes, les jonctions et les tuyaux droits sur un réseau de puzzles bien organisé pour créer un circuit hermétique et faire couler de l’eau sous pression de la source à la sortie.",
+      "controls": "Cliquez sur n’importe quel segment de tuyau pour le faire tourner de 90 degrés, jusqu’à ce que toutes les branches soient reliées de manière à former un seul chemin de circulation sans fuites."
+    },
+    "ru": {
+      "title": "Поверни трубу",
+      "description": "Поворачивайте коленчатые соединения, перекрестки и прямые трубы на этой логической сетке, чтобы создать герметичную систему и направить воду под давлением от источника к выходу.",
+      "controls": "Нажмите на любой участок трубы, чтобы повернуть его на 90 градусов, пока все ответвления не сформируют целостный, без протечек поток."
+    },
+    "es": {
+      "title": "Gira un tubo de agua",
+      "description": "Gira los codos, las conexiones y los conductos rectos en una grilla de puzles precisa para crear un circuito hermético y hacer que el agua a presión fluya sin obstáculos desde la fuente hasta el desagüe.",
+      "controls": "Haga clic en cualquier segmento de tubería para rotarlo 90 grados hasta que todas las ramificaciones se conecten de manera ordenada, formando así un único camino de flujo sin pérdidas."
+    },
+    "pt-br": {
+      "title": "Gire os tubos de água",
+      "description": "Gire cotovelos, junções e tubos retos em uma grade de quebra-cabeças precisa para construir um circuito hermético e fazer com que a água pressurizada flua da fonte até a saída.",
+      "controls": "Clique em qualquer trecho de tubulação para rotacioná-lo 90 graus, até que todas as ramificações se conectem de forma ordenada, formando um único caminho de fluxo sem vazamentos."
+    },
+    "it": {
+      "title": "Gira un tubo d'acqua",
+      "description": "Ruota gomiti, giunzioni e tubi dritti all’interno di una griglia di enigmi ben definita per creare un circuito a tenuta ermetica e far scorrere l’acqua sotto pressione dalla sorgente all’uscita.",
+      "controls": "Tocca qualsiasi segmento di tubo per ruotarlo di 90 gradi, fino a quando tutte le diramazioni non si uniscano in un unico percorso di flusso senza perdite."
+    },
+    "tr": {
+      "title": "Bir Boruyu Döndür",
+      "description": "Berrak bir bulmaca tablosu üzerinde dirsekleri, bağlantı noktalarını ve düz boruları döndürerek mühürlü bir su devresi oluşturun ve basınçlı suyun kaynaktan çıkışa doğru hızla akmasını sağlayın.",
+      "controls": "Herhangi bir boru parçasına tıklayarak onu 90 derece döndürün; böylece tüm dallar tek bir, sızdırmaz akış yolu oluşturacak şekilde birleşir ve seviye tamamlanır."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

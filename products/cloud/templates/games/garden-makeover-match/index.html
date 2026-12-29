@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16362b">
+  <meta name="description" content="Clear layered garden tiles and use your stars to restore an overgrown estate.">
+  <title>Garden Makeover Match</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Garden Makeover Match">
+    <canvas id="estate" tabindex="0" aria-label="Garden tile board" aria-describedby="keyboardHelp"></canvas>
+    <p id="keyboardHelp" class="sr-only">Use the arrow keys to select an uncovered tile and Enter to pick it. Escape pauses the game.</p>
+
+    <section id="titleScreen" class="screen" aria-labelledby="gameTitle">
+      <div class="wordmark">
+        <span class="estate-mark" aria-hidden="true"><i></i><b></b><i></i></span>
+        <h1 id="gameTitle">Garden<br><em>Makeover Match</em></h1>
+      </div>
+      <div class="title-panel">
+        <p class="intro">Match three tiles. Restore the estate.</p>
+        <button class="primary play" data-action="start" type="button"><span class="play-mark" aria-hidden="true"></span> Play</button>
+        <label class="stage-picker">
+          <span class="stage-label">Stage</span>
+          <select id="stageSelect" aria-label="Stage"></select>
+        </label>
+        <button class="garden-link" data-action="garden" type="button"><span class="star" aria-hidden="true"></span> Renovate garden <span id="titleStars" class="stars-count" aria-label="Available stars">0</span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="screen" aria-label="Stage controls" hidden>
+      <div class="stage-heading">
+        <span id="stageBadge" class="eyebrow"></span>
+        <h2 id="stageName"></h2>
+      </div>
+      <div class="metrics">
+        <div class="metric"><span>Score</span><strong id="score">0</strong></div>
+        <div class="metric"><span>Stars</span><strong><i class="star" aria-hidden="true"></i><span id="roundStars">0</span></strong></div>
+      </div>
+      <div class="board-controls">
+        <button data-action="undo" type="button">Undo <span id="undoCount"></span></button>
+        <button data-action="hint" type="button">Hint <span id="hintCount"></span></button>
+        <button data-action="pause" type="button">Pause</button>
+      </div>
+    </section>
+
+    <section id="dialogScreen" class="screen scrim" aria-labelledby="dialogTitle" hidden>
+      <div class="modal">
+        <div class="medallion" aria-hidden="true"><i class="star"></i></div>
+        <p id="dialogLabel" class="eyebrow"></p>
+        <h2 id="dialogTitle"></h2>
+        <p id="dialogText"></p>
+        <button id="dialogPrimary" class="primary" type="button"></button>
+        <div id="dialogLinks" class="modal-links"></div>
+      </div>
+    </section>
+
+    <section id="gardenScreen" class="screen garden-screen" aria-labelledby="gardenTitle" hidden>
+      <header class="journal-heading">
+        <button class="back" data-action="back" type="button">‹ Back</button>
+        <div>
+          <p class="eyebrow">Estate journal</p>
+          <h2 id="gardenTitle">Garden Restoration</h2>
+        </div>
+        <div class="garden-balance"><i class="star" aria-hidden="true"></i> <strong id="gardenStars">0</strong> available</div>
+      </header>
+      <div id="renovations" class="renovations"></div>
+    </section>
+    <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>

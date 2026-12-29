@@ -1,0 +1,81 @@
+{
+  "id": "fruit-gym",
+  "title": "Fruit Gym Tycoon",
+  "description": "Run a bustling retro gym for adorable fruits: drag members onto workout gear, sprint to serve water or wake up sleepy avocados, collect sweat coins, and expand across 7 themed days.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or drag waiting fruits onto gym stations, tap service bubbles to assist or wake slackers, tap coins to collect and sweat puddles to mop, and use Upgrade or Fever Bell.",
+  "orientation": "portrait",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-26T00:00:00.000Z",
+  "updatedAt": "2026-11-26T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "水果健身房",
+      "description": "复古暖纸手绘风模拟经营小游戏：点按或拖拽可爱水果上器械撸铁暴汗、派店长递水拍醒偷懒牛油果、收金币雇员工扩店，闯过 7 大主题日。",
+      "controls": "点按或拖拽门口水果上器械，点击气泡照料或拍醒偷懒，点击金币收钱、点击汗渍擦干，底部可扩店升级与敲打气钟。"
+    },
+    "ja": {
+      "title": "フルーツジム",
+      "description": "可愛らしいフルーツたちのために賑やかなレトロジムを経営しましょう。メンバーをトレーニング機器の上にドラッグして運び、水を運んだり眠そうなアボカドを起こしたりして、スウェットコインを集めながら7つのテーマデイを乗り越えて店舗を拡大していきましょう。",
+      "controls": "待機中のフルーツをジムステーションにタップまたはドラッグして配置し、サービス用のバブルをタップして手助けをしたり怠け者を起こしたりしましょう。コインをタップして収集し、汗だまりをタップして拭き取ります。また、アップグレードやフィーバーベルも活用してください。"
+    },
+    "ko": {
+      "title": "과일 헬스장",
+      "description": "사랑스러운 과일들을 위한 활기찬 레트로 헬스장을 운영해 보세요! 회원들을 운동 기구 위로 끌고 가거나, 물을 가져다주거나, 졸린 아보카도들을 깨워주세요. 땀 동전을 모아서 7가지 테마의 날들을 거치며 사업을 확장해 나가세요.",
+      "controls": "문 앞에 있는 과일들을 헬스장 기기 위로 탭하거나 드래그하세요. 서비스 버블을 탭하면 도와줄 수 있고, 게으른 이들을 깨울 수도 있습니다. 돈을 받으려면 동전을 탭하고, 땀방울을 닦으려면 땀방울을 탭하세요. 또한 업그레이드나 피버 벨도 사용할 수 있습니다."
+    },
+    "de": {
+      "title": "Frucht-Fitnessstudio",
+      "description": "Leiten Sie ein geschäftiges Retro-Gym für niedliche Früchte: Verschieben Sie die Mitglieder auf die Trainingsgeräte, eilen Sie, um Wasser zu servieren, oder wecken Sie verschlafene Avocados auf. Sammeln Sie Schweißmünzen und erweitern Sie Ihr Geschäft über 7 thematische Tage hinweg.",
+      "controls": "Tippen oder ziehen Sie die wartenden Früchte auf die Geräte in der „Fitnessstätte“, tippen Sie auf die Service-Balloon-Icons, um Hilfe zu leisten oder Faulpelze zu wecken, tippen Sie auf Münzen, um Geld einzusammeln, und auf Schweißflecken, um sie wegzuwischen. Nutzen Sie außerdem die Funktionen „Upgraden“ und „Fieberglocke“."
+    },
+    "fr": {
+      "title": "Magnat de la gym fruitée",
+      "description": "Gérez une salle de sport rétro animée pour de délicieux fruits : faites glisser les membres sur les équipements de sport, courrez pour servir de l'eau ou réveillez les avocats somnolents, collectez des pièces et développez votre entreprise au cours de 7 journées thématiques.",
+      "controls": "Tapotez ou faites glisser les fruits en attente sur les appareils de la salle de sport, cliquez sur les bulles de service pour aider ou réveiller ceux qui traînent les pieds, cliquez sur les pièces d’or pour les collecter et sur les flaques de sueur pour les essuyer, et utilisez les fonctionnalités « Mise à niveau » ou « Carillon de fièvre »."
+    },
+    "ru": {
+      "title": "Фруктовый фитнес-магнат",
+      "description": "Управляйте оживленным ретро-спортзалом для милых фруктов: перетаскивайте их на тренажёры, бегайте подавать воду или будите сонных авокадо, собирайте монеты за пот и расширяйте свой бизнес на протяжении 7 тематических этапов.",
+      "controls": "Нажмите или перетащите ожидающие обработки фрукты на спортивные устройства, нажмите на иконки услуг, чтобы помочь или разбудить лентяев, собирайте монеты и протирайте капли пота; в нижней части экрана можно использовать функции расширения помещения и звонка тревоги."
+    },
+    "es": {
+      "title": "Magnate del gimnasio frutal",
+      "description": "Gestione un animado gimnasio retro para frutas adorables: arrastre a los miembros hasta los equipos de entrenamiento, corre rápidamente para servir agua o despierte a los perezosos aguacates, reúna monedas de sudor y expanda tu negocio a lo largo de 7 días temáticos.",
+      "controls": "Toca o arrastra las frutas que están esperando junto a las estaciones del gimnasio, pulsa los botones de servicio para ayudar o despertar a los perezosos, toca las monedas para recolectarlas y los charcos de sudor para limpiarlos, y utiliza las opciones de “Actualizar” o “Campana de Fiebre”."
+    },
+    "pt-br": {
+      "title": "Magnata da academia de frutas",
+      "description": "Gerencie uma academia retrô movimentada para frutas adoráveis: arraste os membros até os equipamentos de exercício, corra para servir água ou acorde os abacates sonolentos, colete moedas de suor e expanda sua empresa ao longo de 7 dias temáticos.",
+      "controls": "Toque ou arraste as frutas disponíveis perto das estações da academia, clique nas bolhas de serviço para ajudar ou acordar os preguiçosos, clique nas moedas para coletar e nas poças de suor para limpar, e utilize as opções “Atualizar” ou “Sino de Fervor”."
+    },
+    "it": {
+      "title": "Magnate della palestra di frutta",
+      "description": "Gestisci una vivace palestra in stile retrò per adorabili frutti: trascina i membri degli staff sugli attrezzi per l’allenamento, corri a portare acqua o svegli gli avocado assonnati, raccogli le monete ottenute con il sudore e espandi la tua attività attraverso 7 giorni tematici diversi.",
+      "controls": "Tocca o trascina le frutta in attesa posizionate vicino alle attrezzature della palestra, clicca sulle bolle relative ai servizi per assistere o svegliare chi si distrae, clicca sulle monete per raccoglierle e sulle pozze di sudore per pulirle; inoltre, utilizza le funzioni “Aggiornamento” o “Campanella della febbre”."
+    },
+    "tr": {
+      "title": "Meyve Spor Salonu",
+      "description": "Sevimli meyveler için hareketli bir retro spor salonu işletin: Üyeleri egzersiz ekipmanlarına sürükleyin, su servisi yapmak için hızla hareket edin veya uykulu avokadoları uyandırın; ter jetonları toplayın ve 7 farklı temalı günde işletmenizi genişletin.",
+      "controls": "Bekleyen meyveleri spor salonu istasyonlarına tıklayarak veya sürükleyerek yerleştirin, tembellere yardım etmek veya onları uyandırmak için hizmet baloncuklarına tıklayın, paraları toplamak ve ter lekelerini silmek için madeni paralara veya lekelere tıklayın; ayrıca mağazanızı genişletmek veya enerji zili çalmak için bu özellikleri kullanın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait"
+  ]
+}

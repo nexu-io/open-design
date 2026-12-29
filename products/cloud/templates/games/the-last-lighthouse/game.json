@@ -1,0 +1,80 @@
+{
+  "id": "the-last-lighthouse",
+  "title": "The Last Lighthouse",
+  "description": "The Last Lighthouse is a survival action game where you defend the final beacon of hope against relentless waves of sea monsters. You are a lone keeper stranded on a tiny island. Shoot, dodge, and survive for as long as possible.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/a8398fcaf7816efbe5012fdf90951659e4f2251e84313f4a6ef3bf5f4e5f0726",
+  "entry": "index.html",
+  "controls": "Tap or swipe to move, aim, and shoot; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "最后的灯塔",
+      "description": "《最后的灯塔》是一款动作生存游戏，你将在孤悬小岛上独自驻守，抵御源源不断袭来的海怪潮，护卫象征希望的最后一座灯塔。开火射击、灵活闪避，拼尽全力活到最后。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ザ・ラスト・ライトハウス",
+      "description": "『ザ・ラスト・ライトハウス』は、容赦なく押し寄せる海の怪物たちから希望の最後の灯台を守り抜くサバイバルアクションゲームです。小さな孤島に取り残された孤独な灯台守として、撃ち、かわし、できる限り長く生き延びましょう。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "라스트 라이트하우스",
+      "description": "라스트 라이트하우스는 끊임없이 몰려오는 바다 괴물들로부터 희망의 마지막 등대를 지키는 서바이벌 액션 게임입니다. 작은 외딴섬에 홀로 남은 등대지기가 되어 쏘고, 피하며, 최대한 오래 살아남으세요.",
+      "controls": "터치하거나 스와이프해 조작하며 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Der letzte Leuchtturm",
+      "description": "Der letzte Leuchtturm ist ein Survival-Actionspiel, in dem du das letzte Leuchtfeuer der Hoffnung gegen unerbittliche Wellen von Meeresmonstern verteidigst. Als einsamer Leuchtturmwärter auf einer winzigen Insel musst du schießen, ausweichen und so lange wie möglich überleben.",
+      "controls": "Zum Spielen tippen oder wischen und den Hinweisen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Le Dernier Phare",
+      "description": "Le Dernier Phare est un jeu d'action et de survie où vous défendez l'ultime lueur d'espoir contre des vagues incessantes de monstres marins. Gardien solitaire échoué sur une île minuscule, tirez, esquivez et survivez le plus longtemps possible.",
+      "controls": "Touchez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Последний маяк",
+      "description": "«Последний маяк» — экшен на выживание, в котором вы защищаете последний луч надежды от бесконечных волн морских чудовищ. Станьте одиноким смотрителем на крошечном острове: стреляйте, уворачивайтесь и продержитесь как можно дольше.",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "El último faro",
+      "description": "El último faro es un juego de acción y supervivencia en el que defiendes el postrer faro de esperanza frente a implacables oleadas de monstruos marinos. Eres un guardián solitario varado en una diminuta isla: dispara, esquiva y sobrevive todo lo que puedas.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "O Último Farol",
+      "description": "O Último Farol é um jogo de ação e sobrevivência em que você defende o último farol de esperança contra ondas implacáveis de monstros marinhos. Você é um faroleiro solitário preso em uma pequena ilha: atire, desvie e sobreviva o máximo que puder.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "L'Ultimo Faro",
+      "description": "L'Ultimo Faro è un gioco d'azione e sopravvivenza in cui difendi l'ultimo faro di speranza da ondate incessanti di mostri marini. Nei panni di un guardiano solitario su una minuscola isola, spara, schiva e resisti il più a lungo possibile.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Son Deniz Feneri",
+      "description": "Son Deniz Feneri, son umut ışığını durmaksızın gelen deniz canavarı dalgalarına karşı savunduğunuz bir hayatta kalma aksiyon oyunudur. Küçücük bir adada mahsur kalmış yalnız bir fener bekçisi olarak ateş edin, kaçının ve mümkün olduğunca uzun süre hayatta kalın.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

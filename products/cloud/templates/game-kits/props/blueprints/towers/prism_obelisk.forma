@@ -1,0 +1,34 @@
+# @title: Laser Prism Obelisk
+# @desc: Sci-fi/fantasy prism laser tower with 4 swept focus pylons, stepped base, and floating prism_core node
+# @movable: prism_core
+# @param pylon_count = 4 | 3..6 | Focus pylon count
+# @param tower_h = 3.80 | 2.8..5.0 | Pylon height (m)
+pylon_count = 4
+tower_h = 3.80
+
+base = cyl(1.65, 0.28, segs=8, z0=0) | bevel("top_rim", 0.05, segs=2)
+  | add(cyl(1.22, 0.32, segs=8, z0=0.26) | bevel("top_rim", 0.04))
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.30, roughness=0.58)
+
+# Swept inward-curving focus pylons
+_pylon_path = bezier([(1.15, 0, 0.45), (1.05, 0, tower_h*0.45), (0.68, 0, tower_h*0.80), (0.86, 0, tower_h)], segs=18)
+_pylon = sweep([(-0.16, -0.11), (0.16, -0.11), (0.10, 0.14), (-0.10, 0.14)], _pylon_path, scale_end=0.55)
+pylons = _pylon | radial(pylon_count, r=0, axis=z)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.35, roughness=0.32)
+
+# Metallic containment rings
+rings = (torus(0.84, 0.06) | move(0, 0, tower_h*0.38))
+  | add(torus(0.68, 0.055) | move(0, 0, tower_h*0.72))
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.86, roughness=0.25)
+
+# Energy conduits up the center
+core_column = cyl(0.24, tower_h*0.62, segs=6, z0=0.55)
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.35, roughness=0.32)
+
+# Floating diamond prism_core at apex (independent node for spinning/pulsing!)
+prism_core = loft([
+  (0.0, [(0.01,0),(0,0.01),(-0.01,0),(0,-0.01)]),
+  (0.55, [(0.44,0),(0,0.44),(-0.44,0),(0,-0.44)]),
+  (1.10, [(0.01,0),(0,0.01),(-0.01,0),(0,-0.01)])
+]) | move(0, 0, tower_h - 0.18)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.10)

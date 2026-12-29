@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122c3b">
+  <meta name="description" content="Grow your squad, dodge traps, and storm sky-high fortresses in this 3D arcade runner.">
+  <title>Crowd Rush 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Crowd Rush 3D">
+    <canvas id="track" aria-label="3D sky track. Drag left or right to steer."></canvas>
+    <div id="popups" aria-hidden="true"></div>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <div class="wordmark"><i class="crest" aria-hidden="true"></i><span lang="zh-CN">兄弟跟我冲</span></div>
+        <h1 id="game-title"><span>CROWD</span><br>RUSH <small>3D</small></h1>
+        <p>Grow your squad. Take the fortress.</p>
+      </div>
+
+      <div class="launch">
+        <div class="stage-picker" role="group" aria-label="Stage selector">
+          <button id="previous" class="arrow-control" aria-label="Previous stage"><i class="chevron left" aria-hidden="true"></i></button>
+          <div class="stage-name" aria-live="polite">
+            <span id="stage-count" class="eyebrow"></span>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="forward" class="arrow-control" aria-label="Next stage"><i class="chevron" aria-hidden="true"></i></button>
+        </div>
+        <button id="play" class="primary"><i class="triangle" aria-hidden="true"></i> Play</button>
+        <div class="launch-foot"><span><i class="steer-glyph" aria-hidden="true"></i> Drag to steer</span></div>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Run status" hidden>
+      <header class="hud-head">
+        <div class="hud-stage"><i class="crest" aria-hidden="true"></i><div>
+          <span class="eyebrow" id="hud-stage"></span>
+          <strong id="hud-name"></strong>
+        </div></div>
+        <div id="progress" role="progressbar" aria-label="Distance to fortress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        <div class="metrics">
+          <div class="metric"><span>Squad</span><strong id="squad">9</strong></div>
+          <div class="metric"><span>Score</span><strong id="score">0</strong></div>
+        </div>
+      </header>
+      <div class="run-foot">
+        <span id="run-tip"><i class="steer-glyph" aria-hidden="true"></i> Drag to steer</span>
+        <button id="pause" class="tool" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="outcome" aria-labelledby="outcome-title" hidden>
+      <div class="result-panel">
+        <span id="outcome-stage" class="eyebrow"></span>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-copy"></p>
+        <div class="result-stats" id="result-stats">
+          <div><span>Run score</span><strong id="run-score"></strong></div>
+          <div><span>Peak squad</span><strong id="peak"></strong></div>
+        </div>
+        <button id="continue" class="primary"></button>
+        <button id="stages" class="secondary">Stage select</button>
+      </div>
+    </section>
+
+    <button id="sound" aria-label="Mute sound" aria-pressed="false" class="tool"><i aria-hidden="true" class="sound-icon"></i></button>
+    <p id="error" role="alert" hidden>3D rendering is unavailable. Open this game in a browser with WebGL enabled.</p>
+  </main>
+</body>
+</html>

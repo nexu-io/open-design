@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "archero-bow-legend",
+    "title": "Archero Bow Legend"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0e747f0ae61a8c3a38694afcc2733b9234f4c96ce2d0f230d206502004d0c570"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "372ae263e5f3d0a271ed2ae802372bf6cb6d4f95d7862a8e64f4385c5c7b562d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "238784ba9433f3da2b1f4eaeae8fc8e53a4048c90be8fcf9eb8406d6f4e2173e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d989a5ff69a26a9ab84c9221ee6fed23e25bc96c100da2c9640af9df82cbdb61"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6d1d80125b3e21d79eda23ff74ad4c70f849715c91ca34ebc50812edcefb53ad"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8d2ba0bbd3301c6d42225a0b6bf7dff5869a9e1658b2dca95f070cd2c957b6a5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87025ae2d70da765eed2fec9288f02444b82db20a02495afa34e19b36b88f724"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9250fc8fef2f092c65995d7f8904e20a2b3e3a2d983a9618e3243e653858433b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b407bb0f3492615852fd499ef206c572a8a38a5231c1fe25e5ba2d620320c906"
+    }
+  ]
+}

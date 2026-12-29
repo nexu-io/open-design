@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "word-tower-defense",
+    "title": "Ink Word Defense"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2a63e466c3438a653b4e64efa2804924e2c8fcfd377c296f277d510963ed71c1"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "281c3ff623039630f5fc3397a59011aeb73ac8fe364fc0435c4c02083e22b1b4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "65123f5a3c0368d8740b22a410b9073367d318c454015f08b089ffe5b2c966d7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aa2c8c920c07cf09554c11ffdc09c49df3568bcefdafc05e73c2bad3ef775257"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5a358ecb6f637d6f083f163afde1646ffc309f5a462184af459f69d35e526046"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "46e21016fd7a7f76cc4ddd5da371eb6ad926b6a9c4bd6304d31a703033211416"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f492afb1bb45f9d35e9bebefa226adddbf5a88b5a9af5c04c8eeac914621a1a3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4da1793c9ae3a1dd067749e531c2425b11e63527eca2163761856453e0aa6ce5"
+    }
+  ]
+}

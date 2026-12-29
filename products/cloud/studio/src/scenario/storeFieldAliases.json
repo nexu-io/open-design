@@ -1,0 +1,8 @@
+{
+  "productName": ["productName", "name", "title", "상품명", "商品名"],
+  "idea": ["description", "summary", "sellingPoints", "idea", "highlights", "卖点", "특징"],
+  "salePrice": ["salePrice", "price", "discountedPrice", "할인가", "판매가", "活动价"],
+  "originalPrice": ["originalPrice", "listPrice", "정가", "原价"],
+  "pageUrl": ["url", "productUrl", "pageUrl", "link"],
+  "currencySuffix": "원"
+}

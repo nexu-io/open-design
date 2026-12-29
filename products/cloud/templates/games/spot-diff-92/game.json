@@ -1,0 +1,80 @@
+{
+  "id": "spot-diff-92",
+  "title": "Spot The Diff 92",
+  "description": "92 handcrafted illustrated spot-the-difference puzzles packed with witty hidden memes and visual gags to uncover.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Compare the twin pictures carefully and tap every subtle difference before the countdown finishes.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "来找不一样 92 关",
+      "description": "诚意满满 92 关《来找不一样》：超多脑洞插画与趣味热梗彩蛋藏在细节里，眼疾手快找出全部不同之处！",
+      "controls": "对比上下或左右两幅插图，点击圈出所有不同细节即可解锁下一关。"
+    },
+    "ja": {
+      "title": "まちがい探し 92ステージ",
+      "description": "ユーモアたっぷりの手描きイラスト全92問！細部に隠された笑える小ネタや違いを鋭く見つけ出そう。",
+      "controls": "2枚のイラストをよく見比べ、カウントダウン終了前にすべての違いをタップしよう。"
+    },
+    "ko": {
+      "title": "틀린그림찾기 92 스테이지",
+      "description": "위트 넘치는 밈과 개그가 숨겨진 92개 수작업 일러스트 틀린그림찾기 컬렉션!",
+      "controls": "두 그림을 꼼꼼히 비교해 제한 시간 안에 모든 미세한 다른 점을 탭하세요."
+    },
+    "es": {
+      "title": "Encuentra Diferencias 92",
+      "description": "92 puzles ilustrados a mano repletos de divertidos memes ocultos y guiños visuales por descubrir.",
+      "controls": "Compara con cuidado las dos imágenes gemelas y toca cada sutil diferencia antes de que acabe el tiempo."
+    },
+    "fr": {
+      "title": "Jeu des Différences 92",
+      "description": "92 planches illustrées à la main remplies de clins d'œil visuels et de mèmes malins à débusquer.",
+      "controls": "Comparez attentivement les deux images jumelles et touchez chaque différence avant la fin du chrono."
+    },
+    "de": {
+      "title": "Finde die Fehler 92",
+      "description": "92 liebevoll illustrierte Fehlersuchbilder voller witziger versteckter Memes und visueller Gags zum Entdecken.",
+      "controls": "Vergleiche beide Zwillingsbilder aufmerksam und tippe auf jeden feinen Unterschied, bevor der Countdown endet."
+    },
+    "pt-br": {
+      "title": "Encontre as Diferenças 92",
+      "description": "92 quebra-cabeças ilustrados à mão repletos de memes escondidos e piadas visuais criativas para descobrir.",
+      "controls": "Compare bem as duas imagens gêmeas e toque em cada detalhe diferente antes que o relógio zere."
+    },
+    "ru": {
+      "title": "Найди Отличия: 92 Уровня",
+      "description": "92 нарисованные вручную иллюстрации с остроумными мемами и хитрыми визуальными шутками.",
+      "controls": "Внимательно сравните парные картинки и отметьте каждое тонкое отличие до конца отсчёта."
+    },
+    "it": {
+      "title": "Trova le Differenze 92",
+      "description": "92 puzzle illustrati a mano pieni di spiritose gag visive e meme nascosti tutti da scoprire.",
+      "controls": "Confronta con attenzione le due immagini gemelle e tocca ogni sottile differenza prima dello scadere del tempo."
+    },
+    "tr": {
+      "title": "Farkı Bul 92 Bölüm",
+      "description": "Keşfedilecek esprili gizli şakalar ve görsel sürprizlerle dolu 92 el çizimi fark bulma bulmacası.",
+      "controls": "İkiz resimleri dikkatlice karşılaştırın ve geri sayım bitmeden her ince farka dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-2d"
+  ]
+}

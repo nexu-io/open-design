@@ -1,9 +1,10 @@
+import type { StudioIdentity } from "./local-session.js";
 import type { LocalDevice } from "./local-agent.js";
 import { randomUUID } from "node:crypto";
 import { CapabilityDenied } from "./ipc-transport.js";
 import { z } from "zod";
 import type { LocalStartInput } from "@open-design/bridge-contract";
-import { localJson as requestJson } from "./local-http.js";
+import { deletedChat, localJson as requestJson } from "./local-http.js";
 import { studio } from "./project-route.js";
 
 const turnId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
@@ -38,7 +39,9 @@ export type LocalEvent = { turnId: string; seq: number; event: Record<string, st
 export type Outcome = "completed" | "stopped" | "failed";
 
 export interface Cloud {
+  readonly revoked?: AbortSignal | undefined;
   verify(signal: AbortSignal): Promise<void>;
+  deleted(chatId: string, signal: AbortSignal): Promise<boolean>;
   create(input: LocalStartInput, device: LocalDevice): Promise<LocalGrant>;
   renew(signal: AbortSignal): Promise<number>;
   list(signal: AbortSignal): Promise<import("./local-driver.js").DriverMcp["tools"]>;
@@ -49,9 +52,18 @@ export interface Cloud {
 
 // Session and tool credentials have disjoint audiences. Only host code builds
 // request destinations. Never follow redirects or forward credentials to Codex.
-export function localCloud(account: string, workspace: string, cookie: string, resolveProxy?: (url: string) => Promise<string>): Cloud {
-  const localJson = (url: string, auth: Record<string, string>, signal: AbortSignal, body?: object) =>
-    requestJson(url, auth, signal, body, resolveProxy);
+export function localCloud(
+  account: string, workspace: string, cookie: string, resolveProxy?: (url: string) => Promise<string>, identity?: StudioIdentity,
+): Cloud {
+  // Include retries, event delivery and finalization. A revoked turn may not
+  // use its saved credentials even to report that it stopped.
+  async function localJson(url: string, auth: Record<string, string>, signal: AbortSignal, body?: object) {
+    const until = identity ? AbortSignal.any([identity.revoked, signal]) : signal;
+    until.throwIfAborted();
+    await identity?.check(until);
+    until.throwIfAborted();
+    return requestJson(url, auth, until, body, resolveProxy);
+  }
   const headers = { Cookie: "om_session=" + cookie, Origin: new URL(studio).origin };
   let base = "", lease: LocalGrant["mcp"] | undefined;
   let sequence = 0, attemptId = "";
@@ -73,10 +85,19 @@ export function localCloud(account: string, workspace: string, cookie: string, r
     return response.result;
   }
   return {
+    revoked: identity?.revoked,
     async verify(signal) {
-      const identity = await localJson(studio + "auth/me", headers, AbortSignal.any([signal, AbortSignal.timeout(5000)]));
-      z.object({ authenticated: z.literal(true), user: z.object({ id: z.literal(account) }),
-        activeWorkspaceId: z.literal(workspace) }).parse(identity);
+      const response = await localJson(studio + "auth/me", headers, AbortSignal.any([signal, AbortSignal.timeout(5000)]));
+      const verified = z.object({ authenticated: z.literal(true), user: z.object({ id: z.literal(account) }),
+        activeWorkspaceId: z.literal(workspace) }).safeParse(response);
+      if (!verified.success) {
+        identity?.revoke();
+        throw new CapabilityDenied("FORBIDDEN");
+      }
+    },
+    async deleted(chatId, signal) {
+      return await localJson(studio + "cloud-api/super-agent/chats/" + chatId, headers,
+        AbortSignal.any([signal, AbortSignal.timeout(5000)])) === deletedChat;
     },
     async create(input, device) {
       base = studio + "cloud-api/super-agent/chats/" + input.chatId + "/local-turns";

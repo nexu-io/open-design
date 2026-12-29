@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "onet-fish",
+    "title": "Onet Fish"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "39ac30c109efd7dfc9e5ab3752c524d2fcf27162ed00e973166b51d7cf0e529f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "14e8fc4d759869edb459340ff9e86e89fb7ea5369bbda352fba8f4d5abe3f8f5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e6af8b206c5f228970802912e807f2851161a24e167e1fe172276af6e28ec865"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f1fcd847adbb57a308bf7ae4194699a80e8ac03c33281d3ebdef14f0c1452278"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "29bfd0bd39a3db919e4c8a55efcaca23d7ad63b636ae602a276bc3a98e19f2f2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef967aa76261fe2bd200a04f266b12c1e0f55eee244d7d525025f02cabf903a7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6c4588d16d85eb804de25ff436b5d3a87ea72705ab79a63ff6284fed8584e4ee"
+    }
+  ]
+}

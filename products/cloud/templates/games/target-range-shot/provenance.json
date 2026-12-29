@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "target-range-shot",
+    "title": "Target Range Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "72d5078d69a4b10ec3f17c783d99f160f0183e83777374a8b6222f8484bf1db5"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5df8ddad1116f0670c0e7a72efa3e4d617d4188d6462071eaf2f8d5795387472"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fd7d744a0258e54928f48fcae585b970df4ba19cce3324996fcdd64643a93d04"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d51241ef60e2314fdd1c50b65312f6c21e5b2f888c76774ffc4ef22e8c6f56dc"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "418b6ffb02c50e36754059fac8df93c375b488ab73bc74addc29534458c3a64f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c18c0c9d583a297ec1bdfe762a11482485b5b70a3fda56df3ec70cd4777b3ad3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bf384358dacc393bd6639f60a4ae71d0fd5c89a57481e31626f49e5026e05eb1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b050c3b01863bfd8bcdf85ea02e4919bb065d645cb70971527911f2f480d1d6e"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+.otv-confirm-dialog {
+  outline: none;
+}
+
+.otv-modal.otv-confirm-dialog {
+  width: min(360px, calc(100vw - var(--od-space-48)));
+  max-width: 360px;
+}
+
+.otv-confirm-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-14);
+  outline: none;
+}
+
+.otv-confirm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--od-space-8);
+}
+
+.otv-confirm-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.otv-confirm-dialog .otv-modal-header {
+  padding: var(--od-space-12) var(--od-space-16) var(--od-space-4);
+  border-bottom: 0;
+}
+
+.otv-confirm-dialog .otv-modal-title,
+.otv-confirm-dialog .otv-modal-body {
+  overflow-wrap: anywhere;
+}
+
+.otv-confirm-dialog .otv-modal-body {
+  padding: 0 var(--od-space-16);
+  scrollbar-gutter: auto;
+}
+
+.otv-confirm-dialog .otv-modal-footer {
+  padding: var(--od-space-12) var(--od-space-16) var(--od-space-16);
+  flex-wrap: wrap;
+  border-top: 0;
+}
+
+.otv-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-12);
+}
+
+.otv-confirm-message {
+  white-space: pre-line;
+}
+
+.otv-confirm-description {
+  margin: 0;
+  font-size: var(--od-text-sm);
+  line-height: var(--od-leading-prose);
+  color: var(--otv-text-2);
+}
+
+.otv-confirm-error {
+  width: 100%;
+  border-radius: var(--otv-radius-sm);
+  background: var(--otv-danger-soft);
+  color: var(--otv-danger);
+  border: 1px solid var(--otv-danger);
+  padding: var(--od-space-10) var(--od-space-12);
+  font-size: var(--od-text-xs);
+  line-height: var(--od-leading-body);
+}

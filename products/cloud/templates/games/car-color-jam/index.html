@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122c29">
+  <title>Car Color Jam</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready">
+    <canvas id="scene" aria-label="3D parking lot. Tap a vehicle to send it toward its arrow."></canvas>
+    <div id="effects" aria-hidden="true"></div>
+
+    <section class="intro" id="intro" aria-labelledby="title">
+      <header class="masthead">
+        <div class="brand"><i class="brand-mark" aria-hidden="true"></i> <span>COLOR TRANSIT</span></div>
+        <h1 id="title"><span>CAR COLOR</span><br><em>JAM</em></h1>
+        <p>看谁能通关</p>
+      </header>
+      <div class="launch">
+        <label class="selector">
+          <span class="launch-caption">SELECT STAGE</span>
+          <select id="stage-select" aria-label="Select stage"></select>
+        </label>
+        <button class="primary" id="start">PLAY <span class="triangle" aria-hidden="true"></span></button>
+        <p class="tagline">Clear the lot. Get everyone aboard.</p>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Game progress" hidden>
+      <header class="play-header">
+        <div class="level-info"><span id="level-label"></span><h2 id="level-name"></h2></div>
+        <button class="square" id="pause" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+      </header>
+      <div class="queue-panel">
+        <div class="queue-title"><span>PASSENGER QUEUE</span><span id="remaining"></span></div>
+        <div id="queue" class="queue" aria-label="Next passengers"></div>
+      </div>
+      <div class="bottom-hud">
+        <div id="tip" aria-live="polite"></div>
+        <div class="dashboard">
+          <div class="dash-item"><small>SCORE</small><strong id="score">0</strong></div>
+          <div class="dash-item"><small>ON BOARD</small><strong id="riders">0 / 0</strong></div>
+          <div class="dash-item"><small>FREE BAYS</small><strong id="bays">3 / 3</strong></div>
+        </div>
+        <div id="vehicle-access" class="sr-vehicles" aria-label="Vehicles"></div>
+      </div>
+    </section>
+
+    <section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <p class="modal-label" id="modal-label"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button class="primary" id="modal-action"></button>
+        <div class="modal-links">
+          <button class="secondary" id="retry">Restart</button>
+          <button class="secondary" id="menu">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { mount } from './src/main.js';
+    mount(THREE);
+  </script>
+</body>
+</html>

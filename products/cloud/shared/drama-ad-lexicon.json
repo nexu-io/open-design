@@ -1,0 +1,4 @@
+{
+  "zh": { "narrator": "旁白", "dialogue": "对白", "chorus": "齐声", "join": "、", "suffix": "（齐声）" },
+  "en": { "narrator": "Narrator", "dialogue": "Dialogue", "chorus": "Together", "join": " & ", "suffix": " (together)" }
+}

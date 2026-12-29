@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "happy-chick-jump",
+    "title": "Happy Chick Hop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f9022f3d7f0018174ec430ee8ec0cff22da6e8f9cba31297a8efab4715bd8979"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fb2bd9d68114f7696f1ce345eec27ed06d36185fb2ca152716b12fb6ed1b3d07"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "140cb86598a4395591f9cf2fed54c9ff2d4eff6856feecb5b6bf71bdbcc50fc2"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "32cc3bd40c42a95790cd519455906a6ad54464adf7f4a1ae42b72371b5f36566"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d54951f4a90947cf5a55d98f37bbcf899a4465b62bc34a8bc73ce15f3c345549"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "63a46005a687218599817ab82b632e6c7f9285673412f9f6ad685fe218fdaee8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3d327c6d55a09d18f22bfafe05117d126c4507a967c9211bfa641e61d519db46"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "09fca59e97c1913b0bf30ebb3745c146b74ee8764107622fed2dcf3c28f26478"
+    }
+  ]
+}

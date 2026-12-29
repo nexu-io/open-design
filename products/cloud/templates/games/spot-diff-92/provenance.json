@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "spot-diff-92",
+    "title": "Spot The Diff 92"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3905ee28ec4bcf216304a65d88bb873e4d9db1ec70e34bfbd5f2f27f51e66814"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "851ae3266b420074a7a9cfee0a7813113f0335d2850e2e8342cb8bc55dd5ee3e"
+    },
+    {
+      "path": "src/art.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0253b21fcae75a8be1c3ffb7a31d1f2a885a8e2ce27ec6ad96bcaf70a849a3ff"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "afa9ab4a206866b0af3635f0a82b9df5d7d1f7398bd3fa8be0711bfcd94bf42c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2257b25cb1663e519bacddba42c6f6c9eb0c6f9764b723a5516aa32a70cf7a2f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "094c369d931d4fedd9efdebf88e7141a6f04ead999e59d86ff5ef258c57b4adb"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "64d983fd5632bab986a071da1b0f59533c355be778a42dc03e9bd3f3b3a9bcb3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8e9fd210a0a8de195cd943c41cabb0801b4180a18aec690fc3748e456f08b1a6"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3571535f934f464bf0600c1765043f282a4ebf1215de0d30847d28a39d385e12"
+    }
+  ]
+}

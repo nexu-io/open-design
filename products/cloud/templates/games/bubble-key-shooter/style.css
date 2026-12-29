@@ -1,0 +1,181 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f1fffc;
+  background: #071c2b;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #174859, #071c2b 70%);
+}
+
+.cabinet {
+  position: relative;
+  width: min(100vw, 56.25vh);
+  width: min(100vw, 56.25dvh);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  background: #153949;
+  box-shadow: 0 0 70px #04121caa;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.hud {
+  position: absolute;
+  inset: 12px 104px auto 14px;
+  display: flex;
+  gap: clamp(9px, 4cqw, 16px);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud div { display: grid; gap: 1px; min-width: 0; }
+.hud span {
+  color: #b7e1df;
+  font-size: clamp(8px, 2.35cqw, 10px);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hud strong { font-size: clamp(15px, 5cqw, 21px); line-height: 1; }
+.hud strong[data-low="true"] { color: #ffb48d; }
+
+.toolbar {
+  position: absolute;
+  z-index: 2;
+  inset: auto 12px 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+button {
+  border: 0;
+  background: #164455;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 9px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:hover { background: #235a68; }
+button:active { translate: 0 1px; }
+button:focus-visible { outline: 2px solid #ffda90; outline-offset: 3px; }
+button:disabled { opacity: .5; cursor: default; translate: none; }
+.toolbar button {
+  pointer-events: auto;
+  min-height: 34px;
+  padding: 5px 11px;
+  font-size: clamp(10px, 3cqw, 13px);
+}
+#swap { margin-left: auto; }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px 6%;
+  background: linear-gradient(180deg, #071c2b24, #071c2b73 55%, #071c2b50);
+}
+
+.panel {
+  width: 100%;
+  max-width: 350px;
+  padding: clamp(14px, 5cqw, 22px);
+  text-align: center;
+  background: linear-gradient(150deg, #143e50e0, #0b2134ed 80%);
+  border: 1px solid #c2fff744;
+  border-radius: 22px;
+  box-shadow: 0 15px 44px #02111bb0, inset 0 1px #eaffff32;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(19px, 8cqw, 35px);
+  line-height: 1.02;
+  text-transform: uppercase;
+  font-weight: 950;
+  letter-spacing: -.04em;
+  color: #f1fffc;
+  text-shadow: 0 3px #081c2c;
+}
+
+h1 span { display: block; }
+h1 span + span {
+  color: #ffd087;
+  font-size: 1.5em;
+  text-shadow: 0 2px #a95d39, 0 5px #081c2c;
+}
+
+.panel p {
+  margin: 9px 0 13px;
+  color: #c0e3e2;
+  font-size: clamp(10px, 3.5cqw, 14px);
+}
+
+.stage-picker { min-width: 0; padding: 0; border: 0; margin: 0 0 12px; }
+.stage-picker legend {
+  margin: 0 auto 7px;
+  color: #c4e7e4;
+  font-size: clamp(9px, 2.6cqw, 11px);
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+#stages button { min-height: clamp(25px, 9cqw, 38px); padding: 2px; font-size: clamp(10px, 3.5cqw, 14px); }
+#stages button[aria-pressed="true"] { color: #061d29; background: #86e2d7; }
+.stage-picker output { display: block; margin-top: 6px; color: #bcdfdf; font-size: clamp(10px, 3.2cqw, 13px); }
+.primary {
+  display: block;
+  width: 100%;
+  min-height: clamp(34px, 12cqw, 48px);
+  color: #302517;
+  background: linear-gradient(#ffe6a6, #ffbe6b);
+  box-shadow: 0 3px #a75935, inset 0 1px #fff4c9;
+  text-transform: uppercase;
+  letter-spacing: .11em;
+  font-size: clamp(11px, 4.4cqw, 17px);
+  font-weight: 900;
+}
+.primary:hover { background: linear-gradient(#fff1c7, #ffd18c); }
+.secondary { margin-top: 10px; min-height: 32px; padding-inline: 16px; }
+.panel .instructions { margin: 12px 0 0; font-size: clamp(9px, 2.8cqw, 12px); }
+.pointer { display: none; }
+@media (pointer: coarse) {
+  .pointer { display: inline; }
+  .keyboard { display: none; }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

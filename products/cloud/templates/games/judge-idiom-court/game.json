@@ -1,0 +1,87 @@
+{
+  "id": "judge-idiom-court",
+  "title": "Judge Idiom Court",
+  "description": "Preside over an ancient magistrate courtroom—link intersecting Chinese idioms to uncover evidence, interrogate culprits, and earn promotions.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap character tiles at the bottom to fill blanks on the idiom grid and advance through courtroom cases.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "请老爷断案",
+      "description": "国风成语升官爆款请老爷断案：填字连成语步步查明奇案真相，升官发财买豪宅，玩着就把成语库刷满！",
+      "controls": "点击下方候选汉字填入空白格子组成正确成语，连词通关断案升官。"
+    },
+    "ja": {
+      "title": "ご老人様、裁きをお願いします",
+      "description": "古代の裁判所で裁判長を務め、中国の成語を使って証拠を探り、犯人を尋問し、昇進を勝ち取ろう。",
+      "controls": "下段にある漢字タイルをタップして成語の空白部分を埋め、裁判のケースを進めていきましょう。"
+    },
+    "ko": {
+      "title": "대인께서 사건을 판결해 주세요",
+      "description": "고대 형사 법정을 주재하세요. 중국 속담들을 연결하여 증거를 찾고, 범인들을 심문하여 승진을 얻으세요.",
+      "controls": "아래에 있는 문자 타일을 눌러 속담 그리드의 빈칸을 채우고 재판 사건을 진행하세요."
+    },
+    "de": {
+      "title": "Bitte fällen Sie das Urteil, mein Herr.",
+      "description": "Leiten Sie einen Gerichtssaal im Stil alter Richter – verbinden Sie chinesische Idiome miteinander, um Beweise zu finden, Verdächtige zu verhören und so Beförderungen zu erlangen.",
+      "controls": "Klicken Sie auf die Zeichentafeln am unteren Rand, um die Lücken im Idiom-Gitter zu füllen und so die Gerichtsfalluntersuchungen voranzutreiben."
+    },
+    "fr": {
+      "title": "Veuillez rendre votre jugement, seigneur",
+      "description": "Présidez dans une salle d’audience de juge ancien : reliez les proverbes chinois pour découvrir des preuves, interrogez les coupables et obtenez des promotions.",
+      "controls": "Cliquez sur les tuiles de caractères en bas de l’écran pour remplir les espaces vides dans le grilleux des proverbes et avancer dans les affaires judiciaires."
+    },
+    "ru": {
+      "title": "Пожалуйста, судья, вынесите решение",
+      "description": "Руководите судебным залом древнего магистрата: связывайте китайские идиомы, чтобы найти улики, допрашивайте преступников и получайте повышения.",
+      "controls": "Нажимайте на символьные плитки внизу, чтобы заполнить пустые клетки в сетке иронических выражений и продвигаться дальше по делам, рассматриваемым в суде."
+    },
+    "es": {
+      "title": "Por favor, señor, juzgue el caso.",
+      "description": "Presida un antiguo tribunal de magistrados: conecta los idiomas chinos para descubrir pruebas, interrogar a los culpables y obtener promociones.",
+      "controls": "Haz clic en las fichas de caracteres de abajo para rellenar los espacios en blanco de la cuadrícula de los refranes y avanzar en los casos judiciales."
+    },
+    "pt-br": {
+      "title": "Por favor, senhor, julgue este caso.",
+      "description": "Presida um tribunal de um magistrado antigo: conecte expressões idiomáticas chinesas para descobrir provas, interrogar os culpados e conseguir promoções.",
+      "controls": "Clique nas peças de caractere na parte inferior para preencher os espaços vazios na grade dos provérbios e avançar nos casos judiciais."
+    },
+    "it": {
+      "title": "Per favore, signore, giudichi la causa.",
+      "description": "Presiedi un’antica aula di giustizia: collega gli idiomi cinesi per scoprire prove, interroga i colpevoli e ottieni promozioni.",
+      "controls": "Tocca le tessere con i caratteri presenti in basso per riempire gli spazi vuoti nella griglia degli idiomi e avanzare nelle cause processuali."
+    },
+    "tr": {
+      "title": "Lütfen efendim karar verin",
+      "description": "Eski bir yargıç mahkemesinin başkanlığını üstlenin; Çin atasözlerini kullanarak delilleri ortaya çıkarın, suçluları sorgulayın ve terfiler kazanın.",
+      "controls": "Deyim tablosundaki boşlukları doldurmak için alttaki karakter tahtalarına tıklayın ve dava dosyalarını çözerek ilerleyin."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

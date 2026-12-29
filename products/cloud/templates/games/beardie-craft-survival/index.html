@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17271e">
+  <meta name="description" content="Beardie Craft Survival, a playable HTML5 game template.">
+  <title>Beardie Craft Survival</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="scene" data-phase="ready" aria-label="Beardie Craft Survival">
+    <canvas id="world" aria-label="Forest clearing. Tap a tile or use the arrow keys to move."></canvas>
+    <header class="mast">
+      <span class="mark" aria-hidden="true"></span>
+      <span>BEARDIE <strong>CRAFT SURVIVAL</strong></span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow"><span></span> THE WOODLAND TRAIL</p>
+      <h1>Beardie <em>Craft</em><br> Survival</h1>
+      <p class="pitch">Gather timber and stone. Build a shelter before the forest goes dark.</p>
+      <div class="launch">
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">▸</span></button>
+        <label class="stage-select"><span>CHOOSE STAGE</span><select id="stage" aria-label="Choose stage"></select></label>
+      </div>
+    </section>
+
+    <section class="hud" aria-label="Stage supplies" hidden>
+      <p id="stage-count" class="eyebrow"></p>
+      <h2 id="stage-title"></h2>
+      <div class="daylight" id="daylight" role="meter" aria-label="Daylight steps">
+        <div><span>Daylight</span><strong id="steps"></strong></div>
+        <div class="track"><span id="day-fill"></span></div>
+      </div>
+      <div class="supplies">
+        <div><i class="wood-icon" aria-hidden="true"></i><span>Timber</span><b id="wood"></b></div>
+        <div><i class="stone-icon" aria-hidden="true"></i><span>Stone</span><b id="stone"></b></div>
+      </div>
+      <p id="score" class="score"></p>
+    </section>
+
+    <div id="field" aria-hidden="true"></div>
+    <p id="field-label" aria-hidden="true"><span></span><b></b></p>
+
+    <footer class="footer">
+      <p id="guide">Click a tile or swipe to move. Berries restore daylight.</p>
+      <div class="tools">
+        <button id="pause" type="button" hidden>Pause</button>
+        <button id="sound" type="button" aria-pressed="false">Sound off</button>
+      </div>
+    </footer>
+
+    <div id="scrim" hidden>
+      <section class="result" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <p class="eyebrow" id="result-tag"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="result-actions">
+          <button id="continue" class="primary" type="button"></button>
+          <button id="back" type="button">Stage select</button>
+        </div>
+      </section>
+    </div>
+    <p id="announcement" class="visually-hidden" role="status"></p>
+  </main>
+</body>
+</html>

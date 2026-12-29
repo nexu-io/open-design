@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "blade-spin-survivor",
+    "title": "Blade Spin Survivor"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b0fdeb20998b0f500151087abeacca78bd787899efb9e717191a63b61c2370a0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "852c3ef13f0ec9c8980fbfd99935a77170462c947f775de3a50e671759ab20a3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0ace0de6d170d884f9c7ff0c3a97dd04934b4adf70d17c6d55807b3980b0241c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e0c4949a3edbced9efce2a7f859d225d7b3e66f4cbee2953ef70ee70e8b3a866"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ac1220f8da09401dc2c3ca59e5e5c831a293b41213cc594e4b0fd7f2c065315b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ad7ef909ba4969adc675dd3addf02812fc77eda9720929f829a58b5fce6ae248"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a9cc5f66f42abf8c98836b5ebb5256d061199eae783632a47c7d446a133e4f19"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c221a0dbdb05f0fd4a3a5ab1d4b7df8f75045b5cbc0519095be3d73ee42d811"
+    }
+  ]
+}

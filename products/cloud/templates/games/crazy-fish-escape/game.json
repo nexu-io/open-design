@@ -1,0 +1,79 @@
+{
+  "id": "crazy-fish-escape",
+  "title": "Crazy Fish Escape",
+  "description": "Swim frantically through deep-sea reefs—dodge snapping predators, weave past coral traps, and snatch glowing pearls.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or hold to dive and rise cleanly through underwater currents while grabbing pearls.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "疯狂小鱼大逃亡",
+      "description": "刺激深海冒险《疯狂小鱼逃亡》：操控灵巧小鱼穿梭海底暗礁与巨齿鲨追击，拾取珍珠一路极限逃生！",
+      "controls": "按住或点击屏幕控制小鱼上浮下潜，躲开天敌与水雷陷阱。"
+    },
+    "ja": {
+      "title": "クレイジーフィッシュ大脱走",
+      "description": "色鮮やかな深海のサンゴ礁を全力スイム！追ってくる巨大タコや罠をかわしながら輝く真珠を集めて逃げ切れ。",
+      "controls": "タップや長押しで小魚の上昇・潜行を操り、天敵や障害物を避けながら進もう。"
+    },
+    "ko": {
+      "title": "크레이지 피쉬 대탈출",
+      "description": "깊은 바닷속 산호초를 헤치며 질주하세요! 포식자와 해저 함정을 요리조리 피하며 빛나는 진주를 모으세요.",
+      "controls": "화면을 탭하거나 눌러 위아래로 헤엄치며 천적과 장애물을 피해 진주를 수집하세요."
+    },
+    "es": {
+      "title": "Escape del Pez Loco",
+      "description": "Nada a toda velocidad por arrecifes profundos: esquiva depredadores, sortea corales y atrapa perlas brillantes.",
+      "controls": "Toca o mantén pulsado para sumergirte y ascender con agilidad recogiendo perlas."
+    },
+    "fr": {
+      "title": "Évasion du Poisson Fou",
+      "description": "Nagez à toute allure à travers les récifs marins : esquivez les prédateurs, évitez les pièges et récoltez des perles lumineuses.",
+      "controls": "Touchez ou maintenez pour plonger et remonter dans les courants tout en ramassant des perles."
+    },
+    "de": {
+      "title": "Verrückte Fisch-Flucht",
+      "description": "Schwimme rasend schnell durch Tiefseeriffe – weiche schnappenden Räubern und Korallenfallen aus und schnapp dir leuchtende Perlen.",
+      "controls": "Tippe oder halte gedrückt, um sauber durch Unterwasserströmungen auf- und abzutauchen und Perlen zu sammeln."
+    },
+    "pt-br": {
+      "title": "Fuga do Peixinho Maluco",
+      "description": "Nade em disparada por recifes profundos: desvie de predadores, contorne corais e pegue pérolas brilhantes.",
+      "controls": "Toque ou segure para mergulhar e subir pelas correntes marinhas coletando pérolas."
+    },
+    "ru": {
+      "title": "Безумный Побег Рыбки",
+      "description": "Плывите во весь опор сквозь коралловые рифы: уходите от хищников и ловушек, собирая сияющие жемчужины.",
+      "controls": "Нажимайте или удерживайте, чтобы нырять и всплывать в течениях, собирая жемчуг."
+    },
+    "it": {
+      "title": "Fuga del Pesce Matto",
+      "description": "Nuota a perdifiato tra le barriere coralline: schiva predatori affamati, evita trappole e raccogli perle splendenti.",
+      "controls": "Tocca o tieni premuto per immergerti e risalire tra le correnti raccogliendo perle."
+    },
+    "tr": {
+      "title": "Çılgın Balık Kaçışı",
+      "description": "Derin deniz resiflerinde hızla yüzün; yırtıcılardan ve mercan tuzaklarından kaçın, parlayan inciler toplayın.",
+      "controls": "Akıntılarda dalıp yükselmek ve inci toplamak için dokunun veya basılı tutun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime"
+  ],
+  "genreId": "platformer"
+}

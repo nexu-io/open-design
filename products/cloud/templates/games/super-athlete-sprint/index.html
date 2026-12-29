@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12152e">
+  <title>Super Athlete Games</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="stadium" aria-label="Super Athlete Games">
+    <canvas id="arena" aria-hidden="true"></canvas>
+
+    <header class="masthead">
+      <span class="track-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>SUPER ATHLETE<span class="league">TRACK &amp; FIELD</span></span>
+    </header>
+
+    <section id="title-screen" class="screen">
+      <h1>SUPER<br>ATHLETE<span>GAMES</span></h1>
+      <div class="start-dock">
+        <div class="stage-picker">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage"><i></i></button>
+          <label class="stage-label" for="stage">
+            <span id="stage-index" class="eyebrow"></span>
+            <span id="stage-name"></span>
+            <select id="stage" aria-label="Select stage and event"></select>
+          </label>
+          <button id="following" class="arrow" type="button" aria-label="Next stage"><i></i></button>
+        </div>
+        <div id="stage-pips" class="stage-pips" aria-hidden="true"></div>
+        <button id="play" class="primary" type="button">PLAY<i class="triangle" aria-hidden="true"></i></button>
+        <p id="event-hint" class="hint"></p>
+      </div>
+    </section>
+
+    <section id="race-hud" class="screen" aria-label="Event controls" hidden>
+      <div class="scoreboard">
+        <div><span id="metric-label" class="eyebrow"></span><strong id="metric"></strong></div>
+        <div><span id="second-label" class="eyebrow"></span><strong id="second"></strong></div>
+        <div><span id="third-label" class="eyebrow"></span><strong id="third"></strong></div>
+      </div>
+      <div class="timing" id="timing" aria-hidden="true">
+        <div><span id="timing-label"></span><span id="timing-value"></span></div>
+        <div class="rail"><i id="window-band"></i><b id="cursor"></b></div>
+      </div>
+      <div id="race-call" class="race-call"></div>
+      <div class="action-dock">
+        <div class="race-buttons">
+          <button id="stride" class="primary" type="button">STRIDE<small>SPACE</small></button>
+          <button id="skill" class="secondary" type="button" hidden>JUMP<small>↑ / X</small></button>
+        </div>
+        <div class="utility">
+          <button id="pause" type="button">Pause</button>
+          <button id="sound" type="button" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="dialog" class="screen dialog" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-card">
+        <span id="medal" class="medal" aria-hidden="true"></span>
+        <p id="result-event" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="result-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="retry" class="secondary" type="button">RETRY</button>
+        <button id="events" class="text-button" type="button">Event select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

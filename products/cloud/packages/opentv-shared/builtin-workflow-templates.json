@@ -1,0 +1,625 @@
+[
+  {
+    "id": "tpl-short-drama-9x16",
+    "name": "霓虹雨夜 · 9:16 都市悬疑短剧模板",
+    "description": "霓虹雨夜都市悬疑短剧：从一句话梗概自动拆解 3 幕分镜，串联 Nano Banana 3 关键帧、Seedance 2.0 竖屏视频、BytePlus TTS 中文对白与竖屏成片。",
+    "category": "short-drama",
+    "aspectRatio": "9:16",
+    "tags": [
+      "霓虹雨夜",
+      "短剧",
+      "悬疑",
+      "AI导演"
+    ],
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "nodes": [
+      {
+        "id": "n-premise",
+        "type": "text",
+        "position": {
+          "x": 80,
+          "y": 240
+        },
+        "data": {
+          "label": "剧情梗概",
+          "nodeType": "text",
+          "status": "idle",
+          "prompt": "霓虹雨夜，侦探林夜在天台接到神秘线人电话，必须在三分钟内赶到旧码头拦截加密芯片。",
+          "presets": {
+            "styleId": "style-cinematic-neon",
+            "paletteId": "palette-teal-amber",
+            "compositionId": "comp-vertical-rule-thirds"
+          }
+        }
+      },
+      {
+        "id": "n-char-linye",
+        "type": "image",
+        "position": {
+          "x": 80,
+          "y": -180
+        },
+        "data": {
+          "label": "角色三视图 · 林夜",
+          "nodeType": "image",
+          "role": "character",
+          "status": "idle",
+          "mode": "text-to-image",
+          "model": "google/nano-banana-3/text-to-image",
+          "aspectRatio": "16:9",
+          "prompt": "Character turnaround reference sheet (front view, side profile, back view) on clean neutral studio background, East Asian male detective Lin Ye in late 20s wearing dark black trench coat with upturned collar, subtle scar above right eyebrow, damp black hair, consistent proportions and outfit details, ultra detailed"
+        }
+      },
+      {
+        "id": "n-director",
+        "type": "director",
+        "position": {
+          "x": 560,
+          "y": 240
+        },
+        "data": {
+          "label": "AI 导演台",
+          "nodeType": "director",
+          "status": "idle",
+          "model": "deepseek-v4.1-flash",
+          "aspectRatio": "9:16",
+          "autoCreateWorkflow": true,
+          "prompt": "拆解为 3 个强冲突竖屏短剧镜头，保留林夜黑风衣角色一致性。"
+        }
+      },
+      {
+        "id": "n-keyframe-1",
+        "type": "image",
+        "position": {
+          "x": 1100,
+          "y": 80
+        },
+        "data": {
+          "label": "开场关键帧",
+          "nodeType": "image",
+          "status": "idle",
+          "mode": "image-to-image",
+          "model": "google/nano-banana-3/edit",
+          "aspectRatio": "9:16",
+          "prompt": "Vertical 9:16 cinematic film still, East Asian detective in black trench coat standing on wet neon rooftop in rain, teal and amber reflections, 35mm lens"
+        }
+      },
+      {
+        "id": "n-clip-1",
+        "type": "video",
+        "position": {
+          "x": 1510,
+          "y": 80
+        },
+        "data": {
+          "label": "分镜 1 视频",
+          "nodeType": "video",
+          "status": "idle",
+          "model": "doubao-seedance-2-0",
+          "aspectRatio": "9:16",
+          "resolution": "720p",
+          "durationSec": 5,
+          "prompt": "Slow dolly-in toward the detective as rain falls across neon lights."
+        }
+      },
+      {
+        "id": "n-tts-1",
+        "type": "audio",
+        "position": {
+          "x": 1510,
+          "y": 700
+        },
+        "data": {
+          "label": "角色对白配音",
+          "nodeType": "audio",
+          "status": "idle",
+          "model": "byteplus-tts-2",
+          "mode": "text-to-speech",
+          "voiceId": "zh_male_m191_uranus_bigtts",
+          "speakerVoice": "zh_male_m191_uranus_bigtts",
+          "audioTrackKind": "voiceover",
+          "dialogueText": "信号只有三十秒，告诉我芯片现在在谁手里。",
+          "prompt": "信号只有三十秒，告诉我芯片现在在谁手里。"
+        }
+      },
+      {
+        "id": "n-editor",
+        "type": "editor",
+        "position": {
+          "x": 2010,
+          "y": 200
+        },
+        "data": {
+          "label": "竖屏成片",
+          "nodeType": "editor",
+          "status": "idle",
+          "aspectRatio": "9:16",
+          "resolution": "1080p",
+          "fps": 24
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-1",
+        "source": "n-premise",
+        "target": "n-director"
+      },
+      {
+        "id": "e-char-dir",
+        "source": "n-char-linye",
+        "target": "n-director",
+        "sourceHandle": "out_image",
+        "targetHandle": "ref_image"
+      },
+      {
+        "id": "e-2",
+        "source": "n-director",
+        "target": "n-keyframe-1"
+      },
+      {
+        "id": "e-char-kf1",
+        "source": "n-char-linye",
+        "target": "n-keyframe-1",
+        "sourceHandle": "out_image",
+        "targetHandle": "ref_image"
+      },
+      {
+        "id": "e-3",
+        "source": "n-keyframe-1",
+        "target": "n-clip-1"
+      },
+      {
+        "id": "e-4",
+        "source": "n-director",
+        "target": "n-tts-1"
+      },
+      {
+        "id": "e-5",
+        "source": "n-clip-1",
+        "target": "n-editor"
+      },
+      {
+        "id": "e-6",
+        "source": "n-tts-1",
+        "target": "n-editor"
+      }
+    ]
+  },
+  {
+    "id": "tpl-comic-changan-16x9",
+    "name": "赛博长安 · 16:9 国风赛博漫剧模板",
+    "description": "赛博长安国风漫剧：剧本分镜直出国风赛博漫画格（Nano Banana 3），联动 Seedance 2.0 动效与 BytePlus TTS 中文配音合成 16:9 漫剧。",
+    "category": "comic-drama",
+    "aspectRatio": "16:9",
+    "tags": [
+      "赛博长安",
+      "漫剧",
+      "国风赛博",
+      "Toonflow"
+    ],
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "nodes": [
+      {
+        "id": "c-script",
+        "type": "script",
+        "position": {
+          "x": 80,
+          "y": 360
+        },
+        "data": {
+          "label": "漫剧分镜脚本",
+          "nodeType": "script",
+          "status": "idle",
+          "model": "deepseek-v4.1-flash",
+          "prompt": "赛博长安夜幕，剑客沈清立于全息朱雀门下，青铜光纹佩剑出鞘震散无人机群。",
+          "presets": {
+            "styleId": "style-guofeng-cyber-comic",
+            "paletteId": "palette-ink-crimson-gold"
+          }
+        }
+      },
+      {
+        "id": "c-char-shenqing",
+        "type": "image",
+        "position": {
+          "x": 80,
+          "y": -60
+        },
+        "data": {
+          "label": "角色三视图 · 沈清",
+          "nodeType": "image",
+          "role": "character",
+          "status": "idle",
+          "mode": "text-to-image",
+          "model": "google/nano-banana-3/text-to-image",
+          "aspectRatio": "16:9",
+          "prompt": "Character turnaround reference sheet (front view, side profile, back view) on clean neutral studio background, cyber guofeng anime swordsman Shen Qing in dark ink embroidered Tang dynasty robe with glowing bronze-circuit cybernetic forearm and bronze-etched jian sword, crisp cel-shaded ink linework, consistent design"
+        }
+      },
+      {
+        "id": "c-panel-1",
+        "type": "image",
+        "position": {
+          "x": 620,
+          "y": 80
+        },
+        "data": {
+          "label": "漫剧画格 1",
+          "nodeType": "image",
+          "status": "idle",
+          "mode": "image-to-image",
+          "model": "google/nano-banana-3/edit",
+          "aspectRatio": "16:9",
+          "prompt": "Cyber guofeng motion comic panel, swordsman in dark ink embroidered Tang robe with cybernetic forearm beneath holographic Vermilion Gate lanterns, crisp ink linework"
+        }
+      },
+      {
+        "id": "c-panel-2",
+        "type": "image",
+        "position": {
+          "x": 620,
+          "y": 440
+        },
+        "data": {
+          "label": "漫剧画格 2",
+          "nodeType": "image",
+          "status": "idle",
+          "mode": "image-to-image",
+          "model": "google/nano-banana-3/edit",
+          "aspectRatio": "16:9",
+          "prompt": "Dynamic wide-angle comic panel, bronze-glowing jian sword slashing holographic rain droplets in neon Tang dynasty night street"
+        }
+      },
+      {
+        "id": "c-vid-1",
+        "type": "video",
+        "position": {
+          "x": 1240,
+          "y": 80
+        },
+        "data": {
+          "label": "动态漫片段 1",
+          "nodeType": "video",
+          "status": "idle",
+          "model": "doubao-seedance-2-0",
+          "aspectRatio": "16:9",
+          "durationSec": 5,
+          "prompt": "Wind blowing robe and lanterns swaying, subtle parallax camera push-in."
+        }
+      },
+      {
+        "id": "c-vid-2",
+        "type": "video",
+        "position": {
+          "x": 1240,
+          "y": 440
+        },
+        "data": {
+          "label": "动态漫片段 2",
+          "nodeType": "video",
+          "status": "idle",
+          "model": "doubao-seedance-2-0",
+          "aspectRatio": "16:9",
+          "durationSec": 5,
+          "prompt": "Sword light arc sweeps across frame with glowing ember sparks."
+        }
+      },
+      {
+        "id": "c-tts",
+        "type": "audio",
+        "position": {
+          "x": 1240,
+          "y": 800
+        },
+        "data": {
+          "label": "侠客旁白配音",
+          "nodeType": "audio",
+          "status": "idle",
+          "model": "byteplus-tts-2",
+          "mode": "text-to-speech",
+          "voiceId": "zh_male_m191_uranus_bigtts",
+          "speakerVoice": "zh_male_m191_uranus_bigtts",
+          "audioTrackKind": "voiceover",
+          "dialogueText": "千机城禁令再严，也锁不住长安夜里的这一剑。",
+          "prompt": "千机城禁令再严，也锁不住长安夜里的这一剑。"
+        }
+      },
+      {
+        "id": "c-editor",
+        "type": "editor",
+        "position": {
+          "x": 1860,
+          "y": 360
+        },
+        "data": {
+          "label": "漫剧合成器",
+          "nodeType": "editor",
+          "status": "idle",
+          "aspectRatio": "16:9",
+          "resolution": "1080p"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "ce-1",
+        "source": "c-script",
+        "target": "c-panel-1"
+      },
+      {
+        "id": "ce-2",
+        "source": "c-script",
+        "target": "c-panel-2"
+      },
+      {
+        "id": "ce-char-1",
+        "source": "c-char-shenqing",
+        "target": "c-panel-1",
+        "sourceHandle": "out_image",
+        "targetHandle": "ref_image"
+      },
+      {
+        "id": "ce-char-2",
+        "source": "c-char-shenqing",
+        "target": "c-panel-2",
+        "sourceHandle": "out_image",
+        "targetHandle": "ref_image"
+      },
+      {
+        "id": "ce-3",
+        "source": "c-panel-1",
+        "target": "c-vid-1"
+      },
+      {
+        "id": "ce-4",
+        "source": "c-panel-2",
+        "target": "c-vid-2"
+      },
+      {
+        "id": "ce-5",
+        "source": "c-script",
+        "target": "c-tts"
+      },
+      {
+        "id": "ce-6",
+        "source": "c-vid-1",
+        "target": "c-editor"
+      },
+      {
+        "id": "ce-7",
+        "source": "c-vid-2",
+        "target": "c-editor"
+      },
+      {
+        "id": "ce-8",
+        "source": "c-tts",
+        "target": "c-editor"
+      }
+    ]
+  },
+  {
+    "id": "tpl-digital-human-lipsync",
+    "name": "数字人口型同步与对白模板",
+    "description": "主播人像生成动态底片 + TTS 对白音频，双轨接入 veed/lipsync 节点精准对口型后输出成片。",
+    "category": "lipsync",
+    "aspectRatio": "9:16",
+    "tags": [
+      "数字人",
+      "口型同步",
+      "Lip-Sync",
+      "播报"
+    ],
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "nodes": [
+      {
+        "id": "l-portrait",
+        "type": "image",
+        "position": {
+          "x": 80,
+          "y": 120
+        },
+        "data": {
+          "label": "数字人形象照",
+          "nodeType": "image",
+          "status": "idle",
+          "model": "google/nano-banana-3/text-to-image",
+          "aspectRatio": "9:16",
+          "prompt": "Studio medium close-up portrait of friendly East Asian creative director in minimalist dark blazer, soft key light, looking straight at camera, vertical 9:16"
+        }
+      },
+      {
+        "id": "l-base-video",
+        "type": "video",
+        "position": {
+          "x": 490,
+          "y": 80
+        },
+        "data": {
+          "label": "自然动作底片",
+          "nodeType": "video",
+          "status": "idle",
+          "model": "doubao-seedance-2-0",
+          "aspectRatio": "9:16",
+          "durationSec": 5,
+          "prompt": "Natural subtle breathing, blinking, gentle head nod toward camera."
+        }
+      },
+      {
+        "id": "l-tts",
+        "type": "audio",
+        "position": {
+          "x": 490,
+          "y": 700
+        },
+        "data": {
+          "label": "口播台词 TTS",
+          "nodeType": "audio",
+          "status": "idle",
+          "model": "byteplus-tts-2",
+          "mode": "text-to-speech",
+          "voiceId": "zh_female_xiaohe_uranus_bigtts",
+          "speakerVoice": "zh_female_xiaohe_uranus_bigtts",
+          "audioTrackKind": "voiceover",
+          "dialogueText": "大家好，欢迎来到 OpenTV，用十分之一成本做出电影级短剧。",
+          "prompt": "大家好，欢迎来到 OpenTV，用十分之一成本做出电影级短剧。"
+        }
+      },
+      {
+        "id": "l-lipsync",
+        "type": "video",
+        "position": {
+          "x": 990,
+          "y": 200
+        },
+        "data": {
+          "label": "Lip-Sync 口型同步",
+          "nodeType": "video",
+          "status": "idle",
+          "model": "veed/lipsync",
+          "mode": "lipsync",
+          "aspectRatio": "9:16",
+          "prompt": "Synchronize presenter lip movement cleanly to voiceover track."
+        }
+      },
+      {
+        "id": "l-editor",
+        "type": "editor",
+        "position": {
+          "x": 1400,
+          "y": 200
+        },
+        "data": {
+          "label": "导出成片",
+          "nodeType": "editor",
+          "status": "idle",
+          "aspectRatio": "9:16",
+          "resolution": "1080p"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "le-1",
+        "source": "l-portrait",
+        "target": "l-base-video"
+      },
+      {
+        "id": "le-2",
+        "source": "l-base-video",
+        "target": "l-lipsync"
+      },
+      {
+        "id": "le-3",
+        "source": "l-tts",
+        "target": "l-lipsync"
+      },
+      {
+        "id": "le-4",
+        "source": "l-lipsync",
+        "target": "l-editor"
+      }
+    ]
+  },
+  {
+    "id": "tpl-ab-compare-h3-happywan",
+    "name": "Seedance 2.0 vs HappyWan 同镜双模型对比模板",
+    "description": "同一张关键帧同时分叉到 Seedance 2.0 与 Alibaba HappyWan，一键 A/B 盲测动态表现与成本。",
+    "category": "commercial",
+    "aspectRatio": "9:16",
+    "tags": [
+      "A/B对比",
+      "Seedance 2.0",
+      "HappyWan",
+      "选型"
+    ],
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "nodes": [
+      {
+        "id": "ab-prompt",
+        "type": "text",
+        "position": {
+          "x": 80,
+          "y": 420
+        },
+        "data": {
+          "label": "镜头创意描述",
+          "nodeType": "text",
+          "status": "idle",
+          "prompt": "Cyberpunk neon alley in heavy rain, glowing holographic signage reflecting on wet asphalt, dramatic camera push-in."
+        }
+      },
+      {
+        "id": "ab-keyframe",
+        "type": "image",
+        "position": {
+          "x": 560,
+          "y": 260
+        },
+        "data": {
+          "label": "基准关键帧",
+          "nodeType": "image",
+          "status": "idle",
+          "model": "google/nano-banana-3/text-to-image",
+          "aspectRatio": "9:16",
+          "prompt": "Vertical 9:16 cyberpunk alley in rain, glowing cyan and amber neon signs, wet pavement reflections, cinematic composition"
+        }
+      },
+      {
+        "id": "ab-h3",
+        "type": "video",
+        "position": {
+          "x": 970,
+          "y": 80
+        },
+        "data": {
+          "label": "方案 A · Seedance 2.0",
+          "nodeType": "video",
+          "status": "idle",
+          "model": "doubao-seedance-2-0",
+          "aspectRatio": "9:16",
+          "durationSec": 5,
+          "prompt": "Smooth cinematic dolly forward, shimmering neon rain puddles."
+        }
+      },
+      {
+        "id": "ab-happywan",
+        "type": "video",
+        "position": {
+          "x": 970,
+          "y": 700
+        },
+        "data": {
+          "label": "方案 B · HappyWan",
+          "nodeType": "video",
+          "status": "idle",
+          "model": "alibaba/happywan/image-to-video",
+          "aspectRatio": "9:16",
+          "durationSec": 5,
+          "prompt": "Smooth cinematic dolly forward, shimmering neon rain puddles."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "abe-1",
+        "source": "ab-prompt",
+        "target": "ab-keyframe"
+      },
+      {
+        "id": "abe-2",
+        "source": "ab-keyframe",
+        "target": "ab-h3"
+      },
+      {
+        "id": "abe-3",
+        "source": "ab-keyframe",
+        "target": "ab-happywan"
+      }
+    ]
+  }
+]

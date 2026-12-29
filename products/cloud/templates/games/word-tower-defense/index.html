@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101e1b">
+  <title>Ink Word Defense</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" class="game" aria-label="Ink Word Defense">
+    <canvas id="field" aria-label="The scroll battlefield"></canvas>
+    <section id="hud" class="hud" hidden aria-label="Battle status">
+      <div class="hud-line"><span id="chapter"></span><span id="mode-label"></span></div>
+      <div class="stats">
+        <div><span class="pip heart"></span><strong id="health">12</strong><small>Gate</small></div>
+        <div><span class="pip coin"></span><strong id="gold">0</strong><small>Gold</small></div>
+        <div><span class="pip diamond"></span><strong id="wave">0/0</strong><small>Wave</small></div>
+      </div>
+      <div class="utilities">
+        <button id="pause" class="icon" aria-label="Pause"><span class="pause-mark" aria-hidden="true"></span></button>
+        <button id="sound" class="icon" aria-label="Mute sound" aria-pressed="false"><span id="sound-mark" aria-hidden="true">♪</span></button>
+      </div>
+    </section>
+    <div id="pads" class="pads" hidden aria-label="Tower sites"></div>
+    <section id="dock" class="dock" aria-label="Tower controls" hidden>
+      <div class="dock-heading"><strong id="selection">Tower workshop</strong><small id="tip">Select a tile to deploy a tower</small></div>
+      <div id="shop" class="shop"></div>
+      <button id="launch" class="primary launch">Send wave 1</button>
+    </section>
+    <section id="title" class="veil" aria-label="Choose a stage">
+      <div class="title-panel">
+        <div class="seal" aria-hidden="true">墨</div>
+        <div class="native-title" lang="zh">文 字 塔 防</div>
+        <h1>Ink Word<br><em>Defense</em></h1>
+        <p>Write your defense across a living scroll.</p>
+        <div class="pickers">
+          <label>Stage<select id="stage"></select></label>
+          <label>Mode<select id="mode"></select></label>
+        </div>
+        <button id="play" class="primary">Play <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+    <section id="dialog" class="veil" aria-labelledby="dialog-title" hidden>
+      <div class="title-panel result-panel">
+        <div id="dialog-seal" class="seal" aria-hidden="true">墨</div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button id="continue" class="primary"></button>
+        <div class="result-actions"><button id="retry">Restart</button><button id="stages">Stages</button></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

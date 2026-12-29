@@ -1,0 +1,86 @@
+{
+  "id": "target-range-shot",
+  "title": "Target Range Pro",
+  "description": "Steady your sights across shifting bullseyes and swinging targets—nail crisp 10-ring streaks before ammo runs dry.",
+  "genre": "shooter",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Aim the reticle over moving bullseye targets and tap to fire clean center shots.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "神枪手打靶射击",
+      "description": "清爽减压横版打靶射击：瞄准移动标靶稳准扣动扳机，枪枪十环红心触发爆分连击！",
+      "controls": "移动准星锁定标靶红心点击射击，连续命中靶心刷新神枪手高分纪录。"
+    },
+    "ja": {
+      "title": "神枪手の射撃ゲーム",
+      "description": "移動する的や揺れる標的に狙いを定め、弾薬が尽きる前に連続して10点満点を獲得しよう！",
+      "controls": "移動する的の中心に照準器を合わせ、タップすると正確に中央を射抜くことができる。"
+    },
+    "ko": {
+      "title": "신궁수 사격 연습",
+      "description": "움직이는 표적과 흔들리는 목표물을 정확히 조준하세요. 탄약이 다 떨어지기 전에 연속으로 10점을 기록하세요!",
+      "controls": "움직이는 표적의 정중앙에 조준선을 맞춘 후 탭하여 정확히 명중시키세요."
+    },
+    "de": {
+      "title": "Scharfschütze-Schießtraining",
+      "description": "Richten Sie Ihre Waffe auf bewegliche Zielscheiben und schwankende Ziele aus – erzielen Sie präzise 10-Ringe in Folge, bevor die Munition aufgebraucht ist.",
+      "controls": "Richten Sie den Zielfernrohr auf bewegliche Zielpunkte aus und feuern Sie, um präzise Treffer in die Mitte zu erzielen."
+    },
+    "fr": {
+      "title": "Chasseur de cibles 3D",
+      "description": "Suis les cibles mobiles et oscillantes et enchaîne les tirs à 10 points avant de manquer de munitions.",
+      "controls": "Ciblez le centre du viseur sur les cibles en mouvement et appuyez pour tirer, afin de toucher précisément le centre. Des coups réussis consécutifs au centre du but vous aideront à améliorer votre score de tireur d’élite."
+    },
+    "ru": {
+      "title": "Стрелок-снайпер: стрельба по мишеням",
+      "description": "Следи за движущимися и качающимися мишенями и выбивай 10 очков выстрел за выстрелом, пока не иссякли патроны.",
+      "controls": "Наведите прицел на движущиеся мишени и нажмите, чтобы выпустить выстрел — цельитесь точно в центр. Постоянные попадания в центр помогут вам побить рекорд среди лучших стрелков."
+    },
+    "es": {
+      "title": "Francotirador en el campo de tiro",
+      "description": "Ajusta tu mira a los objetivos en constante movimiento y a los blancos que se balancean: consigue disparos perfectos que alcanzan el décimo anillo antes de que se agote la munición.",
+      "controls": "Apunta el retículo hacia los objetivos en movimiento y dispara para impactar directamente en el centro."
+    },
+    "pt-br": {
+      "title": "Atirador de Alvos Profissional",
+      "description": "Ajuste sua mira nos alvos em movimento e oscilantes – acerte com precisão e consiga sequências de 10 pontos antes que a munição acabe.",
+      "controls": "Alinhe o retículo com os alvos em movimento e clique para atirar, acertando-os diretamente no centro."
+    },
+    "it": {
+      "title": "Cecchino al tiro a segno",
+      "description": "Fissa la mira su bersagli in movimento e in continua rotazione: colpisci con precisione i cerchi rossi dei 10 punti prima che le munizioni finiscano.",
+      "controls": "Mirare il reticolo sui bersagli in movimento e sparare per colpire perfettamente il centro."
+    },
+    "tr": {
+      "title": "Usta Nişancı Atış Poligonu",
+      "description": "Hareketli ve sallanan hedefleri takip et. Mermin bitmeden art arda 10 puanlık isabetler yap.",
+      "controls": "Hareket halindeki hedeflerin merkezine nişangahı yerleştirin ve ateşlemek için dokunun; tam isabetlerle nişancının rekorunu geliştirin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-2d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

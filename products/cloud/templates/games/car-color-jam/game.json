@@ -1,0 +1,88 @@
+{
+  "id": "car-color-jam",
+  "title": "Car Color Jam",
+  "description": "Untangle a packed parking lot of color-coded cars and buses—send each vehicle out in the right order to pick up matching passengers before the waiting bays fill up.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unblocked colored cars to drive them into the boarding bays and pick up matching-color passengers from the queue.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "看谁能通关",
+      "description": "爆火全网的挪车接人颜色排序！精准判断出车顺序，把堵满停车场的彩色小车开进候车位，接走对应颜色乘客清空全场。",
+      "controls": "点击前方无阻挡的彩色车辆驶入候车位，自动接走同色乘客；合理规划空位避免卡死，接完所有乘客即可通关。"
+    },
+    "ja": {
+      "title": "誰がクリアできるか見てみよう",
+      "description": "色分けされた車両やバスでいっぱいの駐車場を整理しましょう。待機スペースがいっぱいになる前に、それぞれの車両を正しい順番で送り出し、対応する色の乗客を迎えに行かせましょう。",
+      "controls": "障害物のない色付き車両をタップして乗車場所に進め、列に並んでいる同色の乗客を乗せ取りましょう。空きスペースをうまく配置して詰まらないようにし、すべての乗客を乗せ取ればクリアです。"
+    },
+    "ko": {
+      "title": "누가 먼저 클리어할 수 있을지 보자",
+      "description": "색상으로 구분된 차량과 버스들로 가득 찬 주차장을 정리하세요. 대기 구역이 가득 차기 전에 각 차량을 올바른 순서대로 보내서 해당 색상의 승객들을 태우고 오세요.",
+      "controls": "막힌 곳이 없는 색상의 차량을 탭하여 승강구로 몰고 가서 줄에 서 있는 같은 색상의 승객을 태우세요. 공간을 적절히 활용하여 차량이 막히지 않도록 하고, 모든 승객을 태운 후에 게임을 클리어하세요."
+    },
+    "de": {
+      "title": "Sehen wir, wer es schafft, das Spiel zu beenden.",
+      "description": "Entwirren Sie einen vollgestopften Parkplatz voller mit Farben gekennzeichneter Autos und Busse – schicken Sie jedes Fahrzeug in der richtigen Reihenfolge los, damit es die passenden Passagiere abholt, bevor die Wartebereiche voll werden.",
+      "controls": "Tippen Sie auf unblockierte farbige Fahrzeuge, um sie in die Einsteigebuchtungen zu fahren und Passagiere derselben Farbe von der Warteschlange abzuholen. Planen Sie die freien Plätze sorgfältig, um Verkehrsbehinderungen zu vermeiden. Nachdem alle Passagiere abgeholt wurden, können Sie das Level erfolgreich abschließen."
+    },
+    "fr": {
+      "title": "Voyons qui réussira à terminer le jeu",
+      "description": "Désenchevrez un parking bondé de voitures et de bus codés par couleur ! Envoyez chaque véhicule dans le bon ordre pour récupérer les passagers de la même couleur avant que les places d'attente ne soient remplies.",
+      "controls": "Cliquez sur les voitures colorées non bloquées pour les faire entrer dans les zones de chargement et récupérez les passagers de la même couleur qui se trouvent en file d'attente. Planifiez judicieusement les places libres pour éviter les blocages, et terminez le niveau après avoir pris tous les passagers."
+    },
+    "ru": {
+      "title": "Посмотрим, кто сможет пройти игру до конца.",
+      "description": "Распутайте переполненную парковку, где машины и автобусы расположены в соответствии с цветовыми кодами, и отправьте каждое транспортное средство в нужном порядке, чтобы забрать пассажиров соответствующего цвета, прежде чем места в зонах ожидания заполнятся.",
+      "controls": "Нажимайте на незаблокированные цветные автомобили, чтобы направить их в зоны посадки и забрать пассажиров того же цвета из очереди. Рационально планируйте расположение свободных мест, чтобы избежать застреваний, и после забора всех пассажиров вы сможете пройти уровень."
+    },
+    "es": {
+      "title": "A ver quién logra completar el juego",
+      "description": "Desenreda un estacionamiento abarrotado de coches y autobuses codificados por color: envía cada vehículo en el orden correcto para recoger a los pasajeros del mismo color antes de que las plazas de espera se llenen.",
+      "controls": "Haz clic en los vehículos de colores que no estén bloqueados para conducirlos hasta las plazas de embarque y recoger a los pasajeros del mismo color que se encuentren en la cola. Planifica adecuadamente las plazas para evitar bloqueos y, una vez que hayas recogido a todos los pasajeros, habrás completado el nivel."
+    },
+    "pt-br": {
+      "title": "Veja quem consegue completar o jogo",
+      "description": "Desembaraçe o estacionamento lotado de carros e ônibus com códigos de cor – envie cada veículo na ordem correta para buscar os passageiros correspondentes antes que as áreas de espera fiquem cheias.",
+      "controls": "Clique em carros coloridos desbloqueados para dirigi-los até as áreas de embarque e pegar os passageiros da mesma cor que estão na fila. Planeje com cuidado os espaços disponíveis para evitar congestionamentos e, após pegar todos os passageiros, você conseguirá completar o nível."
+    },
+    "it": {
+      "title": "Vediamo chi riesce a completare il gioco",
+      "description": "Disperde i veicoli, auto e autobus codificati per colore, in un parcheggio affollato: fai uscire ogni mezzo nell’ordine giusto per prendere i passeggeri corrispondenti, prima che le aree di attesa si riempiano.",
+      "controls": "Tocca le auto colorate non bloccate per guidarle nelle banchine di imbarco e prendere i passeggeri dello stesso colore in coda. Pianifica con attenzione le posizioni disponibili per evitare intasamenti e completa il percorso dopo aver prelevato tutti i passeggeri."
+    },
+    "tr": {
+      "title": "Bakalım kim bitirebilecek",
+      "description": "Renk kodlu arabalar ve otobüslerle dolu bu kalabalık otoparkı düzenleyin; bekleyen yolcuların sayısı artmadan önce her aracı doğru sırayla göndererek aynı renkteki yolcuları alın.",
+      "controls": "Engelsiz renkli arabalara tıklayarak onları biniş noktalarına götürün ve kuyrukta bekleyen aynı renkteki yolcuları alın. Boş yerleri akıllıca planlayarak tıkanıklıkları önleyin ve tüm yolcuları aldıktan sonra seviyeyi geçmiş olacaksınız."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bullet-storm-horde",
+    "title": "Bullet Storm Horde"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "dfa438dece45314fe3ada5abe5ea6ea99dc9b4e27172625e8d63acf5b5210418"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "01b5920ab5f6ed788e128f03d38c97b9def1d34645bb2bfc13dc1d2fdf8d17b6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0edb42ebebe6a4c8e8ca1bf79b1b4c06442a0b26a78b1556ce1459e7f0f8ee74"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e531e85359ca4ad0bdef52ca62692b3eb98b56837fcf1cad3a29669b520c8de8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a6a74e8d609bfb2bf7e90831392a665b65652894ec6abc5df09fabd41fffa0d0"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5aaeb4a824f8f7bba289eb90dc4408f4eaa2dce95373c7833cc6663a0a5b8aba"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6725dd371c8a877fd8c87193e3c92442fc181d8a22c05c9a688be6e76d4c4752"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "67ae49b56aeffab2f543fbd61c94e89a39265e350f71e01be3a53548301672de"
+    }
+  ]
+}

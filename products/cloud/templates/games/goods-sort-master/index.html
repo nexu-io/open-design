@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#261d30">
+  <title>Shelf Match Master</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Shelf Match Master">
+    <canvas id="board" tabindex="-1" aria-label="Market shelves" aria-describedby="board-help"></canvas>
+    <p id="board-help" class="visually-hidden">Use arrow keys to move between slots, Enter or Space to pick up and place an item, and Escape to cancel or pause.</p>
+
+    <section class="game-hud" id="hud" aria-label="Round progress" hidden>
+      <div class="round-line"><span id="round-name"></span><span id="wave-name"></span></div>
+      <div class="gauges">
+        <div class="gauge"><span>TIME</span><strong id="clock">0:00</strong></div>
+        <div class="gauge"><span>SCORE</span><strong id="score">0</strong></div>
+        <div class="gauge"><span>TRIOS</span><strong id="progress">0 / 0</strong></div>
+      </div>
+      <div class="timer-track" aria-hidden="true"><div id="timer-fill"></div></div>
+    </section>
+
+    <footer class="game-footer" id="footer" hidden>
+      <p id="round-tip">Drag goods into empty slots to make trios.</p>
+      <div class="toolbar" aria-label="Game controls">
+        <button id="pause" type="button">Pause</button>
+        <button id="hint" type="button">Hint</button>
+        <button id="sound" type="button" aria-pressed="false">Mute</button>
+      </div>
+    </footer>
+
+    <section class="overlay title-overlay" id="title-panel" aria-labelledby="title">
+      <div class="panel title-panel">
+        <p class="kicker"><span></span> FRESH FINDS MARKET <span></span></p>
+        <canvas class="merch" id="merch" width="536" height="226" aria-hidden="true"></canvas>
+        <h1 id="title">Shelf Match<br><em>Master</em></h1>
+        <p class="tagline">Drag goods. Match three. Beat the clock.</p>
+
+        <div class="stage-picker">
+          <label for="stage">CHOOSE A STAGE</label>
+          <select id="stage"></select>
+        </div>
+        <button class="primary play" id="play" type="button">Play <span aria-hidden="true">▶</span></button>
+        <p class="personal-best" id="personal-best" hidden></p>
+      </div>
+    </section>
+
+    <section class="overlay status-overlay" id="status-panel" aria-labelledby="status-title" hidden>
+      <div class="panel status-panel" role="dialog" aria-modal="true" aria-labelledby="status-title">
+        <p class="kicker" id="status-label"></p>
+        <h2 id="status-title"></h2>
+        <p class="tagline" id="status-description"></p>
+        <div class="result" id="result">
+          <div><span>SCORE</span><strong id="result-score"></strong></div>
+          <div><span>BEST COMBO</span><strong id="result-combo"></strong></div>
+        </div>
+        <button class="primary" id="status-main" type="button"></button>
+        <div class="status-actions">
+          <button id="restart" type="button">Restart</button>
+          <button id="menu" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="announcement" class="visually-hidden" role="status"></div>
+  </main>
+</body>
+</html>

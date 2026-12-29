@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "power-ludo-chess",
+    "title": "Power-Up Ludo"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "022ec3de69953ca427d177e1f2a205469bf42937796e36f763e0a1140ebfaebb"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffe88b2d318e0ef0a6af7f644d61bd8f1ec573ca00ae30df0e29eac0f96a7663"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "86d5b8637c00adc10fab8d2c91548ac56b9ade42459bb302a6c1b55a9375152f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f02cc1be795be05b1abfa7cdf1af25bb1fe4c44f5d7bdd8a295e1f0c5854e7bf"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "33ab27b7c5f57a863d23d554ce894ac4f47bad49da83f13ca383a0c4d1143885"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "88305ec940c9a374bd09f4f24078e6afe8bc1f10f5d677ed675e3a4e8ca3b072"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1dcd48f0e64105e3b95001e9358ccb9f8e8e943c53f00d5be5639a604d099a7f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c4def2700f3b473b7c0f13683fc0daa8beb58c77ba9e1d58be95685c74fb525c"
+    }
+  ]
+}

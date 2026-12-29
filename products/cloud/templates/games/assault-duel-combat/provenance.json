@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "assault-duel-combat",
+    "title": "Assault Duel"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4f26763e40341b47ac920d5f4ade6ff19a3301d904b8c26c07ffab3606d9f986"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "59858330fbbc543c2cd3a12d64d3a78650c11a008a202c1f305131fb6d335371"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "81206ee4e6009d447f1e24d1f67ff1184660ad0f7ac1aaf6b780ab583d45b06d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "74265e659757d0a0743842505d648185f112c4390aaae7268e582f2f3a2dc0e2"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b5a45323d6b70dddc423b746cd31462b41e61998b0457211316e795fb797e7d7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0055f6bbfd7431f354c851cf70b375c647e3817c0be684cbb0f074b1dd999a88"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b864ee15d3f7e91b96a8cbaa9cf16bd38c44d328bb51b01b71a114f210f7072"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a525e056b610366a87fb117c65ab78a206c216151c382c149152e614c76a2fb6"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "917a8bccf5c9cdfb22eebc07cacaec9f4e74fc1f06b97623ac519a8a39ebc75a"
+    }
+  ]
+}

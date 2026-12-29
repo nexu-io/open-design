@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092b2a">
+  <title>Barehand Fish Catch</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-state="title" aria-label="Barehand Fish Catch">
+    <canvas id="river" aria-label="Crystal river and catch ring"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+
+    <div class="toolbar">
+      <button class="utility" id="mute" type="button" aria-pressed="false">Sound on</button>
+      <button class="utility" id="pause" type="button" hidden>Pause</button>
+    </div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <header class="title-art">
+        <p class="eyebrow"><span></span> River arcade <span></span></p>
+        <h1 id="game-title">Barehand<br><strong>Fish Catch</strong></h1>
+        <p>Get your hands in the current.</p>
+      </header>
+      <div class="title-controls">
+        <div class="selectors" aria-label="Run settings">
+          <label>Stage<select id="stage-select"></select></label>
+          <label>Course<select id="course-select"></select></label>
+          <label>Mode<select id="mode-select"></select></label>
+        </div>
+        <p class="stage-note" id="stage-note"></p>
+        <button class="primary play" id="play" type="button"><span>Play</span><i aria-hidden="true"></i></button>
+        <p class="instructions">Tap when a fish swims inside the ring.</p>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Round status" hidden>
+      <div class="round-name"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="meters">
+        <div class="meter"><span>Score</span><strong id="score">0</strong></div>
+        <div class="meter"><span>Time</span><strong id="time">0s</strong></div>
+        <div class="meter"><span>Haul</span><strong id="haul">0 / 7</strong></div>
+      </div>
+      <progress class="haul-progress" id="progress" aria-label="Target haul" value="0" max="7"></progress>
+    </section>
+
+    <div class="play-controls" id="play-controls" hidden>
+      <p id="timing-hint">Wait for fish to enter the ring</p>
+      <button class="primary grab" id="grab" type="button" aria-keyshortcuts="Space">Grab <small>Space</small></button>
+    </div>
+
+    <section class="overlay" id="overlay" aria-labelledby="result-title" hidden>
+      <div class="result">
+        <p class="eyebrow"><span></span><b id="result-kicker"></b><span></span></p>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-copy"></p>
+        <div class="result-stats" id="result-stats">
+          <div><span>Score</span><strong id="result-score"></strong></div>
+          <div><span>Best combo</span><strong id="result-combo"></strong></div>
+        </div>
+        <button class="primary" type="button" id="result-action"></button>
+        <div class="result-links">
+          <button class="quiet" type="button" id="retry">Restart stage</button>
+          <button class="quiet" type="button" id="home">Main menu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

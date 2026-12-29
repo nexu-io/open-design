@@ -1,0 +1,79 @@
+{
+  "id": "blossom-garden-sim",
+  "title": "Blossom Garden Sim",
+  "description": "Plant rare flowers, water sunlit beds, and merge blooming buds to cultivate a vibrant fairytale garden.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap garden plots to sow seeds, water plants, harvest bouquets, and unlock exotic blooms.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "阳光秘密花园",
+      "description": "清新治愈《秘密花园》养成：播种浇水培育珍稀花卉、合成解锁梦幻花种，装扮生机勃勃的四季花园。",
+      "controls": "点击花盆播种浇水，拖拽相同花朵合成稀有品种收获金币。"
+    },
+    "ja": {
+      "title": "秘密のブロッサムガーデン",
+      "description": "太陽降り注ぐお庭で珍しい花々を育てよう！種まき・水やり・品種合成で華やかなおとぎの花園を完成させよう。",
+      "controls": "花壇をタップして種まきや水やりを行い、花を収穫・合成して希少な品種を解放しよう。"
+    },
+    "ko": {
+      "title": "블라썸 비밀 정원 키우기",
+      "description": "햇살 가득한 화단에 희귀한 꽃을 심고 물을 주며 꽃봉오리를 합쳐 동화 같은 정원을 가꾸어 보세요!",
+      "controls": "화단을 탭해 씨앗을 심고 물을 주며 같은 꽃을 합쳐 희귀 품종을 해금하세요."
+    },
+    "es": {
+      "title": "Simulador Jardín en Flor",
+      "description": "Planta flores exóticas, riega bancales soleados y combina brotes para cultivar un vibrante jardín de cuento.",
+      "controls": "Toca las parcelas para sembrar, regar, cosechar ramos y desbloquear nuevas variedades."
+    },
+    "fr": {
+      "title": "Simulateur Jardin Fleuri",
+      "description": "Plantez des fleurs rares, arrosez vos parterres ensoleillés et fusionnez des boutons pour créer un jardin féerique.",
+      "controls": "Touchez les parcelles pour semer, arroser, récolter vos bouquets et débloquer des variétés rares."
+    },
+    "de": {
+      "title": "Blütengarten-Simulator",
+      "description": "Pflanze seltene Blumen, gieße sonnige Beete und verschmelze Knospen, um einen lebendigen Märchengarten anzulegen.",
+      "controls": "Tippe auf Gartenbeete zum Säen, Gießen und Ernten und schalte exotische Blüten frei."
+    },
+    "pt-br": {
+      "title": "Simulador Jardim Florido",
+      "description": "Plante flores raras, regue canteiros ensolarados e combine botões para cultivar um jardim de conto de fadas.",
+      "controls": "Toque nos canteiros para plantar, regar, colher buquês e liberar flores exóticas."
+    },
+    "ru": {
+      "title": "Симулятор Цветущего Сада",
+      "description": "Сажайте редкие цветы, поливайте солнечные грядки и скрещивайте бутоны, чтобы вырастить сказочный сад.",
+      "controls": "Нажимайте на клумбы для посадки, полива, сбора букетов и открытия экзотических сортов."
+    },
+    "it": {
+      "title": "Simulatore Giardino Fiorito",
+      "description": "Pianta fiori rari, innaffia aiuole soleggiate e fondi boccioli per coltivare un rigoglioso giardino da fiaba.",
+      "controls": "Tocca le aiuole per seminare, innaffiare, raccogliere mazzi e sbloccare specie esotiche."
+    },
+    "tr": {
+      "title": "Çiçek Bahçesi Simülatörü",
+      "description": "Nadir çiçekler ekin, güneşli tarhları sulayın ve masalsı bir bahçe kurmak için tomurcukları birleştirin.",
+      "controls": "Tohum ekmek, sulamak, buket toplamak ve egzotik çiçekler açmak için tarhlara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-2d"
+  ],
+  "genreId": "puzzle"
+}

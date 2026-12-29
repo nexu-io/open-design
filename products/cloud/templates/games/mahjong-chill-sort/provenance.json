@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mahjong-chill-sort",
+    "title": "Mahjong Chill Sort"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "caca2b14e663b83a36d8058aac84255bdbd03b308d8aa8e325a8946779842aee"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ed6b827b6a652441419ce02f9f4bf305309ad7561b836de6b927d23b29b71b17"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2153c8c23c427ad69e304bae356c2fbe86830a095b72c77833ee25ee4ef0eb30"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "31ea9f537bafd703f01af30d556643ba14a43e5b76f9504efdee530a895e9e0f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a96ad30a93cea33b40934f5457b9b03e96984ab59c0a88cb1ab04690ed8d0ac5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a527d2a9490f2ee1816e940f03c0573bee3fd5c13bb862dca886d6b33f652d7f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0f4ce6ae1508e1995d3944bebb4fe899758c89a7bfc9e4bc042900116f2b11ad"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "17abf847d4b0b6949989b5a5d2b21227f7bc4c1dcefabe8ee545a955cf849b21"
+    }
+  ]
+}

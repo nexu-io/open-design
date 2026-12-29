@@ -1,0 +1,46 @@
+# @title: Quad-Rotor Scout Drone
+# @desc: An angular scout with four ducted rotors, tapered sensor housing and a stable skid undercarriage.
+# @movable: rotor_1, rotor_2, rotor_3, rotor_4
+# @param arm_span = 1.54 | 1.2..2.2 | Motor-to-motor span (m)
+arm_span = 1.54
+
+fuselage = loft([
+  (0.23, [(-0.195, -0.33), (0.195, -0.33), (0.25, -0.2574), (0.25, 0.2574), (0.195, 0.33), (-0.195, 0.33), (-0.25, 0.2574), (-0.25, -0.2574)]),
+  (0.36, [(-0.3042, -0.43), (0.3042, -0.43), (0.39, -0.3354), (0.39, 0.3354), (0.3042, 0.43), (-0.3042, 0.43), (-0.39, 0.3354), (-0.39, -0.3354)]),
+  (0.63, [(-0.2496, -0.38), (0.2496, -0.38), (0.32, -0.2964), (0.32, 0.2964), (0.2496, 0.38), (-0.2496, 0.38), (-0.32, 0.2964), (-0.32, -0.2964)]),
+  (0.71, [(-0.1716, -0.3), (0.1716, -0.3), (0.22, -0.234), (0.22, 0.234), (0.1716, 0.3), (-0.1716, 0.3), (-0.22, 0.234), (-0.22, -0.234)])
+]) | bevel("vertical", 0.025)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+skids = (box(0.12, 0.71, 0.11) | bevel("all", 0.035) | move(-0.236, 0, 0.055))
+  | add(box(0.12, 0.71, 0.11) | bevel("all", 0.035) | move(0.236, 0, 0.055))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+landing_struts = (box(0.11, 0.12, 0.29) | bevel("all", 0.025) | move(-0.236, -0.235, 0.2))
+  | add(box(0.11, 0.12, 0.29) | bevel("all", 0.025) | move(-0.236, 0.235, 0.2))
+  | add(box(0.11, 0.12, 0.29) | bevel("all", 0.025) | move(0.236, -0.235, 0.2))
+  | add(box(0.11, 0.12, 0.29) | bevel("all", 0.025) | move(0.236, 0.235, 0.2))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+motor_arms = (tube([(0, 0, 0.41), (-0.4081, -0.2756, 0.48), (-0.77, -0.53, 0.57)], r=0.075) | scale(arm_span / 1.54, 1, 1))
+  | add(tube([(0, 0, 0.41), (0.4081, 0.2756, 0.48), (0.77, 0.53, 0.57)], r=0.075) | scale(arm_span / 1.54, 1, 1))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+cross_arms = (tube([(0.1309, -0.0954, 0.43), (0.4081, -0.2756, 0.48), (0.77, -0.53, 0.57)], r=0.075) | scale(arm_span / 1.54, 1, 1))
+  | add(tube([(-0.1309, 0.0954, 0.43), (-0.4081, 0.2756, 0.48), (-0.77, 0.53, 0.57)], r=0.075) | scale(arm_span / 1.54, 1, 1))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+rotor_ducts = (pipe(0.257, 0.214, 0.107) | move(-0.77 * arm_span / 1.54, -0.53, 0.62))
+  | add(pipe(0.257, 0.214, 0.107) | move(0.77 * arm_span / 1.54, -0.53, 0.62))
+  | add(pipe(0.257, 0.214, 0.107) | move(-0.77 * arm_span / 1.54, 0.53, 0.62))
+  | add(pipe(0.257, 0.214, 0.107) | move(0.77 * arm_span / 1.54, 0.53, 0.62))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+# Each instance keeps its pivot on the motor shaft.
+_rotor = cyl(0.062, 0.059, segs=12)
+  | add(box(0.388, 0.063, 0.034) | bevel("all", 0.012))
+  | add(box(0.063, 0.388, 0.034) | bevel("all", 0.012))
+  | align_z0(0)
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+inst(_rotor, at=[(-arm_span / 2, -0.53, 0.5905)], name="rotor_1")
+inst(_rotor, at=[(arm_span / 2, -0.53, 0.5905)], name="rotor_2")
+inst(_rotor, at=[(-arm_span / 2, 0.53, 0.5905)], name="rotor_3")
+inst(_rotor, at=[(arm_span / 2, 0.53, 0.5905)], name="rotor_4")
+camera = box(0.3, 0.17, 0.2) | bevel("all", 0.035) | move(0, -0.398, 0.437)
+  | mat("glass", color=(0.29,0.56,0.64), metallic=0.24, roughness=0.24)
+sensor = cyl(0.06, 0.033, segs=12, axis=y) | move(0, -0.49, 0.437)
+  | mat("emissive", color=(0.42,0.87,0.94), emissive=(0.20,0.55,0.62), roughness=0.36)

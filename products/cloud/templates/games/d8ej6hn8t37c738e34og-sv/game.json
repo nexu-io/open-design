@@ -1,0 +1,80 @@
+{
+  "id": "d8ej6hn8t37c738e34og-sv",
+  "title": "Claim It",
+  "description": "Wish Fireworks is a p5.js interactive night-sky artwork. Users enter or randomize a wish in a modal, release it as glowing floating letters, then click/tap letters to burst them into colorful firework sparks. The scene includes a gradient dark sky, twinkling stars, occasional meteors, soft neon typography, background music toggle, Make Another Wish, and Clear Sky controls. It is local-only with no scoring or external persistence; music autoplay depends on browser gesture rules.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/59bd594a14f9caeac3eea2ef067716ecd3036738555811c9a9db2c88964ef990",
+  "entry": "index.html",
+  "controls": "Enter a wish, release it into the sky, and click or tap the glowing letters to burst them into fireworks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "星空许愿烟花",
+      "description": "这是一款夜空主题的互动艺术小品。在弹窗中输入或随机生成一个心愿，将它放飞成夜空中发光漂浮的文字，随后点击文字即可令其绽放为绚丽的彩色烟花。画面包含渐变夜空、闪烁繁星、偶现流星与柔和霓虹字体，并提供背景音乐开关、“再许一个愿”与“清空夜空”按钮。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ウィッシュ花火",
+      "description": "夜空に願いを放つインタラクティブ・アートゲーム。願いごとを入力するかランダムに選んで空へ解き放つと、光る文字となって夜空を漂います。文字をクリックやタップして色とりどりの花火へと弾けさせ、流れ星と音楽に包まれるひとときを楽しみましょう。",
+      "controls": "願いを入力して放ち、空に浮かぶ光の文字をクリック／タップして花火を打ち上げます。"
+    },
+    "ko": {
+      "title": "소원 불꽃놀이",
+      "description": "밤하늘에 소원을 띄우는 감성 인터랙티브 아트 작품입니다. 소원을 직접 적거나 무작위로 골라 띄운 뒤, 은은하게 빛나는 글자를 클릭하거나 터치하면 화려한 불꽃으로 터져 나갑니다. 별똥별과 음악이 어우러진 밤하늘을 감상해 보세요.",
+      "controls": "소원을 입력해 띄운 뒤, 하늘에 떠오른 빛나는 글자를 클릭하거나 터치해 불꽃을 터뜨리세요."
+    },
+    "de": {
+      "title": "Wunsch-Feuerwerk",
+      "description": "Ein interaktives Nachthimmel-Erlebnis: Gib einen eigenen oder zufälligen Wunsch ein, lass ihn als leuchtende Schriftzeichen aufsteigen und bringe die Buchstaben per Klick in bunten Feuerwerksfunken zum Platzen – untermalt von funkelnden Sternen, Sternschnuppen und Musik.",
+      "controls": "Wunsch eingeben, in den Himmel schicken und auf die leuchtenden Buchstaben klicken oder tippen."
+    },
+    "fr": {
+      "title": "Feux d'artifice des vœux",
+      "description": "Une œuvre interactive sous un ciel nocturne étoilé. Saisissez ou tirez au sort un vœu, libérez-le en lettres lumineuses flottantes puis touchez chaque lettre pour la faire éclater en étincelles de feu d'artifice multicolores, entre étoiles filantes et musique d'ambiance.",
+      "controls": "Saisissez un vœu, lancez-le dans le ciel et cliquez ou touchez les lettres lumineuses pour les faire éclater."
+    },
+    "ru": {
+      "title": "Фейерверк желаний",
+      "description": "Интерактивное ночное небо для ваших желаний. Загадайте желание или выберите случайное, отпустите его ввысь в виде светящихся букв и нажимайте на них, чтобы они рассыпались яркими искрами фейерверка на фоне звёзд и редких метеоров.",
+      "controls": "Введите желание, запустите его в небо и нажимайте на светящиеся буквы для салюта."
+    },
+    "es": {
+      "title": "Fuegos Artificiales de Deseos",
+      "description": "Una experiencia artística interactiva bajo el cielo nocturno. Escribe un deseo o elige uno al azar, suéltalo como letras luminosas flotantes y haz clic o toca cada letra para que estalle en coloridas chispas de fuegos artificiales entre estrellas y meteoros.",
+      "controls": "Escribe un deseo, lánzalo al cielo y pulsa sobre las letras brillantes para hacerlas estallar."
+    },
+    "pt-br": {
+      "title": "Fogos dos Desejos",
+      "description": "Uma experiência artística interativa sob o céu estrelado. Digite um desejo ou sorteie uma mensagem, solte-a no céu em letras neon flutuantes e toque em cada letra para transformá-la em fogos de artifício coloridos em meio a estrelas e meteoros.",
+      "controls": "Escreva um desejo, solte-o no céu e clique ou toque nas letras brilhantes para estourá-las."
+    },
+    "it": {
+      "title": "Fuochi dei Desideri",
+      "description": "Un'esperienza artistica interattiva nel cielo notturno. Scrivi o genera un desiderio, liberalo sotto forma di lettere luminose fluttuanti e clicca o tocca ogni lettera per farla esplodere in scintille colorate tra stelle e meteore.",
+      "controls": "Inserisci un desiderio, liberalo nel cielo e clicca o tocca le lettere luminose."
+    },
+    "tr": {
+      "title": "Dilek Havai Fişekleri",
+      "description": "Gece gökyüzünde etkileşimli bir sanat deneyimi. Bir dilek yaz veya rastgele seç, gökyüzüne parlayan harfler olarak bırak ve yıldızlarla meteorlar eşliğinde rengarenk havai fişeklere dönüştürmek için harflere tıkla.",
+      "controls": "Bir dilek yazıp gökyüzüne bırak, havai fişek patlatmak için parlayan harflere tıkla veya dokun."
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "id": "3d-mahjong",
+  "title": "3D Physics Mahjong",
+  "description": "Pick matching 3D mahjong tiles from a tumbling physics pile into your tray, using flip, shuffle, clear, and undo tools to empty the table.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap 3D mahjong tiles to move them into the tray; match three identical tiles to clear them. Use Shuffle, Flip, Clear, and Undo buttons below.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 物理麻将",
+      "description": "在拟真 3D 物理堆叠的麻将牌阵中挑出三张相同牌面装槽消除，活用洗牌、翻牌、消除与回退道具通关。",
+      "controls": "点击 3D 麻将牌收入底部卡槽，凑齐三张相同牌面自动消除；底部支持洗牌、翻牌、消除和回退道具。"
+    },
+    "ja": {
+      "title": "ころがる3D麻雀牌",
+      "description": "崩れていく山から同じ柄の麻雀牌を取り、トレイに並べよう。牌を裏返したり、混ぜたり、一手戻したりしながら、卓の上の牌をすべて消そう。",
+      "controls": "牌をタップしてトレイに移します。同じ柄を3枚そろえると消えます。画面下のボタンでシャッフル、裏返し、牌の除去、一手戻しができます。"
+    },
+    "ko": {
+      "title": "와르르 3D 마작",
+      "description": "굴러내리는 3D 마작패 더미에서 같은 패를 골라 받침대에 모으세요. 뒤집기, 섞기, 제거, 되돌리기를 활용해 탁자 위의 패를 모두 치워 보세요.",
+      "controls": "패를 눌러 받침대로 옮기세요. 같은 패 세 개를 모으면 사라집니다. 화면 아래 버튼으로 패를 섞거나 뒤집거나 제거할 수 있고, 마지막 수를 되돌릴 수도 있어요."
+    },
+    "de": {
+      "title": "3D-Physik-Mahjong",
+      "description": "Sammle passende Mahjong-Steine aus einem wackeligen 3D-Stapel auf deiner Ablage. Drehe, mische oder entferne Steine und nimm Züge zurück, bis der Tisch leer ist.",
+      "controls": "Tippe auf einen Stein, um ihn auf die Ablage zu legen. Drei gleiche Steine verschwinden. Unten kannst du mischen, umdrehen, abräumen und Züge zurücknehmen."
+    },
+    "fr": {
+      "title": "Mah-jong en 3D",
+      "description": "Piochez des tuiles identiques dans un tas en 3D qui bouge à chaque prise. Pour vider la table, retournez, mélangez ou retirez des tuiles, ou annulez votre dernier coup.",
+      "controls": "Touchez une tuile pour la poser sur votre plateau. Trois tuiles identiques disparaissent. Les boutons du bas permettent de mélanger, de retourner ou de retirer des tuiles et d’annuler un coup."
+    },
+    "ru": {
+      "title": "Маджонг с 3D-физикой",
+      "description": "Выбирайте одинаковые кости маджонга из подвижной трёхмерной кучи и выкладывайте их на подставку. Переворачивайте, перемешивайте и убирайте кости или отменяйте ходы, чтобы очистить стол.",
+      "controls": "Нажмите на кость, чтобы перенести её на подставку. Три одинаковые кости исчезнут. Кнопки внизу позволяют перемешать, перевернуть или убрать кости и отменить ход."
+    },
+    "es": {
+      "title": "Mahjong con física 3D",
+      "description": "Elige fichas iguales de una pila en 3D que se mueve al tocarlas y llévalas a tu bandeja. Voltea, mezcla, retira fichas o deshaz jugadas hasta despejar la mesa.",
+      "controls": "Toca las fichas para llevarlas a la bandeja. Junta tres iguales para retirarlas. Usa los botones de abajo para mezclar, voltear, retirar fichas o deshacer una jugada."
+    },
+    "pt-br": {
+      "title": "Mahjong com física 3D",
+      "description": "Escolha peças iguais em uma pilha de mahjong que se move em 3D e leve-as até a bandeja. Vire, embaralhe ou remova peças e desfaça jogadas até limpar a mesa.",
+      "controls": "Toque nas peças para colocá-las na bandeja. Junte três iguais para removê-las. Use os botões na parte de baixo para embaralhar, virar ou remover peças e desfazer a última jogada."
+    },
+    "it": {
+      "title": "Mahjong con fisica 3D",
+      "description": "Raccogli le tessere uguali da una pila in 3D che si sposta a ogni mossa. Per liberare il tavolo puoi girare, mescolare o rimuovere le tessere e annullare le mosse.",
+      "controls": "Tocca le tessere per spostarle sul vassoio. Tre tessere uguali scompaiono. Usa i pulsanti in basso per mescolare, girare o rimuovere le tessere e per annullare una mossa."
+    },
+    "tr": {
+      "title": "3D Fizikli Mahjong",
+      "description": "Hareket eden üç boyutlu taş yığınından eşleşen mahjong taşlarını seçip tepsiye alın. Masayı boşaltmak için taşları çevirin, karıştırın, kaldırın veya hamlenizi geri alın.",
+      "controls": "Taşı tepsiye almak için üzerine dokunun. Üç aynı taşı bir araya getirerek kaldırın. Alttaki düğmelerle taşları karıştırabilir, çevirebilir, kaldırabilir veya hamlenizi geri alabilirsiniz."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-board-card",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

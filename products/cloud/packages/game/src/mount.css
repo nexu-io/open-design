@@ -1,0 +1,22 @@
+[data-game-root], [data-game-viewport] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  width: 100%;
+}
+
+[data-game-root] {
+  position: relative;
+  isolation: isolate;
+  background: var(--motion-bg);
+  color: var(--motion-text);
+  font: var(--motion-weight-regular) var(--motion-text-body)/var(--motion-leading-body) var(--motion-font-sans);
+}
+
+[data-game-viewport] > [data-opendesign-loading] {
+  margin: auto;
+  height: var(--motion-space-32);
+  width: 100%;
+}

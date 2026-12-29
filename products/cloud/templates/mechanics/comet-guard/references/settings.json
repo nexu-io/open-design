@@ -1,0 +1,74 @@
+{
+  "parameters": {
+    "ship": {
+      "label": "Ship speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "fire": {
+      "label": "Fire rate",
+      "unit": "×",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    },
+    "comet": {
+      "label": "Comet speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "spawn": {
+      "label": "Comet rate",
+      "unit": "×",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Move and shoot faster against slower, less frequent comets.",
+      "descriptionZh": "飞船更灵活、射速更快，彗星更慢更少。",
+      "parameters": {
+        "ship": 1.2,
+        "fire": 1.6,
+        "comet": 0.8,
+        "spawn": 0.7
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "ship": 1,
+        "fire": 1,
+        "comet": 1,
+        "spawn": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Intercept faster comets with less time between arrivals.",
+      "descriptionZh": "彗星更快，留给拦截的间隔更短。",
+      "parameters": {
+        "ship": 0.9,
+        "fire": 0.9,
+        "comet": 1.4,
+        "spawn": 1.4
+      }
+    }
+  }
+}

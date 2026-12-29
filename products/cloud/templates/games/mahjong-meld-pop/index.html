@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123e34">
+  <title>Mahjong Meld Pop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="ready" aria-label="Mahjong Meld Pop">
+    <canvas id="world" tabindex="-1" aria-label="Mahjong board. Use arrow keys to choose an available tile and Enter to pick it."></canvas>
+    <div class="popups" id="popups" aria-hidden="true"></div>
+
+    <header class="hud" id="hud" hidden>
+      <div class="hud-scores">
+        <div><span>Stage</span><strong id="stage-number">01</strong></div>
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <button class="round-button" id="pause" type="button" aria-label="Pause"><i class="pause-mark" aria-hidden="true"></i></button>
+      </div>
+      <div class="stage-readout">
+        <div><strong id="stage-name"></strong><span id="remaining"></span></div>
+        <progress id="progress" aria-label="Stage progress" value="0" max="1"></progress>
+      </div>
+    </header>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="title-copy">
+        <div class="seal" lang="zh" aria-hidden="true">碰</div>
+        <h1 id="title">Mahjong <em>Meld Pop</em></h1>
+        <p lang="zh-CN">麻将吃碰消不停</p>
+      </div>
+      <div class="play-panel">
+        <label class="stage-picker">
+          <span>Stage</span>
+          <select id="stage-select" aria-label="Choose a stage"></select>
+        </label>
+        <button class="primary" id="play" type="button">Play <span aria-hidden="true" class="play-mark"></span></button>
+        <p>Pick three identical tiles to make a meld.</p>
+      </div>
+    </section>
+
+    <section class="tray-interface" id="tray-interface" hidden aria-label="Tray and boosters">
+      <div class="tray-caption"><span>Tile tray</span><span id="tray-count">0 / 7</span></div>
+      <div class="tool-row">
+        <button id="undo" class="tool" type="button"><span aria-hidden="true" class="tool-symbol">↶</span>Undo <b id="undo-count">3</b></button>
+        <button id="shuffle" class="tool" type="button"><span aria-hidden="true" class="tool-symbol">⇄</span>Shuffle <b id="shuffle-count">2</b></button>
+        <button id="sound" class="round-button sound" type="button" aria-label="Mute sound" aria-pressed="false"><i class="sound-mark" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section class="overlay" id="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-panel">
+        <div class="seal" id="result-seal" lang="zh" aria-hidden="true">碰</div>
+        <h2 id="result-title"></h2>
+        <p id="result-summary"></p>
+        <button class="primary" id="result-action" type="button"></button>
+        <button class="secondary" id="back" type="button">Stage select</button>
+      </div>
+    </section>
+    <div class="visually-hidden" id="announcement" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

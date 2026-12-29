@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Slide rows and columns of classic mahjong tiles, match twins, and clear the jade table.">
+  <title>Mahjong Slide &amp; Pair</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Mahjong table"></canvas>
+  <main class="shell">
+    <header class="masthead">
+      <span class="seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>THE JADE TABLE</span>
+    </header>
+
+    <section id="title-screen" class="screen title-screen" aria-labelledby="title">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> A TILE MATCHING PUZZLE <span></span></p>
+        <h1 id="title">Mahjong <em>Slide &amp; Pair</em></h1>
+        <p class="subtitle" lang="zh-CN">雀神推牌对对消</p>
+      </div>
+      <div id="hero-art" aria-hidden="true"></div>
+      <div class="title-controls">
+        <div class="stage-field">
+          <label for="stage-select">STAGE</label>
+          <select id="stage-select"></select>
+        </div>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">→</span></button>
+        <p>Slide a line. Match two. Clear the table.</p>
+      </div>
+    </section>
+
+    <section id="play-screen" class="screen play-screen" aria-label="Play area" hidden>
+      <div class="stage-header">
+        <p class="eyebrow" id="stage-number"></p>
+        <h2 id="stage-name"></h2>
+      </div>
+      <div class="stats" aria-label="Stage stats">
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+        <div><span>PAIRS LEFT</span><strong id="pairs">0</strong></div>
+        <div><span>SLIDES LEFT</span><strong id="slides">0</strong></div>
+      </div>
+      <div id="board" class="board" tabindex="0" role="group" aria-label="Tile board" aria-describedby="keyboard-help"></div>
+      <p id="keyboard-help" class="sr-only">Arrow keys move the cursor. Enter selects a tile. Shift and an arrow slide its row or column. H offers a hint. R shuffles.</p>
+      <p id="status" class="status" role="status"></p>
+      <div class="tools">
+        <button id="hint" type="button">Hint</button>
+        <button id="shuffle" type="button">Shuffle</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="dialog">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-note"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="dialog-actions">
+          <button id="retry" type="button">Restart</button>
+          <button id="stages" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

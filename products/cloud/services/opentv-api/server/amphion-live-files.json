@@ -1,0 +1,302 @@
+{
+  "repo": "AmphionLive/AmphionLive-1.0-9B-MLX-4bit",
+  "folder": "mlx-v4.3-9b",
+  "revision": "594bd47df9722fd6fc21a2b69cfcace885d8dbc2",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "size": 1971,
+      "sha256": "a6455b2e2530665d68951313e081edfadef4490b84b4915c0f2db5b5de184288"
+    },
+    {
+      "path": "LICENSE",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "LICENSE-ENCODER.txt",
+      "size": 2629,
+      "sha256": "be21b29b1c69af5b4a4e60a6bd7bc933eec374e52be29d1ebb9e6a17a6588491"
+    },
+    {
+      "path": "LICENSE-MIMO.txt",
+      "size": 1128,
+      "sha256": "cc1bfe06c8a1e496a99ade12a095bebc8fa564b2361c019cef251c332e48a052"
+    },
+    {
+      "path": "NOTICE",
+      "size": 494,
+      "sha256": "a4a46dd5b14c224c41cf4ca823d1d95cb9c3e98dbe53816160ccea83dd31f4e7"
+    },
+    {
+      "path": "NOTICE-BASE.txt",
+      "size": 247,
+      "sha256": "92d7e51aba669396c6ca9425b619f7354e88e0e68d5fec38e21a63279e9d9ba2"
+    },
+    {
+      "path": "README.md",
+      "size": 5101,
+      "sha256": "6cf5d0d78089ea51f7d5c7adb8de156118b8203c66dc21d4a635dae3ed36be6c"
+    },
+    {
+      "path": "amphionlive.json",
+      "size": 1715,
+      "sha256": "7fd49aec52740bbbd44185cff0980dc080172a7544fda31875899170159e55b7"
+    },
+    {
+      "path": "duplex_heads.safetensors",
+      "size": 466208715,
+      "sha256": "14b27ff89d6ef8adc1bf8016314b3169d76df689abc4392e5f9d63aab3fb5cf3"
+    },
+    {
+      "path": "encoder/config.json",
+      "size": 1376,
+      "sha256": "62d186fd91f518e00e7867500f1f5819225e8ee95ea3e21b546514bf2048e845"
+    },
+    {
+      "path": "encoder/encoder_mlx.safetensors",
+      "size": 2436634577,
+      "sha256": "0a7cc885c0350d9c051451d289b9ce0a7acf02c4c3ceb87f39206b46841332e7"
+    },
+    {
+      "path": "encoder/mel_filters.npy",
+      "size": 131712,
+      "sha256": "ce607f7ae1ce68fd01c02e1177fb1d11ee209c6176d35e47011917ca7d9cd4f2"
+    },
+    {
+      "path": "encoder/processor_config.json",
+      "size": 2519,
+      "sha256": "ec47870f1091ea4f25539208387b45b902c92d0e3f997a30061ef88f73437ab0"
+    },
+    {
+      "path": "frontend_contract.json",
+      "size": 4851,
+      "sha256": "53f92ba03c80a2eb273121f01ee0045940c95e520ea894e04bcaca3014ddd952"
+    },
+    {
+      "path": "serving_delegation_prompts_v5_1.json",
+      "size": 1276,
+      "sha256": "28beab1ac50085eca5be437f59b6d1c0e6aab4a0c9f0339ff574ed5fd9ed345b"
+    },
+    {
+      "path": "system_prompts_zh.json",
+      "size": 4778,
+      "sha256": "5d0272b0da593ecbcd1e85da54c81a77c089019bb5a256b14aa5eea1b4831c6a"
+    },
+    {
+      "path": "talker/dots_base/added_tokens.json",
+      "size": 831,
+      "sha256": "1268ec3933b675b8ff4ddf688f2a6088795a122da8693645bf00a1232c4c8422"
+    },
+    {
+      "path": "talker/dots_base/config.json",
+      "size": 1933,
+      "sha256": "d38bd9cff56c9744e33dc0ba62ca39b1ae6ab64561628f8de8132e5b565e9fa5"
+    },
+    {
+      "path": "talker/dots_base/llm_config.json",
+      "size": 2728,
+      "sha256": "1773af0b15c40caf129adf5ab92fe5a1e07639aba264ba6804c44082fc293ea2"
+    },
+    {
+      "path": "talker/dots_base/merges.txt",
+      "size": 1671853,
+      "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+    },
+    {
+      "path": "talker/dots_base/special_tokens_map.json",
+      "size": 516,
+      "sha256": "0dc3c8e414c45ce1556ef69cbd7aae42b51b9fe2eb30332b009fec330e626cfd"
+    },
+    {
+      "path": "talker/dots_base/tokenizer.json",
+      "size": 11423263,
+      "sha256": "c16521f66774c7a4774e5303b7c8ec5c99830c0be5aef6c6edde3ca2a5e05dd0"
+    },
+    {
+      "path": "talker/dots_base/tokenizer_config.json",
+      "size": 5886,
+      "sha256": "5fec72f1ad92d8493770ebe6fbd8bf62645f0587bfa2b6e3e12d58c766b92096"
+    },
+    {
+      "path": "talker/dots_base/vocab.json",
+      "size": 2776833,
+      "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    },
+    {
+      "path": "talker_mlx/dit.safetensors",
+      "size": 689132671,
+      "sha256": "4c7e9a4905e78aa65519305a4e1627d35576a45d4cb048d5279bfa316dc91be0"
+    },
+    {
+      "path": "talker_mlx/dots_core_meta.json",
+      "size": 138,
+      "sha256": "cee885d8870a42951ee2e66d3e2f8aabde4d7039a2615b3c99560c5a9d17a8e3"
+    },
+    {
+      "path": "talker_mlx/initial_silence_patches.npy",
+      "size": 2176,
+      "sha256": "1c6ea8e427f388d2d893f3f6b04dfd20144507e46a2738bf21e576437a91a363"
+    },
+    {
+      "path": "talker_mlx/latent_stats.npz",
+      "size": 1524,
+      "sha256": "88f6e007298a901de581aac9de7563c42b590a9f67792f4149e4cce655f1a96e"
+    },
+    {
+      "path": "talker_mlx/llm.safetensors",
+      "size": 868396921,
+      "sha256": "c8c0a452385b1bbcb61516c958688ca8ecca02e895f07a31a5779a9a3a6a6214"
+    },
+    {
+      "path": "talker_mlx/patch_encoder.safetensors",
+      "size": 611023038,
+      "sha256": "df3408822ed4991ef9b372e5933f23621c4c57cb9022eaf9383bb0f00dad013a"
+    },
+    {
+      "path": "talker_mlx/projections.safetensors",
+      "size": 9459916,
+      "sha256": "8e4e14873765ea25461786433890682df7d49bf28e1bf12dd675c93cdc9ee618"
+    },
+    {
+      "path": "talker_mlx/vocoder.safetensors",
+      "size": 546071726,
+      "sha256": "131f4da76a0ae9347121bf6929f018ebae8c1663e5318aa18b45b87ba95801cb"
+    },
+    {
+      "path": "talker_mlx/voices/ono_anna_cond.npy",
+      "size": 4224,
+      "sha256": "77fe31e0ec54a01e48fc1580bbcafa3bbc8e8b27c006c3072d705144734b0db0"
+    },
+    {
+      "path": "talker_mlx/voices/ono_anna_xvec.npy",
+      "size": 2176,
+      "sha256": "c982c8f52e4d2855996b455e16c922affab8f4473d332ab94dfc61b6dd32607f"
+    },
+    {
+      "path": "talker_mlx/voices/ryan_cond.npy",
+      "size": 4224,
+      "sha256": "23043ea5f633abbdf40400a05bf6e30b052619bd55b3ac7257eae5d687601749"
+    },
+    {
+      "path": "talker_mlx/voices/ryan_xvec.npy",
+      "size": 2176,
+      "sha256": "57a8fa995f95c3d5608ed1c289b54248eace49bc39758bbd64d200c02119d543"
+    },
+    {
+      "path": "talker_mlx/voices/serena_cond.npy",
+      "size": 4224,
+      "sha256": "829ab6324cafe6f04a259601e4f41e88a7e33fb9cacb11fe4ce5a01fe429af71"
+    },
+    {
+      "path": "talker_mlx/voices/serena_xvec.npy",
+      "size": 2176,
+      "sha256": "d87a32865187be4b2d6389e95ca74bc05cefec595198c0b56459656d6e325610"
+    },
+    {
+      "path": "talker_mlx/voices/sohee_cond.npy",
+      "size": 4224,
+      "sha256": "91bfc79035f08c08f321f5c4d6771b940c398e5fa58ce226d6eadef6b0c4b1dd"
+    },
+    {
+      "path": "talker_mlx/voices/sohee_xvec.npy",
+      "size": 2176,
+      "sha256": "55377f89c99cd266cfa9a6deafb2ef4f6b0cfbb803d029467f2faf35b2a9d24a"
+    },
+    {
+      "path": "talker_mlx/voices/vivian_cond.npy",
+      "size": 4224,
+      "sha256": "32a7e2bccd30cee3010d1cb12ff9d46f739afdb963523f2172e9de0e9e493e5b"
+    },
+    {
+      "path": "talker_mlx/voices/vivian_xvec.npy",
+      "size": 2176,
+      "sha256": "c6c37e45ac0531744bb789b9e44c48de5c0b026d7f913d58e205977b465c3073"
+    },
+    {
+      "path": "thinker_mlx/README.md",
+      "size": 211,
+      "sha256": "a7dd4a04358378ad49fb8712d926c652cba0743b208d32cc06abc42da7c20714"
+    },
+    {
+      "path": "thinker_mlx/added_tokens.json",
+      "size": 904,
+      "sha256": "e5f9bfb644ead13bd36dd6cfc41553a93b7c264c0a2e1ac67d033aa8250c8538"
+    },
+    {
+      "path": "thinker_mlx/chat_template.jinja",
+      "size": 3916,
+      "sha256": "59a64ebb4df6d1489d09a91267cf3ceb106162d4a893c4f84833cfb8c897ff63"
+    },
+    {
+      "path": "thinker_mlx/config.json",
+      "size": 2165,
+      "sha256": "65f4dc5a6c528ab16dd69849411cfc4577a6b02a4c3f775a6c2ee2f6af87f7ef"
+    },
+    {
+      "path": "thinker_mlx/generation_config.json",
+      "size": 162,
+      "sha256": "cde05246e60160302c49ac904fbc45365d4a98b16e003b4a1ee15cfc7315bd92"
+    },
+    {
+      "path": "thinker_mlx/merges.txt",
+      "size": 3353273,
+      "sha256": "3bd640ba6d8da8f5844f3548b7e2184fc664dd670e1447e425a48dbaaad1ef43"
+    },
+    {
+      "path": "thinker_mlx/model.safetensors",
+      "size": 5038161163,
+      "sha256": "137deec3a17d554619ccb28dae2d27f6a78ead7de2be93028ea75021b5cffaf4"
+    },
+    {
+      "path": "thinker_mlx/model.safetensors.index.json",
+      "size": 81194,
+      "sha256": "215f9abadc1cea4d465b01c036dffcac5a84c2fb2386777863eff6928b91ed0b"
+    },
+    {
+      "path": "thinker_mlx/special_tokens_map.json",
+      "size": 292,
+      "sha256": "4140bdcbe46617b8dd9012d34ef3cd17e040fb1bd6022e7799cb19a56c444096"
+    },
+    {
+      "path": "thinker_mlx/tokenizer.json",
+      "size": 19989325,
+      "sha256": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"
+    },
+    {
+      "path": "thinker_mlx/tokenizer_config.json",
+      "size": 1164,
+      "sha256": "7488550a894dcf741616126e322ea31d66cf9457b59ec5825f4c7efdced421f8"
+    },
+    {
+      "path": "thinker_mlx/vocab.json",
+      "size": 5234494,
+      "sha256": "4ab0d5c096294054b66444a116a20baf6e29998fc1fae410ffe4b6fadbc56b5c"
+    },
+    {
+      "path": "voices/ono_anna_en_ref_16k.wav",
+      "size": 224044,
+      "sha256": "5540f6c0dcace6046b9a7496abeb71a3da80a1b94ad88f581ba0ba4a1ca8743c"
+    },
+    {
+      "path": "voices/ryan_ref_16k.wav",
+      "size": 192044,
+      "sha256": "78fe182c0ba6b0a63be626e04c5129745de4e5fecf8bf7733acf0fcf6f97f36e"
+    },
+    {
+      "path": "voices/serena_en_ref_16k.wav",
+      "size": 224044,
+      "sha256": "8f30a788d446e082587fede4ad041d189a936ea34e536f587855da7e74ce5272"
+    },
+    {
+      "path": "voices/sohee_en_ref_16k.wav",
+      "size": 224044,
+      "sha256": "bf87f7ebb142df918a44167caccead21777874fe97a3a016fa654b882afaf1d8"
+    },
+    {
+      "path": "voices/vivian_en_ref_16k.wav",
+      "size": 224044,
+      "sha256": "7f895f1f73c50af7545510297af18e46901d53d249e13906d75643a669095e4f"
+    }
+  ]
+}

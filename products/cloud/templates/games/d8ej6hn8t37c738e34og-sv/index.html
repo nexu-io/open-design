@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a19">
+  <title>Claim It · Wish Fireworks</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-phase="title">
+  <canvas id="sky" aria-label="Night sky playfield"></canvas>
+  <header class="masthead">
+    <span class="brand-icon" aria-hidden="true"></span>
+    <span>CLAIM IT<small>WISH FIREWORKS</small></span>
+  </header>
+
+  <main>
+    <section class="landing" id="landing" aria-labelledby="title">
+      <div class="landing-copy">
+        <span class="ornament" aria-hidden="true"><span></span></span>
+        <h1 id="title">Claim <i>It</i></h1>
+        <p class="intro">Write a wish. Touch its letters.<br>Watch the sky light up.</p>
+      </div>
+      <div class="launch-panel">
+        <label for="stage">Sky stage</label>
+        <select id="stage"></select>
+        <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+      </div>
+    </section>
+
+    <section id="flight" hidden aria-label="Wish flight">
+      <div class="telemetry">
+        <div class="stage-label"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+        <div class="count"><span>SPARKS</span><strong id="progress"></strong></div>
+        <progress id="meter" aria-label="Letters popped"></progress>
+      </div>
+      <div id="letter-controls" class="letter-controls" aria-label="Glowing letters"></div>
+      <p class="flight-guide" id="guide"></p>
+    </section>
+  </main>
+
+  <footer class="dock">
+    <button id="sound" class="dock-button" type="button" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span><span id="sound-label">Sound off</span></button>
+    <div class="flight-actions" id="actions" hidden>
+      <button class="dock-button" id="pause" type="button">Pause</button>
+      <button class="dock-button" id="clear" type="button">Clear sky</button>
+      <button class="dock-button another" id="another" type="button">Make another wish</button>
+    </div>
+  </footer>
+
+  <dialog id="wish-dialog" aria-labelledby="wish-title">
+    <form id="wish-form">
+      <p class="eyebrow" id="wish-stage"></p>
+      <h2 id="wish-title">Make a wish</h2>
+      <label for="wish-input">What are you wishing for?</label>
+      <textarea id="wish-input" rows="2" maxlength="128" placeholder="Something worth sending to the stars…" required></textarea>
+      <div class="form-tools">
+        <button type="button" class="text-button" id="randomize">Random wish</button>
+        <span id="wish-count"></span>
+      </div>
+      <p id="wish-error" class="error" role="alert" hidden></p>
+      <button class="primary" type="submit">RELEASE WISH</button>
+      <button class="text-button" type="button" id="cancel-wish">Back</button>
+    </form>
+  </dialog>
+
+  <dialog id="status-dialog" aria-labelledby="status-title">
+    <div class="status-content">
+      <p class="eyebrow" id="status-kicker"></p>
+      <h2 id="status-title"></h2>
+      <p id="status-message"></p>
+      <button class="primary" type="button" id="status-primary"></button>
+      <button class="text-button" type="button" id="status-secondary"></button>
+      <button class="text-button" type="button" id="home">Stage menu</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -200,7 +200,9 @@ it("settles only successful launches, keeps the first crash and emits stable str
     assert.doesNotMatch(wire, /grant|target|file:|Bearer|draft|https:|\.map|\.dmp/);
     const lines = wire.trim().split("\n").map(line => JSON.parse(line));
     assert.equal(lines.at(-2).type, "log");
-    const [item] = lines.at(-1).items;
+    const { items, ...settings } = lines.at(-1);
+    assert.deepEqual(settings, { version: 2, ingest_settings: { infer_ip: "never" } });
+    const [item] = items;
     assert.equal(item.body, body);
     assert.equal(item.attributes.outcome.value, packet.kind);
     assert.equal(item.attributes.session_id.value, queue[0].session.sid);

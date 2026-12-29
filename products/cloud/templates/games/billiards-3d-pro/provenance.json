@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "billiards-3d-pro",
+    "title": "3D Billiards Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d2806f05081435c4fcd06afedca5e6628490e4e6f93e7cfb5e8e5a602f6a363f"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c3a06a6ea44932285d193fb80eb6ef2e97ff351cb88b4585a3e423467e590437"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6d5eda8fe7b33abf95d4282fa21c04c08457f02ca22114d68caca5b2ccdf9a87"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a157aa2760979be6c8985f4e2628d7fe73d046ec892d88a76ed82107fc1f4f40"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2d7682e280567b697ac46f9d467d432f16e1b1c8a8c9e806a5195137815d3067"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df9a30c9799eb4ed2bff5261cd306f9bc4adc6459633d3ad1039f8bb8586e133"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8446c3988bff8748d7fd704f98e5721ebfb50c138635cf08c383640351d51b0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13503170914f9ade69098ae03f50d8a3f0e6f6e3a7995973bf0010a9fc627548"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ca64e4c940ac093f86f9ed5de7d296cc4fd4f63a35b7cb8720c4ea9d461d6894"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

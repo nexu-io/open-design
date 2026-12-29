@@ -1,0 +1,87 @@
+{
+  "id": "pixel-air-strike",
+  "title": "Pixel Air Strike",
+  "description": "Blast retro pixel squadrons out of crisp arcade skies—crisp chiptune energy, snappy controls, and endless high-score dogfights.",
+  "genre": "shooter",
+  "style": "pixel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to steer your pixel fighter, dodge enemy shots, and pick up firepower stars.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "像素飞机大战",
+      "description": "复古街机像素飞机大战：纯粹硬核的像素风空战体验，丝滑操控狂射敌机刷新个人最高分！",
+      "controls": "按住拖动像素战机躲避敌机与子弹，不断射击敌军编队刷新高分。"
+    },
+    "ja": {
+      "title": "ピクセルエアストライク",
+      "description": "クリアなアーケード風の空を舞台に、レトロなピクセル機編隊を率いて戦おう。シャープなチップチューンの音楽、スムーズな操作性、そして終わりなきハイスコアを目指す空中戦が待っている。",
+      "controls": "ピクセル戦闘機をドラッグして操作し、敵の攻撃を回避しながら火力スターを集めましょう。"
+    },
+    "ko": {
+      "title": "픽셀 비행기 대전",
+      "description": "생생한 아케이드 스타일의 하늘에서 레트로 픽셀 비행대를 공격하세요. 선명한 칩튠 사운드, 민첩한 조작성, 그리고 끝없이 이어지는 고점 경쟁이 기다리고 있습니다.",
+      "controls": "픽셀 전투기를 드래그하여 조종하며 적의 사격을 피하고 화력 스타를 획득하세요."
+    },
+    "de": {
+      "title": "Pixel-Luftangriff",
+      "description": "Blasen Sie retro Pixel-Squadrons aus den scharfen Himmeln der Arcade-Spiele – mit klaren Chip-Tunes, schnellen Steuerungen und endlosen Kampfduellen um die höchsten Punktzahlen!",
+      "controls": "Ziehen Sie, um Ihren Pixel-Kampfflieger zu steuern, weichen Sie feindlichen Schüssen aus und sammeln Sie Feuerkraft-Sterne."
+    },
+    "fr": {
+      "title": "Frappe aérienne pixel",
+      "description": "Détachez des escadrons de pixels rétro dans des ciels d'arcade détaillés : une énergie musicale typique des jeux vidéo d'arcade, des contrôles réactifs et des batailles aériennes sans fin pour battre tous les adversaires et améliorer votre score personnel !",
+      "controls": "Faites glisser votre pilote en pixels pour éviter les attaques ennemies et les balles, et collectez les étoiles de puissance pour améliorer vos performances."
+    },
+    "ru": {
+      "title": "Пиксельный авиаудар",
+      "description": "Разнесите в пыль ретро-пиксельные эскадрильи противника в ярких небесах аркадных игр — с непревзойденной атмосферой 8-битной музыки, отзывчивым управлением и бесконечными сражениями за рекордные очки!",
+      "controls": "Удерживая клавишу, перемещайте свой пиксельный истребитель, избегайте вражеских выстрелов и собирайте звезды огневой мощи."
+    },
+    "es": {
+      "title": "Ataque aéreo píxel",
+      "description": "Destruye a los escuadrones de aviones pixelizados en un ambiente retro de arcade: energía de música digital clásica, controles ágiles y interminables enfrentamientos aéreos para batir el récord de puntos.",
+      "controls": "Arrastra para dirigir a tu caza de píxeles, esquiva los disparos enemigos y recoge las estrellas de potencia de fuego."
+    },
+    "pt-br": {
+      "title": "Ataque aéreo em pixels",
+      "description": "Destrua esquadrões retrô de pixels nos céus vibrantes das arcades: energia de músicas em estilo chip tune, controles ágeis e batalhas aéreas intermináveis para bater o recorde!",
+      "controls": "Arraste para controlar seu caça de pixels, desvie dos tiros inimigos e colete estrelas de poder de fogo."
+    },
+    "it": {
+      "title": "Attacco aereo pixel",
+      "description": "Distruggi le squadre di aerei pixelati in un ambiente retrò da arcade: energia tipica dei suoni digitali, controlli reattivi e battaglie aeree senza fine per raggiungere il punteggio più alto!",
+      "controls": "Trascina per guidare il tuo caccia a pixel, schiva i colpi nemici e raccogli le stelle che aumentano la potenza di fuoco."
+    },
+    "tr": {
+      "title": "Piksel Hava Saldırısı",
+      "description": "Berrak arcade gökyüzünde retro pixel filolarını yok edin; taze chip müzikleri, hızlı kontroller ve bitmek bilmeyen rekabetçi hava savaşları sizi bekliyor.",
+      "controls": "Pixel savaş uçağınızı sürmek için sürükleyin, düşman atışlarından kaçının ve ateş gücü yıldızlarını toplayın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-pixel",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "legion-chronicles-td",
+  "title": "Legion Chronicles",
+  "description": "Command tactical fantasy legions in lane-based strategy warfare—deploy archers, knights, and siege units to shatter enemy strongholds.",
+  "genre": "strategy",
+  "genreId": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unit cards to summon squads onto the battlefield and trigger commander skills at key moments.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "兵团战纪策略",
+      "description": "兵团策略攻防战纪：合理调配步兵、弓箭手与重装军团出击阵线，善用兵种克制与技能攻破敌方堡垒。",
+      "controls": "点击底部兵种卡牌消耗资源派兵出战，抓准时机释放军团技能压制防线。"
+    },
+    "ja": {
+      "title": "レギオン戦記ストラテジー",
+      "description": "騎士・弓兵・攻城部隊を巧みに繰り出し、敵の要塞を陥落させるファンタジー軍団ライン戦略ゲーム。",
+      "controls": "ユニットカードをタップして戦線に部隊を出撃させ、ここぞという場面で指揮官スキルを発動しよう。"
+    },
+    "ko": {
+      "title": "레기온 연대기 전략",
+      "description": "궁수, 기사, 공성 부대를 전술적으로 배치해 적 요새를 무너뜨리는 판타지 라인 공방 전략 게임.",
+      "controls": "유닛 카드를 탭해 전장에 부대를 소환하고 결정적인 순간에 지휘관 스킬을 발동하세요."
+    },
+    "es": {
+      "title": "Crónicas de la Legión",
+      "description": "Dirige legiones fantásticas en batallas tácticas por carriles: despliega arqueros, caballeros y armas de asedio para derribar fortalezas enemigas.",
+      "controls": "Toca las cartas de unidad para invocar escuadrones al campo de batalla y activa habilidades de comandante en momentos clave."
+    },
+    "fr": {
+      "title": "Chroniques de la Légion",
+      "description": "Commandez des légions fantastiques dans des batailles tactiques sur voies : déployez archers, chevaliers et engins de siège contre les forteresses ennemies.",
+      "controls": "Touchez les cartes d'unité pour invoquer vos escouades sur le champ de bataille et déclenchez les compétences de commandant."
+    },
+    "de": {
+      "title": "Legionen-Chroniken",
+      "description": "Befehlige taktische Fantasy-Legionen in spannenden Linien-Schlachten – entsende Bogenschützen, Ritter und Belagerungseinheiten gegen feindliche Festungen.",
+      "controls": "Tippe auf Einheitenkarten, um Trupps aufs Schlachtfeld zu rufen, und zünde Kommandantenfähigkeiten im richtigen Moment."
+    },
+    "pt-br": {
+      "title": "Crônicas da Legião",
+      "description": "Comande legiões de fantasia em guerras táticas por rotas: envie arqueiros, cavaleiros e unidades de cerco para destruir fortalezas inimigas.",
+      "controls": "Toque nas cartas de unidade para convocar esquadrões ao campo de batalha e acione habilidades de comandante na hora certa."
+    },
+    "ru": {
+      "title": "Хроники Легиона",
+      "description": "Командуйте фэнтези-легионами в тактических боях по линиям: отправляйте лучников, рыцарей и осадные отряды на штурм вражеских крепостей.",
+      "controls": "Нажимайте на карты отрядов, чтобы вызывать войска на поле боя, и применяйте навыки командира в решающий момент."
+    },
+    "it": {
+      "title": "Cronache della Legione",
+      "description": "Comanda legioni fantasy in battaglie tattiche su corsie: schiera arcieri, cavalieri e macchine d'assedio per espugnare le fortezze nemiche.",
+      "controls": "Tocca le carte unità per evocare squadre sul campo di battaglia e attiva le abilità del comandante nei momenti decisivi."
+    },
+    "tr": {
+      "title": "Lejyon Günlükleri",
+      "description": "Hat tabanlı taktiksel fantastik savaşlarda lejyonlara komuta edin; düşman kalelerini yıkmak için okçu, şövalye ve kuşatma birlikleri gönderin.",
+      "controls": "Savaş alanına birlik çağırmak için kartlara dokunun ve kritik anlarda komutan yeteneklerini tetikleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

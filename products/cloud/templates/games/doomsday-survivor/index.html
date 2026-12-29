@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101416">
+  <title>Doomsday Survivor</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" class="game" aria-label="Doomsday Survivor">
+    <canvas id="field" aria-label="Survival playfield"></canvas>
+    <div class="masthead"><span class="signal"></span> LAST LIGHT <span class="slash">//</span> RESPONSE UNIT</div>
+    <section id="title" class="title" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> OUTBREAK RESPONSE <span></span></p>
+        <h1 id="game-title">DOOMSDAY<br><strong>SURVIVOR</strong></h1>
+        <p class="subtitle" lang="zh-CN">末 日 特 工 队</p>
+      </div>
+      <div class="dispatch">
+        <label class="eyebrow dispatch-label" for="stage">SELECT OPERATION</label>
+        <div class="stage-row">
+          <button id="previous" class="step" type="button" aria-label="Previous stage">‹</button>
+          <select id="stage" aria-label="Select operation"></select>
+          <button id="following" class="step" type="button" aria-label="Next stage">›</button>
+        </div>
+        <p id="briefing" class="briefing"></p>
+        <button id="play" class="primary" type="button"><span class="play-mark"></span> PLAY</button>
+        <p class="hint">DRAG TO MOVE <span> / </span> AUTO-FIRE ENABLED</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="hud-head">
+        <div class="eyebrow" id="mission"></div>
+        <div class="clock" id="timer"></div>
+        <div class="hud-score"><span id="score">0</span> SCORE <span class="slash">/</span> <span id="kills">0</span> KILLS</div>
+      </div>
+      <div class="meters">
+        <div class="meter-row">
+          <span>HP</span><progress id="health" max="100" value="100" aria-label="Health"></progress><span id="health-label">100</span>
+        </div>
+        <div class="meter-row">
+          <span>XP</span><progress id="xp" max="8" value="0" aria-label="Experience"></progress><span id="level">LV 1</span>
+        </div>
+      </div>
+    </section>
+    <div id="notice" class="notice" aria-live="polite" hidden></div>
+    <div id="tools" class="tools" hidden>
+      <button id="pause" type="button" aria-label="Pause game">Ⅱ</button>
+      <button id="bomb" class="bomb" type="button" aria-label="Detonate pulse bomb">PULSE <b id="charges">1</b></button>
+    </div>
+    <button id="mute" class="mute" type="button" aria-pressed="false">SOUND ON</button>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog">
+        <p id="dialog-kicker" class="eyebrow"></p>
+        <h2 id="dialog-title" tabindex="-1"></h2>
+        <p id="dialog-copy"></p>
+        <div id="choices" class="choices"></div>
+        <button id="dialog-action" class="primary" type="button"></button>
+        <button id="dialog-secondary" class="secondary" type="button"></button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

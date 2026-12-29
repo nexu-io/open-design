@@ -1,0 +1,89 @@
+{
+  "id": "color-jump-arcade",
+  "title": "Color Jump Switch",
+  "description": "Tap to bounce a glowing ball upward and pass cleanly ONLY through segments matching your current neon color—one mistake shatters everything!",
+  "genre": "platformer",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to hop upward through rotating color wheels matching your ball's hue while collecting stars.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "色彩跳跃挑战",
+      "description": "全球亿级极简神作色彩跳跃 Color Switch：轻点跳跃只穿同色旋转色环，节奏精准魔性到停不下来！",
+      "controls": "点击屏幕控制彩球向上弹跳，精准穿过与小球颜色相同的旋转色带收集星星。"
+    },
+    "ja": {
+      "title": "カラージャンプチャレンジ",
+      "description": "タップして光るボールを上に弾き上げ、現在選択しているネオンカラーに合ったセグメントのみを通過させて星を集めてください。一つでも間違えるとすべてが崩れてしまいます！",
+      "controls": "ボールの色と同じ色の回転するカラーホイールをタップして上に跳ね上がり、星を集めましょう。"
+    },
+    "ko": {
+      "title": "컬러 점프 챌린지",
+      "description": "화면을 탭하면 빛나는 공이 위로 튕겨 올라가 현재 선택한 네온 색상의 구간들만을 통과하며 별을 수집합니다. 단 한 번의 실수로 모든 것이 파괴될 수 있으니 주의하세요!",
+      "controls": "화면을 탭하여 자신의 공과 색상이 맞는 회전하는 색상 바를 통과하며 위로 뛰어올라 별을 수집하세요."
+    },
+    "de": {
+      "title": "Farbenhüpf-Challenge",
+      "description": "Tippen Sie, um einen leuchtenden Ball nach oben zu schießen und ihn ausschließlich durch Abschnitte zu lenken, die Ihrer aktuellen Neonfarbe entsprechen – ein einziger Fehler zerstört alles!",
+      "controls": "Tippen Sie auf dem Bildschirm, um nach oben zu springen und dabei durch drehende Farbwalzen zu passieren, deren Farbe der Ihrer Kugel entspricht – während Sie gleichzeitig Sterne sammeln."
+    },
+    "fr": {
+      "title": "Défi de saut de couleurs",
+      "description": "Tapotez l'écran pour faire rebondir une boule lumineuse vers le haut et la faire passer uniquement à travers les segments de la même couleur que votre couleur néon actuelle ; un seul mauvais geste et tout est détruit !",
+      "controls": "Tappez pour faire sauter la bille vers le haut à travers les disques colorés qui tournent et dont la couleur correspond à celle de la bille, tout en collectant les étoiles."
+    },
+    "ru": {
+      "title": "Игра \"Цветовой прыжок: Вызов\"",
+      "description": "Нажмите, чтобы отправить светящийся мяч вверх и пройти мимо препятствий ТОЛЬКО в тех участках, цвета которых совпадают с вашим текущим неоновым цветом. Одна ошибка — и всё разрушится!",
+      "controls": "Нажимайте, чтобы подпрыгнуть вверх сквозь вращающиеся цветовые диски соответствующих цвету вашей шариковой мячика и собирать звёзды."
+    },
+    "es": {
+      "title": "Desafío de Salto de Colores",
+      "description": "Toca la pantalla para hacer que una bola brillante salte hacia arriba y pase limpiamente SOLO a través de los segmentos del mismo color que el tuyo actual; un solo error hará que todo se derrumbe.",
+      "controls": "Toca la pantalla para hacer que la pelota salte hacia arriba a través de ruedas de colores que giran y cuyos tonos coinciden con el de tu pelota, mientras recolectas estrellas."
+    },
+    "pt-br": {
+      "title": "Desafio de Salto de Cores",
+      "description": "Toque na tela para fazer a bola brilhante subir e passar apenas pelos segmentos da mesma cor que a sua bola atualmente tem. Um erro e tudo vai se despedaçar!",
+      "controls": "Toque na tela para fazer a bola pular para cima, passando pelas rodas coloridas que giram e têm a mesma cor que a bola, enquanto coleta estrelas."
+    },
+    "it": {
+      "title": "Color Jump Challenge",
+      "description": "Tocca lo schermo per far rimbalzare una sfera luminosa verso l’alto e farla passare esclusivamente attraverso i segmenti del percorso che corrispondono al tuo colore attuale; un errore e tutto andrà in frantumi!",
+      "controls": "Tocca lo schermo per far saltare in alto la palla, facendola passare attraverso le ruote colorate in rotazione che hanno lo stesso colore della palla stessa, e raccogli le stelle."
+    },
+    "tr": {
+      "title": "Renk Atlama Meydan Okuması",
+      "description": "Ekrana dokunarak parlayan topu yukarı fırlatın ve yalnızca şu anki neon renginizle eşleşen bölümlerden sorunsuzca geçirin; bir hata her şeyi mahveder!",
+      "controls": "Topunuzun rengiyle eşleşen dönen renk tekerleklerini tıklayarak yukarıya sıçrayın ve yıldızları toplayın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-match-merge",
+    "mechanic-runner-parkour",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "id": "bistro-match-pop",
+  "title": "Bistro Match Pop",
+  "description": "Match sizzling burgers, desserts, and gourmet ingredients in a cheerful restaurant puzzle—chain power-up combos to satisfy VIP orders and renovate your diner.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swap or tap matching food tiles to clear order targets and trigger explosive kitchen boosters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "餐厅消消消",
+      "description": "美食主题爆款消除餐厅消消消：消除诱人汉堡甜品触发连环爆破特效，攒星星装修你的网红人气小餐厅！",
+      "controls": "滑动交换或点击相邻美食方块凑齐三消，完成顾客订单目标即可通关。"
+    },
+    "ja": {
+      "title": "レストラン消し消し消し",
+      "description": "明るく楽しいレストランパズルの中で、サクサクのハンバーガーやデザート、高級食材をマッチさせよう。VIPの注文に応え、連鎖的なアップグレードを繰り出して、あなたの人気レストランをリニューアルしよう！",
+      "controls": "マッチするフードタイルをスワイプしたりタップしたりしてオーダー目標をクリアし、爆発的なキッチンブースターを発動しましょう。"
+    },
+    "ko": {
+      "title": "레스토랑 퍼즐",
+      "description": "즐거운 분위기의 레스토랑 퍼즐에서 맛있는 햄버거, 디저트, 그리고 고급 재료들을 매칭해 보세요. 연쇄적인 조합을 통해 VIP 고객의 요구를 만족시키고 여러분의 레스토랑을 새롭게 단장해 보세요!",
+      "controls": "매칭되는 음식 타일을 슬라이드하거나 탭하여 주문 목표를 달성하고, 폭발적인 주방 보너스를 활성화하세요."
+    },
+    "de": {
+      "title": "Bistro-Paare",
+      "description": "Verbünde in diesem fröhlichen Restaurant-Puzzle scharfe Burger, Desserts und hochwertige Zutaten – setze auf kraftvolle Kombinationen, um VIP-Aufträge zu erfüllen und dein kleines Restaurant zu renovieren!",
+      "controls": "Tauschen Sie oder tippen Sie auf benachbarte Lebensmitteltafeln, um die Bestellaufgaben zu erfüllen und explosive Küchenhilfsmittel zu aktivieren."
+    },
+    "fr": {
+      "title": "Paires au bistrot",
+      "description": "Associez des hamburgers délicieux, des desserts succulents et des ingrédients de luxe dans ce puzzle de restaurant plein de bonne humeur ! Utilisez des combinaisons puissantes pour répondre aux commandes des VIP et rénover votre petit restaurant à la mode !",
+      "controls": "Échangez ou touchez les tuiles de nourriture adjacentes pour atteindre les objectifs des commandes des clients et déclencher des boosters culinaires explosifs."
+    },
+    "ru": {
+      "title": "Пары в бистро",
+      "description": "Соединяйте аппетитные гамбургеры, десерты и изысканные ингредиенты в этой веселой игре-головоломке в стиле ресторана! Создавайте комбинации, чтобы удовлетворить запросы VIP-гостей и отремонтировать свой ресторанчик.",
+      "controls": "Сменяйте или нажимайте на соседние квадратики с едой, чтобы собрать тройки и выполнить требования заказа клиентов – тогда вы пройдете уровень."
+    },
+    "es": {
+      "title": "Parejas en el bistró",
+      "description": "Combina hamburguesas deliciosas, postres exquisitos e ingredientes gourmet en este alegre juego de puzles de restaurante. Utiliza combinaciones poderosas para satisfacer los pedidos de los clientes VIP y renovar tu pequeño restaurante popular.",
+      "controls": "Intercambia o toca las fichas de alimentos adyacentes para completar los objetivos de los pedidos de los clientes y activar los potenciadores explosivos de la cocina."
+    },
+    "pt-br": {
+      "title": "Pares no bistrô",
+      "description": "Junte hambúrgueres deliciosos, sobremesas e ingredientes gourmet em um divertido quebra-cabeças de restaurante! Combine poderes especiais para atender aos pedidos dos VIPs e renovar seu restaurante famoso!",
+      "controls": "Troque ou toque nas peças de comida adjacentes para completar os objetivos dos pedidos e ativar os potentes recursos da cozinha."
+    },
+    "it": {
+      "title": "Coppie al bistrot",
+      "description": "In questo divertente gioco di puzzle ambientato in un ristorante, abbina hamburger succulenti, dolci deliziosi e ingredienti gourmet per soddisfare le richieste dei clienti VIP e rinnovare il tuo ristorante. Sfrutta combinazioni potenti per ottenere risultati eccezionali!",
+      "controls": "Swappa o tocca i blocchi di cibo adiacenti per completare gli obiettivi degli ordini dei clienti e attivare i potenziatori esplosivi della cucina."
+    },
+    "tr": {
+      "title": "Bistro Eşleştirmesi",
+      "description": "Neşeli bir restoran bulmacasında lezzetli burgerleri, tatlıları ve gurme malzemelerini eşleştirin; VIP müşterilerin isteklerini karşılamak ve restoranınızı yenilemek için zincirleme kombinasyonlar kullanın!",
+      "controls": "Sipariş hedeflerini tamamlamak için uygun gıda karelerini değiştirin veya tıklayın ve mutfaktaki güçlendiricileri aktive edin."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-match-merge",
+    "mechanic-simulation",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "endless-roll-ball",
+    "title": "Endless Roll Ball"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4c5a81cb7493c60861ef036eded3113c67d9a3d546f29955ec812e880d603b8c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f9809f80628aa85827a7d807bee67cf92e9e6ad211933de130dfa698b6c1acb0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ea3049020f91969ea598af89ad8f0b4c8c4c7f56595020dffa3727eefd398533"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e9e68c9ed8b528c58d363447e05b0951aef08ea08aa215f1aa8bdb8da3791aa4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "45768065267bb0cffc4ed74d9e4e94da5ef6b7d121d5c6a34d7effbd77429a13"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "75ab5e09f7e54e86a139671f8e81948528ad4a8b890d70d79b79e9aebcb3bf6f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "172421ac527301d2f9fc26c9ff11bc21d212e79fdd638dfc8e5df05218f4377c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07dbf84418afa5d61b3279f4405bbe7bcf628d0819a90b26b27456215f4b558d"
+    }
+  ]
+}

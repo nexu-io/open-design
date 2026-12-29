@@ -1,0 +1,181 @@
+@import 'open-design-ui/styles.css';
+
+/* Scope OpenDesign cloud studio dark & light surface tokens to the OpenDesign mount container
+   so they blend seamlessly inside OpenGame's dark shell without mutating host globals.
+   Portaled cloud modals opt into the same token scope via `.od-cloud-modal` and inherit
+   the light/dark theme from the open-design-ui portal wrapper. */
+.od-cloud-surface {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  background: var(--cloud-bar, #0c0d0e);
+  color: var(--text, #f5f5f7);
+}
+
+.od-cloud-surface,
+.od-cloud-modal,
+.od-cloud-surface[data-theme="dark"],
+[data-theme="dark"] .od-cloud-modal {
+  color-scheme: dark;
+  --cloud-bar: #0c0d0e;
+  --bg-panel: #141516;
+  --cloud-card: #1c1d1f;
+  --bg-elevated: #1c1d1f;
+  --bg-subtle: #18191b;
+  --border: #26282b;
+  --veil-canvas: #0c0d0e;
+  --text: #f5f5f7;
+  --text-secondary: #c4c7ce;
+  --text-muted: #8e939e;
+  --accent: #62fa67;
+}
+
+:where(.od-cloud-surface, .od-cloud-modal) button[data-odui-component]:where(:not([data-variant="plain"])),
+:where(.od-cloud-surface, .od-cloud-modal) [data-odui-component] button[data-slot] {
+  all: revert-layer;
+}
+
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) textarea:focus,
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) textarea:focus-visible,
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) input[type="search"]:focus,
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) input[type="search"]:focus-visible,
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) .od-cloud-input:focus-within,
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) .od-cloud-input:focus-visible,
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) .od-cloud-textarea:focus-visible,
+:root[data-motion-ui] :is(.od-cloud-surface, .od-cloud-modal) .od-cloud-select:focus-visible,
+:root[data-motion-ui] [data-odui-component="dropdown-content"]:focus-visible,
+:root[data-motion-ui] [role="menu"][data-open]:focus-visible,
+:is(.od-cloud-surface, .od-cloud-modal) textarea:focus-visible,
+:is(.od-cloud-surface, .od-cloud-modal) input[type="search"]:focus-visible,
+[data-odui-component="dropdown-content"]:focus-visible,
+[role="menu"][data-open]:focus-visible {
+  outline: none;
+}
+
+.od-cloud-surface[data-catalog-only="true"] {
+  height: auto;
+  overflow: visible;
+  background: transparent;
+}
+
+.od-cloud-surface[data-catalog-only="true"] > main {
+  height: auto;
+  overflow: visible;
+  background: transparent;
+}
+
+.od-cloud-dialog-backdrop {
+  position: fixed;
+  inset: var(--om-desktop-safe-top, 0px) 0 0 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.64);
+  backdrop-filter: blur(6px);
+  width: auto;
+  height: auto;
+}
+
+.od-cloud-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(420px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 22px 24px;
+  background: var(--bg-panel, #141516);
+  color: var(--text, #f5f5f7);
+  border: 1px solid var(--border, #26282b);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.od-cloud-dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text, #f5f5f7);
+}
+
+.od-cloud-dialog-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted, #9ca3af);
+}
+
+.od-cloud-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-input:focus,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-input:focus-within,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-input:focus-visible,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-textarea:focus,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-textarea:focus-visible,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-select:focus,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-select:focus-visible {
+  outline: none;
+  border-color: rgba(98, 250, 103, 0.72);
+  box-shadow: 0 0 0 2px rgba(98, 250, 103, 0.16);
+}
+
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-input input::placeholder,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-input::placeholder,
+:is(.od-cloud-surface, .od-cloud-modal) .od-cloud-textarea::placeholder {
+  color: var(--text-muted, #8e939e);
+  opacity: 1;
+}
+
+.od-cloud-surface[data-theme="light"],
+[data-theme="light"] .od-cloud-modal {
+  color-scheme: light;
+  --cloud-bar: #ffffff;
+  --bg-panel: #ffffff;
+  --cloud-card: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f4f4f5;
+  --border: #e4e4e7;
+  --veil-canvas: #f5f5f5;
+  --text: #18181b;
+  --text-secondary: #3f3f46;
+  --text-muted: #71717a;
+  --accent: #008f35;
+}
+
+.od-cloud-guest-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  background: rgba(98, 250, 103, 0.08);
+  border-bottom: 1px solid rgba(98, 250, 103, 0.18);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.od-cloud-guest-banner button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 0;
+  background: #62fa67;
+  color: #0c0d0e;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}

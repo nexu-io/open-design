@@ -1,0 +1,22 @@
+/* OPEND-3542: V0 canvas skeleton over the frame until its document loads.
+   Sits right after the iframe inside the positioned shell canvas, so later
+   canvas chrome (dock, floating card, badge) still paints above it. */
+.loading {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.loading[data-loaded] {
+  opacity: 0;
+}
+.loading > [data-share-loading-canvas] {
+  height: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    transition: none;
+  }
+}

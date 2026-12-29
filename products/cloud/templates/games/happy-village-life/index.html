@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#162e28">
+  <title>Happy Village Life</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Happy Village Life">
+    <canvas id="village" width="390" height="693" aria-label="Illustrated village playfield"></canvas>
+    <div id="plot-controls" hidden aria-label="Homestead stations"></div>
+
+    <section id="title" class="overlay" aria-labelledby="game-title">
+      <div class="title-card">
+        <div class="title-mark" aria-hidden="true"><i></i><b></b><i></i></div>
+        <p class="title-label" lang="zh">王大爷的幸福生活</p>
+        <h1 id="game-title">Happy<br><em>Village Life</em></h1>
+        <p class="intro">From the first seed to the village fair.</p>
+        <div class="chapter-picker">
+          <button type="button" id="previous" aria-label="Previous chapter">‹</button>
+          <label for="chapter"><span id="chapter-count">CHAPTER 01 / 10</span><select id="chapter" aria-label="Choose chapter"></select></label>
+          <button type="button" id="forward" aria-label="Next chapter">›</button>
+        </div>
+        <button type="button" class="primary" id="play">Play <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <section id="hud" hidden aria-label="Chapter progress">
+      <header class="chapter-header">
+        <div><p id="chapter-number"></p><h2 id="chapter-name"></h2></div>
+        <div id="clock" aria-label="Time remaining"></div>
+      </header>
+      <div class="ledger">
+        <div><span>Earnings</span><strong id="score"></strong><progress id="earnings-progress" aria-label="Earnings goal"></progress></div>
+        <div><span>Orders</span><strong id="orders"></strong><progress id="orders-progress" aria-label="Orders goal"></progress></div>
+        <div><span>Purse</span><strong id="wallet"></strong><small>Available coins</small></div>
+      </div>
+      <div class="inventory" id="inventory" aria-label="Pantry"></div>
+      <p id="hint" class="hint" aria-live="polite"></p>
+      <button type="button" id="order" class="order" aria-describedby="order-recipe">
+        <span class="portrait" data-neighbor="mei" aria-hidden="true"><i></i></span>
+        <span class="order-copy"><span id="neighbor"></span><strong id="order-recipe"></strong></span>
+        <span class="order-action" id="order-action"></span>
+      </button>
+      <div class="utility">
+        <button type="button" id="pause">Pause</button>
+        <button type="button" id="sound" aria-pressed="true">Sound on</button>
+      </div>
+    </section>
+
+    <section id="modal" class="overlay modal" hidden aria-labelledby="modal-title">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <p id="modal-label" class="title-label"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button type="button" id="modal-primary" class="primary"></button>
+        <button type="button" id="modal-secondary"></button>
+        <button type="button" id="menu">Chapter select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

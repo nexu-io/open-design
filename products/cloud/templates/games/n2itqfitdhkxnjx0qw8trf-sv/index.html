@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070c10">
+  <title>Tree Fractal</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="app" data-phase="ready" tabindex="-1">
+    <canvas id="field" aria-label="Fourfold fractal garden. Tap or swipe to grow branches."></canvas>
+    <div class="masthead"><span class="brand-mark" aria-hidden="true"></span> FOURFOLD GARDEN</div>
+
+    <section id="title" class="title-screen" aria-labelledby="title-heading">
+      <header class="intro">
+        <div class="eyebrow"><span class="signal"></span> A LIVING FRACTAL INSTRUMENT</div>
+        <h1 id="title-heading">Tree<br><em>Fractal</em></h1>
+        <p>Touch the light. Grow a world.</p>
+      </header>
+      <div class="launch">
+        <div class="stage-panel">
+          <div class="stage-row">
+            <label for="stage">STAGE</label>
+            <button id="mode" type="button" aria-pressed="false">Challenge</button>
+          </div>
+          <div class="stage-select">
+            <button id="previous" class="arrow" type="button" aria-label="Previous stage">‹</button>
+            <select id="stage" aria-label="Select stage"></select>
+            <button id="following" class="arrow" type="button" aria-label="Next stage">›</button>
+          </div>
+        </div>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">▸</span></button>
+        <p class="controls"><span aria-hidden="true"></span> TAP OR SWIPE TO GROW</p>
+      </div>
+    </section>
+
+    <section id="hud" hidden aria-label="Game status">
+      <div class="hud-top">
+        <div><span class="eyebrow" id="hud-stage"></span><strong id="score">0</strong></div>
+        <div class="hud-actions">
+          <button id="sound" type="button" aria-pressed="true">Sound on</button>
+          <button id="pause" type="button">Pause</button>
+        </div>
+      </div>
+      <div class="growth">
+        <div class="growth-label"><span id="hint"></span><span id="remaining"></span></div>
+        <div class="meter" aria-hidden="true"><div id="fill"></div></div>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" hidden aria-labelledby="overlay-heading">
+      <div class="dialog">
+        <span id="overlay-label" class="eyebrow"></span>
+        <h2 id="overlay-heading"></h2>
+        <p id="overlay-copy"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="dialog-actions">
+          <button id="restart" type="button">Restart</button>
+          <button id="garden" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

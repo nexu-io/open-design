@@ -1,0 +1,89 @@
+{
+  "id": "mahjong-chill-sort",
+  "title": "Mahjong Chill Sort",
+  "description": "Stack, sort, and clear crisp Mahjong tiles in a relaxing brain-tickling sorting parlor—clean visual clarity and endlessly replayable layouts.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap free Mahjong tiles to group matching pieces and clear the table cleanly.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "麻将解压馆",
+      "description": "国风清爽益智麻将解压馆：整理归类同款麻将牌凑齐消除，清脆碰牌手感配舒缓节奏越玩越上头！",
+      "controls": "点击挑选可移动麻将牌归类配对消除，清空全部牌面即可过关。"
+    },
+    "ja": {
+      "title": "麻雀クリアルーム",
+      "description": "リラックスできるながらも脳を鍛える麻雀ゲーム「Stack, Sort, and Clear」。クリアなビジュアルと何度もプレイできるゲームデザインで、楽しみながら脳を鍛えましょう！",
+      "controls": "マッジョン牌をタップして同じ牌をグループにまとめ、テーブルをきれいにクリアしましょう。"
+    },
+    "ko": {
+      "title": "마작 해제관",
+      "description": "편안하고 두뇌를 자극하는 이 정렬 게임에서 맑고 선명한 비주얼과 무한히 반복 플레이할 수 있는 레이아웃으로 맞춤형 마작 타일들을 쌓고, 분류하며, 제거해 보세요.",
+      "controls": "매칭되는 마작 타일을 탭하여 그룹을 만들고, 테이블을 깨끗이 비워나가세요."
+    },
+    "de": {
+      "title": "Entspannt Mahjong sortieren",
+      "description": "Schichten Sie, sortieren Sie und räumen Sie die klaren Mahjong-Tiegel in diesem entspannenden, denken anregenden Sortiersalon auf – mit klarer visueller Darstellung und endlos wiederholbaren Spiellayouts.",
+      "controls": "Tippen Sie auf freie Mahjong-Tiegel, um passende Steine zu gruppieren und den Tisch sauber zu räumen."
+    },
+    "fr": {
+      "title": "Mah-jong détente",
+      "description": "Empilez, sortez et nettoyez les tuiles de mahjong avec délicatesse dans cette salle de tri relaxante et stimulante pour l’esprit – une clarté visuelle impeccable et des configurations réutilisables à l’infini.",
+      "controls": "Cliquez pour sélectionner les tuiles de mahjong mobiles afin de les regrouper et de les éliminer, puis videz entièrement le tableau pour réussir le niveau."
+    },
+    "ru": {
+      "title": "Спокойный маджонг",
+      "description": "Накладывайте, сортируйте и убирайте яркие маджонговые плитки в этом расслабляющем и умственно развивающем игровом зале для сортировки — четкое визуальное представление и бесконечные возможности для повторных игр!",
+      "controls": "Нажимайте на свободные маджонговые плитки, чтобы объединять подходящие друг к другу элементы и очистить всю поверхность стола."
+    },
+    "es": {
+      "title": "Mahjong relajante",
+      "description": "Apila, clasifica y elimina las fichas de mahjong con un tacto suave y un ritmo relajante en esta sala de clasificación que estimula el cerebro. Claridad visual impecable y diseños que se pueden reproducir infinitamente.",
+      "controls": "Haz clic para seleccionar las fichas de mahjong y agrúpalas de manera que coincidan para eliminarlas; limpia completamente la mesa para pasar al siguiente nivel."
+    },
+    "pt-br": {
+      "title": "Mahjong relaxante",
+      "description": "Empilhe, organize e elimine as peças de mahjong de forma agradável e desafiadora neste ambiente relaxante e estimulante para o cérebro — uma interface visual clara e layouts que permitem muitas partidas repetidas!",
+      "controls": "Clique para selecionar as peças de mahjong e agrupá-las para eliminação em pares; limpe completamente a mesa para passar no nível."
+    },
+    "it": {
+      "title": "Mahjong rilassante",
+      "description": "Metti in fila, ordina e elimina le tessere di mahjong in un ambiente rilassante e stimolante per il cervello: immagini chiare e livelli riciclabili all’infinito.",
+      "controls": "Tocca le tessere di mahjong per raggrupparle in coppie corrispondenti e liberare completamente il tavolo."
+    },
+    "tr": {
+      "title": "Rahatlatıcı Mahjong",
+      "description": "Rahatlatıcı ve zihni çalıştıran bu sıralama odasında, taze ve net görseller eşliğinde Mahjong taşlarını yığın, sırala ve temizle; tekrar tekrar oynanabilir düzenlemelerle her seferinde daha fazla keyif alın!",
+      "controls": "Eşleşen mahjong taşlarını seçerek gruplandırın ve tüm taşları temizleyerek seviyeyi geçin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "xiangqi-endgame-pro",
+  "title": "Xiangqi Endgame Puzzles",
+  "description": "Solve legendary Chinese Chess endgame masterpieces—calculate sharp chariot sacrifices, double-cannon checkmates, and clever knight forks.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a red piece and choose a highlighted square to deliver forced checkmate in the classic endgame puzzle.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "象棋经典残局",
+      "description": "国粹烧脑精品象棋经典残局：收录海量古谱名局与街边绝杀残局，弃车保帅步步将军，棋艺瞬间精进！",
+      "controls": "点击红方棋子选择落点，算准步数步步紧逼绝杀黑方老将即可破解残局。"
+    },
+    "ja": {
+      "title": "将棋の名局残局",
+      "description": "中国象棋の伝説的な残局の名作を解いてみよう。鋭い戦車の犠牲、二重の砲でのチェックメイト、巧妙な馬の攻撃などを駆使してみてください。",
+      "controls": "この古典的なエンドゲームパズルでは、赤い駒をタップしてハイライトされたマスを選択することで、黒方の将を強制的にチェックメイトに追い込むことができます。"
+    },
+    "ko": {
+      "title": "중국 체스 클래식 엔드게임",
+      "description": "전설적인 중국 체스 엔드게임의 걸작들을 해결해 보세요. 정교한 마차 희생 전략, 이중 대포로 이루어진 체크메이트, 그리고 영리한 기사의 공격 기법들을 활용해 보세요.",
+      "controls": "고전적인 엔드게임 퍼즐에서 빨간색 말을 탭하고 강조 표시된 칸을 선택하여 흑백 양측의 대마를 강제로 체크메이트시키세요."
+    },
+    "de": {
+      "title": "Klassische Schachendspiele",
+      "description": "Lösen legendäre Meisterwerke der chinesischen Schachendspiele: Berechnen raffinierte Opfer mit Streitwagen, doppelte Schachmattangriffe sowie geschickte Angriffe mit dem Springer.",
+      "controls": "Tippen Sie auf eine rote Figur und wählen Sie ein markiertes Feld aus, um im klassischen Endspiel-Rätsel einen erzwungenen Schachmatt zu erzielen."
+    },
+    "fr": {
+      "title": "Classiques finales d'échecs chinois",
+      "description": "Résolvez des chefs-d’œuvre légendaires des fins de partie de Xiangqi : calculez des sacrifices de chars audacieux, des échecs mat à double canon et des attaques astucieuses avec les cavaliers.",
+      "controls": "Cliquez sur une pièce rouge et sélectionnez une case mise en évidence pour assurer un échec et mat forcé dans ce classique puzzle de fin de partie."
+    },
+    "ru": {
+      "title": "Классические эндгеймы шахмат",
+      "description": "Решайте легендарные шахматные эндгеймы китайской шахматной школы: разрабатывайте изощренные тактики жертвования фигурами, используйте комбинации, включающие двойные шахматные удары, и применяйте хитрые ходы с конем.",
+      "controls": "Нажмите на красную фигуру и выберите подсвеченное поле, чтобы нанести обязательный шах и мат черной фигуре на классическом этапе конца партии."
+    },
+    "es": {
+      "title": "Clásicos finales de ajedrez chino",
+      "description": "Resuelve las legendarias obras maestras de las posiciones finales del Ajedrez Chino: calcula sacrificios audaces de carros, mate en doble cañón y ataques ingeniosos con caballos.",
+      "controls": "Haz clic en una pieza roja y elige un cuadrado resaltado para forzar un jaque mate en este clásico rompecabezas de final de partida."
+    },
+    "pt-br": {
+      "title": "Clássicos Finalizações de Xiangqi",
+      "description": "Resolva as lendárias obras-primas do final de partidas de Xadrez Chinês: calcule sacrifícios astutos de cavalos, mate em dois lances com dois peões e manobras inteligentes com os cavaleiros.",
+      "controls": "Toque na peça vermelha e escolha um quadrado destacado para aplicar um xeque-mate forçado neste clássico quebra-cabeça de final de partida."
+    },
+    "it": {
+      "title": "Classici finali di scacchi cinesi",
+      "description": "Risolvi le leggendarie opere d’arte degli stadi finali del Gioco degli Scacchi cinese: calcola abilmente sacrifici di carro, mate doppi e astute manovre con il cavallo.",
+      "controls": "Tocca una pedina rossa e scegli una casella evidenziata per infliggere scacco matto forzato nel classico puzzle di fine partita."
+    },
+    "tr": {
+      "title": "Xiangqi Klasik Bitiş Oyunları",
+      "description": "Efsanevi Çin Satrancı mat pozisyonları ustalıklarını çözün; ustaca yapılan at feda hamlelerini, çift top ile yapılan matlamaları ve zekice kullanılan at hamlelerini inceleyin.",
+      "controls": "Klasik son hamle bulmacasında kırmızı bir piyonu tıklayın ve hedef kareyi seçerek siyah tarafın kralını zorla mat etmeyi başarın."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-puzzle-casual",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

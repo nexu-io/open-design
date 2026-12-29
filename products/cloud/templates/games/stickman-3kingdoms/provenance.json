@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stickman-3kingdoms",
+    "title": "Stickman Three Kingdoms"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6b1baa77b08127a20d0364bcbf059971cc2b16107c19a7f2ad542e9cd7dd690c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4f2f165ec04e9508de3bfdc22abce84e4ac5a229f6cd959bea54f06fb1946c42"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b1f5c63278a66f66332edfd7578378a9f6b976c8f68d67262032a220088bffae"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9961b2e7f517b4d172a8e76b89104c6f5f7d21903fa3df82f3e17ce2ef7f8ca9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "190968f78e20da974ab819a5f24ea7564b9312caf221315ab983df83e813bda5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d40f70fc55f0fd4539cb10951c10693999390af2b9995d8fb6e503d9cd868027"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "385410bcce252db653337d7d50b9a06b691761b87bab70e5495351975f664c53"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a9d46c6b3563ba3e1e578c11a63bd910df8cdf355dc99aed7d5531319f8362c"
+    }
+  ]
+}

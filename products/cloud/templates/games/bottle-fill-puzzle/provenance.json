@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bottle-fill-puzzle",
+    "title": "Bottle Fill Puzzle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e3ea7e0a8e8d63464325641c5c93a51d689315c6133c1945aabc5537df6afc27"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "18623e3dc03541ba5cafa6723d97f865e617a5d1edac7191256ff81473cfdd05"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7fdc8b8ab3f057d5f3a2cff74e3a23478ccf808359b2231586e24a175a41308e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3271d1f4c9703cba2e7d8d62c8f0bd1d9b1a5b90d7024051d983d420a3bf0250"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "432c797d703fb65046885fe0498e5807968db7c2e464e4a8c9fabc4bb4977c4b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "399029aed2fc994d894641e7bbc8db88f4b8a5a492283dd4f339c5c941657704"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b88d5ee25ff4d2219d41855b7d85ca158617d5956e4bc07a1c64be9f6fa09ef8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "998b361df311cf62a8c0e5c286799f77c817f4d48f34c96253162214e39cdac7"
+    }
+  ]
+}

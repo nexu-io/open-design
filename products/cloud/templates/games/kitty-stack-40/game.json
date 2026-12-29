@@ -1,0 +1,80 @@
+{
+  "id": "kitty-stack-40",
+  "title": "Kitty Stack 40",
+  "description": "40 lovingly crafted cat-themed triple-match stages—match fluffy kittens, yarn balls, and fish treats layer by layer.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unblocked kitty tiles into your tray to clear triples across all 40 escalating stages.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "猫咪萌宠消除 40 关",
+      "description": "吸猫党必玩《猫咪萌宠消除 40 关》：40 关精致递进关卡，满屏软萌小猫、毛线球与小鱼干等你三消治愈！",
+      "controls": "点击最上层萌猫方块落入槽位，凑齐三个相同图案自动消除通关。"
+    },
+    "ja": {
+      "title": "もふもふ猫スタック 40",
+      "description": "猫好き必見の全40ステージ三消パズル！子猫や毛糸玉、お魚タイルを層ごとにめくって癒やしの3つ揃えクリア。",
+      "controls": "重なっていない表面の猫タイルをタップしてトレイに入れ、3つ揃えて全40面を制覇しよう。"
+    },
+    "ko": {
+      "title": "아기 고양이 스택 40",
+      "description": "정성스레 만든 40개 고양이 테마 트리플 매치! 복슬복슬한 아기 고양이와 털실, 생선 간식 타일을 한 겹씩 맞춰 보세요.",
+      "controls": "가려지지 않은 고양이 타일을 탭해 트레이에서 3개씩 매치하며 40개 스테이지를 돌파하세요."
+    },
+    "es": {
+      "title": "Pila de Gatitos 40",
+      "description": "40 niveles adorables de tríos gatunos: combina gatitos esponjosos, ovillos de lana y pescaditos capa por capa.",
+      "controls": "Toca fichas libres de gatitos para llevarlas a tu bandeja y completar tríos en los 40 niveles."
+    },
+    "fr": {
+      "title": "Pile de Chatons 40",
+      "description": "40 niveaux adorables sur le thème des chats : associez chatons duveteux, pelotes et poissons couche après couche.",
+      "controls": "Touchez les tuiles chatons accessibles pour former des trios à travers les 40 niveaux progressifs."
+    },
+    "de": {
+      "title": "Kätzchen-Stapel 40",
+      "description": "40 liebevoll gestaltete Katzen-Dreiermatch-Levels – kombiniere flauschige Kätzchen, Wollknäuel und Fischleckerlis Schicht für Schicht.",
+      "controls": "Tippe freie Kätzchenkacheln in deine Ablage, um Dreiergruppen durch alle 40 steigenden Levels zu lösen."
+    },
+    "pt-br": {
+      "title": "Pilha de Gatinhos 40",
+      "description": "40 fases apaixonantes com tema de gatinhos: combine felinos fofos, novelos de lã e petiscos camada por camada.",
+      "controls": "Toque nas peças livres de gatinho para formar trios na bandeja ao longo das 40 fases."
+    },
+    "ru": {
+      "title": "Стопка Котят: 40 Уровней",
+      "description": "40 уютных кошачьих уровней «три в ряд»: разбирайте пушистых котят, клубки ниток и рыбки слой за слоем.",
+      "controls": "Нажимайте на открытые плитки с котятами, собирая тройки на панели на всех 40 этапах."
+    },
+    "it": {
+      "title": "Pila di Gattini 40",
+      "description": "40 livelli curati dedicati ai gatti: abbina teneri micini, gomitoli e pesciolini strato dopo strato.",
+      "controls": "Tocca le tessere gattino libere nel vassoio per formare tris attraverso tutti i 40 livelli."
+    },
+    "tr": {
+      "title": "Minik Kedi Yığını 40",
+      "description": "Özenle hazırlanmış 40 kedi temalı üçlü eşleştirme bölümü: yumuşacık kedileri, yumakları ve balıkları kat kat eşleştirin.",
+      "controls": "40 artan bölüm boyunca üçlüleri temizlemek için engelsiz kedi taşlarına dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-sports-ball",
+    "format-anime"
+  ]
+}

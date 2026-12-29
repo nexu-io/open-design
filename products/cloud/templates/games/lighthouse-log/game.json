@@ -1,0 +1,80 @@
+{
+  "id": "lighthouse-log",
+  "title": "Lighthouse Log",
+  "description": "Keep a lighthouse alive through seven stormy nights. Spend the last fuel, answer impossible calls and decide whose names will make it into the morning log.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Mouse / touch: select a choice · 1–3 choose · Enter continues · Read each consequence before deciding. Your supplies and earlier rescues change later outcomes. · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "灯塔手记",
+      "description": "独自守住灯塔，熬过七个风暴之夜。分配最后的燃料，回应海上的求救；你的选择将决定谁能活着等到黎明。",
+      "controls": "鼠标 / 触屏点选选项 · 1–3 选择 · Enter 翻页 · 留意资源消耗与前夜救援对后续事件的影响 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "灯台日誌",
+      "description": "嵐の7夜、灯台を守ろう。残りの燃料を使い、不可解な通信に応え、朝の記録に残る名前を選ぼう。",
+      "controls": "マウス／タッチまたは1–3で選択、Enter で続行。物資と以前の救助が後の結果を変えます。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "등대 일지",
+      "description": "폭풍우 속 일곱 밤 동안 등대를 지키세요. 남은 연료를 쓰고 불가능한 호출에 답하며 아침 기록에 남을 이름을 고르세요.",
+      "controls": "마우스/터치 또는 1–3 선택, Enter 계속. 보급품과 이전 구조가 이후 결과를 바꿉니다. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Leuchtturmtagebuch",
+      "description": "Erhalte einen Leuchtturm sieben stürmische Nächte lang. Verteile den letzten Treibstoff, beantworte unmögliche Rufe und wähle die Namen im Morgenprotokoll.",
+      "controls": "Maus/Touch oder 1–3 wählen, Enter fortfahren. Vorräte und frühere Rettungen beeinflussen spätere Folgen. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Journal du phare",
+      "description": "Gardez un phare en vie durant sept nuits de tempête. Gérez le dernier carburant, répondez à des appels impossibles et choisissez les noms du journal matinal.",
+      "controls": "Souris/toucher ou 1–3 : choisir ; Enter : continuer. Réserves et sauvetages précédents changent les conséquences. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Дневник маяка",
+      "description": "Поддерживайте маяк семь штормовых ночей. Распределяйте остатки топлива, отвечайте на невозможные вызовы и выбирайте имена для утреннего журнала.",
+      "controls": "Мышь/касание или 1–3: выбор; Enter: далее. Запасы и прошлые спасения меняют последствия. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Diario del faro",
+      "description": "Mantén vivo un faro durante siete noches de tormenta. Gasta el último combustible, responde llamadas imposibles y decide qué nombres quedan en el diario.",
+      "controls": "Ratón/toque o 1–3: elegir; Enter: continuar. Los recursos y rescates previos cambian las consecuencias. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Diário do farol",
+      "description": "Mantenha um farol vivo por sete noites de tempestade. Gaste o último combustível, responda a chamadas impossíveis e escolha nomes para o registro da manhã.",
+      "controls": "Mouse/toque ou 1–3: escolher; Enter: continuar. Suprimentos e resgates anteriores mudam os resultados. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Diario del faro",
+      "description": "Tieni vivo un faro per sette notti tempestose. Gestisci l’ultimo carburante, rispondi a chiamate impossibili e scegli i nomi del registro del mattino.",
+      "controls": "Mouse/tocco o 1–3: scegli; Enter: continua. Scorte e salvataggi precedenti cambiano gli esiti. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Deniz feneri günlüğü",
+      "description": "Fırtınalı yedi gece boyunca deniz fenerini çalıştırın. Son yakıtı harcayın, imkânsız çağrıları yanıtlayın ve sabah günlüğündeki isimleri seçin.",
+      "controls": "Fare/dokunma veya 1–3: seç; Enter: devam. Malzemeler ve önceki kurtarmalar sonraki sonuçları değiştirir. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "genreId": "story",
+  "tagIds": [
+    "platform-web",
+    "genre-story",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-landscape"
+  ]
+}

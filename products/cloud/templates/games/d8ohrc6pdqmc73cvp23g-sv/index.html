@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b142b">
+  <title>Catl · 表情猫幸存者</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell">
+    <aside class="side side-left" aria-label="Game controls">
+      <span class="side-brand"><span data-icon="paw"></span> CATL</span>
+      <div class="side-copy"><p>THE CONTROLS</p><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>Move</span></div><div><kbd>SPACE</kbd> <span>Dash</span></div><div><kbd>ESC</kbd> <span>Pause</span></div></div>
+    </aside>
+    <section class="arena" aria-label="Catl game arena">
+      <canvas id="field" aria-label="Catl playfield"></canvas>
+      <div class="top-tools">
+        <button id="sound" class="icon-button" type="button" aria-label="Mute sound" data-icon="sound"></button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause" data-icon="pause" hidden></button>
+      </div>
+      <div id="hud" hidden>
+        <div class="hud-main">
+          <div class="health"><span data-icon="heart"></span><div class="meter" id="health-meter" role="progressbar" aria-label="Health"><i id="health-fill"></i></div></div>
+          <div class="clock"><strong id="time">0:00</strong><small id="wave"></small></div>
+          <div class="kills"><span data-icon="claw"></span><strong id="kills">0</strong></div>
+        </div>
+        <div id="boss-health" hidden><span id="boss-name"></span><div class="meter"><i id="boss-fill"></i></div></div>
+        <div class="xp"><span id="level">LV 1</span><div class="meter" id="xp-meter" role="progressbar" aria-label="Experience"><i id="xp-fill"></i></div></div>
+        <div class="play-foot"><p id="move-hint">Drag to move · Attacks are automatic</p><button id="dash" class="icon-button" type="button" aria-label="Dash"><span data-icon="bolt"></span><small>DASH</small></button></div>
+      </div>
+      <section id="title-screen" class="screen title-screen" aria-label="Main menu">
+        <div class="title-copy">
+          <div class="wordmark" aria-label="Catl">Catl<span>.</span></div>
+          <h1>表情猫幸存者</h1>
+          <p>Little paws. Big swarms.</p>
+        </div>
+        <div class="title-menu">
+          <div class="stage-pick">
+            <button id="prev-stage" class="icon-button" type="button" aria-label="Previous stage" data-icon="left"></button>
+            <div><p id="stage-number" class="label"></p><strong id="stage-name"></strong></div>
+            <button id="next-stage" class="icon-button" type="button" aria-label="Next stage" data-icon="right"></button>
+          </div>
+          <button id="play" class="primary play" type="button"><span data-icon="play"></span> <span>PLAY</span></button>
+          <button id="open-cats" class="roster-button" type="button"><span data-icon="paw"></span><span>Cat roster</span><span class="balance"><span data-icon="fish"></span><b id="wallet">0</b></span></button>
+        </div>
+      </section>
+      <section id="dialog" class="screen dialog" aria-labelledby="dialog-title" hidden>
+        <div class="panel">
+          <span id="dialog-icon" class="panel-icon"></span>
+          <p id="dialog-label" class="label"></p>
+          <h2 id="dialog-title" tabindex="-1"></h2>
+          <p id="dialog-text" class="dialog-text"></p>
+          <div id="choices" class="choices"></div>
+        </div>
+      </section>
+    </section>
+    <aside class="side side-right" aria-label="Stage information">
+      <div class="side-copy"><p>THE STAGE</p><strong id="side-stage"></strong><span id="side-detail"></span></div>
+    </aside>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

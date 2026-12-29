@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Highlighter</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      main {
+        background: #fff6dc;
+        color: #192f27;
+      }
+      h1 {
+        font: italic 198px/1.04 Georgia;
+        letter-spacing: -12px;
+        text-align: center;
+      }
+      span {
+        position: relative;
+        isolation: isolate;
+      }
+      i {
+        position: absolute;
+        inset: 18% -4% 2%;
+        z-index: 0;
+        background: #ff8c5e;
+        transform: rotate(-3deg);
+      }
+      b {
+        font: 36px monospace;
+        letter-spacing: 7px;
+        margin-top: 90px;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="stage"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="5"
+      data-fps="30"
+      data-width="1920"
+      data-height="1080"
+    >
+      <h1>
+        Small steps.
+        <br />
+        <span>
+          <i></i>
+          <em style="position: relative">Big ideas.</em>
+        </span>
+      </h1>
+      <b>THE CREATIVE CLUB</b>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+
+      tl.from('h1', { y: 120, opacity: 0, duration: 0.8 }, 0)
+        .from('i', { scaleX: 0, transformOrigin: 'left', duration: 0.75 }, 0.85)
+        .from('b', { opacity: 0, scale: 1.18 }, 1.5)
+        .to('i', { backgroundColor: '#bcf442', duration: 0.7 }, 2.6)
+        .to('h1', { scale: 1.05, duration: 2 }, 2.45);
+
+      tl.to('#stage', { opacity: 0, duration: 0.35 }, 5 - 0.35);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

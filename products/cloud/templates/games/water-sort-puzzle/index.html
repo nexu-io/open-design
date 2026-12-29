@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f0eaf8">
+  <meta name="description" content="Pour luminous liquids between glass vials until each one holds a single pure hue.">
+  <title>Chroma Pour Lab · 倒水排序大师</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" data-phase="title">
+    <canvas id="scene" role="application" aria-label="Vial board" aria-describedby="hint" tabindex="-1"></canvas>
+    <section class="shell" aria-label="Chroma Pour Lab">
+      <header class="masthead">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>CHROMA LAB</span>
+      </header>
+      <section id="title" class="title-screen" aria-labelledby="game-title">
+        <div class="title-copy">
+          <p class="native-title" lang="zh-CN">倒水排序大师</p>
+          <h1 id="game-title">Chroma<br><em>Pour Lab</em></h1>
+          <p class="tagline">A little lab for sorting vivid colors.</p>
+        </div>
+        <div id="hero" aria-hidden="true"></div>
+        <div class="launch-panel">
+          <label class="stage-picker" for="stage">
+            <span>STAGE</span>
+            <select id="stage"></select>
+          </label>
+          <button class="primary" type="button" data-action="start">Play <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+      <section id="play" class="play-screen" aria-label="Puzzle" hidden>
+        <div class="stage-line">
+          <span id="stage-number"></span>
+          <span id="grade"></span>
+        </div>
+        <h2 id="stage-name"></h2>
+        <div class="metrics">
+          <div><span>PURE VIALS</span><strong id="pure"></strong></div>
+          <div><span>POURS</span><strong id="moves"></strong></div>
+          <div><span>SCORE</span><strong id="score"></strong></div>
+        </div>
+        <div id="board" aria-hidden="true"></div>
+        <p id="hint" aria-live="polite">Tap a vial to lift it.</p>
+        <div class="tools" aria-label="Puzzle controls">
+          <button type="button" data-action="undo"><span aria-hidden="true">↶</span>Undo</button>
+          <button type="button" data-action="extra_tube"><span aria-hidden="true">+</span><b id="extra-label">Spare vial</b></button>
+          <button type="button" data-action="pause"><span class="pause-icon" aria-hidden="true"></span>Pause</button>
+        </div>
+      </section>
+      <footer>
+        <span id="footer-caption">A COLOR SORT PUZZLE</span>
+        <button type="button" id="sound" aria-pressed="true"><span class="sound-dot" aria-hidden="true"></span> Sound on</button>
+      </footer>
+    </section>
+    <dialog id="modal" aria-labelledby="modal-title" aria-describedby="modal-copy">
+      <div class="result-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="stage-line" id="modal-kicker"></p>
+      <h2 id="modal-title"></h2>
+      <p id="modal-copy"></p>
+      <div class="modal-actions">
+        <button type="button" class="primary" id="modal-primary" autofocus></button>
+        <button type="button" id="modal-secondary"></button>
+        <button type="button" data-action="title">Stage menu</button>
+      </div>
+    </dialog>
+  </main>
+</body>
+</html>

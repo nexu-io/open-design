@@ -1,0 +1,252 @@
+{
+  "id": "gold-miner",
+  "title": "Gold Miner Classic",
+  "description": "Time your swinging brass claw to haul up giant gold nuggets, sparkling diamonds, and mystery sacks before the clock runs out across handcrafted underground mines.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Click, tap, or press Space/Down to launch the swinging claw. Press E or click Dynamite while reeling in heavy rocks to blast them away.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "黄金矿工",
+      "description": "国民级经典回忆杀：瞄准摆动的矿工铁爪抓起大金块、闪亮钻石与神秘钱袋，活用炸药与关间商店道具冲击高分。",
+      "controls": "点击屏幕或按空格/下方向键放出铁爪抓取金块与钻石；抓到沉重石头时可按 E 或点右下角炸药炸毁。"
+    },
+    "ja": {
+      "title": "ゴールドマイナー",
+      "description": "手作りの地下鉱山で時間が尽きる前に、振るう真鍮の爪を使って巨大な金塊や輝くダイヤモンド、謎の袋を手に入れよう。",
+      "controls": "クリック、タップ、またはスペースキー/下方向キーを押して振動するクローを発動させます。重い石を引き寄せているときにEキーを押すか、右下隅のダイナマイトをクリックすると、それらを爆破できます。"
+    },
+    "ko": {
+      "title": "황금 광부",
+      "description": "수제로 만들어진 지하 광산에서 시간이 다 되기 전에, 흔들리는 황동 발톱을 정확히 조절하여 거대한 금덩어리, 반짝이는 다이아몬드, 그리고 미스터리한 주머니들을 긁어올려보세요.",
+      "controls": "클릭, 탭 또는 스페이스/아래 방향키를 눌러 흔들리는 클로를 발사하세요. 무거운 돌을 끌어올릴 때 E키를 누르거나 오른쪽 하단의 다이너마이트를 클릭하여 돌을 폭파시킬 수 있습니다."
+    },
+    "de": {
+      "title": "Gold Miner",
+      "description": "Passen Sie genau den richtigen Moment ab, um mit Ihrer schwankenden Messingklaue riesige Goldklumpen, funkelnde Diamanten sowie mysteriöse Säcke herauszuziehen – bevor die Zeit in den handgefertigten Untergrundminen abläuft.",
+      "controls": "Klicken, tippen oder drücken Sie die Leertaste/Down-Taste, um die schwingende Klaue auszulösen. Wenn Sie schwere Steine eingeholt haben, drücken Sie E oder klicken Sie auf „Dynamite“, um diese in die Luft zu sprengen."
+    },
+    "fr": {
+      "title": "Gold Miner",
+      "description": "Calibrez bien votre griffe en métal pour attraper de gigantesques morceaux d’or, des diamants scintillants et des sacs mystérieux avant que l’heure ne soit écoulée dans ces mines souterraines artisanalement aménagées.",
+      "controls": "Cliquez, tapotez ou appuyez sur Espace/Down pour lancer la griffe balançante. Appuyez sur E ou cliquez sur « Dynamite » lorsque vous ramenez des roches lourdes pour les faire exploser."
+    },
+    "ru": {
+      "title": "Золотой шахтер",
+      "description": "Используйте свою металлическую когтистую лапу в нужный момент, чтобы собрать огромные золотые куски, блестящие алмазы и таинственные мешки с сокровищами, прежде чем истечет время в этих ручно созданных подземных шахтах.",
+      "controls": "Нажмите на экран или просто нажмите пробел/клавишу вниз, чтобы активировать качающийся коготь и схватить золотые куски или алмазы; при захвате тяжелых камней нажмите E или кликните на кнопку «Динамит», чтобы взорвать их."
+    },
+    "es": {
+      "title": "Minero de Oro",
+      "description": "Ajusta con precisión el movimiento de tu garra de bronce para recoger enormes pepitas de oro, diamantes relucientes y sacos misteriosos antes de que se agote el tiempo en estas minas subterráneas hechas a mano.",
+      "controls": "Haz clic, toca la pantalla o presiona Espacio/Tecla Abajo para activar la garra oscilante. Pulsa E o haz clic en “Dinamita” mientras recoges las rocas pesadas para destruirlas."
+    },
+    "pt-br": {
+      "title": "Ouro Mineiro",
+      "description": "Ajeite com precisão o movimento de sua garra de bronze para coletar enormes pepitas de ouro, diamantes brilhantes e sacos misteriosos antes que o tempo acabe nessas minas subterrâneas feitas à mão.",
+      "controls": "Clique, toque ou pressione Espaço/Seta para Baixo para acionar a garra oscilante. Pressione E ou clique em Dinamite enquanto puxa as pedras pesadas para explodi-las."
+    },
+    "it": {
+      "title": "Minatore d'Oro",
+      "description": "Colpisci nel momento giusto con la tua artigianale zampa di rame per raccogliere enormi pepite d’oro, diamanti scintillanti e sacchi misteriosi, prima che scada il tempo nelle miniere sotterranee fatte a mano.",
+      "controls": "Clicca, tappa o premi lo spazio/tasto Ingiù per far scattare la zampa oscillante. Premi E o clicca su “Dinamite” mentre riavvolgi le pietre pesanti per farle esplodere."
+    },
+    "tr": {
+      "title": "Altın Madencisi",
+      "description": "El yapımı yeraltı madenlerinde zaman tükenmeden önce, sallanan pirinç pençenizi kullanarak dev altın külçeleri, parlayan elmasları ve gizemli torbaları toplayın.",
+      "controls": "Sallanan pençeyi çalıştırmak için ekrana tıklayın, dokunun veya Boşluk/Aşağı yön tuşlarına basın. Ağır taşları yakalarken E tuşuna basın veya sağ alt köşedeki Dinamit simgesine tıklayarak onları patlatın."
+    }
+  },
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Classic mine",
+        "thumb": "themes/original.webp",
+        "hero": "assets/car.png",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Mine-cart cat",
+            "src": "heroes/h0.png"
+          },
+          {
+            "id": "h1",
+            "name": "Digging mole",
+            "src": "heroes/h1.png"
+          }
+        ]
+      },
+      {
+        "id": "sea",
+        "name": "Deep-sea treasure",
+        "thumb": "themes/sea.webp",
+        "hero": "skins/sea/assets/car.png",
+        "heroes": [
+          {
+            "id": "h2",
+            "name": "Duck boat",
+            "src": "heroes/h2.png"
+          },
+          {
+            "id": "h3",
+            "name": "Pirate ship",
+            "src": "heroes/h3.png"
+          }
+        ]
+      },
+      {
+        "id": "space",
+        "name": "Space mining",
+        "thumb": "themes/space.webp",
+        "hero": "skins/space/assets/car.png",
+        "heroes": [
+          {
+            "id": "h4",
+            "name": "Flying saucer",
+            "src": "heroes/h4.png"
+          },
+          {
+            "id": "h5",
+            "name": "Tracked robot",
+            "src": "heroes/h5.png"
+          }
+        ]
+      },
+      {
+        "id": "candy",
+        "name": "Candy land",
+        "thumb": "themes/candy.webp",
+        "hero": "skins/candy/assets/car.png",
+        "heroes": [
+          {
+            "id": "h6",
+            "name": "Cupcake truck",
+            "src": "heroes/h6.png"
+          },
+          {
+            "id": "h7",
+            "name": "Gummy car",
+            "src": "heroes/h7.png"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "time",
+        "label": "Time per level",
+        "unit": "s",
+        "min": 20,
+        "max": 180,
+        "step": 5,
+        "default": 60
+      },
+      {
+        "id": "hook",
+        "label": "Hook speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "swing",
+        "label": "Swing speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2.5,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "gold",
+        "label": "Treasure value",
+        "unit": "×",
+        "min": 0.5,
+        "max": 5,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "goal",
+        "label": "Level goal",
+        "unit": "×",
+        "min": 0.3,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "bombs",
+        "label": "Starting dynamite",
+        "min": 0,
+        "max": 9,
+        "step": 1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "car",
+    "heroAi": {
+      "enabled": true
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "bg",
+          "role": "scene",
+          "file": "assets/bg.png",
+          "width": 1136,
+          "height": 640,
+          "clearTop": 0.11,
+          "describe": "A side-view underground cross-section where treasures hide: a thin ground surface line runs across the very top, everything below it is rich textured earth and rock strata with small decorative details along the bottom edge"
+        },
+        {
+          "asset": "sky",
+          "role": "sky",
+          "file": "assets/sky.png",
+          "width": 1136,
+          "height": 460,
+          "describe": "Wide panoramic sky and distant horizon for the strip above the ground"
+        },
+        {
+          "asset": "car",
+          "role": "hero",
+          "file": "assets/car.png",
+          "view": "side",
+          "subject": "vehicle",
+          "describe": "The vehicle or machine the player rides at the top of the screen; it lowers a claw on a rope to grab treasure"
+        }
+      ]
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-web",
+    "genre-casual",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-landscape",
+    "format-reskinnable"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

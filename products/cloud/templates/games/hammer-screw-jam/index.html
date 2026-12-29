@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121d23">
+  <title>Hammer &amp; Screw Jam</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" data-phase="title" aria-label="Hammer &amp; Screw Jam">
+    <canvas id="board" tabindex="-1" aria-label="Screw puzzle workbench"></canvas>
+
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>HAMMER &amp;<br>SCREW JAM</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="sound" class="icon-button" aria-label="Mute sound" aria-pressed="false" title="Sound">
+          <span class="sound-icon" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="pause" class="icon-button" aria-label="Pause" title="Pause" hidden>
+          <span class="pause-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <section id="hud" class="hud" aria-label="Stage progress" hidden>
+      <div class="stage-name">
+        <span id="stage-number" class="label"></span>
+        <strong id="stage-name"></strong>
+      </div>
+      <div class="metric"><span class="label">Moves left</span><strong id="moves"></strong></div>
+      <div class="metric"><span class="label">Boards</span><strong id="boards"></strong></div>
+      <div class="metric"><span class="label">Score</span><strong id="score"></strong></div>
+    </section>
+
+    <section id="title" class="title-panel">
+      <p class="label eyebrow" lang="zh-CN"><span aria-hidden="true"></span>玩了个锤子打螺丝</p>
+      <h1>Hammer &amp;<br><em>Screw Jam</em></h1>
+      <p class="tagline">Move screws. Drop every board.</p>
+      <div class="select-wrap">
+        <label class="label" for="stages">Stage</label>
+        <select id="stages"></select>
+      </div>
+      <button type="button" id="play" class="primary">Play <span aria-hidden="true">▸</span></button>
+    </section>
+
+    <footer id="controls" class="controls" hidden>
+      <p id="hint" class="hint" aria-live="polite"></p>
+      <div class="tool-row">
+        <button type="button" id="undo" class="tool"><span aria-hidden="true">↶</span> Undo</button>
+        <button type="button" id="restart" class="tool"><span aria-hidden="true">⟳</span> Restart</button>
+        <button type="button" id="stages-button" class="tool"><span class="grid-icon" aria-hidden="true"></span> Stages</button>
+      </div>
+    </footer>
+
+    <div id="scrim" class="scrim" hidden>
+      <section class="result-panel" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <p id="result-tag" class="label eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button type="button" id="result-main" class="primary"></button>
+        <button type="button" id="result-alt" class="tool"></button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

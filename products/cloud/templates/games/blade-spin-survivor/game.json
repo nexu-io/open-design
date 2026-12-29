@@ -1,0 +1,89 @@
+{
+  "id": "blade-spin-survivor",
+  "title": "Blade Spin Survivor",
+  "description": "Surround your hero with orbiting razors, axes, and plasma saws—weave into packed monster swarms to shred waves in ultra-satisfying circular bursts.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag anywhere to steer your hero around the arena, collect blades and gems, and shred incoming hordes.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "旋转大师割草",
+      "description": "极致解压肉鸽割草旋转大师：一圈飞刀大斧环绕高速旋转，钻进怪堆瞬间切瓜砍菜满屏掉宝爽到飞起！",
+      "controls": "按住拖动虚拟摇杆控制走位，用环绕旋转飞刀收割全场怪潮并拾取升级道具。"
+    },
+    "ja": {
+      "title": "ローテーションマスターグラスカッティング",
+      "description": "ヒーローの周囲を回転する刃物、斧、プラズマソーで取り囲み、密集したモンスターの群れの中を縫うように移動し、超満足度の高い円運動で波状に攻撃を仕掛けよう。",
+      "controls": "アリーナ内で任意の場所をドラッグするとヒーローを操作でき、ブレードやジェムを集めながら襲い来る敵軍を倒せます。"
+    },
+    "ko": {
+      "title": "회전 대가의 잔디깎기",
+      "description": "영웅 주변을 회전하는 면도칼, 도끼, 플라즈마 톱으로 둘러싸세요. 빽빽한 몬스터 무리 속으로 뛰어들어 극도로 만족스러운 원형 공격으로 적들을 초토화시키세요.",
+      "controls": "어디든 드래그하여 영웅을 이동시키고, 날카로운 블레이드와 보석을 수집하며 다가오는 적들을 무너뜨리세요."
+    },
+    "de": {
+      "title": "Meister der Drehbewegungen – Grasmähen",
+      "description": "Umgeben Sie Ihren Helden mit kreisförmig fliegenden Rasierklingen, Äxten und Plasmasägen – tauchen Sie mitten in dichte Monsterhorde ein und zerstören Sie sie in ultrazufriedenstellenden, kreisförmigen Angriffen.",
+      "controls": "Ziehen Sie den virtuellen Joystick überall hin, um Ihren Helden durch die Arena zu steuern, Schwerter und Edelsteine zu sammeln und angreifende Horden zu zerstören."
+    },
+    "fr": {
+      "title": "Maître de la Gazonneuse Rotative",
+      "description": "Entourez votre héros de lames, d'axes et de scies plasma en orbite ; plongez au cœur de nuages de monstres pour détruire vos ennemis dans des attaques circulaires particulièrement satisfaisantes.",
+      "controls": "Faites glisser le joystick virtuel pour diriger votre héros dans l’arène, collectez les lames et les gemmes, et anéantissez les hordes d’adversaires qui vous attaquent."
+    },
+    "ru": {
+      "title": "Мастер вращения: Косилка",
+      "description": "Окружите своего героя вращающимися бритвами, топорами и плазменными пилами; врежитесь в толпы монстров и с помощью круговых атак мгновенно уничтожайте их, получая невероятное удовольствие от каждого удара.",
+      "controls": "Просто проведите виртуальным рычагом управления в любом направлении, чтобы направлять своего героя по арене, собирать лезвия и драгоценные камни, а также уничтожать наступающие толпы врагов."
+    },
+    "es": {
+      "title": "Maestro del Corte Giratorio",
+      "description": "Rodee a tu héroe con cuchillas, hachas y sierras de plasma que giran en órbita; sumérgete en enjambres de monstruos para despedazarlos en ráfagas circulares que te llenarán de satisfacción.",
+      "controls": "Arrastra el joystick virtual en cualquier dirección para guiar a tu héroe por la arena, recoge las cuchillas y las gemas, y destruye a las hordas enemigas que se acercan."
+    },
+    "pt-br": {
+      "title": "Mestre da Rotação no Corta Grama",
+      "description": "Cerque seu herói com lâminas, machados e serras de plasma em movimento orbital; entre em enxames densos de monstros e desintegre-os em explosões circulares extremamente satisfatórias.",
+      "controls": "Arraste para qualquer lado para controlar o movimento do seu herói pela arena, colete lâminas e joias, e destrua as hordas inimigas que se aproximam."
+    },
+    "it": {
+      "title": "Maestro del taglio rotante",
+      "description": "Circonda il tuo eroe con lame affilate, asce e seghe a plasma in rotazione: immergiti tra le folle di mostri per sferrare attacchi circolari estremamente efficaci, distruggendo i nemici e facendo cadere tesori ovunque sullo schermo in un’esperienza davvero entusiasmante!",
+      "controls": "Trascina il joystick virtuale in qualsiasi direzione per guidare il tuo eroe nell’arena, raccogli lame e gemme, e distruggi le orde nemiche che ti attaccano."
+    },
+    "tr": {
+      "title": "Döner Usta Çim Biçme",
+      "description": "Kahramanınızı dönen bıçaklar, baltalar ve plazma testerelerle çevreleyin; canavar sürülerinin ortasına dalarak ultra-hazız ve etkileyici döngüler halinde saldırılar düzenleyin ve düşmanları paramparça edin!",
+      "controls": "Kahramanınızı arenada yönlendirmek, bıçaklar ve mücevherler toplamak ve gelen düşman sürülerini yok etmek için sanal çubuğu istediğiniz yere sürükleyin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-organizing-unpack",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

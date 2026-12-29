@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "island-raider-mow",
+    "title": "Island Raider Horde"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f240c5b919c91be1b974cd7fd5fd96f77f7107e54e2bb8de5c188a7f46c98a00"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0f738bc98660e21b982001bc8317347a21f99b4eb30bebee0d00a8ea24c28ead"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49f9567f000c1d41b15de5230172b767d396391757e29a91aba13cdb835fd229"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0f9a2643a097b5614b23c2c76f37de658ca4e58e699e15b4c25aaa4f61672d71"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "46c724317f8c6d64895a36b65ecb2f461aa351c9d8b93bd0acb39986d365ce55"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fb7c01f95c244d5fd3d61b294edc216a9b8e337afc39a646f0a0e2c1b2688c0c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b04a4bac1999f7c905b2a531d03499a1e0c041206951816337d500117eba47b5"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c93fbce1dc9929e7c5fb8c389bb2ac9f891004a6b958e5bf172981347aa15708"
+    }
+  ]
+}

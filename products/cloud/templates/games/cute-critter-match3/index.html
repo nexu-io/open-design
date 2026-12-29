@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#d0eadb">
+  <title>Cute Critter Match</title>
+  <link rel="icon" type="image/webp" href="./cover.webp">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Cute Critter Match">
+    <canvas id="scene" aria-label="Puzzle board. Swipe or tap adjacent critters to swap. Use arrow keys and Space to play with a keyboard."></canvas>
+    <div id="playfield" class="playfield" hidden>
+      <header class="stage-heading"><span>CRITTER TRAIL</span><strong id="stage-name"></strong></header>
+      <div class="hud">
+        <div class="counter"><span>MOVES</span><strong id="moves"></strong></div>
+        <div class="goals"><span>COLLECT</span><div id="goals"></div></div>
+        <div class="counter"><span>SCORE</span><strong id="score"></strong></div>
+      </div>
+      <div id="board" class="board" aria-hidden="true"></div>
+      <p class="tip" id="tip">Swipe or tap two neighbors to swap.</p>
+      <nav class="tools" aria-label="Game controls">
+        <button id="pause" type="button">Pause</button>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      </nav>
+    </div>
+    <section id="home" class="overlay" aria-labelledby="title">
+      <div class="title-card">
+        <span class="eyebrow">THE MEADOW CLUB</span>
+        <h1 id="title">Cute Critter<span>Match</span></h1>
+        <div class="mascots" aria-hidden="true"><canvas id="mascots"></canvas></div>
+        <div class="title-actions">
+          <label for="stage">CHOOSE A STAGE</label>
+          <select id="stage"></select>
+          <button class="primary" id="play" type="button">Play <span aria-hidden="true">▸</span></button>
+        </div>
+        <p>Swap neighbors. Match three. Collect your critters.</p>
+      </div>
+    </section>
+    <section id="modal" class="overlay modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="result-card">
+        <span class="eyebrow" id="modal-tag"></span>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button class="primary" id="modal-primary" type="button"></button>
+        <div class="secondary-actions">
+          <button id="retry" type="button">Restart</button>
+          <button id="stages" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

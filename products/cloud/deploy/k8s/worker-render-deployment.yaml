@@ -1,0 +1,258 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openmotion-worker-render
+  namespace: openmotion
+  labels:
+    app.kubernetes.io/name: openmotion-worker-render
+    app.kubernetes.io/component: worker-render
+    app.kubernetes.io/part-of: openmotion
+spec:
+  # Replicas are intentionally omitted so `kubectl apply -k` does not clobber
+  # KEDA ScaledObject-managed replica counts (see worker-render-keda.yaml).
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openmotion-worker-render
+      app.kubernetes.io/component: worker-render
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openmotion-worker-render
+        app.kubernetes.io/component: worker-render
+        app.kubernetes.io/part-of: openmotion
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: openmotion-worker-render
+      automountServiceAccountToken: false
+      # Allow in-flight long-running video exports to finish and upload cleanly during scale-down/rollout.
+      terminationGracePeriodSeconds: 1800
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker-render
+          image: ghcr.io/nexu-io/openmotion-worker-render:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # CRITICAL SECURITY BOUNDARY:
+          # NEVER inject OPENDESIGN_*, OIDC_*, SESSION_SECRET, or DEV_PAT into worker-render.
+          # Only minimal DB/Redis/S3 connectivity is provided to the parent worker process,
+          # and src/workers/render-env.ts strips ALL of these before spawning Chromium/FFmpeg.
+          env:
+            - name: WORKER_ROLE
+              value: "render"
+            - name: NODE_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: NODE_ENV
+            - name: APP_DEPLOYMENT_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_DEPLOYMENT_MODE
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: LOG_LEVEL
+            - name: BIND_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: BIND_HOST
+                  optional: true
+            - name: WORKER_METRICS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: WORKER_METRICS_PORT
+                  optional: true
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: DATABASE_URL
+            - name: PG_POOL_MAX
+              value: "5"
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: REDIS_URL
+            - name: S3_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_ENDPOINT
+                  optional: true
+            - name: S3_REGION
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_REGION
+            - name: S3_BUCKET
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_BUCKET
+            - name: S3_FORCE_PATH_STYLE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_FORCE_PATH_STYLE
+            - name: S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: S3_ACCESS_KEY_ID
+                  optional: true
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: S3_SECRET_ACCESS_KEY
+                  optional: true
+            - name: RENDER_CONCURRENCY
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: RENDER_CONCURRENCY
+            - name: RENDER_CAPTURE_WORKERS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: RENDER_CAPTURE_WORKERS
+                  optional: true
+            - name: APP_PUBLIC_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_PUBLIC_ORIGIN
+                  optional: true
+            - name: APP_TRACKING_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_ENABLED
+                  optional: true
+            - name: APP_TRACKING_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_ENV
+                  optional: true
+            - name: APP_TRACKING_PROD_HOSTS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_PROD_HOSTS
+                  optional: true
+            - name: APP_TRACKING_TEST_RUN_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_TEST_RUN_ID
+                  optional: true
+            - name: APP_TRACKING_INTERNAL_ACCOUNTS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INTERNAL_ACCOUNTS
+                  optional: true
+            - name: APP_TRACKING_INTERNAL_DEVICES
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INTERNAL_DEVICES
+                  optional: true
+            - name: APP_TRACKING_INTERNAL_EMAIL_DOMAINS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INTERNAL_EMAIL_DOMAINS
+                  optional: true
+            - name: APP_COMMIT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_COMMIT
+                  optional: true
+            - name: APP_TRACKING_PROD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: APP_TRACKING_PROD_API_KEY
+                  optional: true
+            - name: APP_TRACKING_NONPROD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: APP_TRACKING_NONPROD_API_KEY
+                  optional: true
+            - name: APP_POSTHOG_TOKEN
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_POSTHOG_TOKEN
+                  optional: true
+            - name: APP_POSTHOG_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_POSTHOG_HOST
+                  optional: true
+            - name: APP_TRACKING_INSTALLATION_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INSTALLATION_ID
+                  optional: true
+            - name: APP_TRACERT_SPM_A
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACERT_SPM_A
+                  optional: true
+            - name: APP_TRACERT_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACERT_ENDPOINT
+                  optional: true
+          resources:
+            requests:
+              cpu: "2000m"
+              memory: "4Gi"
+            limits:
+              cpu: "4000m"
+              memory: "8Gi"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi

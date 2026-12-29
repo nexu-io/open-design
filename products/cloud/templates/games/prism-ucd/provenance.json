@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "prism-ucd",
+    "title": "PRISM"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "180e5e6b67df2fb8d0aea0d88f7eda3a6d17a6eb4d46f44ac1bc4302d68b5158"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "66926036539e7b39f16c2b4484b4d253a0ce05ce0a1dfa61d94fba61c404d151"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d2329c093881a8479ee7490de356a69fd8d14b189399777c000b5a249c9c2699"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "91878f8457101e623a40221e9587512ead5fa2d40f424b63872da1da0a73b744"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fa19f0815ef282c5a4e19493fcb1e6d1795a869390523cddd38673015fc5c700"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7052ab7751756e38773ed7e33e4f91629cb192c71a61b5ff079632ac54a8079d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b433046a4b24a16b35bf30cc5c834d4305e74a792d1243fce12649f9acbdf6d8"
+    }
+  ]
+}

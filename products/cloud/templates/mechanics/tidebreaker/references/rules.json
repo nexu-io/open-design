@@ -1,0 +1,44 @@
+{
+  "source": {
+    "game": "tidebreaker",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/tidebreaker/index.html",
+    "anchors": [
+      "reset",
+      "action",
+      "update"
+    ]
+  },
+  "state": [
+    "distance",
+    "lane",
+    "timer",
+    "passed",
+    "gate",
+    "hull",
+    "jump",
+    "boost"
+  ],
+  "branches": [
+    "Gate tolerance narrows from 0.62 by 0.025 per gate. A pass adds three seconds; a miss costs four.",
+    "Jumping over an intersecting hazard grants a boost. Otherwise exposed impacts cost hull and speed.",
+    "The eighth gate settles the run immediately. At earlier gates, hull and time still matter."
+  ],
+  "events": {
+    "gateCrossed": [
+      "gate",
+      "passed",
+      "timer"
+    ],
+    "hazardCrossed": [
+      "boost",
+      "hull"
+    ],
+    "courseEnded": [
+      "passed",
+      "result"
+    ]
+  },
+  "ends": "Reach the eighth gate with at least six passes. Hull or time can run out before the finish.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

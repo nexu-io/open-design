@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script data-og-skin>
+/* 1-click remix adapter, same in every template that ships looks; the game itself is untouched.
+   ?skin=<id> reads the pictures below from skins/<id>/assets/ (a picture the look lacks stays the original),
+   and the Studio's remix panel is told when the game is ready, and can start it with og-start. */
+(function () {
+  var cfg = {"skins":["sea","candy","forest"],"files":["interceptor.webp","meteor.webp","nebula.webp","station.webp"],"keyart":"nebula.webp","hero":{"file":"interceptor.webp","name":"interceptor","align":"center"},"params":[["ship",0.5,2,1],["fire",0.5,3,1],["comet",0.5,2,1],["spawn",0.5,3,1]]};
+  var q = new URLSearchParams(location.search).get("skin");
+  var skin = q && cfg.skins.indexOf(q) >= 0 ? q : "";
+  window.OG_SKIN = skin; // the theme in play ("" for the original), for games that tone their scene by theme
+  var src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"), heroImages = [], fileImages = {};
+  if (skin || cfg.hero) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true, enumerable: src.enumerable, get: src.get,
+      set: function (value) {
+        var m = /^(\.\/)?assets\/([^\/?#]+)$/.exec(String(value));
+        // Remember the hero's picture objects, so a hero the player picks can be swapped into them.
+        if (m && cfg.hero && m[2] === cfg.hero.file && heroImages.indexOf(this) < 0) heroImages.push(this);
+        // Every listed picture is remembered too, so a theme drawn in the Studio can be swapped in live.
+        if (m && cfg.files.indexOf(m[2]) >= 0) { var list = fileImages[m[2]] = fileImages[m[2]] || []; if (list.indexOf(this) < 0) list.push(this); }
+        if (m && skin && cfg.files.indexOf(m[2]) >= 0) {
+          // If the look's copy fails, retry the original before the game's own onerror hears about it.
+          var img = this, original = String(value), gameOnError = img.onerror;
+          img.onerror = function () { img.onerror = gameOnError; src.set.call(img, original); };
+          value = (m[1] || "") + "skins/" + skin + "/assets/" + m[2];
+        }
+        src.set.call(this, value);
+      },
+    });
+    if (skin && cfg.keyart) document.write("<style>.keyart{background-image:url('skins/" + skin + "/assets/" + cfg.keyart + "')!important}</style>");
+  }
+  // Tunable numbers: the game reads OG_TUNE; the address carries the player's values on load (?speed=1.4),
+  // and the remix panel changes them live with og-tune, without restarting the round.
+  var tune = window.OG_TUNE = {};
+  (cfg.params || []).forEach(function (p) {
+    var v = parseFloat(new URLSearchParams(location.search).get(p[0]));
+    tune[p[0]] = isFinite(v) ? Math.min(p[2], Math.max(p[1], v)) : p[3];
+  });
+  if (parent === window) return;
+  // The remix panel sometimes loads this frame before it has a size; games that size their canvas from the
+  // window then start with NaN and stop. Start over once the frame has been laid out.
+  if (!innerWidth || !innerHeight) {
+    addEventListener("resize", function again() { if (innerWidth && innerHeight) { removeEventListener("resize", again); location.reload(); } });
+    return;
+  }
+  // The same can happen mid-game when the Studio lays the panel out again: the frame is 0×0 for a moment and the
+  // game's resize handler divides by zero. Such a resize never reaches the game; the next real size does.
+  addEventListener("resize", function (e) { if (!innerWidth || !innerHeight) e.stopImmediatePropagation(); }, true);
+  var tell = function (event, mode) { try { parent.postMessage({ type: "og-state", event: event, mode: mode }, "*"); } catch (e) {} };
+  var button = function () { var b = document.getElementById("start"); return b && !b.disabled && b.offsetParent !== null ? b : null; };
+  var started = false;
+  var markStarted = function () { if (!started) { started = true; tell("level_start", "play"); } };
+  addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#start")) markStarted(); }, true);
+  // The player's hero: fitted into the original picture's size (keeping its proportions) so the game draws it unstretched.
+  var heroTurn = 0;
+  var swapHero = function (url) {
+    var pic = new Image(), turn = ++heroTurn;
+    // The theme's own hero is a file under assets/; anything else (a preset, an upload, an AI drawing) is the
+    // player's. Games whose hero has several poses draw the player's one picture with code motion instead.
+    var own = String(url).split(/[?#]/)[0], tail = "assets/" + cfg.hero.file;
+    // The theme's own hero may come as "assets/x", "./assets/x" or a longer path ending in "/assets/x".
+    window.__ogHeroCustom = !(own === tail || own === "./" + tail || own.slice(-tail.length - 1) === "/" + tail);
+    pic.onload = function () {
+      if (turn !== heroTurn) return; // a later pick arrived first; it wins
+
+      heroImages.forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        // "fill" (a texture, like Stack the Moon's stone) covers the whole picture; otherwise proportions are kept.
+        var fill = cfg.hero.align === "fill", k = Math.min(w / pic.naturalWidth, h / pic.naturalHeight), dw = fill ? w : pic.naturalWidth * k, dh = fill ? h : pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, cfg.hero.align === "bottom" ? h - dh : (h - dh) / 2, dw, dh);
+        // A frame without its own origin cannot read the canvas back; then the picture goes in as it is.
+        try { src.set.call(img, c.toDataURL("image/png")); } catch (err) { src.set.call(img, url); }
+      });
+    };
+    src.set.call(pic, url); // not through the setter above, so the loader is never registered as a hero picture
+  };
+  // A picture of a drawn theme: fitted into the original picture's size so the game draws it where it drew the
+  // original. Backdrops fill that size ("cover"); cut-outs keep their proportions ("contain").
+  var fileTurn = {};
+  var swapFile = function (file, url, fit) {
+    var pic = new Image(), turn = fileTurn[file] = (fileTurn[file] || 0) + 1;
+    pic.onload = function () {
+      if (turn !== fileTurn[file]) return;
+      (fileImages[file] || []).forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var k = (fit === "cover" ? Math.max : Math.min)(w / pic.naturalWidth, h / pic.naturalHeight), dw = pic.naturalWidth * k, dh = pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        try { src.set.call(img, c.toDataURL(fit === "cover" ? "image/jpeg" : "image/png", 0.9)); } catch (err) { src.set.call(img, url); }
+      });
+      if (file === cfg.keyart) {
+        var style = document.getElementById("og-keyart") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "og-keyart" }));
+        style.textContent = ".keyart{background-image:url('" + String(url).replace(/'/g, "%27") + "')!important}";
+      }
+    };
+    // Set straight on the element, so this loader is never itself registered as a picture to replace.
+    src.set.call(pic, url);
+  };
+  var fileFor = function (name) { for (var i = 0; i < cfg.files.length; i++) if (cfg.files[i].replace(/\.[^.]+$/, "") === name) return cfg.files[i]; return ""; };
+  var heldByPanel = false, panelHold = false, startWanted = false;
+  var go = function () { if (started || panelHold) return; startWanted = false; if (window.__omGame) { window.__omGame.start(); markStarted(); } else if (button()) button().click(); };
+  // Let the game draw a couple of frames of its own first; starting before its first frame can stall its loop.
+  var later = function (fn) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(fn, 150); }); }); };
+  var running = function () { try { return ["playing", "play", "upgrade"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // Only a pause, never a finished round: resuming an ended game would replay its fall.
+  var pausedNow = function () { try { return ["paused", "pause"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // In Studio, grabbing a slider takes focus from the game, and these games pause themselves on blur.
+  // Players tune while they play: a number that arrives right after such a blur carries the game on.
+  // Any other blur (another window, a hidden tab) and the panel's own hold keep the game's pause.
+  var blurPaused = false;
+  addEventListener("blur", function (e) {
+    if (e.target !== window) return;
+    blurPaused = running() && !panelHold;
+    if (!blurPaused) return;
+    // The game's own blur pause focuses its menu button. Hiding that focused button on resume would pull focus
+    // into this frame, away from the slider, so the button is not focused for this one pause.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    setTimeout(function () { HTMLElement.prototype.focus = focus; }, 0);
+  }, true);
+  // Back in the game, a pause the player then chooses is theirs. (A game focusing its own pause menu is not that.)
+  addEventListener("focus", function (e) { if (e.target === window) blurPaused = false; }, true);
+  var carryOn = function () {
+    // Games without resume() toggle with pause(); pausedNow() makes sure that toggle resumes.
+    var go = typeof window.resume === "function" ? window.resume : typeof window.pause === "function" ? window.pause : null;
+    if (!blurPaused || panelHold || document.hidden || !pausedNow() || !go) return;
+    blurPaused = false;
+    // resume() may focus the canvas; that would pull focus back from the slider the player is using.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    try { go(); } finally { HTMLElement.prototype.focus = focus; }
+  };
+  addEventListener("message", function (e) {
+    var type = e.data && e.data.type;
+    // While the Agent edits a copy the panel asks the game to hold still; games with their own pause() follow.
+    // Some games' pause() toggles, and they pause themselves on blur: only pause a running game, only undo our own pause.
+    // A start asked for while the panel holds the game waits for og-resume.
+    if (type === "og-pause") { panelHold = true; if (!heldByPanel && running() && typeof window.pause === "function") { window.pause(); heldByPanel = !running(); } return; }
+    if (type === "og-resume") { panelHold = false; if (heldByPanel && !running()) (typeof window.resume === "function" ? window.resume : window.pause)(); heldByPanel = false; if (startWanted) later(go); return; }
+    if (type === "og-tune" && e.data.params && typeof e.data.params === "object") {
+      (cfg.params || []).forEach(function (p) {
+        var v = Number(e.data.params[p[0]]), old = tune[p[0]];
+        if (!isFinite(v)) return;
+        v = Math.min(p[2], Math.max(p[1], v));
+        if (v === old) return;
+        tune[p[0]] = v;
+        // Numbers a game only reads at the start of a round (a time limit) get the difference applied right away.
+        if (typeof window.__ogTuned === "function") window.__ogTuned(p[0], old, v);
+        carryOn();
+      });
+      return;
+    }
+    // A small frame of the game for the remix panel's theme card (null when the canvas cannot be read).
+    if (type === "og-snapshot") {
+      var shot = null, game = document.querySelector("canvas");
+      try {
+        var sw = Math.min(640, Math.max(64, e.data.width | 0 || 320)), sh = Math.min(360, Math.max(36, e.data.height | 0 || 180));
+        var sc = document.createElement("canvas"); sc.width = sw; sc.height = sh;
+        sc.getContext("2d").drawImage(game, 0, 0, sw, sh);
+        shot = sc.toDataURL("image/webp", 0.72);
+      } catch (err) {}
+      try { parent.postMessage({ type: "og-snapshot", id: e.data.id, src: shot }, "*"); } catch (err) {}
+      return;
+    }
+    if (type === "og-asset" && typeof e.data.src === "string" && e.data.name !== (cfg.hero && cfg.hero.name) && fileFor(e.data.name)) {
+      swapFile(fileFor(e.data.name), e.data.src, e.data.fit === "cover" ? "cover" : "contain");
+      return;
+    }
+    if (type === "og-asset" && cfg.hero && e.data.name === cfg.hero.name && typeof e.data.src === "string") {
+      swapHero(e.data.src);
+      // Picking a hero in the panel takes focus from the game, and these games pause themselves on blur;
+      // unless the panel holds the game, carry on so the player sees the new hero running.
+      if (!panelHold && started && pausedNow() && typeof window.resume === "function") window.resume();
+      return;
+    }
+    if (type !== "og-start" || started) return;
+    startWanted = true;
+    later(go);
+  });
+  var wait = setInterval(function () {
+    var game = window.__omGame, ready = document.readyState === "complete" && (game ? game.state().assetsReady >= 16 : button());
+    if (!ready) return;
+    clearInterval(wait);
+    var phase = game ? game.state().phase : "";
+    tell("ready", game ? (phase === "ready" ? "menu" : "play") : "menu");
+  }, 100);
+})();
+</script><meta name="theme-color" content="#080d1c"><link rel="icon" href="data:,"><title>Comet Guard</title><style>:root{--accent:#b8eddf}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d1c;color:#fff7e7;font-family:Arial,Helvetica,sans-serif;touch-action:none;user-select:none}canvas{width:100%;height:100%;display:block;touch-action:none}button{font:inherit;cursor:pointer;color:inherit;touch-action:manipulation}button:focus-visible{outline:3px solid #fff7e7;outline-offset:5px}button:disabled{opacity:.5;cursor:wait}[hidden]{display:none!important}.hud{position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;padding:26px 32px;gap:18px;pointer-events:none;background:linear-gradient(#080c1cec,transparent);z-index:2}.brand{font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}.label{display:block;font-size:10px;letter-spacing:.2em;opacity:.65;margin-bottom:7px}.stats{display:flex;gap:32px}.stat b{font-size:26px;letter-spacing:.04em;font-variant-numeric:tabular-nums}.stat small{font-size:11px;opacity:.7}.tools{display:flex;gap:8px;pointer-events:auto}.tools button{border:1px solid #fff7e735;border-radius:50%;background:#101629;width:42px;height:42px;font-size:16px}.overlay{position:absolute;inset:0;z-index:3;background:#080d1c;overflow:auto}.keyart{position:absolute;inset:0;background:url('./cover.webp') center center/cover no-repeat}.veil{position:absolute;inset:0;background:linear-gradient(0deg,#080d1c 0%,#080d1cdd 8%,#080d1c44 39%,transparent 65%)}.menu-top{position:absolute;left:5%;top:5%;display:flex;gap:12px;align-items:center;font-size:10px;font-weight:bold;letter-spacing:.22em}.pill{border:1px solid #fff7e755;border-radius:99px;padding:8px 12px}.mobile-title{display:none}.panel{position:absolute;bottom:7%;left:5%;width:min(620px,90%)}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.26em;font-weight:bold;text-transform:uppercase;margin:0 0 12px}h1{font-family:Georgia,serif;font-weight:normal;font-size:clamp(30px,4vw,54px);letter-spacing:-.04em;line-height:1.02;margin:0 0 12px}.description{font-size:14px;line-height:1.6;max-width:420px;color:#f6eddbb5;margin:0 0 22px}.actions{display:flex;align-items:center;gap:12px}.primary,.secondary{border:0;padding:16px 27px;border-radius:6px;font-size:12px;font-weight:bold;letter-spacing:.09em}.primary{background:var(--accent);color:#0c1221;min-width:175px;box-shadow:0 8px 35px #0004}.secondary{background:#182139;color:#f6eddb;border:1px solid #fff3}.control-hint{font-size:10px;color:#f6eddb88;letter-spacing:.04em;margin-top:18px;line-height:1.8}.menu-foot{position:absolute;right:5%;bottom:7%;text-align:right;font-size:10px;letter-spacing:.14em;line-height:1.8;color:#fff7e780}.paused .keyart,.ended .keyart{opacity:.26}.paused .veil,.ended .veil{background:linear-gradient(0deg,#080d1c,transparent)}.notice{position:absolute;inset:auto 20px 22px;text-align:center;pointer-events:none;font-size:10px;letter-spacing:.16em;color:#fff7e780}.touch{position:absolute;bottom:26px;left:24px;right:24px;z-index:2;display:flex;justify-content:space-between;pointer-events:none;gap:10px}.touch button{pointer-events:auto;min-width:60px;height:54px;border:1px solid #fff5;background:#11172fee;border-radius:12px;color:var(--accent);font-size:18px}.touch .boost{margin-left:auto;padding:0 20px;font-size:12px;letter-spacing:.1em}@media(pointer:fine){.touch{display:none}}@media(max-width:600px){.hud{padding:18px 16px;gap:10px;flex-wrap:wrap}.brand{font-size:10px}.stats{gap:16px;order:3;width:100%}.stat b{font-size:21px}.tools button{width:36px;height:36px}.mobile-title{display:block;font-size:14px;font-weight:800;letter-spacing:.1em;margin:0 0 18px}.keyart{background-size:auto 55%;background-position:left top}.veil{background:linear-gradient(0deg,#080d1c 0%,#080d1c 30%,#080d1c55 58%,transparent 80%)}.panel{bottom:8%;left:7%;width:86%}.description{font-size:13px;margin-bottom:18px}.menu-foot{display:none}.menu-top{left:7%;top:3%}.control-hint{font-size:10px}.notice{bottom:16px}.touch{bottom:20px}}@media(max-height:480px){.panel{bottom:6%;width:75%}h1{font-size:30px}.description{margin-bottom:12px;font-size:12px}.control-hint{margin-top:10px}.menu-top{top:5%}.hud{padding:12px 18px}.stat b{font-size:20px}.notice{display:none}}
+</style><script src="./sdk.js"></script></head>
+<body data-state="loading"><canvas aria-label="Comet Guard game field"></canvas>
+<header class="hud"><div><span class="label">Kestrel / Defense network</span><span class="brand">Comet Guard</span></div><div class="stats"><div class="stat"><span class="label">Score</span><b id="score">0</b></div><div class="stat"><span class="label">Wave</span><b id="wave">0</b></div><div class="stat"><span class="label">Station shield</span><b id="shield">0</b></div></div><div class="tools"><button id="sound" aria-label="Mute sound" aria-pressed="false">♫</button><button id="pause" aria-label="Pause">Ⅱ</button></div></header>
+<div class="notice">DEFEND THE STATION · HOLD SPACE TO AUTO-AIM & FIRE</div>
+<section class="overlay" aria-label="Comet Guard menu"><div class="keyart"></div><div class="veil"></div><div class="menu-top"><span class="pill">01 / ARCADE ORIGINAL</span><span>ORBITAL DEFENSE</span></div><div class="panel"><p class="mobile-title">Comet Guard</p><p class="eyebrow">One ship. An entire world to save.</p><h1>Hold the last light.</h1><p class="description">Outfly a storm of burning comets. Keep the orbital station alive, one impossible wave at a time.</p><div class="actions"><button class="primary" id="start" disabled>Loading art…</button><button class="secondary" id="restart" hidden>Restart</button></div><div class="control-hint">WASD / arrows move · mouse aims · hold click / Space fires<br>Touch: drag to fly and auto-fire<br>P / Esc pause · R restart · ♫ sound</div></div><div class="menu-foot">KESTREL SYSTEM / SECTOR 07<br>BEST PLAYED WITH THE LIGHTS LOW</div></section>
+<script>'use strict';
+const CFG={"title": "Comet Guard", "accent": "#b8eddf", "number": "01", "category": "ORBITAL DEFENSE", "kicker": "Kestrel / Defense network", "eyebrow": "One ship. An entire world to save.", "heading": "Hold the last light.", "description": "Outfly a storm of burning comets. Keep the orbital station alive, one impossible wave at a time.", "controls": "WASD / arrows move \u00b7 mouse aims \u00b7 hold click / Space fires<br>Touch: drag to fly and auto-fire", "cta": "Launch mission \u2192", "foot": "KESTREL SYSTEM / SECTOR 07", "hint": "DEFEND THE STATION \u00b7 HOLD SPACE TO AUTO-AIM & FIRE", "end": "The orbit went silent.", "pause": "Your ship and the station are safe while paused.", "stats": [["score", "Score"], ["wave", "Wave"], ["shield", "Station shield"]], "assets": [["sky", "nebula.webp"], ["ship", "interceptor.webp"], ["meteor", "meteor.webp"], ["station", "station.webp"]], "metadata": "Defend a luminous orbital station in a painted starfield. Fly an interceptor, shatter molten comets and survive escalating waves.", "metaControls": "WASD / arrows move \u00b7 mouse aim + hold click fire \u00b7 Space auto-aim + fire \u00b7 touch drag to fly + auto-fire \u00b7 P / Esc pause \u00b7 R restart"};
+
+let ship,bullets,comets,score,wave,shield,remaining,spawnTimer,cool,invulnerable,waveNotice;
+function reset(){ship={x:W*.5,y:H*.77,a:0};bullets=[];comets=[];score=0;wave=1;shield=5;remaining=7;spawnTimer=.3;cool=0;invulnerable=0;waveNotice=2.5}
+function action(){}
+function spawn(){const a=rand(0,Math.PI*2),radius=50;const x=W/2+Math.cos(a)*(W*.5+radius),y=H*.48+Math.sin(a)*(H*.5+radius);const angle=Math.atan2(H*.48-y,W/2-x),speed=rand(52,75)+wave*7;comets.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:rand(22,37),hp:2+Math.floor(wave/3),a:rand(0,6),dead:false})}
+function update(dt){const dx=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),dy=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));const n=Math.hypot(dx,dy)||1;ship.x=clamp(ship.x+dx/n*310*OG_TUNE.ship*dt,26,W-26);ship.y=clamp(ship.y+dy/n*310*OG_TUNE.ship*dt,105,H-35);if(pointer.touch&&pointer.down){ship.x+=(pointer.x-ship.x)*(1-Math.exp(-dt*12*OG_TUNE.ship));ship.y+=(clamp(pointer.y-55,105,H-35)-ship.y)*(1-Math.exp(-dt*12*OG_TUNE.ship))}
+let target=pointer;if(pointer.touch||!pointer.used||keys.has(' ')){target=comets.reduce((b,k)=>!b||Math.hypot(k.x-ship.x,k.y-ship.y)<Math.hypot(b.x-ship.x,b.y-ship.y)?k:b,null)||{x:W/2,y:0}}ship.a=Math.atan2(target.y-ship.y,target.x-ship.x)+Math.PI/2;cool-=dt;invulnerable-=dt;waveNotice=Math.max(0,waveNotice-dt);if((pointer.down||keys.has(' '))&&cool<=0){cool=.12/OG_TUNE.fire;const a=ship.a-Math.PI/2;bullets.push({x:ship.x+Math.cos(a)*25,y:ship.y+Math.sin(a)*25,vx:Math.cos(a)*760,vy:Math.sin(a)*760,life:1.9});tone(740,.045,'triangle',.025,290)}
+spawnTimer-=dt;if(remaining>0&&spawnTimer<=0){spawn();remaining--;spawnTimer=Math.max(.3,1-wave*.06)/OG_TUNE.spawn}if(!remaining&&!comets.length){wave++;remaining=5+wave*2;waveNotice=2.5;spawnTimer=1;shield=Math.min(5,shield+1);tone(460,.3,'sine',.07,900)}
+for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}
+for(const k of comets){k.x+=k.vx*dt*OG_TUNE.comet;k.y+=k.vy*dt*OG_TUNE.comet;k.a+=dt*.3;for(const b of bullets){if(k.dead||b.life<=0)continue;if(Math.hypot(b.x-k.x,b.y-k.y)<k.r+5){b.life=0;k.hp--;burst(b.x,b.y,'#ffe7af',5,100);if(k.hp<=0){k.dead=true;score+=25*wave;burst(k.x,k.y,'#ffc082',28,230);floatText(k.x,k.y,'+'+25*wave);shake=5;tone(160,.15,'sawtooth',.04,50)}}}const stationHit=Math.hypot(k.x-W/2,k.y-H*.48)<k.r+55;const shipHit=invulnerable<=0&&Math.hypot(k.x-ship.x,k.y-ship.y)<k.r+18;if(!k.dead&&(stationHit||shipHit)){k.dead=true;shield--;shake=18;flash=.8;invulnerable=.8;burst(k.x,k.y,'#ff846a',30,240);floatText(W/2,H*.48-100,'SHIELD HIT','#ffb18a');tone(90,.25,'sawtooth',.07,30);if(shield<=0){end(`Wave ${wave} · ${score.toLocaleString()} points. The station needs its guardian again.`);break}}}
+bullets=bullets.filter(b=>b.life>0);comets=comets.filter(k=>!k.dead)}
+function draw(){background(images.sky);ctx.fillStyle='#050c2033';ctx.fillRect(0,0,W,H);for(let i=0;i<75;i++){const x=(i*173.3)%W,y=(i*93.7+clock*(5+i%3*5))%H;ctx.fillStyle=i%5?'#b6e1ee66':'#fff4c4';ctx.fillRect(x,y,i%3?1:2,i%3?1:2)}glow(W/2,H*.48,160,'#47d7e52e');sprite('station',W/2,H*.48,145,145,clock*.04);for(let i=0;i<5;i++){ctx.strokeStyle=i<shield?'#7aebe8aa':'#fe876933';ctx.lineWidth=3;ctx.beginPath();ctx.arc(W/2,H*.48,86,i*Math.PI*2/5+.05,(i+1)*Math.PI*2/5-.08);ctx.stroke()}ctx.fillStyle='#a7eeef99';ctx.font='9px Arial';ctx.textAlign='center';ctx.fillText('KESTREL // ORBITAL STATION',W/2,H*.48+110);
+for(const k of comets){const a=Math.atan2(k.vy,k.vx);const g=ctx.createLinearGradient(k.x,k.y,k.x-k.vx*.8,k.y-k.vy*.8);g.addColorStop(0,'#ffad6666');g.addColorStop(1,'transparent');line(k.x,k.y,k.x-k.vx*.8,k.y-k.vy*.8,g,k.r*.8);sprite('meteor',k.x,k.y,k.r*2.5,k.r*2.5,k.a)}
+ctx.shadowColor='#68edf0';ctx.shadowBlur=14;for(const b of bullets)line(b.x,b.y,b.x-b.vx*.02,b.y-b.vy*.02,'#c1ffff',3);ctx.shadowBlur=0;glow(ship.x,ship.y,65,'#6ad5ff22');ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);const flame=30+Math.sin(clock*42)*7;glow(0,32,flame,'#ff9e5444');ctx.fillStyle='#c4ffff';ctx.beginPath();ctx.moveTo(-4,22);ctx.lineTo(0,48+Math.sin(clock*37)*9);ctx.lineTo(4,22);ctx.fill();ctx.restore();if(invulnerable<=0||Math.sin(clock*45)>0)sprite('ship',ship.x,ship.y,69,83,ship.a);if(pointer.used&&!pointer.touch&&state==='playing'){ctx.strokeStyle='#c5eeee88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(pointer.x,pointer.y,12,0,Math.PI*2);ctx.stroke();line(pointer.x-18,pointer.y,pointer.x-8,pointer.y,'#c5eeee88');line(pointer.x+8,pointer.y,pointer.x+18,pointer.y,'#c5eeee88')}
+if(waveNotice>0){ctx.globalAlpha=Math.min(1,waveNotice);ctx.textAlign='center';ctx.fillStyle='#e1f9ed';ctx.font='12px Arial';ctx.fillText('I N C O M I N G   /   W A V E   '+String(wave).padStart(2,'0'),W/2,153);ctx.globalAlpha=1}}
+function hud(){document.querySelector('#score').textContent=String(score).padStart(5,'0');document.querySelector('#wave').textContent=String(wave).padStart(2,'0');document.querySelector('#shield').textContent='▰'.repeat(Math.max(0,shield))+'▱'.repeat(5-Math.max(0,shield))}
+
+
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+const reducedMotion=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)').matches:false;
+let W=1280,H=720,DPR=1,state='loading',clock=0,last=0,shake=0,flash=0,muted=false,audio,ready=false;
+const overlay=document.querySelector('.overlay'),headline=document.querySelector('h1'),desc=document.querySelector('.description'),start=document.querySelector('#start'),restart=document.querySelector('#restart'),pauseButton=document.querySelector('#pause');
+const keys=new Set(),pointer={x:640,y:360,down:false,touch:false,used:false},particles=[],floats=[];
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function fit(){if(!innerWidth||!innerHeight)return;H=720;W=Math.max(400,H*innerWidth/innerHeight);DPR=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*DPR);canvas.height=Math.round(innerHeight*DPR)}fit();addEventListener('resize',fit);
+const images={};
+function load(name,file){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images[name]=im;resolve()};im.onerror=()=>reject(new Error('Unable to load '+file));im.src='./assets/'+file})}
+function wakeAudio(){if(!audio){const Audio=window.AudioContext||window.webkitAudioContext;if(Audio)audio=new Audio()}if(audio&&audio.state==='suspended')audio.resume().catch(()=>{})}
+function tone(freq=440,duration=.08,type='sine',volume=.05,end=freq*.5){if(!audio||muted||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+duration);g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration+.01)}
+function burst(x,y,color,count=20,force=170){for(let i=0;i<(reducedMotion?Math.ceil(count/3):count)&&particles.length<180;i++){const a=rand(0,Math.PI*2),v=rand(15,force);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.25,.7),max:.7,color,size:rand(2,5)})}}
+function floatText(x,y,text,color=CFG.accent){floats.push({x,y,text,color,life:1})}
+function sprite(name,x,y,w,h,angle=0){const im=images[name];if(!im)return;ctx.save();ctx.translate(x,y);if(angle)ctx.rotate(angle);ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
+function background(im,opacity=1){const scale=Math.max(W/im.width,H/im.height);ctx.globalAlpha=opacity;ctx.drawImage(im,(W-im.width*scale)/2,(H-im.height*scale)/2,im.width*scale,im.height*scale);ctx.globalAlpha=1}
+function line(x1,y1,x2,y2,color,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function glow(x,y,r,color){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
+function begin(){if(!ready)return;wakeAudio();reset();particles.length=0;floats.length=0;shake=0;flash=0;keys.clear();pointer.down=false;state='playing';document.body.dataset.state=state;overlay.hidden=true;pauseButton.textContent='Ⅱ';pauseButton.setAttribute('aria-label','Pause');tone(260,.2,'sine',.06,520)}
+function showMenu(mode,title,message){state=mode;document.body.dataset.state=state;overlay.className='overlay '+mode;overlay.hidden=false;headline.textContent=title;desc.textContent=message;start.textContent=mode==='paused'?'Resume →':'Play again →';restart.hidden=mode!=='paused';start.focus({preventScroll:true})}
+function end(message){tone(160,.4,'sawtooth',.04,40);shake=16;showMenu('ended',CFG.end,message)}
+function pause(){if(state==='playing'){keys.clear();pointer.down=false;showMenu('paused','Take a breath.',CFG.pause);pauseButton.textContent='▶';pauseButton.setAttribute('aria-label','Resume')}else if(state==='paused')resume()}
+function resume(){state='playing';document.body.dataset.state=state;overlay.hidden=true;pauseButton.textContent='Ⅱ';pauseButton.setAttribute('aria-label','Pause');last=performance.now()}
+start.onclick=()=>state==='paused'?resume():begin();restart.onclick=begin;pauseButton.onclick=pause;
+document.querySelector('#sound').onclick=e=>{wakeAudio();muted=!muted;e.currentTarget.textContent=muted?'♫̸':'♫';e.currentTarget.setAttribute('aria-label',muted?'Enable sound':'Mute sound');e.currentTarget.setAttribute('aria-pressed',String(muted))};
+function position(e){const r=canvas.getBoundingClientRect();pointer.x=(e.clientX-r.left)/r.width*W;pointer.y=(e.clientY-r.top)/r.height*H;pointer.touch=e.pointerType==='touch';pointer.used=true}
+canvas.addEventListener('pointerdown',e=>{wakeAudio();position(e);pointer.down=true;canvas.setPointerCapture(e.pointerId);if(state==='playing')action('press',e)});
+canvas.addEventListener('pointermove',e=>position(e));
+function release(){pointer.down=false;action('release')}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(e.repeat)return;wakeAudio();if(k==='escape'||k==='p'){pause();return}if(e.target.tagName==='BUTTON'&&(k==='enter'||k===' '))return;if((k==='enter'||k===' ')&&state==='title'){begin();return}if(k==='r'&&ready){begin();return}keys.add(k);if(state==='playing')action(k)});
+addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());action('keyup',e)});
+function blur(){keys.clear();pointer.down=false;if(state==='playing')pause()}addEventListener('blur',blur);document.addEventListener('visibilitychange',()=>{if(document.hidden)blur()});
+function touchButton(id,key){const b=document.querySelector(id);if(!b)return;b.onpointerdown=e=>{e.preventDefault();wakeAudio();b.setPointerCapture(e.pointerId);keys.add(key);if(state==='playing')action(key)};const up=()=>keys.delete(key);b.onpointerup=up;b.onpointercancel=up;b.onlostpointercapture=up}
+function effects(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-dt*2);p.vy*=Math.exp(-dt*2);if(p.life<=0)particles.splice(i,1)}for(let i=floats.length-1;i>=0;i--){floats[i].life-=dt;floats[i].y-=dt*32;if(floats[i].life<=0)floats.splice(i,1)}shake*=Math.exp(-dt*14);flash=Math.max(0,flash-dt*2)}
+function paintEffects(){for(const p of particles){ctx.globalAlpha=clamp(p.life*2,0,1);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size)}ctx.globalAlpha=1;ctx.textAlign='center';ctx.font='bold 18px Arial';for(const p of floats){ctx.globalAlpha=clamp(p.life*2,0,1);ctx.fillStyle=p.color;ctx.fillText(p.text,p.x,p.y)}ctx.globalAlpha=1;const v=ctx.createRadialGradient(W/2,H*.45,H*.25,W/2,H*.5,Math.max(W,H)*.72);v.addColorStop(0,'transparent');v.addColorStop(1,'#020615b0');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);if(flash){ctx.fillStyle=`rgba(255,115,90,${flash*.25})`;ctx.fillRect(0,0,W,H)}}
+let hudTick=0;function frame(t){const dt=Math.min((t-last)/1000||0,.034);last=t;if(ready){if(state==='playing'){clock+=dt;update(dt);effects(dt)}ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#080d1c';ctx.fillRect(0,0,W,H);ctx.save();if(shake&&!reducedMotion)ctx.translate(rand(-shake,shake),rand(-shake,shake));draw();paintEffects();ctx.restore();hudTick+=dt;if(hudTick>.1){hudTick=0;hud()}}requestAnimationFrame(frame)}
+Promise.all(CFG.assets.map(([name,file])=>load(name,file))).then(()=>{ready=true;reset();state='title';document.body.dataset.state=state;start.disabled=false;start.textContent=CFG.cta;hud()}).catch(e=>{headline.textContent='Art could not load.';desc.textContent=e.message+'. Reload to try again.';start.textContent='Reload';start.disabled=false;start.onclick=()=>location.reload()});requestAnimationFrame(frame);
+
+</script></body></html>

@@ -4,14 +4,16 @@ import { activationRequest } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 
 // Any site can ask the OS to launch us. Never forward a URL to a renderer.
-export function attachLinks(cold: boolean, scheme: string): (
+export function attachLinks(cold: boolean, scheme: string, opening?: () => void): (
   runtime: DesktopShellRuntime, win: BrowserWindow, ready: () => boolean,
 ) => void {
+  if (cold) opening?.();
   let pending: "plain" | "open" | undefined = cold ? "open" : undefined;
   const live = new Set<(plain?: boolean) => void>();
   let first = true;
   let last = -Infinity;
   let focus: (plain?: boolean) => void = plain => {
+    if (!plain) opening?.();
     if (plain || !pending) pending = plain ? "plain" : "open";
   };
   if (process.platform === "darwin") app.on("activate", () => focus(true));

@@ -1,0 +1,107 @@
+/* Game Studio showcase tabs: one line of boxed filter chips that scrolls sideways, with
+   previous/next arrows at the end of the row while it overflows (store-style category rail). */
+.om-chip-rail {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+}
+
+.om-chip-rail > .om-chip-rail-track {
+  display: flex;
+  flex: 1;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: none;
+  padding-block: var(--motion-space-2);
+}
+
+.om-chip-rail > .om-chip-rail-track::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-chip-rail > .om-chip-rail-track { scroll-behavior: smooth; }
+}
+
+.om-chip-rail[data-overflow-end]:not([data-overflow-start]) > .om-chip-rail-track {
+  mask-image: linear-gradient(to right, black calc(100% - var(--motion-space-40)), transparent calc(100% - var(--motion-space-2)));
+}
+
+.om-chip-rail[data-overflow-start]:not([data-overflow-end]) > .om-chip-rail-track {
+  mask-image: linear-gradient(to left, black calc(100% - var(--motion-space-40)), transparent calc(100% - var(--motion-space-2)));
+}
+
+.om-chip-rail[data-overflow-start][data-overflow-end] > .om-chip-rail-track {
+  mask-image: linear-gradient(to right, transparent var(--motion-space-2), black var(--motion-space-40), black calc(100% - var(--motion-space-40)), transparent calc(100% - var(--motion-space-2)));
+}
+
+/* Boxed chip: outlined rounded rectangle; the selected one is filled. */
+:root .om-chip-rail > .om-chip-rail-track > button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  height: var(--motion-control);
+  padding: 0 var(--motion-space-14);
+  border: 1px solid color-mix(in srgb, var(--motion-text) 14%, transparent);
+  border-radius: var(--motion-radius-lg);
+  background: transparent;
+  color: color-mix(in srgb, var(--motion-text) 82%, transparent);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out), border-color var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root .om-chip-rail > .om-chip-rail-track > button:hover {
+  border-color: color-mix(in srgb, var(--motion-text) 30%, transparent);
+  background: light-dark(color-mix(in srgb, var(--motion-text) 5%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+}
+
+:root .om-chip-rail > .om-chip-rail-track > button:is([aria-pressed='true'], [aria-selected='true']) {
+  border-color: var(--motion-text);
+  background: var(--motion-text);
+  color: var(--motion-bg);
+}
+
+.om-chip-rail > .om-chip-rail-track > button:focus-visible {
+  outline: 1px solid var(--motion-accent);
+  outline-offset: 2px;
+}
+
+:root .om-chip-rail-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--motion-control);
+  height: var(--motion-control);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: transparent;
+  color: var(--motion-muted);
+  cursor: pointer;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out), background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root .om-chip-rail-arrow svg {
+  display: block;
+}
+
+:root .om-chip-rail-arrow:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+}

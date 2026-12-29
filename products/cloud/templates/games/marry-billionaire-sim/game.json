@@ -1,0 +1,88 @@
+{
+  "id": "marry-billionaire-sim",
+  "title": "Marry a Billionaire",
+  "description": "Guide our heroine through dramatic social makeovers, witty dialogue dilemmas, and hilarious plot twists on her whirlwind quest into high society.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap props, outfits, and dialogue choices inside each comic scene to pass every high-society challenge.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "帮她嫁入豪门",
+      "description": "抖音爆火剧情解谜帮她嫁入豪门：挑选精致穿搭、机智化解豪门考验与奇葩剧情，助女主一路开挂逆袭人生赢家！",
+      "controls": "点击挑选场景道具、穿搭方案或剧情选项，机智过关帮女主成功逆袭。"
+    },
+    "ja": {
+      "title": "彼女を富豪の家に嫁がせよう",
+      "description": "主人公が華やかな社交界へと駆け上がるこの旅の中で、ドラマチックな外見の変化、機知に富んだ会話のジレンマ、そして笑える展開を通じて彼女を導いていきましょう。",
+      "controls": "各コミックシーン内で小道具、衣装、会話の選択肢をタップして、上流社会の様々な挑戦をクリアしましょう。"
+    },
+    "ko": {
+      "title": "그녀를 부자 집안에 시집보내주자",
+      "description": "우리의 여주인공이 화려한 사회적 변신, 재치 넘치는 대화 속의 딜레마, 그리고 유쾌한 전개를 거치며 상류 사회로 향하는 여정을 함께해 보세요.",
+      "controls": "각 코믹 장면에서 소품, 의상, 대사 선택을 탭하여 상류 사회의 각종 도전 과제들을 모두 극복하세요."
+    },
+    "de": {
+      "title": "Heirate einen Milliardär",
+      "description": "Führen Sie unsere Heldin durch dramatische soziale Verwandlungen, witzige Dialoge und urkomische Handlungswendungen auf ihrem rasanten Weg in die High Society.",
+      "controls": "Tippen Sie in jeder Comic-Szene auf Requisiten, Outfits und Dialogoptionen, um jede Herausforderung der High Society zu meistern."
+    },
+    "fr": {
+      "title": "Épouse un milliardaire",
+      "description": "Guidez notre héroïne à travers des transformations sociales spectaculaires, des dilemmes de dialogue espiègles et des retournements de situation hilarants, dans sa quête effrénée pour pénétrer dans la haute société.",
+      "controls": "Cliquez sur les accessoires, les tenues et les options de dialogue dans chaque scène de bande dessinée pour relever chaque défi de la haute société."
+    },
+    "ru": {
+      "title": "Замуж за миллиардером",
+      "description": "Помогите нашей героине пройти через драматические изменения в социальном статусе, остроумные диалоги и смешные повороты сюжета в её стремлении попасть в высшее общество.",
+      "controls": "Нажимайте на предметы, наряды и варианты диалогов в каждой сцене комикса, чтобы преодолеть все испытания высшего общества."
+    },
+    "es": {
+      "title": "Cásate con un multimillonario",
+      "description": "Guía a nuestra heroína a través de drásticos cambios en su imagen social, dilemas de diálogo ingeniosos y giros argumentales divertidísimos en su apasionada búsqueda de un lugar en la alta sociedad.",
+      "controls": "Haz clic en los objetos, atuendos y opciones de diálogo dentro de cada escena cómica para superar con éxito cada desafío de la alta sociedad."
+    },
+    "pt-br": {
+      "title": "Case com um bilionário",
+      "description": "Guie nossa heroína através de transformações sociais dramáticas, dilemas de diálogos espirituosos e reviravoltas cômicas em sua jornada alvoroçada em direção à alta sociedade.",
+      "controls": "Clique para selecionar objetos de cena, opções de vestuário ou escolhas de diálogo em cada cena cômica para superar todos os desafios da alta sociedade."
+    },
+    "it": {
+      "title": "Sposa un miliardario",
+      "description": "Guida la nostra eroina attraverso trasformazioni sociali drammatiche, dilemmi derivanti da dialoghi spiritosi e colpi di scena esilaranti, nel suo viaggio travolgente verso l’alta società.",
+      "controls": "Tocca gli oggetti, gli abiti e le opzioni di dialogo presenti in ogni scena del fumetto per superare con successo ogni sfida legata al mondo della alta società."
+    },
+    "tr": {
+      "title": "Bir Milyarderle Evlen",
+      "description": "Kahramanımızı, yüksek sosyete dünyasına yönelik bu fırtınalı yolculuğunda, dramatik sosyal değişimler, esprili diyaloglar ve komik olay örgüleri eşliğinde rehberlik edin.",
+      "controls": "Her çizgi roman sahnesinde yer alan eşyaları, kıyafetleri ve diyalog seçeneklerini tıklayarak üst sınıf toplumunun tüm zorluklarını aşın."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

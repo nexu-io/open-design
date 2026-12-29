@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d1a">
+  <title>Plinko Idle</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main class="machine" data-phase="title">
+    <header class="masthead">
+      <div class="wordmark"><span class="brand-mark" aria-hidden="true"></span> PLINKO <span>WORKSHOP</span></div>
+    </header>
+    <div class="layout">
+      <section class="intro">
+        <h1>Plinko<br><em>Idle<span>.</span></em></h1>
+        <p class="lede">Drop marbles, collect gold, and build a machine that keeps earning.</p>
+        <div class="stage-picker">
+          <div class="stage-caption"><span>SELECT STAGE</span><span id="stage-count"></span></div>
+          <div class="stage-stepper">
+            <button id="previous" type="button" aria-label="Previous stage">‹</button>
+            <label class="stage-label"><span id="stage-name" aria-hidden="true"></span><select id="stage-select" aria-label="Select stage"></select></label>
+            <button id="next" type="button" aria-label="Next stage">›</button>
+          </div>
+        </div>
+        <button class="primary" id="play" type="button"><span>Play</span><span aria-hidden="true">→</span></button>
+      </section>
+      <section class="console" hidden>
+        <div class="run-heading"><div><p class="eyebrow"><i></i> <span id="run-stage"></span></p><h2 id="run-name"></h2></div><button class="quiet" id="pause" type="button">Pause</button></div>
+        <div class="metrics">
+          <div><span>GOLD</span><strong id="gold">0</strong></div>
+          <div><span>STAGE EARNINGS</span><strong id="progress-label">0</strong></div>
+        </div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Stage earnings" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+        <button class="primary" id="drop" type="button"><span>Drop marble</span><span aria-hidden="true">↓</span></button>
+        <div class="improve"><h3>Upgrades</h3><span id="prestige-label"></span></div>
+        <div class="upgrades" id="upgrades"></div>
+        <button class="achievement" id="achievements" type="button"><span>Achievements <b id="medals"></b></span><span aria-hidden="true">›</span></button>
+      </section>
+      <section class="cabinet" aria-label="Plinko board">
+        <div class="cabinet-heading"><span><i></i> <span id="board-stage"></span></span><span id="board-status">DEMO RUNNING</span></div>
+        <div class="board" id="board"></div>
+        <div class="cabinet-footer"><span id="board-hint">PRACTICE BOARD</span><span>BUCKET PAYOUTS</span></div>
+      </section>
+    </div>
+    <footer class="footer"><span id="keyboard-hint"></span><button id="sound" type="button" aria-pressed="true">Sound on</button></footer>
+  </main>
+  <dialog id="overlay" aria-labelledby="panel-title" aria-describedby="panel-summary">
+    <div class="dialog-top"><p class="eyebrow"><i></i> PLINKO WORKSHOP</p><button id="close-panel" class="quiet" type="button" aria-label="Close panel">×</button></div>
+    <h2 id="panel-title"></h2>
+    <p id="panel-summary"></p>
+    <ul id="achievement-list" hidden></ul>
+    <div id="panel-actions"></div>
+  </dialog>
+  <div id="announcement" role="status"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

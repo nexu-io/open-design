@@ -1,0 +1,19 @@
+# @title: Industrial Barrel
+# @desc: A rolled steel drum with a bulging body, stacking rims, filler caps and a painted hazard band.
+# @movable:
+# @param drum_r = 0.43 | 0.32..0.62 | Drum radius (m)
+drum_r = 0.43
+
+drum = revolve([(drum_r * 0.89, 0.05), (drum_r, 0.18), (drum_r * 1.03, 0.53), (drum_r, 0.88), (drum_r * 0.89, 1.02)], segs=24)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+rims = (pipe(drum_r * 1.035, drum_r * 0.88, 0.09) | move(0, 0, 0.045))
+  | add(pipe(drum_r * 1.035, drum_r * 0.88, 0.09) | move(0, 0, 1.019))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+stiffeners = (pipe(drum_r * 1.075, drum_r * 0.96, 0.045) | move(0, 0, 0.26))
+  | add(pipe(drum_r * 1.075, drum_r * 0.96, 0.045) | move(0, 0, 0.78))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+hazard_band = pipe(drum_r * 1.037, drum_r * 1.015, 0.13) | move(0, 0, 0.52)
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+filler_caps = (cyl(0.075, 0.045, segs=8, axis=z) | move(drum_r * 0.45, 0, 1.038))
+  | add(cyl(0.046, 0.037, segs=8, axis=z) | move(-drum_r * 0.55, 0, 1.038))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)

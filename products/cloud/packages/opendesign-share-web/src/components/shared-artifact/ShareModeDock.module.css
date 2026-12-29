@@ -1,0 +1,92 @@
+/* Board Chain-2 V1 「模式入口」: canvas-bottom dock, measured 18px from the
+   bottom edge and horizontally centred over the artifact. */
+.dock {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 18px;
+  max-width: calc(100% - 24px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 3px 4px;
+  border-radius: 12px;
+  background: #fdfefe;
+  border: 1px solid #e2e5df;
+  box-shadow: 0 2px 6px #1820160d, 0 1px 2px #18201608;
+  font-family: "Albert Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+  white-space: nowrap;
+}
+.segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--share-color-subtle);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.segment svg {
+  /* Icons carry their own fill/stroke (icons.tsx): browse is outline,
+     comment is filled, matching the design source exactly. */
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+.segment[aria-pressed="true"] {
+  background: #e8f5de;
+  color: #365b29;
+}
+.segment:disabled {
+  /* Board `.dock span.off`: a segment that cannot be taken reads dimmed. */
+  opacity: 0.45;
+  cursor: default;
+}
+.commentSegment {
+  position: relative;
+  display: inline-flex;
+}
+.tooltip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #292929;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  box-shadow: 0 2px 8px #00000014;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tooltip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -4px;
+  border: 4px solid transparent;
+  border-top-color: #292929;
+}
+.commentSegment:has(button[data-tooltip-trigger]:hover) .tooltip,
+.commentSegment:has(button[data-tooltip-trigger]:focus) .tooltip {
+  opacity: 1;
+  visibility: visible;
+}

@@ -1,0 +1,89 @@
+{
+  "id": "chill-puzzle-300",
+  "title": "300 Relax Puzzles",
+  "description": "Unwind with a huge collection of crisp tactile puzzle stages—slide directional blocks, untangle neat geometric paths, and pop clean clears at your own pace.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unobstructed arrows and pieces to clear the board step by step across hundreds of handcrafted stages.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "全面解压 300 关",
+      "description": "300 关海量轻解压消除合集：每一关都是精致清爽的几何逻辑谜题，顺着方向逐一弹出清空，随时随地放空大脑。",
+      "controls": "点击无阻挡的方向块依次移出棋盘，按顺序拆解所有关卡布局。"
+    },
+    "ja": {
+      "title": "300関クリア完全攻略",
+      "description": "300もの爽快で手触りの良いパズルステージが揃ったコレクションでリラックスしましょう。方向性のあるブロックをスライドさせたり、整然とした幾何学的パターンを解きほぐしたり、自分のペースでスッキリとクリアしていきましょう。",
+      "controls": "何百もの手作りされたステージを順を追って進みながら、障害のない矢印やパーツをタップしてボードをクリアしていきましょう。"
+    },
+    "ko": {
+      "title": "300개의 퍼즐을 모두 풀어보세요",
+      "description": "수많은 신선하고 상쾌한 기하학적 퍼즐 스테이지들과 함께 긴장을 풀어보세요. 방향키를 조작해 블록들을 움직이고, 깔끔하고 정교한 기하학적 경로를 만들어내며, 자신만의 속도로 스테이지들을 클리어해 나가세요.",
+      "controls": "수백 개의 수작업으로 제작된 스테이지를 거치며, 막힘 없는 방향키와 게임 조각들을 클릭하여 단계별로 보드를 정리해 나가세요."
+    },
+    "de": {
+      "title": "300 vollständige Entpackung",
+      "description": "Entspannen Sie sich mit einer riesigen Sammlung an knackigen, taktilen Logikrätseln – schieben Sie Richtungsblöcke hin und her, entwirren Sie ordentliche geometrische Pfade und lösen Sie die Rätsel in Ihrem eigenen Tempo.",
+      "controls": "Tippen Sie auf unblockierte Pfeile und Teile, um schrittweise über Hunderte handgefertigter Level den Spielbrett zu räumen."
+    },
+    "fr": {
+      "title": "Décompression complète de 300 défis",
+      "description": "Détendez-vous avec une vaste collection de niveaux de puzzles tactiles et agréables à utiliser : faites glisser les blocs dans la bonne direction, déroulez les chemins géométriques avec soin et éliminez tous les obstacles à votre rythme.",
+      "controls": "Cliquez sur les flèches et les pièces sans obstacle pour vider progressivement le plateau, en résolvant dans l’ordre les centaines de niveaux conçus avec soin."
+    },
+    "ru": {
+      "title": "Полное решение 300 задач",
+      "description": "Расслабьтесь с помощью огромной коллекции легких и приятных на ощупь геометрических головоломок: перемещайте блоки в нужном направлении, распутывайте аккуратные геометрические пути и очищайте экран в своем собственном темпе.",
+      "controls": "Нажимайте на непрепятствующие стрелки и элементы, чтобы постепенно очищать игровую доску на сотнях вручную созданных уровней."
+    },
+    "es": {
+      "title": "Descomprimiendo al máximo: 300 Puzzles",
+      "description": "Relájese con una enorme colección de desafíos lógicos y táctiles: deslice bloques en la dirección adecuada, desenrede patrones geométricos ordenados y resuelva cada nivel a su propio ritmo.",
+      "controls": "Haz clic en las flechas y piezas que no estén bloqueadas para despejar el tablero paso a paso a lo largo de cientos de niveles elaborados artesanalmente."
+    },
+    "pt-br": {
+      "title": "Descompacte Totalmente 300 Jogos",
+      "description": "Relaxe com uma enorme coleção de quebra-cabeças táteis e agradáveis ao toque: deslize blocos na direção correta, desenrole caminhos geométricos ordenados e elimine os obstáculos no seu próprio ritmo.",
+      "controls": "Clique nas setas e peças desobstruídas para limpar o tabuleiro, passo a passo, ao longo de centenas de fases feitas à mão."
+    },
+    "it": {
+      "title": "300 Puzzles Rilassanti",
+      "description": "Rilassati con una vasta collezione di puzzle tattili e divertenti: sposta i blocchi nella direzione giusta, risolvi percorsi geometrici ordinati e elimina tutti gli ostacoli al tuo ritmo.",
+      "controls": "Tocca le frecce e i pezzi non ostacolati per liberare gradualmente il tabellone, passo dopo passo, attraverso centinaia di livelli realizzati a mano."
+    },
+    "tr": {
+      "title": "Kapsamlı Çözümleme 300 Bölüm",
+      "description": "Hafif ve ferahlatıcı geometrik bulmaca seviyelerinin geniş koleksiyonuyla rahatlayın: Yön bloklarını yerlerine kaydırın, düzenli geometrik yolları çözün ve tüm seviyeleri kendi hızınızda temizleyin.",
+      "controls": "Yüzlerce el yapımı seviyede, engelsiz okları ve parçaları tıklayarak tahtayı adım adım temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

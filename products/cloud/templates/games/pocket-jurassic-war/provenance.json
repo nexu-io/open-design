@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pocket-jurassic-war",
+    "title": "Pocket Jurassic Clash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a5c27b6e6f80070fae3db6d8c130e5e2da109429bbe1c4843eb0f5b2cc9a5fc3"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2a6f5e3708c736d1c9a8b030bb735faaf4b441f82620c1e725478482df74c6a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2deb7fe3d4bc87f47e0dfc04d39b3f50e3ad17b4f73c1710374555083cb8e779"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f737d06270a339f1246a0dbd16188d27e2c38f00cb894ac6a91b1dc36abc01b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bdfeee1abf81cbfcd7ff2d0a69ab9a61195ea9709b852e406512320ad9277694"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9cb8b2ae03c86a80abc365146a53a69620ec6022b61abbea63a84f2fddc858a1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "179375a0c47f39d6f9d59710be2c8128553ee36f17e944ae7394e2f6d366864f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d713b2ea46a39919ade980b6071620892b74db586f78ba1f69ed62d000783c21"
+    }
+  ]
+}

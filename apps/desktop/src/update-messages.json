@@ -1,4 +1,8 @@
 {
+  "missing": {
+    "zh": "服务器上暂时找不到更新清单或安装包。你可以继续使用当前版本，稍后再试。",
+    "en": "The update manifest or package is missing from the server. Keep using this version and try again later."
+  },
   "expired": {
     "zh": "更新有效期不足，未安装。请稍后重新检查。",
     "en": "Too little time remains to install this update. Check again later."
@@ -20,6 +24,10 @@
   "withdrawn": {
     "zh": "此更新已不可用。你可以继续使用当前版本。",
     "en": "This update is no longer available. You can keep using your current version."
+  },
+  "launch": {
+    "zh": "更新没有启动。请稍后重试。",
+    "en": "The update did not start. Try again later."
   },
   "paused": {
     "zh": "更新已暂停。请保存未发送的内容和更改，等待进行中的操作完成后再试。",
@@ -54,8 +62,8 @@
     "en": "Could not download the update. Check your network connection and try again later."
   },
   "verification": {
-    "zh": "无法验证更新，已停止安装。请重新检查更新。如果仍无法验证，请联系支持。",
-    "en": "The update could not be verified. Check for updates again. If verification still fails, contact support."
+    "zh": "无法验证更新内容或签名，已停止安装。请重新检查更新。如果仍无法验证，请联系支持。",
+    "en": "The update or its signature could not be verified. Check for updates again. If verification still fails, contact support."
   },
   "reinstall": {
     "zh": "此版本无法在应用内更新。请重新下载安装包并安装。",
@@ -64,5 +72,29 @@
   "other": {
     "zh": "检查更新失败。请稍后重试。如果仍然失败，请联系支持。",
     "en": "Update check failed. Try again later. If the problem continues, contact support."
+  },
+  "startup": {
+    "zh": {
+      "title": "需要更新",
+      "update": "更新并重启",
+      "diagnostics": "导出诊断信息",
+      "quit": "退出",
+      "updating": "正在更新…",
+      "detail": "请安装此版本后再打开 Studio。本机草稿会保留在这台设备上。",
+      "failed": "无法导出诊断信息。请选择新文件并检查剩余空间。",
+      "next": "下次启动时需要更新。你可以先完成当前工作。",
+      "prepare": "无法准备更新。你可以继续使用当前版本。"
+    },
+    "en": {
+      "title": "Update required",
+      "update": "Update and restart",
+      "diagnostics": "Export diagnostics",
+      "quit": "Quit",
+      "updating": "Updating…",
+      "detail": "Install this version to open Studio. Your local drafts will stay on this device.",
+      "failed": "Could not export diagnostics. Choose a new file and check the available space.",
+      "next": "This update will be required at the next launch. You can finish your work first.",
+      "prepare": "Could not prepare the update. You can keep using this version."
+    }
   }
 }

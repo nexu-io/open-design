@@ -1,0 +1,49 @@
+{
+ "id": "sea",
+ "name": "深海寻宝",
+ "text": {
+  "title": "深海寻宝",
+  "intro": "瞄准摇摆的机械爪，点击屏幕或按空格键抓起金币堆和珍珠！抓到礁石时可按 <b>E</b> 或右下角鱼雷炸掉。",
+  "start": "开始下潜",
+  "hudMoney": "财宝",
+  "bomb": "鱼雷",
+  "bombEmoji": "💣",
+  "loseTitle": "🫧 氧气用完了！",
+  "shopDyn": [
+   "💣 鱼雷 +1",
+   "抓到礁石时一键炸掉省时间"
+  ],
+  "shopStr": [
+   "⚙️ 强力绞盘",
+   "下一关拉取重物速度翻倍"
+  ],
+  "shopClo": [
+   "🐚 幸运贝壳",
+   "神秘宝箱必出高额金币或鱼雷"
+  ],
+  "shopDia": [
+   "✨ 珍珠抛光布",
+   "下一关所有珍珠价值升至 $900"
+  ]
+ },
+ "css": {
+  "page": "#06222b",
+  "card-top": "#0f4c5c",
+  "card-bottom": "#082b36",
+  "accent": "#ffd23f",
+  "title": "#ffe27a",
+  "title-shadow": "#06323d",
+  "card-text": "#eafcff",
+  "body-text": "#cfeef2",
+  "hud-bg": "rgba(4,30,38,.85)"
+ },
+ "color": {
+  "ropeDark": "#0b2f3a",
+  "ropeLight": "#ffd23f",
+  "hudBg": "rgba(4,30,38,0.8)",
+  "hudLine": "#ffd23f",
+  "hudLabel": "#bfe9ef",
+  "hudValue": "#ffe27a",
+  "floatStroke": "#06323d"
+ }
+}

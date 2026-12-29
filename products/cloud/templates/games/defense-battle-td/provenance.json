@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "defense-battle-td",
+    "title": "Defense Battle TD"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ea49bb3c119be652a64a4d96c24657e7b643dc31f231b8df0067aadcae36e735"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b6eef3cc2c69ee578af622170b8aef294659fe8d3e2631f58060c38ad4a82c97"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9fcf04ba00bb497f13fafe5708f788ed72a491bf6b5efb4c72fcb302e2ca7385"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7217635b8322721f5716a023b14812161bd104cc80ab856d3f03cd20a55a40b5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f6810800cbe2dc867da7870569a24fd8ec0e323a4f7e99f2d7e84d375fd5a10b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ec9d60e5b74c1bbb32ad488e76abe809a60fcbd136139e1cc8635fa0d31bacdf"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbdd1ba256aeecbd87d1b511e7a2efc83cd4cf873f9bf89f60f3e94ee7d5f3cb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd1e22916c44d78d44c03c2d8a2693f6342ffada84683f57ca8489f212e206a4"
+    }
+  ]
+}

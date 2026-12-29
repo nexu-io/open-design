@@ -1,0 +1,80 @@
+{
+  "id": "slime-rampage-td",
+  "title": "Slime Rampage",
+  "description": "Stand your ground against cheeky bouncing slime swarms—upgrade rapid turrets and chain elemental blasts to clear the field.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag or tap to aim and fire at incoming slime waves, collect dropped coins, and upgrade firepower between rounds.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "史莱姆太嚣张",
+      "description": "搞怪爽快史莱姆大作战：迎击一波波嚣张弹跳的史莱姆军团，收集金币升级火力全屏轰爆史莱姆。",
+      "controls": "滑动或点击瞄准射击袭来的史莱姆，拾取掉落金币升级武器与技能。"
+    },
+    "ja": {
+      "title": "スライム大暴走バトル",
+      "description": "生意気に跳ね回るスライムの大群を迎撃せよ！コインを稼いで砲台と属性攻撃をどんどん強化し、画面ごと吹き飛ばそう。",
+      "controls": "ドラッグやタップで迫るスライムを狙い撃ちし、ドロップコインで火力とスキルをパワーアップしよう。"
+    },
+    "ko": {
+      "title": "슬라임 대난동 디펜스",
+      "description": "통통 튀며 몰려오는 장난꾸러기 슬라임 무리를 막아내세요! 코인을 모아 포탑과 원소 화력을 강화해 전장을 쓸어버리세요.",
+      "controls": "드래그나 탭으로 다가오는 슬라임을 조준 사격하고 골드를 모아 라운드마다 무기를 업그레이드하세요."
+    },
+    "es": {
+      "title": "Furia de Slimes",
+      "description": "Resiste ante traviesas oleadas de slimes saltarines: mejora torretas rápidas y encadena disparos elementales para despejar el campo.",
+      "controls": "Arrastra o toca para apuntar y disparar a los slimes entrantes, recoge monedas y mejora tu potencia de fuego."
+    },
+    "fr": {
+      "title": "Déferlante de Slimes",
+      "description": "Tenez tête à des nuées de slimes bondissants : améliorez vos tourelles rapides et enchaînez des tirs élémentaires pour vider le terrain.",
+      "controls": "Glissez ou touchez pour viser et tirer sur les slimes, ramassez les pièces et renforcez votre arsenal."
+    },
+    "de": {
+      "title": "Schleim-Randale",
+      "description": "Behaupte dich gegen freche hüpfende Schleimschwärme – verbessere Schnellfeuertürme und verkette Elementarschüsse, um das Feld zu räumen.",
+      "controls": "Ziehe oder tippe zum Zielen und Feuern auf anrückende Schleime, sammle Münzen und rüste deine Feuerkraft auf."
+    },
+    "pt-br": {
+      "title": "Fúria dos Slimes",
+      "description": "Enfrente enxames travessos de slimes saltitantes: melhore torres rápidas e dispare rajadas elementais para limpar o campo.",
+      "controls": "Arraste ou toque para mirar e atirar nos slimes, colete moedas e melhore seu poder de fogo entre rodadas."
+    },
+    "ru": {
+      "title": "Нашествие Слаймов",
+      "description": "Дайте отпор наглым прыгающим полчищам слаймов: улучшайте скорострельные пушки и обрушивайте стихийные залпы на врагов.",
+      "controls": "Наводитесь и стреляйте по волнам слаймов, собирайте монеты и усиливайте оружие между раундами."
+    },
+    "it": {
+      "title": "Furia degli Slime",
+      "description": "Resisti a sciami di slime rimbalzanti: potenzia torrette rapide e scatena raffiche elementali per ripulire il campo di battaglia.",
+      "controls": "Trascina o tocca per mirare e sparare agli slime in arrivo, raccogli monete e potenzia le armi tra i round."
+    },
+    "tr": {
+      "title": "Slime Taşkını",
+      "description": "Yaramaz zıplayan slime sürülerine karşı durun; hızlı taretleri geliştirin ve alanı temizlemek için element patlamaları zincirleyin.",
+      "controls": "Gelen slime dalgalarına nişan alıp ateş etmek için dokunun veya sürükleyin, altınlarla ateş gücünüzü yükseltin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

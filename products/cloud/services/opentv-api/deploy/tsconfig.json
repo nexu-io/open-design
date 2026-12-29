@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.server.json",
+  "compilerOptions": {
+    "rootDir": "../../..",
+    "outDir": "../dist",
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "../server/cloud/**/*.ts",
+    "../server/db/**/*.ts",
+    "../../../packages/opentv-contracts/**/*.ts",
+    "../../../packages/opentv-shared/**/*.ts"
+  ]
+}

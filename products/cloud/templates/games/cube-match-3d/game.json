@@ -1,0 +1,80 @@
+{
+  "id": "cube-match-3d",
+  "title": "Cube Match 3D",
+  "description": "Rotate a layered 3D cube stack and pick three matching tiles into your tray to clear every face before the slots fill up.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to spin the 3D cube structure and tap exposed matching tiles to group triples and clear the board.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 立体方块三消",
+      "description": "超上头 3D 立体羊了个羊方块消除：360 度旋转魔方堆叠体，精准找出三个相同立体方块凑消清盘！",
+      "controls": "拖动旋转 3D 方块堆，点击表面可拾取的相同方块凑齐三个自动消除。"
+    },
+    "ja": {
+      "title": "キューブマッチ 3D",
+      "description": "立体3Dキューブを360度くるくる回して、同じ絵柄のブロックを3つ揃えて消していく中毒性抜群の立体三消パズル。",
+      "controls": "ドラッグで3Dキューブを回転させ、表面の同じブロックを3つタップして次々消し去ろう。"
+    },
+    "ko": {
+      "title": "큐브 매치 3D",
+      "description": "입체 3D 큐브 더미를 360도 돌려가며 같은 모양 블록 3개를 트레이에 모아 슬롯이 차기 전에 모두 없애세요.",
+      "controls": "드래그로 3D 큐브를 회전시키고 드러난 같은 블록을 탭해 3개씩 매치하세요."
+    },
+    "es": {
+      "title": "Cubo Match 3D",
+      "description": "Gira una pila de cubos 3D por capas y reúne tres fichas iguales en tu bandeja para despejar todas las caras antes de quedarte sin espacio.",
+      "controls": "Arrastra para rotar la figura 3D y toca fichas libres idénticas para formar tríos y despejar el tablero."
+    },
+    "fr": {
+      "title": "Cube Match 3D",
+      "description": "Faites pivoter un cube 3D à plusieurs couches et rassemblez trois tuiles identiques dans votre barre pour vider chaque face avant qu'elle ne déborde.",
+      "controls": "Glissez pour tourner le cube 3D et touchez trois tuiles accessibles identiques pour les éliminer."
+    },
+    "de": {
+      "title": "3D-Würfel-Dreiermatch",
+      "description": "Drehe einen mehrschichtigen 3D-Würfelstapel und wähle drei gleiche Spielsteine in deine Ablage, um jede Seite rechtzeitig abzuräumen.",
+      "controls": "Ziehe zum Drehen des 3D-Würfels und tippe auf freie gleiche Spielsteine, um Dreiergruppen aufzulösen."
+    },
+    "pt-br": {
+      "title": "Cubo Match 3D",
+      "description": "Gire uma pilha de cubos 3D em camadas e junte três peças iguais na bandeja para limpar todas as faces antes de lotar os espaços.",
+      "controls": "Arraste para girar o cubo 3D e toque em peças livres iguais para formar trios e limpar o tabuleiro."
+    },
+    "ru": {
+      "title": "3D Куб: Три в Ряд",
+      "description": "Вращайте объёмный 3D-куб из плиток и собирайте по три одинаковых элемента на панели, чтобы очистить все слои до заполнения ячеек.",
+      "controls": "Проводите пальцем для вращения 3D-куба и нажимайте на открытые одинаковые плитки для тройного совпадения."
+    },
+    "it": {
+      "title": "Cubo Match 3D",
+      "description": "Ruota una pila di cubi 3D a strati e raccogli tre tessere uguali nel vassoio per ripulire ogni faccia prima che gli slot si riempiano.",
+      "controls": "Trascina per ruotare il cubo 3D e tocca le tessere esposte identiche per eliminare tris."
+    },
+    "tr": {
+      "title": "3D Küp Eşleştirme",
+      "description": "Katmanlı 3D küp yığınını çevirin ve yuvalar dolmadan her yüzeyi temizlemek için üç aynı taşı tepsinize toplayın.",
+      "controls": "3D küpü döndürmek için sürükleyin, üçlü eşleştirip temizlemek için açık aynı taşlara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-3d"
+  ],
+  "genreId": "puzzle"
+}

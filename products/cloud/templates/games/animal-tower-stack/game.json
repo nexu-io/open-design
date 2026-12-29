@@ -1,0 +1,87 @@
+{
+  "id": "animal-tower-stack",
+  "title": "Animal Tower Stack",
+  "description": "Balance quirky elephants, pandas, and giraffes one atop another in charming physics stacking—keep your swaying animal pyramid upright to set sky-high records.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Position and rotate each cute animal overhead, then release gently to balance it atop your towering stack.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "动物叠高楼",
+      "description": "治愈魔性物理堆叠动物叠高楼：把圆滚滚的大象、熊猫和长颈鹿一只只稳稳叠上高空，考验重心平衡笑料十足！",
+      "controls": "调整上方可爱小动物的落点位置与角度，松手稳稳叠在动物高塔上不倒塌。"
+    },
+    "ja": {
+      "title": "動物たちの高層ビル",
+      "description": "個性的なゾウ、パンダ、キリンを一つずつ積み上げて、魅力的な物理パズルを楽しもう。揺れ動く動物のピラミッドを倒さずに、空高くの記録を更新してみて！",
+      "controls": "頭上にある可愛い動物たちをそれぞれ位置や角度を調整した後、そっと手を離して高い塔の上で安定して積み上がるようにしてください。"
+    },
+    "ko": {
+      "title": "동물 쌓기 타워",
+      "description": "기이한 대형 코끼리, 판다, 기린들을 하나씩 쌓아 올려 매력적인 물리학적 쌓기 놀이를 즐기세요. 흔들리지 않는 동물 피라미드를 유지하여 엄청난 높이의 기록을 세워보세요!",
+      "controls": "각각의 귀여운 동물들을 위쪽에 위치시키고 각도를 조절한 뒤, 부드럽게 놓아주면 웅장한 동물 타워 꼭대기에 안정적으로 쌓일 거예요."
+    },
+    "de": {
+      "title": "Tierstapel",
+      "description": "Balancieren Sie lustige Elefanten, Pandas und Giraffen übereinander in diesem charmanten Physikspiel – halten Sie Ihre schwankende Tierpyramide aufrecht, um rekordverdächtige Höhen zu erreichen!",
+      "controls": "Positionieren und drehen Sie jedes niedliche Tier über Ihrem Kopf, dann lassen Sie es vorsichtig los, damit es sich auf Ihrer gewaltigen Steinpyramide stabil absetzt."
+    },
+    "fr": {
+      "title": "Tour d’animaux",
+      "description": "Équilibrez des éléphants, des pandas et des girafes originaux les uns sur les autres dans ce jeu de stackage physique amusant : maintenez votre pyramide d'animaux bien stable pour établir des records incroyables.",
+      "controls": "Positionnez et faites tourner chaque animal mignon au-dessus de votre main, puis relâchez-le délicatement pour qu’il se stabilise en haut de votre pile imposante."
+    },
+    "ru": {
+      "title": "Башня из зверят",
+      "description": "Устойчиво выкладывайте круглых слонов, панд и жираф одного на другого в этой забавной игре по принципам физики – сохраняйте равновесие пирамиды из животных, чтобы установить рекорды высоты!",
+      "controls": "Регулируйте положение и угол наклона каждого милого зверька, затем аккуратно отпустите его, чтобы он устойчиво установился на вершине вашей возвышающейся стопки."
+    },
+    "es": {
+      "title": "Torre de animales",
+      "description": "Equilibra elefantes, pandas y jirafas de formas peculiares una encima de la otra en este divertido juego de física: mantén erguida tu pirámide de animales para establecer récords increíbles.",
+      "controls": "Posiciona y gira cada lindo animal encima de la pila; luego suéltalo suavemente para que se asiente equilibradamente en la cima de tu imponente estructura."
+    },
+    "pt-br": {
+      "title": "Torre de animais",
+      "description": "Equilibre elefantes, pandas e girafas peculiares um em cima do outro nessa divertida sequência de física: mantenha sua pirâmide de animais estável para bater recordes incríveis!",
+      "controls": "Posicione e gire cada animal fofo acima da cabeça, depois solte suavemente para que ele fique equilibrado no topo da sua imponente pilha."
+    },
+    "it": {
+      "title": "Torre di animali",
+      "description": "Metti in equilibrio elefanti, panda e giraffe uno sopra l’altro in questo divertente gioco di stacking basato sulla fisica: mantieni dritta la tua piramide di animali ondeggiante per stabilire record davvero impensabili!",
+      "controls": "Posiziona e ruota ogni adorabile animale sopra la testa, poi lascialo andare delicatamente in modo che si appoggi in equilibrio sulla tua imponente torre di animali."
+    },
+    "tr": {
+      "title": "Hayvan Kulesi",
+      "description": "Tuhaf görünümlü filleri, pandaları ve zürafeleri birbiri üzerine yerleştirerek eğlenceli bir fizik oyunu oynayın; sallanan hayvan piramidinizi dik tutarak rekorlar kırmaya çalışın!",
+      "controls": "Her sevimli hayvanı üst kısımda uygun konuma getirip döndürün; ardından hafifçe bırakarak yüksek hayvan kulesinin en üstüne düşmeden yerleştirin."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

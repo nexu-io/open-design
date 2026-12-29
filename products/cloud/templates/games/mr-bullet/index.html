@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mr Bullet, a playable HTML5 game template.">
+  <title>Mr Bullet</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Mr Bullet">
+    <div id="screen">
+      <canvas id="arena" width="1280" height="720" tabindex="0"
+        aria-label="Ricochet puzzle board" aria-describedby="controls"></canvas>
+      <header class="hud" id="hud" hidden>
+        <button id="pause" class="icon" type="button" aria-label="Pause" title="Pause">Ⅱ</button>
+        <div class="hud-stage"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+        <div class="readout"><span>ORBS</span><strong id="ammo"></strong></div>
+        <div class="readout"><span>CELLS</span><strong id="cells"></strong></div>
+        <div class="readout score"><span>SCORE</span><strong id="score"></strong></div>
+      </header>
+      <div id="controls" class="instructions" hidden></div>
+
+      <section id="title-panel" class="overlay title-panel" aria-labelledby="title">
+        <div class="strap"><b></b> RICOCHET ARCADE</div>
+        <h1 id="title">MR<br><em>BULLET</em></h1>
+        <p>Bank a light orb off the rails.<br>Power every cell on the board.</p>
+        <div class="title-actions">
+          <button class="primary" id="play" type="button">Play <span aria-hidden="true">→</span></button>
+          <div class="stage-picker">
+            <label for="stage-select">SELECT STAGE</label>
+            <select id="stage-select"></select>
+          </div>
+        </div>
+      </section>
+
+      <section id="dialog" class="overlay result-panel" aria-labelledby="result-title" hidden>
+        <div class="strap"><b></b><span id="result-kicker"></span></div>
+        <h2 id="result-title"></h2>
+        <p id="result-body"></p>
+        <div class="result-actions">
+          <button class="primary" id="continue" type="button"></button>
+          <button id="retry" type="button" hidden>Retry stage</button>
+          <button id="menu" type="button">Stage select</button>
+        </div>
+      </section>
+
+      <button id="sound" type="button" aria-pressed="true" title="Toggle sound">Sound on</button>
+      <div id="announcement" class="sr-only" role="status"></div>
+    </div>
+  </main>
+</body>
+</html>

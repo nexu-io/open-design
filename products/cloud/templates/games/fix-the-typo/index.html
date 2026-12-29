@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101f1d">
+  <title>Fix the Typo · 纠正错别字</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="stage" aria-label="Fix the Typo · 纠正错别字">
+    <canvas id="desk" aria-label="校对稿纸。方向键选择汉字，回车或空格确认。" aria-describedby="passage"></canvas>
+    <header class="mast">
+      <span class="mark" aria-hidden="true"></span>
+      <span>TYPE DESK<small>校对编辑部</small></span>
+    </header>
+    <section id="title" class="view" aria-labelledby="title-heading">
+      <div class="intro">
+        <p class="edition"><span></span> THE PROOFREADING CLUB</p>
+        <h1 id="title-heading" lang="en">Fix the<br>Typo<span>.</span></h1>
+        <p class="subtitle">纠正错别字 <span></span> 今天你来审稿</p>
+      </div>
+      <div class="entry">
+        <div class="selectors">
+          <label>选择稿件<select id="level" aria-label="选择稿件"></select></label>
+          <label>模式<select id="mode" aria-label="模式"></select></label>
+        </div>
+        <button id="play" class="action"><span>开始校对 <small lang="en">PLAY</small></span><span class="arrow" aria-hidden="true"></span></button>
+        <p>点出文中的错字，系统会自动改正。</p>
+      </div>
+    </section>
+    <section id="play-ui" class="view" aria-label="校对工具" hidden>
+      <div class="tools">
+        <button id="pause">暂停</button>
+        <button id="sound" aria-pressed="false">静音</button>
+      </div>
+    </section>
+    <section id="dialog" class="view shade" aria-labelledby="dialog-title" tabindex="-1" hidden>
+      <div class="result">
+        <p id="dialog-label" class="edition"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-summary"></p>
+        <p id="review" hidden></p>
+        <button id="continue" class="action"></button>
+        <div class="secondary">
+          <button id="retry">重校本篇</button>
+          <button id="back">选择稿件</button>
+        </div>
+      </div>
+    </section>
+    <p id="passage" class="sr-only"></p>
+    <p id="announcement" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

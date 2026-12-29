@@ -1,0 +1,80 @@
+{
+  "id": "d8id9s4ce6kc739mh1mg-sv",
+  "title": "Motorcycle Road 4",
+  "description": "Built a single-file mobile-first Motorcycle Road prototype in index.html: first-person handlebars, 3-lane infinite highway, swipe/keyboard controls, coins, traffic, jump/duck dodges, speed growth, collisions, game over, replay, shake/scanlines. Used both uploaded PNG URLs as visible pixelated roadside billboards; no uploaded assets skipped. Preview by opening index.html.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/b39c893ce14f567b4fb72d67f3e8d4fa1fa9c26da700102d85a9d59189985706",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "摩托公路 4",
+      "description": "《摩托公路 4》是一款移动端优先的第一人称无尽公路摩托游戏，配有车把视角、复古扫描线与路边像素风广告牌。支持滑动或键盘控制三条车道切换，通过跳跃和俯身躲避迎面车流并收集金币，体验车速递增的刺激感与撞车后的即时重玩。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "モーターサイクル・ロード 4",
+      "description": "一人称視点のハンドル周りと3車線の無限ハイウェイを駆け抜けるモバイル向けバイクアクション。スワイプやキーボード操作で車線変更やジャンプ・しゃがみ回避を決めながらコインを集めよう。加速するスピード感、画面揺れと走査線エフェクト、沿道のピクセルアート看板も必見です。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "모터사이클 로드 4",
+      "description": "1인칭 핸들바 시점으로 3차선 무한 고속도로를 질주하는 모바일 우선 바이크 아케이드 게임입니다. 스와이프나 키보드 조작으로 코인을 모으고 차량을 피해 점프·숙이기 회피를 구사하세요. 점점 빨라지는 속도감과 화면 흔들림, 스캔라인 효과, 도로변 픽셀 광고판이 레트로 감성을 더합니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Motorcycle Road 4",
+      "description": "Ein Mobile-First-Motorradspiel aus der Ego-Perspektive mit Lenker, 3-spuriger Endlos-Autobahn, Wisch- und Tastatursteuerung. Sammle Münzen, weiche dem Verkehr per Sprung oder Ducken aus und meistere das steigende Tempo inklusive Screen-Shake, Scanlines und pixeligen Werbetafeln am Straßenrand.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Motorcycle Road 4",
+      "description": "Un jeu de moto arcade mobile en vue subjective avec guidon, autoroute infinie à 3 voies et commandes tactiles ou clavier. Collectez des pièces, évitez le trafic en sautant ou en vous baissant, et maîtrisez la vitesse croissante entre secousses d'écran, scanlines et panneaux rétro.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Мотодорога 4",
+      "description": "Мобильная мотогонка от первого лица с рулём на бесконечном трёхполосном шоссе. Управляйте свайпами или с клавиатуры, собирайте монеты, уклоняйтесь от трафика прыжками и пригибанием на растущей скорости, наслаждаясь тряской экрана, сканлайнами и пиксельными билбордами вдоль дороги.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Motorcycle Road 4",
+      "description": "Un arcade de motos pensado para móvil en primera persona con manillar, autopista infinita de 3 carriles y control táctil o por teclado. Recoge monedas, esquiva el tráfico saltando o agachándote y sobrevive a la velocidad creciente con vibración de pantalla, scanlines y vallas pixeladas.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Motorcycle Road 4",
+      "description": "Um arcade de moto mobile-first em primeira pessoa com guidão, rodovia infinita de 3 faixas e controles por deslize ou teclado. Colete moedas, desvie do trânsito pulando ou abaixando e enfrente a velocidade crescente com efeito de tremor, scanlines e outdoors pixelados.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Motorcycle Road 4",
+      "description": "Un gioco arcade di moto in prima persona pensato per mobile, con manubrio, autostrada infinita a 3 corsie e controlli swipe o tastiera. Raccogli monete, schiva il traffico saltando o abbassandoti e gestisci la velocità crescente tra vibrazioni, scanline e cartelloni pixelati.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Motorcycle Road 4",
+      "description": "Birinci şahıs gidon kamerası ve 3 şeritli sonsuz otoyoluyla mobil öncelikli motosiklet oyunu. Kaydırma veya klavye kontrolleriyle para toplayın, zıplayıp eğilerek trafikten kaçın ve artan hızda ekran sarsıntısı, tarama çizgileri ile pikselli yol kenarı panoları eşliğinde yarışın.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

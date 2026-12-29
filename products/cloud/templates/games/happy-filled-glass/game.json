@@ -1,0 +1,80 @@
+{
+  "id": "happy-filled-glass",
+  "title": "Happy Filled Glass",
+  "description": "Draw lines to guide water into the glass. Tap or swipe to play.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/ac2702be24485cb4bbe26912678dcd3a99a7479fd60a22b15b9f387ed7e1a0a4",
+  "entry": "index.html",
+  "controls": "Tap, swipe or use arrow keys. Follow the in-game hints.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "开心倒水杯",
+      "description": "画线引导水流注入玻璃杯中，轻点或滑动即可畅玩。",
+      "controls": "点击/滑动/方向键操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ハッピー・フィルド・グラス",
+      "description": "線を描いて水をグラスへと導こう。タップまたはスワイプでプレイ。",
+      "controls": "タップ、スワイプ、または矢印キーで操作します。ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "해피 필 글래스",
+      "description": "선을 그려 물이 컵 안으로 흘러 들어가도록 유도하세요. 탭하거나 스와이프하여 플레이하세요.",
+      "controls": "탭, 스와이프 또는 방향키로 조작하세요. 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Happy Filled Glass",
+      "description": "Zeichne Linien, um Wasser ins Glas zu leiten. Zum Spielen tippen oder wischen.",
+      "controls": "Tippen, wischen oder Pfeiltasten nutzen. Den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Happy Filled Glass",
+      "description": "Tracez des lignes pour guider l'eau dans le verre. Touchez ou glissez pour jouer.",
+      "controls": "Touchez, glissez ou utilisez les flèches du clavier. Suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Счастливый стакан",
+      "description": "Рисуйте линии, чтобы направить воду в стакан. Нажимайте или смахивайте, чтобы играть.",
+      "controls": "Нажимайте, смахивайте или используйте клавиши со стрелками. Следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Happy Filled Glass",
+      "description": "Dibuja líneas para guiar el agua hasta el vaso. Toca o desliza para jugar.",
+      "controls": "Toca, desliza o usa las flechas del teclado. Sigue las indicaciones del juego."
+    },
+    "pt-br": {
+      "title": "Happy Filled Glass",
+      "description": "Desenhe linhas para guiar a água até o copo. Toque ou deslize para jogar.",
+      "controls": "Toque, deslize ou use as setas do teclado. Siga as instruções na tela."
+    },
+    "it": {
+      "title": "Happy Filled Glass",
+      "description": "Traccia linee per guidare l'acqua nel bicchiere. Tocca o scorri per giocare.",
+      "controls": "Tocca, scorri o usa i tasti freccia. Segui i suggerimenti sullo schermo."
+    },
+    "tr": {
+      "title": "Happy Filled Glass",
+      "description": "Suyu bardağa yönlendirmek için çizgiler çizin. Oynamak için dokunun veya kaydırın.",
+      "controls": "Dokunun, kaydırın veya ok tuşlarını kullanın. Oyun içi ipuçlarını takip edin."
+    }
+  }
+}

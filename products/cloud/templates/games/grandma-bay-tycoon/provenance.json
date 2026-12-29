@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "grandma-bay-tycoon",
+    "title": "Grandma's Bay Tycoon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a9c4e26ddb8cc1555cda763e6c0601a3a6e7fc24c59de6db5d008500633bef2b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0bb04b7c410ff59f9c9f6e9db03ca595c49ae35139ede199d466cef82ff147c9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae4bc3b6d371fd2f1e007e83d24097f96b65c0c11fed2f03ff018cbd4c6ffe9a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f7ce25e31ba8792bf884c27ee11fa056dd0615e5702b42188b3f0a011d348fe"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f10e2bfcf412ddb25cc0ffc98c950e6e71ce57165c51caf037f6b7143d27adea"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a3b040d2a6911833a2c67417bbc176c0c04f6f2c1309c1360add5fee4b14163a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dd64aff3eeb6f31778ad2b9e7665577d544cf4733f0382b6762278ae3d0109ef"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2541686e73c0a04a13b4bbda5a1d1b0a701306c9a0b036089e9c3afe88c637e9"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "cases": [
+    {
+      "id": "eat-small",
+      "label": "Eat small food and finish tied for first",
+      "labelZh": "吃掉小食物后，以并列第一结束",
+      "actions": [
+        120,
+        5,
+        10,
+        20,
+        [
+          140,
+          110,
+          110
+        ],
+        60
+      ],
+      "expected": {
+        "score": 140,
+        "rank": 1,
+        "result": "win"
+      },
+      "detail": "Eat small food and finish tied for first.",
+      "detailZh": "吃掉小食物后，以并列第一结束。"
+    },
+    {
+      "id": "skip-large",
+      "label": "Oversize food leaves the player behind",
+      "labelZh": "吃不下的大食物无法帮玩家追上",
+      "actions": [
+        120,
+        13,
+        10,
+        126.75,
+        [
+          140,
+          110,
+          110
+        ],
+        60
+      ],
+      "expected": {
+        "score": 120,
+        "rank": 2,
+        "result": "loss"
+      },
+      "detail": "Oversize food leaves the player behind.",
+      "detailZh": "吃不下的大食物无法帮玩家追上。"
+    },
+    {
+      "id": "radius-edge",
+      "label": "Food at the collision radius is out of reach",
+      "labelZh": "食物恰好在碰撞半径上时吃不到",
+      "actions": [
+        100,
+        5,
+        13,
+        20,
+        [
+          99,
+          99,
+          99
+        ],
+        59
+      ],
+      "expected": {
+        "score": 100,
+        "rank": 1,
+        "result": null
+      },
+      "detail": "Food at the collision radius is out of reach.",
+      "detailZh": "食物恰好在碰撞半径上时吃不到。"
+    },
+    {
+      "id": "rival-cap",
+      "label": "Rival feeding obeys cooldown and caps the last bite",
+      "labelZh": "对手吃东西有冷却，最后一口也不能超过上限",
+      "actions": [
+        [
+          0,
+          1080,
+          400
+        ],
+        [
+          0.01,
+          1080,
+          400
+        ],
+        [
+          0,
+          1100,
+          400
+        ]
+      ],
+      "expected": [
+        1100,
+        1080,
+        1100
+      ],
+      "detail": "Rival feeding obeys cooldown and caps the last bite.",
+      "detailZh": "对手吃东西有冷却，最后一口也不能超过上限。"
+    }
+  ]
+}

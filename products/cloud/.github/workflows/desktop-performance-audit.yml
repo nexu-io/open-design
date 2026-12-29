@@ -1,0 +1,98 @@
+name: Desktop Performance Audit (Async)
+
+# Non-blocking async Lighthouse regression check. Never runs on pull_request so PR CI stays fast.
+# Note: GitHub evaluates `schedule` triggers only on the repository's default branch. Until `cloud/main`
+# becomes the default branch (or this workflow is synced to `main`), trigger it manually via
+# `workflow_dispatch` on `cloud/main` (e.g. `gh workflow run desktop-performance-audit.yml --ref cloud/main`).
+on:
+  schedule:
+    # Daily at 02:30 UTC (10:30 Asia/Shanghai)
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: 'Target HTTPS origin to audit (e.g. https://apps.open-design.ai)'
+        required: false
+        default: 'https://apps.open-design.ai'
+        type: string
+      rounds:
+        description: 'Number of Desktop Lighthouse rounds per route (median reported)'
+        required: false
+        default: '3'
+        type: string
+      only:
+        description: 'Optional comma-separated route filter (e.g. /explore,/studios/game)'
+        required: false
+        default: ''
+        type: string
+      fail_on_regression:
+        description: 'Fail the workflow run if an enforced route misses its score/LCP/TBT/CLS budget'
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: desktop-performance-audit-${{ inputs.origin || 'default' }}
+  cancel-in-progress: true
+
+jobs:
+  desktop-lighthouse:
+    name: Desktop Lighthouse (3-round median)
+    if: github.repository == 'nexu-io/opengame'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+
+      - name: Install isolated Lighthouse tooling
+        run: |
+          mkdir -p /tmp/lh-tools
+          npm --prefix /tmp/lh-tools init -y >/dev/null
+          npm --prefix /tmp/lh-tools install --no-audit --no-fund lighthouse@12 chrome-launcher@1
+
+      - name: Run Desktop Lighthouse audit
+        env:
+          LIGHTHOUSE_MODULES_DIR: /tmp/lh-tools
+          AUDIT_ORIGIN: ${{ inputs.origin || 'https://apps.open-design.ai' }}
+          AUDIT_ROUNDS: ${{ inputs.rounds || '3' }}
+          AUDIT_ONLY: ${{ inputs.only || '' }}
+          FAIL_ON_REGRESSION: ${{ inputs.fail_on_regression || false }}
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)"
+          if [ -z "$CHROME_PATH" ]; then
+            echo "No Chrome/Chromium binary found on runner" >&2
+            exit 1
+          fi
+          export CHROME_PATH
+          ARGS=(
+            "--origin" "$AUDIT_ORIGIN"
+            "--rounds" "$AUDIT_ROUNDS"
+            "--json" "/tmp/desktop-lighthouse-report.json"
+            "--summary-file" "$GITHUB_STEP_SUMMARY"
+          )
+          if [ -n "$AUDIT_ONLY" ]; then
+            ARGS+=("--only" "$AUDIT_ONLY")
+          fi
+          if [ "$FAIL_ON_REGRESSION" != "true" ]; then
+            ARGS+=("--warn-only")
+          fi
+          node scripts/ci/desktop-performance/audit-explore.mjs "${ARGS[@]}"
+
+      - name: Upload Desktop Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: desktop-lighthouse-report
+          path: /tmp/desktop-lighthouse-report.json
+          retention-days: 14
+          if-no-files-found: ignore

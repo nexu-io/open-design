@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Halo Reveal</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      main {
+        background: radial-gradient(ellipse, #452282, #0a0920 62%);
+        color: white;
+      }
+      i {
+        position: absolute;
+        top: 205px;
+        border-radius: 50%;
+        width: 390px;
+        height: 390px;
+        border: 22px solid #ecf6ff;
+        box-shadow:
+          0 0 55px #738aff,
+          inset 0 0 55px #f262ff;
+        transform: skewX(-20deg);
+      }
+      i + i {
+        transform: skewX(20deg);
+      }
+      h1 {
+        margin-top: 435px;
+        font-size: 142px;
+        letter-spacing: -7px;
+      }
+      p {
+        font: 30px monospace;
+        letter-spacing: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="stage"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="8"
+      data-fps="30"
+      data-width="1920"
+      data-height="1080"
+    >
+      <i></i>
+      <i></i>
+      <h1>AURA</h1>
+      <p>BEYOND THE LIGHT</p>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+
+      tl.from('i', { opacity: 0, scale: 0, rotation: 190, stagger: 0.25, duration: 1.45 }, 0)
+        .from('h1,p', { y: 70, opacity: 0, stagger: 0.35, duration: 0.8 }, 1)
+        .to('i', { rotation: 180, duration: 5.5, ease: 'sine.inOut' }, 1.85);
+
+      tl.to('#stage', { opacity: 0, duration: 0.35 }, 8 - 0.35);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,87 @@
+{
+  "id": "save-girl-draw",
+  "title": "Save the Girl Draw",
+  "description": "Sketch instant protective shields and clever paths to guard the heroine from falling hazards, rolling boulders, and mischievous traps.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Draw a continuous line to block incoming dangers or guide the character safely past traps.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "画线救女孩",
+      "description": "超火益智物理画线救女孩：危急关头一笔画线挡住滚石毒蜂与机关陷阱，用你的神笔操作护送女孩安全通关！",
+      "controls": "按住拖动画出线条挡住高空坠物与陷阱机关，坚持倒计时结束即成功过关。"
+    },
+    "ja": {
+      "title": "線を引いて女の子を救う",
+      "description": "ヒロインを落ちてくる危険物、転がる巨石、そして悪戯なトラップから守るために、瞬時に防御シールドや賢明な進路を描き出そう。",
+      "controls": "連続した線を引いて迫り来る危険を防いだり、キャラクターが安全にトラップを通過できるように導いたりしてください。"
+    },
+    "ko": {
+      "title": "선을 그려 여자아이를 구하다",
+      "description": "여주인공이 추락하는 위험물, 굴러오는 바위, 그리고 장난기 많은 함정들로부터 안전하게 보호받을 수 있도록 순간적으로 보호막과 영리한 경로를 그려내세요.",
+      "controls": "입사하는 위험물을 막거나 캐릭터가 함정을 안전하게 통과할 수 있도록 연속된 선을 그려주세요."
+    },
+    "de": {
+      "title": "Linien ziehen, um das Mädchen zu retten",
+      "description": "Zeichne sofort Schutzschilde und geschickte Pfade, um die Heldin vor fallenden Gefahren, rollenden Felsen und hinterhältigen Fallen zu schützen.",
+      "controls": "Zeichne eine durchgehende Linie, um herannahende Gefahren abzufangen oder den Charakter sicher an Fallen vorbeizuleiten."
+    },
+    "fr": {
+      "title": "Trace des lignes pour sauver la fille",
+      "description": "Créez en un instant des boucliers protecteurs ainsi que des itinéraires astucieux pour protéger l’héroïne des dangers potentiels, des rochers qui roulent et des pièges malicieux.",
+      "controls": "Tracez une ligne continue pour bloquer les dangers qui approchent ou pour guider votre personnage en toute sécurité à travers les pièges."
+    },
+    "ru": {
+      "title": "Рисуй линии, чтобы спасти девушку",
+      "description": "Мгновенно рисуйте защитные щиты и умело спланируйте пути, чтобы защитить героиню от падающих опасностей, катящихся валунов и зловещих ловушек.",
+      "controls": "Нарисуйте непрерывную линию, чтобы блокировать приближающиеся опасности или направить персонажа в безопасное место, обходя ловушки."
+    },
+    "es": {
+      "title": "Dibuja líneas para salvar a la chica",
+      "description": "Dibuja al instante escudos protectores y rutas inteligentes para proteger a la heroína de peligros potenciales, rocas que ruedan y trampas maliciosas.",
+      "controls": "Dibuja una línea continua para bloquear los peligros que se aproximan o para guiar al personaje de manera segura a través de las trampas."
+    },
+    "pt-br": {
+      "title": "Desenhe Linhas para Salvar a Garota",
+      "description": "Esboce escudos protetores instantâneos e caminhos inteligentes para proteger a heroína de perigos como pedras rolantes e armadilhas maliciosas.",
+      "controls": "Desenhe uma linha contínua para bloquear os perigos que se aproximam ou guiar o personagem de forma segura em torno das armadilhas."
+    },
+    "it": {
+      "title": "Traccia le linee per salvare la ragazza",
+      "description": "Disegna immediatamente scudi protettivi e percorsi astuti per difendere l’eroina da pericoli imminenti, massi rotolanti e trappole malvagie.",
+      "controls": "Traccia una linea continua per bloccare i pericoli in arrivo o per guidare il personaggio in sicurezza attorno alle trappole."
+    },
+    "tr": {
+      "title": "Çizgi Çekerek Kızı Kurtar",
+      "description": "Kahraman kızı düşen tehlikelerden, yuvarlanan kayalardan ve kötü niyetli tuzaklardan korumak için anında koruyucu kalkanlar ve akıllıca yollar çizin.",
+      "controls": "Gelen tehlikeleri engellemek veya karakterin tuzaklardan güvenli bir şekilde geçmesini sağlamak için sürekli bir çizgi çizin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

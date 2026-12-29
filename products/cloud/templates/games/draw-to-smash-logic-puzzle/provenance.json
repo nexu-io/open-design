@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "draw-to-smash-logic-puzzle",
+    "title": "Draw To Smash Logic Puzzle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6bffc5f9f4abc16f890a5fcd192a368b0d7c22f0929d0323ee00a7a051530a8c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "650b8574ac4529aa9eb7a620f0b0bb8c925ab663fd8bd2ce8b36a4f8f9a98094"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ed236648e302743bd9bd19309f4a0dcf4829262929cd9463296c9f090b3c555"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d5222a23c640b3a9b36a7d06063a1cd6b312794e2d2972bf725ce71a6afe74c5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b1d79eb6c55f53fced781684c9ccc75bb3d3abf321b20459d0072dd33cbeedd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5eba5e2e666b97b0bf5b3095ca65b262bfa455c75c11488bb3c72926e1a7b5ab"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71bb41465792dd4d305bcb8e9262eed60370833701081df153478ee621ba9f45"
+    }
+  ]
+}

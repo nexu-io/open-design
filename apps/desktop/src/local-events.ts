@@ -110,6 +110,12 @@ export class LocalEvents {
     }
   }
 
+  discard(): void {
+    clearTimeout(this.timer);
+    clearTimeout(this.deltaTimer);
+    this.stop.abort();
+  }
+
   expedite(): void {
     if (this.closing) this.stop.abort();
   }

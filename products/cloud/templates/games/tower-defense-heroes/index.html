@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101c1a">
+  <title>Tower Defense Heroes</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Tower Defense Heroes" data-phase="title">
+    <canvas id="field" width="400" height="820" aria-label="Fantasy battlefield"></canvas>
+    <div class="screen-edge" aria-hidden="true"></div>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <header class="masthead">
+        <p class="eyebrow crown-line"><span aria-hidden="true">◆</span> THE KINGDOM CALLS <span aria-hidden="true">◆</span></p>
+        <h1 id="game-title"><span>Tower Defense</span><strong>Heroes</strong></h1>
+        <p>Rally your heroes. Defend the crown.</p>
+      </header>
+      <div class="title-controls">
+        <div class="stage-card">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage">‹</button>
+          <div class="stage-copy" aria-live="polite">
+            <p class="eyebrow" id="stage-number"></p>
+            <h2 id="stage-name"></h2>
+            <p id="stage-subtitle"></p>
+          </div>
+          <button id="next" class="arrow" type="button" aria-label="Next stage">›</button>
+        </div>
+        <div class="modes" aria-label="Difficulty">
+          <button type="button" data-mode="campaign" aria-pressed="true">Campaign</button>
+          <button type="button" data-mode="siege" aria-pressed="false">Siege</button>
+        </div>
+        <button class="primary" id="play" type="button">Play <span aria-hidden="true">▸</span></button>
+      </div>
+    </section>
+
+    <section id="battle" aria-label="Battle controls" hidden>
+      <header class="battle-header">
+        <div class="battle-heading">
+          <p class="eyebrow" id="battle-stage"></p>
+          <h2 id="battle-name"></h2>
+        </div>
+        <div class="stats" aria-label="Battle status">
+          <div><span>Gold</span><strong id="gold"></strong></div>
+          <div><span>Gate</span><strong id="health"></strong></div>
+          <div><span>Score</span><strong id="score"></strong></div>
+        </div>
+        <div class="wave-status"><span id="wave-label"></span><div id="wave-pips" aria-hidden="true"></div></div>
+      </header>
+      <div id="sites" aria-label="Deployment sites"></div>
+      <div class="battle-footer">
+        <div id="shop" aria-label="Choose a hero"></div>
+        <p id="hint" aria-live="polite"></p>
+        <div class="battle-actions">
+          <button id="sound" class="utility" type="button" aria-label="Mute sound" aria-pressed="false"></button>
+          <button id="wave" class="primary" type="button">Start wave</button>
+          <button id="pause" class="utility" type="button" aria-label="Pause game"><span class="pause-icon" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" aria-labelledby="overlay-heading" hidden>
+      <div class="result-card">
+        <p class="eyebrow crown-line"><span aria-hidden="true">◆</span> <span id="overlay-kicker"></span> <span aria-hidden="true">◆</span></p>
+        <h2 id="overlay-heading"></h2>
+        <p id="overlay-detail"></p>
+        <button id="overlay-main" type="button" class="primary"></button>
+        <button id="overlay-title" type="button" class="secondary">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

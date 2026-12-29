@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#082d36">
+  <title>Fake or Break | 真假大挑战</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="shell" aria-label="Fake or Break">
+    <canvas id="scene" aria-label="Island jewel inspection playfield"></canvas>
+    <div id="brand" aria-hidden="true"><i></i> ISLAND INSPECTION</div>
+    <section id="menu" class="menu" aria-labelledby="title">
+      <div class="kicker"><span></span> THE GEM AUTHENTICATION GAME</div>
+      <h1 id="title">FAKE OR<br><em>BREAK<span>.</span></em></h1>
+      <p class="intro">Spot the fake. Save the real ones.<br>How sharp is your eye?</p>
+      <div class="launch">
+        <button class="primary" id="play">PLAY <span aria-hidden="true">›</span></button>
+        <label class="stage"><span>STAGE SELECT</span><select id="levels" aria-label="Stage"></select></label>
+      </div>
+    </section>
+    <section id="hud" hidden aria-label="Run status">
+      <div class="metrics"><div><span>STAGE</span><strong id="stage">01</strong></div><div><span>SCORE</span><strong id="score">0000</strong></div><div><span>STREAK</span><strong id="combo">0</strong></div></div>
+      <button id="pause" class="quiet" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+    </section>
+    <div id="judgments" hidden aria-label="Inspect the jewel">
+      <button id="fake" class="choice fake"><kbd>←</kbd> FAKE</button>
+      <button id="real" class="choice real">GENUINE <kbd>→</kbd></button>
+    </div>
+    <output id="guidance">SWIPE OR USE THE ARROW KEYS TO SORT · TAP A CHOICE TO PLAY</output>
+    <section id="overlay" hidden aria-labelledby="outcome">
+      <div class="dialog">
+        <div class="kicker"><span></span> ISLAND INSPECTION</div>
+        <h2 id="outcome"></h2>
+        <p id="summary"></p>
+        <button class="primary" id="continue"></button>
+        <button class="quiet" id="back">Stage select</button>
+      </div>
+    </section>
+    <div id="announcer" class="sr-only" aria-live="polite"></div>
+  </main>
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bubble-ball-pop",
+    "title": "Bouncy Ball Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d033874ce0a6cccc98fc418918b886bffe4dc9c9fffa9a0e143415c3fbb75df7"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6747b83d1186284a6d9530da7d5b978284f4e4e69bae932bbe2d3e54b9edb1be"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da51246038031a2dae5917552169381b40326604b7a8574d4f5fe9cb8c9cae42"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c67a9e58857d3513d1a070b1a064025c233b4792652e2ae8cd340bbf4b5b5ae"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af6e6cf55cb5b858ea83ac5d4df607b52d6fe5a6836a2a8448efa8c6a40fd501"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a461110773f86e9afa80dd0b4f69217ff0aa18ca07aedc901b2e78c31bab255"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "724a456e0c085b6f9bb917b67e7db90b807fb218307c85d97a7aefc8938f2576"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4901cf5aad618b8884e44b5d73b916a26d5214a89dbc2584c9c5763f068ea45c"
+    }
+  ]
+}

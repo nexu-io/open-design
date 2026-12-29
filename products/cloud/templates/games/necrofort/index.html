@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1016">
+  <meta name="description" content="Survive the siege, harvest essence, and upgrade your hunter in Necrofort.">
+  <title>Necrofort · 亡灵要塞</title>
+  <link rel="icon" type="image/jpeg" href="./assets/bg.jpg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="stage" data-phase="title">
+    <div class="arena"><canvas id="battlefield" aria-label="Necrofort battlefield"></canvas></div>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="hairline" aria-hidden="true"></div>
+    <section id="title-screen" aria-label="Set up a run">
+      <header class="masthead">
+        <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true" fill="none">
+          <path d="M20 2 36 11v18l-16 9L4 29V11z" stroke="currentColor"/>
+          <path d="m20 8 10 6v11l-10 7-10-7V14zM20 10v20m-8-15 8 7 8-7" stroke="currentColor"/>
+          <path d="m20 14 4 6-4 6-4-6z" fill="currentColor"/>
+        </svg>
+        <span>NECROFORT <small>FIELD OPERATIONS</small></span>
+      </header>
+      <div class="title-content">
+        <p class="eyebrow"><span class="signal"></span> HORDE SURVIVAL</p>
+        <h1>NECROFORT</h1>
+        <p class="tagline">Break the siege. Live through the night.</p>
+        <div class="setup">
+          <div class="setup-grid">
+            <label>MODE<select id="mode" aria-label="Mode"></select></label>
+            <label>ZONE<select id="zone" aria-label="Zone"></select></label>
+            <label>THREAT<select id="threat" aria-label="Threat"></select></label>
+          </div>
+          <fieldset>
+            <legend>CHOOSE YOUR CLASS</legend>
+            <div id="classes" class="classes"></div>
+          </fieldset>
+          <button id="play" class="primary play" type="button">
+            <span class="play-glyph" aria-hidden="true"></span><strong>PLAY</strong><span id="launch-detail"></span>
+          </button>
+        </div>
+      </div>
+      <aside class="zone-caption" aria-label="Selected zone">
+        <div class="zone-rule"></div>
+        <span id="zone-marker" class="eyebrow"></span>
+        <strong id="zone-name"></strong>
+        <span id="zone-record"></span>
+      </aside>
+      <footer class="title-footer">
+        <div class="footer-actions">
+          <button id="research" class="quiet" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M9 3h6m-5 0v7l-6 9c-.6 1 .1 2 1.3 2h13.4c1.2 0 1.9-1 1.3-2l-6-9V3M7 15h10"/>
+            </svg> Research <span id="marks"></span>
+          </button>
+          <button id="intel" class="quiet" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M6 4h12v16H6zM9 8h6m-6 4h6m-6 4h4"/>
+            </svg> Missions &amp; contracts
+          </button>
+          <button id="sound" class="quiet" type="button" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="m4 9 4 0 5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>
+            </svg> <span id="sound-label">Sound on</span>
+          </button>
+        </div>
+        <small class="desktop-hint">WASD / ARROWS TO MOVE <b>·</b> SPACE TO DASH</small>
+      </footer>
+    </section>
+    <section id="hud" aria-label="Run status" hidden>
+      <div class="hud-top">
+        <div class="vitals">
+          <div class="hud-label"><b id="kit-name">Warden</b><span id="health-label"></span></div>
+          <div id="health-meter" class="meter health" role="progressbar" aria-label="Health"><i id="health"></i></div>
+          <div class="hud-label essence-label"><span id="rank"></span><span id="essence-label"></span></div>
+          <div id="essence-meter" class="meter essence" role="progressbar" aria-label="Essence"><i id="essence"></i></div>
+        </div>
+        <div class="run-clock"><span id="run-zone" class="eyebrow"></span><strong id="clock">0:48</strong><span id="clock-label"></span></div>
+        <div class="scoreboard"><span class="eyebrow">SCORE</span><strong id="score">0</strong><span id="kills"></span></div>
+      </div>
+      <div id="notice" role="status" hidden></div>
+      <div class="hud-bottom">
+        <button id="pause" type="button" class="quiet"><span class="pause-glyph" aria-hidden="true"></span> Pause</button>
+        <div class="run-hints">
+          <span class="desktop-hint">AUTO-FIRE <b>·</b> COLLECT ESSENCE</span>
+          <span class="touch-hint">DRAG TO MOVE <b>·</b> TAP TO DASH</span>
+          <span id="combo" hidden></span>
+        </div>
+        <button id="dash" type="button" class="quiet dash-button"><span class="bolt" aria-hidden="true"></span><span id="dash-label">Dash ready</span></button>
+      </div>
+    </section>
+    <div id="overlay" hidden>
+      <section id="panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">
+        <header>
+          <p id="panel-kicker" class="eyebrow"></p>
+          <h2 id="panel-title"></h2>
+          <p id="panel-detail"></p>
+        </header>
+        <div id="panel-content"></div>
+        <div id="panel-actions"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

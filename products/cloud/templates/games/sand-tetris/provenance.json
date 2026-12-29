@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sand-tetris",
+    "title": "Sandfall Blocks"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e5d394a268a1dbcd5fc82a1825dc04a7e8b19a8f5b8e69889130382e3c76df55"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ca4bcfc7c4dc5b794804494cb912ece199f428816d3b7708b16f81af0dccd1ab"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4513e6e31d97527962fe2aed322d111b56c92b4e9c5544e4b1dbdb99b6973247"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccd8420384cc803997f1aee342f1f07581dafa410a6c3ec24a9887e9af7e59e2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc92ac5baa8851d8cdd4ff47f28630e7ff0c4c253b89c804d5d9122af83ab30a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7445c7959611b7470278d74a6d72f377d1b4f007569c0996b0e91b75776411c2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "621f9c3e28da4c21efefbc71bf3806c457d4fce817cbeaaeeb55ea889b3bc52f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6353409e52418c54eea45659dddb0879663cfe44f165ba072229384198fd1f3a"
+    }
+  ]
+}

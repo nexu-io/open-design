@@ -1,0 +1,64 @@
+/*
+ * Shared-artifact viewer design tokens (§三 of the component inventory).
+ * One stylesheet, imported once (for its side effect only, no default
+ * export used) from `routes/shared-artifact.tsx` so every other viewer CSS
+ * module can reference these custom properties via `var(...)` without each
+ * one re-importing it.
+ *
+ * This file MUST NOT be named `*.module.css`. It was briefly named that way
+ * (to satisfy a test-only Node ESM loader hook), but a real `pnpm exec vite
+ * build` + grepping the emitted CSS proved that Vite's CSS-modules pipeline
+ * (`pure` ICSS mode) silently drops a `:root { ... }` block that contains no
+ * local class/id selectors — the whole rule disappeared from the built
+ * output, taking every `--share-*` custom property with it. A plain (non
+ * -module) `.css` import is never run through that pipeline and keeps the
+ * rule verbatim in the emitted CSS. The two unit
+ * tests that import the route directly (`shared-artifact-terminal-route`,
+ * `shared-artifact-refresh-route`) intercept this file the same way they
+ * already intercept every other `.css` import under Node.
+ *
+ * Consumers reference tokens as a bare `var(--share-x)`, with no fallback so
+ * a missing stylesheet fails loudly instead of being masked. A handful of
+ * one-off values that are not defined in this sheet keep an explicit
+ * `var(--x, <original literal>)` fallback instead — each such case says so in
+ * a comment at its call site.
+ */
+:root {
+  /* Text colors, darkest to lightest. */
+  --share-color-ink: #202020;
+  --share-color-body: #494949;
+  --share-color-muted: #848484;
+  --share-color-icon-muted: #8a8a8a;
+  --share-color-icon-faint: #a0a0a0;
+  --share-color-subtle: #5c5c5c;
+
+  /* Surfaces / borders. */
+  --share-color-border: #ededed;
+  --share-color-surface: #fafafa;
+  --share-color-surface-alt: #f5f5f5;
+  /* Comments-rail surface on desktop (`ResponsiveShareShell`'s `.rail` and
+     `CommentFloatingCard`'s `.shell`). */
+  --share-color-rail-surface: #fdfefe;
+
+  /* The viewer's one dark-pill skin (Button's "dark-pill" variant). */
+  --share-color-pill-bg: #353535;
+  --share-color-pill-bg-hover: #202020;
+  --share-color-pill-fg: #fafafa;
+
+  /* Radii. */
+  --share-radius-pill: 999px;
+  --share-radius-md: 8px;
+  --share-radius-sm: 6px;
+  --share-radius-lg: 12px;
+
+  /* Recurring control heights. */
+  --share-control-icon-size: 24px;
+  --share-control-icon-size-desktop: 26px;
+  --share-header-height: 56px;
+
+  /* Shared soft shadows, kept as the original 8-digit hex alpha (not a
+     rounded `%`) so the computed color is bit-for-bit what each call site
+     used to hard-code. */
+  --share-shadow-float: 0 2px 8px #0000000c;
+  --share-shadow-card: 0 6px 24px #00000018, 0 2px 6px #0000000d;
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#190e1f">
+  <link rel="stylesheet" href="./style.css">
+  <title>Lipstick Pin Hit</title>
+</head>
+<body>
+  <main id="game" aria-label="Lipstick Pin Hit">
+    <canvas id="playfield" aria-label="Spinning lipstick wheel. Tap or press Space to shoot."></canvas>
+
+    <section id="title-screen" class="screen title-screen" aria-labelledby="title">
+      <header class="masthead"><span class="spark" aria-hidden="true"></span> THE BEAUTY ARCADE</header>
+      <div class="title-content">
+        <h1 id="title">Lipstick <em>Pin Hit</em></h1>
+        <p class="instructions">Time your shots. Find the gaps.<br>Clear three rounds to claim the grand prize.</p>
+        <label class="stage-picker">
+          <span>STAGE</span>
+          <select id="stage" aria-label="Choose stage"></select>
+        </label>
+        <button id="play" class="primary" type="button">Play <span class="arrow" aria-hidden="true"></span></button>
+        <p id="best-title" class="best-title" hidden></p>
+      </div>
+    </section>
+
+    <section id="hud" class="screen hud" aria-label="Game progress" hidden>
+      <div class="scoreboard">
+        <div><span class="label">SCORE</span><strong id="score">0</strong></div>
+        <div class="hud-stage"><span class="label" id="stage-name"></span><strong id="round-number">Round 1 / 3</strong></div>
+      </div>
+      <div class="round-meter" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div id="round-callout" class="round-callout" role="status" hidden>
+        <span id="round-bonus" class="label"></span>
+        <strong>Round clear</strong>
+      </div>
+      <div class="ammo">
+        <p id="ammo-count" class="label"></p>
+        <div id="ammo-pips" aria-hidden="true"></div>
+        <p class="tap-hint">Tap anywhere to shoot</p>
+      </div>
+      <button id="pause" class="icon-button pause" type="button" aria-label="Pause"><span aria-hidden="true"></span></button>
+    </section>
+
+    <section id="result-screen" class="screen result-screen" aria-labelledby="result-title" hidden>
+      <div class="result-panel">
+        <span class="spark result-spark" aria-hidden="true"></span>
+        <p id="result-kicker" class="label"></p>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-copy"></p>
+        <button id="result-primary" class="primary" type="button"></button>
+        <button id="result-secondary" class="secondary" type="button"></button>
+      </div>
+    </section>
+
+    <button id="sound" class="icon-button sound" type="button" aria-label="Mute sound" aria-pressed="false">
+      <span class="speaker" aria-hidden="true"></span><span class="sound-wave" aria-hidden="true"></span>
+    </button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+/* Adapted from OpenDesign material.css and dialog.module.css (20c49e75c).
+   Functional floating surfaces use opaque theme colors, without glass or blur.
+   Content cards and video previews stay isolated.
+   No positioning, sizing, stacking or event behavior belongs in this layer. */
+:where([data-motion-ui]) {
+  --motion-floating-surface: var(--motion-raised);
+  --motion-floating-backdrop: none;
+  --motion-dialog-scrim: var(--motion-overlay);
+  --motion-dialog-backdrop: none;
+}
+/* Base UI portals and standalone dialogs keep their original light surfaces.
+   Scope the dark fill to the outer panel, leaving fields and tooltips alone. */
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) :is(
+  .hf-floating-motion.bg-surface:not(.hf-tooltip-motion),
+  .hf-od-floating-surface,
+  .motion-menu-panel[data-menu-panel],
+  .om-dialog,
+  .motion-floating-panel,
+  [role="dialog"]:is(.bg-surface, .bg-raised, .bg-neutral-900, .bg-neutral-950)
+) {
+  background-color: var(--motion-floating-surface);
+}
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) .hf-od-floating-surface .motion-popover-arrow {
+  fill: var(--motion-floating-surface);
+}
+:root[data-motion-ui] .hf-od-floating-surface {
+  background: var(--motion-floating-surface);
+  -webkit-backdrop-filter: var(--motion-floating-backdrop);
+  backdrop-filter: var(--motion-floating-backdrop);
+}
+:root[data-motion-ui] :is(.connection-dialog, .connect-subdialog, .template-dialog, .motion-library, .motion-template-dialog):not(.connect-preview-dialog) {
+  background: var(--motion-floating-surface);
+  border-color: var(--motion-border);
+  border-radius: var(--motion-radius-lg);
+  box-shadow: var(--motion-shadow-lg);
+}
+:root[data-motion-ui] :is(.connection-dialog, .connect-subdialog, .template-dialog, .motion-library, .motion-template-dialog):not(.connect-preview-dialog)::backdrop,
+:root[data-motion-ui] .hf-backdrop-in:has(> [role="dialog"]) {
+  background: var(--motion-dialog-scrim);
+  -webkit-backdrop-filter: var(--motion-dialog-backdrop);
+  backdrop-filter: var(--motion-dialog-backdrop);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :where([data-motion-ui]) {
+    --motion-dialog-scrim: var(--motion-scrim-solid);
+  }
+}
+/* Portable decorative loading geometry; the owning region announces progress. */
+[data-motion-ui] .ui-skeleton {
+  display: block;
+  border-radius: inherit;
+  background: var(--motion-skeleton-base);
+}
+
+/* Promotional cards, strips and compact notices share theme-relative materials. */
+:where([data-motion-ui]) {
+  --motion-campaign-card-background:
+    radial-gradient(
+      125% 78% at 50% 108%,
+      color-mix(in srgb, var(--motion-brand) 34%, transparent) 0%,
+      color-mix(in srgb, var(--motion-brand) 12%, transparent) 46%,
+      transparent 74%
+    ) padding-box,
+    radial-gradient(
+      100% 50% at 50% 0%,
+      color-mix(in srgb, var(--motion-brand) 10%, transparent) 0%,
+      transparent 65%
+    ) padding-box,
+    linear-gradient(
+      180deg,
+      var(--motion-inset) 0%,
+      var(--motion-bg) 100%
+    ) padding-box,
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--motion-brand) 18%, var(--motion-border)) 0%,
+      color-mix(in srgb, var(--motion-brand) 34%, transparent) 55%,
+      color-mix(in srgb, var(--motion-brand) 60%, transparent) 100%
+    ) border-box;
+  --motion-campaign-card-box-shadow:
+    inset 0 -10px 24px -4px color-mix(in srgb, var(--motion-brand) 32%, transparent),
+    inset 0 -1px 8px color-mix(in srgb, var(--motion-brand) 34%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--motion-strong) 8%, transparent),
+    var(--motion-shadow-md);
+  --motion-campaign-compact-background:
+    radial-gradient(
+      95% 80% at 50% 115%,
+      color-mix(in srgb, var(--motion-brand) 19%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    linear-gradient(var(--motion-bg), var(--motion-bg)) padding-box,
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--motion-brand) 11%, transparent) 0%,
+      color-mix(in srgb, var(--motion-brand) 20%, transparent) 55%,
+      color-mix(in srgb, var(--motion-brand) 34%, transparent) 100%
+    ) border-box;
+  --motion-campaign-compact-box-shadow:
+    inset 0 -4px 12px -4px color-mix(in srgb, var(--motion-brand) 19%, transparent),
+    inset 0 -1px 4px color-mix(in srgb, var(--motion-brand) 16%, transparent);
+  --motion-campaign-action: color-mix(in srgb, var(--motion-brand) 78%, var(--motion-neutral-n2));
+  --motion-campaign-action-hover: color-mix(in srgb, var(--motion-brand) 88%, var(--motion-neutral-n1));
+  --motion-campaign-action-active: color-mix(in srgb, var(--motion-brand) 72%, var(--motion-neutral-n2));
+  --motion-campaign-focus-ring: 1.5px solid color-mix(in srgb, var(--motion-brand) 80%, transparent);
+  --motion-campaign-notice-background:
+    linear-gradient(var(--motion-bg), var(--motion-bg)) padding-box,
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--motion-brand) 10%, transparent) 0%,
+      color-mix(in srgb, var(--motion-brand) 22%, transparent) 55%,
+      color-mix(in srgb, var(--motion-brand) 42%, transparent) 100%
+    ) border-box;
+  --motion-campaign-notice-box-shadow:
+    inset 0 -1px 18px color-mix(in srgb, var(--motion-brand) 20%, transparent),
+    inset 0 0 6px color-mix(in srgb, var(--motion-brand) 14%, transparent);
+  --motion-campaign-notice-hover-background:
+    linear-gradient(var(--motion-bg), var(--motion-bg)) padding-box,
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--motion-brand) 16%, transparent) 0%,
+      color-mix(in srgb, var(--motion-brand) 34%, transparent) 55%,
+      color-mix(in srgb, var(--motion-brand) 58%, transparent) 100%
+    ) border-box;
+  --motion-campaign-notice-hover-box-shadow:
+    inset 0 -1px 22px color-mix(in srgb, var(--motion-brand) 28%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--motion-brand) 20%, transparent);
+  --motion-campaign-strip-background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--motion-brand) 7%, var(--motion-panel)) 0%,
+    var(--motion-panel) 52%
+  );
+  --motion-campaign-strip-hover-background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--motion-brand) 12%, var(--motion-hover)) 0%,
+    var(--motion-nav-hover) 56%
+  );
+  --motion-campaign-strip-focus-shadow: inset 0 0 0 1.5px var(--motion-focus);
+  --motion-campaign-strip-accent: var(--motion-campaign-accent);
+  --motion-campaign-accent: color-mix(in srgb, var(--motion-brand) 82%, var(--motion-strong));
+}
+
+/* Keep small action labels and keyboard focus legible on light surfaces. */
+:where([data-motion-ui]:is([data-theme="paper"], [data-theme="light"])) {
+  --motion-campaign-accent: color-mix(in srgb, var(--motion-brand) 35%, var(--motion-strong));
+  --motion-campaign-strip-accent: var(--motion-accent);
+  --motion-campaign-focus-ring: 1.5px solid var(--motion-campaign-accent);
+}

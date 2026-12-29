@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081e1b">
+  <title>汉字脑洞找茬 · Hanzi Brain Spot</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="汉字脑洞找茬">
+    <canvas id="board" aria-label="谜题画板" tabindex="-1">
+      这个游戏需要支持 Canvas 画布的浏览器。
+    </canvas>
+    <header class="masthead">
+      <span class="brand-mark" aria-hidden="true">字</span>
+      <div><b>字形研究所</b><span lang="en">HANZI BRAIN SPOT</span></div>
+    </header>
+
+    <section id="title" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="edition">十道汉字谜题</p>
+        <h1 id="game-title">汉字脑洞<span>找茬</span></h1>
+        <p>拆笔画，找偏旁，猜画里的谐音。</p>
+      </div>
+      <div class="launch">
+        <div class="selectors">
+          <label class="select-field">关卡
+            <select id="stage-select" aria-label="选择关卡"></select>
+          </label>
+          <label class="select-field">模式
+            <select id="mode-select" aria-label="选择模式">
+              <option value="classic">闯关</option>
+              <option value="relaxed">练习</option>
+            </select>
+          </label>
+        </div>
+        <button id="start" class="primary">
+          <span>开始解谜 <small lang="en">PLAY</small></span><i class="arrow" aria-hidden="true"></i>
+        </button>
+        <p id="mode-info">每关有 3 次试错机会</p>
+      </div>
+    </section>
+
+    <section id="play" aria-label="关卡信息和游戏控制" hidden>
+      <div class="metrics">
+        <div><span>关卡</span><strong id="stage-count"></strong></div>
+        <div><span>得分</span><strong id="score"></strong></div>
+        <div><span id="lives-title">机会</span><strong id="lives"></strong></div>
+      </div>
+      <div class="question">
+        <div class="question-meta"><span id="category"></span><span id="stage-title"></span></div>
+        <h2 id="prompt"></h2>
+        <p id="instruction"></p>
+      </div>
+
+      <div class="clue-progress" id="progress" aria-label="解谜进度">
+        <span>线索</span><div id="marks" aria-hidden="true"></div><strong id="found"></strong>
+      </div>
+      <div class="play-actions">
+        <button id="hint" class="hint-button"><span class="hint-mark" aria-hidden="true"></span>提示</button>
+        <button id="sound" aria-pressed="false">静音</button>
+        <button id="pause">暂停</button>
+      </div>
+      <p id="feedback" role="status" aria-live="polite"></p>
+    </section>
+
+    <div id="overlay" hidden>
+      <section class="outcome" role="dialog" aria-modal="true" aria-labelledby="outcome-title">
+        <span id="outcome-mark" aria-hidden="true"></span>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-copy"></p>
+        <p id="outcome-score"></p>
+        <button id="outcome-main" class="primary">
+          <span></span><i class="arrow" aria-hidden="true"></i>
+        </button>
+        <button id="retry">重玩本关</button>
+        <button id="home">返回选关</button>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

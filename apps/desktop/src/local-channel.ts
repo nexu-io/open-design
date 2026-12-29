@@ -123,7 +123,7 @@ export function localChannel(
       }
       const result = await invoke(raw.name, raw.input);
       if (!current()) return;
-      const reply = result.ok ? result : { ok: false, error: { code: result.error.code } };
+      const reply = result.ok ? result : { ok: false, error: { code: result.error.subcode === "localAgent.busy" ? "LOCAL_AGENT_BUSY" : result.error.code } };
       await isolated(ref + "send(" + JSON.stringify({ id: raw.id, reply }) + ")");
     }
   }

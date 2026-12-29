@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07131a">
+  <title>Video Jigsaw</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Video Jigsaw">
+    <canvas id="playfield" aria-label="Video puzzle. Use arrow keys to move and Enter to pick up or place a piece." tabindex="0"></canvas>
+    <div class="interface">
+      <header class="mast"><span class="mark" aria-hidden="true"></span><span>VIDEO JIGSAW</span></header>
+      <section id="title" class="title-screen" aria-labelledby="title-name">
+        <div class="intro">
+          <div class="eyebrow">A PUZZLE IN MOTION</div>
+          <h1 id="title-name">Video <em>Jigsaw</em></h1>
+          <p>Follow the motion. Put the film back together.</p>
+        </div>
+        <div class="screen-space">
+          <div class="preview-top"><span><i></i> LIVE PREVIEW</span><span id="reel-count"></span></div>
+          <div class="preview-bottom"><strong id="reel-name"></strong><span id="reel-grid"></span></div>
+        </div>
+        <div class="setup">
+          <label>Stage<select id="stage"></select></label>
+          <label>Mode<select id="mode"></select></label>
+        </div>
+        <button id="play" class="primary"><span class="triangle" aria-hidden="true"></span> Play</button>
+        <p class="title-tip">Drag the moving tiles into the film frame.</p>
+      </section>
+
+      <section id="hud" class="hud" aria-label="Puzzle status" hidden>
+        <div class="toolbar">
+          <div><div id="hud-stage" class="eyebrow"></div><h2 id="hud-name"></h2></div>
+          <div class="tools"><button id="sound" aria-pressed="false">Sound</button><button id="pause">Pause</button></div>
+        </div>
+        <div class="metrics">
+          <div><span>PIECES</span><strong id="pieces"></strong></div>
+          <div><span>SCORE</span><strong id="score"></strong></div>
+          <div><span id="clock-label">TIME</span><strong id="time"></strong></div>
+        </div>
+        <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+      </section>
+      <p id="live" class="sr-only" role="status" aria-live="polite"></p>
+
+      <div id="overlay" class="overlay" hidden>
+        <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="outcome">
+          <div class="eyebrow" id="outcome-label"></div>
+          <h2 id="outcome"></h2>
+          <p id="summary"></p>
+          <button class="primary" id="continue"></button>
+          <div class="dialog-actions"><button id="retry">Restart</button><button id="menu">Stage select</button></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

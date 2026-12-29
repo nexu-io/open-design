@@ -1,0 +1,80 @@
+{
+  "id": "d8n3r3updqmc73cv1740-sv",
+  "title": "Motorcycle Road",
+  "description": "Created a mobile-first playable Motorcycle Road prototype: first-person pixel highway, swipe lane changes, wheelie/duck actions, procedural traffic, coins, rising speed, distance/coin HUD, start and game-over replay states. Used all three uploaded images directly: two as atmospheric reference/background art and the third as the rider identity portrait in the dashboard. No uploaded assets were skipped.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/70959f9fccb810508d068d79b3a93c435aafe96452dec182aa4d85152822be09",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "摩托公路",
+      "description": "《摩托公路》是一款移动端优先的第一人称像素风公路摩托游戏，仪表盘上还带有专属车手头像。支持滑动变道以及翘头、俯身动作，在随机生成的车流中拾取金币并应对不断提升的车速，界面实时展示里程与金币数，撞车后可一键重开。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "モーターサイクル・ロード",
+      "description": "一人称視点のピクセルハイウェイを走り抜けるモバイル向けバイクゲーム。スワイプで車線を切り替え、ウィリーやしゃがみアクションで次々現れる車をかわしながらコインを獲得しよう。スピードが上がるスリルと、ダッシュボードに映るライダーの演出も魅力です。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "모터사이클 로드",
+      "description": "1인칭 픽셀 고속도로를 질주하는 모바일 우선 바이크 게임입니다. 스와이프로 차선을 변경하고 윌리와 숙이기 동작으로 차량을 피하며 코인을 모으세요. 점점 높아지는 속도와 주행 거리·코인 HUD, 계기판 속 라이더 연출이 몰입감을 더해줍니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Motorcycle Road",
+      "description": "Ein mobiles Pixel-Highway-Rennspiel aus der Ego-Perspektive. Wechsle per Wischgeste die Spur, meistere Wheelies und Duckmanöver, weiche dem Verkehr aus und sammle Münzen bei stetig steigendem Tempo – komplett mit Fahrerporträt im Cockpit sowie Distanz- und Münz-HUD.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Motorcycle Road",
+      "description": "Un jeu de moto mobile en vue subjective sur autoroute pixelisée. Changez de voie en glissant, enchaînez wheelings et esquives baissées pour éviter le trafic, ramassez des pièces à vitesse croissante et suivez distance et gains depuis un tableau de bord avec portrait du pilote.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Мотодорога",
+      "description": "Мобильная пиксельная мотогонка от первого лица. Перестраивайтесь свайпами, делайте вилли и пригибайтесь, уворачиваясь от встречного трафика и собирая монеты на растущей скорости. На приборной панели отображаются портрет гонщика, дистанция и собранные монеты.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Motorcycle Road",
+      "description": "Un juego móvil de motos en primera persona por una autopista pixelada. Desliza para cambiar de carril, haz caballitos o agáchate para esquivar el tráfico y recoge monedas mientras sube la velocidad, con panel de distancia, monedas y retrato del piloto.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Motorcycle Road",
+      "description": "Um jogo mobile de moto em primeira pessoa por uma rodovia em pixel art. Deslize para trocar de faixa, empine ou abaixe para desviar do trânsito e pegue moedas conforme a velocidade sobe, com painel de distância, moedas e retrato do piloto.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Motorcycle Road",
+      "description": "Un gioco mobile di moto in prima persona su un'autostrada pixelata. Scorri per cambiare corsia, impenna o abbassati per schivare il traffico e raccogli monete mentre la velocità aumenta, con HUD di distanza, monete e ritratto del pilota sul cruscotto.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Motorcycle Road",
+      "description": "Birinci şahıs piksel otoyolda geçen mobil öncelikli motosiklet oyunu. Kaydırarak şerit değiştirin, ön kaldırın veya eğilerek trafikten kaçın ve hız arttıkça para toplayın; gösterge panelinde sürücü portresi, mesafe ve para sayacı yer alır.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

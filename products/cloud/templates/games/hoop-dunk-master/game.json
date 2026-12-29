@@ -1,0 +1,86 @@
+{
+  "id": "hoop-dunk-master",
+  "title": "Hoop Dunk Master",
+  "description": "Step onto the hardwood, charge your power gauge with perfect timing, and sink swish after swish for blazing arcade basketball streaks.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and hold to charge the shot power bar, then release inside the sweet spot to swish the basketball through the hoop.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "投篮高手",
+      "description": "魔性街机蓄力投篮挑战：按住精准把控力度条、松手拉出完美弧线空心入网，连进触发超高分狂热手感！",
+      "controls": "按住屏幕观察右侧力度条蓄力，瞄准最佳区间松手起跳投篮得分。"
+    },
+    "ja": {
+      "title": "シュートマスター",
+      "description": "ハードコートの上で正確なタイミングでパワーゲージを満たし、次々とシュートを決めて熱狂的なアーケードバスケットボールの連勝を目指そう！",
+      "controls": "シュートのパワーバーを長押しして充電し、ベストタイミングで手を離してバスケットボールをリングに入れましょう。"
+    },
+    "ko": {
+      "title": "슛 마스터",
+      "description": "하드코트 위를 걸어올라 완벽한 타이밍으로 게이지를 충전한 후, 연이은 스윙으로 뜨거운 아케이드 농구의 짜릿함을 만끽해보세요!",
+      "controls": "슛 파워 바를 누르고 유지한 뒤, 최적의 타이밍에 손을 놓아 농구공을 바스켓에 넣으세요."
+    },
+    "de": {
+      "title": "Korbjagd-Meister",
+      "description": "Treten Sie auf das Hartplätzen, laden Sie Ihren Energieindikator mit perfektem Timing auf und erzielen Sie mit jedem Wurf spektakuläre Punkte in diesen atemberaubenden Arcade-Basketball-Spielen.",
+      "controls": "Halten Sie die Taste gedrückt, um die Kraftleiste für den Wurf aufzuladen, und lassen Sie sie dann in dem optimalen Moment los, um den Basketball durch den Korb zu schießen."
+    },
+    "fr": {
+      "title": "Maître du tir au panier",
+      "description": "Montez sur le parquet, chargez votre barre de puissance avec une synchronisation parfaite, et réalisez des paniers retentissants pour vivre des moments de folie dans ce jeu de basket arcade.",
+      "controls": "Appuyez et maintenez enfoncé pour charger la barre de puissance du tir, puis relâchez le bouton au moment idéal pour envoyer le ballon de basket dans le panier."
+    },
+    "ru": {
+      "title": "Мастер бросков",
+      "description": "Выступите на деревянном покрытии, вовремя накопите энергию и один за другим забивайте мячи, создавая потрясающие результаты в этой захватывающей аркадной игре в баскетбол!",
+      "controls": "Нажмите и удерживайте кнопку, чтобы накопить энергию для броска, затем отпустите её в оптимальный момент, чтобы баскетбольный мяч прошёл через кольцо."
+    },
+    "es": {
+      "title": "Maestro del Tiro a Canasta",
+      "description": "Sube al parquet, carga tu medidor de energía en el momento justo y dispara golpe tras golpe para vivir emocionantes aventuras en el mundo del baloncesto arcade.",
+      "controls": "Mantén presionado el botón para cargar la barra de potencia del tiro y suelta el dedo en el momento óptimo para que el balón de baloncesto pase por el aro."
+    },
+    "pt-br": {
+      "title": "Mestre do Arremesso",
+      "description": "Suba na quadra de basquete, carregue seu indicador de energia no momento certo e marque cestas após cestas para desfrutar de sequências incríveis de jogos de arcade de basquete!",
+      "controls": "Pressione e segure para carregar a barra de energia do arremesso, depois solte no momento ideal para lançar a bola no aro."
+    },
+    "it": {
+      "title": "Maestro del tiro a canestro",
+      "description": "Sali sul parquet, carica la barra della potenza con tempismo perfetto e realizza canestri uno dopo l’altro per vivere un’esperienza indimenticabile di basket arcade!",
+      "controls": "Tieni premuto lo schermo per caricare la barra di potenza del tiro, poi rilascia il pulsante nel momento giusto per far passare la palla da basket attraverso la rete."
+    },
+    "tr": {
+      "title": "Atış Ustası",
+      "description": "Sert zemine adım atın, güç göstergenizi mükemmel bir zamanlamayla doldurun ve ardı ardına yapılan isabetli atışlarla heyecan verici arcade basketbol serilerinin keyfini çıkarın!",
+      "controls": "Atış gücü çubuğunu basılı tutarak şarj edin, ardından en uygun noktada bırakarak basketbol topunu potanın içinden geçirin."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

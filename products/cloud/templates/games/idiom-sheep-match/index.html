@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173e35">
+  <title>Idiom Stack Match</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Idiom Stack Match">
+    <canvas id="scene" tabindex="0" aria-label="Tile board. Use arrow keys to choose a tile and Enter to pick it." aria-describedby="instructions"></canvas>
+
+    <section class="intro" id="intro" aria-labelledby="title">
+      <header class="title-copy">
+        <p class="edition"><span aria-hidden="true"></span><span lang="zh-Hans">成语羊了个羊</span><span aria-hidden="true"></span></p>
+        <h1 id="title">Idiom Stack<br><em>Match</em></h1>
+        <p>Pick four characters in order to clear an idiom.</p>
+      </header>
+      <div class="launch">
+        <div class="stage-field">
+          <label for="stage-select">STAGE</label>
+          <select id="stage-select"></select>
+        </div>
+        <button id="play" class="primary">Play <span class="play-icon" aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" hidden aria-label="Round controls">
+      <header class="hud-top">
+        <div class="stage-readout">
+          <span class="eyebrow" id="stage-label"></span>
+          <h2 id="stage-name"></h2>
+        </div>
+        <div class="toolbar">
+          <div class="score"><span class="eyebrow">SCORE</span><output id="score">0</output></div>
+          <button class="icon-button" id="pause" aria-label="Pause" title="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+        </div>
+      </header>
+      <div class="mission">
+        <p id="progress" class="eyebrow"></p>
+        <p id="goal"></p>
+        <p id="message"></p>
+      </div>
+      <div class="assist-row">
+        <button id="undo"><span class="undo-icon" aria-hidden="true">↶</span> Undo <b id="undo-count"></b></button>
+        <button id="hint"><i class="hint-icon" aria-hidden="true"></i> Hint <b id="hint-count"></b></button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" hidden aria-labelledby="overlay-title">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="overlay-title" aria-describedby="overlay-copy">
+        <div class="dialog-mark" id="overlay-mark" lang="zh-Hans" aria-hidden="true"></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <button class="primary" id="overlay-action"></button>
+        <button class="secondary" id="overlay-restart" hidden>Restart stage</button>
+        <button class="secondary" id="stages">Stage select</button>
+      </div>
+    </section>
+
+    <p id="instructions" class="visually-hidden">Pick exposed characters in idiom order. A finished idiom clears its four characters from the tray. A full tray ends the round.</p>
+    <p id="announcement" class="visually-hidden" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

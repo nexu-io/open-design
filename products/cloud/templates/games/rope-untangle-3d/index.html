@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142322">
+  <title>Tangle Knot 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready">
+    <canvas id="backdrop" aria-hidden="true"></canvas>
+    <canvas id="canvas" tabindex="-1" aria-label="Rope puzzle board" aria-describedby="board-help"></canvas>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"></span>
+      <span>Rope puzzle</span>
+    </header>
+
+    <div class="layout">
+      <section id="intro" class="intro" aria-labelledby="title">
+        <h1 id="title">Tangle <span>Knot <sup>3D</sup></span></h1>
+        <p>Uncross the cords before you run out of moves.</p>
+      </section>
+
+      <section id="hud" class="hud" aria-label="Stage status" hidden>
+        <p id="stage-number" class="eyebrow"></p>
+        <h2 id="stage-name"></h2>
+        <dl class="counters">
+          <div><dt>Moves</dt><dd id="moves">0</dd></div>
+          <div><dt>Crossings</dt><dd id="crossings">0</dd></div>
+          <div><dt>Score</dt><dd id="score">0</dd></div>
+        </dl>
+      </section>
+
+      <div id="board-area" class="board-area" aria-hidden="true"></div>
+
+      <section id="launch" class="launch" aria-label="Start game">
+        <label class="stage-picker">
+          <span>Stage</span>
+          <select id="stages" aria-label="Stage"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button id="play" class="primary" type="button">Play <span class="play-glyph" aria-hidden="true"></span></button>
+      </section>
+
+      <div id="tools" class="tools" hidden>
+        <p id="board-help">Drag a pin to an empty socket.</p>
+        <div class="tools-row">
+          <button id="restart" class="quiet" type="button">Restart</button>
+          <button id="pause" class="quiet" type="button">Pause</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <button id="sound" class="quiet" type="button" aria-pressed="true"><span class="sound-glyph" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+      <span id="progress">10 stages</span>
+    </footer>
+
+    <div id="notice" class="sr-only" role="status" aria-live="polite"></div>
+    <div id="keyboard-marker" hidden aria-hidden="true"></div>
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <p id="overlay-kicker" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-body"></p>
+        <button id="overlay-primary" class="primary" type="button"></button>
+        <button id="overlay-secondary" class="quiet" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

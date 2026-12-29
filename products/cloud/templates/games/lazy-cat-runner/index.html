@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#36233f">
+  <title>Lazy Cat Runner</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game">
+    <canvas id="track" aria-label="Three-lane rooftop course"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+
+    <header class="hud" id="hud" hidden aria-label="Run status">
+      <div class="hud-top">
+        <div class="tally"><span>Score</span><strong id="score">0</strong></div>
+        <div class="tally"><span>Fish</span><strong id="fish">0</strong></div>
+        <div class="tally"><span>Hearts</span><strong id="hearts">3 / 3</strong></div>
+      </div>
+      <div class="route-progress">
+        <span id="route"></span>
+        <progress id="progress" value="0" max="1" aria-label="Stage progress"></progress>
+      </div>
+      <p id="cue" class="cue" hidden></p>
+    </header>
+
+    <section id="title-panel" class="title-wrap" aria-labelledby="title">
+      <div class="title-card">
+        <div class="cat-mark" aria-hidden="true"><i></i></div>
+        <h1 id="title">Lazy Cat <em>Runner</em></h1>
+        <p class="tagline">Chase fish across sunlit rooftops.</p>
+        <form id="play-form">
+          <label class="field">
+            <span>Route</span>
+            <select id="stage" aria-label="Stage or endless mode"></select>
+          </label>
+          <button class="primary" type="submit">Play <i class="play-icon" aria-hidden="true"></i></button>
+        </form>
+        <p class="record">Personal best <strong id="best">0</strong></p>
+      </div>
+    </section>
+
+    <section id="result-panel" class="result-wrap" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-route" class="result-route"></p>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-caption"></p>
+        <div class="result-actions">
+          <button id="result-primary" class="primary" type="button"></button>
+          <button id="replay" class="secondary" type="button" hidden>Replay</button>
+          <button id="routes" class="secondary" type="button">Routes</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="help">
+        <span class="keyboard-help"><kbd>←</kbd> <kbd>→</kbd> Move <span>·</span> <kbd>↑</kbd> Jump <span>·</span> <kbd>↓</kbd> Slide</span>
+        <span class="touch-help">Swipe sideways to move · Up to jump · Down to slide</span>
+      </div>
+      <div class="utilities">
+        <button id="sound" class="secondary" type="button" aria-pressed="true">Sound on</button>
+        <button id="pause" class="secondary" type="button" hidden>Pause</button>
+      </div>
+    </footer>
+
+    <p id="error" class="error" role="alert" hidden>3D graphics could not start. Enable WebGL and reload to play.</p>
+  </main>
+</body>
+</html>

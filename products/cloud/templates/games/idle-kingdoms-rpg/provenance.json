@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idle-kingdoms-rpg",
+    "title": "Idle Kingdoms RPG"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c3204be5bc5fbad6ad46d52afc32cebe3a63922c371c136663dead549d900376"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "24ea744914e9b7edddbd5215e9b816d7ee10b005de2eb09be72a0565ba460cc9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2c74ffacb9dad28114addd7720b260fbd7a75199fef16e6fe3d9baa2b92873df"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7bd4302070b3cc0eb9740abbd1dc183c867765cd6b632a34b17e6a6be382feb0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0df818ff7c3467ab7eb6ad9e797ee669922d75db78d7b44e7f61fedf01a8d23a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2e44955a4fbfe08112e999c4b2f2a5a901aa1ebf7a100c145f58eab71927a1cd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0627831b3cd3f066fa6aa43dead0b1fadc8ba3db2bc2b87ccb0873d23a0263ed"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "296f58c5b0e58c440454ef016af79bce4a3457206a606e23b1c0d6c3c04e7e46"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+/* Shared canvas-anchored pill shell (V5's ShareUpdatePill + Chain-3's
+   ShareModeHint): centered, pill-radius, content-sized. Background, color,
+   shadow, backdrop-filter, padding, height and which edge it anchors to
+   (top vs bottom) differ per call site and stay in each one's own module. */
+.pill {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  border-radius: var(--share-radius-pill);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}

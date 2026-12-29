@@ -1,0 +1,226 @@
+/* OpenMotion game share bar: canvas-anchored like the mode dock. */
+.dockCenter {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 6;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+}
+.dockRight {
+  position: absolute;
+  right: 0;
+  bottom: 16px;
+  z-index: 6;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #171717f2;
+  color: #e5e5e5;
+  box-shadow: 0 6px 20px #00000033, 0 0 0 1px #ffffff14 inset;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+.brand:hover {
+  background: #ffffff14;
+}
+.mark {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  object-fit: contain;
+}
+.made {
+  font-weight: 600;
+  color: #fafafa;
+}
+.remix {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #87ea5c;
+  color: #0a0a0a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.remix:hover {
+  background: #9cf176;
+}
+.remix[data-state="failed"] {
+  background: #fca5a5;
+}
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #d4d4d4;
+  cursor: pointer;
+}
+.icon:hover {
+  background: #ffffff14;
+  color: #fafafa;
+}
+.icon:focus-visible {
+  outline: 2px solid #87ea5c;
+  outline-offset: 2px;
+}
+.toastBodyLast {
+  margin: 4px 0 0;
+  color: #525252;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.collapse,
+.tab {
+  display: flex;
+  align-items: center;
+  border: 0;
+  color: #d4d4d4;
+  font: inherit;
+  cursor: pointer;
+}
+.collapse {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: transparent;
+}
+.collapse:hover {
+  background: #ffffff14;
+}
+.tab {
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px 0 0 999px;
+  background: #171717f2;
+  box-shadow: 0 6px 20px #00000033, 0 0 0 1px #ffffff14 inset;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tab:hover {
+  color: #fafafa;
+}
+.glyph {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.remix:focus-visible,
+.collapse:focus-visible,
+.tab:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid #87ea5c;
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  /* Touch games keep their controls at the bottom: tuck the tab mid-right. */
+  .dockRight {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+}
+
+.toast {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 10px 30px #00000038, 0 0 0 1px #0000000d;
+  transform: translateX(-50%);
+  white-space: normal;
+  animation: toastIn 160ms ease-out;
+}
+.toastTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.agents {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #404040;
+  font-size: 12px;
+  font-weight: 500;
+}
+.agentMore {
+  color: #a3a3a3;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: default;
+}
+.agent img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+}
+@media (max-width: 400px) {
+  /* Keep every action reachable on the narrowest phones: logo + icon share. */
+  .made {
+    display: none;
+  }
+  .brand {
+    padding: 0 6px;
+  }
+  .remix {
+    padding: 0 12px;
+  }
+}

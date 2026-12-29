@@ -1,0 +1,87 @@
+{
+  "id": "zombie-siege-3d",
+  "title": "Zombie Siege 3D",
+  "description": "Fortify a 3D outpost surrounded by swarms of undead—deploy traps, upgrade defensive towers, and mow down wave after wave of zombies closing in from every angle.",
+  "genre": "strategy",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to move your defender around the base, collect resources, and step on build zones to upgrade walls, traps, and firepower.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "僵尸围城",
+      "description": "高燃 3D 尸潮围城防守：在四面受敌的末日据点架起喷火塔、锯片陷阱和机枪阵地，硬扛一波波狂暴尸潮！",
+      "controls": "滑动屏幕控制角色巡防与射击，收集资源升级城墙、陷阱与防御塔抵御僵尸围攻。"
+    },
+    "ja": {
+      "title": "ゾンビ・シールド",
+      "description": "アンデッドの群れに囲まれた3D前哨基地を強化しよう。トラップを設置し、防御タワーをアップグレードし、あらゆる方向から迫るゾンビの波を次々と撃破しろ。",
+      "controls": "基地内を移動させるにはディフェンダーをドラッグして操作し、資源を集め、建設エリアに移動して壁やトラップ、火力をアップグレードしましょう。"
+    },
+    "ko": {
+      "title": "좀비 포위전",
+      "description": "무수한 언데드들에게 둘러싸인 3D 전초기지를 강화하세요. 함정을 설치하고 방어탑을 업그레이드하여 사방에서 몰려드는 좀비들을 wave after wave 막아내세요.",
+      "controls": "기지 내에서 수비수를 이동시키려면 화면을 드래그하세요. 자원을 수집하고 건설 구역에 들어가서 성벽, 함정, 화력을 업그레이드하세요."
+    },
+    "de": {
+      "title": "Zombiebelagerung 3D",
+      "description": "Befestigen Sie einen 3D-Außenposten, der von Schwärmen Untoter umgeben ist – richten Sie Fallen auf, verbessern Sie die Verteidigungstürme und vernichten Sie Welle um Welle heranrückender Zombies aus allen Richtungen.",
+      "controls": "Ziehen Sie das Bildschirmobjekt, um Ihre Verteidiger durch die Basis zu bewegen, Ressourcen zu sammeln und in Bauzonen zu gelangen, um Mauern, Fallen und Feuerkraft aufzurüsten."
+    },
+    "fr": {
+      "title": "Siège zombie 3D",
+      "description": "Renforcez une base 3D assiégée par des hordes de morts-vivants : disposez de pièges, améliorez les tours de défense et repoussez vague après vague de zombies qui vous attaquent de toutes les directions.",
+      "controls": "Faites glisser l'écran pour déplacer votre défenseur autour de la base, collectez des ressources et positionnez-vous dans les zones de construction pour améliorer les murs, les pièges et la puissance de feu afin de résister à l'assaut des zombies."
+    },
+    "ru": {
+      "title": "Зомби-осада 3D",
+      "description": "Укрепите 3D аванпост, окруженный толпами нежити: расставьте ловушки, модернизируйте оборонительные башни и уничтожайте волны за волной приближающихся зомби со всех сторон.",
+      "controls": "Перетаскивайте экран, чтобы перемещать своего защитника по базе, собирайте ресурсы и находите зоны для строительства, чтобы улучшать стены, ловушки и огневую мощь."
+    },
+    "es": {
+      "title": "Asedio zombi 3D",
+      "description": "Fortifica una base 3D rodeada por hordas de no muertos: despliega trampas, actualiza las torres defensivas y elimina oleada tras oleada de zombis que se acercan desde todos los ángulos.",
+      "controls": "Arrastra la pantalla para mover a tu defensor por la base, recoge recursos y pasa por las zonas de construcción para mejorar los muros, las trampas y la potencia de fuego."
+    },
+    "pt-br": {
+      "title": "Cerco zumbi 3D",
+      "description": "Fortaleça essa base 3D cercada por hordas de zumbis: instale armadilhas, atualize as torres de defesa e elimine onda após onda de zumbis que se aproximam de todos os lados.",
+      "controls": "Arraste o cursor para mover seu defensor pela base, colete recursos e entre nas áreas de construção para atualizar as paredes, armadilhas e poder de fogo e assim resistir ao ataque dos zumbis."
+    },
+    "it": {
+      "title": "Assedio zombi 3D",
+      "description": "Rafforza un avamposto 3D circondato da orde di non morti: dispone trappole, potenzia le torri difensive e distruggi ondata dopo ondata di zombi che si avvicinano da tutti i lati.",
+      "controls": "Trascina lo schermo per muovere il tuo difensore all’interno della base, raccogli risorse e posizionati nelle aree destinate alla costruzione per potenziare mura, trappole e armi da fuoco e resistere all’assalto dei zombi."
+    },
+    "tr": {
+      "title": "Zombi Kuşatması 3D",
+      "description": "Ölümsüzlerin sürülerinin çevrelediği bu 3D üsü güçlendirin: Tuzaklar kurun, savunma kulelerini yükseltin ve her yönden gelen zombi dalgalarını yok edin.",
+      "controls": "Defenderınızı üs bölgesi içinde hareket ettirmek, kaynak toplamak ve duvarları, tuzakları ve ateş gücünü yükseltmek için inşa alanlarına gidin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

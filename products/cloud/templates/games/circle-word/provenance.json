@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "circle-word",
+    "title": "Circle Word"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ab1fe2889e00cebb7a28b6f3c21af1d83b6b856fa5006a7c80422865eea4859e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d9e0f31be847d21cb1798152929010766a80f6ee20d494a03766d00fb9d2bc92"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5a1dbf55856091a973dbba5eab4c07f033d15794f7da5b0bed604c398ce7a084"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2902d5c536f4854b4242e2185f58cbebc604678f070e7a2325e0252162b0aa57"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0fdb0974a37738326d60fc2875dc2f87d0b5542685ff6353175db10fae223408"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "01458ca4ffb1cd2f2ef73cecf27150ebd22833b9e5bf395e983ffb45bb95410c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b07e2139018ee44db90c85d95ca2b22d254d4a40ff5773caca41605c4589097e"
+    }
+  ]
+}

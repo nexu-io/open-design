@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15152a">
+  <title>Wild Brain Meme</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Wild Brain Meme">
+    <canvas id="canvas" aria-label="Puzzle scene. Use the clue controls for keyboard play."></canvas>
+    <div class="mast"><span class="mark" aria-hidden="true"></span> THE BRAIN LAB</div>
+    <section id="title" class="screen title" aria-labelledby="title-text">
+      <div class="hero">
+        <div class="issue">THE PUZZLE COMIC</div>
+        <h1 id="title-text"><span>WILD BRAIN</span><em>MEME</em></h1>
+        <p>Nonstop nonsense. Actual logic.</p>
+      </div>
+      <div class="launch">
+        <div class="selectors">
+          <label>CASE FILE<select id="stage"></select></label>
+          <label>MODE<select id="mode"><option value="story">Story</option><option value="blitz">Blitz · 3 tries</option></select></label>
+        </div>
+        <button class="primary" id="play">PLAY <span aria-hidden="true">→</span></button>
+        <div class="launch-note">10 cases <i></i> Tap, drag, think sideways</div>
+      </div>
+    </section>
+    <section id="play-ui" class="screen" aria-label="Case in progress" hidden>
+      <div class="top-buttons">
+        <button id="pause" class="small" aria-label="Pause" title="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+        <button id="sound" class="small" aria-pressed="true" aria-label="Sound" title="Sound"><span class="sound-icon" aria-hidden="true"></span></button>
+      </div>
+      <div class="challenge">
+        <div class="case-line"><span id="case-number"></span><span id="score"></span></div>
+        <h2 id="case-title"></h2>
+        <p id="prompt"></p>
+      </div>
+      <div class="dock">
+        <div class="feedback"><p id="feedback" aria-live="polite"></p><button id="hint">Hint</button></div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Case progress" aria-valuemin="0"></div>
+        <div class="dock-foot"><span id="interaction"></span><span id="tries"></span></div>
+      </div>
+      <div id="clues" class="clues" aria-label="Clue controls"></div>
+    </section>
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <div id="overlay-label" class="issue"></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <button id="continue" class="primary"></button>
+        <button id="menu" class="quiet">Case selection</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

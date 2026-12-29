@@ -1,0 +1,87 @@
+{
+  "id": "heroes-tactics-war",
+  "title": "Heroes Tactics War",
+  "description": "Assemble fantasy legions of paladins, griffins, and spellcasters—outflank enemy armies across classic hex-style tactical skirmishes.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Arrange troop formations, tap skills and targets during combat, and upgrade your army between battles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "英雄无敌战棋",
+      "description": "经典奇幻战棋策略英雄无敌：招募骑士、法师与传奇魔兽组建军团，运筹帷幄克敌制胜称霸魔幻大陆！",
+      "controls": "战前排兵布阵，战斗中释放英雄魔法与战术指令击溃敌军扩大领地。"
+    },
+    "ja": {
+      "title": "ヒーローズタクティクスウォー",
+      "description": "騎士、グリフィン、呪文使いで構成されるファンタジーレギオンを編成し、クラシックな六角形戦術陣形の中で敵軍を側面から攻撃しよう。",
+      "controls": "戦前に部隊の編成を整え、戦闘中にスキルやターゲットを選択して使用し、戦いの合間に軍隊を強化していきましょう。"
+    },
+    "ko": {
+      "title": "영웅무적전기",
+      "description": "기사, 그리핀, 마법사로 구성된 판타지 군대를 결성하여 고전적인 육각형 전투 구조에서 적군을 공격하세요.",
+      "controls": "전투 전에 부대를 배치하고, 전투 중에는 스킬과 목표물을 선택하여 사용하며, 전투 사이에는 군대를 업그레이드하세요."
+    },
+    "de": {
+      "title": "Taktik der Helden",
+      "description": "Bilde legendäre Fantasy-Legionen aus Rittern, Greifen und Zauberern und umgehe die feindlichen Truppen in klassischen taktischen Gefechten im Sechseckstil.",
+      "controls": "Ordnen Sie die Truppformationen an, aktivieren Sie Fähigkeiten und zielen Sie während des Kampfes auf bestimmte Ziele, um die Feinde zu besiegen und Ihr Territorium zu erweitern. Außerdem sollten Sie Ihre Armee zwischen den Schlachten upgraden."
+    },
+    "fr": {
+      "title": "Tactiques des héros",
+      "description": "Réunissez des légions fantastiques composées de chevaliers, de griffons et de mages : contournez les armées ennemies lors de batailles tactiques classiques au format hexagonal.",
+      "controls": "Organisez les formations de vos troupes, activez des compétences et ciblez vos adversaires pendant les batailles, et améliorez votre armée entre chaque affrontement."
+    },
+    "ru": {
+      "title": "Тактика героев",
+      "description": "Собирайте фэнтезийные армии из рыцарей, грифинов и магов, и в классических тактических сражениях в формате шестиугольников обходите вражеские войска с флангов, добиваясь победы!",
+      "controls": "Организуйте построение войск, используйте способности и нацеливайтесь на цели во время боя, а также улучшайте свою армию между сражениями."
+    },
+    "es": {
+      "title": "Tácticas de héroes",
+      "description": "Reúna legiones fantásticas compuestas por caballeros, grifos y hechiceros; flanquee a los ejércitos enemigos en enfrentamientos tácticos de estilo hexagonal clásico.",
+      "controls": "Organiza las formaciones de tus tropas, activa habilidades y selecciona objetivos durante la batalla, y mejora a tu ejército entre enfrentamientos."
+    },
+    "pt-br": {
+      "title": "Táticas dos heróis",
+      "description": "Monte legiões fantasmas de paladinos, grifins e magos; flanqueie os exércitos inimigos em batalhas táticas no estilo hexagonal clássico.",
+      "controls": "Organize as formações das tropas, ative habilidades e alveje durante a batalha, e aprimore seu exército entre as confrontações."
+    },
+    "it": {
+      "title": "Tattiche degli eroi",
+      "description": "Raccogli legioni fantasy composte da cavalieri, grifoni e maghi; attacca i fianchi delle armate nemiche in battaglie tattiche in stile esagonale classico.",
+      "controls": "Organizza le formazioni delle truppe, attiva le abilità e seleziona i bersagli durante la battaglia, e potenzia il tuo esercito tra un conflitto e l’altro."
+    },
+    "tr": {
+      "title": "Kahraman Taktikleri",
+      "description": "Klasik altıgen tarzı taktiksel çatışmalarda düşman ordularını yan taraflardan kuşatın; şövalyelerden, grifinlerden ve büyücülerden oluşan fantezi lejyonlarını toplayın!",
+      "controls": "Savaş öncesinde birlik düzenlemeleri yapın, savaş sırasında yetenekleri ve hedefleri seçin, ve savaşlar arasında ordunuzu geliştirin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "mechanic-board-card",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

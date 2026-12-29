@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07171e">
+  <title>Pro Soccer Striker</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="stage" aria-label="Pro Soccer Striker">
+    <canvas id="pitch" tabindex="-1" aria-label="Soccer pitch. Use A or left arrow, D or right arrow, and Space for both."></canvas>
+    <header class="club">
+      <span class="crest" aria-hidden="true"></span>
+      <span>STRIKER ACADEMY<small>COASTAL TRAINING CLUB</small></span>
+    </header>
+
+    <section id="title-view" class="title-view" aria-labelledby="game-title">
+      <div class="title-lockup">
+        <p class="eyebrow">THE TRAINING GROUNDS</p>
+        <h1 id="game-title">PRO SOCCER<span>STRIKER</span></h1>
+        <p lang="zh-Hans" class="subtitle">王牌足球练习生</p>
+      </div>
+      <div class="selection">
+        <div class="mode-picker" role="group" aria-label="Training mode">
+          <button type="button" data-mode="juggle" aria-pressed="true">Juggle</button>
+          <button type="button" data-mode="dribble" aria-pressed="false">Dribble</button>
+          <button type="button" data-mode="strike" aria-pressed="false">Strike</button>
+        </div>
+        <label class="stage-picker" for="stage-select">
+          <span>STAGE</span>
+          <select id="stage-select"></select>
+        </label>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Training progress" hidden>
+      <div class="hud-main">
+        <div><span id="drill" class="eyebrow"></span><strong id="drill-name"></strong></div>
+        <div class="hud-score"><span class="eyebrow">SCORE</span><strong id="score">0</strong></div>
+        <button id="pause" class="icon-button pause" type="button" aria-label="Pause"></button>
+      </div>
+      <div class="hud-progress">
+        <span id="objective"></span>
+        <div id="progress" class="progress" aria-hidden="true"></div>
+        <div id="lives" class="lives" aria-label="3 balls left"></div>
+      </div>
+    </section>
+
+    <section id="controls" class="controls" aria-label="Soccer controls" hidden>
+      <p id="guide"></p>
+      <div class="pedals">
+        <button id="left" type="button" aria-keyshortcuts="A ArrowLeft">
+          <kbd aria-hidden="true">A</kbd><i aria-hidden="true"></i><span></span>
+        </button>
+        <button id="right" type="button" aria-keyshortcuts="D ArrowRight">
+          <kbd aria-hidden="true">D</kbd><i aria-hidden="true"></i><span></span>
+        </button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="overlay-primary" class="primary" type="button"></button>
+        <button id="overlay-secondary" class="secondary" type="button">Stage select</button>
+        <button id="sound" class="secondary" type="button" aria-pressed="false">Sound on</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

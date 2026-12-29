@@ -1,0 +1,86 @@
+{
+  "id": "billiards-trick-shot",
+  "title": "Billiards Trick Shot",
+  "description": "Line up crisp bank angles, control cue power with smooth pullback physics, and pocket every striped and solid ball across precision pool drills.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim the cue stick toward your target ball, then pull back the power bar and release to strike.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "桌球大师训练",
+      "description": "超真实物理手感桌球大师训练：拉杆瞄准辅助线丝滑击球，练习翻袋走位一杆清台，随时随地过足台球瘾！",
+      "controls": "拖动屏幕瞄准击球方向，拉动蓄力条控制出杆力度，松手击球将目标球打入球袋。"
+    },
+    "ja": {
+      "title": "ビリヤードマスタートレーニング",
+      "description": "正確なバンク角を設定し、スムーズな引き戻し動作によってクイーの力加減をコントロールし、精密なプール練習を通じてすべての縞柄球や無地球をポケットに入れよう。",
+      "controls": "キューをターゲットボールの方向にドラッグして狙いを定め、パワーバーを引いてから放すとボールが打たれます。"
+    },
+    "ko": {
+      "title": "당구 마스터 트레이닝",
+      "description": "정확한 뱅크 각도를 설정하고, 부드러운 후퇴 동작을 통해 쿠션의 힘을 조절하세요. 정밀한 풀 드릴을 통해 줄무늬 공과 단색 공을 모두 포켓에 넣으세요.",
+      "controls": "큐 스틱을 타겟 공 쪽으로 드래그하여 조준한 후, 파워 바를 당겨서 힘을 조절한 뒤 놓아 공을 치세요."
+    },
+    "de": {
+      "title": "Billard-Meister-Training",
+      "description": "Stelle präzise Bankwinkel ein, kontrolliere die Kraft deines Queues mithilfe der realistischen Physik beim sanften Zurückziehen und schiebe jede gestreifte oder einfarbige Kugel mit präzisen Übungen ins Loch.",
+      "controls": "Ziehen Sie den Queue-Stab in Richtung des Zielfballs, ziehen Sie anschließend die Kraftschwelle zurück und lassen Sie los, um den Ball einzuschlagen."
+    },
+    "fr": {
+      "title": "Formation du maître de billard",
+      "description": "Alignez avec précision les angles de tir, contrôlez la puissance de la queue grâce à une physique de retrait fluide, et insérez dans les poches chaque boule, qu’elle soit rayée ou unie, grâce à des exercices de billard de précision.",
+      "controls": "Faites glisser votre baguette vers la bille cible, tirez sur la barre de puissance pour ajuster la force du coup, puis lâchez pour frapper et envoyer la bille dans le trou."
+    },
+    "ru": {
+      "title": "Тренировка мастера бильярда",
+      "description": "Выстраивайте идеальные углы удара, контролируйте силу удара кийком благодаря реалистичным физическим законам воздействия и совершайте точные удары, отправляя каждый шар в лузы во время тренировок по бильярду.",
+      "controls": "Протяните кием в направлении целевого шара, затем потяните рычаг усиления удара и отпустите его, чтобы забить мяч в лунку."
+    },
+    "es": {
+      "title": "Entrenamiento de Maestro de Billar",
+      "description": "Alinea los ángulos de golpe con precisión, controla la potencia de la paleta gracias a una física de retroceso suave, y introduce cada bola rayada o lisa en las trampas mediante prácticas de billar de alta precisión.",
+      "controls": "Arrastra la paleta hacia donde deseas dirigir el golpe, tira hacia atrás la barra de potencia y suelta para golpear y enviar la bola objetivo a la trampilla."
+    },
+    "pt-br": {
+      "title": "Treinamento de Mestre de Bilhar",
+      "description": "Alinhe os ângulos de lançamento com precisão, controle a força do taco com a física realista do recuo suave, e coloque todas as bolas listradas e lisas nos buracos com exercícios de treinamento avançados de bilhar.",
+      "controls": "Arraste a haste de taco para mirar na bola alvo, depois puxe a barra de força para trás e solte para acertar."
+    },
+    "it": {
+      "title": "Allenamento del Maestro di Biliardo",
+      "description": "Allinea con precisione gli angoli di tiro, controlla la potenza della stecca grazie a una fisica di rimbalzo fluida, e infila ogni pallina a strisce o a tinta unita attraverso esercizi di precisione al biliardo.",
+      "controls": "Trascina lo stick verso la palla che vuoi colpire, poi tira indietro la barra di potenza e lascia andare per effettuare il colpo."
+    },
+    "tr": {
+      "title": "Bilardo Ustası Eğitimi",
+      "description": "Hassas bilardo antrenmanlarıyla keskin bank açılarını ayarlayın, pürüzsüz geri çekme hareketleriyle topu kontrol edin ve her türlü desenli veya düz topu cebe atın!",
+      "controls": "Tepki çubuğunu hedef topunuza doğru sürükleyin, ardından güç çubuğunu geri çekip bırakarak vuruş yapın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-3d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

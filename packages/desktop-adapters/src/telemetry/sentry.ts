@@ -37,7 +37,7 @@ function outcomeLog({ id, session, at, kind, targetVersion }: Packet, channel: s
     },
   };
   return [ { type: "log", item_count: 1, content_type: "application/vnd.sentry.items.log+json" },
-    { items: [item] } ].map(summaryJson).join("\n") + "\n";
+    { version: 2, ingest_settings: { infer_ip: "never" }, items: [item] } ].map(summaryJson).join("\n") + "\n";
 }
 
 export function envelope(packet: Packet, channel = "beta"): string {
@@ -50,6 +50,10 @@ export function envelope(packet: Packet, channel = "beta"): string {
   const init = kind === "init";
   const event = kind.includes(".");
   const body = event ? {
+    // Disabling IP inference alone still lets Sentry fill in the city and country.
+    // A fixed region prevents that lookup from populating the event with a real location.
+    sdk: { name: "opendesign.desktop", version: "1", settings: { infer_ip: "never" } },
+    user: { geo: { region: "withheld" } },
     ...frameDetails(kind, packet.frames), event_id, timestamp, ...attrs, dist: session.arch, platform: "javascript",
     tags: labels, fingerprint: ["desktop", session.version, kind], message: kind, level: kind.startsWith("main.") ? "fatal" : "error",
   } : {

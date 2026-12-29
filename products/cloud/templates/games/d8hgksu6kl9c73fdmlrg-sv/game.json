@@ -1,0 +1,80 @@
+{
+  "id": "d8hgksu6kl9c73fdmlrg-sv",
+  "title": "Super Escape",
+  "description": "Canvas arcade game \"Super Escape\": dodge enemies through 8 timed levels with boss fights on levels 4 and 8, collect orbs to charge a super shield/shockwave, survive or defeat bosses for score. UI has score/status/best cards, canvas playfield, start/restart button, title/end overlays. Controls: WASD/arrows, touch-drag, Space or tap when charged. Visuals use dark neon gradients, CDN image sprites/backgrounds, shake, bars, and WebAudio tones. Best score is session-only; submitScore only logs to console.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/734941ab0fafc16d49ff14a0f01c649bacd071e6feb57d8b5e52cd91c4e8819a",
+  "entry": "index.html",
+  "controls": "Move with WASD, arrow keys, or touch-drag; press Space or tap when charged to trigger the super shield.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "超级大逃亡",
+      "description": "《超级大逃亡》是一款深色霓虹风街机生存游戏。你需要在 8 个限时关卡中灵活躲避敌人，并在第 4 关与第 8 关迎战首领；收集能量球可为超级护盾与冲击波充能，存活或击败首领即可赢取高分。支持 WASD、方向键、触屏拖拽及空格/点击释放充能技能，搭配震屏反馈、血条与合成音效。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スーパー・エスケープ",
+      "description": "ダークネオンの空間で迫りくる敵をかわし抜く全8ステージのアーケードゲーム。オーブを集めてスーパーシールド／衝撃波をチャージし、ステージ4と8に待ち受けるボスを突破してハイスコアを狙おう。臨場感のある画面揺れやサウンドエフェクトも楽しめます。",
+      "controls": "WASD／矢印キーまたはタッチドラッグで移動。ゲージ満タン時にSpaceまたはタップで発動。"
+    },
+    "ko": {
+      "title": "슈퍼 이스케이프",
+      "description": "어두운 네온 배경 속에서 적의 추격을 따돌리는 8단계 타임 아케이드 게임입니다. 오브를 모아 슈퍼 실드와 충격파를 충전하고, 4단계와 8단계 보스전을 돌파해 최고 점수에 도전하세요.",
+      "controls": "WASD, 방향키 또는 터치 드래그로 이동하고, 충전 완료 시 Space나 터치로 스킬을 발동하세요."
+    },
+    "de": {
+      "title": "Super Escape",
+      "description": "Ein actionreiches Arcade-Spiel über 8 zeitbasierte Level mit Bosskämpfen in Level 4 und 8. Weiche Gegnern aus, sammle Orbs für einen Superschutzschild samt Schockwelle und jage den Highscore vor düsterer Neon-Kulisse.",
+      "controls": "Mit WASD, Pfeiltasten oder Touch-Ziehen steuern; bei voller Ladung Leertaste drücken oder tippen."
+    },
+    "fr": {
+      "title": "Super Escape",
+      "description": "Un jeu d'arcade nerveux sur 8 niveaux chronométrés avec des combats de boss aux niveaux 4 et 8. Esquivez les ennemis, collectez des orbes pour charger un super bouclier à onde de choc et survivez pour exploser le score dans une ambiance néon sombre.",
+      "controls": "Déplacez-vous avec WASD, les flèches ou le glisser tactile ; appuyez sur Espace ou touchez une fois chargé."
+    },
+    "ru": {
+      "title": "Супер-побег",
+      "description": "Неоновая аркада на выживание из 8 уровней на время с битвами против боссов на 4-м и 8-м этапах. Уклоняйтесь от врагов, собирайте сферы для заряда суперщита и ударной волны и побеждайте боссов ради рекорда.",
+      "controls": "Двигайтесь на WASD, стрелках или свайпом; при полном заряде нажмите Пробел или коснитесь экрана."
+    },
+    "es": {
+      "title": "Super Escape",
+      "description": "Un frenético arcade de 8 niveles cronometrados con batallas de jefe en los niveles 4 y 8. Esquiva enemigos, reúne orbes para cargar un súper escudo con onda expansiva y sobrevive o derrota a los jefes para sumar puntos en una atmósfera neón oscura.",
+      "controls": "Muévete con WASD, flechas o arrastrando; pulsa Espacio o toca la pantalla cuando esté cargado."
+    },
+    "pt-br": {
+      "title": "Super Escape",
+      "description": "Um arcade eletrizante com 8 fases cronometradas e lutas contra chefes nas fases 4 e 8. Desvie dos inimigos, colete orbes para carregar um superescudo com onda de choque e derrote os chefes para marcar mais pontos em um visual neon sombrio.",
+      "controls": "Mova-se com WASD, setas ou arrastando na tela; pressione Espaço ou toque quando carregar."
+    },
+    "it": {
+      "title": "Super Escape",
+      "description": "Un frenetico arcade in 8 livelli a tempo con boss fight ai livelli 4 e 8. Schiva i nemici, raccogli le sfere per caricare un super scudo con onda d'urto e sconfiggi i boss per ottenere il punteggio migliore in un'arena dark neon.",
+      "controls": "Muoviti con WASD, frecce o trascinando; premi Spazio o tocca lo schermo quando è carico."
+    },
+    "tr": {
+      "title": "Super Escape",
+      "description": "4. ve 8. bölümlerde boss savaşları içeren, süreli 8 bölümlük karanlık neon bir arcade oyunu. Düşmanlardan kaç, süper kalkan ve şok dalgasını doldurmak için küreleri topla, yüksek skor için hayatta kal.",
+      "controls": "WASD, yön tuşları veya sürükleyerek hareket et; dolduğunda Boşluk tuşuna bas ya da ekrana dokun."
+    }
+  }
+}

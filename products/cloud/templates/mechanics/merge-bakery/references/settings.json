@@ -1,0 +1,63 @@
+{
+  "parameters": {
+    "time": {
+      "label": "Round time",
+      "unit": "s",
+      "min": 45,
+      "max": 150,
+      "step": 5,
+      "default": 90
+    },
+    "goal": {
+      "label": "Sales goal",
+      "unit": "$",
+      "min": 100,
+      "max": 450,
+      "step": 25,
+      "default": 250
+    },
+    "cooldown": {
+      "label": "Oven cooldown",
+      "unit": "s",
+      "min": 0.1,
+      "max": 0.6,
+      "step": 0.05,
+      "default": 0.25
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Take more time, bake faster and aim for a lower sales goal.",
+      "descriptionZh": "时间更宽裕，烤炉更快，营业额目标更低。",
+      "parameters": {
+        "time": 120,
+        "goal": 175,
+        "cooldown": 0.15
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "time": 90,
+        "goal": 250,
+        "cooldown": 0.25
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Reach a higher sales goal with less time and a slower oven.",
+      "descriptionZh": "时间更短，烤炉更慢，还要赚到更高营业额。",
+      "parameters": {
+        "time": 75,
+        "goal": 325,
+        "cooldown": 0.35
+      }
+    }
+  }
+}

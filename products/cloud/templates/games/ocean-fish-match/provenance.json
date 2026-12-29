@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ocean-fish-match",
+    "title": "Ocean Fish Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3b236000c7b7092727f262d26142b9d16c72f457f15387e767733f563fd34910"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c7e616e9944bd791c322d11187c02f6cc01123e80c2d162028173063721ac83f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2ba7423b81f0447f792b6d282226066de850e37d474118f9eb9593c0e8bdc9f0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4818aaae642ba777cf3998b6de00010afa00cb196e7ff396748445f4fa82abbf"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "967140f5d42d18fc322a3abd070555951fe4a6c7b4aa693825fe7d594f72397f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6b887cc5c2e9039f4b1d3af517d370a8f96b884acc43448400cb8a863bc49d87"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b6a892d159a44eb5821ccaa1b554f88b2d1c3a9d4234f0b4e7372c04421f654c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "03929474907e05e33abeda2f7a314143c01597df2fc2a271b88af12975cb5ff7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ec26150a7d5709cde1625bc95d4e27204f35c41804b42f032a05adfd357bc4e2"
+    }
+  ]
+}

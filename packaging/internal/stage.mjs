@@ -1,3 +1,4 @@
+import { teamModule, publicModule } from './cloud-build.mjs';
 import { indexScripts } from './symbols.mjs';
 import { parseDesktopDsn } from '../../packages/desktop-adapters/src/telemetry/destination.ts';
 import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
@@ -18,13 +19,15 @@ export function reportingInput({ GITHUB_REF, OD_BETA_DESKTOP_SENTRY_DSN, OD_TEST
   return { channel: 'test', dsn: OD_TEST_DESKTOP_SENTRY_DSN };
 }
 
-export function stage(root, app, version, reportingDsn, channel = 'test') {
+export function stage(root, app, version, reportingDsn, channel = 'test', team = false) {
   const desktop = join(root, 'apps/desktop');
   const shell = manifest(desktop);
   if (shell.main !== 'dist/electron.js' || shell.devDependencies?.electron !== version ||
       !existsSync(join(desktop, shell.main))) throw Error('Expected the current desktop Electron entry');
   // The generic bridge factory is not a shipping preload. Keep the isolated UI scripts.
   copy(join(desktop, 'dist'), join(app, 'dist'), join(desktop, 'dist/preload.js'));
+  if (team && channel !== 'test') throw Error('Cannot switch cloud environments in a release build');
+  writeFileSync(join(app, 'dist/cloud-build.js'), team === true ? teamModule : publicModule);
   copy(join(desktop, 'distributions'), join(app, 'distributions'));
 
   // Follow pnpm's installed links from each owner, never through the output tree.

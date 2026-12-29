@@ -1,0 +1,79 @@
+{
+  "id": "happy-chick-jump",
+  "title": "Happy Chick Hop",
+  "description": "Bounce a cheerful little chick across floating farm platforms—collect golden seeds and soar higher with spring boosts.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or hold to steer left and right as your chick hops up colorful ledges and dodges farm critters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "快乐小鸡跳跳乐",
+      "description": "萌趣横生《快乐小鸡》：操控软萌小鸡一路向上跳跃收集金玉米，踩中弹簧冲天起飞刷新最高纪录！",
+      "controls": "点击或左右滑动控制小鸡落点，踩稳平台不断向高空攀登。"
+    },
+    "ja": {
+      "title": "ハッピーひよこホップ",
+      "description": "元気いっぱいのひよこが空中の足場をぴょんぴょん駆け上がる！黄金のタネとバネで大空へ高く羽ばたこう。",
+      "controls": "タップや左右操作でひよこの着地を調整し、足場を踏み継いで最高高度を目指そう。"
+    },
+    "ko": {
+      "title": "해피 병아리 점프",
+      "description": "발랄한 꼬마 병아리를 띄워 공중 발판을 타고 오르세요! 황금 씨앗과 스프링 부스트로 하늘 높이 도약하세요.",
+      "controls": "좌우로 탭하거나 누른 채 방향을 조절해 발판을 밟고 계속 위로 뛰어오르세요."
+    },
+    "es": {
+      "title": "Salto del Pollito Feliz",
+      "description": "Haz rebotar a un alegre pollito por plataformas flotantes: recoge semillas doradas y elévate con resortes impulsores.",
+      "controls": "Toca o mantén pulsado para guiar a izquierda y derecha mientras tu pollito asciende saltando."
+    },
+    "fr": {
+      "title": "Saut du Poussin Joyeux",
+      "description": "Faites bondir un adorable poussin sur des plateformes flottantes, récoltez des graines d'or et envolez-vous grâce aux ressorts.",
+      "controls": "Touchez ou maintenez pour diriger à gauche et à droite tout en grimpant de plus en plus haut."
+    },
+    "de": {
+      "title": "Fröhliches Küken-Hüpfen",
+      "description": "Lass ein fröhliches kleines Küken über schwebende Plattformen hüpfen – sammle goldene Körner und fliege mit Feder-Boosts hoch hinaus.",
+      "controls": "Tippe oder halte links und rechts, während dein Küken über bunte Plattformen hüpft und Gefahren ausweicht."
+    },
+    "pt-br": {
+      "title": "Pulo do Pintinho Feliz",
+      "description": "Faça um pintinho alegre saltar por plataformas flutuantes: pegue sementes douradas e suba alto com molas turbo.",
+      "controls": "Toque ou segure para guiar à esquerda e direita enquanto o pintinho escala cada vez mais alto."
+    },
+    "ru": {
+      "title": "Прыжки Весёлого Цыплёнка",
+      "description": "Подбрасывайте весёлого цыплёнка по парящим платформам: собирайте золотые зёрна и взлетайте выше на пружинах.",
+      "controls": "Нажимайте или удерживайте влево и вправо, направляя цыплёнка по платформам ввысь."
+    },
+    "it": {
+      "title": "Salti del Pulcino Felice",
+      "description": "Fai rimbalzare un allegro pulcino tra piattaforme sospese: raccogli semi dorati e vola in alto con le molle turbo.",
+      "controls": "Tocca o tieni premuto per guidare a destra e sinistra mentre il pulcino sale sempre più su."
+    },
+    "tr": {
+      "title": "Mutlu Civciv Zıplaması",
+      "description": "Neşeli minik civcivi yüzen platformlarda zıplatın; altın tohumlar toplayın ve yaylarla göklere yükselin.",
+      "controls": "Civciviniz renkli basamaklardan tırmanırken sola ve sağa yön vermek için dokunun veya basılı tutun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime"
+  ],
+  "genreId": "platformer"
+}

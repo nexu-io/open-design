@@ -1,0 +1,248 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script data-og-skin>
+/* 1-click remix adapter, same in every template that ships looks; the game itself is untouched.
+   ?skin=<id> reads the pictures below from skins/<id>/assets/ (a picture the look lacks stays the original),
+   and the Studio's remix panel is told when the game is ready, and can start it with og-start. */
+(function () {
+  var cfg = {"skins":["forest","lava","ice"],"files":["arena.webp","crystal.webp"],"keyart":"arena.webp","hero":{"file":"hero.webp","name":"hero","align":"center"},"params":[["move",0.5,2,1],["fire",0.5,3,1],["enemy",0.5,2,1],["spawn",0.5,2,1]]};
+  var q = new URLSearchParams(location.search).get("skin");
+  var skin = q && cfg.skins.indexOf(q) >= 0 ? q : "";
+  window.OG_SKIN = skin; // the theme in play ("" for the original), for games that tone their scene by theme
+  var src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"), heroImages = [], fileImages = {};
+  if (skin || cfg.hero) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true, enumerable: src.enumerable, get: src.get,
+      set: function (value) {
+        var m = /^(\.\/)?assets\/([^\/?#]+)$/.exec(String(value));
+        // Remember the hero's picture objects, so a hero the player picks can be swapped into them.
+        if (m && cfg.hero && m[2] === cfg.hero.file && heroImages.indexOf(this) < 0) heroImages.push(this);
+        // Every listed picture is remembered too, so a theme drawn in the Studio can be swapped in live.
+        if (m && cfg.files.indexOf(m[2]) >= 0) { var list = fileImages[m[2]] = fileImages[m[2]] || []; if (list.indexOf(this) < 0) list.push(this); }
+        if (m && skin && cfg.files.indexOf(m[2]) >= 0) {
+          // If the look's copy fails, retry the original before the game's own onerror hears about it.
+          var img = this, original = String(value), gameOnError = img.onerror;
+          img.onerror = function () { img.onerror = gameOnError; src.set.call(img, original); };
+          value = (m[1] || "") + "skins/" + skin + "/assets/" + m[2];
+        }
+        src.set.call(this, value);
+      },
+    });
+    if (skin && cfg.keyart) document.write("<style>.keyart{background-image:url('skins/" + skin + "/assets/" + cfg.keyart + "')!important}</style>");
+  }
+  // Tunable numbers: the game reads OG_TUNE; the address carries the player's values on load (?speed=1.4),
+  // and the remix panel changes them live with og-tune, without restarting the round.
+  var tune = window.OG_TUNE = {};
+  (cfg.params || []).forEach(function (p) {
+    var v = parseFloat(new URLSearchParams(location.search).get(p[0]));
+    tune[p[0]] = isFinite(v) ? Math.min(p[2], Math.max(p[1], v)) : p[3];
+  });
+  if (parent === window) return;
+  // The remix panel sometimes loads this frame before it has a size; games that size their canvas from the
+  // window then start with NaN and stop. Start over once the frame has been laid out.
+  if (!innerWidth || !innerHeight) {
+    addEventListener("resize", function again() { if (innerWidth && innerHeight) { removeEventListener("resize", again); location.reload(); } });
+    return;
+  }
+  // The same can happen mid-game when the Studio lays the panel out again: the frame is 0×0 for a moment and the
+  // game's resize handler divides by zero. Such a resize never reaches the game; the next real size does.
+  addEventListener("resize", function (e) { if (!innerWidth || !innerHeight) e.stopImmediatePropagation(); }, true);
+  var tell = function (event, mode) { try { parent.postMessage({ type: "og-state", event: event, mode: mode }, "*"); } catch (e) {} };
+  var button = function () { var b = document.getElementById("start"); return b && !b.disabled && b.offsetParent !== null ? b : null; };
+  var started = false;
+  var markStarted = function () { if (!started) { started = true; tell("level_start", "play"); } };
+  addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#start")) markStarted(); }, true);
+  // The player's hero: fitted into the original picture's size (keeping its proportions) so the game draws it unstretched.
+  var heroTurn = 0;
+  var swapHero = function (url) {
+    var pic = new Image(), turn = ++heroTurn;
+    // The theme's own hero is a file under assets/; anything else (a preset, an upload, an AI drawing) is the
+    // player's. Games whose hero has several poses draw the player's one picture with code motion instead.
+    var own = String(url).split(/[?#]/)[0], tail = "assets/" + cfg.hero.file;
+    // The theme's own hero may come as "assets/x", "./assets/x" or a longer path ending in "/assets/x".
+    window.__ogHeroCustom = !(own === tail || own === "./" + tail || own.slice(-tail.length - 1) === "/" + tail);
+    pic.onload = function () {
+      if (turn !== heroTurn) return; // a later pick arrived first; it wins
+
+      heroImages.forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        // "fill" (a texture, like Stack the Moon's stone) covers the whole picture; otherwise proportions are kept.
+        var fill = cfg.hero.align === "fill", k = Math.min(w / pic.naturalWidth, h / pic.naturalHeight), dw = fill ? w : pic.naturalWidth * k, dh = fill ? h : pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, cfg.hero.align === "bottom" ? h - dh : (h - dh) / 2, dw, dh);
+        // A frame without its own origin cannot read the canvas back; then the picture goes in as it is.
+        try { src.set.call(img, c.toDataURL("image/png")); } catch (err) { src.set.call(img, url); }
+      });
+    };
+    src.set.call(pic, url); // not through the setter above, so the loader is never registered as a hero picture
+  };
+  // A picture of a drawn theme: fitted into the original picture's size so the game draws it where it drew the
+  // original. Backdrops fill that size ("cover"); cut-outs keep their proportions ("contain").
+  var fileTurn = {};
+  var swapFile = function (file, url, fit) {
+    var pic = new Image(), turn = fileTurn[file] = (fileTurn[file] || 0) + 1;
+    pic.onload = function () {
+      if (turn !== fileTurn[file]) return;
+      (fileImages[file] || []).forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var k = (fit === "cover" ? Math.max : Math.min)(w / pic.naturalWidth, h / pic.naturalHeight), dw = pic.naturalWidth * k, dh = pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        try { src.set.call(img, c.toDataURL(fit === "cover" ? "image/jpeg" : "image/png", 0.9)); } catch (err) { src.set.call(img, url); }
+      });
+      if (file === cfg.keyart) {
+        var style = document.getElementById("og-keyart") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "og-keyart" }));
+        style.textContent = ".keyart{background-image:url('" + String(url).replace(/'/g, "%27") + "')!important}";
+      }
+    };
+    // Set straight on the element, so this loader is never itself registered as a picture to replace.
+    src.set.call(pic, url);
+  };
+  var fileFor = function (name) { for (var i = 0; i < cfg.files.length; i++) if (cfg.files[i].replace(/\.[^.]+$/, "") === name) return cfg.files[i]; return ""; };
+  var heldByPanel = false, panelHold = false, startWanted = false;
+  var go = function () { if (started || panelHold) return; startWanted = false; if (window.__omGame) { window.__omGame.start(); markStarted(); } else if (button()) button().click(); };
+  // Let the game draw a couple of frames of its own first; starting before its first frame can stall its loop.
+  var later = function (fn) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(fn, 150); }); }); };
+  var running = function () { try { return ["playing", "play", "upgrade"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // Only a pause, never a finished round: resuming an ended game would replay its fall.
+  var pausedNow = function () { try { return ["paused", "pause"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // In Studio, grabbing a slider takes focus from the game, and these games pause themselves on blur.
+  // Players tune while they play: a number that arrives right after such a blur carries the game on.
+  // Any other blur (another window, a hidden tab) and the panel's own hold keep the game's pause.
+  var blurPaused = false;
+  addEventListener("blur", function (e) {
+    if (e.target !== window) return;
+    blurPaused = running() && !panelHold;
+    if (!blurPaused) return;
+    // The game's own blur pause focuses its menu button. Hiding that focused button on resume would pull focus
+    // into this frame, away from the slider, so the button is not focused for this one pause.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    setTimeout(function () { HTMLElement.prototype.focus = focus; }, 0);
+  }, true);
+  // Back in the game, a pause the player then chooses is theirs. (A game focusing its own pause menu is not that.)
+  addEventListener("focus", function (e) { if (e.target === window) blurPaused = false; }, true);
+  var carryOn = function () {
+    // Games without resume() toggle with pause(); pausedNow() makes sure that toggle resumes.
+    var go = typeof window.resume === "function" ? window.resume : typeof window.pause === "function" ? window.pause : null;
+    if (!blurPaused || panelHold || document.hidden || !pausedNow() || !go) return;
+    blurPaused = false;
+    // resume() may focus the canvas; that would pull focus back from the slider the player is using.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    try { go(); } finally { HTMLElement.prototype.focus = focus; }
+  };
+  addEventListener("message", function (e) {
+    var type = e.data && e.data.type;
+    // While the Agent edits a copy the panel asks the game to hold still; games with their own pause() follow.
+    // Some games' pause() toggles, and they pause themselves on blur: only pause a running game, only undo our own pause.
+    // A start asked for while the panel holds the game waits for og-resume.
+    if (type === "og-pause") { panelHold = true; if (!heldByPanel && running() && typeof window.pause === "function") { window.pause(); heldByPanel = !running(); } return; }
+    if (type === "og-resume") { panelHold = false; if (heldByPanel && !running()) (typeof window.resume === "function" ? window.resume : window.pause)(); heldByPanel = false; if (startWanted) later(go); return; }
+    if (type === "og-tune" && e.data.params && typeof e.data.params === "object") {
+      (cfg.params || []).forEach(function (p) {
+        var v = Number(e.data.params[p[0]]), old = tune[p[0]];
+        if (!isFinite(v)) return;
+        v = Math.min(p[2], Math.max(p[1], v));
+        if (v === old) return;
+        tune[p[0]] = v;
+        // Numbers a game only reads at the start of a round (a time limit) get the difference applied right away.
+        if (typeof window.__ogTuned === "function") window.__ogTuned(p[0], old, v);
+        carryOn();
+      });
+      return;
+    }
+    // A small frame of the game for the remix panel's theme card (null when the canvas cannot be read).
+    if (type === "og-snapshot") {
+      var shot = null, game = document.querySelector("canvas");
+      try {
+        var sw = Math.min(640, Math.max(64, e.data.width | 0 || 320)), sh = Math.min(360, Math.max(36, e.data.height | 0 || 180));
+        var sc = document.createElement("canvas"); sc.width = sw; sc.height = sh;
+        sc.getContext("2d").drawImage(game, 0, 0, sw, sh);
+        shot = sc.toDataURL("image/webp", 0.72);
+      } catch (err) {}
+      try { parent.postMessage({ type: "og-snapshot", id: e.data.id, src: shot }, "*"); } catch (err) {}
+      return;
+    }
+    if (type === "og-asset" && typeof e.data.src === "string" && e.data.name !== (cfg.hero && cfg.hero.name) && fileFor(e.data.name)) {
+      swapFile(fileFor(e.data.name), e.data.src, e.data.fit === "cover" ? "cover" : "contain");
+      return;
+    }
+    if (type === "og-asset" && cfg.hero && e.data.name === cfg.hero.name && typeof e.data.src === "string") {
+      swapHero(e.data.src);
+      // Picking a hero in the panel takes focus from the game, and these games pause themselves on blur;
+      // unless the panel holds the game, carry on so the player sees the new hero running.
+      if (!panelHold && started && pausedNow() && typeof window.resume === "function") window.resume();
+      return;
+    }
+    if (type !== "og-start" || started) return;
+    startWanted = true;
+    later(go);
+  });
+  var wait = setInterval(function () {
+    var game = window.__omGame, ready = document.readyState === "complete" && (game ? game.state().assetsReady >= 16 : button());
+    if (!ready) return;
+    clearInterval(wait);
+    var phase = game ? game.state().phase : "";
+    tell("ready", game ? (phase === "ready" ? "menu" : "play") : "menu");
+  }, 100);
+})();
+</script><meta name="theme-color" content="#081923"><link rel="icon" href="data:,"><title>Starlight Bastion</title><style>
+:root{--ink:#eff7ee;--accent:#c8f5d7;--night:#081923;--muted:#a4bac2}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font-family:Arial,Helvetica,sans-serif;user-select:none}button{font:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}button:disabled{opacity:.45;cursor:wait}[hidden]{display:none!important}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}.hud{position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:start;justify-content:space-between;padding:25px 32px;gap:24px;background:linear-gradient(#06101aee,#06101a00);pointer-events:none}.label{font-size:9px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:7px}.brand{font:19px Georgia,serif}.stats{display:flex;gap:32px}.stat b{font:27px Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}.stat small{font:10px Arial;color:var(--accent)}.tools{display:flex;gap:7px;pointer-events:auto}.tool{height:40px;min-width:40px;padding:0 13px;border:1px solid #dbeff04d;background:#102430;border-radius:30px;color:var(--ink);font-size:12px}.tool:hover{background:#284351}.overlay{position:fixed;inset:0;z-index:5;background:var(--night);overflow:auto}.keyart{position:absolute;inset:0;background:url('./cover.webp') center/cover no-repeat}.veil{position:absolute;inset:0;background:linear-gradient(0deg,#061420 0%,#061420df 7%,#06142070 32%,transparent 65%)}.menu-top{position:absolute;inset:14px 5% auto;display:flex;align-items:center;justify-content:space-between;font:10px Arial;letter-spacing:.18em}.pill{border:1px solid #eaf8ec70;border-radius:30px;padding:7px 12px;background:#102330}.panel{position:absolute;bottom:7%;left:5%;max-width:600px;width:90%}.eyebrow{font:10px Arial;letter-spacing:.22em;color:var(--accent);text-transform:uppercase;margin:0 0 12px}h1{font:normal clamp(36px,4.6vw,65px)/1.02 Georgia,serif;letter-spacing:-.04em;margin:0 0 14px}.description{color:#d2e2e3;font-size:14px;line-height:1.7;max-width:440px;margin:0 0 22px}.primary,.secondary{padding:16px 26px;min-height:48px;border:1px solid var(--accent);border-radius:5px;background:var(--accent);color:#102431;letter-spacing:.08em;font-size:12px;font-weight:bold;transition:transform .15s,background .15s}.primary:hover{transform:translateY(-2px);background:#fff1cc}.secondary{background:#152c39;color:var(--ink);border-color:#b5d1d548;margin-left:10px}.control-hint{font-size:10px;line-height:1.9;color:#c3d5d4b0;max-width:520px;margin-top:18px}.menu-foot{position:absolute;right:5%;bottom:7%;font-size:10px;letter-spacing:.16em;line-height:2;text-align:right;color:#c4d6d6a0}.notice{position:absolute;bottom:24px;left:15px;right:15px;z-index:2;pointer-events:none;text-align:center;font-size:10px;line-height:1.7;letter-spacing:.13em;color:#e3f9edc9;text-shadow:0 2px 7px #000}.flash-note{position:fixed;top:21%;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;text-align:center;font:italic 25px Georgia,serif;color:var(--accent);opacity:0;transition:opacity .15s;text-shadow:0 2px 12px #000;max-width:85%;width:max-content}.flash-note.show{opacity:1}.overlay.paused,.overlay.ended{background:#071522f7}.paused .keyart,.ended .keyart{opacity:.16}.paused .panel,.ended .panel{bottom:auto;top:50%;transform:translateY(-50%);left:10%;max-width:650px}.touch{display:none;position:absolute;bottom:50px;left:18px;right:18px;z-index:3;justify-content:space-between;gap:10px;pointer-events:none}.touch button{pointer-events:auto;color:var(--accent);background:#102430;border:1px solid #b6eee082;border-radius:12px;min-width:66px;min-height:56px;font-size:12px}.touch .right{margin-left:auto;display:flex;gap:9px}.meter{position:absolute;bottom:48px;left:32px;z-index:2;width:150px;height:3px;background:#e1fff02a}.meter span{display:block;background:var(--accent);height:100%;width:0}.help{font-size:10px;letter-spacing:.15em;line-height:1.8;color:var(--muted)}.mobile-name{display:none}@media(pointer:coarse){.touch{display:flex}.notice{bottom:17px;font-size:9px}.meter{bottom:119px;left:18px}}@media(max-width:650px){.hud{padding:16px;gap:12px;flex-wrap:wrap}.brand{font-size:17px}.stats{order:3;width:100%;gap:25px}.stat b{font-size:24px}.label{font-size:8px;margin-bottom:4px}.tool{height:36px;min-width:36px;padding:0 10px}.menu-top{inset:20px 6% auto;font-size:8px}.menu-top>span:last-child{max-width:110px;text-align:right;line-height:1.8}.panel{left:7%;bottom:7%;width:86%}.description{font-size:13px;line-height:1.65}.control-hint{font-size:10px}.keyart{background-size:auto 62%;background-position:58% top}.veil{background:linear-gradient(0deg,#061420 0%,#061420 32%,#06142070 61%,transparent 88%)}.mobile-name{display:block;font:18px Georgia;margin-bottom:15px;color:var(--accent)}h1{font-size:43px}.menu-foot{display:none}.paused .panel,.ended .panel{left:7%}.flash-note{font-size:20px;top:25%}}@media(max-height:500px){.panel{bottom:6%;max-width:590px}.description{font-size:12px;line-height:1.5;margin-bottom:12px}h1{font-size:34px;margin-bottom:10px}.control-hint{margin-top:9px;font-size:9px}.menu-top{top:14px}.hud{padding:12px 18px}.stat b{font-size:21px}.primary,.secondary{padding:12px 20px;min-height:40px}.mobile-name{display:none}.eyebrow{margin-bottom:8px}.notice{bottom:9px}.touch{bottom:32px}.touch button{min-height:42px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+ .upgrade-panel{position:fixed;inset:0;background:#0a162bf5;z-index:4;display:flex;align-items:center;justify-content:center;padding:30px;overflow:auto}.upgrade-inner{max-width:940px;width:100%}.upgrade-inner h2{font:42px Georgia;margin:10px 0 16px}.upgrade-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px}.upgrade-grid button{border:1px solid #7badae85;border-radius:8px;background:#142b3c;color:#e4f9ec;text-align:left;padding:26px 22px;min-height:190px}.upgrade-grid button:hover{background:#29434c;transform:translateY(-4px)}.upgrade-grid small{font-size:9px;letter-spacing:.16em;color:#a2e5d3}.upgrade-grid strong{display:block;font:25px Georgia;margin:28px 0 16px}.upgrade-grid span{font-size:12px;color:#c1d1db;line-height:1.8}@media(max-width:650px){.upgrade-panel{padding:125px 22px 25px;align-items:start}.upgrade-inner h2{font-size:30px}.upgrade-grid{grid-template-columns:1fr;gap:10px;margin-top:18px}.upgrade-grid button{min-height:100px;padding:15px 18px}.upgrade-grid strong{font-size:20px;margin:10px 0}.upgrade-grid span{font-size:11px}.upgrade-panel .help{font-size:9px}}</style><script src="./sdk.js"></script></head><body data-state="loading"><canvas id="game" aria-label="Starlight Bastion game scene"></canvas><header class="hud"><div><span class="label">Lumen 07 / Last guardian</span><span class="brand">Starlight Bastion</span></div><div class="stats"><div class="stat"><span class="label">Wave</span><b id="wave">—</b></div><div class="stat"><span class="label">Crystal</span><b id="core">—</b></div><div class="stat"><span class="label">Guardian</span><b id="health">—</b></div><div class="stat"><span class="label">Score</span><b id="score">—</b></div></div><div class="tools"><button class="tool" id="sound" aria-label="Enable sound" aria-pressed="false">♫ Off</button><button class="tool" id="pause" aria-label="Pause">Ⅱ</button></div></header><div id="message" class="flash-note" role="status"></div><div class="notice" id="hint">WASD / arrows move · Mouse aims + hold click fires · Space auto-aims + fires</div><section id="upgrades" class="upgrade-panel" hidden aria-label="Choose an upgrade"><div class="upgrade-inner"><p class="eyebrow" id="wave-label">WAVE CLEARED</p><h2>Make your next stand.</h2><p class="help">One upgrade. A little more hope. Select a card or press 1–3.</p><div class="upgrade-grid"><button id="upgrade-0"><small>01 / OFFENCE</small><strong>Starlight repeater</strong><span id="rapid-detail">Shoot 28% faster.</span></button><button id="upgrade-1"><small>02 / DEFENCE</small><strong>Second wind</strong><span>Restore 40 health + 30 crystal.<br>Take 20% less damage; stacks.</span></button><button id="upgrade-2"><small>03 / POWER</small><strong>Prism rounds</strong><span id="charge-detail">+1 damage per shot.</span></button></div></div></section><div class="touch"><span class="help">DRAG TO MOVE<br>AUTO-AIM + FIRE</span><div class="right"><button id="fire">FIRE ◎</button></div></div><section class="overlay" id="menu" aria-label="Starlight Bastion menu"><div class="keyart"></div><div class="veil"></div><div class="menu-top"><span class="pill">SHOOTER / ORIGINAL</span><span>LUMEN 07 / LAST GUARDIAN</span></div><div class="panel"><div class="mobile-name">Starlight Bastion</div><p class="eyebrow">Lumen 07 / Last guardian</p><h1 id="heading">Be the reason<br>the light stays.</h1><p class="description" id="description">Defend a luminous crystal against five waves of voxel invaders. Move, aim and hold the line; between waves, choose the upgrade that keeps your small world alive.</p><button class="primary" id="start" disabled>Loading artwork…</button><button class="secondary" id="restart" hidden>Restart</button><div class="control-hint">WASD / arrows move · Mouse aims + hold click fires · Space auto-aims + fires<br>Touch: drag to move + auto-fire · FIRE button auto-aims · 1–3 choose upgrades<br>P / Esc pause · R restart · ♫ sound</div></div><div class="menu-foot">STARLIGHT BASTION<br>A SMALL WORLD. A BIG ADVENTURE.</div></section><script>'use strict';
+
+const ASSETS=[['arena','arena.webp'],['crystal','crystal.webp']],CTA='Stand your ground →';
+let player,enemies,bullets,wave,remaining,spawnClock,cool,crystal,score,damage,rate,shield,invuln;
+function reset(){player={x:W/2-50,y:470,a:-1.57,hp:100};enemies=[];bullets=[];wave=1;remaining=8;spawnClock=.6;cool=0;crystal=100;score=0;damage=1;rate=.23;shield=1;invuln=0;$('upgrades').hidden=true;$('hint').textContent='DEFEND THE CRYSTAL · SPACE AUTO-AIMS · SURVIVE FIVE WAVES';notice('Wave 01 · Hold the light',2)}
+function action(k){if(state==='upgrade'&&['1','2','3'].includes(k))upgrade(Number(k)-1)}
+function spawn(){const a=rand(0,Math.PI*2),elite=wave>=3&&Math.random()<.3;enemies.push({x:W/2+Math.cos(a)*(W*.5+20),y:380+Math.sin(a)*310,hp:elite?4:1+Math.floor(wave/3),max:elite?4:1+Math.floor(wave/3),elite,a,phase:rand(0,6),target:Math.random()<.32?'player':'crystal',hit:0})}
+function upgrade(i){if(state!=='upgrade')return;if(i===0)rate=Math.max(.08,rate*.72);if(i===1){player.hp=Math.min(100,player.hp+40);crystal=Math.min(100,crystal+30);shield*=.8}if(i===2)damage++;$('upgrades').hidden=true;wave++;remaining=6+wave*2;spawnClock=.7;enemies=[];bullets=[];setState('playing');notice('Wave 0'+wave+' · '+['Rapid fire','Reinforced shields','Charged rounds'][i],2);tone(480,.22,'sine',.05,960)}
+function update(dt){let dx=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),dy=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));if(pointer.touch&&pointer.down){dx=clamp((pointer.x-pointer.ox)/85,-1,1);dy=clamp((pointer.y-pointer.oy)/85,-1,1)}const n=Math.max(1,Math.hypot(dx,dy));player.x=clamp(player.x+dx/n*250*OG_TUNE.move*dt,32,W-32);player.y=clamp(player.y+dy/n*250*OG_TUNE.move*dt,160,630);const cd=Math.hypot(player.x-W/2,player.y-365);if(cd<64){const a=Math.atan2(player.y-365,player.x-W/2);player.x=W/2+Math.cos(a)*64;player.y=365+Math.sin(a)*64}cool-=dt;invuln=Math.max(0,invuln-dt);spawnClock-=dt;if(remaining>0&&spawnClock<=0){spawn();remaining--;spawnClock=Math.max(.24,.95-wave*.1)/OG_TUNE.spawn}let target=pointer;if(keys.has(' ')||keys.has('fire')||pointer.touch||!pointer.used)target=enemies.reduce((best,e)=>!best||Math.hypot(e.x-player.x,e.y-player.y)<Math.hypot(best.x-player.x,best.y-player.y)?e:best,null)||{x:W/2,y:0};player.a=Math.atan2(target.y-player.y,target.x-player.x);if((keys.has(' ')||keys.has('fire')||pointer.down)&&cool<=0){cool=rate/OG_TUNE.fire;bullets.push({x:player.x+Math.cos(player.a)*24,y:player.y+Math.sin(player.a)*24,vx:Math.cos(player.a)*790,vy:Math.sin(player.a)*790,life:1.6});tone(520,.045,'triangle',.018,270);burst(player.x+Math.cos(player.a)*27,player.y+Math.sin(player.a)*27,'#d9fff2',2,30)}
+for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const e of enemies){if(e.hp<=0||b.life<=0)continue;if(Math.hypot(b.x-e.x,b.y-e.y)<(e.elite?31:23)){e.hp-=damage;e.hit=.15;b.life=0;burst(e.x,e.y,e.elite?'#ffcd8c':'#cba2ff',10,130);if(e.hp<=0){score+=e.elite?35:15;floatText(e.x,e.y-20,e.elite?'+35':'+15');tone(340,.08,'square',.015);shake=2}}}}
+bullets=bullets.filter(b=>b.life>0&&b.x>-40&&b.x<W+40&&b.y>-40&&b.y<H+40);for(const e of enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);const tx=e.target==='player'?player.x:W/2,ty=e.target==='player'?player.y:365,a=Math.atan2(ty-e.y,tx-e.x);e.a=a;e.x+=Math.cos(a)*(34+wave*9)*OG_TUNE.enemy*(e.elite?.75:1)*dt;e.y+=Math.sin(a)*(34+wave*9)*OG_TUNE.enemy*(e.elite?.75:1)*dt;if(Math.hypot(e.x-W/2,e.y-365)<58){crystal-=12*shield;e.hp=0;shake=10;flash=.6;burst(e.x,e.y,'#ffe4af',24);tone(90,.22,'sawtooth',.025)}else if(Math.hypot(e.x-player.x,e.y-player.y)<32&&invuln<=0){player.hp-=18*shield;invuln=.8;shake=8;flash=.7;e.x-=Math.cos(a)*35;e.y-=Math.sin(a)*35;tone(110,.14,'sawtooth',.02)}}enemies=enemies.filter(e=>e.hp>0);if(crystal<=0||player.hp<=0){finish(crystal<=0?'The crystal falls quiet.':'Your watch is over.','Wave '+wave+' / 5 · '+score+' points. Keep moving, intercept crystal-bound enemies and choose your upgrades carefully.');return}if(!remaining&&!enemies.length){if(wave>=5){finish('A new constellation.','All five waves repelled · '+score+' points · '+Math.ceil(crystal)+'% crystal integrity. The light survives because you stayed.');return}setState('upgrade');$('upgrades').hidden=false;$('wave-label').textContent='WAVE 0'+wave+' CLEARED';$('rapid-detail').textContent='Fire interval '+Math.round(rate*1000)+' → '+Math.round(Math.max(.08,rate*.72)*1000)+' ms';$('charge-detail').textContent='Damage '+damage+' → '+(damage+1);$('upgrade-0').focus({preventScroll:true});tone(600,.3,'sine',.05,1000)}}
+function cube(x,y,s,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y-s);ctx.lineTo(x+s,y-s*.45);ctx.lineTo(x,y+s*.1);ctx.lineTo(x-s,y-s*.45);ctx.closePath();ctx.fill();ctx.fillStyle='#304257';ctx.beginPath();ctx.moveTo(x-s,y-s*.45);ctx.lineTo(x,y+s*.1);ctx.lineTo(x,y+s);ctx.lineTo(x-s,y+s*.45);ctx.closePath();ctx.fill();ctx.fillStyle=color;ctx.globalAlpha=.7;ctx.beginPath();ctx.moveTo(x,y+s*.1);ctx.lineTo(x+s,y-s*.45);ctx.lineTo(x+s,y+s*.45);ctx.lineTo(x,y+s);ctx.closePath();ctx.fill();ctx.globalAlpha=1}
+function draw(){bg('arena');ctx.fillStyle='#0a132c44';ctx.fillRect(0,0,W,H);glow(W/2,365,190,'#56e3ff20');ctx.strokeStyle='#81e9e96a';ctx.lineWidth=2;ctx.setLineDash([6,10]);ctx.beginPath();ctx.ellipse(W/2,382,95,59,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);sprite('crystal',W/2,345+Math.sin(clock*2)*5,110,200);ctx.textAlign='center';ctx.font='9px Arial';ctx.fillStyle='#a7eeea';ctx.fillText('L U M E N  /  0 7',W/2,454);ctx.fillStyle='#102b3a';ctx.fillRect(W/2-50,467,100,4);ctx.fillStyle='#b0ffda';ctx.fillRect(W/2-50,467,Math.max(0,crystal),4);
+for(const e of enemies){glow(e.x,e.y,50,e.elite?'#ffb95626':'#ca75ff18');ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(e.x,e.y+19,25,9,0,0,7);ctx.fill();cube(e.x,e.y+Math.sin(clock*5+e.phase)*3,e.elite?27:21,e.hit>0?'#fff9ee':e.elite?'#efb96e':'#b77ce9');const ex=e.x+Math.cos(e.a)*10,ey=e.y+Math.sin(e.a)*10;glow(ex,ey,14,'#ff6cbd5c');ctx.fillStyle='#fff1d8';ctx.fillRect(ex-3,ey-3,6,6);if(e.hp<e.max){ctx.fillStyle='#f9b6da';ctx.fillRect(e.x-18,e.y-35,36*e.hp/e.max,3)}}ctx.shadowColor='#baffee';ctx.shadowBlur=12;for(const b of bullets)line(b.x,b.y,b.x-b.vx*.018,b.y-b.vy*.018,'#d7fff1',4);ctx.shadowBlur=0;glow(player.x,player.y,65,'#94e5ff28');if(invuln<=0||Math.sin(clock*40)>0){ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(player.x,player.y+24,27,9,0,0,7);ctx.fill();if(window.__ogHeroCustom&&ogHero.naturalWidth)ctx.drawImage(ogHero,player.x-34,player.y-58,68,80);else{cube(player.x,player.y,24,'#e3f0e1');cube(player.x,player.y-26,16,'#9ee4e1')}ctx.strokeStyle='#fff0b2';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(player.x+Math.cos(player.a)*34,player.y+Math.sin(player.a)*34);ctx.stroke();line(player.x,player.y,player.x+Math.cos(player.a)*30,player.y+Math.sin(player.a)*30,'#356779',4)}ctx.fillStyle='#0c2035';ctx.fillRect(player.x-25,player.y+38,50,4);ctx.fillStyle='#d0ffe2';ctx.fillRect(player.x-25,player.y+38,Math.max(0,player.hp)*.5,4);if(pointer.used&&!pointer.touch&&state==='playing'){ctx.strokeStyle='#dcfff19a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(pointer.x,pointer.y,12,0,7);ctx.stroke();line(pointer.x-19,pointer.y,pointer.x+19,pointer.y,'#dcfff16a',1);line(pointer.x,pointer.y-19,pointer.x,pointer.y+19,'#dcfff16a',1)}if(pointer.touch&&pointer.down){ctx.strokeStyle='#d3ffec70';ctx.lineWidth=2;ctx.beginPath();ctx.arc(pointer.ox,pointer.oy,65,0,7);ctx.stroke();ctx.beginPath();ctx.arc(pointer.x,pointer.y,19,0,7);ctx.stroke()}}
+function hud(){$('wave').textContent=wave+' / 5';$('core').textContent=Math.max(0,Math.ceil(crystal))+'%';$('health').textContent=Math.max(0,Math.ceil(player.hp))+'%';$('score').textContent=String(score).padStart(4,'0')}
+function setup(){for(let i=0;i<3;i++)$('upgrade-'+i).onclick=()=>upgrade(i);bindTouch('fire','fire')}
+
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d',{alpha:false});
+let W=1280;const H=720,keys=new Set(),images={},particles=[],floats=[];
+let state='loading',ready=false,last=0,clock=0,shake=0,flash=0,muted=true,audio=null,noteUntil=0,frameCount=0;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pointer={x:W/2,y:360,down:false,touch:false,used:false,ox:0,oy:0,id:null};
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),rand=(a,b)=>a+Math.random()*(b-a);
+function fit(){W=H*innerWidth/innerHeight;const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*d);canvas.height=Math.round(innerHeight*d)}fit();addEventListener('resize',fit);
+const ogHero=new Image();ogHero.src='./assets/hero.webp';
+function image(name,file){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images[name]=im;resolve()};im.onerror=()=>reject(new Error('Could not load '+file));im.src='./assets/'+file})}
+function bg(name){const im=images[name];if(!im)return;const s=Math.max(W/im.width,H/im.height);ctx.drawImage(im,(W-im.width*s)/2,(H-im.height*s)/2,im.width*s,im.height*s)}
+function sprite(name,x,y,w,h,a=0){const im=images[name];if(!im)return;ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
+function glow(x,y,r,color){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
+function line(x,y,u,v,color,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
+function wake(){if(!audio){const A=window.AudioContext||window.webkitAudioContext;if(A)audio=new A()}if(audio?.state==='suspended')audio.resume().catch(()=>{})}
+function tone(f=440,d=.1,type='sine',v=.04,end=f*.6){if(muted||!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,end),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(audio.destination);o.onended=()=>{o.disconnect();g.disconnect()};o.start(t);o.stop(t+d+.01)}
+function burst(x,y,color,count=20,speed=150){for(let i=0;i<(reduced?Math.ceil(count/4):count)&&particles.length<200;i++){const a=rand(0,Math.PI*2),v=rand(30,speed);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,color,life:rand(.25,.75),size:rand(2,6)})}}
+function floatText(x,y,text,color='#ccffe5'){floats.push({x,y,text,color,life:1.3})}
+function notice(text,seconds=2){$('message').textContent=text;$('message').classList.add('show');noteUntil=clock+seconds}
+function clearInput(){keys.clear();pointer.down=false;pointer.id=null;document.querySelectorAll('.touch button').forEach(b=>b.removeAttribute('data-held'))}
+function setState(s){state=s;document.body.dataset.state=s;clearInput()}
+function begin(){if(!ready)return;wake();clock=0;shake=flash=0;particles.length=floats.length=0;setState('playing');$('menu').hidden=true;$('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause');reset();hud();tone(310,.2,'sine',.04,620)}
+function menu(s,title,text){setState(s);$('menu').className='overlay '+s;$('menu').hidden=false;$('heading').textContent=title;$('description').textContent=text;$('start').textContent=s==='paused'?'Continue →':'Play again →';$('restart').hidden=s!=='paused';$('start').focus({preventScroll:true})}
+function finish(title,text){shake=12;tone(220,.5,'triangle',.06,90);menu('ended',title,text)}
+let beforePause='playing';function pause(){if(state==='playing'||state==='upgrade'){beforePause=state;menu('paused','A moment of calm.','Everything waits here. Continue when you are ready.');$('pause').textContent='▶';$('pause').setAttribute('aria-label','Resume')}else if(state==='paused')resume()}
+function resume(){setState(beforePause);$('menu').hidden=true;$('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause');last=performance.now()}
+$('start').onclick=()=>state==='paused'?resume():begin();$('restart').onclick=begin;$('pause').onclick=pause;
+$('sound').onclick=()=>{wake();muted=!muted;$('sound').textContent=muted?'♫ Off':'♫ On';$('sound').setAttribute('aria-label',muted?'Enable sound':'Mute sound');$('sound').setAttribute('aria-pressed',String(!muted));tone(660,.1)};
+function pos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+canvas.addEventListener('pointerdown',e=>{if(pointer.id!==null)return;wake();const p=pos(e);Object.assign(pointer,p,{ox:p.x,oy:p.y,down:true,touch:e.pointerType==='touch',used:true,id:e.pointerId});canvas.setPointerCapture(e.pointerId);if(state==='playing')action('press')});
+canvas.addEventListener('pointermove',e=>{if(pointer.id!==null&&pointer.id!==e.pointerId)return;Object.assign(pointer,pos(e));pointer.used=true});
+function release(e){if(pointer.id!==null&&e.pointerId!==pointer.id)return;pointer.down=false;pointer.id=null}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k)&&e.target.tagName!=='BUTTON')e.preventDefault();if(e.repeat)return;wake();if(k==='p'||k==='escape'){pause();return}if(e.target.tagName==='BUTTON'&&(k===' '||k==='enter'))return;if(k==='r'){if(ready)begin();return}if(state==='title'&&(k==='enter'||k===' ')){begin();return}keys.add(k);if(state==='playing'||state==='upgrade')action(k)});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+function bindTouch(id,key){const b=$(id);if(!b)return;b.onpointerdown=e=>{e.preventDefault();wake();b.setPointerCapture(e.pointerId);keys.add(key);if(state==='playing')action(key)};const up=()=>keys.delete(key);b.onpointerup=up;b.onpointercancel=up;b.onlostpointercapture=up}
+addEventListener('blur',()=>{clearInput();if(state==='playing'||state==='upgrade')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(state==='playing'||state==='upgrade')pause()}});
+function effects(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.life<=0)particles.splice(i,1)}for(let i=floats.length-1;i>=0;i--){const p=floats[i];p.life-=dt;p.y-=25*dt;if(p.life<=0)floats.splice(i,1)}shake*=Math.exp(-dt*15);flash=Math.max(0,flash-dt*2);if(clock>noteUntil)$('message').classList.remove('show')}
+function paintEffects(){for(const p of particles){ctx.globalAlpha=clamp(p.life*2,0,1);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size)}ctx.globalAlpha=1;ctx.textAlign='center';ctx.font='bold 18px Arial';for(const p of floats){ctx.globalAlpha=clamp(p.life,0,1);ctx.fillStyle=p.color;ctx.fillText(p.text,p.x,p.y)}ctx.globalAlpha=1;const v=ctx.createRadialGradient(W/2,320,Math.min(100,W*.2),W/2,360,Math.max(W,H)*.7);v.addColorStop(0,'transparent');v.addColorStop(1,'#020c1e9c');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);if(flash){ctx.fillStyle=`rgba(255,95,70,${flash*.25})`;ctx.fillRect(0,0,W,H)}}
+function frame(t){const dt=Math.min((t-last)/1000||0,.035);last=t;if(ready){if(state==='playing'){clock+=dt;update(dt);effects(dt)}ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#081622';ctx.fillRect(0,0,W,H);ctx.save();if(shake&&!reduced)ctx.translate(rand(-shake,shake),rand(-shake,shake));draw();paintEffects();ctx.restore();if(++frameCount%6===0)hud()}requestAnimationFrame(frame)}
+setup();
+Promise.all(ASSETS.map(([name,file])=>image(name,file))).then(()=>{ready=true;reset();setState('title');$('start').disabled=false;$('start').textContent=CTA;hud()}).catch(err=>{$('heading').textContent='The scene could not load.';$('description').textContent=err.message+'. Reload to try again.';$('start').textContent='Reload';$('start').disabled=false;$('start').onclick=()=>location.reload()});requestAnimationFrame(frame);
+</script></body></html>

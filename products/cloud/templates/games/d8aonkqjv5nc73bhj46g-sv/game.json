@@ -1,0 +1,80 @@
+{
+  "id": "d8aonkqjv5nc73bhj46g-sv",
+  "title": "Beeware",
+  "description": "Bee-ware is a React + Phaser 3 top-down survival shooter. The player moves a bee/character with WASD, arrow keys, or a mobile virtual joystick, aims with pointer/touch, and auto-fires yellow projectiles at spawning enemies. Defeated enemies drop cyan XP orbs; leveling pauses play for three upgrade cards such as damage, attack speed, multishot, size, health, or movement. HUD shows enemies, HP, level, XP/FPS; game over only displays a message. Visuals use honey-gold UI art, border/header images, dark arena background, and pooled Arcade Physics objects for performance.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/eb6e2f40dd7f02a26ed34470ad1db3f396b12416de9547d8d80280025b9b135c",
+  "entry": "index.html",
+  "controls": "Move with WASD, arrow keys, or the virtual joystick; aim with pointer or touch (auto-fires).",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "蜜蜂大作战",
+      "description": "《蜜蜂大作战》是一款俯视角生存射击游戏。玩家使用 WASD、方向键或移动端虚拟摇杆控制蜜蜂移动，通过指针或触屏瞄准，并自动向源源不断出现的敌人发射黄色弹幕。击败敌人会掉落青色经验球，升级时可暂停游戏并在伤害、攻速、多重射击、弹体大小、生命值或移速等三张强化卡牌中三选一。界面采用蜂蜜金美术风格搭配深色竞技场背景，实时显示敌人数、生命值、等级与经验信息。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ビーウェア",
+      "description": "ハニーゴールドの華やかなアリーナで戦う見下ろし型サバイバルシューター。ハチを操作して狙いを定め、自動発射されるショットで迫りくる敵を撃退しよう。敵が落とすEXPオーブを集めてレベルアップし、攻撃力・攻撃速度・マルチショットなどの強化カードを選んで生き残れ！",
+      "controls": "WASD／矢印キー／バーチャルスティックで移動し、マウスやタッチで照準を合わせます（自動射撃）。"
+    },
+    "ko": {
+      "title": "비웨어",
+      "description": "벌꿀 빛깔의 아레나에서 펼쳐지는 탑다운 서바이벌 슈터입니다. WASD나 방향키, 가상 조이스틱으로 이동하고 조준해 자동 발사되는 탄환으로 몰려오는 적을 물리치세요. 경험치 구슬을 모아 공격력, 공격 속도, 멀티샷 등 업그레이드 카드를 선택하며 생존하세요.",
+      "controls": "WASD, 방향키 또는 가상 조이스틱으로 이동하고 마우스/터치로 조준하세요(자동 발사)."
+    },
+    "de": {
+      "title": "Beeware",
+      "description": "Ein rasanter Top-Down-Survival-Shooter im honiggoldenen Arena-Look. Steuere deine Biene, weiche Gegnerwellen aus und feuere automatisch gelbe Projektile ab. Sammle XP-Kugeln für Stufenaufstiege und wähle aus Upgrade-Karten wie Schaden, Feuerrate, Mehrfachschuss oder Tempo.",
+      "controls": "Mit WASD, Pfeiltasten oder virtuellem Joystick bewegen; per Maus oder Touch zielen (automatisches Feuern)."
+    },
+    "fr": {
+      "title": "Beeware",
+      "description": "Un jeu de tir et de survie en vue de dessus dans une arène dorée aux couleurs du miel. Déplacez votre abeille, visez et tirez automatiquement sur les vagues d'ennemis. Récupérez les orbes d'XP pour monter de niveau et choisir parmi des cartes d'amélioration (dégâts, cadence, tir multiple, santé).",
+      "controls": "Déplacez-vous avec WASD, les flèches ou le joystick virtuel ; visez au curseur ou au toucher (tir automatique)."
+    },
+    "ru": {
+      "title": "Beeware",
+      "description": "Динамичный шутер на выживание с видом сверху на медово-золотой арене. Управляйте пчелой, уклоняйтесь от волн врагов и прицеливайтесь — снаряды вылетают автоматически. Собирайте сферы опыта и выбирайте карты улучшений: урон, скорострельность, мультивыстрел и здоровье.",
+      "controls": "Двигайтесь на WASD, стрелках или виртуальном джойстике; цельтесь мышью или касанием (автострельба)."
+    },
+    "es": {
+      "title": "Beeware",
+      "description": "Un shooter de supervivencia en vista cenital con estética dorada de panal. Mueve a tu abeja, apunta y dispara proyectiles automáticamente contra oleadas de enemigos. Recoge orbes de experiencia para subir de nivel y elige mejoras de daño, velocidad de ataque, multidisparo o vida.",
+      "controls": "Muévete con WASD, flechas o joystick virtual; apunta con el ratón o tocando (disparo automático)."
+    },
+    "pt-br": {
+      "title": "Beeware",
+      "description": "Um jogo de tiro e sobrevivência com visão superior em uma arena dourada de mel. Mova sua abelha, mire e dispare automaticamente contra hordas de inimigos. Colete orbes de XP para subir de nível e escolha cartas de melhoria como dano, cadência, tiro múltiplo e velocidade.",
+      "controls": "Mova-se com WASD, setas ou joystick virtual; mire com o ponteiro ou toque (disparo automático)."
+    },
+    "it": {
+      "title": "Beeware",
+      "description": "Uno sparatutto survival con visuale dall'alto ambientato in un'arena color miele. Muovi la tua ape, mira e spara automaticamente contro ondate di nemici. Raccogli le sfere XP per salire di livello e scegliere potenziamenti tra danno, cadenza, colpo multiplo e salute.",
+      "controls": "Muoviti con WASD, frecce o joystick virtuale; mira con puntatore o tocco (fuoco automatico)."
+    },
+    "tr": {
+      "title": "Beeware",
+      "description": "Bal sarısı arenada geçen üstten görünümlü bir hayatta kalma nişancı oyunu. Arını yönlendir, düşman dalgalarına nişan alıp otomatik ateş et. XP kürelerini toplayarak seviye atla ve hasar, saldırı hızı, çoklu atış veya can gibi yükseltme kartları seç.",
+      "controls": "WASD, yön tuşları veya sanal joystick ile hareket et; fare veya dokunuşla nişan al (otomatik ateş)."
+    }
+  }
+}

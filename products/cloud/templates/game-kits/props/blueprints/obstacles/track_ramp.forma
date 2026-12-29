@@ -1,0 +1,30 @@
+# @title: Modular Launch Ramp
+# @desc: A low-entry racing ramp with a level lip, ribbed side walls and a directional deck marking.
+# @movable:
+# @param ramp_l = 3.1 | 2.4..4.5 | Ramp length (m)
+ramp_l = 3.1
+
+wedge = extrude2d([(-1.6, 0), (1.5, 0), (1.5, 0.79), (0.84, 0.79), (-1.48, 0.075), (-1.6, 0.05)], -0.82, 0.82) | rot(90, 0, 0) | scale(ramp_l / 3.1, 1, 1)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+side_panels = (extrude2d([(-1.4, 0.035), (1.37, 0.035), (1.37, 0.68), (0.86, 0.68)], -0.0425, 0.0425) | rot(90, 0, 0) | move(0, -0.82, 0) | scale(ramp_l / 3.1, 1, 1))
+  | add(extrude2d([(-1.4, 0.035), (1.37, 0.035), (1.37, 0.68), (0.86, 0.68)], -0.0425, 0.0425) | rot(90, 0, 0) | move(0, 0.82, 0) | scale(ramp_l / 3.1, 1, 1))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+edge_beams = (box(2.45, 0.074, 0.055) | bevel("all", 0.019) | rot(0, -17.2, 0) | move(-0.31, -0.758, 0.435) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(2.45, 0.074, 0.055) | bevel("all", 0.019) | rot(0, -17.2, 0) | move(-0.31, 0.758, 0.435) | scale(ramp_l / 3.1, 1, 1))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+deck_chevron = extrude2d([(-0.32, -0.49), (-0.05, -0.49), (0.34, 0), (-0.05, 0.49), (-0.32, 0.49), (0.07, 0)], -0.014, 0.014) | rot(0, -17.2, 0) | move(0, 0, 0.55) | scale(ramp_l / 3.1, 1, 1)
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+side_braces = (box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(-0.55, -0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(-0.55, 0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(-0.05, -0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(-0.05, 0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(0.45, -0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(0.45, 0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(0.95, -0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.15, 0.08, 0.2) | bevel("all", 0.022) | move(0.95, 0.85, 0.23) | scale(ramp_l / 3.1, 1, 1))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+lip_grip = (box(0.05, 1.39, 0.034) | bevel("all", 0.012) | move(1.02, 0, 0.79) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.05, 1.39, 0.034) | bevel("all", 0.012) | move(1.17, 0, 0.79) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.05, 1.39, 0.034) | bevel("all", 0.012) | move(1.32, 0, 0.79) | scale(ramp_l / 3.1, 1, 1))
+  | add(box(0.05, 1.39, 0.034) | bevel("all", 0.012) | move(1.45, 0, 0.79) | scale(ramp_l / 3.1, 1, 1))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)

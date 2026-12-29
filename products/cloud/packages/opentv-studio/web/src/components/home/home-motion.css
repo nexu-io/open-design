@@ -1,0 +1,228 @@
+@media (hover: hover) and (pointer: fine) {
+  .otv-home-shell .otv-composer-card::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 1px solid var(--otv-focus);
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .otv-home-shell .otv-composer-card:hover:not(:focus-within, [data-dragging])::before {
+    opacity: 0.55;
+  }
+}
+
+.otv-home-sidebar .otv-nav-item:not(:disabled):active {
+  background-color: var(--otv-nav-selected);
+  transition-duration: 70ms;
+}
+
+.otv-home-shell .otv-composer-card:focus-within {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--otv-focus) 12%, transparent), var(--otv-shadow-sm);
+}
+
+.otv-home-view .otv-featured-tabs {
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .otv-home-shell {
+    --home-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .otv-home-sidebar .otv-nav-item {
+    transition: background-color 160ms ease-out, color 140ms ease-out;
+  }
+
+  .otv-home-sidebar .otv-sidebar-usage {
+    transition: color 140ms ease-out;
+  }
+
+  .otv-home-shell .otv-home-help-fab {
+    transition: background-color 160ms ease-out, color 140ms ease-out, scale 160ms var(--home-ease);
+  }
+
+  .otv-home-shell .otv-home-help-fab:active {
+    scale: 0.96;
+    transition-duration: 70ms;
+  }
+
+  /* Animate the arriving view without delaying navigation or moving the sidebar. */
+  .otv-home-container > :last-child:not(.otv-home-view, .otv-route-brand-loading, .otv-route-error) {
+    animation: otv-section-enter 200ms var(--home-ease);
+  }
+
+  /* Keep the composer above the covers if a menu opens during entry. */
+  .otv-home-hero-grid,
+  .otv-home-agent-band,
+  .adp-composer,
+  .otv-home-templates > .otv-featured-header,
+  .otv-home-templates > .otv-featured-toolbar {
+    animation: otv-home-enter 250ms var(--home-ease) backwards;
+  }
+
+  .otv-home-agent-band,
+  .adp-composer {
+    animation-delay: 30ms;
+  }
+
+  .otv-home-templates > .otv-featured-header,
+  .otv-home-templates > .otv-featured-toolbar {
+    animation-delay: 55ms;
+  }
+
+  .otv-home-view .otv-home-popover {
+    animation: otv-home-menu 180ms var(--home-ease);
+  }
+
+  .otv-hero-plus-tile > svg {
+    transform-origin: center;
+    transition: rotate 320ms var(--home-ease), scale 160ms var(--home-ease);
+  }
+
+  .otv-hero-folder-icon {
+    transition: scale 150ms var(--home-ease);
+  }
+
+  /* The 32px folder glyph stays in place behind the sheets and hinged flap. */
+  .otv-hero-folder-icon > svg {
+    transition: opacity 240ms ease;
+  }
+
+  .otv-hero-folder-sheets::before,
+  .otv-hero-folder-sheets::after,
+  .otv-hero-folder-icon::after {
+    content: '';
+    position: absolute;
+    background: currentColor;
+    border-radius: var(--od-radius-xs);
+    pointer-events: none;
+  }
+
+  .otv-hero-folder-sheets::before,
+  .otv-hero-folder-sheets::after {
+    z-index: 1;
+    inset: 11px 7px 4px;
+    box-shadow: inset 0 0 0 1px var(--otv-hover);
+    transition: transform 220ms var(--home-ease);
+  }
+
+  .otv-hero-folder-sheets::before {
+    opacity: 0.8;
+  }
+
+  .otv-hero-folder-icon::after {
+    z-index: 2;
+    inset: 10px 2.667px 4px;
+    transform-origin: bottom center;
+    transform: perspective(72px) rotateX(0deg) skewX(0deg);
+    transition: transform 320ms var(--home-ease), box-shadow 200ms ease;
+  }
+
+  .otv-hero-card:enabled:active .otv-hero-plus-tile > svg,
+  .otv-hero-card:enabled:active .otv-hero-folder-icon,
+  .adp-starters .otv-featured-poster:enabled:active .otv-featured-use,
+  .otv-home-shell .otv-composer-query-pill:enabled:active,
+  .otv-home-view :is(.otv-featured-use, .otv-composer-settings-btn):enabled:active {
+    scale: 0.96;
+  }
+
+  .otv-home-shell .otv-composer-card {
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 200ms var(--home-ease);
+  }
+
+  .otv-home-shell .otv-composer-query-pill,
+  .otv-home-view .otv-composer-settings-btn {
+    transition: scale 150ms var(--home-ease), color 140ms ease, background-color 140ms ease;
+  }
+
+  .otv-home-view .otv-featured-tab {
+    transition: scale 150ms var(--home-ease);
+  }
+
+  .otv-home-view .otv-featured-tab:enabled:active {
+    scale: 0.96;
+    transition-duration: 70ms;
+  }
+
+  :is(.otv-home-view, .adp-starters) .otv-featured-card {
+    animation: otv-section-enter 230ms var(--home-ease) backwards;
+  }
+
+  :is(.otv-home-view, .adp-starters) .otv-featured-card:nth-child(2) { animation-delay: 20ms; }
+  :is(.otv-home-view, .adp-starters) .otv-featured-card:nth-child(n + 3) { animation-delay: 40ms; }
+
+  :is(.otv-home-view, .adp-starters) .otv-featured-use {
+    transition: opacity 140ms ease, translate 220ms var(--home-ease), scale 150ms var(--home-ease);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .otv-home-shell .otv-composer-card::before {
+    clip-path: inset(0 50%);
+    transition: clip-path 200ms ease-out, opacity 140ms ease;
+  }
+
+  .otv-home-shell .otv-composer-card:is(:hover, :focus-within, [data-dragging])::before {
+    clip-path: inset(0);
+    transition: clip-path 380ms var(--home-ease), opacity 160ms ease;
+  }
+
+  .otv-hero-card:enabled:is(:hover, :focus-visible) .otv-hero-plus-tile > svg {
+    rotate: 90deg;
+  }
+
+  .otv-hero-card:enabled:is(:hover, :focus-visible):not(:active) .otv-hero-plus-tile > svg {
+    scale: 1.14;
+  }
+
+  :is(.otv-hero-card:enabled:is(:hover, :focus-visible), .otv-hero-drop-wrap[data-drag-over]) .otv-hero-folder-icon > svg {
+    opacity: 0.45;
+  }
+
+  :is(.otv-hero-card:enabled:is(:hover, :focus-visible), .otv-hero-drop-wrap[data-drag-over]) .otv-hero-folder-icon .otv-hero-folder-sheets::before {
+    transform: translate(-4px, -11px) rotate(-14deg);
+    transition-duration: 320ms;
+    transition-delay: 30ms;
+  }
+
+  :is(.otv-hero-card:enabled:is(:hover, :focus-visible), .otv-hero-drop-wrap[data-drag-over]) .otv-hero-folder-icon .otv-hero-folder-sheets::after {
+    transform: translate(4px, -8px) rotate(10deg);
+    transition-duration: 320ms;
+    transition-delay: 70ms;
+  }
+
+  :is(.otv-hero-card:enabled:is(:hover, :focus-visible), .otv-hero-drop-wrap[data-drag-over]) .otv-hero-folder-icon::after {
+    transform: perspective(72px) rotateX(-50deg) skewX(-9deg);
+    box-shadow: 0 -1px 1px var(--otv-hover);
+  }
+
+  .otv-home-shell .otv-project-open .otv-media-stage > img,
+  .otv-home-shell :is(.otv-recent-project, .otv-featured-cover) > img:not(.otv-cover-blur) {
+    transition: scale 420ms var(--home-ease), filter 180ms ease;
+  }
+
+  .otv-home-shell .otv-project-open:is(:hover, :focus-visible) .otv-media-stage > img,
+  .otv-home-shell :is(.otv-recent-project, .otv-featured-cover):is(:hover, :focus-within) > img:not(.otv-cover-blur) {
+    scale: 1.035;
+  }
+
+  :is(.otv-home-view, .adp-starters) .otv-featured-card:not(:hover, :focus-within) .otv-featured-use {
+    translate: 0 6px;
+    pointer-events: none;
+  }
+}
+
+@keyframes otv-section-enter {
+  from { opacity: 0.55; translate: 0 5px; }
+}
+
+@keyframes otv-home-enter {
+  from { opacity: 0.35; translate: 0 7px; }
+}
+
+@keyframes otv-home-menu {
+  from { opacity: 0; transform: translateY(-5px); }
+}

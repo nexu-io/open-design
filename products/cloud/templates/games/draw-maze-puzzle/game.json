@@ -1,0 +1,89 @@
+{
+  "id": "draw-maze-puzzle",
+  "title": "Draw Maze Puzzle",
+  "description": "Trace non-crossing paths connecting every character to their matching goal without collisions—a snappy spatial rush-to-goal brain-teaser.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag from each character to their matching destination icon while avoiding obstacles and mid-path collisions.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "画线迷宫",
+      "description": "魔性烧脑路径规划画线迷宫：为多位角色分别画出通往终点的路线，绕开墙壁障碍且绝不撞车，一气呵成超解压！",
+      "controls": "从角色出发拖动连线至对应终点，注意规划先后路线避免互相碰撞即可通关。"
+    },
+    "ja": {
+      "title": "線を引く迷路",
+      "description": "すべてのキャラクターを障害物にぶつからないように、それぞれのゴールまで非交差するルートで結びつけよう。これはスピーディーで頭を使うゴールへの道のりを描くパズルだ。",
+      "controls": "各キャラクターから対応する目的地のアイコンまで障害物や途中での衝突を避けながらドラッグしてください。"
+    },
+    "ko": {
+      "title": "선 그리기 미로",
+      "description": "모든 캐릭터를 그들의 목표지점으로 충돌 없이 연결하는 경로를 그려내세요. 빠르고 정교한 공간 추론 능력을 시험해보는 두뇌 자극 게임입니다.",
+      "controls": "각 캐릭터를 장애물이나 경로상의 충돌을 피하며 해당 목적지 아이콘으로 드래그하세요."
+    },
+    "de": {
+      "title": "Linien-Labyrinth",
+      "description": "Zeichnen Sie kreuzfreie Pfade, die jeden Charakter sicher zu seinem Ziel führen, ohne Kollisionen – ein kniffliges, räumliches Denkspiel, bei dem es darum geht, schnell zum Ziel zu gelangen!",
+      "controls": "Ziehen Sie von jedem Charakter aus die Linie bis zur entsprechenden Zielposition und achten Sie dabei darauf, Hindernisse sowie Kollisionen auf dem Weg zu vermeiden."
+    },
+    "fr": {
+      "title": "Labyrinthe à tracer",
+      "description": "Tracez des itinéraires qui ne se croisent pas pour relier chaque personnage à son objectif correspondant, tout en évitant les collisions : un défi cérébral rapide et captivant qui vous oblige à planifier votre chemin avec précision.",
+      "controls": "Tirez des lignes depuis chaque personnage vers leur icône de destination correspondante, tout en évitant les obstacles et les collisions en cours de route."
+    },
+    "ru": {
+      "title": "Рисунок лабиринта",
+      "description": "Нанесите непересекающиеся пути, соединяющие каждого персонажа с его целью, избегая столкновений — это быстрое и умное головоломочное задание, требующее точного планирования движений.",
+      "controls": "Тяните каждого персонажа к соответствующей иконке конечной точки, избегая препятствий и столкновений по пути."
+    },
+    "es": {
+      "title": "Laberinto de Líneas",
+      "description": "Traza caminos que no se crucen entre cada personaje y su objetivo correspondiente, asegurándote de que no haya colisiones. Un desafío mental que requiere rapidez y pensamiento espacial para llegar al destino en un solo intento.",
+      "controls": "Arrastra cada personaje hasta su icona de destino correspondiente, evitando los obstáculos y las colisiones en el camino para completar el nivel."
+    },
+    "pt-br": {
+      "title": "Desenhe o Labirinto",
+      "description": "Desenhe caminhos que não se cruzem, conectando cada personagem ao seu objetivo correspondente, sem que haja colisões. Um desafio intelectual que testa sua habilidade de planejar rapidamente no espaço para alcançar o objetivo.",
+      "controls": "Arraste cada personagem até a respectiva ícone de destino, evitando obstáculos e colisões no caminho."
+    },
+    "it": {
+      "title": "Labirinto da tracciare",
+      "description": "Traccia percorsi che non si incrociano, collegando ogni personaggio al suo obiettivo corrispondente senza causare collisioni: un intreccio spaziale avvincente e stimolante per la mente, che richiede rapidità e strategia per raggiungere la meta.",
+      "controls": "Trascina ciascun personaggio verso l’icona del destino corrispondente, evitando ostacoli e collisioni lungo il percorso."
+    },
+    "tr": {
+      "title": "Çizgi Labirenti",
+      "description": "Her karakteri çarpışmadan hedeflerine ulaştıracak, kesişmeyen yollar çizin; hızlı tempolu ve zihin zorlayan bir bulmaca.",
+      "controls": "Her karakterden, engellerden ve yoldaki çarpışmalardan kaçınarak, uygun varış noktası simgesine doğru çizgi çekin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

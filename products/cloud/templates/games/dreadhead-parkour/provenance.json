@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "dreadhead-parkour",
+    "title": "Dreadhead Parkour"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9657b287f19bc6d57e4eff0206e19315d22ee28b7ec84036ee2e984d2e4de044"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "260132386958c4eacb1c86f794f842571857f500171ad1abff770b78ed575524"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "02644f9d36ed4478c32f54fd373ad78ee0f7df0c01ab8a74bed5ca09b0486032"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0e90124327e3f5736c2889372373c421de1122d764176c3d4fa263d4668807e6"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "524ca2bdf89e04935223f6cbb0f7e309147fdce995240ebb1f89d7ccf4a7fccb"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "42963426cba989d7852fb337cffe14d883ac218ebb5260a3d37893bf0730adc5"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c57854532da2f39a381cbc8e811ea9ebef02f4d740bfa356829be44211141b17"
+    }
+  ]
+}

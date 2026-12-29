@@ -1,0 +1,79 @@
+{
+  "id": "sheep-run-dash",
+  "title": "Fluffy Sheep Dash",
+  "description": "Guide a bouncy cartoon sheep sprinting past fences, rolling hay bales, and cheeky wolves in a joyful pasture dash.",
+  "genre": "platformer",
+  "genreId": "platformer",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to leap fences and double-jump higher barriers while grabbing clovers along the pasture.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "魔性跑了个羊",
+      "description": "魔性爆笑《跑了个羊》：操控呆萌小羊翻越栅栏草垛、摆脱大灰狼追捕，一路狂奔刷爆好友圈纪录！",
+      "controls": "点击屏幕控制小羊跳跃与二段跳，躲开沿途障碍收集草料得分。"
+    },
+    "ja": {
+      "title": "ふわふわ羊ダッシュ",
+      "description": "もこもこ羊たちを牧場から軽快に駆け抜けさせよう！柵や障害物をかわしてクローバーを集めるほのぼのアクション。",
+      "controls": "タップで羊を操作・ジャンプさせ、障害物を避けながらステージクリアを目指そう。"
+    },
+    "ko": {
+      "title": "복슬양 목장 대시",
+      "description": "통통 튀는 귀여운 양들과 함께 울타리와 건초더미를 넘어 초원을 질주하는 유쾌한 힐링 아케이드!",
+      "controls": "화면을 탭해 양들을 점프시키고 장애물을 피해 초원의 클로버를 모으세요."
+    },
+    "es": {
+      "title": "Carrera de Ovejas Esponjosas",
+      "description": "Guía a alegres ovejas de dibujos animados entre cercas, pacas de heno y obstáculos en una divertida escapada por la pradera.",
+      "controls": "Toca para saltar cercas y esquivar obstáculos mientras reúnes tréboles por el prado."
+    },
+    "fr": {
+      "title": "Course des Moutons Doux",
+      "description": "Guidez d'adorables moutons bondissants à travers clôtures, bottes de foin et obstacles dans une escapade joyeuse au pré.",
+      "controls": "Touchez pour sauter les barrières ou guider vos moutons vers la sortie en récoltant des trèfles."
+    },
+    "de": {
+      "title": "Flauschiges Schaf-Rennen",
+      "description": "Führe flauschige Cartoon-Schafe über Zäune, Heuballen und freche Hindernisse in einem fröhlichen Weide-Abenteuer.",
+      "controls": "Tippe, um über Zäune zu springen oder Schafe geschickt von der Wiese ins Freie zu lotsen."
+    },
+    "pt-br": {
+      "title": "Corrida das Ovelhas Fofas",
+      "description": "Guie ovelhinhas saltitantes por cercas, fardos de feno e obstáculos em uma corrida divertida pelo pasto.",
+      "controls": "Toque para pular cercas e desviar de obstáculos enquanto coleta trevos pelo caminho."
+    },
+    "ru": {
+      "title": "Забег Пушистых Овечек",
+      "description": "Ведите весёлых пушистых овечек через изгороди, стога сена и преграды в ярком пастбищном приключении.",
+      "controls": "Нажимайте для прыжков и управления овечками, обходите преграды и собирайте клевер."
+    },
+    "it": {
+      "title": "Corsa delle Pecorelle",
+      "description": "Guida soffici pecorelle tra recinti, balle di fieno e ostacoli in una gioiosa corsa sui prati verdi.",
+      "controls": "Tocca per saltare gli ostacoli o guidare le pecorelle lungo il pascolo raccogliendo trifogli."
+    },
+    "tr": {
+      "title": "Pofuduk Koyun Koşusu",
+      "description": "Neşeli çayır macerasında zıplayan sevimli koyunları çitlerin, saman balyalarının ve engellerin ötesine taşıyın.",
+      "controls": "Çitlerden atlamak ve çayırda yoncalar toplamak için dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime"
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "music-rhythm-beat",
+  "title": "Neon Rhythm Beat",
+  "description": "Hit falling neon notes in sync with energetic electronic beats—chain Perfect streaks and chase full-combo rankings.",
+  "genre": "casual",
+  "genreId": "arcade",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap the matching lanes right as glowing music notes reach the hit line to maintain your combo.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "霓虹音乐节奏大师",
+      "description": "动感霓虹音游节奏大师：紧跟电音节拍精准敲击下落音符，连击 Perfect 冲击全连 S 级评价！",
+      "controls": "音符落至判定线瞬间点击对应轨道，长按滑键保持连击赢取高分。"
+    },
+    "ja": {
+      "title": "ネオンリズムビート",
+      "description": "疾走感あふれるエレクトロビートに合わせてネオンノーツを叩け！Perfectを繋いでフルコンボSランクを狙おう。",
+      "controls": "光るノーツが判定ラインに重なる瞬間に対応レーンをタップし、コンボを切らさず高得点を目指そう。"
+    },
+    "ko": {
+      "title": "네온 리듬 비트",
+      "description": "신나는 일렉트로닉 비트에 맞춰 떨어지는 네온 노트를 연주하세요! 퍼펙트 콤보를 이어가며 풀콤보 최고 랭크에 도전하세요.",
+      "controls": "빛나는 노트가 판정선에 닿는 순간 해당 레인을 정확히 탭해 콤보를 유지하세요."
+    },
+    "es": {
+      "title": "Ritmo Neón Beat",
+      "description": "Golpea las notas de neón al compás de vibrantes ritmos electrónicos: encadena rachas Perfect y busca el combo completo.",
+      "controls": "Toca el carril correspondiente justo cuando cada nota luminosa cruce la línea de impacto para mantener tu combo."
+    },
+    "fr": {
+      "title": "Rythme Néon Beat",
+      "description": "Frappez les notes néon en rythme avec des beats électro entraînants, enchaînez les Parfaits et visez le Full Combo.",
+      "controls": "Touchez la piste correspondante au moment exact où chaque note lumineuse atteint la ligne de frappe."
+    },
+    "de": {
+      "title": "Neon-Rhythmus-Beat",
+      "description": "Triff fallende Neon-Noten im Takt mitreißender Elektro-Beats – baue Perfect-Serien auf und jage Full-Combo-Wertungen.",
+      "controls": "Tippe die passenden Spuren exakt dann an, wenn die leuchtenden Noten die Trefferlinie erreichen."
+    },
+    "pt-br": {
+      "title": "Ritmo Néon Beat",
+      "description": "Acerte notas néon no compasso de batidas eletrônicas vibrantes: encadeie sequências Perfect e busque combos perfeitos.",
+      "controls": "Toque na pista certa no instante em que cada nota luminosa alcançar a linha de batida."
+    },
+    "ru": {
+      "title": "Неоновый Ритм-Бит",
+      "description": "Попадайте по падающим неоновым нотам в такт энергичным электронным битам: собирайте серии Perfect и стремитесь к Full Combo.",
+      "controls": "Нажимайте на нужную дорожку точно в момент пересечения светящейся нотой линии удара."
+    },
+    "it": {
+      "title": "Ritmo Neon Beat",
+      "description": "Colpisci le note neon a tempo di energici beat elettronici: concatena serie Perfect e punta a valutazioni Full Combo.",
+      "controls": "Tocca la corsia giusta nel momento esatto in cui le note luminose raggiungono la linea di battuta."
+    },
+    "tr": {
+      "title": "Neon Ritim Vuruşu",
+      "description": "Enerjik elektronik ritimlere uyarak düşen neon notalara vurun; Perfect serileri yakalayın ve tam kombo rekorları kırın.",
+      "controls": "Kombonuzu sürdürmek için parlayan notalar vuruş çizgisine ulaştığı anda ilgili şeride dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-2d"
+  ]
+}

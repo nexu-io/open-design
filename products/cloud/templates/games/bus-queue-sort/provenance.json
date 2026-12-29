@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bus-queue-sort",
+    "title": "Bus Queue Sort"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0a1713d0506435042dfb92e210a5302a945ea796026584c650f0ab15be58f3a8"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "740908c1e6a5ae6f89f6bfdd7bbf94c7d311005d3fc811576bfe4929fb4797b2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "847cbe49c0ebc6ec0db63f4c88d6c82d2348cfc4f17c3654fe17c42e3f2eaa58"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e72453c7d2b29cb9f99a5f63bf31a71b77762bb2bcf7abb62cc5bd6b758147ae"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6c583c14bae1c1ead50857e5abff34256404f6991c860597a801288620d72944"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0248dcf2b08af5738212b8b23a426c8439e2ab74012a2356050fbecdf847a85a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3089a8511a73295145dc1250660fffb8592baacba4f2856e267954655b5d5e01"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "73af2087694f8b6eac03d9ac418ba871049b674d7dd6a48a6c1ada79ee296303"
+    }
+  ]
+}

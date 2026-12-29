@@ -6,7 +6,7 @@ import { consumeAuthorizedCall, type AuthorizedCall } from "@open-design/desktop
 import { createHostInfoCapability } from "./capabilities.js";
 import { CapabilityIpcTransport, CapabilityDenied } from "./ipc-transport.js";
 import { availableAgents } from "./local-drivers.js";
-import { localActions, type LocalPort } from "./local-agent.js";
+import { forgetLocal, localActions, type LocalPort } from "./local-agent.js";
 import type { DesktopShellRuntime } from "./main.js";
 
 export function localCapabilities(runtime: DesktopShellRuntime, port: LocalPort, signal?: AbortSignal): CapabilityIpcTransport {
@@ -29,6 +29,10 @@ export function localCapabilities(runtime: DesktopShellRuntime, port: LocalPort,
   transport.register(createHostInfoCapability(runtime.manifest, () => runtime.getState().boot.safeModeActive,
     undefined, async () => ({ ...port.device, ...await (probes ??= availableAgents(signal)) })));
   add("start", LocalStart, z.strictObject({ turnId: z.string() }), actions.start);
+  add("forget", z.strictObject({ chatId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/) }), z.null(), async ({ chatId }) => {
+    await forgetLocal(runtime, port.account, { workspace: port.workspace, id: chatId });
+    return null;
+  });
   add("stop", LocalStop, z.null(), actions.stop);
   add("replay", LocalReplay, z.strictObject({
     ackSeq: z.int(), events: z.array(z.strictObject({

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171127">
+  <title>Dual Lane Racer</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Dual Lane Racer">
+    <canvas id="track" aria-label="Two parallel highways. Tap either half to switch that car's lane.">
+      Dual Lane Racer requires Canvas 2D.
+    </canvas>
+
+    <header class="record" id="record">
+      <span>BEST</span>
+      <strong id="best">00000</strong>
+    </header>
+
+    <section class="title" id="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <h1 id="game-title"><span>Dual Lane</span><span>Racer</span></h1>
+        <p>Dodge barriers. Collect every fuel ring.</p>
+      </div>
+      <div class="launch surface">
+        <div class="stage-picker">
+          <button id="prev-stage" class="step" aria-label="Previous stage"><i class="chevron left" aria-hidden="true"></i></button>
+          <div class="stage-field">
+            <span class="stage-number" id="stage-number"></span>
+            <strong id="stage-name"></strong>
+            <select id="stages" aria-label="Select stage"></select>
+          </div>
+          <button id="next-stage" class="step" aria-label="Next stage"><i class="chevron" aria-hidden="true"></i></button>
+        </div>
+        <button id="start" class="primary"><i class="play-icon" aria-hidden="true"></i> Play</button>
+        <p class="control-hint">Tap either half to steer its car.</p>
+      </div>
+    </section>
+
+    <section class="race" id="race" aria-label="Race information" hidden>
+      <div class="instrument">
+        <div class="readouts">
+          <div><span>SCORE</span><strong id="score">00000</strong></div>
+          <div><span>FUEL</span><strong id="fuel">0 / 0</strong></div>
+        </div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        <div id="race-stage" class="race-stage"></div>
+      </div>
+      <div class="race-controls">
+        <span class="driver left-driver">Left car <kbd>A</kbd></span>
+        <button id="pause" class="utility" aria-label="Pause race"><i class="pause-icon" aria-hidden="true"></i></button>
+        <span class="driver right-driver"><kbd>D</kbd> Right car</span>
+      </div>
+    </section>
+
+    <section class="intermission" id="intermission" aria-labelledby="status-title" hidden>
+      <div class="status-card surface">
+        <div class="status-stage" id="status-stage"></div>
+        <h2 id="status-title"></h2>
+        <p id="status-description"></p>
+        <button id="reward-revive" class="reward-cta" type="button" hidden>Watch ad · Revive</button>
+        <button id="continue" class="primary"></button>
+        <p id="ad-hint" class="ad-hint" role="status" hidden></p>
+        <button id="back" class="back">Stage select</button>
+      </div>
+    </section>
+
+    <button id="sound" class="utility sound" aria-label="Mute sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z"></path>
+        <path class="waves" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"></path>
+        <path class="mute" d="m16 10 4 4m0-4-4 4"></path>
+      </svg>
+    </button>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

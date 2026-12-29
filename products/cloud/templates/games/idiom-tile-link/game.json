@@ -1,0 +1,81 @@
+{
+  "id": "idiom-tile-link",
+  "title": "Idiom Tile Builder",
+  "description": "Assemble classic four-character idioms from scattered wooden blocks in crisp, relaxing word-puzzle rounds.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap four characters in order to form valid idioms and clear every wooden tile off the board.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "趣味成语拼拼",
+      "description": "轻松益智《成语拼拼》：从散落木块中慧眼识珠按序拼出经典四字成语，边玩边涨知识超解压！",
+      "controls": "依次点击四个汉字组成正确成语即可消除，清空全部字块通关。"
+    },
+    "ja": {
+      "title": "四字熟語ブロックパズル",
+      "description": "散らばった木製ブロックから四字熟語を組み立てる心地よい言葉パズル！すべての漢字ブロックを綺麗に消し切ろう。",
+      "controls": "正しい順番で漢字を4つタップして熟語を完成させ、盤面の全ブロックをクリアしよう。"
+    },
+    "ko": {
+      "title": "사자성어 타일 빌더",
+      "description": "흩어진 나무 블록 속에서 고전 사자성어를 조합해 맞추는 편안하고 깔끔한 단어 퍼즐!",
+      "controls": "올바른 순서대로 한자 네 글자를 탭해 사자성어를 완성하고 모든 블록을 없애세요."
+    },
+    "es": {
+      "title": "Constructor de Modismos",
+      "description": "Forma clásicos modismos chinos de cuatro caracteres con bloques de madera dispersos en rondas tranquilas e ingeniosas.",
+      "controls": "Toca cuatro caracteres en orden para completar modismos válidos y despejar todos los bloques."
+    },
+    "fr": {
+      "title": "Constructeur de Proverbes",
+      "description": "Assemblez des proverbes chinois classiques à quatre caractères à partir de blocs en bois dans des manches apaisantes.",
+      "controls": "Touchez quatre caractères dans le bon ordre pour former des proverbes valides et vider le plateau."
+    },
+    "de": {
+      "title": "Redewendungs-Baumeister",
+      "description": "Setze klassische chinesische Vier-Zeichen-Sprichwörter aus verstreuten Holzblöcken in ruhigen, knackigen Worträtseln zusammen.",
+      "controls": "Tippe vier Zeichen in der richtigen Reihenfolge an, um gültige Redewendungen zu bilden und das Brett zu räumen."
+    },
+    "pt-br": {
+      "title": "Construtor de Provérbios",
+      "description": "Monte provérbios chineses clássicos de quatro caracteres com blocos de madeira soltos em rodadas relaxantes.",
+      "controls": "Toque em quatro caracteres na ordem certa para formar provérbios válidos e limpar o tabuleiro."
+    },
+    "ru": {
+      "title": "Конструктор Идиом",
+      "description": "Собирайте классические китайские идиомы из четырёх иероглифов из разбросанных деревянных блоков в спокойных раундах.",
+      "controls": "Нажимайте на четыре иероглифа по порядку, чтобы составить верную идиому и очистить поле."
+    },
+    "it": {
+      "title": "Costruttore di Proverbi",
+      "description": "Componi classici proverbi cinesi di quattro caratteri da blocchi di legno sparsi in rilassanti sfide di parole.",
+      "controls": "Tocca quattro caratteri nell'ordine corretto per formare proverbi validi e ripulire tutti i blocchi."
+    },
+    "tr": {
+      "title": "Deyim Taşları Ustası",
+      "description": "Rahatlatıcı kelime bulmacası turlarında dağınık ahşap bloklardan klasik dört karakterli deyimler oluşturun.",
+      "controls": "Geçerli deyimler kurup tahtadaki tüm ahşap taşları temizlemek için sırayla dört karaktere dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-2d"
+  ]
+}

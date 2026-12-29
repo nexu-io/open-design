@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "find-the-cow-puzzle",
+    "title": "Find The Hidden Cow"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e203f812dbd05cec74562ead8e8cb2adca212a1c98ec926c124eba7284a5f347"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d1a406d683418627659fdbc56c72ed115aede08a9997c133f3530f765931b4c9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "893e8576535d84fd0a1f55fb50f181848d7fe73a5cccd0fa347f1d273419b5cb"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b24849dbb1efdfddccd39a63cbf9193886ba67ed9f59d7a6834db66d3b4d6ea9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "54bc9f3cd1c6b49f232daa5b09fd617e6c304f9d59109d1eabc833dc4ee66c6f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b635f63098fb6901eb0e6e30ab7bc0e9b33cd197fe0d2b13f13cbe9fafbd4899"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "debc07bae1aac751c49953259ec7eccc0cf4e684317a561d509dffcfd44a31a3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cdd8de6b2031dd6e34f3787e80175152c25bcb12f757b3c2c06100e5e5f4dcb0"
+    }
+  ]
+}

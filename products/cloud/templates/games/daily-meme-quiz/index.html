@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#120c29">
+  <title>Daily Meme Quiz</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Daily Meme Quiz">
+    <div class="motion-layer">
+      <canvas id="canvas" aria-hidden="true"></canvas>
+      <header class="masthead">
+        <span class="brand-mark" aria-hidden="true">?</span>
+        <span class="brand-name">DAILY MEME<span>QUIZ CLUB</span></span>
+      </header>
+      <section id="title-screen" class="screen title-screen" aria-labelledby="title">
+        <div class="hero">
+          <div class="hero-art" aria-hidden="true"></div>
+          <h1 id="title"><span>DAILY MEME</span><strong>QUIZ</strong></h1>
+          <p>Internet lore. Fast thumbs.</p>
+        </div>
+        <div class="launch">
+          <div class="stage-picker">
+            <button id="previous" class="arrow" type="button" aria-label="Previous stage">‹</button>
+            <label class="stage-label">
+              <span id="stage-number"></span>
+              <span id="stage-name"></span>
+              <select id="stage-select" aria-label="Choose a stage"></select>
+            </label>
+            <button id="next" class="arrow" type="button" aria-label="Next stage">›</button>
+          </div>
+          <button id="play" class="primary play" type="button">PLAY <span class="play-glyph" aria-hidden="true"></span></button>
+        </div>
+      </section>
+
+      <section id="play-screen" class="screen play-screen" aria-label="Quiz round" hidden>
+        <header class="round-head">
+          <div><p class="eyebrow" id="round-index"></p><h2 id="round-name"></h2></div>
+          <div class="score"><span class="eyebrow">SCORE</span><strong id="score">0</strong></div>
+        </header>
+        <div class="clock">
+          <div class="clock-track" aria-hidden="true"><div id="clock-fill"></div></div>
+          <span id="seconds" aria-label="Seconds remaining"></span>
+        </div>
+        <div class="question-card">
+          <p class="eyebrow" id="question-index"></p>
+          <h3 id="question" tabindex="-1"></h3>
+        </div>
+        <div class="answers" id="answers" aria-label="Answer choices"></div>
+        <div class="feedback" aria-live="polite" aria-atomic="true">
+          <strong id="feedback-title"></strong><span id="feedback-note"></span>
+        </div>
+      </section>
+
+      <canvas id="effects" aria-hidden="true"></canvas>
+      <footer class="footer">
+        <button id="sound" class="quiet" type="button" aria-label="Sound" aria-pressed="true"><span class="speaker" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+        <span id="best" class="best"></span>
+        <button id="pause" class="quiet" type="button" hidden>Pause</button>
+      </footer>
+    </div>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-note"></p>
+        <div class="result-score" id="result-score"></div>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="secondary-actions">
+          <button id="retry" class="quiet" type="button">Retry stage</button>
+          <button id="menu" class="quiet" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

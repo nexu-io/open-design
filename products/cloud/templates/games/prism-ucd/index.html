@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171328">
+  <title>PRISM · 棱镜挑战</title>
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUklEQVR4nGNgGNTA49Dz/yA8MAbANINwXQwZhlBkALJmmAEkGUKRAeiakQ0gyhCKDDhS++Y/NoxsAF5DKDIAl2ZsBmA1hCID8GnGZQBZqRMbAAAbJSEoJ/PacgAAAABJRU5ErkJggg==">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="frame" class="frame" aria-label="PRISM">
+    <canvas id="canvas" aria-label="Aim at crystals. Hold to charge, then release. With a keyboard, aim with the arrow keys and hold Space."></canvas>
+    <header class="mast">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand">PRISM</span>
+      <span class="wallet" aria-label="Coins"><i class="coin" aria-hidden="true"></i><span id="wallet">0</span></span>
+    </header>
+
+    <section id="title" class="screen">
+      <div class="title-copy">
+        <div class="spectrum" aria-hidden="true"></div>
+        <h1>PRISM</h1>
+        <p>Aim. Charge. Shatter.</p>
+      </div>
+      <div class="title-controls">
+        <button id="stage-button" class="stage-card" data-ui="stages" aria-haspopup="dialog">
+          <span class="stage-index" id="stage-index">01</span>
+          <span class="stage-copy"><small id="stage-mode">CHALLENGE · STAGE 01 / 10</small><strong id="stage-name">First Light</strong></span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </button>
+        <button class="primary play" data-action="start"><span>Play</span><span class="play-icon" aria-hidden="true"></span></button>
+        <div class="utility">
+          <button data-ui="shop" aria-haspopup="dialog"><span class="gem-icon" aria-hidden="true"></span> Prism Shop</button>
+          <button id="title-sound" data-ui="sound" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="hud" class="screen hud" hidden aria-label="Round information">
+      <div class="round-header">
+        <div><small id="round-mode">STAGE 01</small><h2 id="round-name">First Light</h2></div>
+        <div class="round-score"><small>SCORE</small><strong id="score">0</strong></div>
+      </div>
+      <div class="round-bottom">
+        <div class="round-count"><span>CRYSTALS <strong id="remaining">3</strong></span><span>SHOTS <strong id="shots">6</strong></span></div>
+        <div class="meter" aria-hidden="true"><div id="meter-fill"></div><div id="sweet-band"></div></div>
+        <p id="hint" role="status"></p>
+        <div class="utility round-utility">
+          <button data-action="pause">Pause</button>
+          <button id="round-sound" data-ui="sound" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" class="scrim" hidden>
+      <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></div>
+    </section>
+    <div id="notice" class="notice" role="status" hidden></div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

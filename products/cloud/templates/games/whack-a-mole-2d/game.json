@@ -1,0 +1,86 @@
+{
+  "id": "whack-a-mole-2d",
+  "title": "Whack-a-Mole Arcade",
+  "description": "Grab your cartoon mallet and bop cheeky helmeted moles popping out of meadow burrows—chain fever combos while sparing innocent critters and bombs.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap rapidly on popping moles to score combo streaks while avoiding bombs and penalty targets.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "欢乐打地鼠",
+      "description": "全民童年街机欢乐打地鼠：拿起大木槌眼疾手快猛敲冒头捣蛋地鼠，连击狂暴加分注意别敲到炸弹哦！",
+      "controls": "眼疾手快点击冒出洞口的调皮地鼠得分，避开炸弹刷新限时最高纪录。"
+    },
+    "ja": {
+      "title": "ハッピーワックアモール",
+      "description": "カートゥーン風の大きな木槌を手に取り、草原の穴から出てくるいたずら好きなモグラたちを素早く叩きのめしましょう。無実の生き物や爆弾には当たらないように注意しながら、連続攻撃で大量のポイントを獲得しましょう！",
+      "controls": "現れたモグラを素早くタップしてコンボを稼ぎながら、爆弾やペナルティ対象を避けましょう。"
+    },
+    "ko": {
+      "title": "즐거운 두더지 잡기",
+      "description": "만화 같은 큰 망치를 들고 초원 속 구멍에서 나오는 장난꾸러기 두더지들을 빠르게 때려누르세요. 무고한 생물들과 폭탄은 피하면서 연속 공격으로 점수를 대폭 올리세요!",
+      "controls": "폭탄과 패널티 대상을 피하며 빠르게 나타나는 쥐들을 탭하여 연속 점수를 얻어보세요."
+    },
+    "de": {
+      "title": "Maulwurfjagd",
+      "description": "Nimm deinen Zeichentrick-Hammer und schlage die frechköpfigen, helmtragenden Mäuse, die aus ihren Gruben im Gras hervorkommen – setze spezielle Kombinationen ein, um Punkte zu sammeln, und achte dabei darauf, unschuldige Tiere sowie Bomben nicht zu treffen!",
+      "controls": "Tippe schnell auf die auftauchenden Maulwürfe, um Punkte zu sammeln und Combos zu erzielen – während du Bomben sowie Strafziele vermeidest."
+    },
+    "fr": {
+      "title": "La taupe d’arcade",
+      "description": "Prenez votre marteau de dessin animé et frappez vite les taupes téméraires coiffées de casques qui sortent de leurs terriers dans les prairies ! Realisez des combinaisons puissantes pour marquer des points, mais évitez de toucher les animaux innocents et les bombes.",
+      "controls": "Cliquez rapidement sur les taupes qui sortent de terre pour marquer des points en série, tout en évitant les bombes et les cibles pénalisantes."
+    },
+    "ru": {
+      "title": "Ударь крота",
+      "description": "Возьмите свой мультяшный молоток и быстро бейте по наглым кротам в шлемах, которые вылезают из нор в лугах! Наносите комбинации ударов, чтобы набрать максимальное количество очков, но старайтесь не попадать по невинным существам и бомбам.",
+      "controls": "Быстро нажимайте на появляющихся из нор кроликов, чтобы набирать очки и формировать комбинации, избегая при этом бомб и целей, наказывающих игрока."
+    },
+    "es": {
+      "title": "Golpea al topo",
+      "description": "¡Toma tu mazo de dibujos animados y golpea con rapidez a esos molestos topos con casco que salen de sus madrigueras en los prados! Realiza combinaciones poderosas para sumar puntos rápidamente, pero procura no golpear las bombas ni a los animales inocentes.",
+      "controls": "Haz clic rápidamente sobre los topos traviesos que emergen de los agujeros para obtener puntos en secuencias consecutivas, mientras evitas las bombas y los objetivos que imponen penalizaciones."
+    },
+    "pt-br": {
+      "title": "Acerte a toupeira",
+      "description": "Pegue seu grande martelo de desenho animado e acerte rapidamente os topos travessos que surgem das tocas no gramado! Faça combinações poderosas para ganhar pontos extras, mas tenha cuidado para não acertar as bombas ou animais inocentes.",
+      "controls": "Clique rapidamente nos toupeiras que surgem das tocas para marcar sequências de pontos, enquanto evita bombas e alvos perigosos."
+    },
+    "it": {
+      "title": "Acchiappa la talpa",
+      "description": "Prendi il tuo martello da fumetti e colpisci quelle sfrontate talpe con elmo che spuntano fuori dalle tane nei prati: combinazioni di colpi per ottenere punti extra, ma attenzione a non colpire le bombe o gli animali innocenti!",
+      "controls": "Tappa rapidamente i topi che spuntano fuori dalle buche per ottenere punti in sequenza, evitando al contempo le bombe e i bersagli pericolosi."
+    },
+    "tr": {
+      "title": "Köstebeğe Vur",
+      "description": "Çizgi film karakterli sopağınızı alın ve çayırlardaki deliklerden fırlayan şımarık, kasklı köstebekleri hızla vurun; masum canlılara ve bombalara dokunmamaya dikkat ederek seri vuruşlarla puan kazanın!",
+      "controls": "Bombalardan ve ceza hedeflerinden kaçınarak, çıkan yaramaz farelere hızlıca tıklayın ve kombine skorlar elde edin."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,3 +1,4 @@
+import { cloudRoot, cloud } from "./cloud.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import type { DistributionManifest } from "@open-design/bridge-contract";
 
 // Capture the desktop root before Electron redirects its storage to Chromium's profile.
 export function configureDesktopPaths(app: Pick<Electron.App, "getPath" | "setPath" | "isReady">): string {
-  const root = join(app.getPath("userData"), "unified-v1");
+  const root = cloudRoot(app.getPath("userData"), cloud);
   const profileDir = join(root, "profile");
   mkdirSync(profileDir, { recursive: true });
   app.setPath("userData", profileDir);

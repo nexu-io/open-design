@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "base-defense-battle",
+    "title": "Base Defense Battle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ce11e23bfcddbb35882bd9aea2f27d832f42d7c6992c85e01196fbfc0aebc706"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "10310084a6d38232e4c885f2103e20531f3a8e718652d33283f8737e2f005a6a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2cd8f2056ffc18756f6a60b5359c4b3f33d7b72680823046da262e98d0ba8822"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bd5f21dcb355b93d281560fb8512b4142d569ce05924d27296ef5e9f4d46e422"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "357c6615bc49fa112de08aa8f6008aa8a25af9799c8aea03c78a90846e391276"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1ba782397217720132aae11829b646d149d9415121a05ae96ea13fde20081766"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9b3827e0fe62690aa4ce7c77504899098cf4e7cc848dbf476b80e50f1f8c7111"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a8f6d5801c5dd828c8a4bd7a678077bfe2bdbc039ab04fec904d2d77094f027d"
+    }
+  ]
+}

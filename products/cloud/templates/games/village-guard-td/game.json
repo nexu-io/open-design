@@ -1,0 +1,89 @@
+{
+  "id": "village-guard-td",
+  "title": "Village Guard TD",
+  "description": "Rally brave villagers and construct clever wooden watchtowers to fend off raiders—upgrade barricades and protect your peaceful frontier settlement.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap tower pads to build and upgrade defenses, and deploy reinforcements whenever enemies push forward.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "村庄守卫战",
+      "description": "清新卡通策略塔防村庄守卫战：修建箭塔与路障、集结勇者卫队击退强盗怪潮，守卫家园步步升级防线！",
+      "controls": "点击空地修建与升级防御塔，合理调配资源击退一波波来犯之敌保卫村庄。"
+    },
+    "ja": {
+      "title": "村の守り戦",
+      "description": "勇敢な村人たちを集め、巧妙に木製の見張り塔を建設して襲撃者を撃退しましょう。バリケードを強化し、平和な辺境の集落を守り抜きましょう。",
+      "controls": "タワーパッドをタップして防御塔を建設・アップグレードし、敵が攻めてきたときは適時に援軍を派遣しましょう。"
+    },
+    "ko": {
+      "title": "마을 수호전",
+      "description": "용감한 마을 주민들을 결집시켜 영리하게 나무 망루를 건설하여 침략자들을 막아내세요. 바리케이드를 업그레이드하여 평화로운 국경 정착지를 지켜내세요!",
+      "controls": "타워 패드를 탭하여 방어탑을 건설하고 업그레이드하세요. 적이 공격해 올 때마다 지원 병력을 배치하여 마을을 지키세요."
+    },
+    "de": {
+      "title": "Dorfverteidigungskampf",
+      "description": "Sammle mutige Dorfbewohner und errichte geschickte hölzerne Wachtürme, um Eindringlinge abzuwehren – verbessere außerdem die Barrikaden und schütze deine friedliche Grenzsiedlung.",
+      "controls": "Tippen Sie auf die Verteidigungspflätze, um Türme zu bauen und aufzurüsten, und schicken Sie Verstärkung ein, sobald die Feinde vorrücken."
+    },
+    "fr": {
+      "title": "Bataille de la Garde du Village",
+      "description": "Réunissez des villageois courageux et construisez des tours de guet en bois ingénieuses pour repousser les attaquants : améliorez les barricades et protégez votre paisible colonie frontalière.",
+      "controls": "Cliquez sur les zones vides pour construire et améliorer les défenses, et déploiez des renforts chaque fois que les ennemis avancent."
+    },
+    "ru": {
+      "title": "Битва за деревню",
+      "description": "Соберите храбрых жителей деревни и постройте умело спланированные деревянные башни наблюдения, чтобы отразить нападения врагов. Улучшайте баррикады и защищайте ваше мирное поселение на границе.",
+      "controls": "Нажимайте на площадки для строительства и модернизации оборонительных башен, а также направляйте подкрепления в те моменты, когда враги начинают наступление."
+    },
+    "es": {
+      "title": "Defensa del Pueblo",
+      "description": "Reúna a los valientes aldeanos y construya astutas torres de vigilancia de madera para repeler a los invasores; mejore las barreras y proteja su pacífico asentamiento fronterizo.",
+      "controls": "Haz clic en los espacios disponibles para construir y mejorar las defensas, y despliega refuerzos cada vez que los enemigos avancen."
+    },
+    "pt-br": {
+      "title": "Batalha da Guarda da Aldeia",
+      "description": "Reúna aldeões corajosos e construa torres de vigia de madeira inteligentes para repelir invasores; aprimore as barreiras e proteja sua pacífica colônia fronteiriça.",
+      "controls": "Clique nos espaços disponíveis para construir e aprimorar as torres de defesa, e envie reforços sempre que os inimigos avançarem."
+    },
+    "it": {
+      "title": "Battaglia di Guardia del Villaggio",
+      "description": "Raduna villaggiatori coraggiosi e costruisci abili torri di guardia in legno per respingere gli assalitori: potenzia le barricate e proteggi la tua pacifica colonia di frontiera.",
+      "controls": "Tocca i pulsanti delle torri per costruire e migliorare le difese, e schiera i rinforzi non appena gli nemici avanzano."
+    },
+    "tr": {
+      "title": "Köy Muhafızları Savaşı",
+      "description": "Cesur köylüleri toplayın ve saldırganları püskürtmek için akıllıca ahşap gözetleme kuleleri inşa edin; bariyerleri geliştirin ve huzurlu sınır yerleşiminizi koruyun.",
+      "controls": "Defans kulelerini inşa etmek ve geliştirmek için alanlara tıklayın; düşmanlar ilerlediğinde takviye kuvvetler gönderin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-roguelike-td",
+    "mechanic-rpg-idle",
+    "mechanic-slg-sim",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

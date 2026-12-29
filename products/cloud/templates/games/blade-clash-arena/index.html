@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121517">
+  <title>Blade Clash Arena</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="stage" id="stage" aria-label="Blade Clash Arena">
+    <canvas id="arena" aria-label="Stone arena. Drag to steer or use WASD and the arrow keys."></canvas>
+    <button class="mute" id="mute" type="button" aria-label="Mute sound" aria-pressed="false">
+      <span class="speaker" aria-hidden="true"></span><span id="sound-label">Sound on</span>
+    </button>
+
+    <section class="title screen" id="title-screen" aria-label="Main menu">
+      <div class="title-lockup">
+        <h1>Blade Clash <em>Arena</em></h1>
+        <p class="edition"><span></span> 刀剑争霸 <span></span></p>
+      </div>
+      <div class="entry">
+        <div class="selectors">
+          <label>
+            <span>Stage</span>
+            <select id="stage-select" aria-label="Starting stage"></select>
+          </label>
+          <label>
+            <span>Mode</span>
+            <select id="mode-select" aria-label="Game mode">
+              <option value="tournament">Tournament</option>
+              <option value="blitz">Blitz</option>
+            </select>
+          </label>
+        </div>
+        <button class="primary" id="play" type="button"><span>Play</span><i aria-hidden="true"></i></button>
+      </div>
+      <p class="guide">Drag to steer <b></b> Collect steel <b></b> Dash to strike</p>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Round status" hidden>
+      <header class="round">
+        <div id="round-count" class="micro"></div>
+        <h2 id="round-name"></h2>
+        <div class="round-progress" id="round-progress" aria-hidden="true"></div>
+      </header>
+      <div class="live-score"><span class="micro">Score</span><strong id="score">0</strong></div>
+      <div class="ring-status" id="ring-status"></div>
+      <div class="combat-controls">
+        <div class="combat-info">
+          <div class="micro">Vitality</div>
+          <div class="health" id="health" role="meter" aria-label="Vitality" aria-valuemin="0"></div>
+          <div class="inventory"><span class="tiny-blade" aria-hidden="true"></span><span id="blades">2 blades</span><span class="dot"></span><span id="rivals">2 rivals</span></div>
+          <button class="quiet" id="pause" type="button"><span class="pause-icon" aria-hidden="true"></span> Pause</button>
+        </div>
+        <button class="dash" id="dash" type="button" aria-label="Dash" aria-keyshortcuts="Space">
+          <span class="dash-glyph" aria-hidden="true"></span>
+          <strong>Dash</strong>
+          <span id="dash-status">Ready</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay screen" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="result">
+        <div class="result-mark" aria-hidden="true"></div>
+        <p class="micro" id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button class="primary" id="overlay-primary" type="button"><span></span><i aria-hidden="true"></i></button>
+        <button class="quiet" id="overlay-restart" type="button">Restart round</button>
+        <button class="quiet" id="overlay-menu" type="button">Main menu</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071e2a">
+  <title>Crazy Fish Escape</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Crazy Fish Escape">
+    <canvas id="ocean" aria-label="Underwater playfield" aria-describedby="controls">
+      Your browser needs Canvas 2D to play.
+    </canvas>
+
+    <div class="hud" id="hud" hidden>
+      <div class="telemetry">
+        <span class="label" id="stage"></span>
+        <strong id="score">0</strong>
+        <span class="pearls"><i aria-hidden="true"></i><span id="pearls">0</span><span class="sr-only"> pearls</span></span>
+      </div>
+      <div class="vitals">
+        <span class="health" id="health" aria-label="3 lives"><i></i><i></i><i></i></span>
+        <progress id="progress" value="0" max="1" aria-label="Stage progress"></progress>
+      </div>
+    </div>
+
+    <div class="deck" id="deck" hidden>
+      <button class="small-button" id="pause" aria-label="Pause"><i class="pause-symbol" aria-hidden="true"></i></button>
+      <span id="current" class="current" hidden></span>
+    </div>
+
+    <section class="overlay" id="menu" aria-labelledby="game-title">
+      <div class="sheet">
+        <p class="subtitle" lang="zh">疯狂小鱼大逃亡</p>
+        <h1 id="game-title">Crazy Fish <em>Escape</em></h1>
+        <div class="stage-picker">
+          <label class="label" for="stage-select">Stage</label>
+          <select id="stage-select"></select>
+        </div>
+        <button class="primary" id="play">Play <span aria-hidden="true">›</span></button>
+        <p class="hint" id="controls">Hold to dive · Release to rise</p>
+      </div>
+    </section>
+
+    <section class="overlay result-overlay" id="results" aria-labelledby="result-title" hidden>
+      <div class="sheet result-sheet">
+        <p class="label" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p class="result-detail" id="result-detail"></p>
+        <button class="primary" id="continue"></button>
+        <button class="secondary" id="back">Stage select</button>
+      </div>
+    </section>
+
+    <button class="small-button sound" id="sound" aria-label="Mute sound" aria-pressed="false">
+      <i class="speaker" aria-hidden="true"></i>
+    </button>
+    <div class="sr-only" id="announcement" role="status"></div>
+  </main>
+</body>
+</html>

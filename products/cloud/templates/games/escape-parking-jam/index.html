@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1720">
+  <title>Escape Parking Jam</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title">
+    <canvas id="scene" tabindex="0" aria-label="Parking lot. Press Q or E to select a car, then use the arrow keys to slide it."></canvas>
+
+    <header class="mast">
+      <span class="garage-mark" aria-hidden="true">P</span>
+      <div><strong>METRO GARAGE</strong><span class="mast-caption">CITY PARKING DIVISION</span></div>
+    </header>
+
+    <section class="hero" id="hero" aria-labelledby="title">
+      <p class="eyebrow"><span></span> THE CITY SLIDING PUZZLE <span></span></p>
+      <h1 id="title">Escape<span>Parking Jam</span></h1>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Stage and moves" hidden>
+      <div class="stage"><span class="eyebrow" id="stage-index"></span><h2 id="stage-name"></h2></div>
+      <div class="moves"><span>MOVES</span><strong id="moves">00</strong></div>
+      <div class="moves par"><span>PAR</span><strong id="par">00</strong></div>
+    </section>
+
+    <section class="dock" aria-label="Game controls">
+      <div class="launch" id="launch">
+        <div class="stage-select">
+          <label for="levels">STAGE</label>
+          <select id="levels"></select>
+        </div>
+        <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span>PLAY</button>
+      </div>
+      <div class="drive" id="drive" hidden>
+        <button type="button" class="secondary" id="undo" aria-keyshortcuts="Z">Undo</button>
+        <button type="button" class="secondary" id="restart">Restart</button>
+        <button type="button" class="secondary" id="pause" aria-keyshortcuts="Escape">Pause</button>
+      </div>
+      <div class="dock-footer">
+        <p id="tip">Drag cars along their lane to free the gold coupe.</p>
+        <button type="button" id="sound" class="sound" aria-label="Mute sound" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="waves" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="mute" d="m16 10 4 4m0-4-4 4"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <div class="scrim" id="scrim" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-detail">
+        <p class="eyebrow" id="modal-kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button type="button" class="primary" id="continue"></button>
+        <button type="button" class="secondary" id="menu">Stage Select</button>
+      </section>
+    </div>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

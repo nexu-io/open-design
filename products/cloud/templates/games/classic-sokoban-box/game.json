@@ -1,0 +1,87 @@
+{
+  "id": "classic-sokoban-box",
+  "title": "Classic Sokoban",
+  "description": "Think three moves ahead inside tight warehouse mazes—push every wooden crate cleanly onto its glowing floor target without trapping a single box.",
+  "genre": "casual",
+  "style": "pixel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe or tap directional controls to walk and push crates onto every designated goal tile.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典推箱子",
+      "description": "永恒逻辑益智神作经典推箱子：在精巧仓库迷宫中步步规划，别把箱子推进死角，全部推上标记点即通关！",
+      "controls": "使用方向按钮或滑动屏幕控制角色把所有木箱推到指定目标点上即可过关。"
+    },
+    "ja": {
+      "title": "クラシックソコバン",
+      "description": "狭い倉庫の迷路の中で3ステップ先を考えながら、一つの箱も詰まらせることなく、すべての木製箱を光っている目標地点にきれいに押し進めよう。",
+      "controls": "方向キーをスワイプまたはタップして移動し、箱をすべて指定された目標位置に押し込むとクリアできます。"
+    },
+    "ko": {
+      "title": "클래식 소코반",
+      "description": "협소한 창고 미로 속에서 세 단계 앞을 내다보며, 단 하나의 상자도 갇히지 않게 모든 나무 상자를 반짝이는 목표 지점까지 깔끔하게 밀어보세요.",
+      "controls": "방향키를 스와이프하거나 탭하여 캐릭터를 이동시키고, 모든 지정된 목표 위치에 나무 상자를 밀어 넣으면 클리어됩니다."
+    },
+    "de": {
+      "title": "Klassisches Sokoban",
+      "description": "Denken Sie drei Schritte voraus in den engen Labyrinthen der Lagerhäuser – schieben Sie jede Holzkiste sauber auf ihre markierten Zielflächen, ohne dass auch nur eine Kiste in eine Sackgasse gerät.",
+      "controls": "Wischen oder tippen Sie die Richtungstasten, um den Charakter zu bewegen und die Kisten auf die vorgesehenen Zielpunkte zu schieben."
+    },
+    "fr": {
+      "title": "Sokoban classique",
+      "description": "Planifiez vos mouvements trois étapes à l’avance dans ces labyrinthes de entrepôts : faites glisser chaque caisse en bois jusqu’au point de destination lumineux sans jamais piéger aucune d’entre elles.",
+      "controls": "Faites glisser ou tapotez les boutons de direction pour marcher et pousser les caisses vers chaque emplacement cible désigné."
+    },
+    "ru": {
+      "title": "Классический сокобан",
+      "description": "Планируйте свои действия на три хода вперед, двигаясь по запутанным лабиринтам складов: аккуратно перемещайте каждый деревянный ящик на отмеченные точки на полу, не застревая при этом ни в одном из ящиков.",
+      "controls": "Проводите свайпы или нажимайте на кнопки направления, чтобы двигаться и перемещать ящики в указанные целевые точки."
+    },
+    "es": {
+      "title": "Sokoban clásico",
+      "description": "Piensa tres movimientos por delante en los intrincados laberintos de este almacén: coloca cada caja de madera en su destino marcado en el suelo iluminado, sin dejar ninguna atrapada.",
+      "controls": "Desliza o toca los botones de dirección para mover al personaje y empujar las cajas hacia cada punto de destino designado."
+    },
+    "pt-br": {
+      "title": "Sokoban clássico",
+      "description": "Pense três movimentos à frente dentro dos complexos labirintos dos armazéns: empurre todas as caixas de madeira de forma ordenada até os pontos marcados no chão, sem deixar nenhuma delas presa em um canto.",
+      "controls": "Deslize ou toque nos botões de direção para andar e empurrar as caixas até cada ponto-alvo designado."
+    },
+    "it": {
+      "title": "Sokoban classico",
+      "description": "Pensa tre mosse in anticipo nei complessi labirinti dei magazzini: sposta ogni cassa di legno con precisione nei punti indicati sul pavimento luminoso, senza mai intrappolare nessuna cassa.",
+      "controls": "Fai scorrere o tocca i pulsanti di direzione per muoverti e spingere le casse verso le rispettive destinazioni indicate."
+    },
+    "tr": {
+      "title": "Klasik Sokoban",
+      "description": "Dar depo labirentlerinde üç hamle öncesini düşünün; hiçbir kutuyu sıkıştırmadan tüm ahşap sandıkları parlayan hedef noktalara düzgünce itin.",
+      "controls": "Yön tuşlarını kullanın veya ekranı kaydırarak karakteri hareket ettirin ve tüm sandıkları belirlenen hedef noktalara itin. Böylece seviyeyi geçmiş olursunuz."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-pixel",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

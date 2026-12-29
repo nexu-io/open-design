@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101f2b">
+  <title>Invincible Tower TD</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Invincible Tower TD">
+    <canvas id="battlefield" aria-label="Elemental tower defense battlefield"></canvas>
+    <div id="sites" hidden></div>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <div class="title-lockup">
+        <div class="crest" aria-hidden="true"><i></i></div>
+        <p class="kicker title-rule">ELEMENTAL DEFENSE</p>
+        <h1 id="game-title">Invincible <strong>Tower TD</strong></h1>
+        <p class="subtitle" lang="zh-CN">塔防无敌</p>
+      </div>
+      <div class="mission">
+        <div class="mission-cap"><label class="kicker" for="stage-select">SELECT STAGE</label><span id="stage-count"></span></div>
+        <div class="stage-picker">
+          <button id="previous" class="arrow-button" aria-label="Previous stage" type="button"><i class="chevron left"></i></button>
+          <select id="stage-select" aria-label="Select stage"></select>
+          <button id="next" class="arrow-button" aria-label="Next stage" type="button"><i class="chevron"></i></button>
+        </div>
+        <p id="stage-brief"></p>
+        <div class="mission-actions">
+          <button id="play" class="primary" type="button">Play <i class="play-icon" aria-hidden="true"></i></button>
+          <label class="mode-picker"><span class="kicker">MODE</span>
+            <select id="mode-select" aria-label="Select mode"><option value="standard">Standard</option><option value="siege">Siege</option></select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section id="battle-ui" aria-label="Battle controls" hidden>
+      <header class="battle-header">
+        <div class="stage-tag"><span id="battle-stage" class="kicker"></span><strong id="battle-name"></strong></div>
+        <div class="resources">
+          <span class="resource"><i class="gem life" aria-hidden="true"></i><b id="lives">15</b><small>Gate</small></span>
+          <span class="resource"><i class="gem gold" aria-hidden="true"></i><b id="gold">0</b><small>Gold</small></span>
+          <span class="resource"><i class="gem wave" aria-hidden="true"></i><b id="wave">0 / 4</b><small>Wave</small></span>
+          <button id="pause" class="icon-button" aria-label="Pause game" type="button"><i class="pause-icon" aria-hidden="true"></i></button>
+        </div>
+      </header>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <div class="dock">
+        <div class="dock-head"><strong id="dock-label">Tap a build site</strong><span id="score">Score 0</span></div>
+        <div id="shop" class="shop">
+          <button type="button" data-tower="spark"><i class="element spark" aria-hidden="true"></i><span>Arc</span><small id="spark-price">65 gold</small></button>
+          <button type="button" data-tower="frost"><i class="element frost" aria-hidden="true"></i><span>Frost</span><small id="frost-price">75 gold</small></button>
+          <button type="button" data-tower="ember"><i class="element ember" aria-hidden="true"></i><span>Ember</span><small id="ember-price">105 gold</small></button>
+        </div>
+        <div id="upgrade-row" class="upgrade-row" hidden><small id="tower-role"></small><button type="button" id="upgrade">Upgrade</button></div>
+        <div class="battle-actions">
+          <button type="button" id="launch"><i class="play-icon" aria-hidden="true"></i><span>Send wave</span></button>
+          <button type="button" id="hero" aria-pressed="false"><i class="element hero" aria-hidden="true"></i><span>Starfall</span><small id="hero-status"></small></button>
+          <button id="sound" class="icon-button" aria-label="Mute sound" aria-pressed="false" type="button"><i class="sound-icon" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="dialog">
+        <p id="overlay-tag" class="kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-text"></p>
+        <button id="continue" type="button" class="primary"></button>
+        <div class="dialog-actions">
+          <button id="retry" type="button">Restart</button>
+          <button id="leave" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

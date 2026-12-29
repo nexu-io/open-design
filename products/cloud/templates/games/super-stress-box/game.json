@@ -1,0 +1,88 @@
+{
+  "id": "super-stress-box",
+  "title": "Super Stress Relief",
+  "description": "Dive into bite-sized satisfying organizing and matching levels—clear cluttered trays with crisp audio pops and zero-stress pacing.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap matching objects and clear cluttered boards smoothly one satisfying combo at a time.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "超级解压馆",
+      "description": "全民休闲减压神器超级解压馆：一分钟一局轻松归类消除，满屏整齐清屏瞬间释放所有压力！",
+      "controls": "点击归类配对并清空杂乱物品，随时随地来一局轻松解压。"
+    },
+    "ja": {
+      "title": "スーパー解圧館",
+      "description": "手軽で満足感のある整理やマッチングゲームに没頭しましょう。クリアなオーディオとストレスフリーなテンポで、散らかったトレイをすっきり片付けましょう。",
+      "controls": "マッチするオブジェクトをタップして、散らばったボードをスムーズに片付けていきましょう。一つ一つコンボを決めながら、気持ちよくクリアしていきましょう。"
+    },
+    "ko": {
+      "title": "슈퍼 스트레스 리리프 홀",
+      "description": "간편하고 만족스러운 정리 및 매칭 게임에 빠져보세요. 깔끔한 오디오 효과와 스트레스 없는 진행 속도로 어지러운 잡동사니를 싹 정리할 수 있습니다.",
+      "controls": "일치하는 물체들을 탭하고 어지러운 잡동사니들을 깔끔하게 정리해 나가세요. 매번 만족스러운 조합을 통해 즐겁게 플레이해 보세요."
+    },
+    "de": {
+      "title": "Einfach Stress abbauen",
+      "description": "Tauchen Sie ein in kurzweilige, befriedigende Level, in denen Sie Unordnung beseitigen und Objekte zusammenfügen müssen – mit klaren Audioeffekten und einem stressfreien Tempo.",
+      "controls": "Tippe auf passende Objekte und räume die chaotischen Bereiche geschmeidig und effizient auf – mit jeder erfolgreichen Kombination wird es ein bisschen leichter."
+    },
+    "fr": {
+      "title": "Détente express",
+      "description": "Plongez dans des niveaux de tri et de correspondance pratiques et satisfaisants : débarrassez-vous des objets en désordre avec des effets sonores clairs et un rythme sans aucune pression.",
+      "controls": "Cliquez pour associer les objets et nettoyez les surfaces encombrées, en réalisant une combinaison après l’autre pour un plaisir sans fin."
+    },
+    "ru": {
+      "title": "Долой стресс",
+      "description": "Погрузитесь в увлекательные уровни, где вам нужно будет систематизировать предметы и соотносить их друг с другом. Уберите беспорядок с полок с помощью ясных звуковых сигналов и комфортного темпа игры — и мгновенно избавьтесь от всего стресса!",
+      "controls": "Нажимайте на соответствующие друг другу объекты и аккуратно убирайте беспорядок на досках, создавая приятные комбинации одна за другой."
+    },
+    "es": {
+      "title": "Adiós al estrés",
+      "description": "Sumérgete en niveles sencillos y satisfactorios de organización y emparejamiento: despeja bandejas llenas de desorden con sonidos nítidos y un ritmo que no genera ninguna presión.",
+      "controls": "Haz clic para emparejar objetos y despeja las superficies desordenadas, uno por uno, en combinaciones que te brinden satisfacción."
+    },
+    "pt-br": {
+      "title": "Alívio do estresse",
+      "description": "Mergulhe em níveis fáceis e satisfatórios de organização e correspondência: organize prateleiras bagunçadas com sons nítidos e um ritmo sem nenhum estresse.",
+      "controls": "Clique para emparelhar objetos e limpe as prateleiras bagunçadas de forma suave, completando sequências satisfatórias uma após a outra."
+    },
+    "it": {
+      "title": "Via lo stress",
+      "description": "Immergiti in livelli brevi, divertenti e rilassanti, in cui dovrai organizzare e abbinare oggetti: elimina il disordine dai ripiani con suoni chiari e un ritmo senza stress.",
+      "controls": "Tocca gli oggetti da abbinare e pulisci i tavoli disordinati, creando combinazioni soddisfacenti, uno dopo l’altro."
+    },
+    "tr": {
+      "title": "Strese Elveda",
+      "description": "Küçük ve keyifli düzenleme ve eşleştirme seviyelerine dalın; dağınık rafları temizleyin, net ses efektleriyle ve stresiz bir temponun eşliğinde.",
+      "controls": "Eşleşen nesneleri tıklayın ve dağınık alanları tek tek, sorunsuz bir şekilde temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

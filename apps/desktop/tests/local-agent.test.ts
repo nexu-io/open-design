@@ -377,3 +377,36 @@ for (const [code, expected] of [
   assert.ok(!JSON.stringify(f.events).includes(f.token));
   assert.deepEqual(f.results, ["failed"]);
 });
+
+it("reports a separate busy condition for another local chat", budget, async t => {
+  const f = await fixture(t);
+  await f.actions.start(input);
+  await f.ready;
+  await assert.rejects(f.actions.start({ ...input, chatId: "other" }), { code: "CONFLICT", subcode: "localAgent.busy" });
+  await f.actions.stop(target);
+});
+
+it("removes only owned sessions on delete or account removal and retries offline reconciliation", budget, async t => {
+  const { forgetLocal, reconcileLocal } = await import("../dist/local-agent.js");
+  const { existsSync, writeFileSync } = await import("node:fs");
+  const f = await fixture(t);
+  const root = f.runtime.dataRootDir;
+  const own = await localChatDirectory(root, "A", "w", "chat");
+  const other = await localChatDirectory(root, "A", "w", "other");
+  const sibling = await localChatDirectory(root, "B", "w", "chat");
+  const untouched = join(root, "unrelated");
+  writeFileSync(untouched, "keep");
+  await f.actions.start(input);
+  await f.ready;
+  await f.actions.stop(target);
+  const signal = AbortSignal.timeout(1000);
+  f.port.cloud.deleted = async () => { throw Error("offline"); };
+  await assert.rejects(reconcileLocal(f.runtime, f.port, signal));
+  assert.ok(existsSync(own));
+  f.port.cloud.deleted = async id => id === "chat";
+  await reconcileLocal(f.runtime, f.port, signal);
+  assert.ok(!existsSync(own) && existsSync(other) && existsSync(sibling));
+  await forgetLocal(f.runtime, "A");
+  assert.ok(!existsSync(other) && existsSync(sibling));
+  assert.equal(readFileSync(untouched, "utf8"), "keep");
+});

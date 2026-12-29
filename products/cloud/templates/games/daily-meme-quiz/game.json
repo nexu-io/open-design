@@ -1,0 +1,87 @@
+{
+  "id": "daily-meme-quiz",
+  "title": "Daily Meme Quiz",
+  "description": "Test your pop-culture wits and rapid-fire trivia knowledge across hilarious themed quiz rounds packed with internet memes and surprising brain-teasers.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Read each witty question and tap the correct answer choice before the round timer expires.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "天天么么答",
+      "description": "爆笑热梗知识闯关天天么么答：网罗网络热梗与趣味百科脑洞题库，限时抢答连对飙分，越答越上头！",
+      "controls": "阅读趣味热梗题目并快速点击正确答案选项，连续答对冲击高分闯关。"
+    },
+    "ja": {
+      "title": "天天モモ答",
+      "description": "インターネットミームや意外なクイズ問題が満載の、笑えるテーマ別クイズラウンドで、あなたのポップカルチャーに関する知識と即答力を試してみてください。",
+      "controls": "各々のウィットに富んだ問題を読んで、ラウンドタイマーが切れる前に正解の選択肢をタップしてください。"
+    },
+    "ko": {
+      "title": "매일 모모답",
+      "description": "인터넷 밈과 놀라운 추리 문제들로 가득한 다양한 주제의 퀴즈 라운드를 통해 여러분의 대중문화 지식과 순박한 기억력을 시험해 보세요.",
+      "controls": "각 재치 넘치는 질문을 읽고 라운드 타이머가 만료되기 전에 정답을 빠르게 선택하세요."
+    },
+    "de": {
+      "title": "Tägliches Meme-Quiz",
+      "description": "Teste dein Wissen über Popkultur sowie deine schnelle Reaktionsfähigkeit in lustigen Quizrunden mit Themen rund um Internet-Memes und überraschenden Denkaufgaben.",
+      "controls": "Lesen Sie jede witzige Frage und tippen Sie auf die richtige Antwort, bevor die Zeit für diese Runde abläuft."
+    },
+    "fr": {
+      "title": "Tous les jours, répondez vite",
+      "description": "Testez votre culture pop et vos connaissances générales en vous lançant dans des tours de quiz thématiques et amusants, riches en memes internet et en énigmes surprenantes.",
+      "controls": "Lisez chaque question amusante et tapotez la bonne réponse avant que le délai ne soit écoulé."
+    },
+    "ru": {
+      "title": "Ежедневные викторины о мемах",
+      "description": "Протестируйте свои знания в области поп-культуры и быстроту реакции в увлекательных тематических раундах викторины, наполненных интернет-мемами и неожиданными загадками.",
+      "controls": "Прочитайте каждый остроумный вопрос и нажмите на правильный вариант ответа до истечения времени на раунд."
+    },
+    "es": {
+      "title": "Diario de Memes y Trivia",
+      "description": "Pon a prueba tu agudeza en cultura popular y tu amplio conocimiento de datos curiosos a través de rondas de preguntas temáticas y divertidas, repletas de memes de internet y acertijos sorprendentes.",
+      "controls": "Lee cada pregunta ingeniosa y selecciona la respuesta correcta antes de que expire el tiempo asignado para la ronda."
+    },
+    "pt-br": {
+      "title": "Todos os Dias Responda rapidamente",
+      "description": "Teste seu conhecimento sobre cultura pop e suas informações rápidas e precisas em rodadas de quiz temáticas, repletas de memes da internet e quebra-cabeças surpreendentes.",
+      "controls": "Leia cada pergunta divertida e toque na opção de resposta correta antes que o tempo da rodada acabe."
+    },
+    "it": {
+      "title": "Domande di meme quotidiane",
+      "description": "Metti alla prova la tua intelligenza sulla cultura pop e la tua vasta conoscenza di curiosità in divertenti round di quiz tematici, ricchi di meme internet e enigmi sorprendenti.",
+      "controls": "Leggi ogni domanda divertente e seleziona la risposta corretta prima che scada il tempo a disposizione per il round."
+    },
+    "tr": {
+      "title": "Günlük Meme Bilgi Yarışması",
+      "description": "İnternet memleri ve şaşırtıcı zeka sorularıyla dolu, eğlenceli temalı bu bilgi yarışmalarında pop-kültür bilginizi ve hızlı cevap verme yeteneğinizi test edin.",
+      "controls": "Her bir esprili soruyu okuyun ve tur zamanı dolmadan doğru cevap seçeneğine hızlıca tıklayın."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

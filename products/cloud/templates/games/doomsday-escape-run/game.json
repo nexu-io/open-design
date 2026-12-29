@@ -1,0 +1,88 @@
+{
+  "id": "doomsday-escape-run",
+  "title": "Doomsday Escape",
+  "description": "Sprint through crumbling apocalyptic streets—blast zombies blocking your path, rescue survivors, and reach the extraction chopper.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to steer your survivor squad, shoot approaching threats, and gather ammo boosts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "末日大逃生",
+      "description": "紧张刺激末日求生大逃生：在危机四伏的废土街道一路突围，开火清怪营救幸存者冲向安全区！",
+      "controls": "拖动控制幸存者小队灵活走位并自动开火清怪，一路冲出末日险境。"
+    },
+    "ja": {
+      "title": "終末エスケープラン",
+      "description": "崩壊しつつある終末の街を猛ダッシュで駆け抜け、道を塞ぐゾンビを撃ち倒し、生存者を救出して脱出ヘリコプターの元へ急げ！",
+      "controls": "生存者チームをドラッグして移動させ、近づいてくる敵を撃ち、弾薬アイテムを集めましょう。"
+    },
+    "ko": {
+      "title": "망자의 탈출",
+      "description": "붕괴된 종말의 거리를 질주하며, 길을 막는 좀비들을 제거하고 생존자들을 구출한 후, 구출 헬리콥터까지 도착하세요!",
+      "controls": "생존자 분대를 이동시키기 위해 드래그하고, 다가오는 위협들을 사격하며, 탄약 보급 아이템을 수집하세요."
+    },
+    "de": {
+      "title": "Apokalyptisches Entkommen",
+      "description": "Sprinten Sie durch die zerfallenden, apokalyptischen Straßen – zerstören Sie Zombies, die Ihnen im Weg stehen, retten Sie Überlebende und erreichen Sie den Rettungshubschrauber.",
+      "controls": "Ziehen Sie, um Ihre Überlebenden zu dirigieren, schießen Sie auf herannahende Bedrohungen und sammeln Sie Munitionsvorteile."
+    },
+    "fr": {
+      "title": "Évasion du Jugement Dernier",
+      "description": "Foncez à travers les rues dévastées d’un monde apocalyptique : détruisez les zombies qui vous barrent la route, secourez les survivants et atteignez l’hélicoptère de sauvetage.",
+      "controls": "Faites glisser votre équipe de survivants pour vous déplacer avec agilité et tirez automatiquement sur les menaces qui s’approchent, tout en collectant des munitions supplémentaires."
+    },
+    "ru": {
+      "title": "Побег от апокалипсиса",
+      "description": "Мчитесь по разрушающимся улицам апокалипсиса, уничтожайте зомби, преграждающих вам путь, спасайте выживших и добирайтесь до вертолёта для эвакуации!",
+      "controls": "Просто перетаскивайте контроллер, чтобы направлять свою группу выживших, стреляйте в приближающихся врагов и собирайте боеприпасы."
+    },
+    "es": {
+      "title": "Gran Escape del Día del Juicio Final",
+      "description": "Corre a toda velocidad por las calles en ruinas de un mundo apocalíptico: elimina a los zombis que bloquean tu camino, rescata a los sobrevivientes y llega hasta el helicóptero de evacuación.",
+      "controls": "Arrastra para guiar con agilidad a tu escuadrón de sobrevivientes, dispara contra las amenazas que se acercan y recoge los suministros de municiones que encuentres."
+    },
+    "pt-br": {
+      "title": "Fuga do Apocalipse",
+      "description": "Corra desenfreadamente pelas ruas em ruínas do apocalipse: elimine zumbis que bloqueiam seu caminho, resgate sobreviventes e chegue até o helicóptero de resgate!",
+      "controls": "Arraste para direcionar sua equipe de sobreviventes, atire nas ameaças que se aproximam e colete reforços de munição."
+    },
+    "it": {
+      "title": "Fuga dal Giorno del Giudizio",
+      "description": "Corri a tutta velocità per le strade in rovina di un mondo apocalittico: distruggi i zombi che ti bloccano la strada, salva i sopravvissuti e raggiungi l’elicottero di evacuazione!",
+      "controls": "Trascina per guidare la tua squadra di sopravvissuti, spara alle minacce in avvicinamento e raccogli rifornimenti di munizioni."
+    },
+    "tr": {
+      "title": "Kıyamet Kaçışı",
+      "description": "Çöküşün eşiğindeki sokaklarda hızla ilerleyin; yolunuzu kesen zombileri yok edin, hayatta kalanları kurtarın ve tahliye helikopterine ulaşın!",
+      "controls": "Hayatta kalan ekiptenizi yönlendirmek için sürükleyin, yaklaşan tehditlere ateş açın ve mühimmat artışlarını toplayın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-puzzle-casual",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

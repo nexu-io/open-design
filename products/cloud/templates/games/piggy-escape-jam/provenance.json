@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "piggy-escape-jam",
+    "title": "Piggy Farm Escape"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ea77f8a12e9bb05cbb726e54ff860d0acdd2a61315beb59dc7a669405bf843e1"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f557d1e781148d04869e21c5812ea0c6bf226c0614cf476a6fa344ca215f27da"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c883afd1b2c65929dc54a84e87f16f96174d318650fa0c9d68ca3142fff5bb45"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "77080835de2349d384a6efafd420ff9278436a9a8d8ca06454e1a0e2097cb014"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b208be829990a261c9f0c155b19dbff4e8a3a074ffde877c84c32f743ab1d128"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06b5242459392baf16ac8985286bf46d1af08d3e54f0bf90fcc57b0bdf2c4425"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f80d28015f9b1609474d1c14c0412c1004477231bd32aa1a037ac8d98af18c93"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ce199a8376ce86c6f15dfadb39e695d1ca62286f0c9df60d9bd307e5f29f9f28"
+    }
+  ]
+}

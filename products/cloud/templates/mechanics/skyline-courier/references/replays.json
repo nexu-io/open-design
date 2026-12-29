@@ -1,0 +1,74 @@
+{
+  "cases": [
+    {
+      "id": "ground-priority",
+      "label": "Use a ground jump when both jump paths are available",
+      "labelZh": "地面跳和蹬墙都可用时，优先地面跳",
+      "actions": [
+        0.1,
+        0.1,
+        0.12,
+        1
+      ],
+      "expected": {
+        "vy": -625,
+        "vx": 0,
+        "lock": 0
+      },
+      "detail": "Use a ground jump when both jump paths are available.",
+      "detailZh": "地面跳和蹬墙都可用时，优先地面跳。"
+    },
+    {
+      "id": "wall-kick",
+      "label": "Kick away from a wall after leaving the ground",
+      "labelZh": "离地后蹬墙，向反方向弹开",
+      "actions": [
+        0.1,
+        0,
+        0.12,
+        1
+      ],
+      "expected": {
+        "vy": -650,
+        "vx": -390,
+        "lock": 0.17
+      },
+      "detail": "Kick away from a wall after leaving the ground.",
+      "detailZh": "离地后蹬墙，向反方向弹开。"
+    },
+    {
+      "id": "grace-expires",
+      "label": "An expired grace window cannot launch a jump",
+      "labelZh": "宽限时间耗尽时无法起跳",
+      "actions": [
+        0.1,
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "vy": 0,
+        "vx": 0,
+        "lock": 0
+      },
+      "detail": "An expired grace window cannot launch a jump.",
+      "detailZh": "宽限时间耗尽时无法起跳。"
+    },
+    {
+      "id": "fall-timeout",
+      "label": "A fall with seven seconds left ends the shift",
+      "labelZh": "只剩七秒时坠落会结束值班",
+      "actions": [
+        7,
+        2
+      ],
+      "expected": {
+        "remaining": 0,
+        "x": 1820,
+        "result": "loss"
+      },
+      "detail": "A fall with seven seconds left ends the shift.",
+      "detailZh": "只剩七秒时坠落会结束值班。"
+    }
+  ]
+}

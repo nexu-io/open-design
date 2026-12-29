@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "the-last-lighthouse",
+    "title": "The Last Lighthouse"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98db25df6055e7b167610a79be209b8bc86cabe0da9debf576169f9379d9d562"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a4aa782c11276b38180861e40e9ec078a0524ef0ba8cd01ea68acd883d7e8724"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07d5c93a743d468fc10cf832d16c1e63a9a4b0b28d86ec3dfa51084003ec877e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ba5e0e1ccaebbddf861703946dd957356ea83689e61028fd87f5c9ea62389712"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e8b16c79b79e9953206583804cd3cb6fd0981a4db836db083c08424ecd2e4cd8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "20b48e1313e06fc33087e8bee51c3b39d2db9f22b99474dda012d75af8b1d3f3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "68b0df4f239b671ac4b8d59b3678c3efd8219bc40e45d467c17fa7f94c5f35ab"
+    }
+  ]
+}

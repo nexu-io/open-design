@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "unbolt-screw-51",
+    "title": "Screw Unbolt 51"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6a5ac3f20ad7e17bc6337cf36e49e809a97b42ee6cd7e12657ad1d40db670c13"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9b68c3248de5ab818a0fc6065a8d4eee244c1bf293777fa409910b2de2ed4075"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8208d217e995c4e57a0eac8591de16323553a85d1071119d7d93e3c7e42bf55f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e31e617c5eb96352017b21656f26065107e8640065c1fe55a4d8fe0c6357692b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bfee69a5c9dff0d444f71bb44d83717ee020bfbb19a155d1d66022819587271d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da9e3daa45bf2a7ae684e6251a50f873708a3085068ddb5f0c6eaf81256b2a22"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2581ad9d45f4bbfc550a3c3ceeda81cc8b435d6c1af84b5f811c9d280f6303e0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f951a08564acb4020ce9004531424bd638b39770be24b45e645fbbbe17211d61"
+    }
+  ]
+}

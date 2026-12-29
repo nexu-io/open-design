@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#21172f">
+  <title>Meme Spot the Difference</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <div class="shell" id="shell" data-phase="title">
+    <header class="masthead">
+      <span class="lens" aria-hidden="true"></span>
+      <div><strong>THE ODDITY DESK</strong><small>Visual investigations</small></div>
+    </header>
+
+    <main class="layout">
+      <section class="board" aria-label="Case illustration">
+        <canvas id="scene" tabindex="0" aria-label="Search the illustrated scene" aria-describedby="play-guide"></canvas>
+        <div class="scene-tag" aria-hidden="true"><span></span><b id="scene-setting"></b></div>
+        <section class="intermission" id="intermission" aria-labelledby="outcome" hidden>
+          <span class="overline" id="result-tag"></span>
+          <h2 id="outcome"></h2>
+          <p id="result-copy"></p>
+          <button class="primary" id="continue" type="button"></button>
+          <button class="quiet" id="return" type="button">Case files</button>
+        </section>
+      </section>
+
+      <section class="desk">
+        <div class="title-panel" id="title-panel">
+          <p class="overline">A hidden object game</p>
+          <h1>Meme Spot the <em>Difference</em></h1>
+          <p class="deck">Something weird slipped into the scene. Find every visual gag before time runs out.</p>
+          <label class="sr-only" for="case-select">Case file</label>
+          <div class="case-picker">
+            <select id="case-select"></select>
+            <span class="chevron" aria-hidden="true"></span>
+          </div>
+          <div class="mode" role="group" aria-label="Game mode">
+            <button type="button" data-mode="timed" aria-pressed="true">Timed</button>
+            <button type="button" data-mode="relaxed" aria-pressed="false">Relaxed</button>
+          </div>
+          <button class="primary play" id="play" type="button">PLAY <span aria-hidden="true"></span></button>
+        </div>
+
+        <div class="game-panel" id="game-panel" hidden>
+          <p class="overline" id="case-number"></p>
+          <h2 id="case-name"></h2>
+          <div class="stats">
+            <div><span class="stat-label">FOUND</span><strong id="found"></strong></div>
+            <div><span class="stat-label">SCORE</span><strong id="score"></strong></div>
+            <div id="clock-cell"><span class="stat-label" id="clock-label">TIME</span><strong id="clock"></strong></div>
+          </div>
+          <div class="clock-track" id="clock-track" aria-hidden="true"><span id="clock-fill"></span></div>
+          <ol class="evidence" id="evidence" aria-label="Clue checklist"></ol>
+          <p class="last-find" id="last-find" aria-live="polite"></p>
+          <div class="tools" aria-label="Game controls">
+            <button type="button" id="hint">Hint <span id="hint-count"></span></button>
+            <div class="zoom" role="group" aria-label="Zoom controls">
+              <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" id="zoom-reset" aria-label="Reset zoom">1×</button>
+              <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            </div>
+            <button class="icon-control" type="button" id="sound" aria-label="Mute sound" aria-pressed="false"><span aria-hidden="true">Sound</span></button>
+            <button class="icon-control" type="button" id="pause" aria-label="Pause game"><span aria-hidden="true">Pause</span></button>
+          </div>
+        </div>
+        <p class="guide" id="play-guide">Tap an oddity <span>·</span> Pinch or scroll to zoom <span>·</span> Drag to pan</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

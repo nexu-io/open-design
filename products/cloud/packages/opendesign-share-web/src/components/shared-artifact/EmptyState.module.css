@@ -1,0 +1,52 @@
+/* Shared rail empty-state shell (V3's empty comments rail and U4's
+   comment-load-failure block). The pre-refactor base class carried a
+   `margin: 200px auto 0` that BOTH call sites always overrode (V3 to `0`,
+   U4 to `24px auto 0`) — a dead value nobody ever saw. This component drops
+   it: margin is only ever declared by the variant that actually uses it. */
+.root {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 24px;
+  text-align: center;
+}
+.root b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--share-color-ink);
+}
+.root span {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--share-color-muted);
+}
+/* Board V3 (`.viewer-empty`): comment glyph over the title and hint, 40px
+   below the rail header rather than vertically centred. */
+.comments {
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 40px 24px;
+  color: var(--share-color-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+.comments b {
+  color: var(--share-color-body);
+  line-height: 20px;
+}
+.comments span {
+  font-size: 12px;
+  line-height: 20px;
+}
+.icon {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 2px;
+  color: #a5a5a5;
+}
+/* Board U4: comments failed to load, but the rest of the page still works. */
+.failed {
+  margin: 24px auto 0;
+}

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "nails-diy-manicure-master",
+    "title": "Nails Diy Manicure Master"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "40e684013a068e38c7d1b9c7ea676b14b43f7b52a63ed9d58ffebb3da79924ab"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "32bccd17f9cc8986342527f2600a27f788d350a4c4f858e26465b21d39a980a3"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a75580dce719feca6bc97f55495bb77cd0d1b1ec68f361b0b6afc8f328d34aa"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ab0555faca7abcb5d60c947eb9c971a473ddc4f332683b2c12fd364df7978df7"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "447975a058ff57736051ccb772055672119f3b7db515fcac12dba2256ec452fa"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da54a9e3ad968b6e93cb5dd5944c12f7d1e3477df0b60274a21ce11cbb08b224"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4649be2aef418901a34c66c5698d89b22f521681bd2e6b166a67237b5440ff6b"
+    }
+  ]
+}

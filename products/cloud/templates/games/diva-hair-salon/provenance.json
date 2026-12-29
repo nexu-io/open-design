@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "diva-hair-salon",
+    "title": "Diva Hair Salon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "200185e31669bb5d63983d3929a233c48507d3f810839d50fb58b8f80778a7ca"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4bb5921f0c37c2b35c6edf42431381712f247e9ddaa220b5c2e1ff6314afbaa5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e9b17c0904d9af7c0ca4c51f292484db4b43c91bb1c7f8acb08da4a88dc7185c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51c7af4043570a13f8aa400c20340fdc3d96e13967d01130cb22e03a1a84f6cc"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a1042af99d90f2d7e36949f67839fcb61166e1e7d19e102dbdef337ed3dbf88"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f40e04a89ff3041d662750ba54b0ced79b4e2e19800d1bbaf006808bc8e4fea7"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3d182a28771d78a5c6d472ae40138cc81902ad24532fb1916f82372f6a4ac7e7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c3a9902aa72a1f04cd2d884484796bf723e88aef3b30e33a903dfda5f5c5db2"
+    }
+  ]
+}

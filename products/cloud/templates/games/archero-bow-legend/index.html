@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151c16">
+  <title>Archero Bow Legend</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="stage" aria-label="Archero Bow Legend">
+    <canvas id="arena" aria-label="Dungeon arena. Drag or use the arrow keys to move. Stop to shoot." tabindex="0"></canvas>
+    <div class="utility">
+      <button id="sound" type="button" aria-label="Mute sound" title="Mute sound"></button>
+      <button id="pause" type="button" aria-label="Pause game" title="Pause game" hidden></button>
+    </div>
+    <section id="hud" aria-label="Run status" hidden>
+      <div class="room-label"><span id="room-number"></span><span id="room-name"></span></div>
+      <div class="vitals">
+        <div class="health"><span>VITALITY</span><span id="hp-text"></span><div id="hp-meter" class="meter" role="progressbar" aria-label="Vitality" aria-valuemin="0" aria-valuemax="100"><i id="hp-fill"></i></div></div>
+        <div class="score"><span>SCORE</span><strong id="score"></strong></div>
+      </div>
+      <div id="boss" class="boss" hidden><span id="boss-name"></span><div class="meter"><i id="boss-fill"></i></div></div>
+      <div id="kit" class="kit" aria-label="Equipped blessings" hidden></div>
+    </section>
+    <div id="hint" class="hint" hidden>DRAG TO DODGE <span></span> RELEASE TO SHOOT</div>
+    <section id="title-screen" class="screen title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <div id="crest" class="crest" aria-hidden="true"></div>
+        <div class="overline ruled">TEMPLE OF THE GILDED SUN</div>
+        <h1 id="game-title"><span>ARCHERO</span><em>BOW LEGEND</em></h1>
+        <div class="title-divider" aria-hidden="true"></div>
+        <div class="options">
+          <div class="option-row"><span id="stage-label">STAGE</span><div id="chapters" class="pills" role="group" aria-labelledby="stage-label"></div></div>
+          <div class="option-row"><span id="mode-label">MODE</span><div id="modes" class="pills" role="group" aria-labelledby="mode-label"></div></div>
+        </div>
+        <button class="primary play" type="button" data-action="start"><span>PLAY</span></button>
+        <p class="controls-copy">Drag to dodge. Release to shoot.</p>
+      </div>
+    </section>
+    <section id="dialog" class="screen dialog-screen" aria-labelledby="dialog-title" hidden>
+      <div class="panel">
+        <div id="dialog-mark" class="dialog-mark" aria-hidden="true"></div>
+        <div id="dialog-kicker" class="overline"></div>
+        <h2 id="dialog-title" tabindex="-1"></h2>
+        <p id="dialog-copy"></p>
+        <div id="choices" class="choices" aria-label="Choose a blessing" hidden></div>
+        <div id="dialog-actions" class="dialog-actions"></div>
+      </div>
+    </section>
+    <div id="announcement" class="announcement" aria-live="polite" hidden></div>
+  </main>
+</body>
+</html>

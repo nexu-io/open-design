@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0e1a">
+  <title>Color Up Bounce</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title">
+    <canvas id="field" tabindex="-1" aria-label="Color Up Bounce playfield"></canvas>
+
+    <header class="hud" aria-label="Game controls">
+      <div class="run-stats" id="run-stats" hidden>
+        <div class="score"><span id="score">0</span><span class="stat-label">SCORE</span></div>
+        <div class="run-progress" id="progress" aria-label="Rings cleared"></div>
+      </div>
+      <div class="tools">
+        <button class="icon-button" id="sound" type="button" aria-label="Mute sound" aria-pressed="false">
+          <span class="speaker" aria-hidden="true"></span>
+        </button>
+        <button class="icon-button" id="pause" type="button" aria-label="Pause" hidden>
+          <span class="pause-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <section class="title panel" id="title" aria-labelledby="title-name">
+      <h1 id="title-name">Color Up<br><span>Bounce</span></h1>
+      <p>Tap to rise. Match the arcs.<br>Catch stars to change color.</p>
+      <div class="level-choice">
+        <label for="level">STAGE</label>
+        <select id="level"></select>
+      </div>
+      <button class="action" id="play" type="button">Play <span aria-hidden="true"></span></button>
+    </section>
+
+    <div class="play-guide" id="guide" hidden>
+      <span id="hue" class="hue"><i aria-hidden="true"></i><span id="hue-name">Mint</span></span>
+      <span id="hint">Tap or press Space to hop</span>
+    </div>
+
+    <div class="veil" id="veil" hidden>
+      <section class="panel result" aria-labelledby="result-title" role="dialog" aria-modal="true">
+        <div class="result-mark" id="result-mark" aria-hidden="true"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div class="summary" id="summary">
+          <div><strong id="final-score">0</strong><span>SCORE</span></div>
+          <div><strong id="final-stars">0</strong><span>STARS</span></div>
+          <div><strong id="best">0</strong><span>BEST</span></div>
+        </div>
+        <button class="action" id="continue" type="button"></button>
+        <button class="quiet" id="stages" type="button">Stage select</button>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

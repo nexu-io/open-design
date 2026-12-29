@@ -1,0 +1,87 @@
+{
+  "id": "comeback-life-quest",
+  "title": "Comeback Life Quest",
+  "description": "Battle poverty and bad luck through witty mini-challenges, side hustles, and smart investments until you flip your destiny into ultimate success.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap work tasks, upgrade skills, and make bold life decisions to grow your wealth and status.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "逆袭大冒险",
+      "description": "超上头逆袭养成模拟逆袭大冒险：从小摊打工逆天改命，解锁奇趣副业、买车买房打脸势利眼，爽感直接拉满！",
+      "controls": "点击完成打工与投资任务、升级能力抓住暴富商机，开启一路开挂的逆袭人生。"
+    },
+    "ja": {
+      "title": "逆襲大冒険",
+      "description": "機知に富んだミニチャレンジ、副業、賢明な投資を通じて貧困や不運と戦い、運命を究極の成功へと変えていこう。",
+      "controls": "ワークタスクをクリアし、スキルをアップグレードし、大胆な人生の決断を下して富と地位を築き上げましょう。"
+    },
+    "ko": {
+      "title": "역전 대모험",
+      "description": "재치 넘치는 미니 챌린지, 부업, 현명한 투자를 통해 빈곤과 불운을 이겨내고, 결국 운명을 최고의 성공으로 바꾸어 보세요.",
+      "controls": "워크테스크를 완료하고 스킬을 업그레이드하며 대담한 인생의 결정을 내려 부와 지위를 키워나가세요."
+    },
+    "de": {
+      "title": "Rückkehr zum Erfolg",
+      "description": "Kämpfe gegen Armut und Pech mit witzigen Mini-Herausforderungen, Nebenjobs und klugen Investitionen – bis du dein Schicksal in ultimativen Erfolg verwandelst.",
+      "controls": "Erledige Arbeitsaufgaben, verbessere deine Fähigkeiten und treffe mutige Lebensentscheidungen, um deinen Reichtum und deinen Status zu steigern."
+    },
+    "fr": {
+      "title": "Aventure de la Revanche",
+      "description": "Combats la pauvreté et la malchance grâce à de petits défis amusants, à des activités secondaires rentables et à des investissements judicieux, jusqu’à transformer ton destin en un succès absolu.",
+      "controls": "Répondez aux tâches de travail, améliorez vos compétences et prenez des décisions audacieuses pour accroître votre richesse et votre statut."
+    },
+    "ru": {
+      "title": "Приключение восстания",
+      "description": "Преодолевайте бедность и неудачу с помощью остроумных мини-задач, дополнительных источников дохода и разумных инвестиций, пока не превратите свою судьбу в полный успех.",
+      "controls": "Нажимайте на задания, выполняйте их, улучшайте свои навыки и принимайте смелые решения в жизни, чтобы увеличить свое богатство и статус."
+    },
+    "es": {
+      "title": "Gran Aventura de Reversión",
+      "description": "Lucha contra la pobreza y la mala suerte a través de ingeniosos minijuegos, negocios secundarios e inversiones inteligentes, hasta que logres transformar tu destino en un éxito total.",
+      "controls": "Haz clic para completar las tareas laborales, mejora tus habilidades y toma decisiones valientes para aumentar tu riqueza y estatus."
+    },
+    "pt-br": {
+      "title": "Aventura da Reviravolta",
+      "description": "Lute contra a pobreza e a má sorte com minijogos inteligentes, negócios paralelos e investimentos sensatos, até transformar seu destino em um sucesso absoluto.",
+      "controls": "Realize tarefas, aprimore suas habilidades e tome decisões ousadas para aumentar sua riqueza e status."
+    },
+    "it": {
+      "title": "Avventura del Riscatto",
+      "description": "Combatti la povertà e la sfortuna attraverso divertenti mini-sfide, attività secondarie e investimenti intelligenti, fino a trasformare il tuo destino in un successo totale.",
+      "controls": "Tocca le attività lavorative, migliora le tue abilità e prendi decisioni coraggiose per aumentare la tua ricchezza e il tuo status."
+    },
+    "tr": {
+      "title": "Zaferin Büyük Macerası",
+      "description": "Zekice hazırlanmış mini görevler, yarı zamanlı işler ve akıllıca yatırımlar aracılığıyla yoksulluğa ve talihsizliğe meydan okuyun; böylece kaderinizi nihai başarıya dönüştürün.",
+      "controls": "İş görevlerini tamamlayın, becerilerinizi geliştirin ve zenginliğinizi ile statünüzü yükseltmek için cesur hayat kararları alın."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

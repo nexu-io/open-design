@@ -1,0 +1,232 @@
+/* Lightweight inline upgrade strips for E25 (monthly-to-annual deliverable nudge) and E26 (/account tier upgrade).
+ * Aligned with the shared Studio commercialization baseline (PR 1876 / PR 1936):
+ * borderless tonal surface, Year-End obsidian-violet surface + crisp white CTA during campaigns,
+ * brand-green CTA outside campaigns, full Dark & Paper Light parity.
+ * Exclusively uses packages/design-system --motion-* tokens (0 hardcoded colors). */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8) var(--motion-space-12);
+  width: 100%;
+  min-width: 0;
+  padding: var(--motion-space-10) var(--motion-space-12);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-inset);
+  color: var(--motion-text);
+}
+
+.bar[data-surface="deliverable"] {
+  width: auto;
+  margin: var(--motion-space-8) var(--motion-space-12) var(--motion-space-10);
+  padding: var(--motion-space-8) var(--motion-space-12);
+  background: color-mix(in srgb, var(--motion-text) 8%, var(--motion-panel));
+}
+
+.bar[data-surface="account"] {
+  margin-top: var(--motion-space-12);
+}
+
+.bar[data-campaign="year-end"] {
+  background:
+    radial-gradient(
+      ellipse 88% 200% at 92% 50%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-violet) 15%, transparent) 48%,
+      transparent 82%
+    ),
+    var(--motion-yearend-arcade-ink-deep);
+  color: var(--motion-yearend-arcade-headline);
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 10%, var(--motion-inset)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-inset)) 100%
+  );
+  color: var(--motion-strong);
+}
+
+.lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--motion-creation-home-accent);
+}
+
+:global([data-theme="paper"]) .icon {
+  color: var(--motion-success);
+}
+
+.copyGroup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.copy {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.45;
+  color: inherit;
+}
+
+.bar[data-campaign="standard"] .copy {
+  color: var(--motion-strong);
+}
+
+.discount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 20px;
+  padding: 0 var(--motion-space-6);
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent);
+  color: var(--motion-yearend-arcade-badge-fg);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:global([data-theme="paper"]) .discount {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
+  color: var(--motion-yearend-arcade-extrude-1);
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-shrink: 0;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-4);
+  height: 28px;
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-creation-home-accent);
+  color: var(--motion-creation-home-accent-ink);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-bold);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.cta:hover,
+.cta:focus-visible {
+  background: color-mix(in srgb, var(--motion-strong) 12%, var(--motion-creation-home-accent));
+  color: var(--motion-creation-home-accent-ink);
+  text-decoration: none;
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+}
+
+.bar[data-campaign="year-end"] .cta {
+  background: var(--motion-yearend-arcade-white);
+  color: var(--motion-yearend-arcade-ink-deep);
+}
+
+.bar[data-campaign="year-end"] .cta:hover,
+.bar[data-campaign="year-end"] .cta:focus-visible {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 12%, var(--motion-yearend-arcade-white));
+  color: var(--motion-yearend-arcade-ink-deep);
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .cta {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .cta:hover,
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .cta:focus-visible {
+  background: var(--motion-action-hover);
+  color: var(--motion-on-action);
+}
+
+.dismiss {
+  flex: none;
+  color: var(--motion-muted);
+}
+
+.dismiss:hover,
+.dismiss:focus-visible {
+  color: var(--motion-strong);
+}
+
+.bar[data-campaign="year-end"] .dismiss {
+  color: var(--motion-yearend-arcade-white);
+  opacity: 0.72;
+}
+
+.bar[data-campaign="year-end"] .dismiss:hover,
+.bar[data-campaign="year-end"] .dismiss:focus-visible {
+  color: var(--motion-yearend-arcade-white);
+  opacity: 1;
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .dismiss {
+  color: var(--motion-muted);
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .dismiss:hover,
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .dismiss:focus-visible {
+  color: var(--motion-strong);
+}
+
+@container settings-main (max-width: 876px) {
+  .bar[data-surface="account"] {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: calc(var(--motion-space-64) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bar[data-surface="account"] .lead {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .bar[data-surface="account"] .actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    padding-right: var(--motion-space-56);
+    box-sizing: border-box;
+  }
+}

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eedfec">
+  <meta name="description" content="Collect matching triplets of kittens and toys in a cozy 3D puzzle.">
+  <title>Kitty Match 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" class="game" data-phase="title">
+    <canvas id="scene" tabindex="-1" aria-label="3D board. Use arrow keys to find a piece and Enter to collect it."></canvas>
+    <div class="wash" aria-hidden="true"></div>
+    <svg class="symbols" aria-hidden="true">
+      <symbol id="paw" viewBox="0 0 24 24">
+        <path fill="currentColor" stroke="none" d="M12 9c-2.5 0-3.4 2.2-5.2 3.7-2.5 2-2.5 5.6.6 6.1 1.6.3 3-1 4.6-1s3 1.3 4.6 1c3.1-.5 3.1-4.1.6-6.1C15.4 11.2 14.5 9 12 9Z"/>
+        <g fill="currentColor" stroke="none">
+          <ellipse cx="4.7" cy="8.4" rx="1.8" ry="2.5" transform="rotate(-26 4.7 8.4)"/>
+          <ellipse cx="9.1" cy="5.5" rx="1.8" ry="2.6" transform="rotate(-12 9.1 5.5)"/>
+          <ellipse cx="14.9" cy="5.5" rx="1.8" ry="2.6" transform="rotate(12 14.9 5.5)"/>
+          <ellipse cx="19.3" cy="8.4" rx="1.8" ry="2.5" transform="rotate(26 19.3 8.4)"/>
+        </g>
+      </symbol>
+      <symbol id="volume" viewBox="0 0 24 24"><path d="M10 5 5 9H2v6h3l5 4zM14 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+      <symbol id="left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 5.8a1 1 0 0 1 1.5-.9l10 6.2a1 1 0 0 1 0 1.8l-10 6.2a1 1 0 0 1-1.5-.9z"/></symbol>
+      <symbol id="undo" viewBox="0 0 24 24"><path d="m8 5-4 4 4 4M4 9h10a5 5 0 0 1 0 10h-2"/></symbol>
+    </svg>
+
+    <header class="toolbar">
+      <button class="round" id="sound" type="button" aria-label="Mute sound" aria-pressed="false"><svg><use href="#volume"/></svg></button>
+      <button class="round" id="pause-game" type="button" aria-label="Pause" hidden><svg><use href="#pause"/></svg></button>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="logo">
+        <div class="logo-paw" aria-hidden="true"><svg><use href="#paw"/></svg></div>
+        <h1 id="title"><span>Kitty</span> Match <em>3D</em></h1>
+        <p>Find three of a kind.</p>
+      </div>
+      <div class="title-panel">
+        <div class="stage-selector">
+          <button id="previous" class="round" type="button" aria-label="Previous stage"><svg><use href="#left"/></svg></button>
+          <div class="stage-choice" aria-live="polite">
+            <span id="stage-number" class="eyebrow"></span>
+            <strong id="stage-name"></strong>
+          </div>
+          <button id="following" class="round" type="button" aria-label="Next stage"><svg><use href="#right"/></svg></button>
+        </div>
+        <button id="play-game" class="primary" type="button"><svg><use href="#play"/></svg> Play</button>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Game status" hidden>
+      <div class="scoreboard">
+        <div>
+          <span id="hud-level" class="eyebrow"></span>
+          <h2 id="hud-name"></h2>
+        </div>
+        <div class="score"><span class="eyebrow">Score</span><strong id="score">0</strong></div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Triplets collected" aria-valuemin="0"><span></span></div>
+        <div class="status-line"><span id="objective"></span><span id="combo"></span></div>
+      </div>
+      <p id="board-note" class="board-note">Pick the top pieces first.</p>
+      <div class="dock-panel">
+        <div class="dock-header">
+          <div class="dock-label"><svg aria-hidden="true"><use href="#paw"/></svg><strong>Match tray</strong><span id="dock-count"></span></div>
+          <button id="undo-pick" class="undo" type="button" disabled><svg><use href="#undo"/></svg> Undo</button>
+        </div>
+        <ol id="dock" aria-label="Collected pieces"></ol>
+      </div>
+    </section>
+
+    <div id="effects" aria-hidden="true"></div>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <div class="dialog-paw" aria-hidden="true"><svg><use href="#paw"/></svg></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button id="continue-game" class="primary" type="button"></button>
+        <div class="dialog-actions">
+          <button id="restart-game" class="secondary" type="button">Restart</button>
+          <button id="stage-menu" class="secondary" type="button">Stage select</button>
+        </div>
+      </section>
+    </div>
+    <p id="render-error" class="render-error" role="alert" hidden>3D graphics could not start. Try a browser with WebGL enabled.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

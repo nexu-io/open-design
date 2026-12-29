@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "journey-brick-breaker",
+    "title": "Monkey King Bricks"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "edb136a44f075c3c90bd8dd88ad4a115da524fc9b0a57bd541993a2d73574a54"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f59a65bc5255f97d89509139c3f1b32a178c898aedc07a4793675dde0c0050fa"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3ccfc688985cd25855dfdf3803304c495e2dba69d78e5a3cca395756353e9c82"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c060564493bdbe4c6f8a3218ba38140c61cc8569722ad00f33a82c59c06ea21f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99af1a8f3bf8e31aeee3d507f2b7776dead047f5c39e454eeb4a8b79c76e9d00"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "494b8a9732b5214d5e30bca45eb8d906d07b0a3559d0ed88d97d245cd746644c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "be2b0c4779d12b09d2452cceafeba5bd4d2077ff3fdb32973fdb8f1af194e79e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7da342dbcf2f1f9c800a93b0e0fde156667dab677cc870b2de6d2fc2a83be4c8"
+    }
+  ]
+}

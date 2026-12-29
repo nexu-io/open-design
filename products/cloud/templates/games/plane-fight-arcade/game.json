@@ -1,0 +1,87 @@
+{
+  "id": "plane-fight-arcade",
+  "title": "Plane Fight Arcade",
+  "description": "Pilot an ace fighter jet through classic vertical bullet-hell skies—grab twin-wing spread upgrades, trigger screen-clearing bombs, and smash giant airships.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag anywhere on screen to pilot your jet, collect weapon upgrades, and dodge enemy bullet curtains.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "雷霆飞机大战",
+      "description": "国民经典竖版弹幕雷霆飞机大战：单指驾驭王牌战机穿梭密集弹雨，吃道具暴走满屏散射轰爆巨型母舰！",
+      "controls": "按住屏幕拖动战机灵活走位躲弹幕，拾取火力强化道具击溃敌机编队与 Boss。"
+    },
+    "ja": {
+      "title": "雷電飛行機大戦",
+      "description": "クラシックな縦型弾幕空域をアセ戦闘機で駆け抜けよう。ツインウィングのアップグレードを獲得し、画面を埋め尽くす爆弾を投下し、巨大な飛行船を壊し尽くせ！",
+      "controls": "画面の任意の場所をドラッグしてジェット機を操作し、武器のアップグレードを集め、敵の弾幕を回避しましょう。"
+    },
+    "ko": {
+      "title": "천둥 비행기 대전",
+      "description": "고전적인 수직 스크린의 총격전 속에서 에이스 전투기를 조종하세요. 쌍날개 업그레이드를 활용하고, 화면을 깨끗이 청소해주는 폭탄을 사용하며, 거대한 비행선들을 파괴하세요.",
+      "controls": "화면 어디든 드래그하여 제트기를 조종하고, 무기 업그레이드 아이템을 수집하며 적의 총알을 피해보세요."
+    },
+    "de": {
+      "title": "Blitzfliegerkampf",
+      "description": "Fliegen Sie mit einem Spitzenkampfflugzeug durch die klassischen, von Kugeln durchsetzten Lufträume – ergreifen Sie Upgrades mit Doppelflügeln, zünden Sie bombenartige Waffen, die den ganzen Bildschirm reinigen, und zerstören Sie riesige Luftschiffe.",
+      "controls": "Draggen Sie den Jet über den Bildschirm, um ihn zu steuern, sammeln Sie Waffenaufwertungen und weichen Sie den feindlichen Kugelhageln aus."
+    },
+    "fr": {
+      "title": "Bataille aérienne éclair",
+      "description": "Pilotez un chasseur de pointe à travers des cieux classiques remplis de tirs nourris : récupérez des améliorations pour les ailes, lancez des bombes qui nettoient l’écran et détruissez les énormes dirigeables aériens.",
+      "controls": "Faites glisser votre avion sur l'écran pour vous déplacer avec agilité, collectez des améliorations pour vos armes et esquivez les tirs ennemis."
+    },
+    "ru": {
+      "title": "Грозовые бои на самолетах",
+      "description": "Управляйте элитным истребителем в классических вертикальных условиях боя, полных пуль — получайте улучшения для двойных крыльев, запускайте бомбы, уничтожающие всё на своем пути, и разбивайте гигантские воздушные корабли.",
+      "controls": "Перетаскивайте мышью по экрану, чтобы управлять своим истребителем, собирать улучшения для оружия и уклоняться от вражеского огня."
+    },
+    "es": {
+      "title": "Batalla Aérea de Rayos",
+      "description": "Pilota un caza as a través de los clásicos cielos llenos de balas verticales: obtén mejoras que amplían las capacidades de tu avión, lanza bombas que limpian la pantalla y destruye los gigantes dirigibles.",
+      "controls": "Arrastra el cursor por cualquier parte de la pantalla para pilotar tu avión de reacción, recoger mejoras para las armas y esquivar los fuegos enemigos."
+    },
+    "pt-br": {
+      "title": "Batalha Aérea de Trovões",
+      "description": "Pilote um caça de primeira linha através dos céus clássicos repletos de tiros — adquira melhorias que ampliam o alcance de seus ataques, lance bombas que limpam a tela e destrua gigantescos dirigíveis aéreos.",
+      "controls": "Arraste em qualquer parte da tela para pilotar seu jato, coletar melhorias de armas e desviar dos tiros inimigos."
+    },
+    "it": {
+      "title": "Thunder Plane Battle",
+      "description": "Pilota un caccia stellare attraverso i classici cieli pieni di proiettili: ottieni potenziamenti per le ali gemelle, sgancia bombe in grado di pulire lo schermo e distruggi gli enormi dirigibili aerei.",
+      "controls": "Trascina qualsiasi punto dello schermo per pilotare il tuo aereo da combattimento, raccogli miglioramenti per le armi e schiva i tiri nemici."
+    },
+    "tr": {
+      "title": "Gök Gürültülü Uçak Savaşı",
+      "description": "Bir pilot olarak klasik dikey atış dünyasında süper bir savaş uçağı kullanın; çift kanatlı yükseltmeler alın, ekranı temizleyen bombalar fırlatın ve dev hava gemilerini yok edin.",
+      "controls": "Uçağınızı yönlendirmek, silah yükseltmeleri toplamak ve düşman mermilerinden kaçınmak için ekranın herhangi bir yerine dokunun."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

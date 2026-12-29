@@ -1,0 +1,88 @@
+{
+  "id": "life-restart-sim",
+  "title": "Life Restart Sim",
+  "description": "Roll wild starting talents, allocate your core attributes, and tap through hilarious year-by-year life twists from humble beginnings to billionaire mogul or cosmic legend.",
+  "genre": "story",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to draw random talents, assign your starting stats (Charm, Intelligence, Physique, Wealth), and click through each year of your unpredictable life.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "人生重开模拟器",
+      "description": "国民级爆火文字模拟神作：随机十连抽逆天天赋、自由分配颜值智力体质家境，一键重开解锁暴富修仙等百种奇葩结局！",
+      "controls": "点击抽取开局天赋并分配初始属性，连续点击推进每年随机人生事件直至解锁结局成就。"
+    },
+    "ja": {
+      "title": "人生リスタートシミュレーター",
+      "description": "才能を自由に振り分け、主要な属性を自分好みに配置し、貧しい出発点から億万長者や宇宙の伝説人物にまで成長する、年々繰り広げられる笑える人生の展開を体験しよう。",
+      "controls": "タップしてランダムな才能を引き出し、初期ステータス（チャーム、知能、体力、財産）を設定しましょう。そして、予測不可能な人生の各年を順に進めていき、最終的な成就を解き明かしていきましょう。"
+    },
+    "ko": {
+      "title": "인생 재시작 시뮬레이터",
+      "description": "천부적인 재능을 무작위로 선택하고, 핵심 능력치를 자유롭게 배분하여 평범한 시작에서부터 억만장자나 우주의 전설이 되기까지, 매년 벌어지는 유쾌한 인생의 전환점들을 경험해 보세요.",
+      "controls": "탭하여 무작위로 탤런트를 선택하고 시작 속성(매력, 지능, 체격, 재산)을 설정한 후, 예측할 수 없는 인생의 매년을 순서대로 진행해 나가세요."
+    },
+    "de": {
+      "title": "Lebensneuanfangssimulator",
+      "description": "Entfesseln Sie Ihre Talente, verteilen Sie Ihre Kernattribute und erleben Sie Jahr für Jahr urkomische Wendungen im Leben – von bescheidenen Anfängen bis hin zum Milliardär oder zur kosmischen Legende.",
+      "controls": "Tippen Sie, um zufällige Begabungen zu ziehen und Ihre Anfangswerte (Charisma, Intelligenz, Körperbau, Reichtum) zu festlegen. Klicken Sie anschließend durch jedes Jahr Ihres unvorhersehbaren Lebens."
+    },
+    "fr": {
+      "title": "Simulateur de Réinitialisation de la Vie",
+      "description": "Développez des talents incroyables, répartissez vos attributs clés, et découvrez des rebondissements humoristiques au fil des ans, passant d’une situation modeste à celle d’un milliardaire ou d’une légende cosmique.",
+      "controls": "Cliquez pour sélectionner des talents aléatoires et attribuer vos statistiques de départ (Charisme, Intelligence, Physique, Richesse), puis naviguez année après année à travers les événements imprévisibles de votre vie."
+    },
+    "ru": {
+      "title": "Симулятор перезапуска жизни",
+      "description": "Раскройте свои потенциальные таланты, распределите основные характеристики персонажа и пройдите через смешные события, которые развиваются из года в год – от скромных начал до статуса миллиардера или космической легенды.",
+      "controls": "Нажмите, чтобы выбрать случайные таланты и распределить начальные характеристики (обаяние, интеллект, физическая форма, богатство), а затем просматривайте каждый год своей непредсказуемой жизни."
+    },
+    "es": {
+      "title": "Simulador de Reinicio de Vida",
+      "description": "Despliega tus talentos de manera impredecible, asigna tus atributos clave y experimenta giros de situación cómicos y emocionantes a lo largo de los años, desde un comienzo humilde hasta convertirte en un multimillonario o en una leyenda cósmica.",
+      "controls": "Toca para seleccionar talentos aleatorios, asigna tus estadísticas iniciales (Encanto, Inteligencia, Físico, Riqueza) y navega a través de cada año de tu vida impredecible."
+    },
+    "pt-br": {
+      "title": "Simulador de Reinício da Vida",
+      "description": "Desenvolva seus talentos de forma livre, distribua seus atributos principais e vivencie reviravoltas cômicas ao longo dos anos – desde um começo humilde até se tornar um bilionário ou uma lenda cósmica.",
+      "controls": "Toque para extrair talentos aleatórios, atribua suas características iniciais (Charme, Inteligência, Físico, Riqueza) e navegue através de cada ano de sua vida imprevisível."
+    },
+    "it": {
+      "title": "Simulatore di Rinascita della Vita",
+      "description": "Sfoglia un insieme di talenti inaspettati, assegna le tue caratteristiche principali e segui un percorso di vita pieno di colpi di scena divertenti: dagli inizi umili fino a diventare un miliardario o una leggenda cosmica.",
+      "controls": "Tocca per estrarre talenti casuali, assegna le tue statistiche iniziali (Carisma, Intelligenza, Fisico, Ricchezza) e scorri attraverso ogni anno della tua vita imprevedibile."
+    },
+    "tr": {
+      "title": "Hayat Yeniden Başlatma Simülatörü",
+      "description": "Talihinizi rastgele dağıtın, temel özelliklerinizi belirleyin ve alçakgönüllü bir başlangıçtan milyarder bir iş adamına veya kozmik bir efsaneye kadar yaşamın komik ve beklenmedik gelişimlerini izleyin.",
+      "controls": "Rastgele yetenekler çekmek, başlangıç özelliklerinizi (Cazibe, Zeka, Fiziksel Görünüm, Servet) belirlemek ve öngörülemez hayatınızın her yılını ilerletmek için tıklayın."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-rpg-idle",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

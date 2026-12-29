@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "knit-yarn-unravel",
+    "title": "Knit Yarn Unravel"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f35c147c21debd014e5768dc8270b9e4662d7fd5e968925f906e94c06b35da9d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3d2b34339ac7ebafb986ab21d375645182ad78cd38fd7870f91363b311d7d492"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a5e091c4ab42d2cdc25defbe86ea706629e1c0e7dd776f612f96a32b8e614417"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6629dfcddd707ee4289e521ed90df84577f9ab5828a5d5fb39ed4c0453e10bec"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6edcc17fb6e6ecdacc797e5d0b01f2c993866a1d162dcf94ede0f9982e51f338"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "220b9b4020fceea2b1bbc14c28c7ccb0008624410ca0b569355f3b164fd29663"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c002cb998047986888beff24c45f34d366cbf933921a2ca61a459219ba9ce576"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "37f1b5a0702609ac145e6e240a93997116c833fedd0146dbe45509fee6760ab6"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1118">
+  <title>Tiny Hero Quest</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Tiny Hero Quest">
+    <div class="stage">
+      <canvas id="field" width="960" height="540" aria-label="Dungeon playfield"></canvas>
+      <div class="hud" id="hud" hidden>
+        <div id="hearts" class="hearts"></div>
+        <span class="score" id="score">00000</span>
+        <span class="objective" id="objective">Find the rune</span>
+        <button type="button" id="pause" aria-label="Pause game">Ⅱ</button>
+      </div>
+      <section class="cover" id="cover" aria-labelledby="title">
+        <div class="copy">
+          <p class="chapter" id="chapter">The Dungeon Expedition</p>
+          <h1 id="title">Tiny Hero<br><em>Quest</em></h1>
+          <p class="subtitle" id="subtitle">Find the rune. Open the gate.</p>
+          <label class="stage-select" id="stage-select">
+            <span>Stage</span>
+            <select id="stages" aria-label="Stage"></select>
+          </label>
+          <div class="menu-actions">
+            <button type="button" class="gold" id="primary">Play</button>
+            <button type="button" id="secondary" hidden>Stage select</button>
+            <button type="button" class="sound" id="sound" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+          </div>
+          <div class="controls-guide" id="controls-guide">
+            <span><kbd>←</kbd><kbd>→</kbd> Move</span>
+            <span><kbd>Space</kbd> Jump</span>
+            <span><kbd>X</kbd> Slash</span>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="touch" id="touch" hidden aria-label="Touch controls">
+      <div>
+        <button type="button" data-hold="left" aria-label="Move left">←</button>
+        <button type="button" data-hold="right" aria-label="Move right">→</button>
+      </div>
+      <div>
+        <button type="button" data-hold="attack" aria-label="Swing sword">Slash</button>
+        <button type="button" data-hold="jump" aria-label="Jump">Jump</button>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

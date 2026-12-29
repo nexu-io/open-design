@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "animal-tower-stack",
+    "title": "Animal Tower Stack"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "aa78b157472db703ad8502942044b2d2fe0057d3c5ec8341854c2a369131dd12"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a33f03cc41e3bcde2697a318309e97a9f8022a53e0afd87b7bdc1364bf105629"
+    },
+    {
+      "path": "src/animals.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3c4c4830a42138f2c6cb1cd4527b960391548103706235949600a7cde7bf86e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "86b6123b30de981341b74ab9f1b948142e65e5749f36a1002eed517b0d56908c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1d2a57062855b80959240f57ae81755e2d8aab62b0cf1104d8ac673c6401e391"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "414b4746d448925bc0c014b29697a307adff51c5ab49507d8f21f9ee047a5f6f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2fefc24fb4fcf6f3ad74137a239c6206183b52e1a76c9ed5a092483c36f916a4"
+    },
+    {
+      "path": "src/paint.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a2a7737f45bbf2d3e5ad3a14af2a36a91270134a636b1504da107e5238e5238"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5f11b1cbc273da4be31e2e144c5b8ec941ee5122dc8de7895d1a5768bbab8bca"
+    },
+    {
+      "path": "src/scenery.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ad5ca426bab8d03762bc87f9b2078a3d6cf1d934a996a613189aebc20a3e6b4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db5a8c31d3aa1028c62043c1c5096963e97c7653b40ba7c95313bda3611e4ecb"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "id": "quirky-tile-match",
+  "title": "Quirky Tile Stack",
+  "description": "Wacky humor meets addictive tile-stacking triples—clear bizarre meme objects layer by layer without jamming your tray.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap exposed quirky tiles to match sets of three and use shuffle or undo boosts when boards get tight.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "奇怪的方块消消乐",
+      "description": "画风清奇《奇怪的方块消消乐》：满屏脑洞搞怪小物件叠成高塔，层层抽丝剥茧凑齐三消超级上头！",
+      "controls": "点击表层亮起的搞怪方块凑齐三个消除，危急时刻善用移出与洗牌道具。"
+    },
+    "ja": {
+      "title": "ヘンテコ立体タイル三消",
+      "description": "クセ強おもしろアイテムが山積み！愉快な絵柄の重ねタイルを3つずつ揃えて全消しを狙う新感覚パズル。",
+      "controls": "光っている表面タイルをタップして3つ揃え、ピンチ時はシャッフルや戻す道具を活用しよう。"
+    },
+    "ko": {
+      "title": "엉뚱 발랄 타일 스택",
+      "description": "유쾌한 밈 오브젝트가 겹겹이 쌓인 중독성 만점 3매치! 트레이가 막히지 않게 한 겹씩 깔끔하게 비워 보세요.",
+      "controls": "드러난 타일을 탭해 3개씩 매치하고 위기 상황엔 섞기나 되돌리기 아이템을 활용하세요."
+    },
+    "es": {
+      "title": "Pila de Fichas Locas",
+      "description": "Humor alocado y adictivas pilas de tríos: despeja divertidos objetos capa tras capa sin atascar tu bandeja.",
+      "controls": "Toca fichas libres para formar tríos y usa mezclar o deshacer cuando el tablero se apriete."
+    },
+    "fr": {
+      "title": "Pile de Tuiles Décalées",
+      "description": "Humour décalé et triples empilés ultra-addictifs : videz des objets insolites couche par couche sans bloquer votre barre.",
+      "controls": "Touchez les tuiles accessibles pour créer des trios et utilisez mélange ou retour en cas d'urgence."
+    },
+    "de": {
+      "title": "Schräger Kachelstapel",
+      "description": "Witziger Humor trifft süchtig machendes Stapel-Match – räume verrückte Meme-Objekte Schicht für Schicht ab.",
+      "controls": "Tippe freie schräge Kacheln für Dreiergruppen an und nutze Mischen- oder Rückgängig-Helfer bei Engpässen."
+    },
+    "pt-br": {
+      "title": "Pilha de Peças Malucas",
+      "description": "Humor divertido encontra pilhas viciantes de trios: limpe objetos malucos camada por camada sem travar sua bandeja.",
+      "controls": "Toque nas peças livres para juntar trios e use embaralhar ou desfazer quando apertar."
+    },
+    "ru": {
+      "title": "Забавная Стопка Плиток",
+      "description": "Весёлый юмор и затягивающая стопка троек: разбирайте смешные предметы слой за слоем, не забивая панель.",
+      "controls": "Нажимайте на открытые плитки для сбора троек и применяйте перемешивание или отмену в сложный момент."
+    },
+    "it": {
+      "title": "Pila di Tessere Bizzarre",
+      "description": "Umorismo stravagante e tris a strati super coinvolgenti: ripulisci buffi oggetti strato dopo strato senza bloccare il vassoio.",
+      "controls": "Tocca le tessere libere per formare tris e usa mescola o annulla quando lo spazio scarseggia."
+    },
+    "tr": {
+      "title": "Tuhaf Taş Yığını",
+      "description": "Eğlenceli mizah ve bağımlılık yapan katmanlı üçlü eşleştirme: tepsinizi tıkamadan komik nesneleri kat kat temizleyin.",
+      "controls": "Üçlü eşleştirmek için açık taşlara dokunun, sıkışınca karıştırma veya geri alma kullanın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-anime"
+  ]
+}

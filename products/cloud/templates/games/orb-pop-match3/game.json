@@ -1,0 +1,81 @@
+{
+  "id": "orb-pop-match3",
+  "title": "Neon Orb Match",
+  "description": "Sleek glowing orb matching puzzle—connect bright energy spheres into sparkling chains and trigger smooth cascading clears.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or swipe matching neon spheres to pop clusters and build combo multipliers.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "霓虹球球消消乐",
+      "description": "质感简约《霓虹球球消消乐》：晶莹剔透的发光彩球一触即消，丝滑连锁下落带来满满治愈解压感！",
+      "controls": "点击或滑动匹配相同颜色的发光彩球，制造连消冲刺更高分数。"
+    },
+    "ja": {
+      "title": "ネオンオーブ・マッチ",
+      "description": "透明感あふれる発光オーブを繋いで消す洗練パズル！滑らかな連鎖落下と爽快な光の弾け心地を堪能しよう。",
+      "controls": "同じ色のネオンオーブをタップまたはスワイプして一気に消し、コンボ倍率を伸ばそう。"
+    },
+    "ko": {
+      "title": "네온 오브 매치",
+      "description": "영롱하게 빛나는 네온 구체를 연결해 터뜨리는 세련된 퍼즐! 매끄러운 연쇄 낙하로 힐링 콤보를 즐겨 보세요.",
+      "controls": "같은 색 네온 구체를 탭하거나 스와이프해 뭉쳐서 터뜨리고 콤보 배율을 높이세요."
+    },
+    "es": {
+      "title": "Match de Orbes Neón",
+      "description": "Elegante puzle de esferas luminosas: conecta brillantes orbes de energía en cadenas centelleantes con cascadas fluidas.",
+      "controls": "Toca o desliza esferas de neón iguales para reventar grupos y multiplicar tu puntuación."
+    },
+    "fr": {
+      "title": "Match d'Orbes Néon",
+      "description": "Puzzle épuré de sphères lumineuses : reliez les orbes d'énergie en chaînes scintillantes et profitez de cascades fluides.",
+      "controls": "Touchez ou glissez les sphères néon identiques pour éclater les groupes et booster vos combos."
+    },
+    "de": {
+      "title": "Neon-Kugel-Match",
+      "description": "Elegantes leuchtendes Kugel-Matchpuzzle – verbinde strahlende Energiekugeln zu funkelnden Ketten und genieße weiche Kaskaden.",
+      "controls": "Tippe oder wische gleiche Neon-Kugeln, um Cluster zu sprengen und Kombo-Multiplikatoren aufzubauen."
+    },
+    "pt-br": {
+      "title": "Match de Orbes Néon",
+      "description": "Elegante quebra-cabeça de esferas luminosas: conecte orbes vibrantes em correntes cintilantes e cascatas suaves.",
+      "controls": "Toque ou deslize esferas néon iguais para estourar grupos e multiplicar seus combos."
+    },
+    "ru": {
+      "title": "Неоновые Сферы: Матч",
+      "description": "Стильная головоломка со светящимися сферами: соединяйте яркие орбы энергии в искрящиеся цепи и плавные каскады.",
+      "controls": "Нажимайте или проводите по одинаковым неоновым сферам, чтобы взрывать группы и растить комбо."
+    },
+    "it": {
+      "title": "Match Sfere Neon",
+      "description": "Elegante rompicapo di sfere luminose: collega brillanti orbi energetici in catene scintillanti e fluide cascate.",
+      "controls": "Tocca o scorri sfere neon uguali per far scoppiare i gruppi e aumentare il moltiplicatore combo."
+    },
+    "tr": {
+      "title": "Neon Küre Eşleştirme",
+      "description": "Şık parlak küre eşleştirme bulmacası: pırıl pırıl enerji kürelerini zincirler halinde birleştirin ve akıcı şelaleler başlatın.",
+      "controls": "Kümeleri patlatmak ve kombo çarpanı artırmak için eşleşen neon kürelere dokunun veya kaydırın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d"
+  ]
+}

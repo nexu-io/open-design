@@ -1,0 +1,81 @@
+{
+  "id": "bubble-ball-pop",
+  "title": "Bouncy Ball Pop",
+  "description": "Satisfying physics ball-dropping puzzle—pop chains of bouncy colored spheres as gravity tumbles fresh combos into place.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap linked groups of identical bouncy balls to burst them and watch physics create lucky chain reactions.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "球球乐解压消除",
+      "description": "物理滚动手感《球球乐消除》：五彩弹力球随重力自然滚落堆积，一指点爆成片彩球触发连锁翻滚消除！",
+      "controls": "点击相邻同色圆球成群爆破，利用滚落重力创造更大连击消除。"
+    },
+    "ja": {
+      "title": "もちもちボールポップ",
+      "description": "物理演算でコロコロ転がる可愛い丸玉を連鎖ポップ！重力の転がりを活かして気持ちいい大連鎖を決めよう。",
+      "controls": "くっついた同じキャラボールをタップして一気に消し、落下コンボを繋げよう。"
+    },
+    "ko": {
+      "title": "통통 볼 팝 퍼즐",
+      "description": "물리 엔진으로 굴러떨어지는 말랑한 컬러 볼을 연쇄 폭파하세요! 중력이 만들어내는 행운의 콤보를 즐겨 보세요.",
+      "controls": "서로 맞닿은 같은 색 볼 무리를 탭해 터뜨리고 연쇄 낙하 반응을 노리세요."
+    },
+    "es": {
+      "title": "Bolas Rebotonas Pop",
+      "description": "Satisfactorio puzle físico de esferas: revienta cadenas de bolitas elásticas mientras la gravedad genera nuevos combos.",
+      "controls": "Toca grupos unidos de bolitas idénticas para explotarlas y aprovechar reacciones en cadena."
+    },
+    "fr": {
+      "title": "Pop Balles Rebondissantes",
+      "description": "Puzzle physique ultra-fluide : faites éclater des grappes de boules rebondissantes pendant que la gravité crée de nouveaux combos.",
+      "controls": "Touchez les groupes de boules identiques reliées pour les éclater et déclencher des cascades."
+    },
+    "de": {
+      "title": "Hüpfball-Pop Puzzle",
+      "description": "Befriedigendes Physik-Kugelpuzzle – sprenge Ketten elastischer Farbkugeln, während die Schwerkraft immer neue Kombos nachrollen lässt.",
+      "controls": "Tippe verknüpfte Gruppen gleicher Hüpfbälle an und nutze die Physik für glückliche Kettenreaktionen."
+    },
+    "pt-br": {
+      "title": "Bolinhas Quicantes Pop",
+      "description": "Quebra-cabeça físico delicioso: estoure grupos de bolinhas fofas enquanto a gravidade faz rolar novos combos.",
+      "controls": "Toque nos conjuntos ligados de bolinhas iguais para estourar e gerar reações em cadeia."
+    },
+    "ru": {
+      "title": "Поп Прыгучих Шариков",
+      "description": "Приятная физическая головоломка: лопайте связки упругих цветных шариков, пока гравитация скатывает новые комбо.",
+      "controls": "Нажимайте на соприкасающиеся группы одинаковых шариков ради цепных реакций."
+    },
+    "it": {
+      "title": "Pop Palline Rimbalzanti",
+      "description": "Appagante rompicapo fisico: fai scoppiare catene di morbide sfere colorate mentre la gravità fa rotolare nuove combo.",
+      "controls": "Tocca gruppi collegati di palline uguali per farle esplodere e innescare reazioni a catena."
+    },
+    "tr": {
+      "title": "Zıplayan Topları Patlat",
+      "description": "Tatmin edici fiziksel top bulmacası: yerçekimi yeni kombolar yuvarlarken zıplayan renkli küre zincirlerini patlatın.",
+      "controls": "Patlatmak ve şanslı zincirleme tepkimeler başlatmak için bitişik aynı toplara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ],
+  "genreId": "puzzle"
+}

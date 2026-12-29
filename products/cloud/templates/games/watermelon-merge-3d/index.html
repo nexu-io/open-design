@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#183c36">
+  <title>Mega Melon 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="modulepreload" href="./vendor/three.module.min.js">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Mega Melon 3D">
+    <canvas id="field" aria-label="Fruit chamber. Drag and release to drop, or use arrow keys and Space." tabindex="0"></canvas>
+    <div id="effects" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <span>MEGA MELON <small>3D</small></span>
+    </header>
+
+    <section id="title-screen" aria-label="Main menu">
+      <div class="title-copy">
+        <p class="edition">THE FRUIT MERGE GAME</p>
+        <h1>Mega<br>Melon<span class="title-3d">3D</span></h1>
+        <p class="subtitle">Drop fruit. Grow something huge.</p>
+      </div>
+      <div class="title-actions">
+        <button id="choose-stage" class="stage-button" type="button" aria-haspopup="dialog">
+          <span class="stage-index" id="stage-index">01</span>
+          <span><small>CHOOSE STAGE</small><strong id="stage-name">First Harvest</strong></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <button id="play" class="primary" type="button"><span>Play</span><i class="play-icon" aria-hidden="true"></i></button>
+        <p class="title-hint">Drag to aim <span></span> Release to drop</p>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Game information" hidden>
+      <div class="hud-controls">
+        <button id="pause" class="icon-button" aria-label="Pause" type="button"><i class="pause-icon" aria-hidden="true"></i></button>
+        <button id="sound" class="icon-button" aria-label="Mute sound" aria-pressed="false" type="button"><i class="sound-icon" aria-hidden="true"></i></button>
+      </div>
+      <div class="scoreboard">
+        <div class="score-block"><small>SCORE</small><strong id="score">0</strong><span>BEST <b id="best">0</b></span></div>
+        <div class="recipe"><small id="level-label">STAGE 01</small><strong id="goal-name">Tangerine</strong><span><i id="goal-fruit" class="fruit-chip" aria-hidden="true"></i> MAKE ONE</span></div>
+        <div class="next-block"><small>NEXT</small><i id="next-fruit" class="fruit-chip" aria-hidden="true"></i><span id="next-name"></span></div>
+      </div>
+      <p id="rim-warning" class="rim-warning" role="status" hidden>Fruit above the fill line</p>
+      <div class="game-dock">
+        <div class="drop-counter"><span id="drops-left">18</span> DROPS LEFT</div>
+        <ol id="fruit-ladder" aria-label="Fruit evolution"></ol>
+        <p id="play-hint">Drag to aim <span></span> Release to drop</p>
+      </div>
+    </section>
+
+    <section id="result" class="result" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <i id="result-icon" class="fruit-chip result-icon" aria-hidden="true"></i>
+        <p id="result-kicker" class="edition"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-description" class="result-description"></p>
+        <button id="result-primary" class="primary" type="button"></button>
+        <div class="result-actions">
+          <button id="retry" class="text-button" type="button">Restart</button>
+          <button id="back" class="text-button" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="stage-picker" aria-labelledby="picker-title">
+      <form method="dialog"><button class="icon-button close" aria-label="Close stage selector" type="submit">×</button></form>
+      <p class="edition">THE ORCHARD</p>
+      <h2 id="picker-title">Choose a stage</h2>
+      <div id="stage-list" class="stage-list"></div>
+    </dialog>
+    <p id="render-error" role="status" hidden>3D couldn’t start. Reload in a browser with WebGL enabled.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

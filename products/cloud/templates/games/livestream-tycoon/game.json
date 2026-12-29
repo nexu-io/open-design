@@ -1,0 +1,88 @@
+{
+  "id": "livestream-tycoon",
+  "title": "Livestream Tycoon",
+  "description": "Launch your own viral streaming studio—upgrade mics and lighting, recruit charismatic hosts, ride trending topics, and watch viewer gifts rocket into the millions.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to stream, upgrade studio equipment, unlock hot topics, and collect fan donations to expand your MCN agency.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "我要开直播",
+      "description": "抖音超火网红养成模拟我要开直播：搭建豪华直播间、签约人气主播带货涨粉，刷爆礼物弹幕一路赚成顶流大网红！",
+      "controls": "点击开播互动、升级直播设备与招募主播团队，狂揽打赏收益打造顶流直播帝国。"
+    },
+    "ja": {
+      "title": "ライブ配信を始めよう",
+      "description": "自分だけのバイラルストリーミングスタジオを立ち上げましょう。マイクや照明をアップグレードし、魅力的なホストを招き、トレンドに乗って視聴者からのプレゼントが何百万も集まるのを目の当たりにしましょう。",
+      "controls": "配信を開始するにはタップして、スタジオ機材をアップグレードし、話題のトピックを活用し、ファンからの寄付を集めて自分のMCNエージェンシーを拡大しましょう。"
+    },
+    "ko": {
+      "title": "나도 라이브스트리밍 해볼게",
+      "description": "자신만의 인기 스트리밍 스튜디오를 열어보세요. 마이크와 조명을 업그레이드하고, 카리스마 넘치는 진행자들을 영입하며, 인기 있는 주제들을 활용해 시청자들이 보내는 선물들이 수백만 달러로 급증하는 것을 지켜보세요.",
+      "controls": "스트리밍을 시작하려면 탭하세요. 스튜디오 장비를 업그레이드하고 인기 주제들을 활용하며, 팬들의 후원금을 모아 자신의 MCN 에이전시를 확장해 나가세요."
+    },
+    "de": {
+      "title": "Ich starte ein Live-Streaming",
+      "description": "Eröffnen Sie Ihr eigenes, viral erfolgreiches Streaming-Studio – verbessern Sie Mikrofone und Beleuchtung, rekrutieren Sie charismatische Moderatoren, nutzen Sie aktuelle Trends und beobachten Sie, wie die Geschenke der Zuschauer in die Millionen steigen.",
+      "controls": "Tippen Sie, um zu streamen, verbessern Sie Ihre Studioausrüstung, entsperren Sie aktuelle Themen und sammeln Sie Spenden Ihrer Fans, um Ihre MCN-Agentur zu erweitern."
+    },
+    "fr": {
+      "title": "Je vais lancer une diffusion en direct",
+      "description": "Créez votre propre studio de streaming viral : améliorez vos micros et votre éclairage, recrutez des animateurs charismatiques, suivez les tendances actuelles et observez vos cadeaux de la part des téléspectateurs grimper à des millions.",
+      "controls": "Cliquez pour commencer à diffuser en direct, améliorez votre équipement de studio, débloquez des sujets populaires et collectez des dons de vos fans pour développer votre agence MCN."
+    },
+    "ru": {
+      "title": "Я хочу начать стриминг",
+      "description": "Откройте собственную студию стриминга, привлекающую миллионы зрителей: обновите микрофоны и освещение, наймите харизматичных ведущих, используйте популярные темы для стримов и смотрите, как количество подарков от зрителей растет до миллионов.",
+      "controls": "Нажмите, чтобы начать трансляцию, обновите оборудование студии, получите доступ к популярным темам для обсуждения и собирайте пожертвования от фанатов, чтобы расширить свою агентство MCN."
+    },
+    "es": {
+      "title": "Voy a iniciar una transmisión en vivo",
+      "description": "Lanza tu propio estudio de streaming viral: actualiza los micrófonos y el equipo de iluminación, contrata presentadores carismáticos, aprovecha los temas de tendencia y observa cómo los regalos de los espectadores aumentan hasta alcanzar los millones.",
+      "controls": "Toca para comenzar a transmitir, actualiza el equipo de estudio, desbloquea temas de gran interés y recibe donaciones de tus seguidores para expandir tu agencia de MCN."
+    },
+    "pt-br": {
+      "title": "Vou iniciar uma transmissão ao vivo",
+      "description": "Lance seu próprio estúdio de streaming viral: atualize seus microfones e iluminação, recrute apresentadores carismáticos, aproveite os tópicos em voga e assista enquanto os presentes dos espectadores aumentam em milhões.",
+      "controls": "Toque para iniciar a transmissão, atualize o equipamento do estúdio, desbloqueie tópicos populares e colete doações de fãs para expandir sua agência de MCN."
+    },
+    "it": {
+      "title": "Voglio avviare una trasmissione in diretta",
+      "description": "Lancia il tuo studio di streaming virale: aggiorna microfoni e illuminazione, recluta presentatori carismatici, approfitta di argomenti di tendenza e osserva come i regali ricevuti dai telespettatori aumentino drasticamente, raggiungendo milioni di unità.",
+      "controls": "Tocca per iniziare la trasmissione, aggiorna l’attrezzatura dello studio, sblocca argomenti di tendenza e raccogli donazioni dai fan per espandere la tua agenzia MCN."
+    },
+    "tr": {
+      "title": "Canlı Yayın Yapacağım",
+      "description": "Kendi viral yayın stüdyonunuzu kurun; mikrofonları ve aydınlatmayı geliştirin, karizmatik sunucuları işe alın, popüler konuları takip edin ve izleyicilerin gönderdiği hediyelerin milyonlara ulaşmasını izleyin.",
+      "controls": "Yayın yapmak için tıklayın, stüdyo ekipmanlarınızı yükseltin, popüler konuları keşfedin ve hayran bağışlarını toplayarak MCN ajansınızı genişletin."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "snow-dash-runner",
+  "title": "Snow Dash Runner",
+  "description": "Carve down crisp alpine slopes in a snappy side-scrolling ski runner—launch off ramps, pull clean mid-air flips, and stay ahead of the roaring snowball avalanche.",
+  "genre": "platformer",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or press Space to jump over rocks and obstacles; hold in mid-air to perform speed-boosting backflips and land cleanly.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "横版雪地跑酷",
+      "description": "经典滑雪大冒险风横版雪地冲刺：踩跳台凌空后空翻加速、躲避巨石冰坡，在滚滚雪崩追上之前极限狂奔！",
+      "controls": "点击屏幕或按空格键跳跃躲避障碍，空中长按触发后空翻落地加速冲刺。"
+    },
+    "ja": {
+      "title": "横スクロールスノーランナー",
+      "description": "スピーディーな横スクロール式のスキーランナーでクリスピーなアルパインスロープを駆け抜けよう。スロープから飛び出し、空中で華麗なフリップを決め、轟々と迫る雪崩から先にゴールを目指そう！",
+      "controls": "岩や障害物を飛び越えるには画面をタップするかスペースキーを押してください。空中で長押しするとスピードアップするバックフリップを行い、きれいに着地して加速して走り続けることができます。"
+    },
+    "ko": {
+      "title": "가로 스크롤 눈밭 러닝",
+      "description": "날렵한 측면 스크롤 방식의 스키 러너로 신선한 알파인 슬로프를 질주해 보세요. 램프에서 도약하여 공중에서 멋진 뒤집기를 선보이며, 거대한 눈사태가 당신을 따라잡기 전에 최대한 빠르게 달려나가세요!",
+      "controls": "바위나 장애물을 넘기려면 화면을 탭하거나 스페이스바를 누르세요. 공중에서 스페이스바를 계속 누르고 있으면 속도를 높이는 백플립을 하며 깔끔하게 착지할 수 있습니다."
+    },
+    "de": {
+      "title": "Horizontales Snowboard-Running",
+      "description": "Rasen Sie die knackigen alpinen Pisten hinunter in diesem dynamischen Side-Scrolling-Skispieler – springen Sie von Rampen ab, vollführen Sie saubere Saltos in der Luft und bleiben Sie vor der heranrollenden Lawine in Sicherheit.",
+      "controls": "Tippen Sie oder drücken Sie die Leertaste, um über Felsen und Hindernisse zu springen; halten Sie die Taste in der Luft gedrückt, um schnelle Rückwärtssaltos auszuführen und sauber aufzukommen."
+    },
+    "fr": {
+      "title": "Snow Runnig Sidescroller",
+      "description": "Dévalez des pentes alpines escarpées dans ce jeu de course de ski en vue latérale : décollez des tremplins, effectuez des pirouettes acrobatiques en plein vol et restez toujours devant la boule de neige dévastatrice qui se rapproche à grande vitesse.",
+      "controls": "Tapotez ou appuyez sur Espace pour sauter par-dessus les rochers et les obstacles ; maintenez la pression en l’air pour effectuer des roulades arrière qui augmentent votre vitesse et atterrir proprement."
+    },
+    "ru": {
+      "title": "Горизонтальный сноубординг",
+      "description": "Скатывайтесь по хрустящим горным склонам в классической игре типа скейтбординга в стиле бокового прокручивания экрана: отталкивайтесь от трамплинов, выполняйте аккуратные перевороты в воздухе и не давайте огромным снежным лавинам догнать вас!",
+      "controls": "Нажмите на экран или пробуйте использовать пробел, чтобы прыгнуть через камни и препятствия; удерживайте клавишу в воздухе, чтобы выполнить обратный прыжок, ускоряющий вашу скорость, и приземлиться аккуратно."
+    },
+    "es": {
+      "title": "Parkour en la nieve horizontal",
+      "description": "Deslízate velozmente por pendientes alpinas en este emocionante juego de carrera de esquí en vista lateral: lanza-te desde las rampas, realiza volteretas en el aire y mantente por delante de la devastadora avalancha de nieve.",
+      "controls": "Toca la pantalla o presiona el espacio para saltar sobre rocas y obstáculos; mantén presionado el botón en el aire para realizar saltos hacia atrás que aumentan tu velocidad y aterrizar de manera limpia."
+    },
+    "pt-br": {
+      "title": "Snow Runnner Horizontal",
+      "description": "Deslize pelas encostas alpinas geladas em um emocionante jogo de corrida de esqui em tela lateral: lance-se das rampas, execute manobras perfeitas no ar e fique à frente da avalanche de neve que se aproxima rapidamente!",
+      "controls": "Toque ou pressione a tecla Espaço para pular sobre pedras e obstáculos; mantenha pressionada a tecla no ar para executar saltos para trás que aumentam a velocidade e aterrisar com segurança."
+    },
+    "it": {
+      "title": "Parkour sul ghiaccio in orizzontale",
+      "description": "Scivola lungo ripide piste alpine in questo dinamico gioco di corsa in stile side-scrolling: parti dalle rampe di partenza, esegui acrobazie in volo e mantieni sempre un vantaggio rispetto alle mostruose valanghe di neve.",
+      "controls": "Tocca lo schermo o preme lo spazio per saltare oltre rocce e ostacoli; tieni premuto il tasto nello spazio per eseguire salti all’indietro che aumentano la velocità e atterrare in modo sicuro."
+    },
+    "tr": {
+      "title": "Yatay Ekranlı Kar Koşusu",
+      "description": "Hızlı tempolu bir yatay kayma oyununda berrak alp yamaçlarında kayın; rampalardan fırlayın, havada akrobatik hareketler yapın ve gelen kar yığınlarından önce önde kalmayı başarın!",
+      "controls": "Kayaların ve engellerin üzerinden atlamak için ekrana dokunun veya Boşluk tuşuna basın; hızlanmak için havada uzun süre basılı tutarak takla atın ve temiz bir şekilde yere inerek hızlanarak ilerleyin."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

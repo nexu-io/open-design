@@ -1,0 +1,37 @@
+# @title: Reflective Road Barrier
+# @desc: A tapered concrete divider with a broad crash foot, lifting pockets and diagonal reflectors on both approaches.
+# @movable:
+# @param barrier_w = 2.45 | 1.6..3.6 | Barrier width (m)
+barrier_w = 2.45
+
+body = loft([
+  (0, [(-0.9282, -0.37), (0.9282, -0.37), (1.19, -0.2886), (1.19, 0.2886), (0.9282, 0.37), (-0.9282, 0.37), (-1.19, 0.2886), (-1.19, -0.2886)]),
+  (0.18, [(-0.9555, -0.39), (0.9555, -0.39), (1.225, -0.3042), (1.225, 0.3042), (0.9555, 0.39), (-0.9555, 0.39), (-1.225, 0.3042), (-1.225, -0.3042)]),
+  (0.35, [(-0.9282, -0.24), (0.9282, -0.24), (1.19, -0.1872), (1.19, 0.1872), (0.9282, 0.24), (-0.9282, 0.24), (-1.19, 0.1872), (-1.19, -0.1872)]),
+  (0.89, [(-0.8736, -0.15), (0.8736, -0.15), (1.12, -0.117), (1.12, 0.117), (0.8736, 0.15), (-0.8736, 0.15), (-1.12, 0.117), (-1.12, -0.117)]),
+  (0.95, [(-0.8502, -0.13), (0.8502, -0.13), (1.09, -0.1014), (1.09, 0.1014), (0.8502, 0.13), (-0.8502, 0.13), (-1.09, 0.1014), (-1.09, -0.1014)])
+]) | scale(barrier_w / 2.45, 1, 1)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+foot = box(barrier_w * 0.965, 0.74, 0.13) | bevel("all", 0.045) | move(0, 0, 0.071)
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+marker_plates = (box(barrier_w * 0.79, 0.05, 0.16) | bevel("all", 0.018) | move(0, -0.181, 0.72))
+  | add(box(barrier_w * 0.79, 0.05, 0.16) | bevel("all", 0.018) | move(0, 0.181, 0.72))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+reflectors = (box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * -0.31, -0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * -0.31, 0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * -0.185, -0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * -0.185, 0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * -0.06, -0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * -0.06, 0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * 0.065, -0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * 0.065, 0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * 0.19, -0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * 0.19, 0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * 0.315, -0.216, 0.72))
+  | add(box(0.16, 0.036, 0.102) | bevel("all", 0.012) | rot(0, 23, 0) | move(barrier_w * 0.315, 0.216, 0.72))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+lifting_pockets = (box(0.16, 0.056, 0.09) | bevel("all", 0.015) | move(barrier_w * -0.27, -0.355, 0.16))
+  | add(box(0.16, 0.056, 0.09) | bevel("all", 0.015) | move(barrier_w * -0.27, 0.355, 0.16))
+  | add(box(0.16, 0.056, 0.09) | bevel("all", 0.015) | move(barrier_w * 0.27, -0.355, 0.16))
+  | add(box(0.16, 0.056, 0.09) | bevel("all", 0.015) | move(barrier_w * 0.27, 0.355, 0.16))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)

@@ -42,7 +42,7 @@ OPENSSL=${OPENSSL:-openssl}
 
 只交付公开证书。管理员独立运行最后一条命令，通过另一条可信渠道与接收人逐字核对指纹，确认后才提交 public.json 供评审。CI 在签名前检查 RSA 位数、有效期、指纹，并试封装一个无敏感内容的文件，确认支持 SKI。CMS 用 `-keyid` 标识接收方，不写入颁发者 DN。
 
-Mac 每个架构各有 `OpenDesign-rehearsal-<target>-1.0.0-beta.999` 和 `OpenDesign-rehearsal-<target>-1.0.0-beta.1000` 两份附件。分目录解密，安装 .999，用 .1000 的原始 ZIP 做隔离升级。两个版本均禁止正式发布。下载并解开对应平台的 Actions 附件后，在同一临时卷中执行。Windows 将 `package` 换为 `OpenDesign-Setup.exe`。解密失败立即停用输出，禁止运行未通过完整性校验的文件。
+每次演练为所选平台的每个架构生成 `OpenDesign-rehearsal-<target>-1.0.0-beta.999` 和 `OpenDesign-rehearsal-<target>-1.0.0-beta.1000` 两份附件。Windows 的 `<target>` 为 `win32-x64`。分目录解密，安装 .999，用 .1000 的原始 ZIP（Mac）或 Setup（Windows）做隔离升级。两个版本均禁止正式发布。下载并解开对应平台的 Actions 附件后，在同一临时卷中执行。Windows 将 `package` 换为 `OpenDesign-Setup.exe`。解密失败立即停用输出，禁止运行未通过完整性校验的文件。
 
 ```sh
 package=OpenDesign.zip
@@ -67,10 +67,12 @@ package=OpenDesign.zip
 
 ## Windows 11 x64 隔离升级验收
 
-签名、私有草稿、公开和固定标签更新源各自送批。Windows 演练作业只在临时检出中写入 `1.0.0-beta.999`。该版本只供隔离演练，发布计划和更新清单工具都会拒绝它。保留基包和目标 Setup 的审核记录、SHA-256 和时间戳。先用隔离基包，再从干净快照用本批私有草稿复验。
+签名、私有草稿、公开和固定标签更新源各自送批。Windows 两个签名任务串行运行，每次登录前等到下一个 30 秒 TOTP 窗口。界面验收时安装 `1.0.0-beta.999`，用同轮的 `1.0.0-beta.1000` 作为升级目标。发布计划和更新清单工具均拒绝这两个版本。保留基包和目标 Setup 的审核记录、SHA-256 和时间戳。先用隔离基包，再从干净快照用本批私有草稿复验。
+
+以下命令单独验证升级助手，目标固定为 .999，须从低于 .999 的版本开始。界面升级另行验收。
 
 1. 使用带快照的一次性标准用户虚拟机，准备好匹配版本的代码、Node、OpenSSL、依赖和两个已验签安装包。先跑 `pnpm typecheck`。确认本地信任链可离线验证。断开所有非回环网络，整个过程不要恢复网络。安装包含事务式 Setup 的低版本 Beta，退出应用。不要使用个人资料。
-2. 在 PowerShell 中将 `$base` 设为已装的完整 Beta 版本，`$setup` 指向演练 Setup，`$sha` 为审批记录中该文件的小写 SHA-256。执行以下两步。第一步只确认助手已启动。等应用重新出现后再运行第二步，保留输出。
+2. 在 PowerShell 中将 `$base` 设为已装的完整 Beta 版本，`$setup` 指向 .999 演练 Setup，`$sha` 为审批记录中该文件的小写 SHA-256。执行以下两步。第一步只确认助手已启动。等应用重新出现后再运行第二步，保留输出。
 
 ```powershell
 node apps/desktop/tests/update-windows.mjs --isolated-vm stage $base $setup $sha

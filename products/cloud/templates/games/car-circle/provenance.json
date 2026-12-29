@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "car-circle",
+    "title": "Car Circle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "608fc0d7dd8de3ddebebc7f27a905b91f6ccfce6a88bd4333abaa58067fadc20"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d9c464ad61e240d8a29a0f8d1292436a1172163fa522b1e7ec7fd09a5ccf9e60"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "836d25aba3202ef1eac78aa1e97ee03fc6c7b72972e3199d09db5aabee8ee662"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "02544ff206a66793b5e8668a2693747ea972b0fa967074a6f8bf12abf60127d4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8c7b221984a267616a2ecede4f8d3aee2e31fa3dc2c331e1158d3458d64e2af0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6246d4f40548b950112c44176019d92cebf9e768ed033686e2d1188d8f1980e3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f210fb6830853d3e511e001470c1d7d22bcf7a86454baafec4a7b8508852a363"
+    }
+  ]
+}

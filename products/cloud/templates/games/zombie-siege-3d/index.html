@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b25">
+  <title>Zombie Siege 3D</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="app" aria-label="Zombie Siege 3D">
+    <canvas id="scene" aria-label="3D outpost battlefield"></canvas>
+    <div id="atmosphere" aria-hidden="true"></div>
+    <div id="world-ui" aria-hidden="true"></div>
+
+    <div class="callsign" id="callsign">
+      <i class="signal-mark" aria-hidden="true"></i>
+      <div><b>OUTPOST RELAY</b><small>EMERGENCY BROADCAST</small></div>
+    </div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <p class="mission-tag"><i></i> SIEGE RESPONSE</p>
+        <h1 id="game-title">ZOMBIE<br><span>SIEGE</span><em>3D</em></h1>
+        <p class="title-copy">The dead are closing in. Keep the relay alive.</p>
+        <label class="stage-field" for="stage"><span>OPERATION</span>
+          <select id="stage" aria-label="Select operation"></select>
+        </label>
+        <p id="stage-note" class="stage-note"></p>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true"></span></button>
+        <div class="title-footer"><span>Drag to move <i></i> Aim is automatic</span><button id="title-sound" class="quiet" type="button" aria-pressed="true">SOUND ON</button></div>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Battle status" hidden>
+      <div class="hud-top">
+        <div class="readout">
+          <div class="readout-caption"><span>RELAY INTEGRITY</span><strong id="integrity">100%</strong></div>
+          <div class="integrity-track"><div id="health-fill"></div></div>
+          <div class="readout-facts"><span id="wave">WAVE 0 / 3</span><span><i class="scrap-icon"></i><b id="scrap">30</b> SCRAP</span></div>
+        </div>
+        <button id="pause" class="pause" type="button" aria-label="Pause battle"><i></i><i></i></button>
+      </div>
+      <div id="signal" class="signal" aria-live="polite"></div>
+      <div class="hud-bottom">
+        <div class="mission-info">
+          <div id="score" class="score">000000</div>
+          <div id="mission" class="mission-name"></div>
+          <p id="hint">Drag to move · Stand on a pad to build</p>
+        </div>
+        <button id="pulse" type="button" class="pulse" aria-label="Discharge pulse" disabled>
+          <i aria-hidden="true"></i><b>PULSE</b><span id="charge">45%</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="modal" class="modal" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <p id="modal-label" class="mission-tag"><i></i> OUTPOST RELAY</p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <div id="result-stats" class="result-stats" hidden>
+          <div><b id="final-score"></b><span>SCORE</span></div>
+          <div><b id="final-kills"></b><span>ELIMINATED</span></div>
+          <div><b id="final-core"></b><span>INTEGRITY</span></div>
+        </div>
+        <button id="modal-primary" class="primary" type="button"><b></b><span aria-hidden="true"></span></button>
+        <div class="modal-actions">
+          <button id="modal-restart" class="quiet" type="button">RESTART</button>
+          <button id="modal-title-back" class="quiet" type="button">OPERATIONS</button>
+          <button id="modal-sound" class="quiet" type="button" aria-pressed="true">SOUND ON</button>
+        </div>
+      </div>
+    </section>
+    <div id="notice" role="status" hidden></div>
+  </main>
+</body>
+</html>

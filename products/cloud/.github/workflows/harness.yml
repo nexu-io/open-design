@@ -1,0 +1,64 @@
+name: Harness
+
+on:
+  pull_request:
+    branches: [main, pilot/mfe]
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Keep source, config, instruction files and mixed diffs in scope.
+    paths-ignore:
+      - 'README.md'
+      - 'README.zh-CN.md'
+      - 'README.REVERSE-ENGINEERING.md'
+      - 'docs/README.md'
+      - 'docs/README.zh-CN.md'
+      - 'docs/README.ja.md'
+      - 'templates/games/**/cover.webp'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  harness-gates:
+    if: github.event.pull_request.draft != true
+    # Fork PRs use GitHub-hosted runners and still require repository approval for all external contributors.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install public verification tools from the root lockfile
+        run: |
+          gate_dir=$(mktemp -d)
+          node --input-type=module - "$gate_dir" <<'JS'
+          import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const directory = process.argv[2];
+          const { devDependencies } = JSON.parse(readFileSync('package.json', 'utf8'));
+          // Knip loads the repository's build, test and database configuration.
+          const names = [
+            '@opendesignai/harness', 'jscpd', 'knip', 'oxlint', 'vite', 'vitest', '@vitejs/plugin-react',
+            '@tailwindcss/vite', 'esbuild', 'drizzle-kit',
+          ];
+          const tools = Object.fromEntries(names.map(name => [name, devDependencies[name]]));
+          const manifest = { name: 'opengame-harness-gates', version: '0.0.0', private: true, devDependencies: tools };
+          writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest));
+          copyFileSync('package-lock.json', join(directory, 'package-lock.json'));
+          JS
+          (cd "$gate_dir" && npm ci --ignore-scripts --no-audit --no-fund)
+          mv "$gate_dir/node_modules" node_modules
+      - name: Verify against the PR baseline
+        run: |
+          base=$(git rev-parse HEAD^1)
+          npm run verify -- --ci --base "$base"

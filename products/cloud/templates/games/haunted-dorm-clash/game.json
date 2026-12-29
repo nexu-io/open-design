@@ -1,0 +1,90 @@
+{
+  "id": "haunted-dorm-clash",
+  "title": "Haunted Dorm Clash",
+  "description": "Dash into an empty dorm room, hop into bed to farm coins, reinforce your steel door, and build rapid-fire turrets before the prowling ghost breaks in.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to run into a dorm room and climb into bed, then tap empty floor tiles to construct and upgrade doors, generators, and turrets.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "猛鬼大作战",
+      "description": "超上头躺平发育宿舍塔防：开局狂奔进宿舍躺床发育、疯狂升级铁门与满屋炮塔，硬扛猛鬼猛砸宿舍门反杀通关！",
+      "controls": "拖动控制角色进入宿舍上床睡觉赚金币，点击房间空地建造并升级炮塔、大门与发电装置。"
+    },
+    "ja": {
+      "title": "猛鬼大作戦",
+      "description": "空の寮室に駆け込み、ベッドに飛び乗ってコインを集め、鋼鉄製のドアを強化し、猛鬼が侵入する前に速射砲塔を建設しよう。",
+      "controls": "ドラッグして寮の部屋に入り、ベッドに登ってゴールドを稼ぎましょう。部屋の空いた場所をタップして、ドアや発電装置、砲塔を建設・アップグレードしてください。"
+    },
+    "ko": {
+      "title": "맹귀대작전",
+      "description": "텅 빈 기숙사에 뛰어들어 침대에 누워 코인을 모으고, 강철문을 강화하며, 귀신이 침입하기 전에 연사포탑을 설치하세요.",
+      "controls": "컨트롤 캐릭터를 드래그하여 기숙사에 들어가 침대에 올라가서 골드를 벌어보세요. 방의 빈 바닥 타일을 탭하여 문, 발전기, 타워를 건설하고 업그레이드할 수 있습니다."
+    },
+    "de": {
+      "title": "Geisterkampf",
+      "description": "Stürmen Sie in ein leeres Studentenzimmer, springen Sie ins Bett, um Münzen zu sammeln, verstärken Sie Ihre Stahltür und bauen Sie Schnellfeuertürme, bevor das umherstreifende Gespenst einbricht.",
+      "controls": "Ziehen Sie den Kontrollcharakter in ein Schlafzimmer und lassen Sie ihn ins Bett gehen, um Goldmünzen zu verdienen. Tippen Sie anschließend auf leere Bodenfliesen, um Türen, Generatoren und Türme zu bauen und zu upgraden."
+    },
+    "fr": {
+      "title": "Bataille des Fantômes Féroces",
+      "description": "Foncez dans une chambre d’étudiants vide, montez au lit pour collecter des pièces, renforcez votre porte en acier et construisez des tourelles à tir rapide avant que le fantôme rôdeur ne pénètre à l’intérieur.",
+      "controls": "Faites glisser le personnage pour entrer dans une chambre et monter dans le lit afin de gagner des pièces d’or. Cliquez ensuite sur les zones vides du sol pour construire et améliorer les portes, les générateurs et les tourelles."
+    },
+    "ru": {
+      "title": "Битва с привидениями",
+      "description": "Ворвитесь в пустую общежитие, заберитесь в кровать, чтобы собрать монеты, укрепите свою стальную дверь и построите скорострельные турели, прежде чем проникший внутрь призрак начнёт атаку.",
+      "controls": "Просто перетащите контролируемого персонажа в общежитие и заставьте его лечь спать, чтобы заработать золото. Затем нажмите на пустые плитки пола, чтобы строить и улучшать двери, генераторы и башни."
+    },
+    "es": {
+      "title": "Gran Batalla de Fantasmas",
+      "description": "Corre hacia un dormitorio vacío, sube a la cama para acumular monedas, refuerza tu puerta de acero y construye torretas de fuego rápido antes de que el fantasma que merodea irrumpa dentro.",
+      "controls": "Arrastra al personaje controlable hasta un dormitorio y mételo en la cama para ganar monedas; luego, toca las baldosas vacías del suelo para construir y mejorar puertas, generadores y torretas."
+    },
+    "pt-br": {
+      "title": "Batalha dos Fantasmas Ferozes",
+      "description": "Corra para um dormitório vazio, suba na cama para coletar moedas, reforce sua porta de aço e construa torres de fogo rápido antes que o fantasma assustador invada.",
+      "controls": "Arraste o controle para levar o personagem até um dormitório e subir na cama para ganhar moedas; toque nas áreas vazias do chão para construir e aprimorar portas, geradores e torres de defesa."
+    },
+    "it": {
+      "title": "Battaglia dei Fantasmi Feroci",
+      "description": "Corri in una stanza del dormitorio vuota, salta a letto per raccogliere le monete, rafforza la tua porta di acciaio e costruisci torrette a fuoco rapido prima che lo spettro in agguato irrompa dentro.",
+      "controls": "Trascina il personaggio nel dormitorio e fai salire lui sul letto per guadagnare monete; poi tocca le piastrelle vuote sul pavimento per costruire e migliorare porte, generatori e torrette."
+    },
+    "tr": {
+      "title": "Korkunç Hayaletler Savaşı",
+      "description": "Boş bir yurt odasına daldırın, madeni paralar toplamak için yatağa atlayın, çelik kapınızı güçlendirin ve dolaşan hayalet içeri girmeden önce hızlı ateşli taretler inşa edin.",
+      "controls": "Bir yurt odasına girmek için kontrol karakterini sürükleyin ve yatağa çıkın; ardından boş zemin karolarına tıklayarak kapıları, jeneratörleri ve taretleri inşa edip geliştirin."
+    }
+  },
+  "genreId": "horror",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-horror",
+    "mechanic-roguelike-td",
+    "mechanic-runner-parkour",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

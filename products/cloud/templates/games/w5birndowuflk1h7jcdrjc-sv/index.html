@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a18">
+  <title>Weird Illusion</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="app" data-phase="ready">
+    <canvas id="field" aria-label="Light drawing canvas"></canvas>
+    <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <header class="mast">
+      <span class="mark" aria-hidden="true"></span>
+      <span>WEIRD ILLUSION</span>
+    </header>
+
+    <section id="title" class="screen" aria-labelledby="game-title">
+      <div class="hero">
+        <h1 id="game-title">Weird<br><em>Illusion</em></h1>
+        <p>Drag to reveal the illusion.</p>
+      </div>
+      <div class="launch">
+        <div class="selection">
+          <label for="stage">LIGHT FIELD</label>
+          <div class="picker">
+            <button class="step" id="previous" aria-label="Previous stage"><i></i></button>
+            <select id="stage"></select>
+            <button class="step forward" id="next" aria-label="Next stage"><i></i></button>
+          </div>
+          <p id="stage-note"></p>
+        </div>
+        <button class="primary" id="play">Play <span class="play-icon" aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <aside id="hud" hidden aria-label="Drawing controls">
+      <div class="readout">
+        <div><span>LIGHT FIELD</span><strong id="active-stage"></strong></div>
+        <div><span>RESONANCE</span><strong id="score">0</strong></div>
+      </div>
+      <p id="hint">Drag to reveal the illusion.</p>
+      <div class="tools">
+        <button id="fields">Fields</button>
+        <button id="pause">Pause</button>
+      </div>
+    </aside>
+
+    <button id="sound" class="utility" aria-pressed="false">Sound off</button>
+
+    <section id="paused" class="veil" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="dialog">
+        <h2 id="pause-title">Paused</h2>
+        <button id="resume" class="primary">Resume</button>
+        <button id="restart">Clear &amp; restart</button>
+        <button id="pause-fields">Choose a field</button>
+      </div>
+    </section>
+
+    <div id="loading" class="notice" role="status" hidden>Preparing the light field…</div>
+    <div id="fallback" class="notice" role="status" hidden>Backdrop unavailable. Drawing is ready.</div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "fire-water-duo",
+    "title": "Fire & Water Duo"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "25fe4528e273309dfae52af9d3c1d415f42179d04bd79ff36a67db6dc8d46e72"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9083d56cdb90507dee61035f1371d4ed52e9fa1e13a5c614dbe5ab2a8b52dda8"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f32a7eeffa047fffc3f23bf52a93bd4da98e5e1d50aba0edec41ea06801cbb89"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53bb0b0e91e10bc0f22c0182599ff116ae17b9d52bd27d88ef6bc64ebcfec17d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d2dd1f0e268f103a94afd4630da9d2589d3d91f8f55f65e419d8b1f295bdd091"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "add503e019e60179e58f6d1fb9897fdeadc10a25d0c85e53294781a7e6d12c7a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a9713b65622716ab37787130491ab4fb5fb180bdd158547fe916f84c41c0313"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "663ce87cec6f164765af56530d8fd5150cd28eb158841063ec07b06d28b94839"
+    }
+  ]
+}

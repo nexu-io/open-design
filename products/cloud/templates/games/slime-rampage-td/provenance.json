@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "slime-rampage-td",
+    "title": "Slime Rampage"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "32cb1161f52175630eefbbe5eaddf4fbbc611a34dec3ddceff97764ab04b72eb"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af6699ebce45d230081f9a6f10bd9238df4eeae44388d5e4b3065b231542c8d2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d8cbcc24ab9b735d27ce88982683fa627690b3a6474bc3e76a46cf120b1fab36"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7cefc33c46572e6e13d4208b910a8fc5a4b57c4bb72b9fd5183a0a25f07fe830"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ddf963697b41550057fc8e329bc72f7b889fae08ba60573b9e41d99b6fe0dc0f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "adeb6d67c6ad9dbc46e96427f4e1f2f4bfd63e93aea093a71c7d0268b3e7db2e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a1306d325248102f8bb5297f5f93733c099eec4dc3a1d11fa61f34420687d986"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "41b167aa24b360892e2ad1ac6ed9731fd5ff336fc0ef46e867cd113605428576"
+    }
+  ]
+}

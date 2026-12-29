@@ -1,0 +1,81 @@
+{
+  "id": "endless-roll-ball",
+  "title": "Endless Roll Ball",
+  "description": "Keep a speeding neon sphere rolling across winding narrow tracks—switch lanes cleanly and leap gaps at full momentum.",
+  "genre": "platformer",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to change direction or jump across breaks in the track while staying on course.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "不停歇的滚球",
+      "description": "节奏感拉满的极限滚球：控制高速奔腾的小球沿曲折悬空轨道不断前行，精准拐弯跳跃绝不停歇！",
+      "controls": "点击屏幕切换滚球前进方向或起跳越过断层，切勿跌落赛道。"
+    },
+    "ja": {
+      "title": "エンドレス・ロールボール",
+      "description": "光るエネルギー弾を止まることなく撃ち続け、迫りくるネオン数字ブロックや狭路を突破する爽快ノンストップ・アーケード！",
+      "controls": "タップやドラッグで狙い・進行方向を切り替え、連鎖バウンドで最高スコアを狙おう。"
+    },
+    "ko": {
+      "title": "엔드리스 롤링 볼",
+      "description": "멈추지 않는 네온 에너지 볼을 날려 숫자 블록과 트랙을 쉼 없이 돌파하는 쾌감 무한 아케이드!",
+      "controls": "탭하거나 드래그해 각도와 방향을 조준하며 끊임없는 연쇄 바운드 콤보를 만드세요."
+    },
+    "es": {
+      "title": "Bola Rodante Infinita",
+      "description": "Mantén tus esferas de neón en movimiento imparable por circuitos y bloques numerados para encadenar combos infinitos.",
+      "controls": "Toca o arrastra para apuntar, cambiar de dirección y lograr rebotes precisos sin parar."
+    },
+    "fr": {
+      "title": "Balle Incessante Néon",
+      "description": "Maintenez vos sphères lumineuses en plein élan sur des parcours étroits et des blocs néon pour enchaîner les rebonds sans fin.",
+      "controls": "Touchez ou glissez pour viser, changer de trajectoire et multiplier les ricochets."
+    },
+    "de": {
+      "title": "Endlos-Rollball",
+      "description": "Halte leuchtende Energiekugeln auf schmalen Neonbahnen und gegen fallende Zahlenblöcke im Schwung – präzises Zielen garantiert endlose Kombos.",
+      "controls": "Ziehe oder tippe zum Zielen, Spurwechseln und Auslösen langer Abprall-Ketten für hohe Punktestände."
+    },
+    "pt-br": {
+      "title": "Bola Rolante Infinita",
+      "description": "Mantenha esferas néon em movimento imparável por trilhas e blocos numerados para encadear combos sem fim.",
+      "controls": "Toque ou arraste para mirar, mudar de direção e engatar ricochetes em sequência."
+    },
+    "ru": {
+      "title": "Бесконечный Неоновый Шар",
+      "description": "Удерживайте стремительные неоновые шары в безостановочном движении, круша преграды и собирая бесконечные серии рикошетов.",
+      "controls": "Нажимайте или тяните для прицеливания и смены траектории ради длинных комбо."
+    },
+    "it": {
+      "title": "Sfera Infinita Neon",
+      "description": "Tieni inarrestabili sfere neon in movimento tra piste sospese e blocchi numerati per serie infinite di rimbalzi.",
+      "controls": "Tocca o trascina per mirare, cambiare direzione e innescare lunghi rimbalzi a catena."
+    },
+    "tr": {
+      "title": "Sonsuz Yuvarlanan Top",
+      "description": "Hızlı neon küreleri dar yollar ve numaralı bloklar boyunca durmadan yönlendirip kesintisiz kombolar kurun.",
+      "controls": "Nişan almak, yön değiştirmek ve uzun sekme zincirleri kurmak için dokunun veya sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-parking-sort",
+    "mechanic-runner-parkour",
+    "mechanic-sports-ball",
+    "format-2d"
+  ],
+  "genreId": "platformer"
+}

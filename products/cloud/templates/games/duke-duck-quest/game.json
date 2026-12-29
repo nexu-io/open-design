@@ -1,0 +1,86 @@
+{
+  "id": "duke-duck-quest",
+  "title": "Duke Duck Adventure",
+  "description": "Waddle, jump, and dash across charming retro side-scrolling stages as Duke the fearless duck—stomp quirky foes, dodge spikes, and claim sparkling treasure.",
+  "genre": "platformer",
+  "style": "pixel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use left/right movement and jump buttons (or arrow keys / spacebar) to navigate platforms and defeat enemies.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "鸭子杜克大冒险",
+      "description": "复古横版动作闯关鸭子杜克大冒险：操控勇敢的杜克小鸭跳跃踩怪、跨越险峻平台与尖刺机关，通关寻宝乐趣无穷！",
+      "controls": "使用屏幕方向键与跳跃键（或键盘方向键/空格）控制鸭子杜克跑跳踩怪通关。"
+    },
+    "ja": {
+      "title": "アヒルのデュークの大冒険",
+      "description": "恐れを知らないアヒルのデュークとして、魅力的なレトロスタイルの横スクロールステージをワドル歩き、ジャンプし、ダッシュして進んでいきましょう。変わった敵を踏みつけ、尖った障害物を避けながら、キラキラと輝く宝を手に入れましょう。",
+      "controls": "左右移動キーとジャンプキー（または矢印キー／スペースバー）を使ってプラットフォームを移動し、敵を倒して進めていきましょう。"
+    },
+    "ko": {
+      "title": "오리 덕의 대모험",
+      "description": "무모한 오리 더크가 되어 매력적인 레트로 스크롤 액션 스테이지들을 걸어다니고, 뛰어오르며 질주해 보세요. 기이한 적들을 밟고, 가시들을 피하며 반짝이는 보물을 찾아나서세요!",
+      "controls": "왼쪽/오른쪽 이동 키와 점프 키(또는 방향키/스페이스바)를 사용하여 플랫폼을 이동하고 적을 물리치세요."
+    },
+    "de": {
+      "title": "Abenteuer mit Herzog Ente",
+      "description": "Watschelnd, springend und schießend bewältige du auf den charmanten, retro-inspirierten Side-Scrolling-Ebenen als der furchtlose Ente Duke: Trample auf seltsame Gegner, weiche spitzen Hindernissen aus und erbelebe funkelnde Schätze.",
+      "controls": "Verwenden Sie die Pfeiltasten nach links/rechts sowie die Sprungtaste (oder die Pfeiltasten/Leertaste), um sich auf den Plattformen zu bewegen und Gegner zu besiegen."
+    },
+    "fr": {
+      "title": "Les aventures du duc Canard",
+      "description": "Marchez, sautez et foncez à travers des niveaux rétro en scrolling horizontal avec le courageux canard Duke : écrasez des ennemis bizarres, esquivez les épines acérées et réclamez des trésors scintillants !",
+      "controls": "Utilisez les touches de déplacement vers la gauche/droite et la touche de saut (ou les touches directionnelles / espace) pour vous déplacer sur les plateformes et vaincre vos ennemis."
+    },
+    "ru": {
+      "title": "Приключения герцога Утки",
+      "description": "Ходите, прыгайте и мчитесь по очаровательным ретро-уровням в стиле бокового скроллинга вместе с бесстрашным утком по имени Дюк! Раздавляйте необычных врагов, избегайте острых препятствий и добирайтесь до блестящих сокровищ.",
+      "controls": "Используйте клавиши для движения влево/вправо и прыжков (или стрелки/пробел) для перемещения по платформам и победы над врагами."
+    },
+    "es": {
+      "title": "El duque Pato de aventuras",
+      "description": "Camina, salta y corre a través de encantadores escenarios de desplazamiento lateral al estilo retro junto a Duke, el pato valiente: pisa sobre enemigos extraños, esquiva los pinchos y consigue tesoros brillantes.",
+      "controls": "Utiliza los botones de desplazamiento hacia la izquierda/derecha y de salto (o las teclas de flecha / barra espaciadora) para moverse por las plataformas y derrotar a los enemigos."
+    },
+    "pt-br": {
+      "title": "As aventuras do duque Pato",
+      "description": "Ande, salte e corra pelas encantadoras fases em estilo retrô de rolagem lateral com o destemido Pato Duke: esmague inimigos estranhos, desvie de espinhos afiados e conquiste tesouros cintilantes!",
+      "controls": "Use as teclas de movimento esquerda/direita e as teclas de salto (ou as teclas de seta / barra de espaço) para navegar pelas plataformas e derrotar os inimigos."
+    },
+    "it": {
+      "title": "Le avventure del duca Papero",
+      "description": "Cammina, salta e corri attraverso affascinanti livelli in stile retro a scorrimento orizzontale con il coraggioso anatroccolo Duke: calpesta i nemici strani, schiva le spine acuminate e raccogli tesori scintillanti!",
+      "controls": "Utilizza i tasti di movimento sinistro/destra e di salto (o i tasti direzionali/spazio) per muoverti sulle piattaforme e sconfiggere i nemici."
+    },
+    "tr": {
+      "title": "Ördek Dükün Macerası",
+      "description": "Cesur ördek Duke olarak büyüleyici retro yatay kaydırma tarzı bölümlerde yürüyün, zıplayın ve hızla ilerleyin; tuhaf düşmanları ezip geçin, dikenlerden kaçının ve parlayan hazineleri ele geçirin!",
+      "controls": "Platformlar arasında hareket etmek ve düşmanları yenmek için sol/sağ hareket ve zıplama tuşlarını (veya yön tuşlarını/boşluk tuşunu) kullanın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-pixel",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

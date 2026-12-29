@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142b28">
+  <title>Boba Tea Adventure</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" data-phase="ready">
+    <div class="stage">
+      <canvas width="1280" height="720" aria-label="Jade tea house and jumping barista. Select a ticket, match its ingredients, and serve."></canvas>
+      <div class="title screen" id="title-screen">
+        <div class="wordmark"><span class="brand-mark" aria-hidden="true"></span> THE JADE TEA HOUSE</div>
+        <div class="intro">
+          <h1>Boba Tea<br><em>Adventure</em></h1>
+          <p class="subtitle" lang="zh-CN">奶茶大冒险</p>
+          <p class="pitch">Hop between stations, mix the perfect cup, and keep the orders flowing.</p>
+          <div class="launch">
+            <button class="primary" id="play">Play <span aria-hidden="true">›</span></button>
+            <label class="stage-select"><span>SHOP STAGE</span><select id="level" aria-label="Shop stage"></select></label>
+          </div>
+          <p class="stage-note" id="stage-note"></p>
+        </div>
+      </div>
+
+      <div class="hud" id="hud" hidden>
+        <div class="shift"><span class="brand-mark" aria-hidden="true"></span><div><small id="stage-number"></small><strong id="stage-name"></strong></div></div>
+        <div class="metrics">
+          <div><small>TIME</small><strong id="time"></strong></div>
+          <div><small>SERVED</small><strong id="served"></strong></div>
+          <div><small>SCORE</small><strong id="score"></strong></div>
+          <div class="strike-metric"><small>STRIKES</small><strong id="strikes" aria-label="Strikes"></strong></div>
+        </div>
+        <div class="hud-actions">
+          <button id="pause" aria-label="Pause" title="Pause (Escape)"><span class="pause-icon" aria-hidden="true"></span></button>
+          <button id="sound" aria-label="Mute sound" title="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+        </div>
+      </div>
+
+      <div class="modal screen" id="modal" hidden>
+        <section class="receipt" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <p class="receipt-label" id="modal-label"></p>
+          <h2 id="modal-title"></h2>
+          <p class="receipt-detail" id="modal-detail"></p>
+          <div class="receipt-actions">
+            <button class="primary" id="continue"></button>
+            <button class="secondary" id="menu">Shop menu</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="console" id="console" aria-label="Drink orders and stations" hidden>
+      <div class="orders">
+        <div class="orders-heading"><h2>ORDER RAIL</h2><span>Tap a ticket to switch orders</span></div>
+        <div class="tickets" id="tickets"></div>
+      </div>
+      <div class="counter-controls">
+        <p class="cup-status" id="cup-status"></p>
+        <div class="station-buttons" id="station-buttons"></div>
+      </div>
+    </section>
+    <p class="sr-only" id="announcement" role="status"></p>
+  </main>
+</body>
+</html>

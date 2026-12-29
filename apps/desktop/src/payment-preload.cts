@@ -55,12 +55,14 @@ if (window === window.top) {
   window.navigation.addEventListener("navigate", event => {
     if (!event.isTrusted || !event.cancelable || event.downloadRequest !== null || event.formData) return;
     const destination = new URL(event.destination.url);
-    if (destination.protocol !== "https:") return;
+    const same = destination.origin === window.location?.origin;
+    if (destination.protocol !== "https:" && !same) return;
     // Stop same-tab file links before beforeunload. The main process still
     // decides which Studio destinations can leave the editor.
-    const file = (destination.hostname === "apps.open-design.ai" || destination.hostname === "open-design.ai") &&
+    const file = (same || destination.hostname === "apps.open-design.ai" || destination.hostname === "open-design.ai") &&
       /^\/(?:studio\/)?api\/projects\/[^/]+\/(?:raw|powered)(?:\/|$)/.test(destination.pathname);
     if (!file) {
+      if (same && destination.hostname !== "open-design.ai") return;
       if (destination.hostname === "apps.open-design.ai") return;
       if (destination.hostname === "open-design.ai" &&
           /^\/(?:studio(?:\/|$)|(?:[^/]+\/)?pricing\/?$)/i.test(destination.pathname)) return;

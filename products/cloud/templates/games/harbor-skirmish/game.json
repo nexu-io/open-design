@@ -1,0 +1,82 @@
+{
+  "id": "harbor-skirmish",
+  "title": "Harbor Skirmish",
+  "description": "A hand-drawn 3D first-person shooter on a tiny curved island. Run, double jump, slide, dash and grapple across Seabreeze Harbor while you fend off the rabbit invasion.",
+  "genre": "shooter",
+  "style": "3d",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "WASD move · mouse look · click fire · Space jump / double jump · Shift dash · Ctrl / C slide · E grapple · Esc pause · touch controls on phones",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-23T00:00:00.000Z",
+  "updatedAt": "2026-11-23T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "海港突击",
+      "description": "手绘风 3D 第一人称射击，战场是一座弯曲的小岛。跑酷、二段跳、滑铲、冲刺、钩索全都有，守住海风港，打退兔子大军。",
+      "controls": "WASD 移动 · 鼠标转视角 · 点击射击 · 空格跳跃 / 二段跳 · Shift 冲刺 · Ctrl / C 滑铲 · E 钩索 · Esc 暂停 · 手机支持触屏操作"
+    },
+    "ja": {
+      "title": "港の小競り合い",
+      "description": "小さな曲面の島を舞台にした手描き風3D FPS。港を走り、二段ジャンプ、スライド、ダッシュ、グラップルでウサギの侵略を防ごう。",
+      "controls": "WASD 移動、マウス視点、クリック射撃、Space ジャンプ／二段ジャンプ、Shift ダッシュ、Ctrl／C スライド、E グラップル、Esc 一時停止。スマートフォンはタッチ操作。"
+    },
+    "ko": {
+      "title": "항구 전투",
+      "description": "작고 굽은 섬의 손그림풍 3D FPS입니다. 항구를 달리고 이중 점프, 슬라이드, 대시와 그래플로 토끼의 침략을 막으세요.",
+      "controls": "WASD 이동, 마우스 시점, 클릭 사격, Space 점프/이중 점프, Shift 대시, Ctrl/C 슬라이드, E 그래플, Esc 일시 정지. 휴대폰은 터치 조작."
+    },
+    "de": {
+      "title": "Hafengefecht",
+      "description": "Ein gezeichnet wirkender 3D-Ego-Shooter auf einer kleinen gekrümmten Insel. Renne, springe doppelt, rutsche und nutze Dash und Greifhaken gegen die Kanincheninvasion.",
+      "controls": "WASD bewegen, Maus umsehen, Klick schießen, Space springen/doppelt springen, Shift Dash, Ctrl/C rutschen, E Greifhaken, Esc Pause. Touch auf Mobilgeräten."
+    },
+    "fr": {
+      "title": "Escarmouche au port",
+      "description": "Un FPS 3D dessiné sur une petite île courbe. Courez, double-sautez, glissez et utilisez dash et grappin au port pour repousser les lapins.",
+      "controls": "WASD : déplacement ; souris : vue ; clic : tir ; Space : saut/double saut ; Shift : dash ; Ctrl/C : glissade ; E : grappin ; Esc : pause. Commandes tactiles sur mobile."
+    },
+    "ru": {
+      "title": "Схватка в гавани",
+      "description": "Рисованный 3D-шутер от первого лица на маленьком изогнутом острове. Бегайте, прыгайте дважды, скользите, делайте рывки и используйте крюк против кроликов в гавани.",
+      "controls": "WASD: движение; мышь: обзор; клик: огонь; Space: прыжок/двойной; Shift: рывок; Ctrl/C: скольжение; E: крюк; Esc: пауза. На телефоне — сенсорное управление."
+    },
+    "es": {
+      "title": "Escaramuza en el puerto",
+      "description": "Un FPS 3D dibujado a mano en una pequeña isla curva. Corre, haz doble salto, deslízate y usa impulso y gancho para repeler conejos en el puerto.",
+      "controls": "WASD: mover; ratón: mirar; clic: disparar; Space: salto/doble salto; Shift: impulso; Ctrl/C: deslizar; E: gancho; Esc: pausa. Controles táctiles en móvil."
+    },
+    "pt-br": {
+      "title": "Batalha no porto",
+      "description": "Um FPS 3D desenhado à mão em uma pequena ilha curva. Corra, dê saltos duplos, deslize e use impulso e gancho contra a invasão de coelhos no porto.",
+      "controls": "WASD: mover; mouse: olhar; clique: atirar; Space: salto/duplo; Shift: impulso; Ctrl/C: deslizar; E: gancho; Esc: pausa. Controles por toque no celular."
+    },
+    "it": {
+      "title": "Schermaglia al porto",
+      "description": "Un FPS 3D disegnato a mano su una piccola isola curva. Corri, fai doppi salti, scivola e usa scatto e rampino contro i conigli invasori del porto.",
+      "controls": "WASD: muovi; mouse: guarda; clic: spara; Space: salto/doppio; Shift: scatto; Ctrl/C: scivola; E: rampino; Esc: pausa. Tocco su telefoni."
+    },
+    "tr": {
+      "title": "Liman çatışması",
+      "description": "Küçük, kavisli bir adada elle çizilmiş görünümlü 3D FPS. Limanda koşun, çift zıplayın, kayın, atılın ve kancayla tavşan istilasını durdurun.",
+      "controls": "WASD: hareket; fare: bakış; tık: ateş; Space: zıpla/çift zıpla; Shift: atıl; Ctrl/C: kay; E: kanca; Esc: duraklat. Telefonda dokunmatik kontroller."
+    }
+  },
+  "orientation": "landscape",
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-landscape"
+  ]
+}

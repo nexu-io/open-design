@@ -1,0 +1,87 @@
+{
+  "id": "tofu-princess-jump",
+  "title": "Tofu Princess Jump",
+  "description": "Time crisp one-tap jumps to stack wobbly slices of silky tofu higher and higher beneath an adorable princess—nail center landings for golden combo boosts.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap anywhere to make the princess leap straight onto each incoming tofu block and stack sky-high.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "豆腐公主",
+      "description": "微信爆款魔性一指跳跃豆腐公主：看准左右滑来的嫩豆腐一键起跳稳稳踩正中心，越堆越高解锁可爱公主皮肤！",
+      "controls": "在豆腐块滑入脚下的瞬间点击屏幕起跳稳稳踩住，连续踩中中心触发完美高分。"
+    },
+    "ja": {
+      "title": "豆腐姫",
+      "description": "可愛らしいプリンセスの下で、シルキーな豆腐のスライスをタイミングよく一触でジャンプしてどんどん高く積み上げよう。正確に中央に着地してゴールドコンボを獲得しよう！",
+      "controls": "どこをタップしても、プリンセスが飛び出して次々と現れる豆腐ブロックの上に乗り、高く積み上がっていきます。"
+    },
+    "ko": {
+      "title": "두부 공주",
+      "description": "사랑스러운 공주 아래에서 실키한 두부 조각들을 한 번의 탭으로 점점 더 높이 쌓아 올리세요. 정확한 타이밍으로 중앙에 착지하면 황금 콤보 보너스를 얻을 수 있어요!",
+      "controls": "어디든 탭하면 공주가 다가오는 모든 두부 덩어리 위로 곧바로 뛰어올라 높이 쌓일 거예요."
+    },
+    "de": {
+      "title": "Tofu Prinzessin",
+      "description": "Schnelle, einfache Ein-Tap-Sprünge – stapel die wackelnden Scheiben seidigen Tofus immer höher unter einer niedlichen Prinzessin auf. Lande genau in der Mitte, um goldene Kombinationen zu erzielen!",
+      "controls": "Tippen Sie einfach irgendwo auf dem Bildschirm, damit die Prinzessin direkt auf jedes heranrollende Tofublock springt und sich hoch in die Luft stapelt."
+    },
+    "fr": {
+      "title": "Princesse Tofu",
+      "description": "Des sauts rapides et précis avec un seul tapotement pour empiler des tranches de tofu soyeux de plus en plus hautes sous les yeux d’une adorable princesse… Atterrissez au centre pour maximiser vos points et déverrouiller de nouvelles skins de princesse mignons !",
+      "controls": "Tapotez n’importe où pour faire sauter la princesse juste au moment où un morceau de tofu arrive, afin qu’elle atterrisse dessus et s’empile jusqu’au ciel."
+    },
+    "ru": {
+      "title": "Принцесса Тофу",
+      "description": "Мгновенные прыжки с одного нажатия – чтобы накапливать дрожащие ломтики шелковистого тофу всё выше под очаровательной принцессой; точные приземления в центре для получения дополнительных бонусов в игре!",
+      "controls": "Нажмите в любом месте экрана, чтобы принцесса сразу подпрыгнула и ухватилась за каждый приближающийся кусочек тофу, после чего они сложились бы в высокую стопку."
+    },
+    "es": {
+      "title": "Princesa de Tofu",
+      "description": "Saltos rápidos y sencillos con un solo toque para apilar capas temblorosas de tofu suave cada vez más alto bajo la atenta mirada de una adorable princesa… Aterrizajes precisos en el centro para obtener potentes combos y mejorar tus resultados.",
+      "controls": "Pulse en cualquier lugar para que la princesa salte justo en el momento en que un trozo de tofu llegue a sus pies y se acumule en una pila enorme."
+    },
+    "pt-br": {
+      "title": "Princesa de Tofu",
+      "description": "Time Crisp: com um simples toque, você salta e empilha fatias de tofu macio e suave cada vez mais alto, sob a proteção de uma adorável princesa. Aterrisagens precisas garantem pontos extras e desbloqueiam skins fofas da princesa!",
+      "controls": "Toque em qualquer lugar para fazer a princesa pular diretamente em cada bloco de tofu que se aproximar e acumular-se bem alto no ar."
+    },
+    "it": {
+      "title": "Principessa del Tofu",
+      "description": "Salti veloci e semplici con un solo tocco: accumula fette di tofu setoso sempre più in alto sotto l’adorabile principessa… Atterra perfettamente al centro per ottenere potenziamenti e combinazioni vincenti!",
+      "controls": "Tocca qualsiasi punto dello schermo per far saltare la principessa direttamente su ogni blocco di tofu che le si avvicina, facendola accumulare sempre più in alto."
+    },
+    "tr": {
+      "title": "Tofu Prensesi",
+      "description": "Sevimli bir prensesin altında, ipeksi tofu dilimlerini giderek daha yükseğe taşıyan hızlı ve tek dokunuşlu zıplamalar… Tam isabetle iniş yaparak altın kombinasyonlar elde edin!",
+      "controls": "Prensesin her gelen tofu bloğunun üzerine doğrudan zıplamasını ve gökyüzüne yükselmesini sağlamak için ekranın herhangi bir yerine dokunun."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

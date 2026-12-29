@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#dceae2">
+  <title>300 Relax Puzzles</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main class="shell" id="shell" data-phase="title">
+    <header class="masthead">
+      <span class="monogram" aria-hidden="true"></span>
+      <span>ARROW PUZZLES</span>
+    </header>
+
+    <section id="intro" class="intro">
+      <h1>300 Relax<br><em>Puzzles</em></h1>
+      <p>Follow the arrows. Clear the board.</p>
+    </section>
+
+    <section id="hud" class="hud" hidden aria-label="Stage progress">
+      <div class="hud-top">
+        <div>
+          <p id="stage-number" class="eyebrow"></p>
+          <h2 id="stage-name"></h2>
+        </div>
+        <div class="score">
+          <span class="eyebrow">SCORE</span>
+          <strong id="score">0</strong>
+        </div>
+      </div>
+      <div class="progress">
+        <progress id="progress" value="0" max="1" aria-label="Tiles cleared"></progress>
+        <span id="remaining"></span>
+      </div>
+    </section>
+
+    <div id="board-slot" class="board-slot" tabindex="-1" role="group"
+         aria-label="Puzzle board. Use arrow keys to select a tile, then Enter to clear it.">
+      <section id="outcome" class="outcome" aria-labelledby="outcome-title" tabindex="-1" hidden>
+        <div class="outcome-mark" aria-hidden="true"></div>
+        <p id="outcome-kicker" class="eyebrow"></p>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-detail"></p>
+        <button id="outcome-primary" class="primary" type="button"></button>
+        <div class="outcome-actions">
+          <button type="button" data-action="restart" id="outcome-retry">Restart</button>
+          <button type="button" data-action="title">Stage menu</button>
+        </div>
+      </section>
+    </div>
+
+    <section id="setup" class="setup" aria-label="Game setup">
+      <div class="setup-options">
+        <label class="stage-picker">
+          <span class="eyebrow">STAGE</span>
+          <select id="stage-select" aria-label="Choose a stage"></select>
+        </label>
+        <div class="mode-picker">
+          <span class="eyebrow" id="mode-label">MODE</span>
+          <div class="segmented" role="group" aria-labelledby="mode-label">
+            <button type="button" data-mode="relax" aria-pressed="true">Relax</button>
+            <button type="button" data-mode="focus" aria-pressed="false">Focus</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="primary play" data-action="start">Play</button>
+      <p id="mode-detail">No timer. No move limit.</p>
+    </section>
+
+    <footer id="game-footer" class="game-footer" hidden>
+      <p id="tip">Tap an arrow with a clear path to the edge.</p>
+      <div class="game-actions">
+        <button type="button" data-action="hint">Hint</button>
+        <button type="button" id="audio-toggle" aria-label="Toggle sound" aria-pressed="true">Sound on</button>
+        <button type="button" data-action="pause">Pause</button>
+      </div>
+    </footer>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

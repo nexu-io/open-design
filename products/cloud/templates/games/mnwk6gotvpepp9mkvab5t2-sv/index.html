@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#182f80">
+  <title>Handwriting Recognition</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+  <main class="app" aria-label="Handwriting Recognition">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✎</span><span>Ink Studio</span></div>
+      <button id="pause" class="glass-button" type="button" hidden>Pause</button>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="title-art">
+        <canvas id="demo" aria-hidden="true"></canvas>
+        <span class="art-label">THE LOWERCASE ALPHABET</span>
+        <span class="art-index">a–z</span>
+      </div>
+      <div class="title-card">
+        <h1 id="title">Handwriting<br>Recognition</h1>
+        <p>Trace the alphabet. Then write in your own handwriting.</p>
+        <div class="selectors">
+          <label>Mode<select id="mode"><option value="train">Train</option><option value="write">Write</option></select></label>
+          <label>Lesson<select id="stage"></select></label>
+        </div>
+        <button class="primary play" id="play" type="button">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="workspace" class="workspace" aria-label="Writing studio" hidden>
+      <nav class="mode-switch" aria-label="Mode">
+        <button id="train" type="button" aria-pressed="true">Train</button>
+        <button id="write" type="button" aria-pressed="false">Write</button>
+      </nav>
+
+      <section id="train-panel" class="studio-panel" aria-labelledby="lesson">
+        <div class="lesson-heading">
+          <div><p class="eyebrow" id="chapter"></p><h2 id="lesson"></h2></div>
+          <div class="score"><span id="score">0</span><small>POINTS</small></div>
+        </div>
+        <ol id="letters" class="letters" aria-label="Lesson progress"></ol>
+        <div class="paper drawing">
+          <span class="paper-label" id="drawing-label"></span>
+          <canvas id="drawing" aria-label="Drawing pad. Trace the current letter by dragging on the pad."></canvas>
+        </div>
+        <p id="hint" class="hint" aria-live="polite"></p>
+        <div class="actions">
+          <button class="quiet" id="clear" type="button">Clear</button>
+          <button class="quiet" id="skip" type="button">Skip</button>
+          <button class="primary" id="save" type="button">Save letter <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+
+      <section id="write-panel" class="studio-panel" aria-labelledby="write-heading" hidden>
+        <div class="lesson-heading">
+          <div><p class="eyebrow" id="learned"></p><h2 id="write-heading">Make it yours</h2></div>
+        </div>
+        <label class="text-label" for="writing">Your text</label>
+        <textarea id="writing" rows="2" maxlength="120" placeholder="Type a few words…" spellcheck="false"></textarea>
+        <div class="paper output" id="output-scroll" tabindex="0" aria-label="Handwritten preview">
+          <canvas id="output" aria-hidden="true"></canvas>
+          <p id="output-empty"></p>
+        </div>
+        <p class="hint" id="output-hint">Only trained letters appear in the preview.</p>
+      </section>
+
+      <footer class="studio-footer">
+        <button id="home" class="glass-button" type="button">Lessons</button>
+        <button id="settings" class="glass-button" type="button">Ink settings</button>
+      </footer>
+    </section>
+
+    <dialog id="overlay" aria-labelledby="overlay-heading">
+      <form method="dialog" class="overlay-card">
+        <h2 id="overlay-heading"></h2>
+        <p id="overlay-copy"></p>
+        <div id="tools" class="tools" hidden>
+          <label for="ink">Ink color</label><input id="ink" type="color">
+          <label for="paper">Paper color</label><input id="paper" type="color">
+          <label for="strokeWidth">Stroke width</label><input id="strokeWidth" type="range">
+          <label for="letterSize">Letter size</label><input id="letterSize" type="range">
+          <label for="sound">Sound</label><input id="sound" type="checkbox">
+        </div>
+        <div class="overlay-actions">
+          <button id="overlay-secondary" type="button" class="quiet"></button>
+          <button id="overlay-primary" type="button" class="primary"></button>
+        </div>
+      </form>
+    </dialog>
+    <noscript>Enable JavaScript to open your handwriting studio.</noscript>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

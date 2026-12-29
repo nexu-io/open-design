@@ -1,0 +1,205 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #fdf3da;
+  background: #102820;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body, #cabinet {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+#cabinet { position: relative; }
+
+#scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+.screen {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 390px;
+  height: 844px;
+  transform: translate(-50%, -50%) scale(var(--scene-scale, 0));
+  pointer-events: none;
+}
+
+h1, h2, p { margin: 0; }
+
+button, select {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+button:focus-visible, select:focus-visible {
+  outline: 2px solid #fff2bf;
+  outline-offset: 3px;
+}
+
+button:disabled { opacity: .45; cursor: default; }
+
+.eyebrow {
+  color: #dbba79;
+  letter-spacing: .21em;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.title-card {
+  position: absolute;
+  top: 416px;
+  inset-inline: 24px;
+  padding: 26px 25px 24px;
+  border-radius: 32px;
+  text-align: center;
+  background: linear-gradient(165deg, #25453bef, #10271ff5 74%);
+  box-shadow: inset 0 1px #f8e5aa46, 0 18px 45px #070f0c80;
+}
+
+h1 {
+  font-family: ui-serif, Georgia, serif;
+  font-weight: 600;
+  font-size: 61px;
+  line-height: .88;
+  letter-spacing: -.06em;
+  margin: 13px 0;
+  text-shadow: 0 4px 14px #06181399;
+}
+
+h1 em { font-weight: inherit; color: #f5cc79; }
+
+.subtitle, #result-copy { color: #dce3cf; font-size: 14px; }
+
+.stage-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding-left: 13px;
+  text-align: left;
+  border-radius: 12px;
+  background: #0c221b;
+}
+
+.stage-picker label { color: #d1be92; font-size: 12px; font-weight: 650; }
+
+.stage-picker select {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 14px;
+}
+
+.stage-picker option { background: #18362a; }
+
+button {
+  min-height: 46px;
+  padding: 0 13px;
+  border-radius: 12px;
+  background: #234137;
+  font-size: 13px;
+  font-weight: 720;
+}
+
+button:hover:not(:disabled) { filter: brightness(1.15); }
+button:active:not(:disabled) { filter: brightness(.94); }
+
+.primary {
+  width: 100%;
+  height: 54px;
+  margin-top: 12px;
+  color: #332411;
+  background: linear-gradient(#ffedb4, #edc170 51%, #dca14d);
+  box-shadow: inset 0 1px #fff5d7, inset 0 -2px #9b682c, 0 6px 18px #0616116e;
+  font-size: 15px;
+  font-weight: 830;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+}
+
+.scoreboard { position: absolute; top: 88px; inset-inline: 31px; }
+
+.meters {
+  display: grid;
+  grid-template-columns: 1.23fr 1fr .82fr;
+  margin-top: 13px;
+  padding: 12px 0;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #2c5145, #173a30);
+  box-shadow: inset 0 1px #e0d6ab36, 0 6px 18px #091e1755;
+}
+
+.meters > div { padding-left: 15px; }
+.meters > div + div { border-left: 1px solid #e0d6ab24; }
+.meters small { display: block; color: #d4e1ce; font-size: 11px; margin-bottom: 2px; }
+.meters strong { font: 600 24px/1.1 ui-serif, Georgia, serif; font-variant-numeric: tabular-nums; }
+
+.guidance {
+  position: absolute;
+  inset-inline: 26px;
+  top: 719px;
+  text-align: center;
+  font-size: 13px;
+  color: #e1e8d9;
+}
+
+.controls {
+  position: absolute;
+  inset-inline: 31px;
+  bottom: 41px;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 8px;
+}
+
+.modal {
+  display: grid;
+  place-items: center;
+  background: #071811b5;
+  pointer-events: auto;
+}
+
+.result-card {
+  width: 326px;
+  border-radius: 30px;
+  padding: 29px 24px 22px;
+  background: linear-gradient(150deg, #315844, #15332a);
+  box-shadow: inset 0 1px #fae3a45c, 0 16px 55px #071511b5;
+  text-align: center;
+}
+
+.result-card h2 {
+  margin: 10px 0;
+  font: 600 41px/.98 ui-serif, Georgia, serif;
+  letter-spacing: -.045em;
+}
+
+#result-copy { line-height: 1.5; margin-bottom: 12px; }
+
+.result-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.result-actions button { flex: 1; }

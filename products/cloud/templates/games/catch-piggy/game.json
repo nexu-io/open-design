@@ -1,0 +1,87 @@
+{
+  "id": "catch-piggy",
+  "title": "Catch Piggy: Toy Pile Match",
+  "description": "A physics heap of plump pink piggies, teddy bears and colorful toys tumbles across the screen — snatch matching triples before the clock runs dry.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap toys and piggies into your 7-slot tray to match triples. Hit Freeze, Auto-Match, or Pop-Out when the tray fills up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-24T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "抓小猪：全堆里揪三只",
+      "description": "一整堆软萌小猪屁股、泰迪熊和玩具咕噜咕噜滚满屏幕！眼疾手快翻出三个一模一样的凑对消掉，倒计时嘀嗒作响，越抓越上头。",
+      "controls": "点击画面里露出的小猪或玩具放进底部 7 格托盘，集齐 3 个自动消除；危机时刻点「冰冻」「凑齐」「移出」极限救命！"
+    },
+    "ja": {
+      "title": "小豚を捕まえよう：山の中から3匹を見つけ出せ",
+      "description": "ピンク色のふっくらした豚たち、テディベア、カラフルなおもちゃが画面いっぱいに転がり落ちてくる。時間がなくなる前に、同じものを3つ見つけてマッチさせよう。",
+      "controls": "トイやピッグィーを7つのスロットがあるトレイにタップして3つずつ揃えましょう。トレイがいっぱいになったら「フリーズ」、「オートマッチ」、または「ポップアウト」を使って消去しましょう！"
+    },
+    "ko": {
+      "title": "잡아라, 꼬마 돼지들: 한 더미에서 세 마리를 골라라",
+      "description": "통통한 분홍색 돼지들, 테디베어들, 그리고 다채로운 장난감들이 화면을 가득 메운다! 시간이 다 되기 전에 똑같은 세 개를 빠르게 찾아 매칭시켜라. 시간이 점점 줄어들면서, 더욱 열중하게 플레이해보세요.",
+      "controls": "화면에 나타난 장난감이나 돼지들을 7개의 슬롯이 있는 트레이에 넣어 3개씩 짝을 맞추세요. 트레이가 가득 차면 ‘빙결’, ‘자동 매칭’ 또는 ‘폭발’ 기능을 사용하세요!"
+    },
+    "de": {
+      "title": "Ferkel im Spielzeughaufen",
+      "description": "Eine „physikalisch“ anspruchsvolle Masse aus pummeligen rosa Schweinchen, Teddybären und buntfarbenen Spielsachen rollt über den Bildschirm – schnapp dir schnell drei identische Objekte, um sie zu paaren und zu entfernen, bevor die Zeit abläuft. Je schneller du handelst, desto mehr Spaß macht es!",
+      "controls": "Tippen Sie Spielzeuge und Schweinchen in das 7-fach-Tablett, um Dreiergruppen zu bilden. Wenn das Tablett voll ist, verwenden Sie die Funktionen „Einfrieren“, „Automatische Anordnung“ oder „Auftauchen“, um zu retten!"
+    },
+    "fr": {
+      "title": "Petits cochons parmi les jouets",
+      "description": "Une pile de petits cochons roses dodus, de nounours et de jouets colorés dévalle l'écran : attrapez des trios identiques avant que le temps ne soit épuisé.",
+      "controls": "Touche les jouets et les cochons pour former des trios dans ton plateau de 7 cases. S’il se remplit, utilise le gel, l’association automatique ou l’éjection."
+    },
+    "ru": {
+      "title": "Поросята среди игрушек",
+      "description": "Куча пухлых розовых свинок, плюшевых мишек и разноцветных игрушек катится по экрану — быстро находите три одинаковых предмета и удаляйте их, пока не истечет время.",
+      "controls": "Нажимайте на игрушки и свинок, чтобы поместить их в 7-слотный лоток внизу экрана; когда лоток заполнится, используйте функции «Заморозка», «Автоматическое сопоставление» или «Выталкивание», чтобы автоматически убрать лишние элементы."
+    },
+    "es": {
+      "title": "Cerditos entre juguetes",
+      "description": "Un montón de adorables cerditos rosados, osos de peluche y juguetes coloridos se desplaza por la pantalla: ¡rápido, encuentra tres piezas idénticas para eliminarlas! El tiempo corre… ¡cuanto más rápido actúes, más emocionante será!",
+      "controls": "Haz clic en los juguetes y los cerditos que aparezcan en la pantalla y colócalos en la bandeja de 7 espacios para formar combinaciones de tres. Cuando la bandeja se llene, utiliza las opciones «Congelar», «Emparejar automáticamente» o «Sacar»."
+    },
+    "pt-br": {
+      "title": "Porquinhos entre brinquedos",
+      "description": "Uma montanha de porquinhos cor-de-rosa, ursinhos de pelúcia e brinquedos coloridos desliza pela tela! Seja rápido e encontre três itens idênticos para eliminá-los antes que o tempo acabe.",
+      "controls": "Coloque os brinquedos e os porcos que aparecerem na tela na bandeja de 7 espaços para formar grupos de três. Quando a bandeja estiver cheia, use as funções “Congele”, “Auto-Combina” ou “Expulse” para resolver a situação!"
+    },
+    "it": {
+      "title": "Maialini fra i giocattoli",
+      "description": "Un mucchio di adorabili maialini rosa, orsacchiotti e giocattoli colorati si riversa sullo schermo: afferra rapidamente tre oggetti identici e eliminali prima che scada il tempo.",
+      "controls": "Tocca i giocattoli e i maialini che appaiono sullo schermo e mettili nella piastra con 7 spazi per formare gruppi di tre. Quando la piastra è piena, utilizza le funzioni “Congelamento”, “Accoppiamento automatico” o “Espulsione” per eliminare i giocattoli in eccesso."
+    },
+    "tr": {
+      "title": "Oyuncak Yığınındaki Domuzcuklar",
+      "description": "Ekranda yuvarlanan bu tombul pembe domuzcuklar, oyuncak ayılar ve renkli oyuncaklar arasından üçerli gruplar oluşturup zaman tükenmeden eşleştirmelisiniz.",
+      "controls": "Oyuncakları ve domuzcukları 7 yuvalı tepsinize yerleştirerek üçlüler oluşturun. Tepsi dolduğunda “Dondurma”, “Otomatik Eşleştirme” veya “Çıkartma” özelliklerini kullanın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bear-dash-runner",
+    "title": "Bear Dash Runner"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ab16bba2797cc5ad97e76160ce8388aec205042a726a88d536d75f6960a9a3d2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "18d2b6e8ed8877d9ad147aedfb81c78bc674d6480c52f7a273ec7bb1030c0753"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c144e705223167e263981155808f730dde91607c4ad83f2b59596d5abe98d62f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e3ae079a28fb9f2fac518c389c5b35f37e3e8243acc14ec80d122d70ba0fe739"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3346914a95b017c544ea979fdc380c90d56a795934c1a4a1add2101ae5657276"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8d6627ebedf67fedef7e26ba37507247d19bf1f1a138d1110f77e7059f4372f3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6d0db9935934941a53de4a424b44b8a784a7de6cf06df71656bdf58f9717e2ff"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3ce9b2fab3386b518d7928d42f3411c9aa873372d70fdfd88c431fb3f01f3214"
+    }
+  ]
+}

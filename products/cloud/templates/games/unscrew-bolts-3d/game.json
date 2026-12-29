@@ -1,0 +1,81 @@
+{
+  "id": "unscrew-bolts-3d",
+  "title": "Bolt Unscrew Pro",
+  "description": "Satisfying mechanical untangling puzzle—unscrew colored bolts into open holes so heavy metal plates drop free with crisp physics.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a bolt to lift it, then tap an empty hole to move it until every overlapping plate falls clear.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "物理拆板打螺丝",
+      "description": "爆火解压机械益智《打螺丝》：巧妙规划空孔位置逐一拧下彩色螺丝，让层层卡住的钢板畅快坠落清盘！",
+      "controls": "先点击要拧下的螺丝，再点击空闲螺孔移位，让所有挡板顺利脱落。"
+    },
+    "ja": {
+      "title": "ボルト外しパズル Pro",
+      "description": "気持ちよさ抜群の物理ネジ外しパズル！カラフルなボルトを空き穴へ移し替え、重なったプレートをすべて爽快に落下させよう。",
+      "controls": "外したいネジをタップし、移動先の空き穴をタップしてプレートを順番に落としてクリアしよう。"
+    },
+    "ko": {
+      "title": "볼트 풀기 마스터 프로",
+      "description": "짜릿한 손맛의 기계 물리 퍼즐! 컬러 나사를 빈 구멍으로 옮겨 겹쳐진 철판을 모두 시원하게 떨어뜨리세요.",
+      "controls": "풀고 싶은 나사를 탭한 뒤 빈 구멍을 탭해 옮기며 모든 판을 떨어뜨리세요."
+    },
+    "es": {
+      "title": "Maestro Desatornilla Pernos",
+      "description": "Adictivo puzle mecánico de precisión: desenrosca tornillos de colores hacia huecos libres para soltar todas las placas.",
+      "controls": "Toca un tornillo para levantarlo y luego un orificio vacío para moverlo hasta que caigan todas las piezas."
+    },
+    "fr": {
+      "title": "Pro du Dévissage",
+      "description": "Casse-tête mécanique ultra-satisfaisant : dévissez les boulons colorés vers les trous libres pour faire tomber chaque plaque.",
+      "controls": "Touchez un boulon puis un trou vide pour le déplacer jusqu'à libérer toutes les plaques superposées."
+    },
+    "de": {
+      "title": "Schrauben-Löser Pro",
+      "description": "Befriedigendes mechanisches Knobelei-Puzzle – schraube farbige Bolzen in freie Löcher, bis alle Metallplatten frei herabfallen.",
+      "controls": "Tippe einen Bolzen zum Lösen an und dann ein freies Loch, um ihn umzusetzen, bis jede Platte fällt."
+    },
+    "pt-br": {
+      "title": "Mestre dos Parafusos Pro",
+      "description": "Quebra-cabeça mecânico viciante: desparafuse pinos coloridos para furos livres até derrubar todas as placas sobrepostas.",
+      "controls": "Toque em um parafuso para soltá-lo e depois em um furo vazio para movê-lo até liberar todas as placas."
+    },
+    "ru": {
+      "title": "Мастер Выкручивания Болтов",
+      "description": "Приятная механическая головоломка: переставляйте цветные болты в свободные отверстия, чтобы все пластины упали вниз.",
+      "controls": "Нажмите на болт, затем на пустое отверстие, чтобы переставить его и освободить все наложенные пластины."
+    },
+    "it": {
+      "title": "Maestro Svita Bulloni",
+      "description": "Appagante rompicapo meccanico: svita i bulloni colorati nei fori liberi per far cadere tutte le piastre sovrapposte con fisica realistica.",
+      "controls": "Tocca un bullone per svitarlo e poi un foro vuoto per spostarlo finché tutte le piastre non cadono."
+    },
+    "tr": {
+      "title": "Cıvata Sökme Ustası",
+      "description": "Tatmin edici mekanik bulmaca: üst üste binmiş tüm plakaların düşmesi için renkli cıvataları boş deliklere taşıyın.",
+      "controls": "Bir cıvataya dokunup kaldırın, ardından boş bir deliğe dokunarak taşıyın ve tüm plakaları serbest bırakın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-screw-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "crazy-barbarian-rogue",
+  "title": "Wild Barbarian Arena",
+  "description": "Charge into chaotic top-down barbarian brawls—gobble power-ups, swing giant axes, and stack roguelike skills to rule the arena.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to sprint around the arena, tap to swing your weapon or dash, and pick upgrade skills as you level up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "疯狂野蛮人乱斗",
+      "description": "爽快俯视角野蛮人肉鸽大乱斗：挥舞巨斧冲锋砍杀、吞噬蘑菇强化体型与技能，制霸竞技场。",
+      "controls": "滑动虚拟摇杆移动，点击挥斧攻击或冲刺加速，升级后选择肉鸽强化技能。"
+    },
+    "ja": {
+      "title": "ワイルド野蛮人アリーナ",
+      "description": "見下ろし視点の大乱闘ローグライク！巨大斧を振り回してパワーアップを頬張り、スキルを重ねてアリーナ王者を目指せ。",
+      "controls": "ドラッグで移動し、タップで斧攻撃やダッシュを発動。レベルアップで強化スキルを選ぼう。"
+    },
+    "ko": {
+      "title": "와일드 바바리안 아레나",
+      "description": "혼돈의 탑다운 야만인 난투장에 뛰어드세요! 파워업을 먹고 거대한 도끼를 휘두르며 로그라이크 스킬로 경기장을 평정하세요.",
+      "controls": "드래그로 아레나를 질주하고 탭하여 도끼 공격과 대시를 쓰며 레벨업 시 강화 스킬을 선택하세요."
+    },
+    "es": {
+      "title": "Arena Bárbara Salvaje",
+      "description": "Lánzate a caóticas refriegas bárbaras desde vista cenital: devora mejoras, blande hachas gigantes y acumula habilidades roguelike.",
+      "controls": "Arrastra para correr por la arena, toca para blandir el hacha o embestir y elige mejoras al subir de nivel."
+    },
+    "fr": {
+      "title": "Arène des Barbares Fous",
+      "description": "Plongez dans des mêlées barbares nerveuses en vue de dessus : dévorez des bonus, maniez des haches géantes et empilez des sorts roguelike.",
+      "controls": "Glissez pour sprinter dans l'arène, touchez pour frapper ou foncer et choisissez vos bonus à chaque niveau."
+    },
+    "de": {
+      "title": "Wilde Barbaren-Arena",
+      "description": "Stürme in chaotische Top-Down-Barbarenkämpfe – sammle Power-ups, schwinge riesige Äxte und stapel Roguelike-Skills für die Herrschaft.",
+      "controls": "Ziehe zum Sprinten durch die Arena, tippe zum Axtschwung oder Dash und wähle neue Skills beim Stufenaufstieg."
+    },
+    "pt-br": {
+      "title": "Arena Bárbara Selvagem",
+      "description": "Mergulhe em brigas bárbaras frenéticas com visão superior: devore reforços, gire machados gigantes e acumule habilidades roguelike.",
+      "controls": "Arraste para correr pela arena, toque para golpear ou avançar e escolha melhorias ao subir de nível."
+    },
+    "ru": {
+      "title": "Арена Безумных Варваров",
+      "description": "Врывайтесь в хаотичные схватки варваров с видом сверху: хватайте усиления, рубите гигантским топором и копите рогалик-навыки.",
+      "controls": "Перетаскивайте для бега по арене, нажимайте для удара топором или рывка и выбирайте навыки при повышении уровня."
+    },
+    "it": {
+      "title": "Arena dei Barbari Pazzi",
+      "description": "Buttati in caotiche risse barbariche dall'alto: raccogli potenziamenti, brandisci asce giganti e accumula abilità roguelike.",
+      "controls": "Trascina per correre nell'arena, tocca per colpire o scattare e scegli potenziamenti salendo di livello."
+    },
+    "tr": {
+      "title": "Çılgın Barbar Arenası",
+      "description": "Kaotik kuşbakışı barbar kapışmalarına dalın; güçlendirmeleri kapın, dev baltalar savurun ve roguelike yetenekleri biriktirin.",
+      "controls": "Arenada koşmak için sürükleyin, balta savurmak veya atılmak için dokunun ve seviye atlayınca yetenek seçin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "shooter"
+}

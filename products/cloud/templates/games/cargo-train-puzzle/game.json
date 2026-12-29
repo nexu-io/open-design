@@ -1,0 +1,88 @@
+{
+  "id": "cargo-train-puzzle",
+  "title": "Cargo Train Puzzle",
+  "description": "Switch railway junctions, lay smooth curved tracks, and guide cheerful steam locomotives safely to their matching station platforms.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap track switches or tiles to route each locomotive cleanly into its color-matched station.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "小火车货运",
+      "description": "温馨益智轨道规划小火车货运：拨动道岔连接铁路轨道，护送满载货物的小火车平稳驶入终点车站！",
+      "controls": "点击调整轨道方向与道岔，顺利引导货运小火车避开碰撞安全抵达车站。"
+    },
+    "ja": {
+      "title": "小さな列車の貨物輸送",
+      "description": "スイッチを使って鉄道の分岐点を切り替え、滑らかな曲線の線路を敷設し、元気な蒸気機関車が目的地のプラットフォームに無事到着するように導いてあげましょう。",
+      "controls": "各機関車をそれぞれの色に合った駅にスムーズに導くには、レールの方向や分岐器をタップして操作してください。"
+    },
+    "ko": {
+      "title": "작은 기차 화물 운송",
+      "description": "스위치를 이용해 철도 교차로를 조절하고, 매끄러운 곡선의 선로를 설치하여 즐거운 증기 기관차들이 목적지 승강장까지 안전하게 도착할 수 있도록 도와주세요.",
+      "controls": "트랙 스위치나 타일을 클릭하여 각 기관차가 자신의 색상과 매칭되는 역으로 순조롭게 이동하도록 경로를 설정하세요."
+    },
+    "de": {
+      "title": "Kleinzug Frachttransport",
+      "description": "Wechseln Sie die Bahnkreuzungen, legen Sie geschwungene Schienen und führen Sie die fröhlichen Dampflokomotiven sicher zu ihren entsprechenden Bahnsteigen.",
+      "controls": "Tippen Sie auf Schienenwechsel oder Steine, um jede Lokomotive sicher in ihre farblich passende Station zu leiten."
+    },
+    "fr": {
+      "title": "Petit train de fret",
+      "description": "Actionnez les voies de croisement, posez des rails sinueux et guidez avec prudence les joyeuses locomotives à vapeur vers leurs quais correspondants.",
+      "controls": "Cliquez sur les commutateurs de voie ou les dalles pour diriger chaque locomotive vers la gare de sa couleur correspondante, afin qu’elle atteigne son but en toute sécurité."
+    },
+    "ru": {
+      "title": "Маленький поезд для грузоперевозок",
+      "description": "Переключайте железнодорожные развязки, укладывайте плавные изогнутые пути и направляйте веселые паровозы в безопасность на их соответствующие платформы!",
+      "controls": "Нажимайте на переключатели путей или плитки, чтобы направить каждый локомотив в станцию соответствующего цвета, избегая столкновений."
+    },
+    "es": {
+      "title": "Tren de Carga Pequeño",
+      "description": "Cambia los cruces ferroviarios, extiende vías curvas suaves y guía con seguridad a las alegres locomotoras de vapor hasta sus correspondientes andenes de destino.",
+      "controls": "Haz clic en los interruptores de vía o los azulejos para guiar cada locomotora de manera segura hasta su estación correspondiente, según su color."
+    },
+    "pt-br": {
+      "title": "Pequeno Trem de Carga",
+      "description": "Altere os cruzamentos ferroviários, estabeleça trilhas curvas suaves e guie as alegres locomotivas a vapor até as plataformas das estações correspondentes com segurança.",
+      "controls": "Clique nos comutadores ou nos azulejos da via férrea para direcionar cada locomotiva de forma correta até a estação correspondente à sua cor."
+    },
+    "it": {
+      "title": "Treno merci piccolo",
+      "description": "Sposta i binari di incrocio, posiziona le rotaie curve con cura e guida con sicurezza le allegre locomotive a vapore fino alle rispettive banchine.",
+      "controls": "Tocca i comandi per regolare la direzione dei binari e le diramazioni, in modo che ogni locomotiva raggiunga senza problemi la stazione corrispondente al suo colore."
+    },
+    "tr": {
+      "title": "Küçük Tren Yük Taşımacılığı",
+      "description": "Tren raylarını değiştirin, düzgün kavisli yollar oluşturun ve neşeli buharlı lokomotifleri güvenli bir şekilde ilgili istasyon platformlarına ulaştırın.",
+      "controls": "Her lokomotifi uygun istasyonuna sorunsuz bir şekilde ulaştırmak için ray değiştiricilerine veya kiremitlere tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

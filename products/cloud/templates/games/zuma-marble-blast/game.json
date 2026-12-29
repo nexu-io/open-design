@@ -1,0 +1,86 @@
+{
+  "id": "zuma-marble-blast",
+  "title": "Zuma Marble Blast",
+  "description": "Rotate an ancient stone launcher in the heart of jungle ruins—shoot colorful marbles into rolling chains to spark explosive match-3 combos before they reach the skull.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Aim with pointer or touch and click/tap to fire colorful marbles into the rolling track to match three or more.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典祖玛",
+      "description": "国民回忆杀神作经典祖玛：旋转神庙石像发射彩色弹珠，精准打入滚珠长龙触发连锁三消爆破，在进洞前全清通关！",
+      "controls": "移动准星并点击屏幕发射彩色祖玛珠，凑齐三个及以上同色相连即可消除并触发连击。"
+    },
+    "ja": {
+      "title": "クラシックズーマ",
+      "description": "ジャングルの遺跡の中心で古代の石砲を回転させ、転がるビー玉の列にカラフルなビー玉を撃ち込んで、頭蓋骨に到達する前に連鎖的なマッチ3コンボを引き起こし爆発させよう。",
+      "controls": "ポインターで狙いを定めたり、タッチしてからクリック/タップして、色とりどりの祖玛ビーズを転がるレーンに射出しましょう。同じ色のビーズが3つ以上連なると消え、連携攻撃が発動します。"
+    },
+    "ko": {
+      "title": "클래식 주마",
+      "description": "정글 유적지 한가운데에 있는 고대 돌 발사기를 회전시켜, 구슬들이 두개골에 도달하기 전에 다채로운 구슬들을 굴러가는 사슬 속으로 쏘아넣어 연쇄적인 3매치 폭발 효과를 일으키세요!",
+      "controls": "포인터로 조준하거나 터치하여 화면을 클릭/탭하면 다채로운 조각들이 굴러가는 트랙으로 발사되며, 같은 색상의 조각 세 개 이상을 맞추면 제거되고 연계 공격이 발동됩니다."
+    },
+    "de": {
+      "title": "Klassisches Zuma",
+      "description": "Drehen Sie einen uralten Steinwerfer inmitten der Ruinen des Dschungels – schießen Sie bunte Kugeln in die rollenden Ketten, um explosive Match-3-Kombinationen auszulösen, bevor diese das Schädelrelief erreichen.",
+      "controls": "Richten Sie den Zeiger aus oder tippen Sie auf den Bildschirm, um farbige Zuma-Kugeln auf die rollende Bahn zu schießen. Erreichen Sie drei oder mehr gleiche Farben, um diese zu entfernen und so eine Kombination auszulösen."
+    },
+    "fr": {
+      "title": "Zuma Classique",
+      "description": "Faites tourner un ancien lanceur de pierres au cœur des ruines de la jungle : tirez des billes colorées dans les chaînes en mouvement pour déclencher des combinaisons explosives de type “match-3” avant qu’elles n’atteignent le crâne.",
+      "controls": "Ciblez avec le pointeur ou en touchant l'écran, puis cliquez ou tapotez pour envoyer des billes de Zuma colorées sur la piste en mouvement. Eliminez au moins trois billes de la même couleur consécutivement pour déclencher une combinaison."
+    },
+    "ru": {
+      "title": "Классический Зума",
+      "description": "Поворачивай древнюю каменную пушку в руинах джунглей. Собирай цепочки из 3 шаров одного цвета и запускай комбо, пока шары не добрались до черепа.",
+      "controls": "Направьте указатель или коснитесь экрана, затем нажмите, чтобы выпустить цветные шарики Зумы. Для их уничтожения необходимо собрать три или более шариков одного цвета, расположенных рядом друг с другом."
+    },
+    "es": {
+      "title": "Clásico Zuma",
+      "description": "Gira un antiguo lanzador de piedras en el corazón de las ruinas de la jungla: dispara bolas de colores hacia las cadenas en movimiento para desencadenar combinaciones explosivas de tipo “match-3” antes de que lleguen al cráneo.",
+      "controls": "Apunta con el cursor o con el toque y haz clic o pulsa para disparar las esferas de colores por la pista en movimiento; elimina tres o más esferas del mismo color para activar una combinación."
+    },
+    "pt-br": {
+      "title": "Zuma Clássico",
+      "description": "Gire um antigo lançador de pedras no coração das ruínas da selva: dispare bolas coloridas nas cadeias de bolas em movimento para desencadear combinações explosivas de 3 em 3 antes que elas alcancem o crânio.",
+      "controls": "Aponte com o indicador ou toque na tela e clique/toque para lançar as bolas coloridas de Zuma na pista em movimento. Combine três ou mais bolas da mesma cor para eliminá-las e desencadear um combo."
+    },
+    "it": {
+      "title": "Zuma Classico",
+      "description": "Gira un antico lanciatore di pietre nel cuore delle rovine della giungla: spara biglie colorate lungo le catene rotolanti per innescare combinazioni esplosive di tipo “match-3” prima che raggiungano il teschio.",
+      "controls": "Puntare con il cursore o toccare lo schermo per lanciare le sfere colorate di Zuma lungo la pista in movimento; quando ne si accumulano tre o più dello stesso colore consecutive, queste vengono eliminate, attivando così un colpo consecutivo."
+    },
+    "tr": {
+      "title": "Klasik Zuma",
+      "description": "Orman harabelerindeki taş fırlatıcıyı döndür ve ilerleyen zincire renkli bilyeler at. Zincir kafatasına ulaşmadan aynı renkten 3 bilyeyi eşleştirip kombolar yap.",
+      "controls": "İşaretçiyi hareket ettirerek hedef alın ve ekrana dokunarak renkli zuma boncuklarını fırlatın; üç veya daha fazla aynı renkli boncuk bir araya geldiğinde onları yok edin ve seri vuruşları tetikleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100c1c">
+  <title>Monkey King Bricks</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Monkey King Bricks">
+    <canvas id="field" tabindex="-1" width="396" height="704" aria-label="Brick breaker playfield. Drag or use the arrow keys to move the cloud. Press Space to launch."></canvas>
+    <div class="hud" id="hud" hidden>
+      <div><span>Score</span><strong id="score">000000</strong></div>
+      <div><span>Stage</span><strong id="stage">01</strong></div>
+      <div class="lives" id="lives" aria-label="3 lives"><i></i><i></i><i></i></div>
+    </div>
+    <div class="message" id="message" hidden>
+      <strong id="field-message"></strong>
+      <span id="field-hint"></span>
+    </div>
+    <div class="toolbar">
+      <button id="sound" class="utility" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="sound-wave" d="M16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/></svg>
+      </button>
+      <div id="power" class="power" hidden></div>
+      <button id="pause" class="utility" type="button" aria-label="Pause game" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6v12m4-12v12"/></svg>
+      </button>
+    </div>
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <p class="chapter"><span></span> Journey to the West <span></span></p>
+      <div class="wordmark">
+        <h1 id="title">Monkey King<br><em>Bricks</em></h1>
+        <p lang="zh-CN">西游弹球打砖块</p>
+      </div>
+      <div class="start-panel">
+        <label for="stage-select">Choose a stage</label>
+        <div class="stage-picker">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+          </button>
+          <select id="stage-select"></select>
+          <button id="next" class="arrow" type="button" aria-label="Next stage">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+        <button class="primary" id="play" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7Z"/></svg> Play
+        </button>
+        <p class="instructions">Slide the cloud. Catch scrolls. Break the formation.</p>
+      </div>
+    </section>
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-card">
+        <p class="chapter" id="overlay-label"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="secondary" id="stages" type="button">Stage Select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

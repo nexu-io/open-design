@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hoop-dunk-master",
+    "title": "Hoop Dunk Master"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "17dcdef6427e65dacf5472ec09913f3da7592de4785f8d1b6a7c811971967d55"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bd98c58640c3a581d7525af965e6470abb96ca30ef6d4b3c94a4b55d97c3340c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "348b75eecf3b555fc7db4dead310284c5569469f69544a7792067d6f3905d2b9"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "28d62a5f9023764ce1813ec988bec92f1adabe3a717eb652fcb0c70160f82bc6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "10affc681d01e52e3bf2c2b8d4d44ca6a67692e1298221a5bd5ecb3da865022e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df1bf46dba9e997a8571c328689dcc197aceaa5ecc3a4bbda8de4b76e35749ef"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9d4101ee32fb5492b0d47d560c00b1a0db0f4568db7d1a140b9223fd4e494ef4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7ee0ff15f9580ac62bbec028817aae3678ab05d9a415fe6264f6e9f052c30302"
+    }
+  ]
+}

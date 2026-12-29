@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ws-e4eb4c78-1943-46e2-8b66-e83458e1d2ca-sv",
+    "title": "Critter Clash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ac1dad46df9f78b964fc8d59a75758a302ff19e9a1e3fb287040ee49c08c5665"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "70ec55ac7f3b76a19f0479e777821d773d57a47dc42ad817babda36342f093d2"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7fa4e69afdfcd5382055295f6eda9f5114291929c46f6892f709e2a7e53aedd"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1d22f5ed6b94ec2fd68f9dd985e88fdf3bd7d638363cc8d3445c557256b89b91"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3a5e5ddf43bcc5479e7ca1a5ec95fee43623a3ac953b531b2d8af8877fe7dd9"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbdacd9d19e2e3a224837e6be1d1567c87ae8db1f930445fb8dc7afe734a9b7b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e5f917a4ab10ac9468167a3003dcc40057464661c51d20800a3b12aa1c9981b8"
+    }
+  ]
+}

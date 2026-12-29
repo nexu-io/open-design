@@ -1,0 +1,80 @@
+{
+  "id": "number-stack-drop",
+  "title": "Number Stack Merge",
+  "description": "Drop numbered blocks into columns and chain satisfying merges—double values cleanly from 2 to 2048 and beyond.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a column to drop the active numbered tile and merge identical neighbors into higher powers.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "数字叠叠乐",
+      "description": "魔性上头《数字叠叠乐》：看准列位落下方块，触发连续合体翻倍消除，轻松刷出超高数字连击！",
+      "controls": "点击对应列投放当前数字方块，相同数字相碰即自动翻倍合并。"
+    },
+    "ja": {
+      "title": "ナンバー・スタックマージ",
+      "description": "数字ブロックを列に落として爽快連鎖マージ！2から2048、さらにその先へと数字を倍々合体させよう。",
+      "controls": "落としたい列をタップして数字ブロックを配置し、同じ数字同士をくっつけて倍増させよう。"
+    },
+    "ko": {
+      "title": "넘버 스택 머지",
+      "description": "숫자 블록을 열에 떨어뜨려 짜릿한 연쇄 합체를 일으키세요! 2부터 2048 그 이상까지 끝없이 숫자를 키워 보세요.",
+      "controls": "원하는 열을 탭해 숫자 블록을 떨어뜨려 인접한 같은 숫자를 자동으로 합체하세요."
+    },
+    "es": {
+      "title": "Apila Números Merge",
+      "description": "Deja caer bloques numerados en columnas y encadena fusiones adictivas: duplica valores desde 2 hasta 2048 y mucho más.",
+      "controls": "Toca una columna para soltar la ficha actual y fusionar números idénticos vecinos."
+    },
+    "fr": {
+      "title": "Pile de Nombres Merge",
+      "description": "Lâchez des blocs numérotés dans les colonnes et enchaînez des fusions grisantes pour doubler les valeurs jusqu'à 2048 et au-delà.",
+      "controls": "Touchez une colonne pour déposer le bloc actif et fusionner les tuiles identiques voisines."
+    },
+    "de": {
+      "title": "Zahlenstapel-Merge",
+      "description": "Lass Zahlenblöcke in Spalten fallen und löse befriedigende Verschmelzungen aus – verdopple Werte sauber bis 2048 und weiter.",
+      "controls": "Tippe eine Spalte an, um den aktiven Zahlenblock fallen zu lassen und identische Nachbarn zu verschmelzen."
+    },
+    "pt-br": {
+      "title": "Pilha de Números Merge",
+      "description": "Solte blocos numerados nas colunas e encadeie fusões satisfatórias, dobrando valores de 2 até 2048 e muito mais.",
+      "controls": "Toque em uma coluna para soltar a peça atual e fundir números iguais adjacentes."
+    },
+    "ru": {
+      "title": "Слияние Стопок Чисел",
+      "description": "Сбрасывайте блоки с числами в колонки и запускайте цепные слияния, удваивая значения до 2048 и ещё выше.",
+      "controls": "Нажмите на нужную колонку, чтобы сбросить блок и объединить одинаковых соседей."
+    },
+    "it": {
+      "title": "Pila Numeri Merge",
+      "description": "Fai cadere blocchi numerati nelle colonne e scatena fusioni appaganti, raddoppiando i valori da 2 fino a 2048 e oltre.",
+      "controls": "Tocca una colonna per lasciare cadere il blocco attivo e fondere i numeri uguali vicini."
+    },
+    "tr": {
+      "title": "Sayı Yığını Birleştir",
+      "description": "Numaralı blokları sütunlara bırakın ve tatmin edici birleşmeler zincirleyin; değerleri 2048'e ve ötesine katlayın.",
+      "controls": "Aktif taşı bırakmak ve bitişik aynı sayıları birleştirmek için bir sütuna dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-2d"
+  ]
+}

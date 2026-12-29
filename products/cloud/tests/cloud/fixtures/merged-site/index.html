@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN" data-motion-ui data-motion-studio>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- openmotion:metadata -->
+<title>OpenDesign — Open-Source AI Game &amp; Video Studio</title>
+<meta name="description" content="开源 AI 游戏与视频创作工作室。用 AI Agent 把创意、模板与参考变成可运行的游戏和可编辑视频，一站式生成图片、视频、音乐与配音。" />
+<meta name="application-name" content="OpenDesign" />
+<meta name="apple-mobile-web-app-title" content="OpenDesign" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="color-scheme" content="light dark" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="OpenDesign — Create with your AI agent" />
+<meta name="twitter:description" content="开源 AI 游戏与视频创作工作室。用 AI Agent 把创意、模板与参考变成可运行的游戏和可编辑视频，一站式生成图片、视频、音乐与配音。" />
+<meta name="twitter:image" content="https://releases.open-design.ai/open-motion/media/sha256/730e1d6235820d39ba8adde42810d1165377992136a3b20290ad5d504abb527b.jpg" />
+<meta name="twitter:image:alt" content="OpenMotion video recreation: a reference beside its remake, with the editable Studio timeline below." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="OpenDesign" />
+<meta property="og:title" content="OpenDesign — Create with your AI agent" />
+<meta property="og:description" content="开源 AI 游戏与视频创作工作室。用 AI Agent 把创意、模板与参考变成可运行的游戏和可编辑视频，一站式生成图片、视频、音乐与配音。" />
+<meta property="og:locale" content="zh_CN" />
+<meta property="og:image" content="https://releases.open-design.ai/open-motion/media/sha256/730e1d6235820d39ba8adde42810d1165377992136a3b20290ad5d504abb527b.jpg" />
+<meta property="og:image:secure_url" content="https://releases.open-design.ai/open-motion/media/sha256/730e1d6235820d39ba8adde42810d1165377992136a3b20290ad5d504abb527b.jpg" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="1586" />
+<meta property="og:image:height" content="992" />
+<meta property="og:image:alt" content="OpenMotion video recreation: a reference beside its remake, with the editable Studio timeline below." />
+<link rel="icon" type="image/png" sizes="32x32" href="/design-system/brand/favicon-32.png" />
+<link rel="icon" type="image/svg+xml" sizes="any" href="/design-system/brand/favicon.svg?v=2" />
+<link rel="apple-touch-icon" sizes="180x180" href="/design-system/brand/apple-touch-icon.png" />
+<meta name="theme-color" content="#0c0d0e" data-light="#f4f4f4" data-dark="#0c0d0e" />
+<!-- /openmotion:metadata -->
+    <!-- openmotion:observability-config -->
+    <!-- openmotion:tracking-config -->
+    <script>
+      // Standalone defaults to Dark; embedded (embed=1) defaults to System and follows
+      // the host until the user picks a theme. Resolve before paint; main.tsx binds live changes.
+      const embedded = new URLSearchParams(location.search).get("embed") === "1";
+      let preference = embedded ? "system" : "dark";
+      try {
+        const prefs = JSON.parse(localStorage.getItem("hf-studio-ui-preferences") || "{}");
+        const saved = embedded ? prefs?.embeddedTheme : prefs?.theme;
+        if (saved === "light" || saved === "dark" || saved === "system") preference = saved;
+      } catch (e) {}
+      document.documentElement.dataset.themePreference = preference;
+      let theme = preference;
+      if (preference === "system")
+        theme = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
+      if (theme === "light") document.documentElement.dataset.theme = "paper";
+      else delete document.documentElement.dataset.theme;
+      const chromeColor = document.querySelector('meta[name="theme-color"]');
+      if (chromeColor) chromeColor.content = chromeColor.dataset[theme];
+    </script>
+    <script>
+      (() => {
+        // Apply synchronous desktop chrome insets before first paint so macOS traffic lights
+        // and Windows/Linux window controls never overlap the header on boot or reload.
+        const bridge = window.__OPENMOTION_DESKTOP__;
+        if (!bridge || typeof bridge.getChromeState !== "function") return;
+        const hint = (navigator.platform || "") + " " + (navigator.userAgent || "");
+        const fallbackPlatform = /Mac/i.test(hint) ? "darwin" : /Win/i.test(hint) ? "win32" : "linux";
+        const chrome = bridge.initialChrome || {
+          platform: fallbackPlatform,
+          titleBarStyle: fallbackPlatform === "darwin" ? "hiddenInset" : fallbackPlatform === "win32" ? "hiddenOverlay" : "custom",
+          insetLeft: fallbackPlatform === "darwin" ? 84 : 0,
+          insetRight: fallbackPlatform === "win32" ? 138 : fallbackPlatform === "linux" ? 132 : 0,
+          titleBarHeight: 46,
+          fullscreen: false,
+        };
+        const root = document.documentElement;
+        root.dataset.desktop = "true";
+        root.dataset.desktopPlatform = chrome.platform;
+        root.dataset.desktopTitlebar = chrome.titleBarStyle;
+        root.dataset.desktopFullscreen = chrome.fullscreen ? "true" : "false";
+        root.style.setProperty("--om-desktop-inset-left", chrome.insetLeft + "px");
+        root.style.setProperty("--om-desktop-inset-right", chrome.insetRight + "px");
+        root.style.setProperty("--om-desktop-titlebar-height", (chrome.titleBarHeight || 46) + "px");
+      })();
+    </script>
+    <link rel="stylesheet" href="/design-system/tokens.css" />
+    <link rel="stylesheet" href="/design-system/loading.css" />
+    <script type="module" crossorigin src="/editor-assets/index-fixture.js"></script>
+    <link rel="stylesheet" crossorigin href="/editor-assets/index-fixture.css">
+  </head>
+  <body>
+    <div id="root">
+      <div class="motion-loading" data-full-page role="status">
+        <span class="motion-loading-mark" role="progressbar" aria-label="OpenDesign"></span>
+      </div>
+    </div>
+    <script type="module" src="/src/bootLoading.ts"></script>
+    <script type="module" src="/src/startStudio.ts"></script>
+  </body>
+</html>

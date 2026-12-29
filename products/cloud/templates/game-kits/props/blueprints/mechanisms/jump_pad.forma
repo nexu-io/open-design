@@ -1,0 +1,28 @@
+# @title: Kinetic Jump Pad
+# @desc: Sci-fi arena bounce pad with octagonal bumper base, 4 piston struts, independent pad_plate, and glowing chevron rings
+# @movable: pad_plate
+# @param pad_r = 1.25 | 0.8..1.8 | Outer pad radius (m)
+pad_r = 1.25
+
+base_frame = cyl(pad_r, 0.20, segs=8, z0=0) | bevel("top_rim", 0.05, segs=2)
+  | cut(cyl(pad_r*0.76, 0.16, segs=8, z0=0.10))
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.55, roughness=0.42)
+
+# 4 hydraulic pistons supporting the bounce plate
+_piston = cyl(0.085, 0.26, segs=10, z0=0.08) | move(pad_r*0.58, 0, 0)
+pistons = _piston | radial(4, r=0, axis=z)
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.85, roughness=0.26)
+
+# Independent spring-loaded top bounce plate
+pad_plate = cyl(pad_r*0.74, 0.12, segs=8, z0=0.28) | bevel("top_rim", 0.04, segs=2)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.35, roughness=0.32)
+
+# Glowing concentric energy rings & chevron indicator
+energy_rings = (pipe(pad_r*0.64, pad_r*0.54, 0.04) | align_z0(0.38))
+  | add(pipe(pad_r*0.36, pad_r*0.26, 0.04) | align_z0(0.38))
+  | add(cyl(pad_r*0.14, 0.05, segs=8, z0=0.38))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.12)
+
+# Corner warning bumpers
+bumpers = (box(0.34, 0.14, 0.18, z0=0.02) | bevel("top_rim", 0.03) | move(0, pad_r*0.92, 0)) | radial(4, r=0, axis=z)
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.25, roughness=0.34)

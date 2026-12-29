@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1027">
+  <title>Hexa Clear Puzzle</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Hexa Clear Puzzle">
+    <canvas id="field" tabindex="0" aria-label="Honeycomb board. Drag from the tray, or select a piece with 1, 2, or 3. Use the arrow keys to move and Enter to place."></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <header class="stage-heading">
+        <p class="eyebrow" id="stage-number"></p>
+        <h1 id="stage-name"></h1>
+      </header>
+      <div class="metrics">
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <div class="line-metric"><span>Lines cleared</span><strong id="lines">0 / 2</strong><i id="progress"></i></div>
+        <div><span>Streak</span><strong id="combo">×0</strong></div>
+      </div>
+      <p class="move-tip" id="move-tip">Drag a shape onto the board.</p>
+      <div class="game-controls">
+        <button id="sound" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+        <button id="pause" type="button"><span class="pause-icon" aria-hidden="true"></span>Pause</button>
+      </div>
+    </div>
+
+    <section class="landing" id="landing" aria-labelledby="game-title">
+      <div class="treatment" aria-hidden="true"></div>
+      <p class="eyebrow title-eyebrow"><span></span> The jewel puzzle <span></span></p>
+      <h1 id="game-title">HEXA <em>CLEAR</em></h1>
+      <p class="tagline">Fit the gems. Clear lines in three directions.</p>
+      <div class="stage-picker">
+        <label class="eyebrow" for="stage-picker">Choose stage</label>
+        <div class="select-shell"><select id="stage-picker"></select></div>
+        <p id="stage-goal"></p>
+      </div>
+      <button class="primary" id="play" type="button">Play <span class="play-icon" aria-hidden="true"></span></button>
+    </section>
+
+    <div class="dialog-shade" id="dialog-shade" hidden>
+      <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p class="result-copy" id="result-copy"></p>
+        <button class="primary" id="result-action" type="button"></button>
+        <div class="secondary-actions">
+          <button id="choose-stage" type="button">Choose stage</button>
+          <button id="retry" type="button">Restart</button>
+        </div>
+      </section>
+    </div>
+    <p class="sr-only" id="announcement" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

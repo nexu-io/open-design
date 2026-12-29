@@ -1,0 +1,87 @@
+{
+  "id": "ring-stack-match",
+  "title": "Ring Stack Match",
+  "description": "Drag concentric neon color rings onto a sleek grid—align three matching rings across rows, columns, or diagonals to ignite chain-reaction clears.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag incoming concentric rings onto open pegs to match three of the same color in a row or stack.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "环与环",
+      "description": "极简烧脑套环三消神作：把大中小霓虹彩环拖进九宫格，横竖斜或同格三色连消触发炫酷连击停不下来！",
+      "controls": "按住拖动下方出现的彩色圆环放置到棋盘格点上，凑齐三个同色圆环即可消除得分。"
+    },
+    "ja": {
+      "title": "リングとリング",
+      "description": "同じ色のネオン色リングをスマートなグリッド上にドラッグし、行、列、または対角線上で3つを揃えると連鎖反応的にクリアが連続して起こります！",
+      "controls": "入ってくる同心円のリングを空いているポストにドラッグして、同じ色のリングを3つ連続または重なるように並べて消して得点を稼ぎましょう。"
+    },
+    "ko": {
+      "title": "환과 환",
+      "description": "동심원 모양의 네온색 고리들을 매끄러운 그리드 위로 끌어다 놓으세요. 행, 열, 대각선상에서 세 개의 같은 색 고리를 맞추면 연쇄적으로 고리들이 사라지며 멋진 연계 효과를 경험할 수 있습니다.",
+      "controls": "들어오는 동심원들을 빈 칸에 끌어놓아 같은 색상의 원들이 3개 이상 연속으로 맞물리게 하세요."
+    },
+    "de": {
+      "title": "Ringe um Ringe",
+      "description": "Ziehen Sie konzentrische Neonringe auf ein elegantes Gitter – bringen Sie drei gleiche Ringe in Reihen, Spalten oder Diagonalen in Übereinstimmung, um eine Kettenreaktion von Auflösungen auszulösen.",
+      "controls": "Ziehen Sie die einfallenden konzentrischen Ringe auf freie Stellen auf dem Spielfeld und bilden Sie Reihen oder Stapel aus drei gleichen Farben, um Punkte zu erhalten."
+    },
+    "fr": {
+      "title": "Anneaux contre anneaux",
+      "description": "Faites glisser des anneaux concentriques de couleurs néon sur un gril élégant : alignez trois anneaux de même couleur horizontalement, verticalement ou en diagonale pour déclencher des chaines de destruction continues et incroyables !",
+      "controls": "Faites glisser les anneaux concentriques qui apparaissent en bas vers les cases vides du plateau pour former trois anneaux de la même couleur côte à côte ou empilés."
+    },
+    "ru": {
+      "title": "Кольца и кольца",
+      "description": "Перетаскивайте концентрические неоновые кольца по элегантной сетке: совпадите по три кольца в одной и той же строке, столбце или диагонали, чтобы запустить волну крутых очисток!",
+      "controls": "Перетащите появляющиеся снизу концентрические кольца на свободные позиции на доске, чтобы собрать три кольца одного и того же цвета в ряд или стопку."
+    },
+    "es": {
+      "title": "Anillos y Anillos",
+      "description": "Arrastra anillos concéntricos de colores neón sobre una grilla elegante: alinea tres anillos idénticos en filas, columnas o diagonales para desencadenar una reacción en cadena de eliminaciones impresionantes.",
+      "controls": "Arrastra los anillos concéntricos que aparezcan hacia abajo y colócalos en los espacios disponibles del tablero. Elimina los grupos de tres anillos del mismo color alineados en una fila o en una pila para obtener puntos."
+    },
+    "pt-br": {
+      "title": "Anéis e Anéis",
+      "description": "Arraste anéis concêntricos de cores neon para uma grade elegante: alinhe três anéis iguais em linhas, colunas ou diagonais para desencadear sequências de eliminações incríveis!",
+      "controls": "Arraste os anéis concêntricos que aparecem para baixo e coloque-os nas casas vazias do tabuleiro. Combine três anéis da mesma cor em uma linha ou coluna para eliminá-los e ganhar pontos."
+    },
+    "it": {
+      "title": "Anelli su Anelli",
+      "description": "Trascina anelli concentrici al neon su una griglia elegante: allinea tre anelli dello stesso colore in orizzontale, verticale o diagonale per scatenare reazioni a catena che porteranno a eliminazioni consecutive inarrestabili!",
+      "controls": "Trascina gli anelli concentrici che appaiono in basso e posizionalali sui riquadri del tabellone: quando ne raggruppi tre dello stesso colore in fila o uno sopra l’altro, questi verranno eliminati e ti faranno guadagnare punti."
+    },
+    "tr": {
+      "title": "Halkalar ve Halkalar",
+      "description": "Eşmerkezli neon renkli halkaları şık bir ızgara üzerine sürükleyin; satırlar, sütunlar veya çizgiler boyunca üç aynı renkli halkayı bir araya getirerek harika bir zincirleme temizleme etkisi yaratın!",
+      "controls": "Gelen eşmerkezli halkaları boş yuvalara sürükleyerek aynı renkte üç halkayı yan yana veya üst üste getirin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

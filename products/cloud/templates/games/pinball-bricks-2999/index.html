@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080c19">
+  <title>Pinball Bricks 2999</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet" aria-label="Pinball Bricks 2999">
+    <canvas id="field" aria-label="Pinball playfield. Drag to aim and release to fire. Use arrow keys and Space to play with a keyboard." tabindex="0"></canvas>
+
+    <header class="masthead">
+      <div class="wordmark" aria-label="Pinball Bricks"><span></span><b>PB<span class="wordmark-dot">.</span></b></div>
+      <div class="mast-copy"><strong id="mast-title">PINBALL BRICKS</strong><small id="mast-subtitle">ARCADE SERIES</small></div>
+    </header>
+
+    <section class="screen intro" id="intro" aria-labelledby="title">
+      <div class="hero">
+        <p class="subtitle" lang="zh-CN">数字弹球大闯关</p>
+        <h1 id="title">PINBALL<br>BRICKS <em>2999</em></h1>
+      </div>
+      <div class="launch-panel">
+        <label for="stage">STAGE SELECT</label>
+        <div class="picker">
+          <select id="stage"></select>
+        </div>
+        <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span>PLAY</button>
+      </div>
+      <p class="game-hint"><span></span> DRAG TO AIM <b>·</b> RELEASE TO FIRE <span></span></p>
+    </section>
+
+    <div class="hud" id="hud" hidden>
+      <div class="readouts">
+        <div><small>SCORE</small><strong id="score">0</strong></div>
+        <div><small>BRICKS LEFT</small><strong id="bricks">0</strong></div>
+        <div><small>BEST</small><strong id="best">0</strong></div>
+      </div>
+      <footer class="deck">
+        <button class="utility" id="sound" type="button" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon"></i></button>
+        <div class="volley-status"><strong id="ball-count"></strong><small id="hint"></small></div>
+        <button class="utility" id="pause" type="button" aria-label="Pause"><i class="pause-icon"></i></button>
+      </footer>
+    </div>
+
+    <section class="screen overlay" id="overlay" aria-labelledby="outcome" hidden>
+      <div class="result-panel">
+        <p class="subtitle" id="outcome-stage"></p>
+        <h2 id="outcome"></h2>
+        <p id="outcome-detail"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="secondary" id="retry" type="button">RESTART STAGE</button>
+        <button class="secondary" id="menu" type="button">STAGE SELECT</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

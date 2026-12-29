@@ -1,0 +1,87 @@
+{
+  "id": "drift-king-rush",
+  "title": "Drift King Rush",
+  "description": "Hold through tight winding asphalt curves to sling your race car into buttery one-thumb drifts, rack up lap combos, and upgrade faster rides.",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and hold on screen to hook into corners and drift smoothly; release on straightaways to rocket ahead.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "全民漂移",
+      "description": "魔性一指挂钩甩尾漂移赛车：入弯长按贴弯极限漂移、出弯松手全速冲刺，升级爱车刷爆赛道连击纪录！",
+      "controls": "靠近弯道时长按屏幕钩住弯心漂移过弯，出弯松手恢复直线全速冲刺。"
+    },
+    "ja": {
+      "title": "全民ドリフト",
+      "description": "険しいアスファルトのカーブをしっかりと握りしめながら、レースカーを使って滑らかなワンフィンガードリフトを繰り出し、連続ラップを記録して、より速い車にアップグレードしよう！",
+      "controls": "コーナーでは画面を長押ししてコーナーの中心に沿ってスムーズにドリフトし、直線では手を離して全速力で突進しましょう。"
+    },
+    "ko": {
+      "title": "전민 드리프트",
+      "description": "급격하게 굽은 아스팔트 코너에서 경주차를 활용해 민첩한 드리프트 기술을 선보이며 랩 연계 기록을 세우고, 더 빠른 차량으로 업그레이드해보세요!",
+      "controls": "코너에서는 화면을 길게 눌러 코너 중심에 맞춰 부드럽게 드리프트하세요. 직선 구간에서는 손을 놓아 최고 속도로 질주하세요."
+    },
+    "de": {
+      "title": "König der Drifts",
+      "description": "Halten Sie sich während der engen, gewundenen Asphaltkurven fest und schleudern Sie Ihr Rennauto in geschmeidige, einfingerige Driftbewegungen – sammeln Sie so Laps-Kombinationen und verbessern Sie Ihr Fahrzeug, um noch schnellere Runden zu fahren!",
+      "controls": "Halten Sie die Taste auf dem Bildschirm gedrückt, um in Kurven einzuknicken und geschmeidig zu driften; lassen Sie die Taste auf geraden Strecken los, um mit voller Geschwindigkeit voranzurasen."
+    },
+    "fr": {
+      "title": "Roi du dérapage",
+      "description": "Tenez bon sur les courbes sinueuses et goudronnées pour faire glisser votre voiture de course dans de savoureux dérapages avec un seul doigt, accumulez des combinaisons de tours et améliorez ainsi vos performances pour des courses encore plus rapides.",
+      "controls": "Appuyez et maintenez en pressant sur l’écran pour vous accrocher aux courbes et glisser en douceur ; relâchez le bouton sur les lignes droites pour accélérer à toute vitesse."
+    },
+    "ru": {
+      "title": "Король дрифта",
+      "description": "Удерживайте равновесие на крутых асфальтовых поворотах, используйте мастерство однокостяшного дрифта, набирайте комбинации кругов и улучшайте свои автомобили, чтобы побивать рекорды на трассах!",
+      "controls": "Держите кнопку нажатой на экране, чтобы зацепиться за край поворота и плавно проехать по нему; отпустите кнопку на прямых участках, чтобы рвануть вперед на полной скорости."
+    },
+    "es": {
+      "title": "Rey del derrape",
+      "description": "Resiste con firmeza en las sinuosas curvas de asfalto para realizar espectaculares maniobras de derrapaje con un solo dedo, acumula combinaciones de vueltas y actualiza tu coche para mejorar aún más tus resultados en la pista.",
+      "controls": "Mantén presionado la pantalla para engancharte en las curvas y deslizarte suavemente; suelta el botón en las rectas para acelerar a toda velocidad."
+    },
+    "pt-br": {
+      "title": "Rei do drift",
+      "description": "Permaneça firme nas curvas sinuosas de asfalto para executar manobras de drift com apenas um dedo, acumule sequências de voltas vitoriosas e melhore ainda mais sua corrida, adquirindo veículos mais rápidos!",
+      "controls": "Pressione e mantenha o dedo no display para se prender às curvas e deslizar suavemente; solte na reta para acelerar rapidamente."
+    },
+    "it": {
+      "title": "Re del drift",
+      "description": "Reggiti saldamente durante le curve strette e tortuose sull’asfalto, per eseguire manovre di drifting con un solo dito, accumula combinazioni di giri vincenti e potenzia la tua vettura per migliorare i tuoi tempi nelle gare!",
+      "controls": "Tieni premuto lo schermo per agganciarti alle curve e procedere in modo fluido; rilascia il tasto in linea d’aria per accelerare al massimo."
+    },
+    "tr": {
+      "title": "Drift Kralı",
+      "description": "Sıkıca kıvrılan asfalt yollarda yarış arabanızı ustaca kullanarak mükemmel drift manevraları yapın, tur kombinasyonları oluşturun ve daha hızlı sürüşler için aracınızı geliştirin.",
+      "controls": "Köşelere yaklaşırken ekranı basılı tutarak köşenin merkezine takılın ve pürüzsüz bir şekilde süzülün; düz yollarda bırakın ki hızla ilerleyin."
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

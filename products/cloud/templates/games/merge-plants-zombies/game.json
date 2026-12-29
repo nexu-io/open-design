@@ -1,0 +1,89 @@
+{
+  "id": "merge-plants-zombies",
+  "title": "Merge Plants vs Zombies",
+  "description": "Fuse matching pea-shooters, sunflowers, and frost plants into super-powered botanical defenders to blast waves of quirky zombies off your lawn.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag two identical plants together to evolve a stronger turret and position them in lanes to stop incoming zombies.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "合成植物大战僵尸",
+      "description": "爆款二合塔防合成植物大战僵尸：拖拽两株相同植物秒变高阶超级射手，满屏豌豆冰瓜轰飞成群呆萌僵尸！",
+      "controls": "拖动两株相同等级的植物合体升级，排兵布阵火力全开消灭所有来袭僵尸。"
+    },
+    "ja": {
+      "title": "合成植物対ゾンビ",
+      "description": "ピーマンシューター、ヒマワリ、フロストプラントを融合させて超強力な植物戦士を創り出し、庭に現れた奇妙なゾンビたちを次々と吹き飛ばそう！",
+      "controls": "同じレベルの植物を2株ドラッグしてより強力なタワーに進化させ、ゾンビの侵入を防ぐために戦線上に配置しましょう。"
+    },
+    "ko": {
+      "title": "합성 식물 대 좀비",
+      "description": "고추, 해바라기, 서리 식물을 결합하여 초강력한 식물 방어수들을 만들어, 당신의 잔디밭에서 깜찍한 좀비들을 말끔히 쓸어버리세요!",
+      "controls": "동일한 등급의 식물 두 종을 함께 끌어당겨 더 강력한 타워로 진화시킨 후, 길목에 배치하여 들이닥치는 좀비들을 모두 막아내세요."
+    },
+    "de": {
+      "title": "Pflanzenfusion gegen Zombies",
+      "description": "Fügen Sie passende Erbsenschützer, Sonnenblumen und Frostpflanzen zusammen, um superstarke pflanzliche Verteidiger zu schaffen, die Wellen nach Wellen lustiger Zombies von Ihrem Rasen fegen!",
+      "controls": "Ziehen Sie zwei pflanzen gleicher Stufe zusammen, um eine stärkere Verteidigungsanlage zu erstellen, und platzieren Sie sie an strategischen Positionen, um alle angreifenden Zombies aufzuhalten."
+    },
+    "fr": {
+      "title": "Fusion de plantes contre les zombies",
+      "description": "Fondez des plantes tireuses de pois, des tournesols et des plantes gelantes pour créer des défenseurs végétaux surpuissants, et repoussez des vagues entières de zombies amusants de votre pelouse !",
+      "controls": "Faites glisser deux plantes de même niveau l'une vers l'autre pour qu'elles fusionnent et se développent en une tour de défense plus puissante, puis placez-les en ligne pour repousser tous les zombies qui approchent."
+    },
+    "ru": {
+      "title": "Объединяй растения против зомби",
+      "description": "Соединяйте овощи, стреляющие струйками зерен, подсолнухи и растения, способные создавать мороз, чтобы получить мощных растительных защитников, которые помогут избавить ваш участок от толп зомби.",
+      "controls": "Притяните две растения того же уровня друг к другу, чтобы получить более мощную оборонительную структуру, и расположите их в нужных местах, чтобы блокировать подходящих зомби."
+    },
+    "es": {
+      "title": "Fusiona plantas contra zombis",
+      "description": "Une plantas que disparan guisantes, girasoles y otras especies con poderes especiales para crear defensores botánicos superpotentes que eliminen en un instante a hordas de zombis de tu jardín.",
+      "controls": "Arrastra dos plantas de mismo nivel para que se fusionen y evolucionen en una torre más poderosa, y ubícalas en las posiciones estratégicas para detener a todos los zombis que se acerquen."
+    },
+    "pt-br": {
+      "title": "Fusão de plantas contra zumbis",
+      "description": "Junte plantas que disparam ervilhas, girassóis e plantas que provocam geada para criar defensores botânicos superpoderosos, capazes de eliminar ondas inteiras de zumbis estranhos do seu jardim.",
+      "controls": "Arraste duas plantas do mesmo nível uma em direção à outra para que evoluam e formem uma torre mais poderosa, e posicione-as nas linhas de ataque para impedir que os zumbis invadam."
+    },
+    "it": {
+      "title": "Fondi le piante contro gli zombi",
+      "description": "Fonde piante che sparano piselli, girasoli e piante gelide per creare potenti difensori botanici in grado di scacciare ondate di zombi dal tuo prato.",
+      "controls": "Trascina due piante dello stesso livello una accanto all’altra per farle evolvere in una torre più potente, poi posizionalizzale lungo le linee di attacco per fermare gli zombie in arrivo."
+    },
+    "tr": {
+      "title": "Bitkileri Birleştir, Zombileri Durdur",
+      "description": "Peynir fırlatan bitkileri, ayçiçeklerini ve don bitkilerini birleştirerek süper güçlü bitkisel savunmacılar yaratın ve bahçenizden o tuhaf zombileri uzaklaştırın!",
+      "controls": "İki aynı seviyedeki bitkiyi bir araya getirerek daha güçlü bir taret oluşturun ve gelen zombileri durdurmak için onları hatlara yerleştirin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

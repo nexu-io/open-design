@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "duxwt7laadhl7jcdqtb0bu-sv",
+    "title": "Ears Are Buzzing"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9198d4b343e694efe8ef0046baeeec4714b58c5b1847f2d2e47b1fa323f328d4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "89b5d0665d4bc1a03c9b4ac861efa5c01beee1e89402f20062c9d21b8c09c291"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "285f21872e9100200e4a1d722dfffa1976c8a722a8d3210a548ac139fcc0708c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49aa87e7ed0f8dc9dffbf6d87b219f62124da73b4c880582a6bb4c25276eb784"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7723340e25c0228cf88ab2520a3f43974763e619e8393edff40cfe880eec38b7"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5727b66a87861a1c77a7763623ddf5674a6807c1f3dd33304ede6fd16955bc6b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d0ef96e44a8d0be190e78bb35db1fb38713d64ed23cc5a42205947fdf1f0c049"
+    }
+  ]
+}

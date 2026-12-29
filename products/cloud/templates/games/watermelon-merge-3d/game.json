@@ -1,0 +1,87 @@
+{
+  "id": "watermelon-merge-3d",
+  "title": "Mega Melon 3D",
+  "description": "Aim and drop bouncy 3D fruits into a physics container—collide identical fruits to evolve them step by step into a colossal watermelon.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag left or right to position the next fruit and release to drop; match identical fruits to merge bigger ones.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 合成大西瓜",
+      "description": "现象级 Suika 水果物理合成 3D 升级版：瞄准落点投下 Q 弹水果，两个相同水果相撞进化升级，一路合成终极大西瓜。",
+      "controls": "按住屏幕左右拖动瞄准落点，松手落下水果；相同水果碰撞自动合成更大一级水果。"
+    },
+    "ja": {
+      "title": "3D スーパーメロン",
+      "description": "弾力ある3Dフルーツを物理法則に基づいて配置し、同じフルーツ同士をぶつけ合わせながら、段階的に巨大なスイカへと進化させていきましょう。",
+      "controls": "左右にドラッグして次のフルーツの位置を調整し、手を離すと落とします。同じフルーツを重ね合わせると、より大きなフルーツに変わります。"
+    },
+    "ko": {
+      "title": "3D 합성 대수박",
+      "description": "물리 법칙에 따라 움직이는 3D 과일들을 목표 지점에 떨어뜨려보세요. 같은 과일들이 충돌하면서 점차 거대한 수박으로 진화합니다.",
+      "controls": "왼쪽이나 오른쪽으로 드래그하여 다음 과일의 위치를 조정한 후 손을 놓아 과일을 떨어뜨리세요. 같은 과일들을 맞추면 더 큰 과일로 합쳐집니다."
+    },
+    "de": {
+      "title": "3D-Synthese eines riesigen Wassermelons",
+      "description": "Zielen Sie und lassen Sie springende 3D-Früchte in einen physikalisch basierten Spielraum fallen – lassen Sie identische Früchte zusammenstoßen, um sie Schritt für Schritt in eine riesige Wassermelone zu verwandeln.",
+      "controls": "Draggen Sie nach links oder rechts, um die Position des nächsten Obstes zu bestimmen, und lassen Sie dann los, um es fallen zu lassen. Kombinieren Sie identische Früchte, um größere zu erzeugen."
+    },
+    "fr": {
+      "title": "Mégamelon 3D",
+      "description": "Visez et lancez des fruits 3D élastiques dans un environnement physiquement réaliste : faites entrer en collision des fruits identiques pour qu’ils évoluent progressivement et se transforment en une énorme pastèque.",
+      "controls": "Faites glisser l'écran vers la gauche ou la droite pour positionner la prochaine fruiture, puis relâchez pour la faire tomber ; combinez des fruits identiques pour en créer de plus gros."
+    },
+    "ru": {
+      "title": "3D Синтез огромного арбуза",
+      "description": "Направляйте и сбрасывайте эластичные 3D-фрукты в специальную «физическую контейнерную среду» — сталкивайте идентичные фрукты, чтобы постепенно превратить их в огромный арбуз.",
+      "controls": "Перетащите экран влево или вправо, чтобы определить положение следующего фрукта, затем отпустите клавишу — фрукт упадёт; соприкоснитесь одинаковыми фруктами, чтобы они слились в более крупные."
+    },
+    "es": {
+      "title": "3D Mega Sandía Compuesta",
+      "description": "Apunta y lanza frutas 3D resbaladizas dentro de un entorno basado en las leyes de la física; haz que frutas idénticas chocen entre sí para que evolucionen poco a poco y se conviertan en una enorme sandía.",
+      "controls": "Arrastra hacia la izquierda o la derecha para posicionar la próxima fruta y suelta el dedo para que caiga; junta frutas idénticas para formar otras de un tamaño mayor."
+    },
+    "pt-br": {
+      "title": "3D Mega Melão 3D",
+      "description": "Aponte e jogue frutas 3D elásticas em um ambiente com regras de física: faça com que frutas idênticas colidam para que elas evoluam, passo a passo, até se transformarem em uma enorme melancia.",
+      "controls": "Arraste para a esquerda ou para a direita para posicionar a próxima fruta e solte para que ela caia; combine frutas idênticas para formar frutas maiores."
+    },
+    "it": {
+      "title": "3D Mega Melon 3D",
+      "description": "Mirare e far cadere frutti 3D elastici in un “contenitore fisico”: far scontrare frutti identici per farli evolvere passo dopo passo fino a trasformarli in un’enorme anguria.",
+      "controls": "Trascina a sinistra o a destra per posizionare la prossima frutta e rilascia il dito per farla cadere; fai scontrare frutte identiche per farle combinare e formare frutte di dimensioni maggiori."
+    },
+    "tr": {
+      "title": "3D Büyük Kavun Sentezleme",
+      "description": "Hareketli 3D meyveleri fizik kurallarına göre bir yere fırlatın; aynı meyveleri çarpıştırarak onları adım adım dev bir kavun haline getirin.",
+      "controls": "Bir sonraki meyveyi yerleştirmek için ekranı sola veya sağa sürükleyin ve bırakın; aynı meyveleri birleştirerek daha büyük meyveler elde edin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

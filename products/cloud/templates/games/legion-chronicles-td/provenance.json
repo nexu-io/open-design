@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "legion-chronicles-td",
+    "title": "Legion Chronicles"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "53c159b25e6e0d3c068faf21920e558721cd4b2d0b2b6fda87529244d00768de"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e8f95b58bf4887b19da9d3751f1aaf1816e426d55fdcec5ee3b6abac2d08c39e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d7cc9b788df440b5939c992d99dec63a05996908d9a0bacac840cd383cc3d39"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8a28c81dbb9f9ee5549a429d46b44d61058fd6db798c77cf381650a47a401a03"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3986dea4acc0cab6f6037bf9dddf00814e0e5d40502aedc4aa3d33fdf13c5785"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a3ac173cd6c226bc1981cf65deb8ac49128b9fadd35df95c77654630ae441ef5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "30a1b1f8e782fccb5aa10f4c870bd171a377a27183c8ad59ceeaacf199300528"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "42ed88930ebbacab6bbdcdf04b038e06f919cfa7b999884c94087b8090bb6889"
+    }
+  ]
+}

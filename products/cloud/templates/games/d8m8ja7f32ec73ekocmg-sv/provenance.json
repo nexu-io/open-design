@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8m8ja7f32ec73ekocmg-sv",
+    "title": "Parkour Heroes"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8e0f8941f421bbaf5b8f1c43e3b00a6c20e8bd1201186e57f603304db3585656"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cf1c1852777d66b25fabc631f24b39541a5fdd216ef8ffbe037fb3a97e898c0a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3e531366118458a858c55095820e5efb28b75f735ea4604c799ba502430ab4f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5942fa5fa705f4b29484804b331ffca2dd6c72c31b2a66e5dd686615d153e0a9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fb5566dd450e9354bf3cc74b8773b6a6b3568d2386620bf2dd01b3c6b88ea882"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6b4593b866a8c5a4133855b8821d03b7a5bc5975e330e396f75a409a2c6f7188"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc2ea925259e87394e11eb24cfad7c9f964fbf0f6841d4816e001f17d24b9aff"
+    }
+  ]
+}

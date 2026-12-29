@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a19">
+  <meta name="description" content="Jump to the beat through ten neon tracks in Cube Rhythm Dash.">
+  <title>Cube Rhythm Dash</title>
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet" aria-label="Cube Rhythm Dash">
+    <canvas id="field" aria-label="Rhythm platformer playfield"></canvas>
+
+    <section id="title" class="screen title-screen" aria-labelledby="game-title">
+      <button class="sound corner-button" id="sound" type="button" aria-pressed="false">
+        <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="sound-label">SOUND ON</span>
+      </button>
+      <header class="brand">
+        <div class="brand-line"><span></span> RHYTHM PLATFORMER <span></span></div>
+        <h1 id="game-title"><span>CUBE RHYTHM</span><em>DASH</em></h1>
+      </header>
+      <div class="launch">
+        <button id="play" class="primary play" type="button"><span class="play-arrow" aria-hidden="true"></span> Play</button>
+        <div class="launch-row">
+          <button class="secondary track-select" id="choose" type="button">
+            <span class="track-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span><small id="selected-number"></small><strong id="selected-name"></strong></span>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <button class="secondary editor-button" id="open-editor" type="button">Editor</button>
+        </div>
+        <p class="control-note">Tap <span>·</span> Space <span>·</span> W <span>·</span> ↑ to jump</p>
+      </div>
+    </section>
+
+    <section id="stages" class="screen menu-screen" aria-labelledby="stages-heading" hidden>
+      <button class="corner-button back" id="from-stages" type="button">‹ <span>Home</span></button>
+      <div class="menu-content">
+        <p class="eyebrow" id="stage-count"></p>
+        <h2 id="stages-heading">Track select</h2>
+        <div id="stage-grid" class="stage-grid"></div>
+      </div>
+    </section>
+
+    <section id="editor" class="screen menu-screen" aria-labelledby="editor-heading" hidden>
+      <button class="corner-button back" id="from-editor" type="button">‹ <span>Home</span></button>
+      <div class="menu-content">
+        <p class="eyebrow">PRACTICE TRACK</p>
+        <h2 id="editor-heading">Beat editor</h2>
+        <p class="screen-note">Pick a piece, then tap a beat to place it. This track resets when you leave the game.</p>
+        <div class="editor-tools">
+          <label class="tool-label">Piece <select id="piece"></select></label>
+          <button class="secondary" id="clear-editor" type="button">Clear all</button>
+        </div>
+        <div id="beat-grid" class="beat-grid"></div>
+        <button class="primary" id="test-track" type="button">Test track</button>
+      </div>
+    </section>
+
+    <div id="hud" class="screen hud" hidden>
+      <header class="run-head">
+        <p class="eyebrow" id="run-stage"></p>
+        <p class="run-title" id="run-title"></p>
+      </header>
+      <div class="score-row">
+        <div><span class="hud-label">SCORE</span><strong id="score">0</strong></div>
+        <div><span class="hud-label">GEMS</span><strong id="gems">0/0</strong></div>
+        <div id="form-stat"><span class="hud-label">FORM</span><strong id="form">CUBE</strong></div>
+        <button class="secondary pause-button" id="pause" type="button" aria-label="Pause"><span aria-hidden="true"></span></button>
+      </div>
+      <div class="run-foot">
+        <p class="cue" id="cue"></p>
+        <div class="progress-label"><span>TRACK PROGRESS</span><strong id="percent">0%</strong></div>
+        <progress id="progress" aria-label="Track progress" max="100" value="0"></progress>
+        <div class="beat-display" id="beat-display" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+
+    <section id="pause-screen" class="screen modal-screen" aria-labelledby="pause-heading" hidden>
+      <div class="summary">
+        <p class="eyebrow">RUN PAUSED</p>
+        <h2 id="pause-heading">Take a beat</h2>
+        <button class="primary" id="resume" type="button">Resume</button>
+        <div class="secondary-actions">
+          <button class="secondary" id="pause-restart" type="button">Restart</button>
+          <button class="secondary" id="pause-exit" type="button">Exit track</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="screen modal-screen" aria-labelledby="result-heading" hidden>
+      <div class="summary">
+        <p class="eyebrow" id="result-tag"></p>
+        <h2 id="result-heading"></h2>
+        <p class="screen-note" id="result-note"></p>
+        <dl class="result-stats">
+          <div><dt>Score</dt><dd id="result-score"></dd></div>
+          <div><dt>Gems</dt><dd id="result-gems"></dd></div>
+          <div><dt>Progress</dt><dd id="result-progress"></dd></div>
+        </dl>
+        <button class="primary" id="result-primary" type="button"></button>
+        <div class="secondary-actions">
+          <button class="secondary" id="result-retry" type="button">Replay</button>
+          <button class="secondary" id="result-exit" type="button">Track select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
