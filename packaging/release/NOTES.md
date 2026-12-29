@@ -2,17 +2,12 @@
 
 ## What’s new
 
-- **Windows now supports automatic updates.** OpenDesign checks for updates and downloads them for you. When you’re ready, choose **Restart and update**.
-- **Updates can reach people at different times.** We can offer an update to a small group first or withdraw it if something goes wrong. If an update disappears before you install it, keep using your current version and check again later.
+- **Better groundwork for Windows updates.** We changed how OpenDesign restarts to install an update on Windows. The full in-app update hasn’t been verified in a signed build, so you may need to run the next installer yourself.
 - **You can check where your installer came from.** GitHub now provides a build record for each download. See the verification steps below.
 
-## Optional crash and stability reports
+## Crash and stability reports
 
-Reporting is **off by default**. On Mac, open **OpenDesign → Desktop Options**. On Windows, open **File → Desktop Options**. Select **Share crash and stability reports** to opt in. Clear the same checkbox to stop sharing. If the option is missing, reporting is unavailable in your copy.
-
-If you opt in, OpenDesign sends reports to Sentry. They include error codes and counts, app version, release channel, operating system, processor type, times, random IDs and the results of update downloads and installations. Starting with your next launch, it also reports whether the app opened and how each session ended. An app error can include up to eight locations in OpenDesign’s own code, with file and function names, line and column numbers and build IDs.
-
-Reports exclude your work, account details, local file paths and device IDs. Sentry can see your IP address. We haven’t confirmed how long Sentry keeps reports. Unsent reports expire locally after 24 hours. Turning reporting off can’t recall reports already sent.
+Reporting isn’t available in this beta. OpenDesign doesn’t send crash or stability reports.
 
 ## Install or update
 
@@ -35,26 +30,34 @@ On macOS 13 or later, check **About This Mac** to choose your download.
 
 Drag OpenDesign to Applications, eject the disk image and open the installed app. If you’re unsure which copy is already there, use a separate folder inside Applications.
 
-On an earlier beta, use **Help → Check for updates…** and **Restart and update** when available for your chip. Or quit and replace only this beta using the DMG.
+On an earlier beta, quit OpenDesign and replace only this beta using the DMG. Beta.5 isn’t offered through **Help → Check for updates…** yet.
 
 ### Windows 11 x64
 
-**On Windows beta.3 or beta.4, in-app updates don’t work.** Quit OpenDesign and run the beta.5 installer manually once. Your projects and settings are preserved. Starting with beta.5, you can install future updates from within OpenDesign.
+**On Windows beta.3 or beta.4, in-app updates don’t work.** Quit OpenDesign and run the beta.5 installer manually once. Your projects and settings are preserved. The next update after beta.5 may also need a manual install.
 
 Download `OpenDesign-1.0.0-beta.5-win32-x64.exe`.
 
 - SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.5/packaging/rehearsal/public.json).
 - If the signature is missing or invalid, the signer differs, or **Run anyway** is unavailable, stop and contact support. Keep system protections enabled.
 - Setup installs **OpenDesign** for the current user only. If the name is taken in Start or on the desktop, both shortcuts use **OpenDesign (Desktop)**, possibly with a number.
-- To check for a newer version, use **Help → Check for updates…** or quit and run the newer installer. Setup won’t reinstall the same version or downgrade.
+- To update, quit OpenDesign and run the newer installer. Setup won’t reinstall the same version or downgrade.
 - If installation stops unexpectedly, keep the files and contact support. **Do not uninstall first.**
 - To uninstall, quit and check the OpenDesign version under **Settings → Apps → Installed apps**. Local projects and settings stay in `%APPDATA%\OpenDesign Next Test`.
 
 ## Test coverage
 
-- Signed beta.5 installation and upgrade from beta.4 on Apple silicon, Intel Mac and Windows 11 x64 — not tested.
-- Automatic updates, staged rollout, withdrawal and optional reporting in signed beta.5 builds — not tested.
-- Verification of the published beta.5 downloads — not tested.
+Checked with the signed beta.5 installers before release:
+
+- Signatures on all three downloads, plus Apple notarization on Mac.
+- Installing, opening and quitting on Apple silicon and Windows 11 x64, and keeping settings when installing over beta.4.
+
+Not tested:
+
+- Signing in, switching accounts, and creating, editing and exporting your work.
+- Updating from within the app, including staged rollout and withdrawal. On Windows, restarting to install an update hasn’t been verified end to end.
+- Intel Mac on a physical computer.
+- Physical Windows computers. Windows checks used a virtual machine.
 
 ## Known limitations
 
