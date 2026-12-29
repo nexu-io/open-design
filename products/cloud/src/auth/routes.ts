@@ -98,6 +98,7 @@ import {
   DESKTOP_OIDC_CTX_COOKIE_NAME,
   OIDC_INTENT_COOKIE_NAME,
   OIDC_TX_COOKIE_NAME,
+  ONETAP_BINDING_MAX_TTL_SEC,
   ONETAP_CTX_COOKIE_NAME,
   ONETAP_CTX_COOKIE_PREFIX,
   ONETAP_CTX_TTL_SEC,
@@ -109,6 +110,7 @@ import {
   oidcEndSessionOnLogoutCacheKey,
   oidcIdTokenCacheKey,
   amrPilotSessionCacheKey,
+  oneTapBindingTtlSec,
   oneTapChallengeCookieName,
   oneTapRevokedBindingCacheKey,
   oneTapSessionBindingCacheKey,
@@ -461,7 +463,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   };
   const localRevokedBindings = new Map<string, number>();
   const localUserLogoutEpochs = new Map<string, number>();
-  const loginBarrierTtlSec = embeddedAuthConfigured(deps.config) ? Math.max(600, ONETAP_CTX_TTL_SEC) : ONETAP_CTX_TTL_SEC;
+  const loginBarrierTtlSec = Math.max(ONETAP_BINDING_MAX_TTL_SEC, ONETAP_CTX_TTL_SEC);
   const revokedBindingCacheKey = oneTapRevokedBindingCacheKey;
   const userLogoutEpochCacheKey = oneTapUserLogoutEpochCacheKey;
 
@@ -1359,23 +1361,19 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           browserBindingHash,
         });
 
-        if (explicit) {
-          await rememberExplicitOneTapChallenge(
-            deps.cache,
-            browserBindingHash,
-            ONETAP_CTX_TTL_SEC,
-          );
+        const issuedAt = Date.now();
+        const bindingTtlSec = oneTapBindingTtlSec(challenge.expiresAt, issuedAt);
+        if (bindingTtlSec === null) {
+          return c.json({ code: 'CHALLENGE_INVALID', message: 'Invalid One Tap challenge expiry.' }, 400);
         }
-        await rememberIssuedOneTapBinding(
-          deps.cache,
-          challenge.challengeId,
-          browserBindingHash,
-          ONETAP_CTX_TTL_SEC,
-        );
+        // Keep explicit intent for the same window as the binding, until exchange.
+        if (explicit) await rememberExplicitOneTapChallenge(deps.cache, browserBindingHash, bindingTtlSec);
+        await rememberIssuedOneTapBinding(deps.cache, challenge.challengeId, browserBindingHash, bindingTtlSec);
         const cookieName = oneTapChallengeCookieName(challenge.challengeId);
         const headers = new Headers({
           'content-type': 'application/json; charset=utf-8',
           'cache-control': 'no-store',
+          date: new Date(issuedAt).toUTCString(),
           pragma: 'no-cache',
         });
         headers.append(
@@ -1385,7 +1383,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
             secure: secureCookie,
             sameSite: 'Lax',
             path: '/auth',
-            maxAgeSec: ONETAP_CTX_TTL_SEC,
+            maxAgeSec: bindingTtlSec,
           }),
         );
         return new Response(

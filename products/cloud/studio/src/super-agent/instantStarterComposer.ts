@@ -7,7 +7,7 @@ import type {
   SuperAgentResourceAttachment,
 } from '../../../shared/super-agent';
 import { generateRandomUuid, normalizeHookId, sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
-import type { V2Page, V2PageScene, V2Studio, V2WorkType } from '../../../tracking/v2/enums.ts';
+import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.ts';
 import type { Translate } from '../i18n/messages';
 import { findStarterBundledGame } from '../motion/game/starterBundledGames';
 type GameCard = NonNullable<ReturnType<typeof findStarterBundledGame>>;
@@ -39,7 +39,6 @@ type RouteTrackingCtx = {
   page: V2Page;
   scene?: V2PageScene;
   studio: V2Studio | 'none';
-  workType?: V2WorkType;
   suppressed: boolean;
 };
 
@@ -531,14 +530,7 @@ export function restoreSavedGuestDraft<TMotionGallery>(
 export function prepareComposerSignIn(
   routeCtx: RouteTrackingCtx,
   signIn: ReturnType<typeof resolveInstantSignInContext>,
-  method?: 'send_button' | 'send_enter',
 ) {
-  if (method && !routeCtx.suppressed && signIn.effectiveModeIdForDraft === 'motion') {
-    trackV2ElementClicked({
-      page: routeCtx.page, ...(routeCtx.scene && { scene: routeCtx.scene }),
-      area: 'composer', element: method, option_value: 'unknown',
-    }, { studio: routeCtx.studio, workType: routeCtx.workType });
-  }
   const { hookId, entryId, studioId, instantTrackingAlreadyReported, mediaDraft } = signIn;
   const picker = hookId === 'model_picker_upgrade';
   const preferPopup = picker || mediaDraft;
@@ -561,7 +553,7 @@ export function prepareComposerSignIn(
 
 export function buildInstantSignInDraftSnapshot(params: {
   signInCtx: ReturnType<typeof resolveInstantSignInContext>;
-  attachments: readonly SuperAgentResourceAttachment[];
+  attachments?: GuestSendDraftBuildInput['attachments'];
   projectStarterId?: string;
   motionGallery?: GuestSendDraftBuildInput['motionGallery'];
   appliedMoneyDefaultPortrait: boolean;
@@ -569,14 +561,14 @@ export function buildInstantSignInDraftSnapshot(params: {
   shouldAutoSend: boolean;
   buildFallbackSnapshot: (options?: { autoSend?: boolean; idempotencyKey?: string }) => ReturnType<typeof buildGuestSendDraftSnapshot>;
 }) {
-  const { signInCtx, projectStarterId, motionGallery, appliedMoneyDefaultPortrait, cloneUrl, shouldAutoSend, buildFallbackSnapshot } = params;
+  const { signInCtx, attachments, projectStarterId, motionGallery, appliedMoneyDefaultPortrait, cloneUrl, shouldAutoSend, buildFallbackSnapshot } = params;
   const { resolvedInstantHandoff, effectiveDraftText, effectiveGameTemplate, instantTemplateAttachment, effectiveModeIdForDraft, effectiveModeOptionsForDraft, entryId } = signInCtx;
   if (!resolvedInstantHandoff) {
     return buildFallbackSnapshot({ autoSend: shouldAutoSend, idempotencyKey: entryId });
   }
   return buildGuestSendDraftSnapshot({
     text: effectiveDraftText,
-    attachments: params.attachments,
+    attachments,
     example: false,
     gameTemplate: effectiveGameTemplate,
     templateAttachment: instantTemplateAttachment ?? undefined,

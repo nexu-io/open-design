@@ -8,7 +8,7 @@ import { canAccessGuestDraft, useGuestSendPermission } from '../gameHostBoundary
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { currentReturnToPath, matchesAuthReturnPath } from '../motion/authRecoveryStore';
 import { trackV2ElementViewed } from '../motion/trackingV2';
-import type { ModeComposerOptions } from './ModeComposerControls';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
 
 // A cloud guest's draft, kept across refreshes while the login modal is open and across the sign-in
@@ -62,6 +62,14 @@ function publicAttachments(items?: readonly SuperAgentResourceAttachment[]) {
   for (const item of items) {
     if (typeof item?.id !== 'string' || !item.id || typeof item.title !== 'string') continue;
     const { id, kind, title, scenario } = item;
+    if (kind === 'social-template') {
+      // The restored card and upload chip need these public catalog fields.
+      const { subtitle, thumbnailUrl, previewUrl, uploadLabel, submitHint } = item;
+      const display = Object.entries({ subtitle, thumbnailUrl, previewUrl, uploadLabel, submitHint })
+        .filter(([, value]) => typeof value === 'string');
+      result.push({ id, kind, title, ...Object.fromEntries(display) });
+      continue;
+    }
     const catalogKit = kind === 'brand-kit' && /^catalog:.+/.test(id);
     if (!catalogKit && !['skill', 'design-skill', 'design-template', 'motion-template'].includes(kind)) continue;
     const design = kind === 'design-template' || kind === 'design-skill';
@@ -72,19 +80,25 @@ function publicAttachments(items?: readonly SuperAgentResourceAttachment[]) {
 
 export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   const attachments = publicAttachments(input.attachments);
+  const templateAttachment = input.templateAttachment && publicAttachments([input.templateAttachment])[0];
+  const modeOptions = { ...input.modeOptions, codingWorkdir: '' };
+  const hasOptions = modeOptions.explicitOptionKeys?.some(key => {
+    const field = key.split('.')[0] as keyof ModeComposerOptions;
+    return JSON.stringify(modeOptions[field]) !== JSON.stringify(DEFAULT_MODE_COMPOSER_OPTIONS[field]);
+  });
   const draft: GuestSendDraft = {
     text: input.text,
     example: input.example ?? (Boolean(input.text.trim()) && input.exampleText === input.text),
     gameTemplate: input.gameTemplate,
     ...(attachments.length ? { attachments } : {}),
-    ...(input.templateAttachment ? { templateAttachment: input.templateAttachment } : {}),
+    ...(templateAttachment ? { templateAttachment } : {}),
     ...(input.instantHandoffRestore ? { instantHandoffRestore: true } : {}),
     ...(input.hiddenInstructions ? { hiddenInstructions: input.hiddenInstructions } : {}),
     ...(input.supportsChoiceCard ? { supportsChoiceCard: true } : {}),
     projectStarterId: input.projectStarterId,
     motionGallery: input.motionGallery ?? undefined,
     modeId: input.modeId,
-    ...(input.modeId || input.gameTemplate || input.instantHandoffRestore ? { modeOptions: input.modeOptions } : {}),
+    ...(input.modeId || input.gameTemplate || input.instantHandoffRestore || hasOptions ? { modeOptions } : {}),
     ...(input.appliedMoneyDefaultPortrait ? { appliedMoneyDefaultPortrait: true } : {}),
     returnTo: currentReturnToPath(),
     savedAt: Date.now(),
@@ -92,7 +106,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
   };
   const hasSavedDraft = Boolean(
-    draft.text.trim() || draft.gameTemplate || draft.templateAttachment || draft.projectStarterId || input.cloneUrl || attachments.length,
+    draft.text.trim() || draft.gameTemplate || draft.templateAttachment || draft.projectStarterId || input.cloneUrl || attachments.length || hasOptions,
   );
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
@@ -126,6 +140,7 @@ export function consumeGuestSendDraft(): GuestSendDraft | null {
     writeStorage('session', GUEST_SEND_DRAFT_KEY, null);
     if (typeof saved.text !== 'string') return null;
     if (saved.attachments) saved.attachments = publicAttachments(saved.attachments);
+    if (saved.templateAttachment) saved.templateAttachment = publicAttachments([saved.templateAttachment])[0];
     return saved;
   } catch (error) {
     console.warn('[useGuestSendDraft] Could not restore the session draft', error instanceof Error ? error.name : 'UnknownError');
@@ -277,5 +292,5 @@ export function useGuestSendDraftLifecycle(params: {
     }, { viewKey: `guest_draft_resumed:${restoredEntryId ?? restoredWorkId ?? saved.modeId ?? 'default'}`, studio: picked ? 'game' : routeCtx.studio });
   }
 
-  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored };
+  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin: permission?.verifying };
 }
