@@ -764,6 +764,7 @@ it.each([
   ['video', 'failed', 'guide', 'composition'],
   ['image', 'completed', 'library', 'dialog'],
   ['video', 'completed', 'library', 'button'],
+  ['image', 'completed', 'guide', 'timeout'],
   ['image', 'completed', 'guide', 'deleted'],
 ] as const)('returns to a reported %s execution after %s from %s', async (modality, state, tab, scenario) => {
   const { sceneDestination } = await import('./creativeStudios');
@@ -773,6 +774,11 @@ it.each([
   const scene = modality === 'image' ? 'text-to-image' : 'text-to-video';
   history.replaceState(null, '', '/create/' + scene);
   const report = vi.fn().mockResolvedValue({ ok: true, data: null });
+  if (scenario === 'timeout') {
+    report.mockResolvedValueOnce({ ok: true, data: null })
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: false, error: { retryable: false } });
+  }
   vi.stubGlobal('odJobsV1', { report });
   const onSelectStudioTab = vi.fn();
   const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
@@ -806,6 +812,11 @@ it.each([
     expect(targets[0].hasAttribute('tabindex')).toBe(false);
     expect(targets[0].textContent).toBe('');
     expect(report).toHaveBeenLastCalledWith({ jobId: targets[0].dataset.odJobId, state: state === 'failed' ? 'FAILED' : 'SUCCEEDED', seq: 1 });
+    if (scenario === 'timeout') {
+      await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+      expect(report).toHaveBeenLastCalledWith({ jobId: targets[0].dataset.odJobId, state: 'SUCCEEDED', seq: 2 });
+      expect(page.querySelector('[data-od-job-id]')).toBe(targets[0]);
+    }
     onSelectStudioTab.mockClear();
     const preserve = scenario === 'editing' || scenario === 'modal' || scenario === 'composition';
     const input = document.createElement(scenario === 'editing' ? 'textarea' : 'button');
@@ -833,6 +844,19 @@ it.each([
     clone.remove();
     expect(onSelectStudioTab).not.toHaveBeenCalled();
     await act(async () => { notify(targets[0]); });
+    if (preserve && scenario !== 'editing') {
+      expect(onSelectStudioTab).not.toHaveBeenCalled();
+      expect(page.getAttribute('data-studio-tab')).toBe(tab);
+      expect(page.querySelector('[aria-current="true"] > .om-creation-job')).toBeNull();
+      expect(gateway).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(input);
+      expect(blur).not.toHaveBeenCalled();
+      await act(async () => {
+        if (scenario === 'composition') simulateBrowserEvent(input, new Event('compositionend', { bubbles: true }));
+        else input.removeAttribute('role');
+      });
+      await flush();
+    }
     if (scenario === 'dialog' || scenario === 'button') {
       expect(document.activeElement).toBe(page.querySelector('[aria-current="true"]'));
       const panel = document.body.appendChild(document.createElement('div'));

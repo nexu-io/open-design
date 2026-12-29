@@ -436,6 +436,19 @@ it('stops immediately on permanent rejection even after an accepted sample', asy
   expect(report).toHaveBeenCalledTimes(2);
 });
 
+it('removes the target when the host explicitly rejects terminal delivery', async () => {
+  const targets = vi.fn();
+  const unbind = lease.reporter.bind({ targets, snapshot: vi.fn(), removed: vi.fn(), unavailable: vi.fn() });
+  report.mockResolvedValueOnce(ok)
+    .mockResolvedValueOnce({ ok: false, error: { retryable: true } })
+    .mockResolvedValueOnce({ ok: false, error: { retryable: false } });
+  lease.reporter.created(job(), saved);
+  await vi.advanceTimersByTimeAsync(1600);
+  expect(report).toHaveBeenCalledTimes(3);
+  expect(targets.mock.lastCall?.[0]).toEqual([]);
+  unbind();
+});
+
 it('bounds pre-bridge snapshots to the first sixteen direct jobs and excludes submission data', () => {
   const pending = new Map();
   for (let i = 0; i < 17; i++) queuePendingMediaJob(pending, job({ id: String(i) }));
@@ -476,6 +489,9 @@ it('does not substitute the saving indicator for the actual submission sample', 
 });
 
 it.each([false, true])('increments sequence numbers after unknown delivery (host accepted: %s)', async accepted => {
+  const targets = vi.fn();
+  const snapshot = vi.fn();
+  const unbind = lease.reporter.bind({ targets, snapshot, removed: vi.fn(), unavailable: vi.fn() });
   let lastSeq = -1;
   let notifications = 0;
   const denied = { ok: false, error: { retryable: false } };
@@ -501,6 +517,13 @@ it.each([false, true])('increments sequence numbers after unknown delivery (host
   expect(notifications).toBe(1);
   expect(report).toHaveBeenCalledTimes(4);
   expect(read).not.toHaveBeenCalled();
+
+  const { jobId } = report.mock.calls[accepted ? 2 : 3][0];
+  expect(targets.mock.lastCall?.[0]).toEqual([{ id: saved.id, jobId }]);
+  read.mockResolvedValue({ job: saved });
+  expect(await lease.reporter.resolveTarget(saved.id, new AbortController().signal)).toBe(true);
+  expect(snapshot).toHaveBeenCalledExactlyOnceWith(saved);
+  unbind();
 });
 
 it('stops an idle hidden heartbeat without a bridge and restarts it on a valid ready', async () => {

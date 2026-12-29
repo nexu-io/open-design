@@ -16,6 +16,7 @@ type Submission = { id: string; jobId: string; updatedAt: number; initial: Sampl
 type Entry = Submission & {
   latest: Sample;
   last?: Sample;
+  terminalDeliveryUnknown?: boolean;
   checkedAt: number;
   revision: number;
   seq: number;
@@ -181,19 +182,22 @@ function createReporter(scene: string, epoch: number) {
       targets.set(entry.id, { id: entry.id, jobId: entry.jobId });
       page?.targets([...targets.values()]);
     }
-    let result: 'accepted' | 'retry' | 'rejected';
+    let result: 'accepted' | 'retry' | 'unknown' | 'rejected';
     try {
       const response = await host.report({ jobId: entry.jobId, seq: entry.seq++, ...value });
       if (response?.ok === true && response.data === null) result = 'accepted';
+      else if (response?.ok === false && !response.error) result = 'unknown';
       else result = response?.ok === false && response.error?.retryable !== false ? 'retry' : 'rejected';
     } catch {
-      result = 'retry';
+      result = 'unknown';
     }
     if (jobs.get(entry.id) !== entry || !current()) return;
     if (result === 'rejected' || (result === 'accepted' && terminal(value))) {
-      retire(entry.id, result === 'rejected' ? 'rejected' : 'complete');
+      // A lost terminal acknowledgement can make the retry a duplicate of a delivered notification.
+      retire(entry.id, result === 'rejected' && !entry.terminalDeliveryUnknown ? 'rejected' : 'complete');
       return;
-    } else if (result === 'retry') {
+    } else if (result === 'retry' || result === 'unknown') {
+      if (result === 'unknown' && terminal(value)) entry.terminalDeliveryUnknown = true;
       // The native rate window starts after dispatch. Wakeups must respect the full delay.
       entry.notBefore = performance.now() + retryDelay;
       entry.phase = ++entry.failures >= maxFailures ? 'paused' : 'idle';

@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import type { GenerationJob } from '../../../shared/gateway';
 import { renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
-import { useMediaJobReporter } from './mediaJobReporter';
+import { acquireMediaJobReporter, useMediaJobReporter } from './mediaJobReporter';
 import { DesktopPreviewFrame } from '../components/DesktopPreviewFrame';
 import { installPublicBaseRouting } from '../utils/publicBase';
 import { WORKSPACE_LOCATION_CHANGED, writeWorkspaceHistory } from '../utils/workspaceHistory';
@@ -262,3 +262,76 @@ it.each([['Chrome/130 Safari/537.36', 0], ['Firefox/128', 0], ['unspecified', 1]
     }
   },
 );
+
+it.each(['version editor', 'lightbox'])('waits for the user to close the %s before returning to a generation', async surface => {
+  vi.useFakeTimers();
+  const original = location.href;
+  const state = history.state;
+  history.replaceState(null, '', '/create/text-to-image');
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  const asset = { id: 'a', name: 'Tree', modality: 'image', createdAt: 1, updatedAt: 2, currentVersionId: 'v',
+    versions: [{ id: 'v', createdAt: 1, source: 'generation', filename: 'tree.png', mimeType: 'image/png',
+      bytes: 1024, sha256: 'v', references: [], prompt: 'A tree' }] };
+  const job: GenerationJob = { id: 'tree', modality: 'image', state: 'running', prompt: 'A tree', createdAt: 1, updatedAt: 1,
+    model: { id: 'codex:image', provider: 'codex', modelId: 'image', label: 'Image', modality: 'image', source: 'builtin', mode: 'text-to-image' },
+    parameters: {}, requestHash: '', assets: [] };
+  const saved: GenerationJob = { ...job, state: 'completed', updatedAt: 2, libraryAssets: [{ assetId: 'a', versionId: 'v' }] };
+  const onSelectStudioTab = vi.fn();
+  vi.stubGlobal('odJobsV1', { report: vi.fn().mockResolvedValue({ ok: true, data: null }) });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+  vi.mocked(assetRequest).mockImplementation(async args => {
+    if (args.action === 'jobs') return { jobs: [saved] };
+    if (args.action === 'list') return { assets: [asset], total: 1, nextOffset: null };
+    if (args.action === 'get') return { asset };
+    throw Error(String(args.action));
+  });
+  vi.mocked(gatewayRequest).mockImplementation(async route => route === 'phase1/call' ? { job: saved } : { conversations: [] });
+  const lease = acquireMediaJobReporter()!;
+  const click = async (label: string) => {
+    const button = [...container.querySelectorAll('button')].find(node => node.textContent === label || node.getAttribute('aria-label') === label);
+    await act(async () => button!.click());
+  };
+  try {
+    lease.reporter.created(job);
+    await act(async () => root.render(<AssetsPage active studio={{
+      destination: readWorkspacePage('', '', location.pathname).studio!, initialTab: 'library',
+      chooseModel: vi.fn(), remember: vi.fn(), onSelectStudioTab,
+      catalog: { catalog: { models: [], status: { providers: [], routes: {} } }, failed: false, retry: vi.fn() },
+    }} />));
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-gen-open')!.click());
+    const lightbox = container.querySelector('dialog.om-gen-lightbox[open]');
+    expect(lightbox).not.toBeNull();
+    if (surface === 'version editor') {
+      await click('Asset details');
+      await click('Edit as new version');
+      const prompt = container.querySelector<HTMLTextAreaElement>('.om-asset-workspace textarea')!;
+      await act(async () => {
+        prompt.focus();
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(prompt, 'Unfinished edit');
+        simulateBrowserEvent(prompt, new Event('input', { bubbles: true }));
+      });
+      await act(async () => prompt.blur());
+    }
+    const target = container.querySelector('[data-od-job-id="opengame/image/tree"]')!;
+    await act(async () => { simulateBrowserEvent(target, new Event('od-desktop-job-return', { bubbles: true })); });
+    if (surface === 'version editor') {
+      expect(container.querySelector<HTMLTextAreaElement>('.om-asset-workspace textarea')?.value).toBe('Unfinished edit');
+    } else {
+      expect(container.querySelector('dialog.om-gen-lightbox[open]')).toBe(lightbox);
+    }
+    expect(onSelectStudioTab).not.toHaveBeenCalled();
+    await click(surface === 'version editor' ? 'Close creator' : 'Close');
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(onSelectStudioTab).toHaveBeenCalledExactlyOnceWith('library', null, true);
+    expect(container.querySelector('[aria-current="true"] > .om-creation-job')?.textContent).toContain('A tree');
+  } finally {
+    await act(async () => root.unmount());
+    lease.release();
+    container.remove();
+    history.replaceState(state, '', original);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});

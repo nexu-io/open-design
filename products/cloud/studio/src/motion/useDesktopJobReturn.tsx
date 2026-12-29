@@ -18,6 +18,28 @@ export function generationBrowser(browser: ReturnType<typeof useAssetBrowser>, e
   return { ...browser, data: { ...browser.data, assets } };
 }
 
+function typing() {
+  const focused = document.activeElement;
+  return Boolean(focused?.matches('input, textarea, [role="textbox"], [contenteditable="true"]')
+    || (focused instanceof HTMLElement && focused.isContentEditable));
+}
+
+// Selecting a job closes the version editor and the preview. A focused composer keeps its text, so it does not block.
+function returnBlocked(node: HTMLElement) {
+  return node.parentElement?.querySelector('.om-asset-workspace[data-editing="true"]')
+    || document.querySelector('dialog[open], :is([role="dialog"], [role="alertdialog"], [aria-modal="true"]):not(dialog, [hidden], [aria-hidden="true"])');
+}
+
+function waitForReturn(signal: AbortSignal, resume: () => void) {
+  document.addEventListener('compositionend', () => queueMicrotask(resume), { signal, capture: true });
+  const observer = new MutationObserver(resume);
+  observer.observe(document.body, {
+    subtree: true, childList: true,
+    attributeFilter: ['data-editing', 'open', 'role', 'aria-modal', 'aria-hidden', 'hidden'],
+  });
+  signal.addEventListener('abort', () => observer.disconnect());
+}
+
 export function useDesktopJobReturn(
   active: boolean, knownJobs: RefObject<GenerationJob[]>, applyJobs: (jobs: GenerationJob[]) => void,
   selectedId: string | undefined, onInfo: (message: string) => void,
@@ -25,7 +47,8 @@ export function useDesktopJobReturn(
   const { t } = useI18n();
   const unavailable = useRef(() => {});
   unavailable.current = () => onInfo(t('Task status unavailable'));
-  const lookup = useRef<AbortController | undefined>(undefined);
+  const selectJob = useRef<(id: string) => void>(() => {});
+  const pendingReturn = useRef<AbortController | undefined>(undefined);
   const [jobTargets, setJobTargets] = useState<{ id: string; jobId: string }[]>([]);
   const [returned, setReturned] = useState<string>();
   const returnedCard = useRef<HTMLDivElement>(null);
@@ -36,7 +59,7 @@ export function useDesktopJobReturn(
     snapshot: (job: GenerationJob) => applyJobs(mergeAssetJobs(knownJobs.current, [job])),
   }), [knownJobs, applyJobs]);
   const mediaReporter = useMediaJobReporter(active, knownJobs, desktopUpdates);
-  useLayoutEffect(() => () => lookup.current?.abort(), [mediaReporter]);
+  useLayoutEffect(() => () => pendingReturn.current?.abort(), [mediaReporter]);
   const returnedJob = returned && returned === selectedId && jobTargets.some(item => item.id === returned)
     ? knownJobs.current.find(job => job.id === returned) : undefined;
   const composing = useRef(false);
@@ -52,7 +75,7 @@ export function useDesktopJobReturn(
   }, [listening]);
 
   const dismissReturn = useCallback(() => {
-    lookup.current?.abort();
+    pendingReturn.current?.abort();
     setReturned(undefined);
   }, []);
 
@@ -60,21 +83,35 @@ export function useDesktopJobReturn(
     return mediaReporter?.connected && jobTargets.map(({ id, jobId }) => (
       <span key={jobId} hidden data-od-job-id={jobId} ref={node => {
         if (!node) return;
+        // The editor may close or the page may rerender while a return is pending.
+        selectJob.current = select;
+        const valid = () => node.isConnected && node.dataset.odJobId === jobId && mediaReporter.connected;
+        const blocked = () => composing.current || returnBlocked(node);
         function reveal(event: Event) {
-          if (event.target !== node || !node?.isConnected || node.dataset.odJobId !== jobId || !mediaReporter?.connected) return;
+          if (event.target !== node || !valid()) return;
+          pendingReturn.current?.abort();
+          if (!blocked()) return show(!typing());
+          const pending = new AbortController();
+          pendingReturn.current = pending;
+          waitForReturn(pending.signal, () => {
+            if (pending.signal.aborted) return;
+            if (!valid()) return pending.abort();
+            if (blocked()) return;
+            pending.abort();
+            show(false);
+          });
+        }
+        function show(focus: boolean) {
           const focused = document.activeElement;
-          const preserve = composing.current || focused?.matches('input, textarea, [role="textbox"], [contenteditable="true"]')
-            || (focused instanceof HTMLElement && focused.isContentEditable)
-            || document.querySelector('dialog[open], :is([role="dialog"], [role="alertdialog"], [aria-modal="true"]):not([hidden], [aria-hidden="true"])');
-          flushSync(() => { select(id); setReturned(id); });
+          flushSync(() => { selectJob.current(id); setReturned(id); });
           const card = returnedCard.current;
-          if (card && !preserve && document.activeElement === focused) {
+          if (card && focus && document.activeElement === focused) {
             card.scrollIntoView({ block: 'nearest' });
             card.focus({ preventScroll: true });
           }
           const request = new AbortController();
-          lookup.current = request;
-          void mediaReporter.resolveTarget(id, request.signal)?.then(found => {
+          pendingReturn.current = request;
+          void mediaReporter?.resolveTarget(id, request.signal)?.then(found => {
             if (!found && !request.signal.aborted) setReturned(undefined);
           });
         }
